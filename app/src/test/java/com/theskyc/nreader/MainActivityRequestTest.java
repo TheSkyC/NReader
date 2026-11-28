@@ -2,6 +2,7 @@ package com.theskyc.nreader;
 
 import android.app.Application;
 import android.os.Looper;
+import android.view.MenuItem;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -16,6 +17,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import java.util.concurrent.CountDownLatch;
@@ -32,6 +34,61 @@ import static org.junit.Assert.*;
 @LooperMode(LooperMode.Mode.PAUSED)
 public class MainActivityRequestTest {
     @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
+
+    @Test public void cachedBrowseStatusShowsFailureAndClearsAfterRefresh() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("fixture").body(ResponseBody.create("{}", null)).build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 inspector = (InspectorV3) fieldValue(activity, "inspector");
+                inspector.join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+                android.view.Menu menu = new androidx.appcompat.view.menu.MenuBuilder(activity);
+                activity.onCreateOptionsMenu(menu);
+                MenuItem status = menu.findItem(R.id.cached_content_status);
+                assertNotNull(status);
+                assertFalse(status.isVisible());
+
+                InspectorV3.InspectorResponse response =
+                    (InspectorV3.InspectorResponse) fieldValue(activity, "resetDataset");
+                response.onCacheHit(java.util.Collections.emptyList(), System.currentTimeMillis());
+                assertTrue(status.isVisible());
+
+                response.onFailure(new java.io.IOException("fixture failure"));
+                assertEquals(activity.getString(R.string.cached_content_status_failed),
+                    status.getTitleCondensed() == null ? status.getTitle() : status.getTitleCondensed());
+                assertTrue(activity.onOptionsItemSelected(status));
+                androidx.appcompat.app.AlertDialog dialog =
+                    (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
+                assertTrue(dialog.isShowing());
+                android.widget.TextView title = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
+                assertNotNull(title);
+                assertEquals(activity.getString(R.string.cached_content_status_title), title.getText());
+                assertTrue(dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).isEnabled());
+                assertTrue(dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).isEnabled());
+                dialog.dismiss();
+
+                response.onSuccess(java.util.Collections.emptyList());
+                assertFalse(status.isVisible());
+            }
+        } finally {
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+        }
+    }
+
     @Test public void expiredAccountTagsDoNotBlockPublicBrowse() {
         Application app = RuntimeEnvironment.getApplication();
         AuthSessionStore.clear(app);
