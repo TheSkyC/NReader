@@ -3,12 +3,14 @@ package com.theskyc.nreader.async.database;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.cache.CacheDirectories;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -35,19 +37,26 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
 
     private final SQLiteDatabase database;
     private final boolean ownsDatabase;
-    private final int maxEntries;
-    private final long maxBytes;
+    @Nullable private final Context applicationContext;
+    private int maxEntries;
+    private long maxBytes;
 
     GalleryDetailCacheStore(SQLiteDatabase database, int maxEntries, long maxBytes) {
-        this(database, maxEntries, maxBytes, false);
+        this(database, maxEntries, maxBytes, false, null);
     }
 
-    private GalleryDetailCacheStore(SQLiteDatabase database, int maxEntries, long maxBytes, boolean ownsDatabase) {
+    GalleryDetailCacheStore(SQLiteDatabase database, Context context) {
+        this(database, 250, 32L * 1024 * 1024, false, context.getApplicationContext());
+    }
+
+    private GalleryDetailCacheStore(SQLiteDatabase database, int maxEntries, long maxBytes, boolean ownsDatabase,
+                                    @Nullable Context applicationContext) {
         if (maxEntries < 1 || maxBytes < 1) throw new IllegalArgumentException("Invalid detail cache limits");
         this.database = database;
         this.maxEntries = maxEntries;
         this.maxBytes = maxBytes;
         this.ownsDatabase = ownsDatabase;
+        this.applicationContext = applicationContext;
     }
 
     public static GalleryDetailCacheStore open(@NonNull Context context) {
@@ -75,7 +84,8 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
                 }
             }
             initialized = true;
-            return new GalleryDetailCacheStore(database, 250, 32L * 1024 * 1024, true);
+            return new GalleryDetailCacheStore(database, 250, 32L * 1024 * 1024, true,
+                context.getApplicationContext());
         } finally {
             if (!initialized) database.close();
         }
@@ -169,9 +179,9 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         String payload = GalleryDetailCachePayload.create(response, request.galleryId);
         if (payload == null) return false;
         int bytes = payload.getBytes(StandardCharsets.UTF_8).length;
-        if (bytes > maxBytes) return false;
         synchronized (LOCK) {
-            if (!isCurrentLocked(request)) return false;
+            refreshLimitsLocked();
+            if (bytes > maxBytes || !isCurrentLocked(request)) return false;
             try {
                 database.beginTransaction();
                 try {
@@ -208,6 +218,49 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
                 LogUtility.w("Unable to remove invalid gallery detail cache entry", error);
             }
         }
+    }
+
+    public void trimToLimits() {
+        synchronized (LOCK) {
+            refreshLimitsLocked();
+            database.beginTransaction();
+            try {
+                trimLocked();
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+            }
+        }
+    }
+
+    @NonNull
+    public Stats stats() {
+        synchronized (LOCK) {
+            try (Cursor cursor = database.rawQuery("SELECT COUNT(*), COALESCE(SUM(payload_bytes),0), "
+                + "COALESCE(MAX(accessed_at),0) FROM `" + TABLE + "`", null)) {
+                if (!cursor.moveToFirst()) throw new IllegalStateException("Unable to measure gallery detail cache");
+                return new Stats(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2));
+            }
+        }
+    }
+
+    private void refreshLimitsLocked() {
+        if (applicationContext == null) return;
+        SharedPreferences preferences = applicationContext.getSharedPreferences("Settings", Context.MODE_PRIVATE);
+        String entries;
+        String megabytes;
+        try {
+            entries = preferences.getString(applicationContext.getString(R.string.preference_key_gallery_detail_limit), "250");
+        } catch (ClassCastException error) {
+            entries = "250";
+        }
+        try {
+            megabytes = preferences.getString(applicationContext.getString(R.string.preference_key_gallery_detail_quota), "32");
+        } catch (ClassCastException error) {
+            megabytes = "32";
+        }
+        maxEntries = "500".equals(entries) ? 500 : "1000".equals(entries) ? 1000 : 250;
+        maxBytes = ("16".equals(megabytes) ? 16L : "64".equals(megabytes) ? 64L : 32L) * 1024 * 1024;
     }
 
     private void trimLocked() {
@@ -343,6 +396,16 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         CachedDetail(@NonNull String payload, long syncedAt) {
             this.payload = payload;
             this.syncedAt = syncedAt;
+        }
+    }
+
+    public static final class Stats {
+        public final long entries, bytes, lastAccessedAt;
+
+        Stats(long entries, long bytes, long lastAccessedAt) {
+            this.entries = entries;
+            this.bytes = bytes;
+            this.lastAccessedAt = lastAccessedAt;
         }
     }
 }

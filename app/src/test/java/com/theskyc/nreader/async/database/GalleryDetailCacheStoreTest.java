@@ -9,14 +9,19 @@ import static org.junit.Assert.fail;
 
 import android.app.Application;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+
+import com.theskyc.nreader.R;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -231,5 +236,56 @@ public class GalleryDetailCacheStoreTest {
         GalleryDetailCacheStore.finishRequest(newer);
         assertFalse(GalleryDetailCacheStore.canDeliverCached(older));
         assertTrue(GalleryDetailCacheStore.canDeliverCached(newer));
+    }
+
+    @Test public void changedLimitTrimsExistingDetailsAndOldStoreUsesNewLimit() {
+        Context context = RuntimeEnvironment.getApplication();
+        SharedPreferences preferences = context.getSharedPreferences("Settings", Context.MODE_PRIVATE);
+        String key = context.getString(R.string.preference_key_gallery_detail_limit);
+        preferences.edit().putString(key, "500").commit();
+        store = new GalleryDetailCacheStore(database, context);
+        try {
+            for (int id = 1; id <= 251; id++) save(id, id);
+            assertNotNull(load(SOURCE, "account-a", 1, 300));
+            GalleryDetailCacheStore.Stats before = store.stats();
+            assertEquals(251, before.entries);
+            assertTrue(before.bytes > 0);
+            assertEquals(300, before.lastAccessedAt);
+            preferences.edit().putInt(key, 1000).commit();
+            store.trimToLimits();
+            assertEquals(250, store.stats().entries);
+            assertNotNull(load(SOURCE, "account-a", 1, 301));
+            assertNull(load(SOURCE, "account-a", 2, 302));
+            save(252, 303);
+            assertEquals(250, store.stats().entries);
+            assertNull(load(SOURCE, "account-a", 3, 304));
+        } finally {
+            preferences.edit().remove(key).commit();
+        }
+    }
+
+    @Test public void byteQuotaIsAppliedDuringMaintenance() {
+        Context context = RuntimeEnvironment.getApplication();
+        SharedPreferences preferences = context.getSharedPreferences("Settings", Context.MODE_PRIVATE);
+        String entriesKey = context.getString(R.string.preference_key_gallery_detail_limit);
+        String quotaKey = context.getString(R.string.preference_key_gallery_detail_quota);
+        preferences.edit().putString(entriesKey, "1000").putString(quotaKey, "16").commit();
+        store = new GalleryDetailCacheStore(database, context);
+        try {
+            save(1, 100);
+            save(2, 200);
+            ContentValues simulatedBytes = new ContentValues();
+            simulatedBytes.put("payload_bytes", 10L * 1024 * 1024);
+            database.update(GalleryDetailCacheStore.TABLE, simulatedBytes, null, null);
+            store.trimToLimits();
+            assertEquals(1, store.stats().entries);
+            assertEquals(10L * 1024 * 1024, store.stats().bytes);
+            try (Cursor cursor = database.rawQuery("SELECT gallery_id FROM `" + GalleryDetailCacheStore.TABLE + "`", null)) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(2, cursor.getInt(0));
+            }
+        } finally {
+            preferences.edit().remove(entriesKey).remove(quotaKey).commit();
+        }
     }
 }

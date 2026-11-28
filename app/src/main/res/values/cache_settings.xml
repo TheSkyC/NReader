@@ -78,6 +78,8 @@
     <string name="search_page_cache_showing">Showing cached browse results from %1$s while refreshing</string>
     <string name="search_page_cache_showing_stale">Showing older cached browse results from %1$s while refreshing</string>
     <string name="search_page_cache_refresh_failed">Couldn’t refresh browse results. Showing saved results.</string>
+    <string name="preference_key_gallery_detail_limit" translatable="false">gallery_detail_limit</string>
+    <string name="preference_key_gallery_detail_quota" translatable="false">gallery_detail_quota</string>
     <string-array name="image_cache_quota_entries">
         <item>250 MiB</item>
         <item>512 MiB</item>
