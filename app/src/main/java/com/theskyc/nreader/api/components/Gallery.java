@@ -65,10 +65,18 @@ public class Gallery extends GenericGallery {
 
     public Gallery(Context context, String json, List<SimpleGallery> relatedList,
                    @Nullable Boolean isFavorite) throws IOException {
-        LogUtility.d("Found JSON: " + json);
+        this(context, json, relatedList, isFavorite, true);
+    }
+
+    public static Gallery fromCachedDetail(@Nullable Context context, @NonNull String json) throws IOException {
+        return new Gallery(context, json, null, null, false);
+    }
+
+    private Gallery(Context context, String json, List<SimpleGallery> relatedList,
+                    @Nullable Boolean isFavorite, boolean persistTags) throws IOException {
         JsonReader reader = new JsonReader(new StringReader(json));
         this.related = relatedList != null ? relatedList : new ArrayList<>();
-        galleryData = new GalleryData(reader);
+        galleryData = new GalleryData(reader, persistTags);
         folder = GalleryFolder.fromId(context, galleryData.getId());
         calculateSizes(galleryData);
         language = loadLanguage(getTags());

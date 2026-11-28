@@ -73,8 +73,12 @@ public class GalleryData implements Parcelable {
     }
 
     public GalleryData(JsonReader jr) throws IOException {
+        this(jr, true);
+    }
+
+    GalleryData(JsonReader jr, boolean persistTags) throws IOException {
         this((Context) null);
-        parseJSON(jr);
+        parseJSON(jr, persistTags);
     }
 
     public GalleryData(@NonNull Context context, Cursor cursor, @NonNull TagList tagList) {
@@ -136,7 +140,7 @@ public class GalleryData implements Parcelable {
         return isDeleted;
     }
 
-    private void parseJSON(JsonReader jr) throws IOException {
+    private void parseJSON(JsonReader jr, boolean persistTags) throws IOException {
         jr.beginObject();
         while (jr.peek() != JsonToken.END_OBJECT) {
             switch (jr.nextName()) {
@@ -177,7 +181,7 @@ public class GalleryData implements Parcelable {
                     readTitles(jr);
                     break;
                 case "tags":
-                    readTags(jr);
+                    readTags(jr, persistTags);
                     break;
                 case "error":
                     jr.skipValue();
@@ -217,11 +221,11 @@ public class GalleryData implements Parcelable {
         jr.endObject();
     }
 
-    private void readTags(JsonReader jr) throws IOException {
+    private void readTags(JsonReader jr, boolean persistTags) throws IOException {
         jr.beginArray();
         while (jr.hasNext()) {
             Tag createdTag = new Tag(jr);
-            Queries.TagTable.insert(createdTag);
+            if (persistTags) Queries.TagTable.insert(createdTag);
             tags.addTag(createdTag);
         }
         jr.endArray();
