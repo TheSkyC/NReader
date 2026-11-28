@@ -13,6 +13,8 @@ import com.theskyc.nreader.components.cache.CacheDirectories;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -24,7 +26,9 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
     static final String TABLE = "GalleryDetails";
     private static final int DATABASE_VERSION = 1;
     private static final Object LOCK = new Object();
-    private static final Map<String, RequestState> requests = new HashMap<>();
+    // Keep states alive while a queued delivery can still reference its request.
+    private static final Map<String, StateReference> requests = new HashMap<>();
+    private static final ReferenceQueue<RequestState> staleStates = new ReferenceQueue<>();
     private static long nextToken;
     private static long generation;
     private static int pendingClears;
@@ -93,14 +97,16 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         String identityHash = hash(identity == null ? "guest" : "account:" + identity);
         String key = sourceHash + ':' + identityHash + ':' + galleryId;
         synchronized (LOCK) {
-            RequestState state = requests.get(key);
+            StateReference stale;
+            while ((stale = (StateReference) staleStates.poll()) != null) requests.remove(stale.key, stale);
+            StateReference reference = requests.get(key);
+            RequestState state = reference == null ? null : reference.get();
             if (state == null) {
                 state = new RequestState();
-                requests.put(key, state);
+                requests.put(key, new StateReference(key, state));
             }
             state.latestToken = ++nextToken;
-            state.active++;
-            return new Request(key, sourceHash, identityHash, galleryId, state.latestToken, generation);
+            return new Request(state, sourceHash, identityHash, galleryId, state.latestToken, generation);
         }
     }
 
@@ -110,12 +116,18 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         }
     }
 
+    /** Allows a queued cache result to be rejected even after its request has finished. */
+    public static boolean canDeliverCached(@NonNull Request request) {
+        synchronized (LOCK) {
+            return pendingClears == 0 && request.generation == generation
+                && request.state.latestToken == request.token;
+        }
+    }
+
     public static void finishRequest(@NonNull Request request) {
         synchronized (LOCK) {
             if (request.finished) return;
             request.finished = true;
-            RequestState state = requests.get(request.key);
-            if (state != null && --state.active == 0) requests.remove(request.key);
         }
     }
 
@@ -187,6 +199,17 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         }
     }
 
+    public void delete(@NonNull Request request) {
+        synchronized (LOCK) {
+            if (!isCurrentLocked(request)) return;
+            try {
+                deleteLocked(request);
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to remove invalid gallery detail cache entry", error);
+            }
+        }
+    }
+
     private void trimLocked() {
         long count, bytes;
         try (Cursor cursor = database.rawQuery("SELECT COUNT(*), COALESCE(SUM(payload_bytes),0) FROM `" + TABLE + "`", null)) {
@@ -250,9 +273,8 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
     }
 
     private static boolean isCurrentLocked(Request request) {
-        RequestState state = requests.get(request.key);
         return !request.finished && pendingClears == 0 && request.generation == generation
-            && state != null && state.latestToken == request.token;
+            && request.state.latestToken == request.token;
     }
 
     private static String[] args(Request request) {
@@ -280,7 +302,15 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
 
     private static final class RequestState {
         long latestToken;
-        int active;
+    }
+
+    private static final class StateReference extends WeakReference<RequestState> {
+        final String key;
+
+        StateReference(String key, RequestState state) {
+            super(state, staleStates);
+            this.key = key;
+        }
     }
 
     public static final class ClearToken {
@@ -290,13 +320,14 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
     }
 
     public static final class Request {
-        private final String key, sourceHash, identityHash;
+        private final RequestState state;
+        private final String sourceHash, identityHash;
         private final int galleryId;
         private final long token, generation;
         private boolean finished;
 
-        private Request(String key, String sourceHash, String identityHash, int galleryId, long token, long generation) {
-            this.key = key;
+        private Request(RequestState state, String sourceHash, String identityHash, int galleryId, long token, long generation) {
+            this.state = state;
             this.sourceHash = sourceHash;
             this.identityHash = identityHash;
             this.galleryId = galleryId;

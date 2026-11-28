@@ -206,4 +206,30 @@ public class GalleryDetailCacheStoreTest {
         save(1, 100);
         assertNotNull(load(SOURCE, "account-a", 1, 101));
     }
+
+    @Test public void queuedCacheDeliveryExpiresWhenClearStartsEvenAfterRequestFinishes() {
+        GalleryDetailCacheStore.Request request = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        GalleryDetailCacheStore.finishRequest(request);
+        assertTrue(GalleryDetailCacheStore.canDeliverCached(request));
+        GalleryDetailCacheStore.ClearToken clear = GalleryDetailCacheStore.markClearPending();
+        try {
+            assertFalse(GalleryDetailCacheStore.canDeliverCached(request));
+            store.clearAll(clear);
+            assertFalse(GalleryDetailCacheStore.canDeliverCached(request));
+        } finally {
+            GalleryDetailCacheStore.cancelPendingClear(clear);
+        }
+    }
+
+    @Test public void newerFinishedRequestInvalidatesOlderQueuedDeliveryForSameKey() {
+        GalleryDetailCacheStore.Request older = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        GalleryDetailCacheStore.finishRequest(older);
+        GalleryDetailCacheStore.Request other = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 2);
+        GalleryDetailCacheStore.finishRequest(other);
+        assertTrue(GalleryDetailCacheStore.canDeliverCached(older));
+        GalleryDetailCacheStore.Request newer = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        GalleryDetailCacheStore.finishRequest(newer);
+        assertFalse(GalleryDetailCacheStore.canDeliverCached(older));
+        assertTrue(GalleryDetailCacheStore.canDeliverCached(newer));
+    }
 }

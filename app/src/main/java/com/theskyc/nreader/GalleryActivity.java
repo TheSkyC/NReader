@@ -327,7 +327,11 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void loadGallery(GenericGallery gall, int zoom) {
-        if (!isLocal && gall instanceof Gallery)
+        loadGallery(gall, zoom, true);
+    }
+
+    private void loadGallery(GenericGallery gall, int zoom, boolean updateHistory) {
+        if (updateHistory && !isLocal && gall instanceof Gallery)
             Queries.HistoryTable.updateMetadata(((Gallery) gall).toSimpleGallery());
         Drawable retainedCover = currentDetailCover();
         this.gallery = gall;
@@ -427,6 +431,26 @@ public class GalleryActivity extends BaseActivity {
         final long requestStartedAt = SystemClock.elapsedRealtime();
         detailLoadingState(true);
         detailRequest = GalleryDetailRequests.open(this, gallery.getId(), new GalleryDetailRequests.Callback() {
+            @Override
+            public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                   java.util.function.BooleanSupplier valid) {
+                runOnUiThread(() -> {
+                    if (zoom != 0 || requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
+                        || !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration)
+                        || !valid.getAsBoolean() || detailReady || !(gallery instanceof SimpleGallery)
+                        || galleries.size() != 1 || !(galleries.get(0) instanceof Gallery)) return;
+                    GenericGallery cached = galleries.get(0);
+                    if (cached.getId() != requestedId || !cached.isValid() || cached.getGalleryData().isIncomplete()
+                        || cached.getPageCount() <= 0
+                        || cached.getPageCount() != cached.getGalleryData().getPages().size()) return;
+                    loadGallery(cached, 0, false);
+                    applyLoadedPosition();
+                    detailLoadingState(false);
+                    if (detailRefreshFailed) detailsAdapter.setRefreshFailed();
+                    supportInvalidateOptionsMenu();
+                });
+            }
+
             @Override
             public void onSuccess(List<GenericGallery> galleries) {
                 runOnUiThread(() -> {

@@ -8,7 +8,9 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.database.sqlite.SQLiteDatabase;
+import android.os.Parcel;
 
+import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
@@ -24,12 +26,14 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import okhttp3.OkHttpClient;
@@ -150,6 +154,146 @@ public class GalleryDetailCacheWriteTest {
         }
     }
 
+    @Test public void cachedDetailArrivesBeforeRefreshAndSurvivesRefreshFailure() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            if (calls.getAndIncrement() == 0) return response(chain.request(), 200, DETAIL);
+            entered.countDown();
+            try {
+                if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Timed out");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new IOException(error);
+            }
+            return response(chain.request(), 503, "{}");
+        }).build();
+        assertTrue(request().success);
+        Result refresh = new Result();
+        GalleryDetailRequests.open(app, 117, refresh);
+        try {
+            assertTrue(refresh.cache.await(5, TimeUnit.SECONDS));
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            assertNotNull(refresh.cachedGallery);
+            assertEquals(117, refresh.cachedGallery.getId());
+            assertNull(refresh.cachedGallery.isOnlineFavorite());
+            assertFalse(refresh.success);
+        } finally {
+            release.countDown();
+        }
+        assertTrue(refresh.end.await(5, TimeUnit.SECONDS));
+        assertNotNull(refresh.error);
+        assertNotNull(cached(null));
+    }
+
+    @Test public void clearInvalidatesCacheAlreadyQueuedForAnotherSubscriber() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> response(chain.request(), 200, DETAIL)).build();
+        assertTrue(request().success);
+        CountDownLatch networkEntered = new CountDownLatch(1), releaseNetwork = new CountDownLatch(1);
+        CountDownLatch firstCache = new CountDownLatch(1), releaseFirst = new CountDownLatch(1);
+        AtomicBoolean firstValidAfterClear = new AtomicBoolean(true);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            networkEntered.countDown();
+            try {
+                if (!releaseNetwork.await(5, TimeUnit.SECONDS)) throw new IOException("Timed out");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new IOException(error);
+            }
+            return response(chain.request(), 503, "{}");
+        }).build();
+        GalleryDetailRequests.Callback first = new GalleryDetailRequests.Callback() {
+            @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                             java.util.function.BooleanSupplier valid) {
+                firstCache.countDown();
+                try {
+                    if (!releaseFirst.await(5, TimeUnit.SECONDS)) return;
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                firstValidAfterClear.set(valid.getAsBoolean());
+            }
+            @Override public void onSuccess(List<GenericGallery> galleries) { }
+            @Override public void onRelated(List<SimpleGallery> related) { }
+            @Override public void onFailure(Exception error) { }
+            @Override public void onEnd() { }
+        };
+        Result second = new Result();
+        GalleryDetailRequests.open(app, 117, first);
+        try {
+            assertTrue(firstCache.await(5, TimeUnit.SECONDS));
+            assertTrue(networkEntered.await(5, TimeUnit.SECONDS));
+            GalleryDetailRequests.open(app, 117, second);
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(app)) {
+                store.clearAll(GalleryDetailCacheStore.markClearPending());
+            }
+        } finally {
+            releaseFirst.countDown();
+            releaseNetwork.countDown();
+        }
+        assertTrue(second.end.await(5, TimeUnit.SECONDS));
+        assertFalse(firstValidAfterClear.get());
+        assertEquals(1, second.cache.getCount());
+        assertNull(cached(null));
+    }
+
+    @Test public void unreadableCacheSnapshotDoesNotBlockNetworkResult() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> response(chain.request(), 200, DETAIL)).build();
+        assertTrue(request().success);
+        CountDownLatch firstCache = new CountDownLatch(1), releaseFirst = new CountDownLatch(1);
+        CountDownLatch networkEntered = new CountDownLatch(1), releaseNetwork = new CountDownLatch(1);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            networkEntered.countDown();
+            try {
+                if (!releaseNetwork.await(5, TimeUnit.SECONDS)) throw new IOException("Timed out");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new IOException(error);
+            }
+            return response(chain.request(), 200, DETAIL);
+        }).build();
+        GalleryDetailRequests.Callback first = new GalleryDetailRequests.Callback() {
+            @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                             java.util.function.BooleanSupplier valid) {
+                firstCache.countDown();
+                try {
+                    releaseFirst.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            @Override public void onSuccess(List<GenericGallery> galleries) { }
+            @Override public void onRelated(List<SimpleGallery> related) { }
+            @Override public void onFailure(Exception error) { }
+            @Override public void onEnd() { }
+        };
+        GalleryDetailRequests.Subscription subscription = GalleryDetailRequests.open(app, 117, first);
+        Result second = new Result();
+        try {
+            assertTrue(firstCache.await(5, TimeUnit.SECONDS));
+            assertTrue(networkEntered.await(5, TimeUnit.SECONDS));
+            Object entry = ReflectionHelpers.getField(subscription, "entry");
+            Parcel parcel = Parcel.obtain();
+            byte[] brokenSnapshot;
+            try {
+                parcel.writeInt(1);
+                parcel.writeInt(1000);
+                brokenSnapshot = parcel.marshall();
+            } finally {
+                parcel.recycle();
+            }
+            ReflectionHelpers.setField(entry, "cache", brokenSnapshot);
+            GalleryDetailRequests.open(app, 117, second);
+        } finally {
+            releaseFirst.countDown();
+            releaseNetwork.countDown();
+        }
+        assertTrue(second.end.await(5, TimeUnit.SECONDS));
+        assertTrue(second.success);
+        assertNull(second.error);
+    }
+
     private Result request() throws Exception {
         Result result = new Result();
         GalleryDetailRequests.open(app, 117, result);
@@ -173,9 +317,18 @@ public class GalleryDetailCacheWriteTest {
 
     private static final class Result implements GalleryDetailRequests.Callback {
         final CountDownLatch end = new CountDownLatch(1);
+        final CountDownLatch cache = new CountDownLatch(1);
         volatile boolean success;
         volatile Exception error;
+        volatile Gallery cachedGallery;
 
+        @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                          java.util.function.BooleanSupplier valid) {
+            if (valid.getAsBoolean()) {
+                cachedGallery = (Gallery) galleries.get(0);
+                cache.countDown();
+            }
+        }
         @Override public void onSuccess(List<GenericGallery> galleries) { success = true; }
         @Override public void onRelated(List<SimpleGallery> related) { }
         @Override public void onFailure(Exception error) { this.error = error; }

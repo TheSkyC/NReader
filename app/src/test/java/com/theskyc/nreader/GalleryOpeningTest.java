@@ -22,6 +22,7 @@ import com.theskyc.nreader.adapters.FavoriteAdapter;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.settings.Global;
@@ -667,6 +668,72 @@ public class GalleryOpeningTest {
                 release.countDown();
             }
         } finally {
+            Global.client = previous;
+        }
+    }
+
+    @Test
+    public void recentDetailCacheDisplaysBeforeNetworkAndSurvivesFailure() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        application.deleteDatabase("Entries.db");
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        OkHttpClient previous = Global.client;
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Global.initFromShared(application);
+            AuthStore.clear(application);
+            String payload = DETAIL.substring(0, DETAIL.length() - 1) + ",\"tags\":[]}";
+            payload = payload.replace("\"pretty\":\"Test\"", "\"pretty\":\"Cached\"");
+            GalleryDetailCacheStore.Request cacheRequest = GalleryDetailCacheStore.beginRequest(Utility.getBaseUrl(), null, 117);
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                assertTrue(store.save(cacheRequest, payload, System.currentTimeMillis()));
+            } finally {
+                GalleryDetailCacheStore.finishRequest(cacheRequest);
+            }
+            Gallery shellSource = new Gallery(application, DETAIL, null, false);
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(503).message("offline").body(ResponseBody.create("{}", null)).build();
+            }).build();
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(shellSource));
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
+                Gallery displayed = ReflectionHelpers.getField(activity, "gallery");
+                assertEquals("Cached", displayed.getTitle());
+                assertEquals("Test", activity.getTitle().toString());
+                release.countDown();
+                deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                View error = activity.findViewById(R.id.gallery_load_error);
+                while ((error == null || error.getVisibility() != View.VISIBLE) && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                    error = activity.findViewById(R.id.gallery_load_error);
+                }
+                assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
+                assertEquals(displayed, ReflectionHelpers.getField(activity, "gallery"));
+                assertEquals("Cached", displayed.getTitle());
+                assertEquals(View.VISIBLE, error.getVisibility());
+                assertTrue(activity.findViewById(R.id.gallery_read).isEnabled());
+            }
+        } finally {
+            release.countDown();
+            AuthStore.clear(application);
             Global.client = previous;
         }
     }

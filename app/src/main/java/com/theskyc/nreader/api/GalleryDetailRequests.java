@@ -26,6 +26,8 @@ public final class GalleryDetailRequests {
     /** Callbacks must return promptly; subscribers share an ordered delivery queue. */
     public interface Callback {
         void onSuccess(List<GenericGallery> galleries);
+        default void onCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                java.util.function.BooleanSupplier valid) { }
         void onRelated(List<SimpleGallery> related);
         void onFailure(Exception error);
         void onEnd();
@@ -50,6 +52,7 @@ public final class GalleryDetailRequests {
             }
             subscription = new Subscription(entry, callback);
             entry.subscribers.add(subscription);
+            if (entry.main == null && entry.cache != null) entry.enqueue(subscription, Stage.CACHE, entry.cache, null);
             if (entry.main != null) entry.enqueue(subscription, Stage.MAIN, entry.main, null);
             if (entry.related != null) entry.enqueue(subscription, Stage.RELATED, entry.related, null);
             if (entry.failure != null) entry.enqueue(subscription, Stage.FAILURE, null, entry.failure);
@@ -88,7 +91,7 @@ public final class GalleryDetailRequests {
         }
     }
 
-    private enum Stage { MAIN, RELATED, FAILURE, END }
+    private enum Stage { CACHE, MAIN, RELATED, FAILURE, END }
 
     private static final class Key {
         final int id;
@@ -122,6 +125,9 @@ public final class GalleryDetailRequests {
         final ExecutorService delivery = Executors.newSingleThreadExecutor();
         final InspectorV3 inspector;
         byte[] main;
+        byte[] cache;
+        long cacheSyncedAt;
+        java.util.function.BooleanSupplier cacheValid;
         byte[] related;
         Exception failure;
         boolean started;
@@ -132,6 +138,17 @@ public final class GalleryDetailRequests {
             inspector = InspectorV3.galleryInspector(context, key.id, new InspectorV3.DefaultInspectorResponse() {
                 @Override public void onSuccess(List<GenericGallery> galleries) {
                     publish(Stage.MAIN, snapshot(galleries), null);
+                }
+
+                @Override public void onGalleryDetailCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                                               java.util.function.BooleanSupplier valid) {
+                    synchronized (lock) {
+                        if (terminated || !valid.getAsBoolean()) return;
+                        cache = snapshot(galleries);
+                        cacheSyncedAt = syncedAt;
+                        cacheValid = valid;
+                        for (Subscription subscriber : subscribers) enqueue(subscriber, Stage.CACHE, cache, null);
+                    }
                 }
 
                 @Override public void onFailure(Exception error) {
@@ -173,6 +190,8 @@ public final class GalleryDetailRequests {
         }
 
         void enqueue(Subscription subscriber, Stage stage, byte[] data, Exception error) {
+            java.util.function.BooleanSupplier valid = stage == Stage.CACHE ? cacheValid : null;
+            long syncedAt = cacheSyncedAt;
             delivery.execute(() -> {
                 synchronized (lock) {
                     if (!subscriber.active.get()) return;
@@ -186,22 +205,29 @@ public final class GalleryDetailRequests {
                         return;
                     }
                     if (subscriber.failed && stage != Stage.END) return;
-                    if (stage == Stage.MAIN || stage == Stage.RELATED) {
+                    if (stage == Stage.CACHE && (valid == null || !valid.getAsBoolean())) return;
+                    if (stage == Stage.CACHE || stage == Stage.MAIN || stage == Stage.RELATED) {
                         List<?> values;
                         try {
                             values = readSnapshot(data);
                         } catch (RuntimeException exception) {
+                            if (stage == Stage.CACHE) {
+                                LogUtility.w("Unable to read cached gallery details", exception);
+                                return;
+                            }
                             subscriber.failed = true;
                             subscriber.callback.onFailure(new IOException("Unable to read gallery details", exception));
                             return;
                         }
                         if (!subscriber.active.get()) return;
+                        if (stage == Stage.CACHE && !valid.getAsBoolean()) return;
                         if (!isCurrent()) {
                             subscriber.failed = true;
                             subscriber.callback.onFailure(new IOException("Gallery request source changed"));
                             return;
                         }
-                        if (stage == Stage.MAIN) subscriber.callback.onSuccess(galleries(values));
+                        if (stage == Stage.CACHE) subscriber.callback.onCacheHit(galleries(values), syncedAt, valid);
+                        else if (stage == Stage.MAIN) subscriber.callback.onSuccess(galleries(values));
                         else subscriber.callback.onRelated(related(values));
                     }
                     else if (stage == Stage.FAILURE) {

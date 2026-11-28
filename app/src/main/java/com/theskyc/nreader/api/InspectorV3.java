@@ -593,6 +593,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (requestType == ApiRequestType.BYSINGLE) {
                 try {
                     prepareGalleryDetailCache();
+                    loadGalleryDetailCache();
                 } catch (RuntimeException error) {
                     LogUtility.w("Gallery detail cache is unavailable", error);
                 }
@@ -718,6 +719,31 @@ public class InspectorV3 extends Thread implements Parcelable {
             || !Objects.equals(galleryCacheIdentity, AuthStore.activeIdentity(requestContext))) return false;
         return galleryCacheIdentity != null || (!AuthSessionStore.hasStoredSession(requestContext)
             && !AuthStore.hasCredentials(requestContext));
+    }
+
+    private void loadGalleryDetailCache() {
+        GalleryDetailCacheStore store = galleryDetailStore;
+        GalleryDetailCacheStore.Request request = galleryDetailRequest;
+        Context requestContext = context.get();
+        if (store == null || request == null || requestContext == null || !isGalleryCacheScopeCurrent()) return;
+        GalleryDetailCacheStore.CachedDetail cached = store.load(request, System.currentTimeMillis());
+        if (cached == null || !isGalleryCacheScopeCurrent() || !GalleryDetailCacheStore.isCurrent(request)) return;
+        Gallery gallery;
+        try {
+            gallery = Gallery.fromCachedDetail(requestContext, cached.payload);
+            if (gallery.getId() != id || !gallery.isValid() || gallery.getGalleryData().isIncomplete()
+                || gallery.getPageCount() <= 0 || gallery.getPageCount() != gallery.getGalleryData().getPages().size())
+                throw new IOException("Invalid cached gallery detail");
+        } catch (IOException | RuntimeException error) {
+            store.delete(request);
+            LogUtility.w("Discarded invalid cached gallery detail", error);
+            return;
+        }
+        if (deliveryResponse != null && isGalleryCacheScopeCurrent() && GalleryDetailCacheStore.isCurrent(request)) {
+            java.util.function.BooleanSupplier valid = () -> isGalleryCacheScopeCurrent()
+                && GalleryDetailCacheStore.canDeliverCached(request);
+            deliveryResponse.onGalleryDetailCacheHit(Collections.singletonList(gallery), cached.syncedAt, valid);
+        }
     }
 
     private void saveGalleryDetailCache(@Nullable String response) {
@@ -1051,6 +1077,10 @@ public class InspectorV3 extends Thread implements Parcelable {
         void onSuccess(List<GenericGallery> galleries);
 
         default void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
+        }
+
+        default void onGalleryDetailCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                             java.util.function.BooleanSupplier valid) {
         }
 
         void onFailure(Exception e);
