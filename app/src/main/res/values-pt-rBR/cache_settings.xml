@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Verificando detalhes das galerias…</string>
     <string name="gallery_detail_usage_unavailable">Uso do cache de detalhes indisponível.</string>
     <string name="gallery_detail_never_accessed">Nunca</string>
-    <string name="summary_gallery_detail_usage">Detalhes em cache: %1$d (%2$s de dados). Último acesso: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Detalhes: %1$d (%2$s). Último acesso: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Atividade do cache de detalhes</string>
+    <string name="gallery_detail_metrics_checking">Carregando atividade do cache de detalhes…</string>
+    <string name="gallery_detail_metrics_unavailable">Atividade do cache de detalhes indisponível.</string>
+    <string name="summary_gallery_detail_metrics">Acertos %1$d, falhas %2$d (%3$s); atualizações ok/falha %4$d/%5$d; removidos %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Sem leituras; atualizações ok/falha %1$d/%2$d; removidos %3$d.</string>
     <string name="clear_gallery_details">Limpar detalhes de galerias em cache</string>
     <string name="message_clear_gallery_details">Remover os detalhes recentes de todas as contas e fontes? Downloads, progresso de leitura, favoritos e marcadores serão mantidos.</string>
     <string name="gallery_details_cleared">Detalhes das galerias limpos</string>

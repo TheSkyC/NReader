@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Перевірка відомостей про галереї…</string>
     <string name="gallery_detail_usage_unavailable">Розмір кешу відомостей про галереї недоступний.</string>
     <string name="gallery_detail_never_accessed">Немає даних</string>
-    <string name="summary_gallery_detail_usage">Збережено відомостей: %1$d (%2$s даних). Останній доступ: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Відомості: %1$d (%2$s). Останній доступ: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Статистика кешу відомостей</string>
+    <string name="gallery_detail_metrics_checking">Завантаження статистики кешу відомостей…</string>
+    <string name="gallery_detail_metrics_unavailable">Статистика кешу відомостей недоступна.</string>
+    <string name="summary_gallery_detail_metrics">Влучання %1$d, промахи %2$d (%3$s); оновлення успішні/невдалі %4$d/%5$d; вилучено %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Звернень немає; оновлення успішні/невдалі %1$d/%2$d; вилучено %3$d.</string>
     <string name="clear_gallery_details">Очистити відомості про галереї</string>
     <string name="message_clear_gallery_details">Вилучити нещодавні відомості для всіх облікових записів і джерел? Завантаження, прогрес читання, закладки та обране буде збережено.</string>
     <string name="gallery_details_cleared">Відомості про галереї очищено</string>

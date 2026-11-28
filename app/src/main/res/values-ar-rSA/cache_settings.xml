@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">جارٍ فحص تفاصيل المعارض…</string>
     <string name="gallery_detail_usage_unavailable">تعذر قياس استخدام ذاكرة تفاصيل المعارض المؤقتة.</string>
     <string name="gallery_detail_never_accessed">لم يتم الوصول إليها</string>
-    <string name="summary_gallery_detail_usage">التفاصيل المخزنة: %1$d (%2$s من البيانات). آخر وصول: %3$s.</string>
+    <string name="summary_gallery_detail_usage">التفاصيل: %1$d (%2$s). آخر وصول: %3$s.</string>
+    <string name="title_gallery_detail_metrics">نشاط تخزين تفاصيل المعرض مؤقتًا</string>
+    <string name="gallery_detail_metrics_checking">جارٍ تحميل نشاط تخزين تفاصيل المعرض مؤقتًا…</string>
+    <string name="gallery_detail_metrics_unavailable">نشاط تخزين تفاصيل المعرض مؤقتًا غير متاح.</string>
+    <string name="summary_gallery_detail_metrics">إصابات %1$d، عدم إصابة %2$d (%3$s)؛ تحديثات ناجحة/فاشلة %4$d/%5$d؛ محذوف %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">لا قراءات؛ تحديثات ناجحة/فاشلة %1$d/%2$d؛ محذوف %3$d.</string>
     <string name="clear_gallery_details">مسح تفاصيل المعارض المخزنة</string>
     <string name="message_clear_gallery_details">هل تريد إزالة تفاصيل المعارض الأخيرة لجميع الحسابات والمصادر؟ ستبقى التنزيلات وسجل القراءة والعلامات المرجعية وبيانات المفضلة.</string>
     <string name="gallery_details_cleared">تم مسح تفاصيل المعارض</string>

@@ -140,14 +140,15 @@ public final class GalleryDetailRequests {
                     publish(Stage.MAIN, snapshot(galleries), null);
                 }
 
-                @Override public void onGalleryDetailCacheHit(List<GenericGallery> galleries, long syncedAt,
-                                                               java.util.function.BooleanSupplier valid) {
+                @Override public boolean onGalleryDetailCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                                                  java.util.function.BooleanSupplier valid) {
                     synchronized (lock) {
-                        if (terminated || !valid.getAsBoolean()) return;
+                        if (terminated || subscribers.isEmpty() || !valid.getAsBoolean()) return false;
                         cache = snapshot(galleries);
                         cacheSyncedAt = syncedAt;
                         cacheValid = valid;
                         for (Subscription subscriber : subscribers) enqueue(subscriber, Stage.CACHE, cache, null);
+                        return true;
                     }
                 }
 

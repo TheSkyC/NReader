@@ -650,6 +650,8 @@ public class InspectorV3 extends Thread implements Parcelable {
                 }
             }
         } catch (Exception e) {
+            if (galleryDetailStore != null && galleryDetailRequest != null && isGalleryCacheScopeCurrent())
+                galleryDetailStore.recordRefreshFailure(galleryDetailRequest);
             recordFavoriteRefreshFailure();
             recordSearchRefreshFailure();
             if (deliveryResponse != null && resultCurrent.getAsBoolean() && isAccountTagScopeCurrent()
@@ -736,13 +738,15 @@ public class InspectorV3 extends Thread implements Parcelable {
                 throw new IOException("Invalid cached gallery detail");
         } catch (IOException | RuntimeException error) {
             store.delete(request);
+            store.recordCacheMiss(request);
             LogUtility.w("Discarded invalid cached gallery detail", error);
             return;
         }
         if (deliveryResponse != null && isGalleryCacheScopeCurrent() && GalleryDetailCacheStore.isCurrent(request)) {
             java.util.function.BooleanSupplier valid = () -> isGalleryCacheScopeCurrent()
                 && GalleryDetailCacheStore.canDeliverCached(request);
-            deliveryResponse.onGalleryDetailCacheHit(Collections.singletonList(gallery), cached.syncedAt, valid);
+            if (deliveryResponse.onGalleryDetailCacheHit(Collections.singletonList(gallery), cached.syncedAt, valid))
+                store.recordCacheHit(request);
         }
     }
 
@@ -753,6 +757,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         GenericGallery gallery = galleries.get(0);
         if (gallery.getId() != id || !gallery.isValid() || gallery.getGalleryData().isIncomplete()
             || gallery.getPageCount() <= 0 || gallery.getPageCount() != gallery.getGalleryData().getPages().size()) return;
+        galleryDetailStore.recordRefreshSuccess(galleryDetailRequest);
         galleryDetailStore.save(galleryDetailRequest, response, System.currentTimeMillis());
     }
 
@@ -1079,8 +1084,9 @@ public class InspectorV3 extends Thread implements Parcelable {
         default void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
         }
 
-        default void onGalleryDetailCacheHit(List<GenericGallery> galleries, long syncedAt,
-                                             java.util.function.BooleanSupplier valid) {
+        default boolean onGalleryDetailCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                                java.util.function.BooleanSupplier valid) {
+            return false;
         }
 
         void onFailure(Exception e);

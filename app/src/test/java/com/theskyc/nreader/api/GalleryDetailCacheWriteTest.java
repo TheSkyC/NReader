@@ -77,6 +77,7 @@ public class GalleryDetailCacheWriteTest {
         AuthStore.saveApiKey(app, "account-a-test-key", true);
         String accountA = AuthStore.activeIdentity(app);
         assertNotNull(accountA);
+        GalleryDetailCacheStore.CacheMetrics initialMetrics = cacheMetrics();
         AtomicInteger calls = new AtomicInteger();
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
             boolean success = calls.getAndIncrement() == 0;
@@ -84,6 +85,10 @@ public class GalleryDetailCacheWriteTest {
         }).build();
         Result first = request();
         assertTrue(first.success);
+        assertEquals(1, first.cache.getCount());
+        GalleryDetailCacheStore.CacheMetrics afterSuccess = cacheMetrics();
+        assertEquals(initialMetrics.cacheMisses + 1, afterSuccess.cacheMisses);
+        assertEquals(initialMetrics.refreshSuccesses + 1, afterSuccess.refreshSuccesses);
         GalleryDetailCacheStore.CachedDetail saved = cached(accountA);
         assertNotNull(saved);
         assertFalse(saved.payload.contains("private"));
@@ -93,6 +98,10 @@ public class GalleryDetailCacheWriteTest {
         Result failed = request();
         assertFalse(failed.success);
         assertNotNull(failed.error);
+        assertEquals(0, failed.cache.getCount());
+        GalleryDetailCacheStore.CacheMetrics afterFailure = cacheMetrics();
+        assertEquals(afterSuccess.cacheHits + 1, afterFailure.cacheHits);
+        assertEquals(afterSuccess.refreshFailures + 1, afterFailure.refreshFailures);
         assertEquals(saved.payload, cached(accountA).payload);
         AuthStore.saveApiKey(app, "account-b-test-key", true);
         assertNull(cached(AuthStore.activeIdentity(app)));
@@ -307,6 +316,12 @@ public class GalleryDetailCacheWriteTest {
             return store.load(request, System.currentTimeMillis());
         } finally {
             GalleryDetailCacheStore.finishRequest(request);
+        }
+    }
+
+    private GalleryDetailCacheStore.CacheMetrics cacheMetrics() {
+        try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(app)) {
+            return store.cacheMetrics();
         }
     }
 

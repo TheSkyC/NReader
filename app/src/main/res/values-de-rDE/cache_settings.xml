@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Galeriedetails werden überprüft…</string>
     <string name="gallery_detail_usage_unavailable">Nutzung des Galeriedetail-Caches nicht verfügbar.</string>
     <string name="gallery_detail_never_accessed">Nie</string>
-    <string name="summary_gallery_detail_usage">Gespeicherte Details: %1$d (%2$s Daten). Zuletzt verwendet: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Details: %1$d (%2$s). Letzter Zugriff: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Aktivität des Detail-Caches</string>
+    <string name="gallery_detail_metrics_checking">Detail-Cacheaktivität wird geladen…</string>
+    <string name="gallery_detail_metrics_unavailable">Aktivität des Detail-Caches nicht verfügbar.</string>
+    <string name="summary_gallery_detail_metrics">Treffer %1$d, Fehlversuche %2$d (%3$s); Updates ok/fehlgeschlagen %4$d/%5$d; entfernt %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Keine Abrufe; Updates ok/fehlgeschlagen %1$d/%2$d; entfernt %3$d.</string>
     <string name="clear_gallery_details">Gespeicherte Galeriedetails löschen</string>
     <string name="message_clear_gallery_details">Zuletzt verwendete Galeriedetails für alle Konten und Quellen entfernen? Downloads, Lesefortschritt, Lesezeichen und Favoritendaten bleiben erhalten.</string>
     <string name="gallery_details_cleared">Galeriedetails gelöscht</string>

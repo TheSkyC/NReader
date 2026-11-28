@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Galeri ayrıntıları denetleniyor…</string>
     <string name="gallery_detail_usage_unavailable">Galeri ayrıntısı önbellek kullanımı alınamıyor.</string>
     <string name="gallery_detail_never_accessed">Hiç</string>
-    <string name="summary_gallery_detail_usage">Önbellekteki ayrıntılar: %1$d (%2$s veri). Son erişim: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Ayrıntı: %1$d (%2$s). Son erişim: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Ayrıntı önbelleği etkinliği</string>
+    <string name="gallery_detail_metrics_checking">Ayrıntı önbelleği etkinliği yükleniyor…</string>
+    <string name="gallery_detail_metrics_unavailable">Ayrıntı önbelleği etkinliği kullanılamıyor.</string>
+    <string name="summary_gallery_detail_metrics">İsabet %1$d, kaçırma %2$d (%3$s); yenileme başarılı/başarısız %4$d/%5$d; kaldırılan %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Okuma yok; yenileme başarılı/başarısız %1$d/%2$d; kaldırılan %3$d.</string>
     <string name="clear_gallery_details">Önbellekteki galeri ayrıntılarını temizle</string>
     <string name="message_clear_gallery_details">Tüm hesap ve kaynaklardaki son galeri ayrıntıları kaldırılsın mı? İndirilenler, okuma ilerlemesi, yer imleri ve favori verileri korunur.</string>
     <string name="gallery_details_cleared">Galeri ayrıntıları temizlendi</string>

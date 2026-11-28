@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Verifica dei dettagli delle gallerie…</string>
     <string name="gallery_detail_usage_unavailable">Utilizzo della cache dei dettagli non disponibile.</string>
     <string name="gallery_detail_never_accessed">Mai</string>
-    <string name="summary_gallery_detail_usage">Dettagli memorizzati: %1$d (%2$s di dati). Ultimo accesso: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Dettagli: %1$d (%2$s). Ultimo accesso: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Attività della cache dei dettagli</string>
+    <string name="gallery_detail_metrics_checking">Caricamento dell’attività della cache dei dettagli…</string>
+    <string name="gallery_detail_metrics_unavailable">Attività della cache dei dettagli non disponibile.</string>
+    <string name="summary_gallery_detail_metrics">Hit %1$d, miss %2$d (%3$s); aggiornamenti ok/ko %4$d/%5$d; rimossi %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Nessuna lettura; aggiornamenti ok/ko %1$d/%2$d; rimossi %3$d.</string>
     <string name="clear_gallery_details">Cancella i dettagli delle gallerie memorizzati</string>
     <string name="message_clear_gallery_details">Rimuovere i dettagli recenti di tutti gli account e di tutte le fonti? Download, avanzamento di lettura, segnalibri e preferiti saranno conservati.</string>
     <string name="gallery_details_cleared">Dettagli delle gallerie cancellati</string>

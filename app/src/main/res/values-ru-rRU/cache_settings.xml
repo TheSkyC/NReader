@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Проверка сведений о галереях…</string>
     <string name="gallery_detail_usage_unavailable">Размер кэша сведений о галереях недоступен.</string>
     <string name="gallery_detail_never_accessed">Нет данных</string>
-    <string name="summary_gallery_detail_usage">Сохранено сведений: %1$d (%2$s данных). Последний доступ: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Сведения: %1$d (%2$s). Последний доступ: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Статистика кэша сведений</string>
+    <string name="gallery_detail_metrics_checking">Загрузка статистики кэша сведений…</string>
+    <string name="gallery_detail_metrics_unavailable">Статистика кэша сведений недоступна.</string>
+    <string name="summary_gallery_detail_metrics">Попадания %1$d, промахи %2$d (%3$s); обновления успешные/неудачные %4$d/%5$d; удалено %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Обращений нет; обновления успешные/неудачные %1$d/%2$d; удалено %3$d.</string>
     <string name="clear_gallery_details">Очистить сведения о галереях</string>
     <string name="message_clear_gallery_details">Удалить недавно просмотренные сведения для всех аккаунтов и источников? Загрузки, прогресс чтения, закладки и избранное сохранятся.</string>
     <string name="gallery_details_cleared">Сведения о галереях очищены</string>

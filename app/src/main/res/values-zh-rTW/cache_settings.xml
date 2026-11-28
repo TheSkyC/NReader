@@ -94,7 +94,12 @@
     <string name="gallery_detail_usage_checking">正在檢查作品詳情快取…</string>
     <string name="gallery_detail_usage_unavailable">無法取得作品詳情快取用量。</string>
     <string name="gallery_detail_never_accessed">從未瀏覽</string>
-    <string name="summary_gallery_detail_usage">已快取詳情：%1$d 項（資料 %2$s）。最近瀏覽：%3$s。</string>
+    <string name="summary_gallery_detail_usage">詳情：%1$d 項（%2$s）。最近瀏覽：%3$s。</string>
+    <string name="title_gallery_detail_metrics">詳情快取活動</string>
+    <string name="gallery_detail_metrics_checking">正在載入詳情快取活動…</string>
+    <string name="gallery_detail_metrics_unavailable">詳情快取活動無法使用。</string>
+    <string name="summary_gallery_detail_metrics">命中 %1$d、未命中 %2$d（%3$s）；更新成功/失敗 %4$d/%5$d；淘汰 %6$d。</string>
+    <string name="summary_gallery_detail_metrics_empty">尚無讀取；更新成功/失敗 %1$d/%2$d；淘汰 %3$d。</string>
     <string name="clear_gallery_details">清除作品詳情快取</string>
     <string name="message_clear_gallery_details">清除所有帳號和來源的近期作品詳情？已下載作品、閱讀進度、書籤和收藏資料會保留。</string>
     <string name="gallery_details_cleared">作品詳情快取已清除</string>

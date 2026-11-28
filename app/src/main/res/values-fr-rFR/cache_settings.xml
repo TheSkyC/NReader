@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Vérification des détails de galerie…</string>
     <string name="gallery_detail_usage_unavailable">Utilisation du cache des détails indisponible.</string>
     <string name="gallery_detail_never_accessed">Jamais</string>
-    <string name="summary_gallery_detail_usage">Détails en cache : %1$d (%2$s de données). Dernier accès : %3$s.</string>
+    <string name="summary_gallery_detail_usage">Détails : %1$d (%2$s). Dernier accès : %3$s.</string>
+    <string name="title_gallery_detail_metrics">Activité du cache des détails</string>
+    <string name="gallery_detail_metrics_checking">Chargement de l’activité du cache des détails…</string>
+    <string name="gallery_detail_metrics_unavailable">Activité du cache des détails indisponible.</string>
+    <string name="summary_gallery_detail_metrics">Succès %1$d, échecs %2$d (%3$s) ; actualisations ok/échec %4$d/%5$d ; supprimés %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Aucune lecture ; actualisations ok/échec %1$d/%2$d ; supprimés %3$d.</string>
     <string name="clear_gallery_details">Effacer les détails de galerie en cache</string>
     <string name="message_clear_gallery_details">Supprimer les détails récents de tous les comptes et toutes les sources ? Les téléchargements, la progression, les favoris et les marque-pages seront conservés.</string>
     <string name="gallery_details_cleared">Détails de galerie effacés</string>

@@ -459,6 +459,11 @@
                 android:title="@string/title_gallery_detail_usage"
                 app:iconSpaceReserved="false" />
             <Preference
+                android:key="@string/preference_key_gallery_detail_metrics"
+                android:summary="@string/gallery_detail_metrics_checking"
+                android:title="@string/title_gallery_detail_metrics"
+                app:iconSpaceReserved="false" />
+            <Preference
                 android:key="@string/preference_key_gallery_detail_clear"
                 android:title="@string/clear_gallery_details"
                 app:iconSpaceReserved="false" />

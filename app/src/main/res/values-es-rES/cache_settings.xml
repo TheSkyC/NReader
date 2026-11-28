@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">Comprobando detalles de galerías…</string>
     <string name="gallery_detail_usage_unavailable">Uso de la caché de detalles no disponible.</string>
     <string name="gallery_detail_never_accessed">Nunca</string>
-    <string name="summary_gallery_detail_usage">Detalles en caché: %1$d (%2$s de datos). Último acceso: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Detalles: %1$d (%2$s). Último acceso: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Actividad de la caché de detalles</string>
+    <string name="gallery_detail_metrics_checking">Cargando actividad de la caché de detalles…</string>
+    <string name="gallery_detail_metrics_unavailable">La actividad de la caché de detalles no está disponible.</string>
+    <string name="summary_gallery_detail_metrics">Aciertos %1$d, fallos %2$d (%3$s); actualizaciones ok/fallidas %4$d/%5$d; eliminados %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Sin lecturas; actualizaciones ok/fallidas %1$d/%2$d; eliminados %3$d.</string>
     <string name="clear_gallery_details">Borrar detalles de galerías en caché</string>
     <string name="message_clear_gallery_details">¿Eliminar los detalles recientes de todas las cuentas y fuentes? Se conservarán las descargas, el progreso de lectura, los marcadores y los favoritos.</string>
     <string name="gallery_details_cleared">Detalles de galerías borrados</string>

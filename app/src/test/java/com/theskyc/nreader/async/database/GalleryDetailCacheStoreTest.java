@@ -109,6 +109,82 @@ public class GalleryDetailCacheStoreTest {
         assertNotNull(load(SOURCE, "account-a", 1, 401));
         assertNull(load(SOURCE, "account-a", 2, 402));
         assertNotNull(load(SOURCE, "account-a", 3, 403));
+        assertEquals(1, store.cacheMetrics().entryEvictions);
+    }
+
+    @Test public void recordsAggregateMetricsAndKeepsThemAfterUserClear() {
+        GalleryDetailCacheStore.Request missing = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 10);
+        try {
+            assertNull(store.load(missing, 100));
+            assertTrue(store.recordRefreshSuccess(missing));
+            assertTrue(store.recordRefreshFailure(missing));
+        } finally {
+            GalleryDetailCacheStore.finishRequest(missing);
+        }
+
+        GalleryDetailCacheStore.Request write = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 11);
+        try {
+            assertTrue(store.save(write, detail(11, "cached"), 200));
+        } finally {
+            GalleryDetailCacheStore.finishRequest(write);
+        }
+        GalleryDetailCacheStore.Request hit = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 11);
+        try {
+            assertNotNull(store.load(hit, 300));
+            assertTrue(store.recordCacheHit(hit));
+        } finally {
+            GalleryDetailCacheStore.finishRequest(hit);
+        }
+
+        GalleryDetailCacheStore.CacheMetrics beforeClear = store.cacheMetrics();
+        assertEquals(1, beforeClear.cacheHits);
+        assertEquals(1, beforeClear.cacheMisses);
+        assertEquals(1, beforeClear.refreshSuccesses);
+        assertEquals(1, beforeClear.refreshFailures);
+
+        GalleryDetailCacheStore.ClearToken token = GalleryDetailCacheStore.markClearPending();
+        store.clearAll(token);
+        GalleryDetailCacheStore.CacheMetrics afterClear = store.cacheMetrics();
+        assertEquals(0, store.stats().entries);
+        assertEquals(beforeClear.cacheHits, afterClear.cacheHits);
+        assertEquals(beforeClear.cacheMisses, afterClear.cacheMisses);
+        assertEquals(beforeClear.refreshSuccesses, afterClear.refreshSuccesses);
+        assertEquals(beforeClear.refreshFailures, afterClear.refreshFailures);
+        assertEquals(beforeClear.entryEvictions, afterClear.entryEvictions);
+    }
+
+    @Test public void staleLookupsDoNotCountAsMisses() {
+        GalleryDetailCacheStore.Request stale = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 13);
+        GalleryDetailCacheStore.Request current = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 13);
+        try {
+            assertNull(store.load(stale, 100));
+            assertEquals(0, store.cacheMetrics().cacheMisses);
+            assertNull(store.load(current, 101));
+            assertEquals(1, store.cacheMetrics().cacheMisses);
+        } finally {
+            GalleryDetailCacheStore.finishRequest(stale);
+            GalleryDetailCacheStore.finishRequest(current);
+        }
+    }
+
+    @Test public void migratesVersionOneWithoutDroppingCachedDetails() {
+        save(12, 100);
+        database.execSQL("DROP TABLE `" + GalleryDetailCacheStore.METRICS_TABLE + "`");
+        database.setVersion(1);
+
+        GalleryDetailCacheStore.initializeDatabase(database);
+
+        assertEquals(2, database.getVersion());
+        try (Cursor cursor = database.rawQuery("SELECT COUNT(*) FROM `" + GalleryDetailCacheStore.TABLE + "`", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(1, cursor.getInt(0));
+        }
+        GalleryDetailCacheStore.CacheMetrics metrics = store.cacheMetrics();
+        assertEquals(0, metrics.cacheHits);
+        assertEquals(0, metrics.cacheMisses);
+        assertEquals(0, metrics.refreshSuccesses);
+        assertEquals(0, metrics.refreshFailures);
+        assertEquals(0, metrics.entryEvictions);
     }
 
     @Test public void byteBudgetEvictsOldEntriesAndRejectsAnOversizedReplacement() {
@@ -163,6 +239,7 @@ public class GalleryDetailCacheStoreTest {
         corrupt.put("payload", "broken");
         database.update(GalleryDetailCacheStore.TABLE, corrupt, "gallery_id=1", null);
         assertNull(load(SOURCE, "account-a", 1, 300));
+        assertEquals(1, store.cacheMetrics().cacheMisses);
         assertNotNull(load(SOURCE, "account-a", 2, 301));
         try (Cursor cursor = database.rawQuery("SELECT COUNT(*) FROM `" + GalleryDetailCacheStore.TABLE + "`", null)) {
             assertTrue(cursor.moveToFirst());

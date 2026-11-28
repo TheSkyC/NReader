@@ -93,7 +93,12 @@
     <string name="gallery_detail_usage_checking">作品詳細を確認しています…</string>
     <string name="gallery_detail_usage_unavailable">作品詳細キャッシュの使用量を取得できません。</string>
     <string name="gallery_detail_never_accessed">未使用</string>
-    <string name="summary_gallery_detail_usage">キャッシュ済み詳細: %1$d 件（データ %2$s）。最終アクセス: %3$s。</string>
+    <string name="summary_gallery_detail_usage">詳細: %1$d 件（%2$s）。最終アクセス: %3$s。</string>
+    <string name="title_gallery_detail_metrics">詳細キャッシュの利用状況</string>
+    <string name="gallery_detail_metrics_checking">詳細キャッシュの利用状況を読み込み中…</string>
+    <string name="gallery_detail_metrics_unavailable">詳細キャッシュの利用状況を取得できません。</string>
+    <string name="summary_gallery_detail_metrics">ヒット %1$d、ミス %2$d（%3$s）、更新成功/失敗 %4$d/%5$d、削除 %6$d。</string>
+    <string name="summary_gallery_detail_metrics_empty">読み込みなし。更新成功/失敗 %1$d/%2$d、削除 %3$d。</string>
     <string name="clear_gallery_details">キャッシュ済み作品詳細を消去</string>
     <string name="message_clear_gallery_details">すべてのアカウントとソースの最近の作品詳細を削除しますか？ダウンロード、読書位置、ブックマーク、お気に入りデータは保持されます。</string>
     <string name="gallery_details_cleared">作品詳細を消去しました</string>

@@ -26,7 +26,8 @@ import java.util.Map;
 /** Stores bounded, regenerable detail records independently of the user database. */
 public final class GalleryDetailCacheStore implements AutoCloseable {
     static final String TABLE = "GalleryDetails";
-    private static final int DATABASE_VERSION = 1;
+    static final String METRICS_TABLE = "GalleryDetailCacheMetrics";
+    private static final int DATABASE_VERSION = 2;
     private static final Object LOCK = new Object();
     // Keep states alive while a queued delivery can still reference its request.
     private static final Map<String, StateReference> requests = new HashMap<>();
@@ -67,22 +68,7 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             null, SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.CREATE_IF_NECESSARY);
         boolean initialized = false;
         try {
-            synchronized (LOCK) {
-                int version = database.getVersion();
-                if (version == 0) {
-                    database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
-                    database.beginTransaction();
-                    try {
-                        createTable(database);
-                        database.setVersion(DATABASE_VERSION);
-                        database.setTransactionSuccessful();
-                    } finally {
-                        database.endTransaction();
-                    }
-                } else if (version != DATABASE_VERSION) {
-                    throw new IllegalStateException("Unsupported gallery detail cache version");
-                }
-            }
+            initializeDatabase(database);
             initialized = true;
             return new GalleryDetailCacheStore(database, 250, 32L * 1024 * 1024, true,
                 context.getApplicationContext());
@@ -98,6 +84,38 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             + "`payload_bytes` INTEGER NOT NULL, `payload` TEXT NOT NULL,"
             + "PRIMARY KEY (`source_hash`, `identity_hash`, `gallery_id`))");
         database.execSQL("CREATE INDEX IF NOT EXISTS `GalleryDetailsAccess` ON `" + TABLE + "` (`accessed_at`)");
+        createMetricsTable(database);
+    }
+
+    static void initializeDatabase(SQLiteDatabase database) {
+        synchronized (LOCK) {
+            int version = database.getVersion();
+            if (version == DATABASE_VERSION) return;
+            if (version != 0 && version != 1)
+                throw new IllegalStateException("Unsupported gallery detail cache version");
+            if (version == 0) database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
+            database.beginTransaction();
+            try {
+                if (version == 0) createTable(database);
+                else createMetricsTable(database);
+                database.setVersion(DATABASE_VERSION);
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+            }
+        }
+    }
+
+    private static void createMetricsTable(SQLiteDatabase database) {
+        database.execSQL("CREATE TABLE IF NOT EXISTS `" + METRICS_TABLE + "` ("
+            + "`id` INTEGER PRIMARY KEY CHECK (`id`=1),"
+            + "`cache_hits` INTEGER NOT NULL DEFAULT 0,"
+            + "`cache_misses` INTEGER NOT NULL DEFAULT 0,"
+            + "`refresh_successes` INTEGER NOT NULL DEFAULT 0,"
+            + "`refresh_failures` INTEGER NOT NULL DEFAULT 0,"
+            + "`entry_evictions` INTEGER NOT NULL DEFAULT 0"
+            + ")");
+        database.execSQL("INSERT OR IGNORE INTO `" + METRICS_TABLE + "` (`id`) VALUES (1)");
     }
 
     @NonNull
@@ -150,18 +168,23 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
                     "CASE WHEN length(CAST(payload AS BLOB)) <= " + GalleryDetailCachePayload.MAX_BYTES
                         + " THEN payload ELSE NULL END"},
                 "source_hash=? AND identity_hash=? AND gallery_id=?", args(request), null, null, null, "1")) {
-                if (!cursor.moveToFirst()) return null;
+                if (!cursor.moveToFirst()) {
+                    incrementMetric("cache_misses");
+                    return null;
+                }
                 String payload = cursor.getString(3);
                 long bytes = cursor.getLong(2);
                 if (cursor.getLong(0) != GalleryDetailCachePayload.SCHEMA_VERSION || payload == null
                     || bytes <= 0 || bytes > GalleryDetailCachePayload.MAX_BYTES
                     || payload.getBytes(StandardCharsets.UTF_8).length != bytes) {
                     deleteLocked(request);
+                    incrementMetric("cache_misses");
                     return null;
                 }
                 String sanitized = GalleryDetailCachePayload.create(payload, request.galleryId);
                 if (sanitized == null) {
                     deleteLocked(request);
+                    incrementMetric("cache_misses");
                     return null;
                 }
                 ContentValues values = new ContentValues();
@@ -244,6 +267,34 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         }
     }
 
+    @NonNull
+    public CacheMetrics cacheMetrics() {
+        synchronized (LOCK) {
+            try (Cursor cursor = database.rawQuery("SELECT cache_hits, cache_misses, refresh_successes, "
+                + "refresh_failures, entry_evictions FROM `" + METRICS_TABLE + "` WHERE id=1", null)) {
+                if (!cursor.moveToFirst()) return CacheMetrics.EMPTY;
+                return new CacheMetrics(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2),
+                    cursor.getLong(3), cursor.getLong(4));
+            }
+        }
+    }
+
+    public boolean recordCacheHit(@NonNull Request request) {
+        return recordRequestMetric(request, "cache_hits");
+    }
+
+    public boolean recordCacheMiss(@NonNull Request request) {
+        return recordRequestMetric(request, "cache_misses");
+    }
+
+    public boolean recordRefreshSuccess(@NonNull Request request) {
+        return recordRequestMetric(request, "refresh_successes");
+    }
+
+    public boolean recordRefreshFailure(@NonNull Request request) {
+        return recordRequestMetric(request, "refresh_failures");
+    }
+
     private void refreshLimitsLocked() {
         if (applicationContext == null) return;
         SharedPreferences preferences = applicationContext.getSharedPreferences("Settings", Context.MODE_PRIVATE);
@@ -276,6 +327,7 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
                 long rowId = cursor.getLong(0), entryBytes = cursor.getLong(1);
                 if (database.delete(TABLE, "rowid=?", new String[]{Long.toString(rowId)}) != 1)
                     throw new IllegalStateException("Unable to evict gallery detail cache entry");
+                incrementMetric("entry_evictions");
                 count--;
                 bytes -= entryBytes;
             }
@@ -323,6 +375,24 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
 
     private void deleteLocked(Request request) {
         database.delete(TABLE, "source_hash=? AND identity_hash=? AND gallery_id=?", args(request));
+    }
+
+    private boolean recordRequestMetric(Request request, String column) {
+        synchronized (LOCK) {
+            if (!isCurrentLocked(request)) return false;
+            incrementMetric(column);
+            return true;
+        }
+    }
+
+    private void incrementMetric(String column) {
+        try {
+            database.execSQL("UPDATE `" + METRICS_TABLE + "` SET `" + column + "`="
+                + "CASE WHEN `" + column + "` < ? THEN `" + column + "` + 1 ELSE `" + column + "` END "
+                + "WHERE `id`=1", new Object[]{Long.MAX_VALUE});
+        } catch (RuntimeException error) {
+            LogUtility.w("Unable to update gallery detail cache metrics", error);
+        }
     }
 
     private static boolean isCurrentLocked(Request request) {
@@ -406,6 +476,24 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             this.entries = entries;
             this.bytes = bytes;
             this.lastAccessedAt = lastAccessedAt;
+        }
+    }
+
+    public static final class CacheMetrics {
+        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0);
+        public final long cacheHits;
+        public final long cacheMisses;
+        public final long refreshSuccesses;
+        public final long refreshFailures;
+        public final long entryEvictions;
+
+        CacheMetrics(long cacheHits, long cacheMisses, long refreshSuccesses,
+                     long refreshFailures, long entryEvictions) {
+            this.cacheHits = cacheHits;
+            this.cacheMisses = cacheMisses;
+            this.refreshSuccesses = refreshSuccesses;
+            this.refreshFailures = refreshFailures;
+            this.entryEvictions = entryEvictions;
         }
     }
 }

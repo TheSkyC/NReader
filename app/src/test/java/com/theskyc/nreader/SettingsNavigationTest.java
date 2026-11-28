@@ -457,13 +457,19 @@ public class SettingsNavigationTest {
                 limit.getSummary().toString());
             Preference clear = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_clear));
             Preference usage = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_usage));
+            Preference metrics = activity.fragment.findPreference(
+                application.getString(R.string.preference_key_gallery_detail_metrics));
+            assertNotNull(metrics);
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            while (!clear.isEnabled() && System.nanoTime() < deadline) {
+            while ((!clear.isEnabled() || metrics.getSummary() == null
+                || metrics.getSummary().toString().equals(activity.getString(R.string.gallery_detail_metrics_checking)))
+                && System.nanoTime() < deadline) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 Thread.sleep(10);
             }
             assertTrue(clear.isEnabled());
             assertTrue(usage.getSummary().toString().contains("1"));
+            assertFalse(metrics.getSummary().toString().contains("%1$"));
             clear.performClick();
             AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();

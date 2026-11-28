@@ -898,6 +898,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         SettingsActivity activity = act;
         if (!isAdded() || !isResumed() || activity == null) return;
         Preference usage = findPreference(getString(R.string.preference_key_gallery_detail_usage));
+        Preference metrics = findPreference(getString(R.string.preference_key_gallery_detail_metrics));
         Preference clear = findPreference(getString(R.string.preference_key_gallery_detail_clear));
         if (usage == null || clear == null || galleryDetailClearInProgress) return;
         int generation = galleryDetailCacheGeneration.incrementAndGet();
@@ -905,19 +906,23 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         Context application = activity.getApplicationContext();
         FAVORITE_PAGE_CACHE_WORKER.execute(() -> {
             GalleryDetailCacheStore.Stats stats = null;
+            GalleryDetailCacheStore.CacheMetrics cacheMetrics = null;
             RuntimeException failure = null;
             try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
                 stats = store.stats();
+                cacheMetrics = store.cacheMetrics();
             } catch (RuntimeException error) {
                 failure = error;
             }
             GalleryDetailCacheStore.Stats result = stats;
+            GalleryDetailCacheStore.CacheMetrics metricsResult = cacheMetrics;
             RuntimeException error = failure;
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || !isResumed() || getActivity() != activity || activity.isFinishing()
                     || galleryDetailCacheGeneration.get() != generation || galleryDetailClearInProgress) return;
                 if (error != null || result == null) {
                     usage.setSummary(R.string.gallery_detail_usage_unavailable);
+                    if (metrics != null) metrics.setSummary(R.string.gallery_detail_metrics_unavailable);
                     return;
                 }
                 String lastAccessed = result.lastAccessedAt <= 0
@@ -927,6 +932,27 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 usage.setSummary(getString(R.string.summary_gallery_detail_usage,
                     result.entries, Formatter.formatFileSize(activity, result.bytes), lastAccessed));
                 clear.setEnabled(result.entries > 0);
+                if (metrics != null) {
+                    if (metricsResult == null) {
+                        metrics.setSummary(R.string.gallery_detail_metrics_unavailable);
+                    } else {
+                        long lookups = metricsResult.cacheHits > Long.MAX_VALUE - metricsResult.cacheMisses
+                            ? Long.MAX_VALUE : metricsResult.cacheHits + metricsResult.cacheMisses;
+                        if (lookups == 0) {
+                            metrics.setSummary(getString(R.string.summary_gallery_detail_metrics_empty,
+                                metricsResult.refreshSuccesses, metricsResult.refreshFailures,
+                                metricsResult.entryEvictions));
+                        } else {
+                            String hitRate = NumberFormat.getPercentInstance(
+                                activity.getResources().getConfiguration().getLocales().get(0))
+                                .format((double) metricsResult.cacheHits / lookups);
+                            metrics.setSummary(getString(R.string.summary_gallery_detail_metrics,
+                                metricsResult.cacheHits, metricsResult.cacheMisses, hitRate,
+                                metricsResult.refreshSuccesses, metricsResult.refreshFailures,
+                                metricsResult.entryEvictions));
+                        }
+                    }
+                }
             });
         });
     }

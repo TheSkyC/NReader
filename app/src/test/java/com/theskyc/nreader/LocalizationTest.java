@@ -202,8 +202,18 @@ public class LocalizationTest {
             assertArrayEquals(languageTag, new String[]{"16", "32", "64"},
                 resources.getStringArray(R.array.gallery_detail_quota_values));
             assertFalse(languageTag, resources.getString(R.string.settings_gallery_detail_cache).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.title_gallery_detail_metrics).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.gallery_detail_metrics_checking).isEmpty());
             String usage = resources.getString(R.string.summary_gallery_detail_usage, 12, "3 MB", "now");
+            String metrics = resources.getString(R.string.summary_gallery_detail_metrics,
+                12, 3, "80%", 9, 1, 4);
+            String emptyMetrics = resources.getString(R.string.summary_gallery_detail_metrics_empty, 9, 1, 4);
             assertFalse(languageTag, usage.contains("%1$") || usage.contains("%2$") || usage.contains("%3$"));
+            assertFalse(languageTag, metrics.contains("%1$") || metrics.contains("%2$")
+                || metrics.contains("%3$") || metrics.contains("%4$")
+                || metrics.contains("%5$") || metrics.contains("%6$"));
+            assertFalse(languageTag, emptyMetrics.contains("%1$") || emptyMetrics.contains("%2$")
+                || emptyMetrics.contains("%3$"));
             assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_limit, "250").contains("%1$"));
             assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_quota, "32 MiB").contains("%1$"));
         }

@@ -81,6 +81,7 @@
     <string name="preference_key_gallery_detail_limit" translatable="false">gallery_detail_limit</string>
     <string name="preference_key_gallery_detail_quota" translatable="false">gallery_detail_quota</string>
     <string name="preference_key_gallery_detail_usage" translatable="false">gallery_detail_usage</string>
+    <string name="preference_key_gallery_detail_metrics" translatable="false">gallery_detail_metrics</string>
     <string name="preference_key_gallery_detail_clear" translatable="false">gallery_detail_clear</string>
     <string name="settings_gallery_detail_cache">Recent gallery details</string>
     <string name="title_gallery_detail_limit">Detail record limit</string>
@@ -91,7 +92,12 @@
     <string name="gallery_detail_usage_checking">Checking gallery details…</string>
     <string name="gallery_detail_usage_unavailable">Gallery detail cache usage unavailable.</string>
     <string name="gallery_detail_never_accessed">Never</string>
-    <string name="summary_gallery_detail_usage">Cached details: %1$d (%2$s of data). Last accessed: %3$s.</string>
+    <string name="summary_gallery_detail_usage">Details: %1$d (%2$s). Last access: %3$s.</string>
+    <string name="title_gallery_detail_metrics">Detail cache activity</string>
+    <string name="gallery_detail_metrics_checking">Loading detail cache activity…</string>
+    <string name="gallery_detail_metrics_unavailable">Detail cache activity unavailable.</string>
+    <string name="summary_gallery_detail_metrics">Hits %1$d, misses %2$d (%3$s); successful refreshes %4$d, failed refreshes %5$d; evicted entries %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">No reads; successful refreshes %1$d, failed refreshes %2$d; evicted entries %3$d.</string>
     <string name="clear_gallery_details">Clear cached gallery details</string>
     <string name="message_clear_gallery_details">Remove recent gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorite data are kept.</string>
     <string name="gallery_details_cleared">Gallery details cleared</string>
