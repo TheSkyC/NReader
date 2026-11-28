@@ -42,6 +42,7 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.cache.CacheDirectories;
+import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.settings.Global;
@@ -79,6 +80,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     private final BiConsumer<Integer, Float> onPageTap;
     @Nullable private OnPageDoubleTapListener onPageDoubleTap;
     @Nullable private Runnable onAccessibilityToggleControls;
+    @Nullable private Runnable onPageLoadChanged;
     @Nullable private BiConsumer<View, Runnable> imageTransition;
     @Nullable private Consumer<View> imageTransitionCancellation;
     private final Executor retryExecutor;
@@ -244,6 +246,15 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             RecyclerView.ViewHolder holder = recycler.getChildViewHolder(recycler.getChildAt(index));
             if (holder instanceof Holder) updateAccessibilityAction((Holder) holder);
         }
+    }
+
+    public void setOnPageLoadChanged(@Nullable Runnable listener) {
+        onPageLoadChanged = listener;
+    }
+
+    private void notifyPageLoadChanged() {
+        Runnable listener = onPageLoadChanged;
+        if (listener != null) mainHandler.post(listener);
     }
 
     public void setFilterMode(int mode) {
@@ -580,11 +591,14 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         holder.image.setImageDrawable(null);
         Object source = pageSource(gallery, directory, position);
         holder.source = source;
+        holder.cacheOrigin = null;
         if (source == null || manager == null) {
             holder.showError(source == null && gallery instanceof Gallery);
+            notifyPageLoadChanged();
             return;
         }
         holder.showLoading();
+        notifyPageLoadChanged();
         Context context = holder.image.getContext();
         int width = Math.max(1, Math.min(MAX_DECODE_WIDTH, context.getResources().getDisplayMetrics().widthPixels));
         int angle = rotations.angle(position);
@@ -602,6 +616,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
                                             @NonNull Target<Drawable> target, boolean firstResource) {
                     if (generation != holder.generation) return true;
                     holder.showError(source instanceof android.net.Uri);
+                    notifyPageLoadChanged();
                     return false;
                 }
 
@@ -610,7 +625,9 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
                                                @NonNull Target<Drawable> target, @NonNull DataSource dataSource,
                                                boolean firstResource) {
                     if (generation != holder.generation) return true;
+                    holder.cacheOrigin = ReaderCacheOrigin.from(dataSource);
                     holder.showImage();
+                    notifyPageLoadChanged();
                     holder.image.post(() -> {
                         if (generation == holder.generation) maybeStartTiles(holder);
                     });
@@ -641,6 +658,12 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION
             || holder.status.getVisibility() != View.GONE || holder.image.getDrawable() == null) return null;
         return holder.source;
+    }
+
+    @Nullable
+    public ReaderCacheOrigin cacheOrigin(@NonNull RecyclerView.ViewHolder viewHolder) {
+        if (!(viewHolder instanceof Holder) || loadedSource(viewHolder) == null) return null;
+        return ((Holder) viewHolder).cacheOrigin;
     }
 
     @Nullable
@@ -682,6 +705,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         final View retry;
         int generation;
         int tileGeneration;
+        @Nullable ReaderCacheOrigin cacheOrigin;
         @Nullable ContinuousTileOpener.Request<ContinuousTileSnapshotSession> tileRequest;
         @Nullable ContinuousTileDrawable tileDrawable;
         @Nullable ContinuousTileSnapshotSession tileSession;
@@ -774,6 +798,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         }
 
         void showError(boolean networkPage) {
+            cacheOrigin = null;
             status.setVisibility(View.VISIBLE);
             loading.setVisibility(View.GONE);
             ReaderLoadErrorMessage.apply(error, networkPage);

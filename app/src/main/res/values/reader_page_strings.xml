@@ -18,6 +18,9 @@
     <string name="summary_reader_prefetch_metrics_empty">No prefetch data or canceled requests recorded yet.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Prefetch activity is unavailable.</string>
     <string name="summary_reader_prefetch_metrics">Response data: %1$s. Active requests canceled: %2$s.</string>
+    <string name="reader_cache_status_title">Image cache source</string>
+    <string name="reader_cache_status_memory">This page image was served from memory cache.</string>
+    <string name="reader_cache_status_disk">This page image was read from the on-device image cache.</string>
     <string-array name="reader_prefetch_entries">
         <item>Off</item>
         <item>2 pages</item>

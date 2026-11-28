@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">Noch keine Vorabladedaten oder abgebrochenen Anfragen erfasst.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Vorabladestatistik nicht verfügbar.</string>
     <string name="summary_reader_prefetch_metrics">Empfangene Daten: %1$s. Abgebrochene aktive Anfragen: %2$s.</string>
+    <string name="reader_cache_status_title">Bild-Cache-Quelle</string>
+    <string name="reader_cache_status_memory">Dieses Seitenbild stammt aus dem Arbeitsspeicher-Cache.</string>
+    <string name="reader_cache_status_disk">Dieses Seitenbild wurde aus dem Bild-Cache auf dem Gerät gelesen.</string>
 </resources>

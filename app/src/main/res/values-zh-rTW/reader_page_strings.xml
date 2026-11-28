@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">尚無預載資料或已取消要求的記錄。</string>
     <string name="summary_reader_prefetch_metrics_unavailable">預載統計暫時無法使用。</string>
     <string name="summary_reader_prefetch_metrics">接收回應資料：%1$s。已取消的進行中要求：%2$s。</string>
+    <string name="reader_cache_status_title">圖片快取來源</string>
+    <string name="reader_cache_status_memory">此頁圖片來自記憶體快取。</string>
+    <string name="reader_cache_status_disk">此頁圖片從裝置圖片磁碟快取讀取。</string>
 </resources>

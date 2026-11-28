@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">Данные предзагрузки и отменённые запросы пока не зарегистрированы.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Статистика предзагрузки недоступна.</string>
     <string name="summary_reader_prefetch_metrics">Получено данных: %1$s. Отменено активных запросов: %2$s.</string>
+    <string name="reader_cache_status_title">Источник кэша изображений</string>
+    <string name="reader_cache_status_memory">Изображение страницы загружено из кэша в памяти.</string>
+    <string name="reader_cache_status_disk">Изображение страницы прочитано из дискового кэша устройства.</string>
 </resources>

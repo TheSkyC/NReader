@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">尚无预加载数据或已取消请求的记录。</string>
     <string name="summary_reader_prefetch_metrics_unavailable">预加载统计暂不可用。</string>
     <string name="summary_reader_prefetch_metrics">接收响应数据：%1$s。已取消的活动请求：%2$s。</string>
+    <string name="reader_cache_status_title">图片缓存来源</string>
+    <string name="reader_cache_status_memory">此页面图片来自内存缓存。</string>
+    <string name="reader_cache_status_disk">此页面图片从设备图片磁盘缓存读取。</string>
 </resources>

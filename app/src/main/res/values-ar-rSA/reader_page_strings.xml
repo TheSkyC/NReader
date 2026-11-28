@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">لم تُسجّل بيانات تحميل مسبق أو طلبات ملغاة بعد.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">نشاط التحميل المسبق غير متاح.</string>
     <string name="summary_reader_prefetch_metrics">بيانات الاستجابة: %1$s. الطلبات النشطة الملغاة: %2$s.</string>
+    <string name="reader_cache_status_title">مصدر ذاكرة الصور المؤقتة</string>
+    <string name="reader_cache_status_memory">تم تحميل صورة هذه الصفحة من ذاكرة التخزين المؤقت في الذاكرة.</string>
+    <string name="reader_cache_status_disk">تمت قراءة صورة هذه الصفحة من ذاكرة الصور المؤقتة على الجهاز.</string>
 </resources>

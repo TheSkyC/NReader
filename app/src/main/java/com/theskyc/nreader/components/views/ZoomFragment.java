@@ -38,6 +38,7 @@ import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
 import com.theskyc.nreader.components.reader.ReaderScaleMode;
 import com.theskyc.nreader.components.reader.ReaderImageFilter;
@@ -78,6 +79,7 @@ public class ZoomFragment extends Fragment {
     private int saturation;
     private float initialScale;
     private boolean completedDownload = false;
+    @Nullable private ReaderCacheOrigin cacheOrigin;
     private ImageViewTarget<Drawable> target = null;
     private boolean loadOnCreate = true;
 
@@ -217,6 +219,8 @@ public class ZoomFragment extends Fragment {
             @Override
             public void onLoadStarted(@Nullable Drawable placeholder) {
                 super.onLoadStarted(placeholder);
+                cacheOrigin = null;
+                notifyCacheOriginChanged();
                 loadingView.setVisibility(View.VISIBLE);
                 errorView.setVisibility(View.GONE);
             }
@@ -224,6 +228,8 @@ public class ZoomFragment extends Fragment {
             @Override
             public void onLoadFailed(@Nullable Drawable errorDrawable) {
                 super.onLoadFailed(errorDrawable);
+                cacheOrigin = null;
+                notifyCacheOriginChanged();
                 loadingView.setVisibility(View.GONE);
                 ReaderLoadErrorMessage.apply(errorMessage, pageFile == null && url != null);
                 errorView.setVisibility(View.VISIBLE);
@@ -243,6 +249,8 @@ public class ZoomFragment extends Fragment {
             @Override
             public void onLoadCleared(@Nullable Drawable placeholder) {
                 super.onLoadCleared(placeholder);
+                cacheOrigin = null;
+                notifyCacheOriginChanged();
                 loadingView.setVisibility(View.GONE);
                 errorView.setVisibility(View.GONE);
             }
@@ -306,6 +314,16 @@ public class ZoomFragment extends Fragment {
 
     public int getPageIndex() {
         return pageIndex;
+    }
+
+    @Nullable
+    public ReaderCacheOrigin getCacheOrigin() {
+        return cacheOrigin;
+    }
+
+    private void notifyCacheOriginChanged() {
+        if (getActivity() instanceof ZoomActivity)
+            ((ZoomActivity) getActivity()).onReaderPageCacheOriginChanged(pageIndex);
     }
 
     public void loadImage() {
@@ -376,12 +394,16 @@ public class ZoomFragment extends Fragment {
             .addListener(new RequestListener<>() {
                 @Override
                 public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
+                    cacheOrigin = null;
+                    notifyCacheOriginChanged();
                     return false;
                 }
 
                 @Override
                 public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model, Target<Drawable> target, @NonNull DataSource dataSource, boolean isFirstResource) {
                     completedDownload = true;
+                    cacheOrigin = ReaderCacheOrigin.from(dataSource);
+                    notifyCacheOriginChanged();
                     return false;
                 }
             })
@@ -438,6 +460,7 @@ public class ZoomFragment extends Fragment {
             if (manager != null) manager.clear(target);
         }
         completedDownload = false;
+        cacheOrigin = null;
         target = null;
         photoView = null;
         loadingView = null;

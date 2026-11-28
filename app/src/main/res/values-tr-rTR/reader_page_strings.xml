@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">Henüz ön yükleme verisi veya iptal edilen istek kaydedilmedi.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Ön yükleme etkinliği kullanılamıyor.</string>
     <string name="summary_reader_prefetch_metrics">Alınan veri: %1$s. İptal edilen etkin istek: %2$s.</string>
+    <string name="reader_cache_status_title">Görsel önbelleği kaynağı</string>
+    <string name="reader_cache_status_memory">Bu sayfa görseli bellek önbelleğinden yüklendi.</string>
+    <string name="reader_cache_status_disk">Bu sayfa görseli cihazdaki görsel önbelleğinden okundu.</string>
 </resources>

@@ -3,6 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:context="com.theskyc.nreader.ZoomActivity">
     <item
+        android:id="@+id/reader_cache_status"
+        android:icon="@drawable/ic_cached_content"
+        android:title="@string/reader_cache_status_title"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/save_page"
         android:icon="@drawable/ic_save"
         android:title="@string/save_page"

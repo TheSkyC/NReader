@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">Nessun dato precaricato o richiesta annullata registrati.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Attività di precaricamento non disponibile.</string>
     <string name="summary_reader_prefetch_metrics">Dati ricevuti: %1$s. Richieste attive annullate: %2$s.</string>
+    <string name="reader_cache_status_title">Origine della cache immagine</string>
+    <string name="reader_cache_status_memory">Questa pagina è stata caricata dalla cache in memoria.</string>
+    <string name="reader_cache_status_disk">Questa pagina è stata letta dalla cache immagini del dispositivo.</string>
 </resources>

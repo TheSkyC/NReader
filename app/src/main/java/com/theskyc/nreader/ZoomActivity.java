@@ -89,6 +89,7 @@ import com.theskyc.nreader.components.reader.ReaderImageFilter;
 import com.theskyc.nreader.components.reader.ReaderPrefetchPlan;
 import com.theskyc.nreader.components.reader.ReaderPrefetchByteBudget;
 import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
+import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.ZoomFragment;
 import com.theskyc.nreader.components.views.DoublePageFragment;
@@ -517,6 +518,7 @@ public class ZoomActivity extends GeneralActivity {
             adapter.setTilesActive(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
             adapter.setOnPageDoubleTapListener((ignored, x, y) -> continuousZoomViewport.toggleDoubleTapZoom(x, y));
             adapter.setOnAccessibilityToggleControls(this::toggleReaderControls);
+            adapter.setOnPageLoadChanged(this::updateReaderCacheStatusMenu);
             continuousReader.setAdapter(adapter);
             readerNavigation = new ContinuousReaderNavigation(continuousReader, layout, page, this::onContinuousPageChanged);
             continuousReader.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -665,6 +667,7 @@ public class ZoomActivity extends GeneralActivity {
         actualPage = page;
         setPageText(page + 1);
         pageSlider.setValue(page);
+        updateReaderCacheStatusMenu();
         invalidateOptionsMenu();
         if (!switchingReaderMode) savePosition();
     }
@@ -888,6 +891,7 @@ public class ZoomActivity extends GeneralActivity {
     private void setPageText(int page) {
         pageManagerLabel.setText(getString(R.string.page_format, page, gallery.getPageCount()));
         if (readerStatusOverlay != null) readerStatusOverlay.setProgress(page, gallery.getPageCount());
+        updateReaderCacheStatusMenu();
     }
 
     private void setPagePreviewText(int page) {
@@ -2161,6 +2165,7 @@ public class ZoomActivity extends GeneralActivity {
         Utility.tintMenu(this, menu);
         updateBookmarkMenu(menu.findItem(R.id.bookmark));
         updateSavedPositionMenu(menu.findItem(R.id.jump_saved_position));
+        updateReaderCacheStatusMenu(menu.findItem(R.id.reader_cache_status));
         return true;
     }
 
@@ -2193,6 +2198,49 @@ public class ZoomActivity extends GeneralActivity {
         boolean bookmarked = gallery.getId() > 0
             && Queries.ResumeTable.pageFromId(gallery.getId()) == readerNavigation.currentPage() + 1;
         item.setIcon(bookmarked ? R.drawable.ic_bookmark : R.drawable.ic_bookmark_border);
+    }
+
+    public void onReaderPageCacheOriginChanged(int page) {
+        if (readerNavigation == null || page != readerNavigation.currentPage()) return;
+        updateReaderCacheStatusMenu();
+    }
+
+    private void updateReaderCacheStatusMenu() {
+        if (toolbar == null) return;
+        updateReaderCacheStatusMenu(toolbar.getMenu().findItem(R.id.reader_cache_status));
+    }
+
+    private void updateReaderCacheStatusMenu(@Nullable MenuItem item) {
+        if (item != null) item.setVisible(currentReaderCacheOrigin() != null);
+    }
+
+    @Nullable
+    private ReaderCacheOrigin currentReaderCacheOrigin() {
+        if (gallery == null || readerNavigation == null) return null;
+        int page = readerNavigation.currentPage();
+        if (page < 0 || page >= gallery.getPageCount()) return null;
+        if (continuousMode) {
+            RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);
+            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+            return holder != null && adapter instanceof ContinuousPageAdapter
+                ? ((ContinuousPageAdapter) adapter).cacheOrigin(holder) : null;
+        }
+        ZoomFragment fragment = getActualFragment(page);
+        return fragment == null ? null : fragment.getCacheOrigin();
+    }
+
+    private void showReaderCacheStatus() {
+        ReaderCacheOrigin origin = currentReaderCacheOrigin();
+        if (origin == null) {
+            updateReaderCacheStatusMenu();
+            return;
+        }
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        dialog.setContentView(R.layout.reader_cache_status_sheet);
+        TextView detail = Objects.requireNonNull(dialog.findViewById(R.id.reader_cache_status_detail));
+        detail.setText(origin.descriptionResource());
+        dialog.setOnShowListener(ignored -> dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED));
+        dialog.show();
     }
 
     private void toggleCurrentBookmark() {
@@ -2261,7 +2309,9 @@ public class ZoomActivity extends GeneralActivity {
         // automatically handle clicks on the Home/Up button, so long
         // as you specify a parent activity in AndroidManifest.xml.
         int id = item.getItemId();
-        if (id == R.id.rotate) {
+        if (id == R.id.reader_cache_status) {
+            showReaderCacheStatus();
+        } else if (id == R.id.rotate) {
             if (continuousMode) {
                 int page = readerNavigation.currentPage();
                 RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);

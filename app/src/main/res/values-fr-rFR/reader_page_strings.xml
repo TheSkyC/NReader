@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">Aucune donnée préchargée ni requête annulée enregistrée pour le moment.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Activité de préchargement indisponible.</string>
     <string name="summary_reader_prefetch_metrics">Données reçues : %1$s. Requêtes actives annulées : %2$s.</string>
+    <string name="reader_cache_status_title">Source du cache d’image</string>
+    <string name="reader_cache_status_memory">Cette page a été chargée depuis le cache mémoire.</string>
+    <string name="reader_cache_status_disk">Cette page a été lue depuis le cache d’images de l’appareil.</string>
 </resources>

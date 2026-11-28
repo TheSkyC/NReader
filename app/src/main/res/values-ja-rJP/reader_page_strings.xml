@@ -24,4 +24,7 @@
     <string name="summary_reader_prefetch_metrics_empty">先読みデータやキャンセルされたリクエストはまだ記録されていません。</string>
     <string name="summary_reader_prefetch_metrics_unavailable">先読み状況を利用できません。</string>
     <string name="summary_reader_prefetch_metrics">受信データ: %1$s。キャンセルされた実行中リクエスト: %2$s。</string>
+    <string name="reader_cache_status_title">画像キャッシュの読み込み元</string>
+    <string name="reader_cache_status_memory">このページの画像はメモリキャッシュから読み込まれました。</string>
+    <string name="reader_cache_status_disk">このページの画像は端末の画像キャッシュから読み込まれました。</string>
 </resources>
