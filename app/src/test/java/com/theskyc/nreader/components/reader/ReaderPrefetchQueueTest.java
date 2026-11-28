@@ -16,7 +16,10 @@ public class ReaderPrefetchQueueTest {
         ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> {
             started.add(page);
             completions.add(complete);
-            return () -> cancelled.add(page);
+            return () -> {
+                cancelled.add(page);
+                return true;
+            };
         });
 
         queue.update(Arrays.asList(request(1), request(2), request(3)));
@@ -28,6 +31,7 @@ public class ReaderPrefetchQueueTest {
         assertEquals(Arrays.asList(2, 3), cancelled);
         assertEquals(1, queue.activeCount());
         assertEquals(0, queue.pendingCount());
+        assertEquals(2, queue.cancelledCount());
     }
 
     @Test public void completedRequestIsNotStartedAgainUntilItsSourceChanges() {
@@ -36,7 +40,7 @@ public class ReaderPrefetchQueueTest {
         ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> {
             started.add(page);
             completions.add(complete);
-            return () -> { };
+            return () -> false;
         });
         queue.update(Arrays.asList(request(1)));
         completions.get(0).run();
@@ -44,6 +48,14 @@ public class ReaderPrefetchQueueTest {
         assertEquals(Arrays.asList(1), started);
         queue.update(Arrays.asList(new ReaderPrefetchQueue.Request(1, "changed")));
         assertEquals(Arrays.asList(1, 1), started);
+    }
+
+    @Test public void countsOnlyCancellationsAcceptedByTheBackend() {
+        ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> () -> false);
+        queue.update(Arrays.asList(request(1)));
+        queue.update(java.util.Collections.emptyList());
+
+        assertEquals(0, queue.cancelledCount());
     }
 
     private static ReaderPrefetchQueue.Request request(int page) {

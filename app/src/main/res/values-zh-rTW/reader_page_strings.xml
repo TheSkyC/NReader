@@ -19,4 +19,9 @@
     <string-array name="reader_prefetch_values" translatable="false">
         <item>0</item><item>2</item><item>4</item><item>8</item>
     </string-array>
+    <string name="title_reader_prefetch_metrics">預載統計</string>
+    <string name="summary_reader_prefetch_metrics_checking">正在載入預載統計…</string>
+    <string name="summary_reader_prefetch_metrics_empty">尚無預載資料或已取消要求的記錄。</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">預載統計暫時無法使用。</string>
+    <string name="summary_reader_prefetch_metrics">接收回應資料：%1$s。已取消的進行中要求：%2$s。</string>
 </resources>

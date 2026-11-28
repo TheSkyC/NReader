@@ -6,6 +6,7 @@ import android.view.MenuItem;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
@@ -592,6 +593,12 @@ public class MainActivityRequestTest {
 
     @Test public void queuedOldResultCannotReplaceNewRequestData() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
+        SearchPageStore searchPageStore = SearchPageStore.open(app);
+        try {
+            searchPageStore.clearAll();
+        } finally {
+            searchPageStore.close();
+        }
         AuthSessionStore.clear(app);
         AuthStore.clear(app);
         Global.initFromShared(app);
@@ -635,6 +642,7 @@ public class MainActivityRequestTest {
                 first.join(5000);
                 assertFalse(first.isAlive());
                 InspectorV3 second = first.cloneInspector(activity, first.getResponse());
+                second.setPage(first.getPage() + 1);
                 field.set(activity, second);
                 java.lang.reflect.Method start = MainActivity.class.getDeclaredMethod("startInspector");
                 start.setAccessible(true);

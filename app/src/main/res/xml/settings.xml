@@ -92,6 +92,12 @@
                 android:title="@string/title_reader_prefetch_byte_budget"
                 android:summary="@string/summary_reader_prefetch_byte_budget"
                 app:iconSpaceReserved="false" />
+            <Preference
+                android:key="@string/preference_key_reader_prefetch_metrics"
+                android:title="@string/title_reader_prefetch_metrics"
+                android:summary="@string/summary_reader_prefetch_metrics_checking"
+                android:selectable="false"
+                app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 

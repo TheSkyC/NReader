@@ -18,7 +18,7 @@ public final class ReaderPrefetchQueue {
     }
 
     public interface Cancellable {
-        void cancel();
+        boolean cancel();
     }
 
     public static final class Request {
@@ -36,6 +36,7 @@ public final class ReaderPrefetchQueue {
     private final Map<Integer, String> completed = new LinkedHashMap<>();
     private final ArrayDeque<Request> pending = new ArrayDeque<>();
     private Map<Integer, String> desired = new LinkedHashMap<>();
+    private long cancelledCount;
 
     public ReaderPrefetchQueue(@NonNull Backend backend) {
         this.backend = backend;
@@ -78,6 +79,10 @@ public final class ReaderPrefetchQueue {
         return pending.size();
     }
 
+    public long cancelledCount() {
+        return cancelledCount;
+    }
+
     private void startNext() {
         while (active.size() < MAX_CONCURRENT && !pending.isEmpty()) {
             Request request = pending.removeFirst();
@@ -108,7 +113,7 @@ public final class ReaderPrefetchQueue {
         entry.cancelled = true;
         if (entry.cancellable != null) {
             try {
-                entry.cancellable.cancel();
+                if (entry.cancellable.cancel() && cancelledCount < Long.MAX_VALUE) cancelledCount++;
             } catch (RuntimeException ignored) {
             }
         }

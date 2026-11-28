@@ -19,4 +19,9 @@
     <string-array name="reader_prefetch_values" translatable="false">
         <item>0</item><item>2</item><item>4</item><item>8</item>
     </string-array>
+    <string name="title_reader_prefetch_metrics">预加载统计</string>
+    <string name="summary_reader_prefetch_metrics_checking">正在加载预加载统计…</string>
+    <string name="summary_reader_prefetch_metrics_empty">尚无预加载数据或已取消请求的记录。</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">预加载统计暂不可用。</string>
+    <string name="summary_reader_prefetch_metrics">接收响应数据：%1$s。已取消的活动请求：%2$s。</string>
 </resources>

@@ -19,4 +19,9 @@
     <string-array name="reader_prefetch_values" translatable="false">
         <item>0</item><item>2</item><item>4</item><item>8</item>
     </string-array>
+    <string name="title_reader_prefetch_metrics">Vorabladestatistik</string>
+    <string name="summary_reader_prefetch_metrics_checking">Vorabladestatistik wird geladen…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Noch keine Vorabladedaten oder abgebrochenen Anfragen erfasst.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Vorabladestatistik nicht verfügbar.</string>
+    <string name="summary_reader_prefetch_metrics">Empfangene Daten: %1$s. Abgebrochene aktive Anfragen: %2$s.</string>
 </resources>

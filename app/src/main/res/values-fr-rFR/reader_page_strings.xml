@@ -19,4 +19,9 @@
     <string-array name="reader_prefetch_values" translatable="false">
         <item>0</item><item>2</item><item>4</item><item>8</item>
     </string-array>
+    <string name="title_reader_prefetch_metrics">Activité de préchargement</string>
+    <string name="summary_reader_prefetch_metrics_checking">Chargement de l’activité de préchargement…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Aucune donnée préchargée ni requête annulée enregistrée pour le moment.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Activité de préchargement indisponible.</string>
+    <string name="summary_reader_prefetch_metrics">Données reçues : %1$s. Requêtes actives annulées : %2$s.</string>
 </resources>

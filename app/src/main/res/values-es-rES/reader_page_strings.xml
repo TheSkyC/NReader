@@ -19,4 +19,9 @@
     <string-array name="reader_prefetch_values" translatable="false">
         <item>0</item><item>2</item><item>4</item><item>8</item>
     </string-array>
+    <string name="title_reader_prefetch_metrics">Actividad de precarga</string>
+    <string name="summary_reader_prefetch_metrics_checking">Cargando actividad de precarga…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Aún no hay datos de precarga ni solicitudes canceladas registrados.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">La actividad de precarga no está disponible.</string>
+    <string name="summary_reader_prefetch_metrics">Datos recibidos: %1$s. Solicitudes activas canceladas: %2$s.</string>
 </resources>

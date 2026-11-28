@@ -51,6 +51,7 @@ import com.theskyc.nreader.StatusManagerActivity;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
+import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.async.MetadataFetcher;
 import com.theskyc.nreader.async.VersionChecker;
@@ -94,6 +95,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     private final AtomicInteger snapshotCheckGeneration = new AtomicInteger();
     private final AtomicInteger favoritePageCacheGeneration = new AtomicInteger();
     private final AtomicInteger favoritePageMetricsGeneration = new AtomicInteger();
+    private final AtomicInteger readerPrefetchMetricsGeneration = new AtomicInteger();
     private final AtomicInteger searchPageCacheGeneration = new AtomicInteger();
     private final AtomicInteger searchPageMetricsGeneration = new AtomicInteger();
     private final AtomicInteger galleryDetailCacheGeneration = new AtomicInteger();
@@ -779,6 +781,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             scheduleGalleryDetailCacheTrim();
             updateGalleryDetailCacheUsage();
         }
+        if (findPreference(getString(R.string.preference_key_reader_prefetch_metrics)) != null)
+            updateReaderPrefetchMetrics();
         Preference accountTags = findPreference(getString(R.string.preference_key_use_account_tag));
         if (accountTags != null) updateAccountTagAvailability(accountTags);
         Preference restore = findPreference(getString(R.string.preference_key_restore_snapshot));
@@ -791,10 +795,46 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         favoritePageMetricsGeneration.incrementAndGet();
         searchPageCacheGeneration.incrementAndGet();
         searchPageMetricsGeneration.incrementAndGet();
+        readerPrefetchMetricsGeneration.incrementAndGet();
         galleryDetailCacheGeneration.incrementAndGet();
         managedCacheGeneration.incrementAndGet();
         OnlineFavoriteClient.removeObserver(favoriteCacheObserver);
         super.onPause();
+    }
+
+    private void updateReaderPrefetchMetrics() {
+        SettingsActivity activity = act;
+        if (!isAdded() || !isResumed() || activity == null) return;
+        Preference metrics = findPreference(getString(R.string.preference_key_reader_prefetch_metrics));
+        if (metrics == null) return;
+
+        int generation = readerPrefetchMetricsGeneration.incrementAndGet();
+        metrics.setSummary(R.string.summary_reader_prefetch_metrics_checking);
+        Context application = activity.getApplicationContext();
+        ReaderPrefetchStatsStore.executeIo(() -> {
+            ReaderPrefetchStatsStore.Stats stats = null;
+            RuntimeException failure = null;
+            try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+                stats = store.stats();
+            } catch (RuntimeException error) {
+                failure = error;
+            }
+            ReaderPrefetchStatsStore.Stats result = stats;
+            RuntimeException error = failure;
+            MAIN_HANDLER.post(() -> {
+                if (!isAdded() || !isResumed() || getActivity() != activity || activity.isFinishing()
+                    || readerPrefetchMetricsGeneration.get() != generation) return;
+                if (error != null || result == null) {
+                    metrics.setSummary(R.string.summary_reader_prefetch_metrics_unavailable);
+                } else if (result.isEmpty()) {
+                    metrics.setSummary(R.string.summary_reader_prefetch_metrics_empty);
+                } else {
+                    metrics.setSummary(getString(R.string.summary_reader_prefetch_metrics,
+                        Formatter.formatFileSize(activity, result.responseBodyBytes),
+                        String.valueOf(result.cancelledRequests)));
+                }
+            });
+        });
     }
 
     private void updateManagedCacheUsage() {

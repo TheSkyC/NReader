@@ -13,6 +13,11 @@
     <string name="summary_reader_prefetch_metered">Keeps the current page priority and limits background work to two images</string>
     <string name="title_reader_prefetch_byte_budget">Reader prefetch byte budget</string>
     <string name="summary_reader_prefetch_byte_budget">Caps image data downloaded ahead per reading session; current-page loads are excluded.</string>
+    <string name="title_reader_prefetch_metrics">Prefetch activity</string>
+    <string name="summary_reader_prefetch_metrics_checking">Loading prefetch activity…</string>
+    <string name="summary_reader_prefetch_metrics_empty">No prefetch data or canceled requests recorded yet.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Prefetch activity is unavailable.</string>
+    <string name="summary_reader_prefetch_metrics">Response data: %1$s. Active requests canceled: %2$s.</string>
     <string-array name="reader_prefetch_entries">
         <item>Off</item>
         <item>2 pages</item>

@@ -19,4 +19,9 @@
     <string-array name="reader_prefetch_values" translatable="false">
         <item>0</item><item>2</item><item>4</item><item>8</item>
     </string-array>
+    <string name="title_reader_prefetch_metrics">Attività di precaricamento</string>
+    <string name="summary_reader_prefetch_metrics_checking">Caricamento dell’attività di precaricamento…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Nessun dato precaricato o richiesta annullata registrati.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Attività di precaricamento non disponibile.</string>
+    <string name="summary_reader_prefetch_metrics">Dati ricevuti: %1$s. Richieste attive annullate: %2$s.</string>
 </resources>

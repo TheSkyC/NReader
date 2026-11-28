@@ -67,6 +67,7 @@ import com.theskyc.nreader.adapters.ReaderPagePreviewAdapter;
 import com.theskyc.nreader.adapters.ReaderBookmarkAdapter;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.classes.ReaderBookmark;
@@ -859,7 +860,19 @@ public class ZoomActivity extends GeneralActivity {
     protected void onDestroy() {
         stopAutoScroll();
         if (prefetchQueue != null) prefetchQueue.cancelAll();
+        long prefetchedBytes = prefetchByteBudget.consumedBytes();
+        long cancelledPrefetchRequests = prefetchQueue == null ? 0 : prefetchQueue.cancelledCount();
         prefetchByteBudget.close();
+        if (prefetchedBytes > 0 || cancelledPrefetchRequests > 0) {
+            Context application = getApplicationContext();
+            ReaderPrefetchStatsStore.executeIo(() -> {
+                try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+                    store.recordSession(prefetchedBytes, cancelledPrefetchRequests);
+                } catch (RuntimeException error) {
+                    LogUtility.w("Unable to save reader prefetch metrics", error);
+                }
+            });
+        }
         continuousZoomViewport.setOnUserInteractionListener(null);
         if (pageExportTask != null) pageExportTask.cancel(true);
         if (readerStatusOverlay != null) readerStatusOverlay.close();
@@ -2411,13 +2424,13 @@ public class ZoomActivity extends GeneralActivity {
         return new ReaderPrefetchQueue((page, sourceKey, onComplete) -> {
             if (prefetchByteBudget.remainingBytes() <= 0) {
                 onComplete.run();
-                return () -> { };
+                return () -> false;
             }
             Object source = prefetchSource(page);
             RequestManager manager = GlideX.with(getApplicationContext());
             if (source == null || manager == null) {
                 onComplete.run();
-                return () -> { };
+                return () -> false;
             }
             String scheme = Uri.parse(source.toString()).getScheme();
             Object model = source;
@@ -2441,8 +2454,9 @@ public class ZoomActivity extends GeneralActivity {
             return () -> {
                 cancelled.set(true);
                 watcher.cancel(true);
-                target.cancel(true);
+                boolean requestCancelled = target.cancel(true);
                 manager.clear(target);
+                return requestCancelled;
             };
         });
     }
