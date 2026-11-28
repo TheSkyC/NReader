@@ -3,29 +3,29 @@
   "stable": null,
   "beta": {
     "schemaVersion": 1,
-    "versionName": "1.0.0-beta.5",
-    "versionCode": 1000205,
+    "versionName": "1.0.0-beta.6",
+    "versionCode": 1000206,
     "channel": "beta",
-    "notes": "\n- Prefer a static update feed and fall back to the GitHub Releases API when the\n  feed is unavailable, reducing the impact of API rate limits.\n- Show an update prompt on startup when the app is in the foreground, with a\n  notification fallback when it is not; simplify the update center.\n- Position toolbar overflow menus below their buttons when screen space permits.",
-    "publishedAt": "2026-11-25T07:52:54.215699Z",
+    "notes": "\n- Complete the Material 3 migration across the main screens, settings, search,\n  gallery details, reader, downloads, and dialogs. Refine semantic color roles,\n  support dynamic colors, and retain light, dark, and pure-black themes.\n- Add a configurable reader status overlay for time, battery, and page progress,\n  with edge placement and expanded idle-delay choices.\n- Improve reader controls and transitions, download task sorting, and search,\n  account, and settings usability across compact screens, landscape, and larger\n  text sizes.",
+    "publishedAt": "2026-11-28T17:39:33.277503Z",
     "assets": [
       {
         "id": "minApi26",
         "flavor": "minApi26",
         "packageName": "com.theskyc.nreader",
         "minSdk": 26,
-        "sizeBytes": 10280189,
-        "sha256": "aa38e3d5e3c33833b4f6c2df566c5f43adf0e13a1ab5062c0dc90374aba5a28e",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.5/NReader-1.0.0-beta.5-minApi26-release.apk"
+        "sizeBytes": 10401494,
+        "sha256": "02a2cfe75cf97b6e02aa25fc7a03bcb368fcf191eafb163daf918aa17584918d",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.6/NReader-1.0.0-beta.6-minApi26-release.apk"
       },
       {
         "id": "minApi28",
         "flavor": "minApi28",
         "packageName": "com.theskyc.nreader",
         "minSdk": 28,
-        "sizeBytes": 19959164,
-        "sha256": "16412f5da2b2be1d8b6a2cc12826575e2abdbba2314938f14e1c73c77ab3e998",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.5/NReader-1.0.0-beta.5-minApi28-release.apk"
+        "sizeBytes": 20122021,
+        "sha256": "483e3bfc47c6abf0431076ddd01d2d3a48d7fb71b9d856344c67c6531153f3e6",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.6/NReader-1.0.0-beta.6-minApi28-release.apk"
       }
     ]
   }
