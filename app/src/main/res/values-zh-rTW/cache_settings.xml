@@ -104,4 +104,17 @@
     <string name="message_clear_gallery_details">清除所有帳號和來源的近期作品詳情？已下載作品、閱讀進度、書籤和收藏資料會保留。</string>
     <string name="gallery_details_cleared">作品詳情快取已清除</string>
     <string name="gallery_details_clear_failed">無法清除作品詳情快取</string>
+    <string name="settings_cache_management">快取管理</string>
+    <string name="summary_cache_management">依類別設定容量、查看使用量並管理已快取內容。</string>
+    <string name="settings_image_cache">圖片快取</string>
+    <string name="summary_image_cache_management">設定圖片快取上限並清除已快取圖片。</string>
+    <string name="settings_online_favorite_cache">線上收藏快取</string>
+    <string name="summary_online_favorite_cache_management">管理帳戶收藏狀態和已快取的收藏清單頁面。</string>
+    <string name="summary_search_page_cache_management">管理已快取的首頁、標籤和搜尋結果頁面。</string>
+    <string name="summary_gallery_detail_cache_management">管理最近瀏覽過的作品詳細資料。</string>
+    <string name="cached_content_status_title">快取內容</string>
+    <string name="cached_content_status_refreshing">正在更新快取內容</string>
+    <string name="cached_content_status_failed">快取內容更新失敗</string>
+    <string name="cached_content_status_saved_at">快取結果同步於 %1$s。</string>
+    <string name="settings_web_data">網頁資料</string>
 </resources>

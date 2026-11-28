@@ -104,4 +104,17 @@
     <string name="message_clear_gallery_details">清除所有账号和来源的近期作品详情？已下载作品、阅读进度、书签和收藏数据会保留。</string>
     <string name="gallery_details_cleared">作品详情缓存已清除</string>
     <string name="gallery_details_clear_failed">无法清除作品详情缓存</string>
+    <string name="settings_cache_management">缓存管理</string>
+    <string name="summary_cache_management">按类别设置配额、查看使用量并管理已缓存内容。</string>
+    <string name="settings_image_cache">图片缓存</string>
+    <string name="summary_image_cache_management">设置图片缓存上限并清除已缓存图片。</string>
+    <string name="settings_online_favorite_cache">在线收藏缓存</string>
+    <string name="summary_online_favorite_cache_management">管理账号收藏状态和已缓存的收藏列表页。</string>
+    <string name="summary_search_page_cache_management">管理已缓存的主页、标签和搜索结果页。</string>
+    <string name="summary_gallery_detail_cache_management">管理近期浏览过的作品详情。</string>
+    <string name="cached_content_status_title">缓存内容</string>
+    <string name="cached_content_status_refreshing">正在刷新缓存内容</string>
+    <string name="cached_content_status_failed">缓存内容刷新失败</string>
+    <string name="cached_content_status_saved_at">缓存结果同步于 %1$s。</string>
+    <string name="settings_web_data">网页数据</string>
 </resources>

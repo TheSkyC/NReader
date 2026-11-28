@@ -218,4 +218,22 @@ public class LocalizationTest {
             assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_quota, "32 MiB").contains("%1$"));
         }
     }
+
+    @Test
+    public void cacheManagementAndCachedContentStatusAreLocalized() {
+        String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        for (String languageTag : locales) {
+            Resources resources = resources(languageTag);
+            assertFalse(languageTag, resources.getString(R.string.settings_cache_management).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.summary_image_cache_management).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.summary_online_favorite_cache_management).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.summary_search_page_cache_management).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_cache_management).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.cached_content_status_title).isEmpty());
+            String savedAt = resources.getString(R.string.cached_content_status_saved_at, "now");
+            assertFalse(languageTag, savedAt.contains("%1$"));
+            assertTrue(languageTag, savedAt.contains("now"));
+        }
+    }
 }

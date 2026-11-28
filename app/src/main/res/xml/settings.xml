@@ -379,118 +379,151 @@
                 android:key="@string/preference_key_managed_cache_clear"
                 android:title="@string/clear_managed_caches"
                 app:iconSpaceReserved="false" />
-            <ListPreference
-                android:defaultValue="250"
-                android:entries="@array/image_cache_quota_entries"
-                android:entryValues="@array/image_cache_quota_values"
-                android:key="@string/preference_key_image_cache_quota"
-                android:title="@string/title_image_cache_quota"
-                app:iconSpaceReserved="false" />
-            <ListPreference
-                android:defaultValue="512"
-                android:entries="@array/online_favorite_state_limit_entries"
-                android:entryValues="@array/online_favorite_state_limit_values"
-                android:key="@string/preference_key_online_favorite_state_limit"
-                android:title="@string/title_online_favorite_state_limit"
-                app:iconSpaceReserved="false" />
-            <ListPreference
-                android:defaultValue="50"
-                android:entries="@array/online_favorite_page_limit_entries"
-                android:entryValues="@array/online_favorite_page_limit_values"
-                android:key="@string/preference_key_online_favorite_page_limit"
-                android:title="@string/title_online_favorite_page_limit"
-                app:iconSpaceReserved="false" />
-            <ListPreference
-                android:defaultValue="16"
-                android:entries="@array/online_favorite_page_quota_entries"
-                android:entryValues="@array/online_favorite_page_quota_values"
-                android:key="@string/preference_key_online_favorite_page_quota"
-                android:title="@string/title_online_favorite_page_quota"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_online_favorite_page_usage"
-                android:summary="@string/online_favorite_page_usage_checking"
-                android:title="@string/title_online_favorite_page_usage"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_online_favorite_page_metrics"
-                android:summary="@string/online_favorite_page_metrics_checking"
-                android:title="@string/title_online_favorite_page_metrics"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_online_favorite_pages_clear"
-                android:title="@string/clear_online_favorite_pages"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_online_favorite_state_usage"
-                android:summary="@string/summary_online_favorite_state_usage"
-                android:title="@string/title_online_favorite_state_usage"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_cache"
-                android:title="@string/clear_image_cache"
-                app:iconSpaceReserved="false" />
+            <PreferenceScreen
+                android:key="settings_screen_cache_management"
+                android:title="@string/settings_cache_management"
+                android:summary="@string/summary_cache_management"
+                app:iconSpaceReserved="false">
+                <PreferenceScreen
+                    android:key="settings_screen_image_cache"
+                    android:title="@string/settings_image_cache"
+                    android:summary="@string/summary_image_cache_management"
+                    app:iconSpaceReserved="false">
+                    <ListPreference
+                        android:defaultValue="250"
+                        android:entries="@array/image_cache_quota_entries"
+                        android:entryValues="@array/image_cache_quota_values"
+                        android:key="@string/preference_key_image_cache_quota"
+                        android:title="@string/title_image_cache_quota"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <Preference
+                        android:key="@string/preference_key_cache"
+                        android:title="@string/clear_image_cache"
+                        app:iconSpaceReserved="false" />
+                </PreferenceScreen>
+                <PreferenceScreen
+                    android:key="settings_screen_favorite_cache"
+                    android:title="@string/settings_online_favorite_cache"
+                    android:summary="@string/summary_online_favorite_cache_management"
+                    app:iconSpaceReserved="false">
+                    <ListPreference
+                        android:defaultValue="512"
+                        android:entries="@array/online_favorite_state_limit_entries"
+                        android:entryValues="@array/online_favorite_state_limit_values"
+                        android:key="@string/preference_key_online_favorite_state_limit"
+                        android:title="@string/title_online_favorite_state_limit"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <Preference
+                        android:key="@string/preference_key_online_favorite_state_usage"
+                        android:summary="@string/summary_online_favorite_state_usage"
+                        android:title="@string/title_online_favorite_state_usage"
+                        app:iconSpaceReserved="false" />
+                    <ListPreference
+                        android:defaultValue="50"
+                        android:entries="@array/online_favorite_page_limit_entries"
+                        android:entryValues="@array/online_favorite_page_limit_values"
+                        android:key="@string/preference_key_online_favorite_page_limit"
+                        android:title="@string/title_online_favorite_page_limit"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <ListPreference
+                        android:defaultValue="16"
+                        android:entries="@array/online_favorite_page_quota_entries"
+                        android:entryValues="@array/online_favorite_page_quota_values"
+                        android:key="@string/preference_key_online_favorite_page_quota"
+                        android:title="@string/title_online_favorite_page_quota"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <Preference
+                        android:key="@string/preference_key_online_favorite_page_usage"
+                        android:summary="@string/online_favorite_page_usage_checking"
+                        android:title="@string/title_online_favorite_page_usage"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_online_favorite_page_metrics"
+                        android:summary="@string/online_favorite_page_metrics_checking"
+                        android:title="@string/title_online_favorite_page_metrics"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_online_favorite_pages_clear"
+                        android:title="@string/clear_online_favorite_pages"
+                        app:iconSpaceReserved="false" />
+                </PreferenceScreen>
+                <PreferenceScreen
+                    android:key="settings_screen_browse_cache"
+                    android:title="@string/settings_search_page_cache"
+                    android:summary="@string/summary_search_page_cache_management"
+                    app:iconSpaceReserved="false">
+                    <ListPreference
+                        android:defaultValue="64"
+                        android:entries="@array/search_page_quota_entries"
+                        android:entryValues="@array/search_page_quota_values"
+                        android:key="@string/preference_key_search_page_quota"
+                        android:title="@string/title_search_page_quota"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <Preference
+                        android:key="@string/preference_key_search_page_usage"
+                        android:summary="@string/search_page_usage_checking"
+                        android:title="@string/title_search_page_usage"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_search_page_metrics"
+                        android:summary="@string/search_page_metrics_checking"
+                        android:title="@string/title_search_page_metrics"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_search_pages_clear"
+                        android:title="@string/clear_search_pages"
+                        app:iconSpaceReserved="false" />
+                </PreferenceScreen>
+                <PreferenceScreen
+                    android:key="settings_screen_gallery_detail_cache"
+                    android:title="@string/settings_gallery_detail_cache"
+                    android:summary="@string/summary_gallery_detail_cache_management"
+                    app:iconSpaceReserved="false">
+                    <ListPreference
+                        android:defaultValue="250"
+                        android:entries="@array/gallery_detail_limit_entries"
+                        android:entryValues="@array/gallery_detail_limit_values"
+                        android:key="@string/preference_key_gallery_detail_limit"
+                        android:title="@string/title_gallery_detail_limit"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <ListPreference
+                        android:defaultValue="32"
+                        android:entries="@array/gallery_detail_quota_entries"
+                        android:entryValues="@array/gallery_detail_quota_values"
+                        android:key="@string/preference_key_gallery_detail_quota"
+                        android:title="@string/title_gallery_detail_quota"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                    <Preference
+                        android:key="@string/preference_key_gallery_detail_usage"
+                        android:summary="@string/gallery_detail_usage_checking"
+                        android:title="@string/title_gallery_detail_usage"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_gallery_detail_metrics"
+                        android:summary="@string/gallery_detail_metrics_checking"
+                        android:title="@string/title_gallery_detail_metrics"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_gallery_detail_clear"
+                        android:title="@string/clear_gallery_details"
+                        app:iconSpaceReserved="false" />
+                </PreferenceScreen>
+            </PreferenceScreen>
+        </PreferenceCategory>
+        <PreferenceCategory
+            android:title="@string/settings_web_data"
+            app:iconSpaceReserved="false">
             <Preference
                 android:key="@string/preference_key_cookie"
                 android:title="@string/settings_clear_web_cookies"
                 android:summary="@string/settings_clear_web_cookies_summary"
-                app:iconSpaceReserved="false" />
-        </PreferenceCategory>
-        <PreferenceCategory
-            android:title="@string/settings_gallery_detail_cache"
-            app:iconSpaceReserved="false">
-            <ListPreference
-                android:defaultValue="250"
-                android:entries="@array/gallery_detail_limit_entries"
-                android:entryValues="@array/gallery_detail_limit_values"
-                android:key="@string/preference_key_gallery_detail_limit"
-                android:title="@string/title_gallery_detail_limit"
-                app:iconSpaceReserved="false" />
-            <ListPreference
-                android:defaultValue="32"
-                android:entries="@array/gallery_detail_quota_entries"
-                android:entryValues="@array/gallery_detail_quota_values"
-                android:key="@string/preference_key_gallery_detail_quota"
-                android:title="@string/title_gallery_detail_quota"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_gallery_detail_usage"
-                android:summary="@string/gallery_detail_usage_checking"
-                android:title="@string/title_gallery_detail_usage"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_gallery_detail_metrics"
-                android:summary="@string/gallery_detail_metrics_checking"
-                android:title="@string/title_gallery_detail_metrics"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_gallery_detail_clear"
-                android:title="@string/clear_gallery_details"
-                app:iconSpaceReserved="false" />
-        </PreferenceCategory>
-        <PreferenceCategory
-            android:title="@string/settings_search_page_cache"
-            app:iconSpaceReserved="false">
-            <ListPreference
-                android:defaultValue="64"
-                android:entries="@array/search_page_quota_entries"
-                android:entryValues="@array/search_page_quota_values"
-                android:key="@string/preference_key_search_page_quota"
-                android:title="@string/title_search_page_quota"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_search_page_usage"
-                android:summary="@string/search_page_usage_checking"
-                android:title="@string/title_search_page_usage"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_search_page_metrics"
-                android:summary="@string/search_page_metrics_checking"
-                android:title="@string/title_search_page_metrics"
-                app:iconSpaceReserved="false" />
-            <Preference
-                android:key="@string/preference_key_search_pages_clear"
-                android:title="@string/clear_search_pages"
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory

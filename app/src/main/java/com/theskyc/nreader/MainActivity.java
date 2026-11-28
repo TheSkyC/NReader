@@ -163,6 +163,9 @@ public class MainActivity extends BaseActivity
         public void onSuccess(List<GenericGallery> galleries) {
             if (cachedAppendPage == inspector.getPage()) {
                 adapter.replaceLastGalleries(cachedAppendCount, galleries);
+                if (cachedContentStatus != null
+                    && Objects.equals(cachedContentStatus.requestKey, cacheRequestKey()))
+                    setCachedContentStatus(null);
                 cachedAppendPage = -1;
                 cachedAppendCount = 0;
             } else {
@@ -177,6 +180,8 @@ public class MainActivity extends BaseActivity
     };
     //views
     public MenuItem onlineFavoriteManager;
+    @Nullable private MenuItem cachedContentStatusItem;
+    @Nullable private CachedContentStatus cachedContentStatus;
     private InspectorV3 inspector = null;
     private NavigationView navigationView;
     private SearchBar favoriteSearchBar;
@@ -764,6 +769,53 @@ public class MainActivity extends BaseActivity
         contentState.setVisibility(View.GONE);
     }
 
+    private void setCachedContentStatus(@Nullable CachedContentStatus status) {
+        cachedContentStatus = status;
+        if (Looper.myLooper() == Looper.getMainLooper()) updateCachedContentStatusMenu();
+        else runOnUiThread(this::updateCachedContentStatusMenu);
+    }
+
+    private void updateCachedContentStatusMenu() {
+        MenuItem item = cachedContentStatusItem;
+        CachedContentStatus status = cachedContentStatus;
+        if (item == null) return;
+        item.setVisible(status != null);
+        if (status != null) {
+            item.setTitle(status.refreshFailed
+                ? R.string.cached_content_status_failed
+                : R.string.cached_content_status_refreshing);
+        }
+    }
+
+    private String cacheRequestKey() {
+        return inspector == null ? "" : modeType.name() + ":" + inspector.getUrl() + ":"
+            + inspector.getPage() + ":" + AuthStore.identityGeneration();
+    }
+
+    private void showCachedContentStatus() {
+        CachedContentStatus status = cachedContentStatus;
+        if (status == null || isFinishing() || isDestroyed()) return;
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cached_content_status_title)
+            .setMessage(status.message);
+        if (status.retry != null) {
+            dialog.setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.retry, (ignored, which) -> status.retry.onClick(masterLayout));
+        } else {
+            dialog.setPositiveButton(android.R.string.ok, null);
+        }
+        dialog.show();
+    }
+
+    private void setCachedContentRefreshFailure(@StringRes int failureMessage,
+                                                @NonNull View.OnClickListener retry) {
+        CachedContentStatus current = cachedContentStatus;
+        if (current == null) return;
+        String message = getString(failureMessage) + "\n\n"
+            + getString(R.string.cached_content_status_saved_at, current.syncedAt);
+        setCachedContentStatus(new CachedContentStatus(current.requestKey, message, current.syncedAt, true, retry));
+    }
+
     private void showContentState(@StringRes int message, @DrawableRes int icon,
                                   @Nullable View.OnClickListener action) {
         runOnUiThread(() -> {
@@ -1203,6 +1255,8 @@ public class MainActivity extends BaseActivity
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main, menu);
+        cachedContentStatusItem = menu.findItem(R.id.cached_content_status);
+        updateCachedContentStatusMenu();
         popularItemDispay(menu.findItem(R.id.by_popular));
 
         showLanguageIcon(menu.findItem(R.id.only_language));
@@ -1281,6 +1335,9 @@ public class MainActivity extends BaseActivity
         } else if (item.getItemId() == R.id.search) {
             i = new Intent(this, SearchActivity.class);
             startActivity(i);
+            return true;
+        } else if (item.getItemId() == R.id.cached_content_status) {
+            showCachedContentStatus();
             return true;
         } else if (item.getItemId() == R.id.open_browser) {
             if (inspector != null) {
@@ -1592,6 +1649,23 @@ public class MainActivity extends BaseActivity
      */
     private enum ModeType {UNKNOWN, NORMAL, TAG, FAVORITE, SEARCH, BOOKMARK, ID}
 
+    private static final class CachedContentStatus {
+        @NonNull final String requestKey;
+        @NonNull final String message;
+        @NonNull final String syncedAt;
+        final boolean refreshFailed;
+        @Nullable final View.OnClickListener retry;
+
+        CachedContentStatus(@NonNull String requestKey, @NonNull String message, @NonNull String syncedAt,
+                            boolean refreshFailed, @Nullable View.OnClickListener retry) {
+            this.requestKey = requestKey;
+            this.message = message;
+            this.syncedAt = syncedAt;
+            this.refreshFailed = refreshFailed;
+            this.retry = retry;
+        }
+    }
+
     abstract class MainInspectorResponse extends InspectorV3.DefaultInspectorResponse {
         @Override
         public void onSuccess(List<GenericGallery> galleries) {
@@ -1599,6 +1673,7 @@ public class MainActivity extends BaseActivity
                 boolean replacingCachedPage = showingCachedFavoritePage || showingCachedBrowsePage;
                 showingCachedFavoritePage = false;
                 showingCachedBrowsePage = false;
+                setCachedContentStatus(null);
                 if (replacingCachedPage) hideError();
             }
             super.onSuccess(galleries);
@@ -1641,19 +1716,28 @@ public class MainActivity extends BaseActivity
             } else {
                 message = fresh ? R.string.online_favorite_cache_showing : R.string.online_favorite_cache_showing_stale;
             }
-            showError(getString(message, formattedDate), null);
+            setCachedContentStatus(new CachedContentStatus(cacheRequestKey(),
+                getString(message, formattedDate), formattedDate, false, null));
         }
 
         @Override
         public void onStart() {
+            boolean sameCachedRequest = cachedContentStatus != null
+                && Objects.equals(cachedContentStatus.requestKey, cacheRequestKey());
             if (this == resetDataset) {
-                showingCachedFavoritePage = false;
-                showingCachedBrowsePage = false;
+                if (!sameCachedRequest) {
+                    showingCachedFavoritePage = false;
+                    showingCachedBrowsePage = false;
+                    setCachedContentStatus(null);
+                }
                 cachedAppendPage = -1;
                 cachedAppendCount = 0;
             } else if (cachedAppendPage != inspector.getPage()) {
-                showingCachedFavoritePage = false;
-                showingCachedBrowsePage = false;
+                if (!sameCachedRequest) {
+                    showingCachedFavoritePage = false;
+                    showingCachedBrowsePage = false;
+                    setCachedContentStatus(null);
+                }
                 cachedAppendPage = -1;
                 cachedAppendCount = 0;
             }
@@ -1678,17 +1762,19 @@ public class MainActivity extends BaseActivity
                 startInspector();
             };
             if (modeType == ModeType.FAVORITE && showingCachedFavoritePage) {
+                setCachedContentRefreshFailure(R.string.online_favorite_cache_refresh_failed, retry);
                 if (adapter == null || adapter.getItemCount() == 0)
                     showContentState(R.string.online_favorite_cache_refresh_failed, R.drawable.ic_refresh, retry);
                 else
-                    showError(R.string.online_favorite_cache_refresh_failed, retry);
+                    hideError();
                 return;
             }
             if (modeType != ModeType.FAVORITE && showingCachedBrowsePage) {
+                setCachedContentRefreshFailure(R.string.search_page_cache_refresh_failed, retry);
                 if (adapter == null || adapter.getItemCount() == 0)
                     showContentState(R.string.search_page_cache_refresh_failed, R.drawable.ic_refresh, retry);
                 else
-                    showError(R.string.search_page_cache_refresh_failed, retry);
+                    hideError();
                 return;
             }
             if (adapter == null || adapter.getItemCount() == 0)

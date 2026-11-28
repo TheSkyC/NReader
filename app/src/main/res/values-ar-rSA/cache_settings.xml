@@ -104,4 +104,17 @@
     <string name="gallery_details_cleared">تم مسح تفاصيل المعارض</string>
     <string name="gallery_details_clear_failed">تعذر مسح تفاصيل المعارض</string>
     <string-array name="gallery_detail_limit_entries"><item>250 سجلًا</item><item>500 سجل</item><item>1000 سجل</item></string-array>
+    <string name="settings_cache_management">إدارة ذاكرة التخزين المؤقت</string>
+    <string name="summary_cache_management">اضبط الحدود وراجع الاستخدام وأدر المحتوى المحفوظ حسب الفئة.</string>
+    <string name="settings_image_cache">ذاكرة الصور المؤقتة</string>
+    <string name="summary_image_cache_management">اضبط حد الصور وامسح الصور المحفوظة.</string>
+    <string name="settings_online_favorite_cache">ذاكرة المفضلة عبر الإنترنت</string>
+    <string name="summary_online_favorite_cache_management">أدر حالات الحساب وصفحات المفضلة المحفوظة.</string>
+    <string name="summary_search_page_cache_management">أدر صفحات الرئيسية والوسوم ونتائج البحث المحفوظة.</string>
+    <string name="summary_gallery_detail_cache_management">أدر تفاصيل المعارض التي عُرضت مؤخرًا.</string>
+    <string name="cached_content_status_title">المحتوى المخزن مؤقتًا</string>
+    <string name="cached_content_status_refreshing">جارٍ تحديث المحتوى المخزن مؤقتًا</string>
+    <string name="cached_content_status_failed">تعذر تحديث المحتوى المخزن مؤقتًا</string>
+    <string name="cached_content_status_saved_at">تمت مزامنة النتائج المخزنة مؤقتًا في %1$s.</string>
+    <string name="settings_web_data">بيانات الويب</string>
 </resources>

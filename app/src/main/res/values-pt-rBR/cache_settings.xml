@@ -104,4 +104,17 @@
     <string name="gallery_details_cleared">Detalhes das galerias limpos</string>
     <string name="gallery_details_clear_failed">Não foi possível limpar os detalhes das galerias</string>
     <string-array name="gallery_detail_limit_entries"><item>250 registros</item><item>500 registros</item><item>1.000 registros</item></string-array>
+    <string name="settings_cache_management">Gerenciamento de cache</string>
+    <string name="summary_cache_management">Defina limites, consulte o uso e gerencie o conteúdo salvo por categoria.</string>
+    <string name="settings_image_cache">Cache de imagens</string>
+    <string name="summary_image_cache_management">Defina o limite e limpe as imagens salvas.</string>
+    <string name="settings_online_favorite_cache">Cache de favoritos on-line</string>
+    <string name="summary_online_favorite_cache_management">Gerencie estados da conta e páginas de favoritos salvas.</string>
+    <string name="summary_search_page_cache_management">Gerencie páginas salvas da tela inicial, tags e resultados de pesquisa.</string>
+    <string name="summary_gallery_detail_cache_management">Gerencie detalhes de galerias visualizadas recentemente.</string>
+    <string name="cached_content_status_title">Conteúdo em cache</string>
+    <string name="cached_content_status_refreshing">Atualizando conteúdo em cache</string>
+    <string name="cached_content_status_failed">Falha ao atualizar o conteúdo em cache</string>
+    <string name="cached_content_status_saved_at">Resultados em cache sincronizados em %1$s.</string>
+    <string name="settings_web_data">Dados da Web</string>
 </resources>

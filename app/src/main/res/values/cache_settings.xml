@@ -174,4 +174,17 @@
     <string name="managed_cache_clear_cleared">Cleared</string>
     <string name="managed_cache_clear_failed">Could not clear</string>
     <string name="managed_cache_clear_skipped">Skipped while reader is active</string>
+    <string name="settings_cache_management">Cache management</string>
+    <string name="summary_cache_management">Set limits, review usage, and manage saved content by category.</string>
+    <string name="settings_image_cache">Image cache</string>
+    <string name="summary_image_cache_management">Set the image cache limit and clear saved images.</string>
+    <string name="settings_online_favorite_cache">Online favorite cache</string>
+    <string name="summary_online_favorite_cache_management">Manage account states and saved favorite pages.</string>
+    <string name="summary_search_page_cache_management">Manage saved home, tag, and search result pages.</string>
+    <string name="summary_gallery_detail_cache_management">Manage recently viewed gallery details.</string>
+    <string name="cached_content_status_title">Cached content</string>
+    <string name="cached_content_status_refreshing">Cached content is being refreshed</string>
+    <string name="cached_content_status_failed">Cached content refresh failed</string>
+    <string name="cached_content_status_saved_at">Cached results synced at %1$s.</string>
+    <string name="settings_web_data">Web data</string>
 </resources>

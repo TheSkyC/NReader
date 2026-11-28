@@ -148,7 +148,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             String screenKey = getIntent().getStringExtra(SETTINGS_SCREEN);
             if (screenKey != null) {
                 PreferenceScreen screen = fragment.findPreference(screenKey);
-                if (screen != null && screen.getParent() == fragment.getPreferenceScreen()) {
+                if (screen != null) {
                     fragment.setPreferenceScreen(screen);
                     actionBar.setTitle(screen.getTitle());
                 }

@@ -349,6 +349,59 @@ public class SettingsNavigationTest {
     }
 
     @Test
+    public void cacheManagementOpensNestedCategoryScreens() {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        Intent dataIntent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_data");
+        try (ActivityController<SettingsActivity> dataController =
+                 Robolectric.buildActivity(SettingsActivity.class, dataIntent).setup()) {
+            SettingsActivity dataActivity = dataController.get();
+            PreferenceScreen cacheManagement = dataActivity.fragment.findPreference("settings_screen_cache_management");
+            assertNotNull(cacheManagement);
+            cacheManagement.performClick();
+            Intent cacheIntent = Shadows.shadowOf(dataActivity).getNextStartedActivity();
+            assertNotNull(cacheIntent);
+            assertEquals("settings_screen_cache_management", cacheIntent.getStringExtra("settings_screen"));
+            try (ActivityController<SettingsActivity> cacheController =
+                     Robolectric.buildActivity(SettingsActivity.class, cacheIntent).setup()) {
+                SettingsActivity cacheActivity = cacheController.get();
+                assertEquals("settings_screen_cache_management",
+                    cacheActivity.fragment.getPreferenceScreen().getKey());
+                assertCacheCategoryOpens(cacheActivity, "settings_screen_image_cache",
+                    application.getString(R.string.preference_key_image_cache_quota));
+                assertCacheCategoryOpens(cacheActivity, "settings_screen_favorite_cache",
+                    application.getString(R.string.preference_key_online_favorite_state_limit),
+                    application.getString(R.string.preference_key_online_favorite_page_usage),
+                    application.getString(R.string.preference_key_online_favorite_page_quota));
+                assertCacheCategoryOpens(cacheActivity, "settings_screen_browse_cache",
+                    application.getString(R.string.preference_key_search_page_quota),
+                    application.getString(R.string.preference_key_search_page_usage));
+                assertCacheCategoryOpens(cacheActivity, "settings_screen_gallery_detail_cache",
+                    application.getString(R.string.preference_key_gallery_detail_quota),
+                    application.getString(R.string.preference_key_gallery_detail_usage));
+            }
+        }
+    }
+
+    private void assertCacheCategoryOpens(SettingsActivity cacheActivity, String categoryKey,
+                                          String... preferenceKeys) {
+        PreferenceScreen category = cacheActivity.fragment.findPreference(categoryKey);
+        assertNotNull(category);
+        category.performClick();
+        Intent categoryIntent = Shadows.shadowOf(cacheActivity).getNextStartedActivity();
+        assertNotNull(categoryIntent);
+        assertEquals(categoryKey, categoryIntent.getStringExtra("settings_screen"));
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, categoryIntent).setup()) {
+            SettingsActivity activity = controller.get();
+            assertEquals(categoryKey, activity.fragment.getPreferenceScreen().getKey());
+            for (String preferenceKey : preferenceKeys)
+                assertNotNull(activity.fragment.findPreference(preferenceKey));
+        }
+    }
+
+    @Test
     public void networkChoicesPreserveIntegerValuesAndAreIndependent() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         String wifiKey = application.getString(R.string.key_wifi_usage);

@@ -452,7 +452,6 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
 
             Preference cacheOverview = Objects.requireNonNull(
                 findPreference(getString(R.string.preference_key_managed_cache_usage)));
-            cacheOverview.setEnabled(false);
             cacheOverview.setOnPreferenceClickListener(preference -> {
                 ManagedCacheStorage.Usage usage = managedCacheUsage;
                 if (usage == null) return true;

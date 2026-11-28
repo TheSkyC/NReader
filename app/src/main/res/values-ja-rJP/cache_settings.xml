@@ -104,4 +104,17 @@
     <string name="gallery_details_cleared">作品詳細を消去しました</string>
     <string name="gallery_details_clear_failed">作品詳細を消去できませんでした</string>
     <string-array name="gallery_detail_limit_entries"><item>250 件</item><item>500 件</item><item>1,000 件</item></string-array>
+    <string name="settings_cache_management">キャッシュ管理</string>
+    <string name="summary_cache_management">容量上限や使用量を確認し、種類ごとに保存データを管理します。</string>
+    <string name="settings_image_cache">画像キャッシュ</string>
+    <string name="summary_image_cache_management">画像キャッシュの上限設定と保存画像の削除を行います。</string>
+    <string name="settings_online_favorite_cache">オンラインお気に入りキャッシュ</string>
+    <string name="summary_online_favorite_cache_management">アカウントの状態と保存済みお気に入りページを管理します。</string>
+    <string name="summary_search_page_cache_management">保存済みのホーム、タグ、検索結果ページを管理します。</string>
+    <string name="summary_gallery_detail_cache_management">最近表示したギャラリーの詳細を管理します。</string>
+    <string name="cached_content_status_title">キャッシュ済みコンテンツ</string>
+    <string name="cached_content_status_refreshing">キャッシュ済みコンテンツを更新中</string>
+    <string name="cached_content_status_failed">キャッシュ済みコンテンツの更新に失敗</string>
+    <string name="cached_content_status_saved_at">キャッシュ済みの結果を %1$s に同期しました。</string>
+    <string name="settings_web_data">ウェブデータ</string>
 </resources>

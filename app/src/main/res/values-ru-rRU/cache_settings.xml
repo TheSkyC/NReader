@@ -104,4 +104,17 @@
     <string name="gallery_details_cleared">Сведения о галереях очищены</string>
     <string name="gallery_details_clear_failed">Не удалось очистить сведения о галереях</string>
     <string-array name="gallery_detail_limit_entries"><item>250 записей</item><item>500 записей</item><item>1 000 записей</item></string-array>
+    <string name="settings_cache_management">Управление кэшем</string>
+    <string name="summary_cache_management">Настраивайте лимиты, проверяйте использование и управляйте сохранёнными данными по категориям.</string>
+    <string name="settings_image_cache">Кэш изображений</string>
+    <string name="summary_image_cache_management">Настройте лимит и удаляйте сохранённые изображения.</string>
+    <string name="settings_online_favorite_cache">Кэш избранного онлайн</string>
+    <string name="summary_online_favorite_cache_management">Управляйте состояниями аккаунта и сохранёнными страницами избранного.</string>
+    <string name="summary_search_page_cache_management">Управляйте сохранёнными главными страницами, тегами и результатами поиска.</string>
+    <string name="summary_gallery_detail_cache_management">Управляйте недавно просмотренными сведениями о галереях.</string>
+    <string name="cached_content_status_title">Кэшированное содержимое</string>
+    <string name="cached_content_status_refreshing">Обновление кэшированного содержимого</string>
+    <string name="cached_content_status_failed">Не удалось обновить кэшированное содержимое</string>
+    <string name="cached_content_status_saved_at">Кэшированные результаты синхронизированы: %1$s.</string>
+    <string name="settings_web_data">Веб-данные</string>
 </resources>
