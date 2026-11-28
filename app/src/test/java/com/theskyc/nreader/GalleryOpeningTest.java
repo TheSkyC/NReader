@@ -387,7 +387,10 @@ public class GalleryOpeningTest {
                 long generation = ReflectionHelpers.getField(activity, "detailRequestGeneration");
                 ReflectionHelpers.callInstanceMethod(activity, "loadCachedDetail",
                     ReflectionHelpers.ClassParameter.from(int.class, 117),
-                    ReflectionHelpers.ClassParameter.from(long.class, generation));
+                    ReflectionHelpers.ClassParameter.from(long.class, generation),
+                    ReflectionHelpers.ClassParameter.from(long.class, AuthStore.identityGeneration()),
+                    ReflectionHelpers.ClassParameter.from(String.class, Utility.getBaseUrl()),
+                    ReflectionHelpers.ClassParameter.from(long.class, Global.getMirrorGeneration()));
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
                     && System.nanoTime() < deadline) {
@@ -550,7 +553,10 @@ public class GalleryOpeningTest {
                 long generation = ReflectionHelpers.getField(activity, "detailRequestGeneration");
                 ReflectionHelpers.callInstanceMethod(activity, "loadCachedDetail",
                     ReflectionHelpers.ClassParameter.from(int.class, 117),
-                    ReflectionHelpers.ClassParameter.from(long.class, generation));
+                    ReflectionHelpers.ClassParameter.from(long.class, generation),
+                    ReflectionHelpers.ClassParameter.from(long.class, AuthStore.identityGeneration()),
+                    ReflectionHelpers.ClassParameter.from(String.class, Utility.getBaseUrl()),
+                    ReflectionHelpers.ClassParameter.from(long.class, Global.getMirrorGeneration()));
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
                     && System.nanoTime() < deadline) {
@@ -823,6 +829,57 @@ public class GalleryOpeningTest {
                 assertEquals(117, ((Gallery) ReflectionHelpers.getField(activity, "gallery")).getId());
             }
         } finally {
+            Global.client = previous;
+        }
+    }
+
+    @Test
+    public void accountChangeBeforeCachedDetailDeliveryDiscardsResult() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        application.deleteDatabase("Entries.db");
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        OkHttpClient previous = Global.client;
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Global.initFromShared(application);
+            AuthStore.clear(application);
+            Gallery cached = new Gallery(application, DETAIL, null, false);
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                throw new IOException("Offline");
+            }).build();
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(cached));
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                for (Thread thread : Thread.getAllStackTraces().keySet())
+                    if (thread.getName().equals("gallery-cache-117")) thread.join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertFalse(ReflectionHelpers.getField(activity, "detailReady"));
+                Queries.GalleryTable.insert(cached);
+                long generation = ReflectionHelpers.getField(activity, "detailRequestGeneration");
+                ReflectionHelpers.callInstanceMethod(activity, "loadCachedDetail",
+                    ReflectionHelpers.ClassParameter.from(int.class, 117),
+                    ReflectionHelpers.ClassParameter.from(long.class, generation),
+                    ReflectionHelpers.ClassParameter.from(long.class, AuthStore.identityGeneration()),
+                    ReflectionHelpers.ClassParameter.from(String.class, Utility.getBaseUrl()),
+                    ReflectionHelpers.ClassParameter.from(long.class, Global.getMirrorGeneration()));
+                for (Thread thread : Thread.getAllStackTraces().keySet())
+                    if (thread.getName().equals("gallery-cache-117")) thread.join(5000);
+                AuthStore.saveApiKey(application, "test-identity", true);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertFalse(ReflectionHelpers.getField(activity, "detailReady"));
+            }
+        } finally {
+            release.countDown();
+            AuthStore.clear(application);
             Global.client = previous;
         }
     }

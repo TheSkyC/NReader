@@ -503,7 +503,8 @@ public class GalleryActivity extends BaseActivity {
                 });
             }
         });
-        if (zoom == 0 && !detailReady) loadCachedDetail(requestedId, requestGeneration);
+        if (zoom == 0 && !detailReady)
+            loadCachedDetail(requestedId, requestGeneration, requestIdentity, requestSource, requestMirrorGeneration);
     }
 
     private void retireDetailRequest() {
@@ -595,8 +596,10 @@ public class GalleryActivity extends BaseActivity {
         supportInvalidateOptionsMenu();
     }
 
-    private void loadCachedDetail(int requestedId, long requestGeneration) {
+    private void loadCachedDetail(int requestedId, long requestGeneration, long requestIdentity,
+                                  String requestSource, long requestMirrorGeneration) {
         new Thread(() -> {
+            if (!isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration)) return;
             Gallery cached;
             try {
                 cached = Queries.GalleryTable.completeCachedGalleryFromId(getApplicationContext(), requestedId);
@@ -614,6 +617,7 @@ public class GalleryActivity extends BaseActivity {
             }
             runOnUiThread(() -> {
                 if (requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
+                    || !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration)
                     || detailReady || !(gallery instanceof SimpleGallery)) return;
                 loadGallery(cached, 0);
                 applyLoadedPosition();
