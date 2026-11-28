@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.components.reader.ContinuousPageAdapter;
@@ -37,15 +38,18 @@ public final class ManagedCacheStorage {
         @Nullable public final Exception imageError;
         public final boolean favoritePagesCleared;
         public final boolean browsePagesCleared;
+        public final boolean galleryDetailsCleared;
         public final boolean readerSnapshotsCleared;
         public final boolean readerSnapshotsSkipped;
 
         ClearResult(long imageCacheBytes, @Nullable Exception imageError, boolean favoritePagesCleared,
-                    boolean browsePagesCleared, boolean readerSnapshotsCleared, boolean readerSnapshotsSkipped) {
+                    boolean browsePagesCleared, boolean galleryDetailsCleared,
+                    boolean readerSnapshotsCleared, boolean readerSnapshotsSkipped) {
             this.imageCacheBytes = imageCacheBytes;
             this.imageError = imageError;
             this.favoritePagesCleared = favoritePagesCleared;
             this.browsePagesCleared = browsePagesCleared;
+            this.galleryDetailsCleared = galleryDetailsCleared;
             this.readerSnapshotsCleared = readerSnapshotsCleared;
             this.readerSnapshotsSkipped = readerSnapshotsSkipped;
         }
@@ -55,20 +59,25 @@ public final class ManagedCacheStorage {
         public final long imageBytes;
         public final long favoritePageBytes;
         public final long searchPageBytes;
+        public final long galleryDetailBytes;
         public final long readerSnapshotBytes;
 
-        Usage(long imageBytes, long favoritePageBytes, long searchPageBytes, long readerSnapshotBytes) {
+        Usage(long imageBytes, long favoritePageBytes, long searchPageBytes, long galleryDetailBytes,
+              long readerSnapshotBytes) {
             this.imageBytes = imageBytes;
             this.favoritePageBytes = favoritePageBytes;
             this.searchPageBytes = searchPageBytes;
+            this.galleryDetailBytes = galleryDetailBytes;
             this.readerSnapshotBytes = readerSnapshotBytes;
         }
 
         public long totalBytes() {
-            if (imageBytes < 0 || favoritePageBytes < 0 || searchPageBytes < 0 || readerSnapshotBytes < 0)
+            if (imageBytes < 0 || favoritePageBytes < 0 || searchPageBytes < 0 || galleryDetailBytes < 0
+                || readerSnapshotBytes < 0)
                 return UNAVAILABLE;
             long total = saturatedAdd(imageBytes, favoritePageBytes);
             total = saturatedAdd(total, searchPageBytes);
+            total = saturatedAdd(total, galleryDetailBytes);
             return saturatedAdd(total, readerSnapshotBytes);
         }
     }
@@ -88,21 +97,64 @@ public final class ManagedCacheStorage {
     public static void clearAll(@NonNull Context context, @NonNull ClearCallback callback) {
         Context application = context.getApplicationContext();
         SearchPageStore.markClearPending();
-        ImageCacheManager.clear(application, (bytes, imageError) -> worker.execute(() -> {
-            boolean browsePagesCleared = clearBrowsePages(application);
-            boolean favoritePagesCleared = clearFavoritePages(application);
-            boolean readerSnapshotsCleared = false;
-            boolean readerSnapshotsSkipped = false;
-            try {
-                readerSnapshotsCleared = ContinuousPageAdapter.clearIdleSnapshots(application);
-                readerSnapshotsSkipped = !readerSnapshotsCleared;
-            } catch (IOException | RuntimeException error) {
-                LogUtility.w("Unable to clear reader snapshot cache", error);
+        GalleryDetailCacheStore.ClearToken detailClear = GalleryDetailCacheStore.markClearPending();
+        try {
+            ImageCacheManager.clear(application, (bytes, imageError) -> {
+                try {
+                    worker.execute(() -> {
+                        try {
+                            boolean browsePagesCleared = clearBrowsePages(application);
+                            boolean favoritePagesCleared = clearFavoritePages(application);
+                            boolean galleryDetailsCleared = clearGalleryDetails(application, detailClear);
+                            boolean readerSnapshotsCleared = false;
+                            boolean readerSnapshotsSkipped = false;
+                            try {
+                                readerSnapshotsCleared = ContinuousPageAdapter.clearIdleSnapshots(application);
+                                readerSnapshotsSkipped = !readerSnapshotsCleared;
+                            } catch (IOException | RuntimeException error) {
+                                LogUtility.w("Unable to clear reader snapshot cache", error);
+                            }
+                            ClearResult result = new ClearResult(bytes, imageError, favoritePagesCleared,
+                                browsePagesCleared, galleryDetailsCleared, readerSnapshotsCleared, readerSnapshotsSkipped);
+                            new Handler(Looper.getMainLooper()).post(() -> callback.onComplete(result));
+                        } finally {
+                            GalleryDetailCacheStore.cancelPendingClear(detailClear);
+                        }
+                    });
+                } catch (RuntimeException error) {
+                    SearchPageStore.cancelPendingClear();
+                    GalleryDetailCacheStore.cancelPendingClear(detailClear);
+                    throw error;
+                }
+            });
+        } catch (RuntimeException error) {
+            SearchPageStore.cancelPendingClear();
+            GalleryDetailCacheStore.cancelPendingClear(detailClear);
+            throw error;
+        }
+    }
+
+    static boolean clearGalleryDetails(Context application, GalleryDetailCacheStore.ClearToken token) {
+        GalleryDetailCacheStore store = null;
+        boolean cleared = false;
+        try {
+            store = GalleryDetailCacheStore.open(application);
+            store.clearAll(token);
+            cleared = true;
+        } catch (RuntimeException error) {
+            LogUtility.w("Unable to clear gallery detail cache", error);
+        } finally {
+            GalleryDetailCacheStore.cancelPendingClear(token);
+            if (store != null) {
+                try {
+                    store.close();
+                } catch (RuntimeException error) {
+                    cleared = false;
+                    LogUtility.w("Unable to close gallery detail cache", error);
+                }
             }
-            ClearResult result = new ClearResult(bytes, imageError, favoritePagesCleared,
-                browsePagesCleared, readerSnapshotsCleared, readerSnapshotsSkipped);
-            new Handler(Looper.getMainLooper()).post(() -> callback.onComplete(result));
-        }));
+        }
+        return cleared;
     }
 
     private static boolean clearBrowsePages(Context application) {
@@ -158,6 +210,7 @@ public final class ManagedCacheStorage {
             measureDirectory(CacheDirectories.imageDiskCache(cacheDirectory), "image"),
             measureDirectory(CacheDirectories.favoritePageCache(cacheDirectory), "favorite pages"),
             measureDirectory(CacheDirectories.searchPageCache(cacheDirectory), "search pages"),
+            measureDirectory(CacheDirectories.galleryDetailCache(cacheDirectory), "gallery details"),
             measureDirectory(CacheDirectories.readerTileSnapshots(cacheDirectory), "reader snapshots"));
     }
 

@@ -125,9 +125,14 @@ public class LocalizationTest {
             assertFalse(languageTag, resources.getString(R.string.title_managed_cache_usage).isEmpty());
             String summary = resources.getString(R.string.summary_managed_cache_usage, "12 MB");
             String details = resources.getString(R.string.managed_cache_usage_details,
-                "1 MB", "2 MB", "3 MB", "4 MB", "10 MB");
+                "1 MB", "2 MB", "3 MB", "4 MB", "15 MB", "5 MB");
+            String clearResult = resources.getString(R.string.managed_cache_clear_result,
+                "one", "two", "three", "four", "five");
             assertFalse(languageTag, summary.contains("%"));
             assertFalse(languageTag, details.contains("%"));
+            assertFalse(languageTag, clearResult.contains("%"));
+            assertTrue(languageTag, details.contains("5 MB"));
+            assertTrue(languageTag, clearResult.contains("five"));
         }
     }
 
@@ -168,7 +173,7 @@ public class LocalizationTest {
                 12, 3, "80%", 9, 1, 4);
             String empty = resources.getString(R.string.summary_search_page_metrics_empty, 9, 1, 4);
             String details = resources.getString(R.string.managed_cache_usage_details,
-                "1 MB", "2 MB", "3 MB", "4 MB", "10 MB");
+                "1 MB", "2 MB", "3 MB", "4 MB", "15 MB", "5 MB");
             String stalePage = resources.getString(R.string.search_page_cache_showing_stale, "2026-11-28");
             assertArrayEquals(languageTag, quotaValues,
                 resources.getStringArray(R.array.search_page_quota_values));

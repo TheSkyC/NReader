@@ -5,7 +5,7 @@
     <string name="summary_managed_cache_usage">الإجمالي عبر الذاكرات المُدارة: %1$s</string>
     <string name="managed_cache_usage_unavailable">تعذر قياس بعض أحجام الذاكرة المؤقتة.</string>
     <string name="managed_cache_size_unavailable">غير متاح</string>
-    <string name="managed_cache_usage_details">الصور: %1$s\nقاعدة بيانات صفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات صفحات القارئ: %4$s\nالإجمالي: %5$s</string>
+    <string name="managed_cache_usage_details">الصور: %1$s\nقاعدة بيانات صفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات صفحات القارئ: %4$s\nتفاصيل المعارض: %6$s\nالإجمالي: %5$s</string>
     <string name="title_image_cache_quota">حد ذاكرة الصور المؤقتة</string>
     <string name="summary_image_cache_quota">الحد الأقصى %1$s. يسري التغيير بعد إعادة تشغيل NReader.</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -78,9 +78,9 @@
     <string name="search_page_cache_showing_stale">عرض نتائج تصفح مخزنة أقدم من %1$s أثناء التحديث</string>
     <string name="search_page_cache_refresh_failed">تعذر تحديث نتائج التصفح. يتم عرض النتائج المحفوظة.</string>
     <string name="clear_managed_caches">مسح ذاكرات التخزين المُدارة</string>
-    <string name="message_clear_managed_caches">هل تريد مسح ذاكرات الصور وصفحات المفضلة وصفحات التصفح ولقطات القارئ المُدارة على هذا الجهاز؟ قد يتم تخطي لقطات القارئ النشطة. ستبقى المعارض التي تم تنزيلها وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدم القراءة والإشارات المرجعية.</string>
+    <string name="message_clear_managed_caches">هل تريد مسح ذاكرات الصور وصفحات المفضلة وصفحات التصفح ولقطات القارئ المُدارة على هذا الجهاز؟ قد يتم تخطي لقطات القارئ النشطة. ستبقى المعارض التي تم تنزيلها وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدم القراءة والإشارات المرجعية. سيتم أيضًا مسح ذاكرة تفاصيل المعارض المؤقتة.</string>
     <string name="title_managed_cache_clear_result">نتيجة مسح ذاكرة التخزين</string>
-    <string name="managed_cache_clear_result">الصور: %1$s\nصفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات القارئ: %4$s</string>
+    <string name="managed_cache_clear_result">الصور: %1$s\nصفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات القارئ: %4$s\nتفاصيل المعارض: %5$s</string>
     <string name="managed_cache_clear_cleared">تم المسح</string>
     <string name="managed_cache_clear_failed">تعذر المسح</string>
     <string name="managed_cache_clear_skipped">تم التخطي: القارئ نشط</string>

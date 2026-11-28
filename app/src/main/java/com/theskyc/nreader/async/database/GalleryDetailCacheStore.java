@@ -228,6 +228,11 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             generation++;
             try {
                 database.delete(TABLE, null, null);
+                try {
+                    database.execSQL("PRAGMA incremental_vacuum");
+                } catch (RuntimeException error) {
+                    LogUtility.w("Unable to compact gallery detail cache", error);
+                }
             } finally {
                 finishClearLocked(token);
             }

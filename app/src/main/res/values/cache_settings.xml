@@ -6,7 +6,7 @@
     <string name="summary_managed_cache_usage">%1$s across managed caches</string>
     <string name="managed_cache_usage_unavailable">Some cache sizes are unavailable.</string>
     <string name="managed_cache_size_unavailable">Unavailable</string>
-    <string name="managed_cache_usage_details">Images: %1$s\nFavorite list database: %2$s\nSearch pages: %3$s\nReader snapshots: %4$s\nTotal: %5$s</string>
+    <string name="managed_cache_usage_details">Images: %1$s\nFavorite list database: %2$s\nSearch pages: %3$s\nReader snapshots: %4$s\nGallery details: %6$s\nTotal: %5$s</string>
     <string name="preference_key_image_cache_quota" translatable="false">image_cache_quota</string>
     <string name="title_image_cache_quota">Image cache limit</string>
     <string name="summary_image_cache_quota">%1$s maximum. Changes apply after restarting NReader.</string>
@@ -132,9 +132,9 @@
     </string-array>
     <string name="preference_key_managed_cache_clear" translatable="false">managed_cache_clear</string>
     <string name="clear_managed_caches">Clear managed caches</string>
-    <string name="message_clear_managed_caches">Clear the managed image, favorite-page, browse-page, and reader snapshot caches on this device? Active reader snapshots may be skipped. Downloads, account data, favorite status records, restore snapshots, reading progress, and bookmarks are kept.</string>
+    <string name="message_clear_managed_caches">Clear the managed image, favorite-page, browse-page, and reader snapshot caches on this device? Active reader snapshots may be skipped. Downloads, account data, favorite status records, restore snapshots, reading progress, and bookmarks are kept. The gallery detail cache will also be cleared.</string>
     <string name="title_managed_cache_clear_result">Cache clearing results</string>
-    <string name="managed_cache_clear_result">Images: %1$s\nFavorite pages: %2$s\nBrowse pages: %3$s\nReader snapshots: %4$s</string>
+    <string name="managed_cache_clear_result">Images: %1$s\nFavorite pages: %2$s\nBrowse pages: %3$s\nReader snapshots: %4$s\nGallery details: %5$s</string>
     <string name="managed_cache_clear_cleared">Cleared</string>
     <string name="managed_cache_clear_failed">Could not clear</string>
     <string name="managed_cache_clear_skipped">Skipped while reader is active</string>

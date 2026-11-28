@@ -460,7 +460,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         formatManagedCacheBytes(usage.favoritePageBytes),
                         formatManagedCacheBytes(usage.searchPageBytes),
                         formatManagedCacheBytes(usage.readerSnapshotBytes),
-                        formatManagedCacheBytes(usage.totalBytes())))
+                        formatManagedCacheBytes(usage.totalBytes()),
+                        formatManagedCacheBytes(usage.galleryDetailBytes)))
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
                 return true;
@@ -804,6 +805,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 ? R.string.managed_cache_clear_cleared : R.string.managed_cache_clear_failed);
             String browsePages = getString(result.browsePagesCleared
                 ? R.string.managed_cache_clear_cleared : R.string.managed_cache_clear_failed);
+            String galleryDetails = getString(result.galleryDetailsCleared
+                ? R.string.managed_cache_clear_cleared : R.string.managed_cache_clear_failed);
             String readerSnapshots = getString(result.readerSnapshotsSkipped
                 ? R.string.managed_cache_clear_skipped
                 : result.readerSnapshotsCleared
@@ -813,7 +816,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 .setMessage(getString(R.string.managed_cache_clear_result,
                     getString(result.imageError == null
                         ? R.string.managed_cache_clear_cleared : R.string.managed_cache_clear_failed),
-                    favoritePages, browsePages, readerSnapshots))
+                    favoritePages, browsePages, readerSnapshots, galleryDetails))
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
         });

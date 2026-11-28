@@ -20,6 +20,8 @@ public class ManagedCacheStorageTest {
         write(new File(CacheDirectories.favoritePageCache(cacheRoot), "pages.db"), 5);
         write(new File(CacheDirectories.favoritePageCache(cacheRoot), "pages.db-wal"), 2);
         write(new File(CacheDirectories.searchPageCache(cacheRoot), "pages.db"), 4);
+        write(new File(CacheDirectories.galleryDetailCache(cacheRoot), "details.db"), 6);
+        write(new File(CacheDirectories.galleryDetailCache(cacheRoot), "details.db-wal"), 2);
         write(new File(CacheDirectories.readerTileSnapshots(cacheRoot), "reader-tile-1.snapshot"), 11);
         write(new File(cacheRoot, "last-restore-snapshot.zip"), 13);
         write(new File(new File(cacheRoot, "tag-catalog"), "catalog.part"), 17);
@@ -29,8 +31,9 @@ public class ManagedCacheStorageTest {
         assertEquals(3, usage.imageBytes);
         assertEquals(7, usage.favoritePageBytes);
         assertEquals(4, usage.searchPageBytes);
+        assertEquals(8, usage.galleryDetailBytes);
         assertEquals(11, usage.readerSnapshotBytes);
-        assertEquals(25, usage.totalBytes());
+        assertEquals(33, usage.totalBytes());
     }
 
     private static void write(File file, int size) throws IOException {
