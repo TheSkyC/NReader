@@ -12,6 +12,7 @@ public final class CacheDirectories {
     private static final String IMAGE_DISK_CACHE = "image_manager_disk_cache";
     private static final String FAVORITE_PAGE_CACHE = "online_favorite_pages";
     private static final String SEARCH_PAGE_CACHE = "search_pages";
+    private static final String GALLERY_DETAIL_CACHE = "gallery_details";
     private static final String READER_TILE_SNAPSHOTS = "reader-tile-snapshots";
 
     private CacheDirectories() {
@@ -45,6 +46,16 @@ public final class CacheDirectories {
     @NonNull
     static File searchPageCache(@NonNull File cacheDirectory) {
         return new File(cacheDirectory, SEARCH_PAGE_CACHE);
+    }
+
+    @NonNull
+    public static File galleryDetailCache(@NonNull Context context) {
+        return galleryDetailCache(context.getApplicationContext().getCacheDir());
+    }
+
+    @NonNull
+    static File galleryDetailCache(@NonNull File cacheDirectory) {
+        return new File(cacheDirectory, GALLERY_DETAIL_CACHE);
     }
 
     @NonNull

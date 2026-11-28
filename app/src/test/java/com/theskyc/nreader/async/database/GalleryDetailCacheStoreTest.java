@@ -1,0 +1,209 @@
+package com.theskyc.nreader.async.database;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import android.app.Application;
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class GalleryDetailCacheStoreTest {
+    private static final String SOURCE = "https://source.example/";
+    private SQLiteDatabase database;
+    private GalleryDetailCacheStore store;
+
+    @Before public void setUp() {
+        database = SQLiteDatabase.create(null);
+        GalleryDetailCacheStore.createTable(database);
+        store = new GalleryDetailCacheStore(database, 2, 1024 * 1024);
+    }
+
+    @After public void tearDown() {
+        database.close();
+    }
+
+    private String detail(int id, String title) {
+        return "{\"id\":" + id + ",\"media_id\":42,\"num_pages\":1,\"title\":{\"pretty\":\"" + title
+            + "\"},\"cover\":{\"path\":\"galleries/42/cover.jpg\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/42/thumb.jpg\"},"
+            + "\"pages\":[{\"path\":\"galleries/42/1.jpg\"}],\"tags\":[],\"is_favorited\":true}";
+    }
+
+    private void save(int id, long time) {
+        GalleryDetailCacheStore.Request request = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", id);
+        try {
+            assertTrue(store.save(request, detail(id, "title"), time));
+        } finally {
+            GalleryDetailCacheStore.finishRequest(request);
+        }
+    }
+
+    private GalleryDetailCacheStore.CachedDetail load(String source, String identity, int id, long time) {
+        GalleryDetailCacheStore.Request request = GalleryDetailCacheStore.beginRequest(source, identity, id);
+        try {
+            return store.load(request, time);
+        } finally {
+            GalleryDetailCacheStore.finishRequest(request);
+        }
+    }
+
+    @Test public void partitionsBySourceAndIdentityWithoutWritingThemOrFavoriteState() {
+        save(1, 100);
+        assertNotNull(load(SOURCE, "account-a", 1, 101));
+        assertNull(load(SOURCE, "account-b", 1, 102));
+        assertNull(load("https://other.example/", "account-a", 1, 103));
+        assertNull(load(SOURCE, null, 1, 104));
+        try (Cursor cursor = database.rawQuery("SELECT source_hash, identity_hash, payload FROM `"
+            + GalleryDetailCacheStore.TABLE + "`", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(64, cursor.getString(0).length());
+            assertEquals(64, cursor.getString(1).length());
+            assertFalse(cursor.getString(0).contains(SOURCE));
+            assertFalse(cursor.getString(1).contains("account-a"));
+            assertFalse(cursor.getString(2).contains("is_favorited"));
+        }
+    }
+
+    @Test public void staleWritesAndInvalidResponsesDoNotReplaceGoodData() {
+        GalleryDetailCacheStore.Request older = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        GalleryDetailCacheStore.Request newer = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        try {
+            assertTrue(store.save(newer, detail(1, "new"), 200));
+            assertFalse(store.save(older, detail(1, "old"), 100));
+            assertFalse(store.save(newer, "{", 201));
+            GalleryDetailCacheStore.CachedDetail result = store.load(newer, 202);
+            assertNotNull(result);
+            assertTrue(result.payload.contains("new"));
+            assertEquals(200, result.syncedAt);
+        } finally {
+            GalleryDetailCacheStore.finishRequest(newer);
+            assertFalse(GalleryDetailCacheStore.isCurrent(older));
+            GalleryDetailCacheStore.finishRequest(older);
+        }
+    }
+
+    @Test public void capacityEvictsLeastRecentlyAccessedDetail() {
+        save(1, 100);
+        save(2, 200);
+        assertNotNull(load(SOURCE, "account-a", 1, 300));
+        save(3, 400);
+        assertNotNull(load(SOURCE, "account-a", 1, 401));
+        assertNull(load(SOURCE, "account-a", 2, 402));
+        assertNotNull(load(SOURCE, "account-a", 3, 403));
+    }
+
+    @Test public void byteBudgetEvictsOldEntriesAndRejectsAnOversizedReplacement() {
+        int entryBytes = GalleryDetailCachePayload.create(detail(1, "title"), 1)
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        store = new GalleryDetailCacheStore(database, 10, entryBytes + 8);
+        save(1, 100);
+        save(2, 200);
+        assertNull(load(SOURCE, "account-a", 1, 201));
+        GalleryDetailCacheStore.Request request = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 2);
+        try {
+            assertFalse(store.save(request, detail(2, "x".repeat(entryBytes)), 202));
+            GalleryDetailCacheStore.CachedDetail cached = store.load(request, 203);
+            assertNotNull(cached);
+            assertTrue(cached.payload.contains("title"));
+        } finally {
+            GalleryDetailCacheStore.finishRequest(request);
+        }
+    }
+
+    @Test public void clearBlocksOldRequestsAndOverlappingClears() {
+        save(1, 100);
+        GalleryDetailCacheStore.Request old = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        GalleryDetailCacheStore.ClearToken first = GalleryDetailCacheStore.markClearPending();
+        GalleryDetailCacheStore.ClearToken second = GalleryDetailCacheStore.markClearPending();
+        try {
+            assertNull(store.load(old, 101));
+            assertFalse(store.save(old, detail(1, "stale"), 101));
+            store.clearAll(first);
+            GalleryDetailCacheStore.Request during = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+            try {
+                assertFalse(store.save(during, detail(1, "blocked"), 102));
+            } finally {
+                GalleryDetailCacheStore.finishRequest(during);
+            }
+            GalleryDetailCacheStore.cancelPendingClear(second);
+            assertFalse(store.save(old, detail(1, "stale"), 103));
+            assertNull(load(SOURCE, "account-a", 1, 104));
+            save(1, 105);
+            assertNotNull(load(SOURCE, "account-a", 1, 106));
+        } finally {
+            GalleryDetailCacheStore.cancelPendingClear(first);
+            GalleryDetailCacheStore.cancelPendingClear(second);
+            GalleryDetailCacheStore.finishRequest(old);
+        }
+    }
+
+    @Test public void corruptPayloadIsDiscardedAndDoesNotBreakOtherEntries() {
+        save(1, 100);
+        save(2, 200);
+        ContentValues corrupt = new ContentValues();
+        corrupt.put("payload", "broken");
+        database.update(GalleryDetailCacheStore.TABLE, corrupt, "gallery_id=1", null);
+        assertNull(load(SOURCE, "account-a", 1, 300));
+        assertNotNull(load(SOURCE, "account-a", 2, 301));
+        try (Cursor cursor = database.rawQuery("SELECT COUNT(*) FROM `" + GalleryDetailCacheStore.TABLE + "`", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(1, cursor.getInt(0));
+        }
+    }
+
+    @Test public void rejectsCorruptByteCountsAndOversizedStoredPayloads() {
+        save(1, 100);
+        save(2, 200);
+        ContentValues corrupt = new ContentValues();
+        int originalBytes;
+        try (Cursor cursor = database.rawQuery("SELECT payload_bytes FROM `" + GalleryDetailCacheStore.TABLE
+            + "` WHERE gallery_id=1", null)) {
+            assertTrue(cursor.moveToFirst());
+            originalBytes = cursor.getInt(0);
+        }
+        corrupt.put("payload_bytes", (1L << 32) + originalBytes);
+        database.update(GalleryDetailCacheStore.TABLE, corrupt, "gallery_id=1", null);
+        assertNull(load(SOURCE, "account-a", 1, 300));
+
+        corrupt.clear();
+        corrupt.put("payload", "x".repeat(GalleryDetailCachePayload.MAX_BYTES + 1));
+        corrupt.put("payload_bytes", 1);
+        database.update(GalleryDetailCacheStore.TABLE, corrupt, "gallery_id=2", null);
+        assertNull(load(SOURCE, "account-a", 2, 301));
+
+        save(1, 302);
+        corrupt.clear();
+        corrupt.put("schema_version", (1L << 32) + GalleryDetailCachePayload.SCHEMA_VERSION);
+        database.update(GalleryDetailCacheStore.TABLE, corrupt, "gallery_id=1", null);
+        assertNull(load(SOURCE, "account-a", 1, 303));
+    }
+
+    @Test public void failedClearReleasesThePendingClearToken() {
+        SQLiteDatabase closedDatabase = SQLiteDatabase.create(null);
+        GalleryDetailCacheStore closedStore = new GalleryDetailCacheStore(closedDatabase, 2, 1024);
+        closedDatabase.close();
+        GalleryDetailCacheStore.ClearToken clear = GalleryDetailCacheStore.markClearPending();
+        try {
+            closedStore.clearAll(clear);
+            fail("Clearing a closed database should fail");
+        } catch (IllegalStateException expected) {
+            // The token must still be released by clearAll's failure path.
+        }
+        save(1, 100);
+        assertNotNull(load(SOURCE, "account-a", 1, 101));
+    }
+}

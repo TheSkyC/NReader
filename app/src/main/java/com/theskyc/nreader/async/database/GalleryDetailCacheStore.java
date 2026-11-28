@@ -1,0 +1,312 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.async.database;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.theskyc.nreader.components.cache.CacheDirectories;
+import com.theskyc.nreader.utility.LogUtility;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Stores bounded, regenerable detail records independently of the user database. */
+public final class GalleryDetailCacheStore implements AutoCloseable {
+    static final String TABLE = "GalleryDetails";
+    private static final int DATABASE_VERSION = 1;
+    private static final Object LOCK = new Object();
+    private static final Map<String, RequestState> requests = new HashMap<>();
+    private static long nextToken;
+    private static long generation;
+    private static int pendingClears;
+
+    private final SQLiteDatabase database;
+    private final boolean ownsDatabase;
+    private final int maxEntries;
+    private final long maxBytes;
+
+    GalleryDetailCacheStore(SQLiteDatabase database, int maxEntries, long maxBytes) {
+        this(database, maxEntries, maxBytes, false);
+    }
+
+    private GalleryDetailCacheStore(SQLiteDatabase database, int maxEntries, long maxBytes, boolean ownsDatabase) {
+        if (maxEntries < 1 || maxBytes < 1) throw new IllegalArgumentException("Invalid detail cache limits");
+        this.database = database;
+        this.maxEntries = maxEntries;
+        this.maxBytes = maxBytes;
+        this.ownsDatabase = ownsDatabase;
+    }
+
+    public static GalleryDetailCacheStore open(@NonNull Context context) {
+        File directory = CacheDirectories.galleryDetailCache(context);
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
+            throw new IllegalStateException("Unable to create gallery detail cache directory");
+        SQLiteDatabase database = SQLiteDatabase.openDatabase(new File(directory, "details.db").getAbsolutePath(),
+            null, SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.CREATE_IF_NECESSARY);
+        boolean initialized = false;
+        try {
+            synchronized (LOCK) {
+                int version = database.getVersion();
+                if (version == 0) {
+                    database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
+                    database.beginTransaction();
+                    try {
+                        createTable(database);
+                        database.setVersion(DATABASE_VERSION);
+                        database.setTransactionSuccessful();
+                    } finally {
+                        database.endTransaction();
+                    }
+                } else if (version != DATABASE_VERSION) {
+                    throw new IllegalStateException("Unsupported gallery detail cache version");
+                }
+            }
+            initialized = true;
+            return new GalleryDetailCacheStore(database, 250, 32L * 1024 * 1024, true);
+        } finally {
+            if (!initialized) database.close();
+        }
+    }
+
+    static void createTable(SQLiteDatabase database) {
+        database.execSQL("CREATE TABLE IF NOT EXISTS `" + TABLE + "` ("
+            + "`source_hash` TEXT NOT NULL, `identity_hash` TEXT NOT NULL, `gallery_id` INTEGER NOT NULL,"
+            + "`schema_version` INTEGER NOT NULL, `synced_at` INTEGER NOT NULL, `accessed_at` INTEGER NOT NULL,"
+            + "`payload_bytes` INTEGER NOT NULL, `payload` TEXT NOT NULL,"
+            + "PRIMARY KEY (`source_hash`, `identity_hash`, `gallery_id`))");
+        database.execSQL("CREATE INDEX IF NOT EXISTS `GalleryDetailsAccess` ON `" + TABLE + "` (`accessed_at`)");
+    }
+
+    @NonNull
+    public static Request beginRequest(@NonNull String source, @Nullable String identity, int galleryId) {
+        if (source.isEmpty() || galleryId <= 0) throw new IllegalArgumentException("Invalid detail cache identity");
+        String sourceHash = hash(source);
+        String identityHash = hash(identity == null ? "guest" : "account:" + identity);
+        String key = sourceHash + ':' + identityHash + ':' + galleryId;
+        synchronized (LOCK) {
+            RequestState state = requests.get(key);
+            if (state == null) {
+                state = new RequestState();
+                requests.put(key, state);
+            }
+            state.latestToken = ++nextToken;
+            state.active++;
+            return new Request(key, sourceHash, identityHash, galleryId, state.latestToken, generation);
+        }
+    }
+
+    public static boolean isCurrent(@NonNull Request request) {
+        synchronized (LOCK) {
+            return isCurrentLocked(request);
+        }
+    }
+
+    public static void finishRequest(@NonNull Request request) {
+        synchronized (LOCK) {
+            if (request.finished) return;
+            request.finished = true;
+            RequestState state = requests.get(request.key);
+            if (state != null && --state.active == 0) requests.remove(request.key);
+        }
+    }
+
+    @Nullable
+    public CachedDetail load(@NonNull Request request, long now) {
+        synchronized (LOCK) {
+            if (!isCurrentLocked(request)) return null;
+            try (Cursor cursor = database.query(TABLE,
+                new String[]{"schema_version", "synced_at", "payload_bytes",
+                    "CASE WHEN length(CAST(payload AS BLOB)) <= " + GalleryDetailCachePayload.MAX_BYTES
+                        + " THEN payload ELSE NULL END"},
+                "source_hash=? AND identity_hash=? AND gallery_id=?", args(request), null, null, null, "1")) {
+                if (!cursor.moveToFirst()) return null;
+                String payload = cursor.getString(3);
+                long bytes = cursor.getLong(2);
+                if (cursor.getLong(0) != GalleryDetailCachePayload.SCHEMA_VERSION || payload == null
+                    || bytes <= 0 || bytes > GalleryDetailCachePayload.MAX_BYTES
+                    || payload.getBytes(StandardCharsets.UTF_8).length != bytes) {
+                    deleteLocked(request);
+                    return null;
+                }
+                String sanitized = GalleryDetailCachePayload.create(payload, request.galleryId);
+                if (sanitized == null) {
+                    deleteLocked(request);
+                    return null;
+                }
+                ContentValues values = new ContentValues();
+                values.put("accessed_at", now);
+                database.update(TABLE, values, "source_hash=? AND identity_hash=? AND gallery_id=?", args(request));
+                return new CachedDetail(sanitized, cursor.getLong(1));
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to read gallery detail cache", error);
+                return null;
+            }
+        }
+    }
+
+    public boolean save(@NonNull Request request, @NonNull String response, long now) {
+        String payload = GalleryDetailCachePayload.create(response, request.galleryId);
+        if (payload == null) return false;
+        int bytes = payload.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > maxBytes) return false;
+        synchronized (LOCK) {
+            if (!isCurrentLocked(request)) return false;
+            try {
+                database.beginTransaction();
+                try {
+                    ContentValues values = new ContentValues();
+                    values.put("source_hash", request.sourceHash);
+                    values.put("identity_hash", request.identityHash);
+                    values.put("gallery_id", request.galleryId);
+                    values.put("schema_version", GalleryDetailCachePayload.SCHEMA_VERSION);
+                    values.put("synced_at", now);
+                    values.put("accessed_at", now);
+                    values.put("payload_bytes", bytes);
+                    values.put("payload", payload);
+                    if (database.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE) < 0)
+                        return false;
+                    trimLocked();
+                    database.setTransactionSuccessful();
+                    return true;
+                } finally {
+                    database.endTransaction();
+                }
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to save gallery detail cache", error);
+                return false;
+            }
+        }
+    }
+
+    private void trimLocked() {
+        long count, bytes;
+        try (Cursor cursor = database.rawQuery("SELECT COUNT(*), COALESCE(SUM(payload_bytes),0) FROM `" + TABLE + "`", null)) {
+            if (!cursor.moveToFirst()) throw new IllegalStateException("Unable to measure gallery detail cache");
+            count = cursor.getLong(0);
+            bytes = cursor.getLong(1);
+        }
+        try (Cursor cursor = database.rawQuery("SELECT rowid, payload_bytes FROM `" + TABLE
+            + "` ORDER BY accessed_at ASC, synced_at ASC, rowid ASC", null)) {
+            while ((count > maxEntries || bytes > maxBytes) && cursor.moveToNext()) {
+                long rowId = cursor.getLong(0), entryBytes = cursor.getLong(1);
+                if (database.delete(TABLE, "rowid=?", new String[]{Long.toString(rowId)}) != 1)
+                    throw new IllegalStateException("Unable to evict gallery detail cache entry");
+                count--;
+                bytes -= entryBytes;
+            }
+        }
+    }
+
+    /** Immediately prevents old requests from reading or restoring entries while a clear is queued. */
+    @NonNull
+    public static ClearToken markClearPending() {
+        synchronized (LOCK) {
+            pendingClears++;
+            generation++;
+            return new ClearToken();
+        }
+    }
+
+    public static void cancelPendingClear(@NonNull ClearToken token) {
+        synchronized (LOCK) {
+            finishClearLocked(token);
+        }
+    }
+
+    public void clearAll(@NonNull ClearToken token) {
+        synchronized (LOCK) {
+            if (!token.pending) throw new IllegalStateException("Gallery detail cache clear already finished");
+            generation++;
+            try {
+                database.delete(TABLE, null, null);
+            } finally {
+                finishClearLocked(token);
+            }
+        }
+    }
+
+    private static void finishClearLocked(ClearToken token) {
+        if (!token.pending) return;
+        token.pending = false;
+        pendingClears--;
+    }
+
+    private void deleteLocked(Request request) {
+        database.delete(TABLE, "source_hash=? AND identity_hash=? AND gallery_id=?", args(request));
+    }
+
+    private static boolean isCurrentLocked(Request request) {
+        RequestState state = requests.get(request.key);
+        return !request.finished && pendingClears == 0 && request.generation == generation
+            && state != null && state.latestToken == request.token;
+    }
+
+    private static String[] args(Request request) {
+        return new String[]{request.sourceHash, request.identityHash, Integer.toString(request.galleryId)};
+    }
+
+    private static String hash(String value) {
+        try {
+            byte[] bytes = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            char[] hex = new char[bytes.length * 2];
+            char[] digits = "0123456789abcdef".toCharArray();
+            for (int index = 0; index < bytes.length; index++) {
+                hex[index * 2] = digits[(bytes[index] & 0xff) >>> 4];
+                hex[index * 2 + 1] = digits[bytes[index] & 15];
+            }
+            return new String(hex);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 unavailable", error);
+        }
+    }
+
+    @Override public void close() {
+        if (ownsDatabase && database.isOpen()) database.close();
+    }
+
+    private static final class RequestState {
+        long latestToken;
+        int active;
+    }
+
+    public static final class ClearToken {
+        private boolean pending = true;
+
+        private ClearToken() {}
+    }
+
+    public static final class Request {
+        private final String key, sourceHash, identityHash;
+        private final int galleryId;
+        private final long token, generation;
+        private boolean finished;
+
+        private Request(String key, String sourceHash, String identityHash, int galleryId, long token, long generation) {
+            this.key = key;
+            this.sourceHash = sourceHash;
+            this.identityHash = identityHash;
+            this.galleryId = galleryId;
+            this.token = token;
+            this.generation = generation;
+        }
+    }
+
+    public static final class CachedDetail {
+        @NonNull public final String payload;
+        public final long syncedAt;
+
+        CachedDetail(@NonNull String payload, long syncedAt) {
+            this.payload = payload;
+            this.syncedAt = syncedAt;
+        }
+    }
+}
