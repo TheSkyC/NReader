@@ -20,11 +20,13 @@ import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
+import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
@@ -104,6 +106,12 @@ public class InspectorV3 extends Thread implements Parcelable {
     private boolean searchRefreshSucceeded;
     @Nullable private List<GenericGallery> cachedSearchGalleries;
     private long cachedSearchSyncedAt;
+    @Nullable private String galleryCacheSource;
+    @Nullable private java.util.function.BooleanSupplier galleryCacheScopeCurrent;
+    @Nullable private GalleryDetailCacheStore galleryDetailStore;
+    @Nullable private GalleryDetailCacheStore.Request galleryDetailRequest;
+    @Nullable private String galleryCacheIdentity;
+    private long galleryCacheAuthGeneration = -1;
 
     public boolean isFavoriteIdentityCurrent() {
         if (requestType != ApiRequestType.FAVORITE && requestType != ApiRequestType.RANDOM_FAVORITE) return true;
@@ -136,6 +144,11 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public void setDeferredRelatedResponse(@NonNull java.util.function.Consumer<List<SimpleGallery>> callback) {
         deferredRelatedResponse = callback;
+    }
+
+    void setGalleryCacheScope(@NonNull String source, @NonNull java.util.function.BooleanSupplier current) {
+        galleryCacheSource = source;
+        galleryCacheScopeCurrent = current;
     }
 
     public int getResponseCode() {
@@ -577,6 +590,13 @@ public class InspectorV3 extends Thread implements Parcelable {
         LogUtility.d("Starting API request: " + requestType);
         if (deliveryResponse != null) deliveryResponse.onStart();
         try {
+            if (requestType == ApiRequestType.BYSINGLE) {
+                try {
+                    prepareGalleryDetailCache();
+                } catch (RuntimeException error) {
+                    LogUtility.w("Gallery detail cache is unavailable", error);
+                }
+            }
             if (requestType == ApiRequestType.FAVORITE) loadFavoritePageCache();
             else if (isCacheableListRequest(requestType)) loadSearchPageCache();
             deliverCachedSearchPage();
@@ -584,7 +604,13 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (!createDocument()) throw new IOException("API request failed: HTTP " + responseCode);
             String favoriteResponseForCache = requestType == ApiRequestType.FAVORITE ? jsonResponse : null;
             String searchResponseForCache = isCacheableListRequest(requestType) ? jsonResponse : null;
+            String detailResponseForCache = galleryDetailRequest == null ? null : jsonResponse;
             parseDocument();
+            try {
+                saveGalleryDetailCache(detailResponseForCache);
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to update gallery detail cache", error);
+            }
             if (favoritePageStore != null && favoritePageRequest != null && favoriteResponseForCache != null
                 && responseCode == HttpURLConnection.HTTP_OK && !canceled && resultCurrent.getAsBoolean()
                 && isFavoriteIdentityCurrent() && favoritePageStore.recordRefreshSuccess(favoritePageRequest)) {
@@ -629,6 +655,16 @@ public class InspectorV3 extends Thread implements Parcelable {
                 && (favoriteAuthGeneration < 0 || isFavoriteIdentityCurrent()) && isSearchIdentityCurrent())
                 deliveryResponse.onFailure(e);
         } finally {
+            if (galleryDetailRequest != null) GalleryDetailCacheStore.finishRequest(galleryDetailRequest);
+            if (galleryDetailStore != null) {
+                try {
+                    galleryDetailStore.close();
+                } catch (RuntimeException error) {
+                    LogUtility.w("Unable to close gallery detail cache", error);
+                }
+                galleryDetailStore = null;
+                galleryDetailRequest = null;
+            }
             if (favoritePageStore != null) {
                 if (favoritePageRequest != null) favoritePageStore.finishRequest(favoritePageRequest);
                 favoritePageStore.close();
@@ -644,6 +680,54 @@ public class InspectorV3 extends Thread implements Parcelable {
         }
         if (deliveryResponse != null) deliveryResponse.onEnd();
         LogUtility.d("Finished API request: " + requestType);
+    }
+
+    private void prepareGalleryDetailCache() {
+        Context requestContext = context.get();
+        if (galleryCacheSource == null || galleryCacheScopeCurrent == null || requestContext == null
+            || canceled || !galleryCacheScopeCurrent.getAsBoolean()) return;
+        long generation = AuthStore.identityGeneration();
+        if (generation < 0) return;
+        String identity = AuthStore.activeIdentity(requestContext);
+        if (identity == null && (AuthSessionStore.hasStoredSession(requestContext)
+            || AuthStore.hasCredentials(requestContext))) return;
+        if (generation != AuthStore.identityGeneration() || !galleryCacheScopeCurrent.getAsBoolean()) return;
+        try {
+            galleryDetailStore = GalleryDetailCacheStore.open(requestContext);
+            galleryDetailRequest = GalleryDetailCacheStore.beginRequest(galleryCacheSource, identity, id);
+            galleryCacheIdentity = identity;
+            galleryCacheAuthGeneration = generation;
+        } catch (RuntimeException error) {
+            if (galleryDetailStore != null) {
+                try {
+                    galleryDetailStore.close();
+                } catch (RuntimeException closeError) {
+                    error.addSuppressed(closeError);
+                }
+            }
+            galleryDetailStore = null;
+            LogUtility.w("Gallery detail cache is unavailable", error);
+        }
+    }
+
+    private boolean isGalleryCacheScopeCurrent() {
+        Context requestContext = context.get();
+        if (requestContext == null || galleryCacheScopeCurrent == null || canceled
+            || galleryCacheAuthGeneration < 0 || galleryCacheAuthGeneration != AuthStore.identityGeneration()
+            || !galleryCacheScopeCurrent.getAsBoolean()
+            || !Objects.equals(galleryCacheIdentity, AuthStore.activeIdentity(requestContext))) return false;
+        return galleryCacheIdentity != null || (!AuthSessionStore.hasStoredSession(requestContext)
+            && !AuthStore.hasCredentials(requestContext));
+    }
+
+    private void saveGalleryDetailCache(@Nullable String response) {
+        if (response == null || galleryDetailStore == null || galleryDetailRequest == null
+            || responseCode != HttpURLConnection.HTTP_OK || !isGalleryCacheScopeCurrent()
+            || galleries == null || galleries.size() != 1 || !(galleries.get(0) instanceof Gallery)) return;
+        GenericGallery gallery = galleries.get(0);
+        if (gallery.getId() != id || !gallery.isValid() || gallery.getGalleryData().isIncomplete()
+            || gallery.getPageCount() <= 0 || gallery.getPageCount() != gallery.getGalleryData().getPages().size()) return;
+        galleryDetailStore.save(galleryDetailRequest, response, System.currentTimeMillis());
     }
 
     private void loadFavoritePageCache() throws IOException {

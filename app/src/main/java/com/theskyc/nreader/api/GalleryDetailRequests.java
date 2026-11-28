@@ -142,6 +142,7 @@ public final class GalleryDetailRequests {
                     finish();
                 }
             });
+            inspector.setGalleryCacheScope(key.baseUrl, this::isCurrent);
             inspector.setDeferredRelatedResponse(items -> publish(Stage.RELATED, snapshot(items), null));
         }
 
