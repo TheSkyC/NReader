@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Temizlendi</string>
     <string name="managed_cache_clear_failed">Temizlenemedi</string>
     <string name="managed_cache_clear_skipped">Okuyucu kullanımda, atlandı</string>
+    <string name="settings_gallery_detail_cache">Son görüntülenen galeri ayrıntıları</string>
+    <string name="title_gallery_detail_limit">Ayrıntı kayıt sınırı</string>
+    <string name="summary_gallery_detail_limit">Hesaplar ve kaynaklar arasında ortak: %1$s kayıt. En uzun süredir kullanılmayan ayrıntılar önce kaldırılır.</string>
+    <string name="title_gallery_detail_quota">Ayrıntı önbelleği kotası</string>
+    <string name="summary_gallery_detail_quota">Hesaplar ve kaynaklar arasında paylaşılan en fazla %1$s ayrıntı verisi. Veritabanı dosyaları daha fazla alan kullanabilir.</string>
+    <string name="title_gallery_detail_usage">Önbelleğe alınan galeri ayrıntıları</string>
+    <string name="gallery_detail_usage_checking">Galeri ayrıntıları denetleniyor…</string>
+    <string name="gallery_detail_usage_unavailable">Galeri ayrıntısı önbellek kullanımı alınamıyor.</string>
+    <string name="gallery_detail_never_accessed">Hiç</string>
+    <string name="summary_gallery_detail_usage">Önbellekteki ayrıntılar: %1$d (%2$s veri). Son erişim: %3$s.</string>
+    <string name="clear_gallery_details">Önbellekteki galeri ayrıntılarını temizle</string>
+    <string name="message_clear_gallery_details">Tüm hesap ve kaynaklardaki son galeri ayrıntıları kaldırılsın mı? İndirilenler, okuma ilerlemesi, yer imleri ve favori verileri korunur.</string>
+    <string name="gallery_details_cleared">Galeri ayrıntıları temizlendi</string>
+    <string name="gallery_details_clear_failed">Galeri ayrıntıları temizlenemedi</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 kayıt</item><item>500 kayıt</item><item>1.000 kayıt</item></string-array>
 </resources>

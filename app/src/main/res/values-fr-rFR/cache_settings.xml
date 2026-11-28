@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Effacé</string>
     <string name="managed_cache_clear_failed">Échec de l’effacement</string>
     <string name="managed_cache_clear_skipped">Ignoré : lecteur en cours d’utilisation</string>
+    <string name="settings_gallery_detail_cache">Détails récents des galeries</string>
+    <string name="title_gallery_detail_limit">Limite des détails</string>
+    <string name="summary_gallery_detail_limit">Partagée entre comptes et sources : %1$s entrées. Les détails les moins récemment utilisés sont supprimés en premier.</string>
+    <string name="title_gallery_detail_quota">Quota du cache des détails</string>
+    <string name="summary_gallery_detail_quota">Jusqu’à %1$s de données de détails, partagées entre comptes et sources. Les fichiers de base de données peuvent utiliser plus d’espace.</string>
+    <string name="title_gallery_detail_usage">Détails de galerie en cache</string>
+    <string name="gallery_detail_usage_checking">Vérification des détails de galerie…</string>
+    <string name="gallery_detail_usage_unavailable">Utilisation du cache des détails indisponible.</string>
+    <string name="gallery_detail_never_accessed">Jamais</string>
+    <string name="summary_gallery_detail_usage">Détails en cache : %1$d (%2$s de données). Dernier accès : %3$s.</string>
+    <string name="clear_gallery_details">Effacer les détails de galerie en cache</string>
+    <string name="message_clear_gallery_details">Supprimer les détails récents de tous les comptes et toutes les sources ? Les téléchargements, la progression, les favoris et les marque-pages seront conservés.</string>
+    <string name="gallery_details_cleared">Détails de galerie effacés</string>
+    <string name="gallery_details_clear_failed">Impossible d’effacer les détails de galerie</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 entrées</item><item>500 entrées</item><item>1 000 entrées</item></string-array>
 </resources>

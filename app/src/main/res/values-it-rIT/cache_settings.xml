@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Svuotata</string>
     <string name="managed_cache_clear_failed">Impossibile svuotare</string>
     <string name="managed_cache_clear_skipped">Ignorata: lettore attivo</string>
+    <string name="settings_gallery_detail_cache">Dettagli recenti delle gallerie</string>
+    <string name="title_gallery_detail_limit">Limite dei dettagli</string>
+    <string name="summary_gallery_detail_limit">Condiviso tra account e fonti: %1$s elementi. I dettagli meno recenti vengono rimossi per primi.</string>
+    <string name="title_gallery_detail_quota">Quota cache dei dettagli</string>
+    <string name="summary_gallery_detail_quota">Fino a %1$s di dati dei dettagli, condivisi tra account e fonti. I file del database possono occupare più spazio.</string>
+    <string name="title_gallery_detail_usage">Dettagli delle gallerie memorizzati</string>
+    <string name="gallery_detail_usage_checking">Verifica dei dettagli delle gallerie…</string>
+    <string name="gallery_detail_usage_unavailable">Utilizzo della cache dei dettagli non disponibile.</string>
+    <string name="gallery_detail_never_accessed">Mai</string>
+    <string name="summary_gallery_detail_usage">Dettagli memorizzati: %1$d (%2$s di dati). Ultimo accesso: %3$s.</string>
+    <string name="clear_gallery_details">Cancella i dettagli delle gallerie memorizzati</string>
+    <string name="message_clear_gallery_details">Rimuovere i dettagli recenti di tutti gli account e di tutte le fonti? Download, avanzamento di lettura, segnalibri e preferiti saranno conservati.</string>
+    <string name="gallery_details_cleared">Dettagli delle gallerie cancellati</string>
+    <string name="gallery_details_clear_failed">Impossibile cancellare i dettagli delle gallerie</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 elementi</item><item>500 elementi</item><item>1.000 elementi</item></string-array>
 </resources>

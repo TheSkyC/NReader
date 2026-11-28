@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">تم المسح</string>
     <string name="managed_cache_clear_failed">تعذر المسح</string>
     <string name="managed_cache_clear_skipped">تم التخطي: القارئ نشط</string>
+    <string name="settings_gallery_detail_cache">تفاصيل المعارض الأخيرة</string>
+    <string name="title_gallery_detail_limit">حد سجلات التفاصيل</string>
+    <string name="summary_gallery_detail_limit">مشترك بين الحسابات والمصادر: %1$s سجل. تُحذف التفاصيل الأقل استخدامًا مؤخرًا أولًا.</string>
+    <string name="title_gallery_detail_quota">حصة ذاكرة تفاصيل المعارض</string>
+    <string name="summary_gallery_detail_quota">حتى %1$s من بيانات التفاصيل، مشتركة بين الحسابات والمصادر. قد تشغل ملفات قاعدة البيانات مساحة أكبر.</string>
+    <string name="title_gallery_detail_usage">تفاصيل المعارض المخزنة</string>
+    <string name="gallery_detail_usage_checking">جارٍ فحص تفاصيل المعارض…</string>
+    <string name="gallery_detail_usage_unavailable">تعذر قياس استخدام ذاكرة تفاصيل المعارض المؤقتة.</string>
+    <string name="gallery_detail_never_accessed">لم يتم الوصول إليها</string>
+    <string name="summary_gallery_detail_usage">التفاصيل المخزنة: %1$d (%2$s من البيانات). آخر وصول: %3$s.</string>
+    <string name="clear_gallery_details">مسح تفاصيل المعارض المخزنة</string>
+    <string name="message_clear_gallery_details">هل تريد إزالة تفاصيل المعارض الأخيرة لجميع الحسابات والمصادر؟ ستبقى التنزيلات وسجل القراءة والعلامات المرجعية وبيانات المفضلة.</string>
+    <string name="gallery_details_cleared">تم مسح تفاصيل المعارض</string>
+    <string name="gallery_details_clear_failed">تعذر مسح تفاصيل المعارض</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 سجلًا</item><item>500 سجل</item><item>1000 سجل</item></string-array>
 </resources>

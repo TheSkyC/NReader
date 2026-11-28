@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Borrada</string>
     <string name="managed_cache_clear_failed">No se pudo borrar</string>
     <string name="managed_cache_clear_skipped">Omitida: el lector está activo</string>
+    <string name="settings_gallery_detail_cache">Detalles recientes de galerías</string>
+    <string name="title_gallery_detail_limit">Límite de detalles</string>
+    <string name="summary_gallery_detail_limit">Compartido entre cuentas y fuentes: %1$s registros. Se eliminan primero los detalles menos recientes.</string>
+    <string name="title_gallery_detail_quota">Cuota de caché de detalles</string>
+    <string name="summary_gallery_detail_quota">Hasta %1$s de datos de detalles, compartidos entre cuentas y fuentes. Los archivos de la base de datos pueden ocupar más espacio.</string>
+    <string name="title_gallery_detail_usage">Detalles de galerías en caché</string>
+    <string name="gallery_detail_usage_checking">Comprobando detalles de galerías…</string>
+    <string name="gallery_detail_usage_unavailable">Uso de la caché de detalles no disponible.</string>
+    <string name="gallery_detail_never_accessed">Nunca</string>
+    <string name="summary_gallery_detail_usage">Detalles en caché: %1$d (%2$s de datos). Último acceso: %3$s.</string>
+    <string name="clear_gallery_details">Borrar detalles de galerías en caché</string>
+    <string name="message_clear_gallery_details">¿Eliminar los detalles recientes de todas las cuentas y fuentes? Se conservarán las descargas, el progreso de lectura, los marcadores y los favoritos.</string>
+    <string name="gallery_details_cleared">Detalles de galerías borrados</string>
+    <string name="gallery_details_clear_failed">No se pudieron borrar los detalles de galerías</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 registros</item><item>500 registros</item><item>1.000 registros</item></string-array>
 </resources>

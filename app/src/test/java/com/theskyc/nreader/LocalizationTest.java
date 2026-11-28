@@ -189,4 +189,23 @@ public class LocalizationTest {
             assertFalse(languageTag, stalePage.contains("%1$"));
         }
     }
+
+    @Test
+    public void galleryDetailSettingsFormatInSupportedLocales() {
+        String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        for (String languageTag : locales) {
+            Resources resources = resources(languageTag);
+            assertArrayEquals(languageTag, new String[]{"250", "500", "1000"},
+                resources.getStringArray(R.array.gallery_detail_limit_values));
+            assertEquals(languageTag, 3, resources.getStringArray(R.array.gallery_detail_limit_entries).length);
+            assertArrayEquals(languageTag, new String[]{"16", "32", "64"},
+                resources.getStringArray(R.array.gallery_detail_quota_values));
+            assertFalse(languageTag, resources.getString(R.string.settings_gallery_detail_cache).isEmpty());
+            String usage = resources.getString(R.string.summary_gallery_detail_usage, 12, "3 MB", "now");
+            assertFalse(languageTag, usage.contains("%1$") || usage.contains("%2$") || usage.contains("%3$"));
+            assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_limit, "250").contains("%1$"));
+            assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_quota, "32 MiB").contains("%1$"));
+        }
+    }
 }

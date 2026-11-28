@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Limpo</string>
     <string name="managed_cache_clear_failed">Não foi possível limpar</string>
     <string name="managed_cache_clear_skipped">Ignorado: leitor em uso</string>
+    <string name="settings_gallery_detail_cache">Detalhes recentes das galerias</string>
+    <string name="title_gallery_detail_limit">Limite de detalhes</string>
+    <string name="summary_gallery_detail_limit">Compartilhado entre contas e fontes: %1$s registros. Os detalhes menos usados recentemente são removidos primeiro.</string>
+    <string name="title_gallery_detail_quota">Cota do cache de detalhes</string>
+    <string name="summary_gallery_detail_quota">Até %1$s de dados de detalhes, compartilhados entre contas e fontes. Os arquivos do banco de dados podem ocupar mais espaço.</string>
+    <string name="title_gallery_detail_usage">Detalhes de galerias em cache</string>
+    <string name="gallery_detail_usage_checking">Verificando detalhes das galerias…</string>
+    <string name="gallery_detail_usage_unavailable">Uso do cache de detalhes indisponível.</string>
+    <string name="gallery_detail_never_accessed">Nunca</string>
+    <string name="summary_gallery_detail_usage">Detalhes em cache: %1$d (%2$s de dados). Último acesso: %3$s.</string>
+    <string name="clear_gallery_details">Limpar detalhes de galerias em cache</string>
+    <string name="message_clear_gallery_details">Remover os detalhes recentes de todas as contas e fontes? Downloads, progresso de leitura, favoritos e marcadores serão mantidos.</string>
+    <string name="gallery_details_cleared">Detalhes das galerias limpos</string>
+    <string name="gallery_details_clear_failed">Não foi possível limpar os detalhes das galerias</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 registros</item><item>500 registros</item><item>1.000 registros</item></string-array>
 </resources>

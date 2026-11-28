@@ -437,6 +437,33 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:title="@string/settings_gallery_detail_cache"
+            app:iconSpaceReserved="false">
+            <ListPreference
+                android:defaultValue="250"
+                android:entries="@array/gallery_detail_limit_entries"
+                android:entryValues="@array/gallery_detail_limit_values"
+                android:key="@string/preference_key_gallery_detail_limit"
+                android:title="@string/title_gallery_detail_limit"
+                app:iconSpaceReserved="false" />
+            <ListPreference
+                android:defaultValue="32"
+                android:entries="@array/gallery_detail_quota_entries"
+                android:entryValues="@array/gallery_detail_quota_values"
+                android:key="@string/preference_key_gallery_detail_quota"
+                android:title="@string/title_gallery_detail_quota"
+                app:iconSpaceReserved="false" />
+            <Preference
+                android:key="@string/preference_key_gallery_detail_usage"
+                android:summary="@string/gallery_detail_usage_checking"
+                android:title="@string/title_gallery_detail_usage"
+                app:iconSpaceReserved="false" />
+            <Preference
+                android:key="@string/preference_key_gallery_detail_clear"
+                android:title="@string/clear_gallery_details"
+                app:iconSpaceReserved="false" />
+        </PreferenceCategory>
+        <PreferenceCategory
             android:title="@string/settings_search_page_cache"
             app:iconSpaceReserved="false">
             <ListPreference

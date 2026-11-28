@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Geleert</string>
     <string name="managed_cache_clear_failed">Konnte nicht geleert werden</string>
     <string name="managed_cache_clear_skipped">Übersprungen, Reader ist aktiv</string>
+    <string name="settings_gallery_detail_cache">Zuletzt verwendete Galeriedetails</string>
+    <string name="title_gallery_detail_limit">Limit für Detaildatensätze</string>
+    <string name="summary_gallery_detail_limit">Für alle Konten und Quellen: %1$s Datensätze. Am längsten nicht verwendete Details werden zuerst entfernt.</string>
+    <string name="title_gallery_detail_quota">Speicherlimit für Details</string>
+    <string name="summary_gallery_detail_quota">Bis zu %1$s Detaildaten, gemeinsam für alle Konten und Quellen. Datenbankdateien können mehr Speicher belegen.</string>
+    <string name="title_gallery_detail_usage">Gespeicherte Galeriedetails</string>
+    <string name="gallery_detail_usage_checking">Galeriedetails werden überprüft…</string>
+    <string name="gallery_detail_usage_unavailable">Nutzung des Galeriedetail-Caches nicht verfügbar.</string>
+    <string name="gallery_detail_never_accessed">Nie</string>
+    <string name="summary_gallery_detail_usage">Gespeicherte Details: %1$d (%2$s Daten). Zuletzt verwendet: %3$s.</string>
+    <string name="clear_gallery_details">Gespeicherte Galeriedetails löschen</string>
+    <string name="message_clear_gallery_details">Zuletzt verwendete Galeriedetails für alle Konten und Quellen entfernen? Downloads, Lesefortschritt, Lesezeichen und Favoritendaten bleiben erhalten.</string>
+    <string name="gallery_details_cleared">Galeriedetails gelöscht</string>
+    <string name="gallery_details_clear_failed">Galeriedetails konnten nicht gelöscht werden</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 Datensätze</item><item>500 Datensätze</item><item>1.000 Datensätze</item></string-array>
 </resources>

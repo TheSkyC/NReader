@@ -23,6 +23,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.settings.Global;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -411,6 +412,81 @@ public class SettingsNavigationTest {
             String key = application.getString(R.string.preference_key_save_path);
             assertEquals("/example/path", application.getSharedPreferences("Settings", 0).getString(key, null));
             assertEquals("/example/path", controller.get().fragment.findPreference(key).getSummary());
+        }
+    }
+
+    @Test
+    public void galleryDetailSettingsClearOnlyAfterConfirmation() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        String limitKey = application.getString(R.string.preference_key_gallery_detail_limit);
+        String quotaKey = application.getString(R.string.preference_key_gallery_detail_quota);
+        application.getSharedPreferences("Settings", 0).edit().remove(limitKey).remove(quotaKey).commit();
+        String payload = "{\"id\":117,\"media_id\":1,\"num_pages\":1,"
+            + "\"title\":{\"pretty\":\"Test\"},\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}],\"tags\":[]}";
+        try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+            store.clearAll(GalleryDetailCacheStore.markClearPending());
+            GalleryDetailCacheStore.Request request = GalleryDetailCacheStore.beginRequest("https://example.test/", null, 117);
+            try {
+                assertTrue(store.save(request, payload, System.currentTimeMillis()));
+            } finally {
+                GalleryDetailCacheStore.finishRequest(request);
+            }
+        }
+        java.io.File sentinel = java.io.File.createTempFile("detail-clear-test", ".tmp", application.getCacheDir());
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_data");
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            SettingsActivity activity = controller.get();
+            ListPreference limit = activity.fragment.findPreference(limitKey);
+            ListPreference quota = activity.fragment.findPreference(quotaKey);
+            assertArrayEquals(new CharSequence[]{"250", "500", "1000"}, limit.getEntryValues());
+            assertArrayEquals(new CharSequence[]{"250 records", "500 records", "1,000 records"}, limit.getEntries());
+            assertArrayEquals(new CharSequence[]{"16", "32", "64"}, quota.getEntryValues());
+            limit.performClick();
+            activity.getSupportFragmentManager().executePendingTransactions();
+            AlertDialog choiceDialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            ListView choices = choiceDialog.getListView();
+            choices.performItemClick(choices.getChildAt(1), 1, choices.getItemIdAtPosition(1));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals("500", application.getSharedPreferences("Settings", 0).getString(limitKey, null));
+            assertEquals(activity.getString(R.string.summary_gallery_detail_limit, "500"),
+                limit.getSummary().toString());
+            Preference clear = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_clear));
+            Preference usage = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_usage));
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (!clear.isEnabled() && System.nanoTime() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertTrue(clear.isEnabled());
+            assertTrue(usage.getSummary().toString().contains("1"));
+            clear.performClick();
+            AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                assertEquals(1, store.stats().entries);
+            }
+            clear.performClick();
+            dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            boolean cleared = false;
+            while (!cleared && System.nanoTime() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                    cleared = store.stats().entries == 0;
+                }
+                if (!cleared) Thread.sleep(10);
+            }
+            assertTrue(cleared);
+            assertTrue(sentinel.exists());
+        } finally {
+            sentinel.delete();
+            application.getSharedPreferences("Settings", 0).edit().remove(limitKey).remove(quotaKey).commit();
         }
     }
 

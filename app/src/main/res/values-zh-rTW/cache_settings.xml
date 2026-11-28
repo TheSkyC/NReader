@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">已清除</string>
     <string name="managed_cache_clear_failed">清除失敗</string>
     <string name="managed_cache_clear_skipped">閱讀器正在使用，已略過</string>
+    <string name="settings_gallery_detail_cache">近期作品詳情</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 筆</item><item>500 筆</item><item>1,000 筆</item></string-array>
+    <string name="title_gallery_detail_limit">詳情快取項目上限</string>
+    <string name="summary_gallery_detail_limit">所有帳號和來源共用：%1$s 項。優先淘汰最久未瀏覽的詳情。</string>
+    <string name="title_gallery_detail_quota">詳情快取容量</string>
+    <string name="summary_gallery_detail_quota">所有帳號和來源共用最多 %1$s 的詳情資料。資料庫檔案可能佔用更多空間。</string>
+    <string name="title_gallery_detail_usage">已快取作品詳情</string>
+    <string name="gallery_detail_usage_checking">正在檢查作品詳情快取…</string>
+    <string name="gallery_detail_usage_unavailable">無法取得作品詳情快取用量。</string>
+    <string name="gallery_detail_never_accessed">從未瀏覽</string>
+    <string name="summary_gallery_detail_usage">已快取詳情：%1$d 項（資料 %2$s）。最近瀏覽：%3$s。</string>
+    <string name="clear_gallery_details">清除作品詳情快取</string>
+    <string name="message_clear_gallery_details">清除所有帳號和來源的近期作品詳情？已下載作品、閱讀進度、書籤和收藏資料會保留。</string>
+    <string name="gallery_details_cleared">作品詳情快取已清除</string>
+    <string name="gallery_details_clear_failed">無法清除作品詳情快取</string>
 </resources>

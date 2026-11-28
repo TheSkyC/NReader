@@ -49,6 +49,7 @@ import com.theskyc.nreader.SettingsActivity;
 import com.theskyc.nreader.UpdateCenterActivity;
 import com.theskyc.nreader.StatusManagerActivity;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
+import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.async.MetadataFetcher;
@@ -95,7 +96,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     private final AtomicInteger favoritePageMetricsGeneration = new AtomicInteger();
     private final AtomicInteger searchPageCacheGeneration = new AtomicInteger();
     private final AtomicInteger searchPageMetricsGeneration = new AtomicInteger();
+    private final AtomicInteger galleryDetailCacheGeneration = new AtomicInteger();
     private final AtomicInteger managedCacheGeneration = new AtomicInteger();
+    private boolean galleryDetailClearInProgress;
     @Nullable private ManagedCacheStorage.Usage managedCacheUsage;
     private final IntConsumer favoriteCacheObserver = galleryId -> {
         updateFavoriteCacheUsage();
@@ -537,6 +540,43 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 return true;
             });
 
+            ListPreference detailLimit = Objects.requireNonNull(
+                findPreference(getString(R.string.preference_key_gallery_detail_limit)));
+            detailLimit.setSummaryProvider(preference -> {
+                String value = ((ListPreference) preference).getValue();
+                return getString(R.string.summary_gallery_detail_limit, value == null ? "250" : value);
+            });
+            detailLimit.setOnPreferenceChangeListener((preference, newValue) -> {
+                scheduleGalleryDetailCacheTrim();
+                return true;
+            });
+            ListPreference detailQuota = Objects.requireNonNull(
+                findPreference(getString(R.string.preference_key_gallery_detail_quota)));
+            detailQuota.setSummaryProvider(preference -> {
+                CharSequence entry = ((ListPreference) preference).getEntry();
+                return getString(R.string.summary_gallery_detail_quota,
+                    entry == null ? getResources().getStringArray(R.array.gallery_detail_quota_entries)[1] : entry);
+            });
+            detailQuota.setOnPreferenceChangeListener((preference, newValue) -> {
+                scheduleGalleryDetailCacheTrim();
+                return true;
+            });
+            Preference detailUsage = Objects.requireNonNull(
+                findPreference(getString(R.string.preference_key_gallery_detail_usage)));
+            detailUsage.setSelectable(false);
+            Preference clearDetails = Objects.requireNonNull(
+                findPreference(getString(R.string.preference_key_gallery_detail_clear)));
+            clearDetails.setEnabled(false);
+            clearDetails.setOnPreferenceClickListener(preference -> {
+                new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.clear_gallery_details)
+                    .setMessage(R.string.message_clear_gallery_details)
+                    .setNegativeButton(R.string.no, null)
+                    .setPositiveButton(R.string.yes, (dialog, which) -> clearGalleryDetails(clearDetails))
+                    .show();
+                return true;
+            });
+
             ListPreference searchPageQuota = Objects.requireNonNull(
                 findPreference(getString(R.string.preference_key_search_page_quota)));
             searchPageQuota.setSummaryProvider(preference -> {
@@ -736,6 +776,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         }
         if (findPreference(getString(R.string.preference_key_search_page_metrics)) != null)
             updateSearchPageCacheMetrics();
+        if (findPreference(getString(R.string.preference_key_gallery_detail_usage)) != null) {
+            scheduleGalleryDetailCacheTrim();
+            updateGalleryDetailCacheUsage();
+        }
         Preference accountTags = findPreference(getString(R.string.preference_key_use_account_tag));
         if (accountTags != null) updateAccountTagAvailability(accountTags);
         Preference restore = findPreference(getString(R.string.preference_key_restore_snapshot));
@@ -748,6 +792,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         favoritePageMetricsGeneration.incrementAndGet();
         searchPageCacheGeneration.incrementAndGet();
         searchPageMetricsGeneration.incrementAndGet();
+        galleryDetailCacheGeneration.incrementAndGet();
         managedCacheGeneration.incrementAndGet();
         OnlineFavoriteClient.removeObserver(favoriteCacheObserver);
         super.onPause();
@@ -799,6 +844,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             updateFavoritePageCacheMetrics();
             updateSearchPageCacheUsage();
             updateSearchPageCacheMetrics();
+            updateGalleryDetailCacheUsage();
             updateManagedCacheUsage();
 
             String favoritePages = getString(result.favoritePagesCleared
@@ -828,6 +874,99 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         if (usage != null) {
             usage.setSummary(getString(R.string.summary_online_favorite_state_usage,
                 OnlineFavoriteClient.cachedStateCount(act)));
+        }
+    }
+
+    private void scheduleGalleryDetailCacheTrim() {
+        SettingsActivity activity = act;
+        if (activity == null) return;
+        Context application = activity.getApplicationContext();
+        MAIN_HANDLER.post(() -> FAVORITE_PAGE_CACHE_WORKER.execute(() -> {
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                store.trimToLimits();
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to apply gallery detail cache settings", error);
+            }
+            MAIN_HANDLER.post(() -> {
+                updateGalleryDetailCacheUsage();
+                updateManagedCacheUsage();
+            });
+        }));
+    }
+
+    private void updateGalleryDetailCacheUsage() {
+        SettingsActivity activity = act;
+        if (!isAdded() || !isResumed() || activity == null) return;
+        Preference usage = findPreference(getString(R.string.preference_key_gallery_detail_usage));
+        Preference clear = findPreference(getString(R.string.preference_key_gallery_detail_clear));
+        if (usage == null || clear == null || galleryDetailClearInProgress) return;
+        int generation = galleryDetailCacheGeneration.incrementAndGet();
+        clear.setEnabled(false);
+        Context application = activity.getApplicationContext();
+        FAVORITE_PAGE_CACHE_WORKER.execute(() -> {
+            GalleryDetailCacheStore.Stats stats = null;
+            RuntimeException failure = null;
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                stats = store.stats();
+            } catch (RuntimeException error) {
+                failure = error;
+            }
+            GalleryDetailCacheStore.Stats result = stats;
+            RuntimeException error = failure;
+            MAIN_HANDLER.post(() -> {
+                if (!isAdded() || !isResumed() || getActivity() != activity || activity.isFinishing()
+                    || galleryDetailCacheGeneration.get() != generation || galleryDetailClearInProgress) return;
+                if (error != null || result == null) {
+                    usage.setSummary(R.string.gallery_detail_usage_unavailable);
+                    return;
+                }
+                String lastAccessed = result.lastAccessedAt <= 0
+                    ? getString(R.string.gallery_detail_never_accessed)
+                    : DateUtils.getRelativeTimeSpanString(result.lastAccessedAt,
+                        System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
+                usage.setSummary(getString(R.string.summary_gallery_detail_usage,
+                    result.entries, Formatter.formatFileSize(activity, result.bytes), lastAccessed));
+                clear.setEnabled(result.entries > 0);
+            });
+        });
+    }
+
+    private void clearGalleryDetails(Preference clearPreference) {
+        SettingsActivity activity = act;
+        if (activity == null || galleryDetailClearInProgress) return;
+        galleryDetailClearInProgress = true;
+        clearPreference.setEnabled(false);
+        galleryDetailCacheGeneration.incrementAndGet();
+        GalleryDetailCacheStore.ClearToken token = GalleryDetailCacheStore.markClearPending();
+        Context application = activity.getApplicationContext();
+        try {
+            FAVORITE_PAGE_CACHE_WORKER.execute(() -> {
+                RuntimeException failure = null;
+                try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                    store.clearAll(token);
+                } catch (RuntimeException error) {
+                    failure = error;
+                    LogUtility.w("Unable to clear gallery detail cache", error);
+                } finally {
+                    GalleryDetailCacheStore.cancelPendingClear(token);
+                }
+                RuntimeException error = failure;
+                MAIN_HANDLER.post(() -> {
+                    galleryDetailClearInProgress = false;
+                    if (!isAdded() || getActivity() != activity || activity.isFinishing()) return;
+                    Toast.makeText(activity, error == null
+                        ? R.string.gallery_details_cleared : R.string.gallery_details_clear_failed,
+                        Toast.LENGTH_SHORT).show();
+                    updateGalleryDetailCacheUsage();
+                    updateManagedCacheUsage();
+                });
+            });
+        } catch (RuntimeException error) {
+            GalleryDetailCacheStore.cancelPendingClear(token);
+            galleryDetailClearInProgress = false;
+            clearPreference.setEnabled(true);
+            LogUtility.w("Unable to schedule gallery detail cache clear", error);
+            Toast.makeText(activity, R.string.gallery_details_clear_failed, Toast.LENGTH_SHORT).show();
         }
     }
 

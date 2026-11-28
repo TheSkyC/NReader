@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">消去済み</string>
     <string name="managed_cache_clear_failed">消去できませんでした</string>
     <string name="managed_cache_clear_skipped">リーダー使用中のためスキップ</string>
+    <string name="settings_gallery_detail_cache">最近表示した作品の詳細</string>
+    <string name="title_gallery_detail_limit">詳細データの上限</string>
+    <string name="summary_gallery_detail_limit">アカウントとソースで共有: %1$s 件。最後に使用された詳細から削除します。</string>
+    <string name="title_gallery_detail_quota">詳細キャッシュ容量</string>
+    <string name="summary_gallery_detail_quota">アカウントとソースで共有する詳細データは最大 %1$s です。データベースファイルはさらに容量を使う場合があります。</string>
+    <string name="title_gallery_detail_usage">キャッシュ済み作品詳細</string>
+    <string name="gallery_detail_usage_checking">作品詳細を確認しています…</string>
+    <string name="gallery_detail_usage_unavailable">作品詳細キャッシュの使用量を取得できません。</string>
+    <string name="gallery_detail_never_accessed">未使用</string>
+    <string name="summary_gallery_detail_usage">キャッシュ済み詳細: %1$d 件（データ %2$s）。最終アクセス: %3$s。</string>
+    <string name="clear_gallery_details">キャッシュ済み作品詳細を消去</string>
+    <string name="message_clear_gallery_details">すべてのアカウントとソースの最近の作品詳細を削除しますか？ダウンロード、読書位置、ブックマーク、お気に入りデータは保持されます。</string>
+    <string name="gallery_details_cleared">作品詳細を消去しました</string>
+    <string name="gallery_details_clear_failed">作品詳細を消去できませんでした</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 件</item><item>500 件</item><item>1,000 件</item></string-array>
 </resources>

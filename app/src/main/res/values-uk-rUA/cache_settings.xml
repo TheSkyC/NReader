@@ -84,4 +84,19 @@
     <string name="managed_cache_clear_cleared">Очищено</string>
     <string name="managed_cache_clear_failed">Не вдалося очистити</string>
     <string name="managed_cache_clear_skipped">Пропущено: читач активний</string>
+    <string name="settings_gallery_detail_cache">Нещодавно переглянуті відомості про галереї</string>
+    <string name="title_gallery_detail_limit">Обмеження записів відомостей</string>
+    <string name="summary_gallery_detail_limit">Спільне для облікових записів і джерел: %1$s записів. Спочатку вилучаються давно не використовувані відомості.</string>
+    <string name="title_gallery_detail_quota">Обсяг кешу відомостей</string>
+    <string name="summary_gallery_detail_quota">До %1$s даних відомостей для всіх облікових записів і джерел. Файли бази даних можуть займати більше місця.</string>
+    <string name="title_gallery_detail_usage">Збережені відомості про галереї</string>
+    <string name="gallery_detail_usage_checking">Перевірка відомостей про галереї…</string>
+    <string name="gallery_detail_usage_unavailable">Розмір кешу відомостей про галереї недоступний.</string>
+    <string name="gallery_detail_never_accessed">Немає даних</string>
+    <string name="summary_gallery_detail_usage">Збережено відомостей: %1$d (%2$s даних). Останній доступ: %3$s.</string>
+    <string name="clear_gallery_details">Очистити відомості про галереї</string>
+    <string name="message_clear_gallery_details">Вилучити нещодавні відомості для всіх облікових записів і джерел? Завантаження, прогрес читання, закладки та обране буде збережено.</string>
+    <string name="gallery_details_cleared">Відомості про галереї очищено</string>
+    <string name="gallery_details_clear_failed">Не вдалося очистити відомості про галереї</string>
+    <string-array name="gallery_detail_limit_entries"><item>250 записів</item><item>500 записів</item><item>1 000 записів</item></string-array>
 </resources>

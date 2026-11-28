@@ -80,6 +80,34 @@
     <string name="search_page_cache_refresh_failed">Couldn’t refresh browse results. Showing saved results.</string>
     <string name="preference_key_gallery_detail_limit" translatable="false">gallery_detail_limit</string>
     <string name="preference_key_gallery_detail_quota" translatable="false">gallery_detail_quota</string>
+    <string name="preference_key_gallery_detail_usage" translatable="false">gallery_detail_usage</string>
+    <string name="preference_key_gallery_detail_clear" translatable="false">gallery_detail_clear</string>
+    <string name="settings_gallery_detail_cache">Recent gallery details</string>
+    <string name="title_gallery_detail_limit">Detail record limit</string>
+    <string name="summary_gallery_detail_limit">Across accounts and sources: %1$s records. Least recently used details are removed first.</string>
+    <string name="title_gallery_detail_quota">Detail cache quota</string>
+    <string name="summary_gallery_detail_quota">Up to %1$s of saved detail data, shared across accounts and sources. Database files may use more space.</string>
+    <string name="title_gallery_detail_usage">Cached gallery details</string>
+    <string name="gallery_detail_usage_checking">Checking gallery details…</string>
+    <string name="gallery_detail_usage_unavailable">Gallery detail cache usage unavailable.</string>
+    <string name="gallery_detail_never_accessed">Never</string>
+    <string name="summary_gallery_detail_usage">Cached details: %1$d (%2$s of data). Last accessed: %3$s.</string>
+    <string name="clear_gallery_details">Clear cached gallery details</string>
+    <string name="message_clear_gallery_details">Remove recent gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorite data are kept.</string>
+    <string name="gallery_details_cleared">Gallery details cleared</string>
+    <string name="gallery_details_clear_failed">Could not clear gallery details</string>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 records</item><item>500 records</item><item>1,000 records</item>
+    </string-array>
+    <string-array name="gallery_detail_limit_values" translatable="false">
+        <item>250</item><item>500</item><item>1000</item>
+    </string-array>
+    <string-array name="gallery_detail_quota_entries" translatable="false">
+        <item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
+    </string-array>
+    <string-array name="gallery_detail_quota_values" translatable="false">
+        <item>16</item><item>32</item><item>64</item>
+    </string-array>
     <string-array name="image_cache_quota_entries">
         <item>250 MiB</item>
         <item>512 MiB</item>
