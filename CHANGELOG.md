@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.0.0-beta.6 — 2026-11-29
+
+- Complete the Material 3 migration across the main screens, settings, search,
+  gallery details, reader, downloads, and dialogs. Refine semantic color roles,
+  support dynamic colors, and retain light, dark, and pure-black themes.
+- Add a configurable reader status overlay for time, battery, and page progress,
+  with edge placement and expanded idle-delay choices.
+- Improve reader controls and transitions, download task sorting, and search,
+  account, and settings usability across compact screens, landscape, and larger
+  text sizes.
+
 ## 1.0.0-beta.5 — 2026-11-25
 
 - Prefer a static update feed and fall back to the GitHub Releases API when the
