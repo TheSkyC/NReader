@@ -36,6 +36,22 @@ public class ManagedCacheStorageTest {
         assertEquals(33, usage.totalBytes());
     }
 
+    @Test
+    public void totalUsageSaturatesWhenCategorySizesExceedLongRange() {
+        ManagedCacheStorage.Usage usage = new ManagedCacheStorage.Usage(
+            Long.MAX_VALUE - 4, 10, 0, 0, 0);
+
+        assertEquals(Long.MAX_VALUE, usage.totalBytes());
+    }
+
+    @Test
+    public void totalUsageIsUnavailableWhenAnyCategoryCouldNotBeMeasured() {
+        ManagedCacheStorage.Usage usage = new ManagedCacheStorage.Usage(
+            1, 2, ManagedCacheStorage.UNAVAILABLE, 4, 5);
+
+        assertEquals(ManagedCacheStorage.UNAVAILABLE, usage.totalBytes());
+    }
+
     private static void write(File file, int size) throws IOException {
         File parent = file.getParentFile();
         if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create test directory");
