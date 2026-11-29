@@ -674,6 +674,174 @@ public class OnlineFavoriteClientTest {
         pageStore.close();
     }
 
+    @Test public void uncertainFavoriteMutationInvalidatesPagesForItsAccount() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String otherIdentity = "other-account-fixture";
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        try {
+            pageStore.clearAccount(identity);
+            pageStore.clearAccount(otherIdentity);
+            OnlineFavoritePageStore.Request write = pageStore.beginRequest(identity, url);
+            assertTrue(pageStore.save(write,
+                "{\"result\":[{\"id\":403,\"media_id\":\"1\"}]}", 1, 100));
+            pageStore.finishRequest(write);
+            write = pageStore.beginRequest(otherIdentity, url);
+            assertTrue(pageStore.save(write,
+                "{\"result\":[{\"id\":404,\"media_id\":\"1\"}]}", 1, 100));
+            pageStore.finishRequest(write);
+            OnlineFavoritePageStore.Request pending = pageStore.beginRequest(identity, url);
+            OnlineFavoriteClient.rememberState(context, 403, true);
+
+            Outcome outcome = new Outcome();
+            OnlineFavoriteClient.toggle(context, 403, client(chain -> {
+                assertEquals("DELETE", chain.request().method());
+                throw new IOException("Response lost after mutation");
+            }), outcome);
+            outcome.await();
+
+            assertTrue(outcome.failed);
+            assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+            assertNull(OnlineFavoriteClient.cachedState(context, 403));
+            awaitPageCount(pageStore, identity, 0);
+            assertEquals(1, pageStore.stats(otherIdentity).pageCount);
+            pageStore.finishRequest(pending);
+            pageStore.clearAccount(otherIdentity);
+        } finally {
+            pageStore.close();
+        }
+    }
+
+    @Test public void rejectedFavoriteMutationKeepsCachedPages() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        try {
+            pageStore.clearAccount(identity);
+            OnlineFavoritePageStore.Request write = pageStore.beginRequest(identity, url);
+            assertTrue(pageStore.save(write,
+                "{\"result\":[{\"id\":405,\"media_id\":\"1\"}]}", 1, 100));
+            pageStore.finishRequest(write);
+            OnlineFavoritePageStore.Request pending = pageStore.beginRequest(identity, url);
+            OnlineFavoriteClient.rememberState(context, 405, true);
+
+            Outcome outcome = new Outcome();
+            OnlineFavoriteClient.toggle(context, 405, client(chain -> response(chain, 403, "{}")), outcome);
+            outcome.await();
+
+            assertTrue(outcome.failed);
+            assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+            assertNotNull(pageStore.load(pending, 200));
+            pageStore.finishRequest(pending);
+        } finally {
+            pageStore.close();
+        }
+    }
+
+    @Test public void uncertainServerResponsesInvalidateCachedPages() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        try {
+            for (int index = 0; index < 2; index++) {
+                int galleryId = 409 + index;
+                int responseCode = index == 0 ? 500 : 200;
+                pageStore.clearAccount(identity);
+                OnlineFavoritePageStore.Request write = pageStore.beginRequest(identity, url);
+                assertTrue(pageStore.save(write,
+                    "{\"result\":[{\"id\":" + galleryId + ",\"media_id\":\"1\"}]}", 1, 100));
+                pageStore.finishRequest(write);
+                OnlineFavoritePageStore.Request pending = pageStore.beginRequest(identity, url);
+                OnlineFavoriteClient.rememberState(context, galleryId, true);
+                Outcome outcome = new Outcome();
+                OnlineFavoriteClient.toggle(context, galleryId,
+                    client(chain -> response(chain, responseCode, "{}")), outcome);
+                outcome.await();
+
+                assertTrue(outcome.failed);
+                assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+                awaitPageCount(pageStore, identity, 0);
+                pageStore.finishRequest(pending);
+            }
+        } finally {
+            pageStore.close();
+        }
+    }
+
+    @Test public void failedFavoriteStateReadDoesNotInvalidatePages() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        try {
+            pageStore.clearAccount(identity);
+            OnlineFavoritePageStore.Request write = pageStore.beginRequest(identity, url);
+            assertTrue(pageStore.save(write,
+                "{\"result\":[{\"id\":406,\"media_id\":\"1\"}]}", 1, 100));
+            pageStore.finishRequest(write);
+            OnlineFavoritePageStore.Request pending = pageStore.beginRequest(identity, url);
+            Outcome outcome = new Outcome();
+            OnlineFavoriteClient.toggle(context, 406, client(chain -> {
+                assertEquals("GET", chain.request().method());
+                throw new IOException("State read failed");
+            }), outcome);
+            outcome.await();
+
+            assertTrue(outcome.failed);
+            assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+            assertNotNull(pageStore.load(pending, 200));
+            pageStore.finishRequest(pending);
+        } finally {
+            pageStore.close();
+        }
+    }
+
+    @Test public void uncertainMutationAfterAccountSwitchInvalidatesOriginalAccount() throws Exception {
+        String originalIdentity = OnlineFavoriteClient.sessionIdentity(context);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        try {
+            pageStore.clearAccount(originalIdentity);
+            OnlineFavoritePageStore.Request write = pageStore.beginRequest(originalIdentity, url);
+            assertTrue(pageStore.save(write,
+                "{\"result\":[{\"id\":407,\"media_id\":\"1\"}]}", 1, 100));
+            pageStore.finishRequest(write);
+            OnlineFavoritePageStore.Request pending = pageStore.beginRequest(originalIdentity, url);
+            OnlineFavoriteClient.rememberState(context, 407, true);
+            Outcome outcome = new Outcome();
+            OnlineFavoriteClient.toggle(context, 407, client(chain -> {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Fixture timeout");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return response(chain, 200, "{\"favorited\":false}");
+            }), outcome);
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            AuthStore.saveApiKey(context, "other-account-fixture-key", true);
+            String otherIdentity = OnlineFavoriteClient.sessionIdentity(context);
+            pageStore.clearAccount(otherIdentity);
+            write = pageStore.beginRequest(otherIdentity, url);
+            assertTrue(pageStore.save(write,
+                "{\"result\":[{\"id\":408,\"media_id\":\"1\"}]}", 1, 100));
+            pageStore.finishRequest(write);
+            release.countDown();
+            outcome.await();
+
+            assertTrue(outcome.failed);
+            assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+            awaitPageCount(pageStore, originalIdentity, 0);
+            assertEquals(1, pageStore.stats(otherIdentity).pageCount);
+            pageStore.finishRequest(pending);
+            pageStore.clearAccount(otherIdentity);
+        } finally {
+            release.countDown();
+            pageStore.close();
+        }
+    }
+
     private static void awaitPageCount(OnlineFavoritePageStore store, String identity, int expected)
         throws InterruptedException {
         long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(5);

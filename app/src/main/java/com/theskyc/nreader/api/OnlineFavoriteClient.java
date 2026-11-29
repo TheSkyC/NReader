@@ -379,6 +379,7 @@ public final class OnlineFavoriteClient {
             }
             @Override public void onFailure() { result.onFailure(); }
             @Override public void onUncertain() {
+                invalidateFavoritePages(context, identity);
                 boolean removed;
                 synchronized (confirmedStates) {
                     if (identity.equals(activeIdentity) && generation == identityVersion) {
