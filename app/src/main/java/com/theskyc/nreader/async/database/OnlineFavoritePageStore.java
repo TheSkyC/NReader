@@ -42,7 +42,8 @@ public final class OnlineFavoritePageStore {
     private static final int PAGE_SCHEMA_VERSION = GalleryPageCachePayload.SCHEMA_VERSION;
     private static final int MAX_ENTRY_BYTES = 256 * 1024;
     private static final int DEFAULT_ACCOUNT_PAGES = 50;
-    private static final int MAX_TOTAL_PAGES = 200;
+    private static final int MAX_TOTAL_PAGES = 1024;
+    private static final int MAX_LEGACY_INVALIDATIONS_PER_ACCOUNT = 200;
     private static final long DEFAULT_TOTAL_BYTES = 16L * 1024 * 1024;
     public static final long FRESHNESS_WINDOW_MILLIS = 24L * 60 * 60 * 1000;
     private static final int MAX_TRACKED_REQUESTS = 256;
@@ -915,7 +916,7 @@ public final class OnlineFavoritePageStore {
         long markers = DatabaseUtils.longForQuery(database, "SELECT COUNT(*) FROM `" + LEGACY_INVALIDATIONS_TABLE_NAME
             + "` WHERE identity_hash=?", new String[]{request.identityHash});
         String collectionHash = request.collectionHash;
-        if (markers >= MAX_TOTAL_PAGES) {
+        if (markers >= MAX_LEGACY_INVALIDATIONS_PER_ACCOUNT) {
             database.delete(LEGACY_INVALIDATIONS_TABLE_NAME, "identity_hash=?", new String[]{request.identityHash});
             collectionHash = "*";
         }

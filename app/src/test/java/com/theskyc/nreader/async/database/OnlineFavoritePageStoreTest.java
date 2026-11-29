@@ -620,6 +620,19 @@ public class OnlineFavoritePageStoreTest {
         assertTrue(store.cacheMetrics().pageEvictions > 0);
     }
 
+    @Test public void globalPageCeilingRetainsUpTo1024VisitedPages() {
+        store = new OnlineFavoritePageStore(database, OnlineFavoritePageStore.Limits.DEFAULT);
+        for (int index = 0; index < 1025; index++) {
+            save("account-" + index, 1, index, response(2000 + index, "p"));
+        }
+
+        assertEquals(1024, OnlineFavoritePageStore.cachedPageCount(database));
+        assertNull(load("account-0", "https://example.test/favorites?page=1"));
+        assertNotNull(load("account-1", "https://example.test/favorites?page=1"));
+        assertNotNull(load("account-1024", "https://example.test/favorites?page=1"));
+        assertEquals(1, store.cacheMetrics().pageEvictions);
+    }
+
     @Test public void applyingLowerAccountLimitTrimsEveryAccount() {
         for (int page = 1; page <= 3; page++) {
             save("account-a", page, 100L * page, response(600 + page, "a" + page));
