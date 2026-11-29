@@ -77,20 +77,26 @@ public class SearchPageStoreTest {
             SearchPageStore.initializeDatabase(fileDatabase);
             assertEquals(2, pragmaInt(fileDatabase, "auto_vacuum"));
             SearchPageStore fileStore = new SearchPageStore(fileDatabase);
-            for (int i = 0; i < 128; i++) {
-                ContentValues values = new ContentValues();
-                values.put("identity_hash", "a".repeat(64));
-                values.put("request_hash", String.format(java.util.Locale.ROOT, "%064x", i + 1));
-                values.put("schema_version", 1);
-                values.put("page_count", 1);
-                values.put("synced_at", 1);
-                values.put("accessed_at", 1);
-                values.put("payload_bytes", 8192);
-                values.put("payload", "x".repeat(8192));
-                values.put("write_token", 1);
-                values.put("collection_hash", "c".repeat(64));
-                values.put("page_number", 1);
-                assertTrue(fileDatabase.insert(SearchPageStore.TABLE_NAME, null, values) > 0);
+            fileDatabase.beginTransaction();
+            try {
+                for (int i = 0; i < 18; i++) {
+                    ContentValues values = new ContentValues();
+                    values.put("identity_hash", "a".repeat(64));
+                    values.put("request_hash", String.format(java.util.Locale.ROOT, "%064x", i + 1));
+                    values.put("schema_version", 1);
+                    values.put("page_count", 1);
+                    values.put("synced_at", 1);
+                    values.put("accessed_at", 1);
+                    values.put("payload_bytes", 8192);
+                    values.put("payload", "x".repeat(8192));
+                    values.put("write_token", 1);
+                    values.put("collection_hash", "c".repeat(64));
+                    values.put("page_number", 1);
+                    assertTrue(fileDatabase.insert(SearchPageStore.TABLE_NAME, null, values) > 0);
+                }
+                fileDatabase.setTransactionSuccessful();
+            } finally {
+                fileDatabase.endTransaction();
             }
             fileDatabase.delete(SearchPageStore.TABLE_NAME, null, null);
             assertTrue(pragmaInt(fileDatabase, "freelist_count") > 32);

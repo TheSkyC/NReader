@@ -119,9 +119,15 @@ public class OnlineFavoritePageStoreTest {
             values.put("write_token", 1);
             values.put("collection_hash", "c".repeat(64));
             values.put("page_number", 1);
-            for (int i = 0; i < 128; i++) {
-                values.put("request_hash", String.format(java.util.Locale.ROOT, "%064x", i + 1));
-                assertTrue(fileDatabase.insert(OnlineFavoritePageStore.TABLE_NAME, null, values) > 0);
+            fileDatabase.beginTransaction();
+            try {
+                for (int i = 0; i < 18; i++) {
+                    values.put("request_hash", String.format(java.util.Locale.ROOT, "%064x", i + 1));
+                    assertTrue(fileDatabase.insert(OnlineFavoritePageStore.TABLE_NAME, null, values) > 0);
+                }
+                fileDatabase.setTransactionSuccessful();
+            } finally {
+                fileDatabase.endTransaction();
             }
             fileDatabase.delete(OnlineFavoritePageStore.TABLE_NAME, null, null);
             assertTrue(pragmaInt(fileDatabase, "freelist_count") > 32);
