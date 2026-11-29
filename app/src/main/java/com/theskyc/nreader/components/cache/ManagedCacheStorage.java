@@ -116,6 +116,7 @@ public final class ManagedCacheStorage {
                             }
                             ClearResult result = new ClearResult(bytes, imageError, favoritePagesCleared,
                                 browsePagesCleared, galleryDetailsCleared, readerSnapshotsCleared, readerSnapshotsSkipped);
+                            CacheClearHistory.recordManagedClear(application, result, System.currentTimeMillis());
                             new Handler(Looper.getMainLooper()).post(() -> callback.onComplete(result));
                         } finally {
                             GalleryDetailCacheStore.cancelPendingClear(detailClear);

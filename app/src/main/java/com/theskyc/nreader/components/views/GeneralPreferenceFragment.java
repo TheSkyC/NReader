@@ -57,6 +57,7 @@ import com.theskyc.nreader.async.MetadataFetcher;
 import com.theskyc.nreader.async.VersionChecker;
 import com.theskyc.nreader.async.database.export.Importer;
 import com.theskyc.nreader.components.activities.CrashApplication;
+import com.theskyc.nreader.components.cache.CacheClearHistory;
 import com.theskyc.nreader.components.cache.ImageCacheManager;
 import com.theskyc.nreader.components.cache.ManagedCacheStorage;
 import com.theskyc.nreader.settings.Global;
@@ -473,6 +474,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
 
             Preference clearManagedCaches = Objects.requireNonNull(
                 findPreference(getString(R.string.preference_key_managed_cache_clear)));
+            clearManagedCaches.setSummary(cacheClearSummary(CacheClearHistory.lastManagedClearAt(act),
+                R.string.summary_managed_cache_last_fully_cleared));
             clearManagedCaches.setOnPreferenceClickListener(preference -> {
                 new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.clear_managed_caches)
@@ -622,10 +625,13 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 builder.setMessage(R.string.message_clear_image_cache);
                 builder.setPositiveButton(R.string.yes, (dialog, which) -> {
                     cache.setEnabled(false);
+                    Context application = act.getApplicationContext();
                     ImageCacheManager.clear(act, (bytes, error) -> {
+                        if (error == null) CacheClearHistory.record(application, CacheClearHistory.Category.IMAGE);
                         if (!isAdded() || act == null || act.isFinishing()) return;
                         cache.setEnabled(true);
                         updateImageCacheSummary(cache, bytes, error);
+                        updateCacheClearSummaries();
                         updateManagedCacheUsage();
                         Toast.makeText(act, error == null
                             ? R.string.image_cache_cleared : R.string.image_cache_clear_failed, Toast.LENGTH_SHORT).show();
@@ -739,11 +745,13 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     }
 
     private void updateImageCacheSummary(@NonNull Preference cache, long bytes, @Nullable Exception error) {
-        if (error != null) {
-            cache.setSummary(R.string.image_cache_size_unavailable);
-            return;
-        }
-        cache.setSummary(getString(R.string.image_cache_size, Formatter.formatFileSize(requireContext(), bytes)));
+        String size = error != null
+            ? getString(R.string.image_cache_size_unavailable)
+            : Formatter.formatFileSize(requireContext(), bytes);
+        String lastCleared = cacheClearSummary(
+            CacheClearHistory.lastClearedAt(requireContext(), CacheClearHistory.Category.IMAGE),
+            R.string.summary_cache_last_cleared);
+        cache.setSummary(getString(R.string.image_cache_size, size, lastCleared));
     }
 
     private String readLegalAsset(String name) throws IOException {
@@ -762,6 +770,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     public void onResume() {
         super.onResume();
         if (act == null) return;
+        updateCacheClearSummaries();
         updateManagedCacheUsage();
         OnlineFavoriteClient.observe(act, favoriteCacheObserver);
         updateFavoriteCacheUsage();
@@ -885,6 +894,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             updateSearchPageCacheMetrics();
             updateGalleryDetailCacheUsage();
             updateManagedCacheUsage();
+            updateCacheClearSummaries();
 
             String favoritePages = getString(result.favoritePagesCleared
                 ? R.string.managed_cache_clear_cleared : R.string.managed_cache_clear_failed);
@@ -923,6 +933,40 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     Formatter.formatFileSize(requireContext(), cacheUsage.persistedJsonBytes)));
             }
         });
+    }
+
+    private void updateCacheClearSummaries() {
+        if (!isAdded() || act == null) return;
+        setCacheClearSummary(R.string.preference_key_online_favorite_pages_clear,
+            CacheClearHistory.Category.FAVORITE_PAGES);
+        setCacheClearSummary(R.string.preference_key_search_pages_clear, CacheClearHistory.Category.BROWSE_PAGES);
+        setCacheClearSummary(R.string.preference_key_gallery_detail_clear, CacheClearHistory.Category.GALLERY_DETAILS);
+        Preference clearAll = findPreference(getString(R.string.preference_key_managed_cache_clear));
+        if (clearAll != null) {
+            clearAll.setSummary(cacheClearSummary(CacheClearHistory.lastManagedClearAt(act),
+                R.string.summary_managed_cache_last_fully_cleared));
+        }
+    }
+
+    private void setCacheClearSummary(int keyResource, CacheClearHistory.Category category) {
+        Preference clear = findPreference(getString(keyResource));
+        if (clear != null) {
+            clear.setSummary(cacheClearSummary(CacheClearHistory.lastClearedAt(act, category),
+                R.string.summary_cache_last_cleared));
+        }
+    }
+
+    private String cacheClearSummary(long timestamp, int summaryResource) {
+        long now = System.currentTimeMillis();
+        String time;
+        if (timestamp <= 0) {
+            time = getString(R.string.cache_clear_never);
+        } else if (timestamp <= now && now - timestamp < DateUtils.MINUTE_IN_MILLIS) {
+            time = getString(R.string.cache_clear_just_now);
+        } else {
+            time = DateUtils.getRelativeTimeSpanString(timestamp, now, DateUtils.MINUTE_IN_MILLIS).toString();
+        }
+        return getString(summaryResource, time);
     }
 
     private void scheduleGalleryDetailCacheTrim() {
@@ -1025,6 +1069,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     GalleryDetailCacheStore.cancelPendingClear(token);
                 }
                 RuntimeException error = failure;
+                if (error == null) CacheClearHistory.record(application, CacheClearHistory.Category.GALLERY_DETAILS);
                 MAIN_HANDLER.post(() -> {
                     galleryDetailClearInProgress = false;
                     if (!isAdded() || getActivity() != activity || activity.isFinishing()) return;
@@ -1033,6 +1078,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         Toast.LENGTH_SHORT).show();
                     updateGalleryDetailCacheUsage();
                     updateManagedCacheUsage();
+                    updateCacheClearSummaries();
                 });
             });
         } catch (RuntimeException error) {
@@ -1193,6 +1239,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 }
             }
             RuntimeException error = failure;
+            if (error == null) CacheClearHistory.record(application, CacheClearHistory.Category.BROWSE_PAGES);
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || getActivity() != activity || activity.isFinishing()
                     || searchPageCacheGeneration.get() != generation) return;
@@ -1202,6 +1249,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 updateSearchPageCacheUsage();
                 updateSearchPageCacheMetrics();
                 updateManagedCacheUsage();
+                updateCacheClearSummaries();
             });
         });
     }
@@ -1363,9 +1411,11 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 }
             }
             RuntimeException error = failure;
+            if (error == null) CacheClearHistory.record(application, CacheClearHistory.Category.FAVORITE_PAGES);
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || getActivity() != activity || activity.isFinishing()
                     || favoritePageCacheGeneration.get() != generation) return;
+                updateCacheClearSummaries();
                 if (!identity.equals(OnlineFavoriteClient.sessionIdentity(activity))) {
                     updateFavoritePageCacheUsage();
                     return;
