@@ -112,6 +112,61 @@ public class OnlineFavoriteClientTest {
         }
     }
 
+    @Test public void concurrentFavoriteListsShareReadAfterMutationJournalRecovery() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+            journal.mark(identity);
+        }
+
+        CountDownLatch requestEntered = new CountDownLatch(1);
+        CountDownLatch secondJoined = new CountDownLatch(1);
+        CountDownLatch releaseResponse = new CountDownLatch(1);
+        CountDownLatch ended = new CountDownLatch(2);
+        AtomicInteger requests = new AtomicInteger();
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        OkHttpClient previous = Global.client;
+        try {
+            Global.client = client(chain -> {
+                requests.incrementAndGet();
+                requestEntered.countDown();
+                try {
+                    if (!releaseResponse.await(5, TimeUnit.SECONDS)) throw new IOException("fixture timed out");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return response(chain, 200,
+                    "{\"num_pages\":1,\"result\":[{\"id\":701,\"media_id\":\"7\","
+                        + "\"num_pages\":1,\"english_title\":\"Shared favorite\"}]}");
+            });
+            InspectorV3.InspectorResponse response = new InspectorV3.DefaultInspectorResponse() {
+                @Override public void onSuccess(List<com.theskyc.nreader.api.components.GenericGallery> galleries) {
+                    events.add("success:" + galleries.get(0).getId());
+                }
+                @Override public void onFailure(Exception error) { events.add("failure"); }
+                @Override public void onEnd() { ended.countDown(); }
+            };
+            InspectorV3 first = InspectorV3.favoriteInspector(context, null, 1, response);
+            InspectorV3 second = InspectorV3.favoriteInspector(context, null, 1, response);
+            second.setListRequestJoinedCallback(secondJoined::countDown);
+            first.start();
+            assertTrue(requestEntered.await(5, TimeUnit.SECONDS));
+            second.start();
+            assertTrue("Second favorite Inspector did not join", secondJoined.await(5, TimeUnit.SECONDS));
+            releaseResponse.countDown();
+            assertTrue("Favorite Inspectors did not finish", ended.await(10, TimeUnit.SECONDS));
+
+            assertEquals(1, requests.get());
+            assertTrue(events.contains("success:701"));
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                assertTrue(journal.pending().isEmpty());
+            }
+        } finally {
+            releaseResponse.countDown();
+            Global.client = previous;
+        }
+    }
+
     @Test public void unknownStateIsFetchedBeforeMutationAndCached() throws Exception {
         List<String> methods = Collections.synchronizedList(new ArrayList<>());
         OkHttpClient client = client(chain -> {
@@ -637,7 +692,7 @@ public class OnlineFavoriteClientTest {
         }
     }
 
-    @Test public void olderConcurrentFirstPageInvalidatesLaterPagesWhenNewerRequestFails() throws Exception {
+    @Test public void concurrentFirstPageSharesReadAndInvalidatesLaterPages() throws Exception {
         String identity = OnlineFavoriteClient.sessionIdentity(context);
         String firstUrl = "https://nhentai.net/api/v2/favorites?page=1";
         String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
@@ -656,9 +711,11 @@ public class OnlineFavoriteClientTest {
 
         OkHttpClient previous = Global.client;
         CountDownLatch olderStarted = new CountDownLatch(1);
+        CountDownLatch newerJoined = new CountDownLatch(1);
         CountDownLatch releaseOlder = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
-        AtomicInteger delivered = new AtomicInteger();
+        AtomicInteger olderDelivered = new AtomicInteger(-1);
+        AtomicInteger newerDelivered = new AtomicInteger(-1);
         try {
             Global.client = client(chain -> {
                 if (calls.incrementAndGet() == 1) {
@@ -671,25 +728,33 @@ public class OnlineFavoriteClientTest {
                     }
                     return response(chain, 200, newFirst);
                 }
-                throw new IOException("newer request failed");
+                throw new IOException("Unexpected duplicate list request");
             });
             InspectorV3 older = InspectorV3.favoriteInspector(context, null, 1,
                 new InspectorV3.DefaultInspectorResponse() {
                     @Override public void onSuccess(List<com.theskyc.nreader.api.components.GenericGallery> galleries) {
-                        delivered.set(galleries.get(0).getId());
+                        olderDelivered.set(galleries.get(0).getId());
                     }
                 });
             InspectorV3 newer = InspectorV3.favoriteInspector(context, null, 1,
-                new InspectorV3.DefaultInspectorResponse() {});
+                new InspectorV3.DefaultInspectorResponse() {
+                    @Override public void onSuccess(List<com.theskyc.nreader.api.components.GenericGallery> galleries) {
+                        newerDelivered.set(galleries.get(0).getId());
+                    }
+                });
+            newer.setListRequestJoinedCallback(newerJoined::countDown);
             older.start();
             assertTrue(olderStarted.await(5, TimeUnit.SECONDS));
             newer.start();
-            newer.join(10000);
-            assertFalse(newer.isAlive());
+            assertTrue("Newer Inspector did not join the shared request", newerJoined.await(5, TimeUnit.SECONDS));
             releaseOlder.countDown();
+            newer.join(10000);
             older.join(10000);
+            assertFalse(newer.isAlive());
             assertFalse(older.isAlive());
-            assertEquals(603, delivered.get());
+            assertEquals(1, calls.get());
+            assertEquals(-1, olderDelivered.get());
+            assertEquals(603, newerDelivered.get());
 
             pageStore = OnlineFavoritePageStore.open(context);
             try {

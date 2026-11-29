@@ -90,6 +90,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     private String retryAfter;
     private volatile okhttp3.Call activeCall;
     @Nullable private volatile ListRequestCoalescer.Lease listRequestLease;
+    @Nullable private volatile Runnable listRequestJoinedCallback;
     private volatile boolean canceled;
     private java.util.function.BooleanSupplier resultCurrent = () -> true;
     @Nullable private java.util.function.Consumer<List<SimpleGallery>> deferredRelatedResponse;
@@ -169,6 +170,10 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public void setResultCurrent(@NonNull java.util.function.BooleanSupplier resultCurrent) {
         this.resultCurrent = resultCurrent;
+    }
+
+    void setListRequestJoinedCallback(@Nullable Runnable callback) {
+        listRequestJoinedCallback = callback;
     }
 
     public void setDeferredRelatedResponse(@NonNull java.util.function.Consumer<List<SimpleGallery>> callback) {
@@ -582,6 +587,8 @@ public class InspectorV3 extends Thread implements Parcelable {
                     () -> canceled, lease -> {
                         listRequestLease = lease;
                         if (canceled) lease.cancel();
+                        Runnable callback = listRequestJoinedCallback;
+                        if (callback != null) callback.run();
                     });
                 responseCode = shared.responseCode;
                 retryAfter = shared.retryAfter;

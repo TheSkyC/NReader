@@ -143,6 +143,7 @@ public class SearchPageCacheFlowTest {
     public void concurrentIdenticalBrowseRequestsShareNetworkRead() throws Exception {
         String query = "cache-coalesce-" + UUID.randomUUID();
         CountDownLatch requestEntered = new CountDownLatch(1);
+        CountDownLatch secondJoined = new CountDownLatch(1);
         CountDownLatch releaseResponse = new CountDownLatch(1);
         AtomicInteger requests = new AtomicInteger();
         Global.client = fixtureClient(chain -> {
@@ -161,10 +162,11 @@ public class SearchPageCacheFlowTest {
         List<String> secondEvents = Collections.synchronizedList(new ArrayList<>());
         InspectorV3 first = inspector(query, responseEvents(firstEvents));
         InspectorV3 second = inspector(query, responseEvents(secondEvents));
+        second.setListRequestJoinedCallback(secondJoined::countDown);
         first.start();
         assertTrue(requestEntered.await(5, TimeUnit.SECONDS));
         second.start();
-        Thread.sleep(100);
+        assertTrue("Second Inspector did not join the shared request", secondJoined.await(5, TimeUnit.SECONDS));
         releaseResponse.countDown();
         first.join(10000);
         second.join(10000);
