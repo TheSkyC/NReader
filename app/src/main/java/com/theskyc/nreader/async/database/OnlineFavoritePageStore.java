@@ -84,6 +84,18 @@ public final class OnlineFavoritePageStore {
         return open(context, true);
     }
 
+    public static void clearAccountCache(Context context, String identity) {
+        synchronized (REQUEST_LOCK) {
+            OnlineFavoritePageStore store = open(context, false);
+            try {
+                store.recoverInterruptedMutations(context.getApplicationContext(), sha256(identity));
+                store.clearAccount(identity);
+            } finally {
+                store.close();
+            }
+        }
+    }
+
     private static OnlineFavoritePageStore open(Context context, boolean recover) {
         Context application = context.getApplicationContext();
         File directory = CacheDirectories.favoritePageCache(application);
@@ -136,6 +148,10 @@ public final class OnlineFavoritePageStore {
     }
 
     private void recoverInterruptedMutations(Context context) {
+        recoverInterruptedMutations(context, null);
+    }
+
+    private void recoverInterruptedMutations(Context context, @Nullable String onlyIdentityHash) {
         synchronized (REQUEST_LOCK) {
             try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
                 for (OnlineFavoriteMutationJournal.Intent intent : journal.pending()) {
@@ -143,6 +159,7 @@ public final class OnlineFavoritePageStore {
                     invalidateRequests(intent.identityHash);
                     accountsPendingInvalidation.add(intent.identityHash);
                     notifyInvalidationObservers();
+                    if (onlyIdentityHash != null && !onlyIdentityHash.equals(intent.identityHash)) continue;
                     try {
                         deleteAccountRows(intent.identityHash);
                         if (!journal.clear(intent))

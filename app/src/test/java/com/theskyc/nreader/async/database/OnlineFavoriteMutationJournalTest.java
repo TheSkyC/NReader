@@ -129,6 +129,53 @@ public class OnlineFavoriteMutationJournalTest {
         }
     }
 
+    @Test public void accountCleanupDefersOtherAccountsInterruptedRecovery() {
+        Application application = RuntimeEnvironment.getApplication();
+        String departed = "fixture-departed-account";
+        String other = "fixture-deferred-recovery-account";
+        String url = "https://example.test/favorites?page=1";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(application);
+        try {
+            store.clearAccount(departed);
+            store.clearAccount(other);
+            for (String identity : new String[]{departed, other}) {
+                OnlineFavoritePageStore.Request request = store.beginRequest(identity, url);
+                assertTrue(store.save(request, "{\"result\":[{\"id\":1,\"media_id\":\"1\"}]}", 1, 100));
+                store.finishRequest(request);
+            }
+        } finally {
+            store.close();
+        }
+        OnlineFavoriteMutationJournal.Intent pending;
+        try (OnlineFavoriteMutationJournal intents = OnlineFavoriteMutationJournal.open(application)) {
+            pending = intents.mark(other);
+        }
+        OnlineFavoritePageStore.clearAccountCache(application, departed);
+        File pageFile = new File(CacheDirectories.favoritePageCache(application), "pages.db");
+        SQLiteDatabase pages = SQLiteDatabase.openDatabase(pageFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE);
+        try {
+            assertEquals(1, android.database.DatabaseUtils.longForQuery(pages,
+                "SELECT COUNT(*) FROM OnlineFavoritePages WHERE identity_hash=?", new String[]{pending.identityHash}));
+            OnlineFavoritePageStore unchecked = new OnlineFavoritePageStore(pages);
+            OnlineFavoritePageStore.Request blocked = unchecked.beginRequest(other, url);
+            assertNull(unchecked.load(blocked, 200));
+            unchecked.finishRequest(blocked);
+            try (OnlineFavoriteMutationJournal intents = OnlineFavoriteMutationJournal.open(application)) {
+                assertEquals(1, intents.pending().size());
+            }
+        } finally {
+            pages.close();
+        }
+        store = OnlineFavoritePageStore.open(application);
+        try {
+            OnlineFavoritePageStore.Request recovered = store.beginRequest(other, url);
+            assertNull(store.load(recovered, 201));
+            store.finishRequest(recovered);
+        } finally {
+            store.close();
+        }
+    }
+
     @Test public void failedPageRecoveryRetainsIntentForRetry() {
         Application application = RuntimeEnvironment.getApplication();
         String identity = "fixture-recovery-failure";
