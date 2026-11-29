@@ -6,6 +6,10 @@
         <exclude domain="sharedpref" path="CommentIdentity.xml" />
         <exclude domain="sharedpref" path="Login.xml" />
         <exclude domain="sharedpref" path="online_favorite_cache.xml" />
+        <exclude domain="database" path="online_favorite_mutations.db" />
+        <exclude domain="database" path="online_favorite_mutations.db-wal" />
+        <exclude domain="database" path="online_favorite_mutations.db-shm" />
+        <exclude domain="database" path="online_favorite_mutations.db-journal" />
         <exclude domain="sharedpref" path="cache_clear_history.xml" />
         <exclude domain="sharedpref" path="cache_status_position.xml" />
         <exclude domain="sharedpref" path="DebugDisplay.xml" />
@@ -19,6 +23,10 @@
         <exclude domain="sharedpref" path="CommentIdentity.xml" />
         <exclude domain="sharedpref" path="Login.xml" />
         <exclude domain="sharedpref" path="online_favorite_cache.xml" />
+        <exclude domain="database" path="online_favorite_mutations.db" />
+        <exclude domain="database" path="online_favorite_mutations.db-wal" />
+        <exclude domain="database" path="online_favorite_mutations.db-shm" />
+        <exclude domain="database" path="online_favorite_mutations.db-journal" />
         <exclude domain="sharedpref" path="cache_clear_history.xml" />
         <exclude domain="sharedpref" path="cache_status_position.xml" />
         <exclude domain="sharedpref" path="DebugDisplay.xml" />

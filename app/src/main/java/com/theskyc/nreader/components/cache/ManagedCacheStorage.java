@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
+import com.theskyc.nreader.async.database.OnlineFavoriteMutationJournal;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.components.reader.ContinuousPageAdapter;
@@ -219,8 +220,12 @@ public final class ManagedCacheStorage {
         OnlineFavoritePageStore store = null;
         RuntimeException failure = null;
         try {
-            store = OnlineFavoritePageStore.open(application);
-            store.clearAll();
+            try {
+                store = OnlineFavoritePageStore.open(application);
+                store.clearAll();
+            } catch (OnlineFavoriteMutationJournal.InvalidJournalException error) {
+                OnlineFavoritePageStore.clearAllAndRepairMalformedJournal(application);
+            }
         } catch (RuntimeException error) {
             failure = error;
             LogUtility.w("Unable to clear favorite page cache", error);

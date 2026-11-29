@@ -9,6 +9,7 @@ import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
+import com.theskyc.nreader.async.database.OnlineFavoriteMutationJournal;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
 import com.theskyc.nreader.settings.Global;
 
@@ -730,11 +731,280 @@ public class OnlineFavoriteClientTest {
             outcome.await();
 
             assertTrue(outcome.failed);
-            assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(pending));
-            assertNotNull(pageStore.load(pending, 200));
+            assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(pending));
             pageStore.finishRequest(pending);
+            OnlineFavoritePageStore.Request afterRejection = pageStore.beginRequest(identity, url);
+            assertNotNull(pageStore.load(afterRejection, 200));
+            pageStore.finishRequest(afterRejection);
         } finally {
             pageStore.close();
+        }
+    }
+
+    @Test public void persistedGalleryStateIsRemovedBeforeMutationIsSent() throws Exception {
+        int galleryId = 41200;
+        int otherGalleryId = 41201;
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        OnlineFavoriteClient.rememberState(context, otherGalleryId, true);
+        awaitStorage();
+        Outcome outcome = new Outcome();
+        AtomicReference<String> beforeRequest = new AtomicReference<>();
+        OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+            beforeRequest.set(context.getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
+            return response(chain, 200, "{\"favorited\":false}");
+        }), outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        org.json.JSONObject before = new org.json.JSONObject(beforeRequest.get());
+        assertFalse(before.has(Integer.toString(galleryId)));
+        assertTrue(before.getBoolean(Integer.toString(otherGalleryId)));
+        awaitStorage();
+        org.json.JSONObject saved = new org.json.JSONObject(context
+            .getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
+        assertFalse(saved.getBoolean(Integer.toString(galleryId)));
+    }
+
+    @Test public void failedStateCommitPreventsRemoteMutation() throws Exception {
+        int galleryId = 41205;
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        awaitStorage();
+        android.content.SharedPreferences original = context.getSharedPreferences("online_favorite_cache", 0);
+        android.content.SharedPreferences failing = (android.content.SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class[]{android.content.SharedPreferences.class}, (proxy, method, args) -> {
+                if (!method.getName().equals("edit")) return method.invoke(original, args);
+                android.content.SharedPreferences.Editor editor = original.edit();
+                return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{android.content.SharedPreferences.Editor.class}, (editProxy, editMethod, editArgs) -> {
+                        if (editMethod.getName().equals("commit")) return false;
+                        Object value = editMethod.invoke(editor, editArgs);
+                        return value == editor ? editProxy : value;
+                    });
+            });
+        android.content.Context failingContext = new android.content.ContextWrapper(context) {
+            @Override public android.content.Context getApplicationContext() { return this; }
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return "online_favorite_cache".equals(name) ? failing : super.getSharedPreferences(name, mode);
+            }
+        };
+        java.lang.reflect.Field generation = OnlineFavoriteClient.class.getDeclaredField("identityVersion");
+        generation.setAccessible(true);
+        java.lang.reflect.Method start = OnlineFavoriteClient.class.getDeclaredMethod("startMutation",
+            android.content.Context.class, int.class, boolean.class, String.class, long.class,
+            OkHttpClient.class, OnlineFavoriteClient.Result.class);
+        start.setAccessible(true);
+        AtomicInteger calls = new AtomicInteger();
+        Outcome outcome = new Outcome();
+        start.invoke(null, failingContext, galleryId, true, identity, generation.getLong(null), client(chain -> {
+            calls.incrementAndGet();
+            return response(chain, 200, "{\"favorited\":false}");
+        }), outcome);
+        outcome.await();
+        assertTrue(outcome.failed);
+        assertEquals(0, calls.get());
+        assertTrue(new org.json.JSONObject(original.getString("states", "{}"))
+            .getBoolean(Integer.toString(galleryId)));
+        try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+            assertTrue(journal.pending().isEmpty());
+        }
+    }
+
+    @Test public void concurrentCacheWritesDoNotRestoreStateDuringMutation() throws Exception {
+        int galleryId = 41202;
+        int otherGalleryId = 41203;
+        OnlineFavoriteMutationJournal.open(context).close();
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        awaitStorage();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Outcome outcome = new Outcome();
+        try {
+            OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+                started.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Fixture timeout");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return response(chain, 403, "{}");
+            }), outcome);
+            boolean requestStarted = started.await(5, TimeUnit.SECONDS);
+            assertTrue("Mutation did not start; failed=" + outcome.failed + ", done=" + (outcome.done.getCount() == 0)
+                + ", state=" + OnlineFavoriteClient.cachedState(context, galleryId), requestStarted);
+            OnlineFavoriteClient.rememberState(context, otherGalleryId, true);
+            awaitStorage();
+            org.json.JSONObject during = new org.json.JSONObject(context
+                .getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
+            assertFalse(during.has(Integer.toString(galleryId)));
+            assertTrue(during.getBoolean(Integer.toString(otherGalleryId)));
+            release.countDown();
+            outcome.await();
+            assertTrue(outcome.failed);
+            awaitStorage();
+            org.json.JSONObject after = new org.json.JSONObject(context
+                .getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
+            assertTrue(after.getBoolean(Integer.toString(galleryId)));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test public void switchingAwayAndBackDoesNotReleaseAnActiveGalleryMutation() throws Exception {
+        int galleryId = 41204;
+        OnlineFavoriteMutationJournal.open(context).close();
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        awaitStorage();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Outcome first = new Outcome();
+        try {
+            OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+                started.countDown();
+                try {
+                    if (!release.await(30, TimeUnit.SECONDS)) throw new IOException("Fixture timeout");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return response(chain, 200, "{\"favorited\":false}");
+            }), first);
+            assertTrue(started.await(15, TimeUnit.SECONDS));
+            AuthStore.saveApiKey(context, "another-cache-account", true);
+            OnlineFavoriteClient.sessionIdentity(context);
+            AuthStore.saveApiKey(context, "synthetic-key", true);
+            OnlineFavoriteClient.sessionIdentity(context);
+            awaitStorage();
+
+            OnlineFavoriteClient.FavoriteListSnapshot list = OnlineFavoriteClient.beginFavoriteList(context);
+            OnlineFavoriteClient.acceptFavoriteList(context, list, Collections.singletonList(galleryId));
+            OnlineFavoriteClient.rememberState(context, galleryId + 1, true);
+            awaitStorage();
+            org.json.JSONObject during = new org.json.JSONObject(context
+                .getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
+            assertFalse(during.has(Integer.toString(galleryId)));
+            assertNull(OnlineFavoriteClient.cachedState(context, galleryId));
+
+            AtomicInteger secondCalls = new AtomicInteger();
+            Outcome second = new Outcome();
+            OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+                secondCalls.incrementAndGet();
+                return response(chain, 200, "{\"favorited\":false}");
+            }), second);
+            second.await();
+            assertTrue(second.failed);
+            assertEquals(0, secondCalls.get());
+            release.countDown();
+            first.await();
+            assertTrue(first.failed);
+            awaitStorage();
+            assertNull(OnlineFavoriteClient.cachedState(context, galleryId));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test public void mutationIntentIsDurableBeforeRequestAndRetiredAfterCompletion() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        int galleryId = 412;
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+            assertEquals("DELETE", chain.request().method());
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                assertEquals(1, journal.pending().size());
+            }
+            OnlineFavoritePageStore duringMutation = OnlineFavoritePageStore.open(context);
+            try {
+                OnlineFavoritePageStore.Request blocked = duringMutation.beginRequest(identity,
+                    "https://nhentai.net/api/v2/favorites?page=1");
+                assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(blocked));
+                duringMutation.finishRequest(blocked);
+            } finally {
+                duringMutation.close();
+            }
+            return response(chain, 200, "{\"favorited\":false}");
+        }), outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+            assertTrue(journal.pending().isEmpty());
+        }
+    }
+
+    @Test public void failedIntentWriteDoesNotSendMutation() throws Exception {
+        int galleryId = 413;
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        try (OnlineFavoriteMutationJournal ignored = OnlineFavoriteMutationJournal.open(context)) {
+            // Initialize the fixture journal before installing the failure trigger.
+        }
+        android.database.sqlite.SQLiteDatabase journal = context.openOrCreateDatabase(
+            "online_favorite_mutations.db", 0, null);
+        journal.execSQL("CREATE TRIGGER reject_client_intent BEFORE INSERT ON FavoriteMutationIntents "
+            + "BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+        try {
+            AtomicInteger calls = new AtomicInteger();
+            Outcome outcome = new Outcome();
+            OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+                calls.incrementAndGet();
+                return response(chain, 200, "{\"favorited\":false}");
+            }), outcome);
+            outcome.await();
+            assertTrue(outcome.failed);
+            assertEquals(0, calls.get());
+        } finally {
+            journal.execSQL("DROP TRIGGER reject_client_intent");
+            journal.close();
+        }
+    }
+
+    @Test public void concurrentFavoriteChangesKeepBarrierUntilBothFinish() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(context);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request write = store.beginRequest(identity, url);
+        assertTrue(store.save(write, "{\"result\":[{\"id\":414,\"media_id\":\"1\"}]}", 1, 100));
+        store.finishRequest(write);
+        OnlineFavoriteClient.rememberState(context, 414, true);
+        OnlineFavoriteClient.rememberState(context, 415, true);
+        CountDownLatch firstStarted = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        Outcome first = new Outcome();
+        Outcome second = new Outcome();
+        try {
+            OnlineFavoriteClient.toggle(context, 414, client(chain -> {
+                firstStarted.countDown();
+                try {
+                    if (!releaseFirst.await(5, TimeUnit.SECONDS)) throw new IOException("Fixture timeout");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return response(chain, 403, "{}");
+            }), first);
+            assertTrue(firstStarted.await(5, TimeUnit.SECONDS));
+            OnlineFavoriteClient.toggle(context, 415,
+                client(chain -> response(chain, 200, "{\"favorited\":false}")), second);
+            second.await();
+            assertFalse(second.failed);
+            OnlineFavoritePageStore.Request blocked = store.beginRequest(identity, url);
+            assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(blocked));
+            assertNull(store.load(blocked, 200));
+            store.finishRequest(blocked);
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                assertEquals(1, journal.pending().size());
+            }
+            releaseFirst.countDown();
+            first.await();
+            assertTrue(first.failed);
+            OnlineFavoritePageStore.Request read = store.beginRequest(identity, url);
+            assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(read));
+            assertNull(store.load(read, 300));
+            store.finishRequest(read);
+        } finally {
+            releaseFirst.countDown();
+            store.close();
         }
     }
 

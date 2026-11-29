@@ -533,6 +533,14 @@ public class MainActivityRequestTest {
     }
 
     @Test public void invalidatedFavoritePageQueuedForUiReportsFailureAndEnds() throws Exception {
+        invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(false);
+    }
+
+    @Test public void favoritePageStartedDuringMutationCannotDeliverAfterItFinishes() throws Exception {
+        invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(true);
+    }
+
+    private void invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(boolean duringMutation) throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         AuthSessionStore.clear(app);
         AuthStore.clear(app);
@@ -600,12 +608,20 @@ public class MainActivityRequestTest {
                 inspectorField.set(activity, request);
                 java.lang.reflect.Method start = MainActivity.class.getDeclaredMethod("startInspector");
                 start.setAccessible(true);
-                start.invoke(activity);
-                assertTrue(secondEntered.await(5, TimeUnit.SECONDS));
-                OnlineFavoritePageStore.Request changed = store.beginRequest(identity, firstUrl);
-                assertTrue(store.save(changed,
-                    "{\"num_pages\":2,\"result\":[{\"id\":703,\"media_id\":\"1\",\"num_pages\":1}]}", 2, 200));
-                store.finishRequest(changed);
+                OnlineFavoritePageStore.Mutation mutation = duringMutation
+                    ? OnlineFavoritePageStore.beginMutation(app, identity) : null;
+                try {
+                    start.invoke(activity);
+                    assertTrue(secondEntered.await(5, TimeUnit.SECONDS));
+                    if (!duringMutation) {
+                        OnlineFavoritePageStore.Request changed = store.beginRequest(identity, firstUrl);
+                        assertTrue(store.save(changed,
+                            "{\"num_pages\":2,\"result\":[{\"id\":703,\"media_id\":\"1\",\"num_pages\":1}]}", 2, 200));
+                        store.finishRequest(changed);
+                    }
+                } finally {
+                    if (mutation != null) OnlineFavoritePageStore.finishMutation(app, mutation, false);
+                }
                 releaseSecond.countDown();
                 request.join(5000);
                 assertFalse(request.isAlive());
@@ -701,6 +717,104 @@ public class MainActivityRequestTest {
 
     @Test public void displayedFavoriteAppendIsRemovedWhenInvalidatedDuringRefresh() throws Exception {
         displayedFavoriteAppendIsRemovedWhenInvalidated(0);
+    }
+
+    @Test public void rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds() throws Exception {
+        rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds(0);
+    }
+
+    @Test public void favoriteMutationReloadsWhenUiNotificationsArriveAfterCompletion() throws Exception {
+        rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds(1);
+    }
+
+    @Test public void favoriteMutationReloadsAfterActivityRestarts() throws Exception {
+        rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds(2);
+    }
+
+    @Test public void favoriteMutationReloadWaitsForAllConcurrentMutations() throws Exception {
+        rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds(3);
+    }
+
+    @Test public void favoriteMutationDoesNotReloadAfterAccountSwitch() throws Exception {
+        rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds(4);
+    }
+
+    private void rejectedFavoriteMutationReloadsDisplayedListAfterBarrierEnds(int scenario) throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-reload-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
+            .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+            .body(ResponseBody.create("{\"num_pages\":1,\"result\":[{\"id\":714,\"media_id\":\"1\",\"num_pages\":1}]}", null))
+            .build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 initial = (InspectorV3) fieldValue(activity, "inspector");
+                initial.join(5000);
+                assertFalse(initial.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                OnlineFavoritePageStore.Mutation mutation = OnlineFavoritePageStore.beginMutation(app, identity);
+                OnlineFavoritePageStore.Mutation second = scenario == 3
+                    ? OnlineFavoritePageStore.beginMutation(app, identity) : null;
+                try {
+                    if (scenario != 1) {
+                        Shadows.shadowOf(Looper.getMainLooper()).idle();
+                        assertEquals(0, activity.adapter.getItemCount());
+                    }
+                    if (scenario == 2) controller.pause().stop();
+                    if (scenario == 4) {
+                        AuthStore.saveApiKey(app, "favorite-reload-other-fixture", true);
+                        Shadows.shadowOf(Looper.getMainLooper()).idle();
+                        InspectorV3 switched = (InspectorV3) fieldValue(activity, "inspector");
+                        switched.join(5000);
+                        assertFalse(switched.isAlive());
+                        Shadows.shadowOf(Looper.getMainLooper()).idle();
+                        assertEquals(1, activity.adapter.getItemCount());
+                        initial = switched;
+                    }
+                } finally {
+                    OnlineFavoritePageStore.finishMutation(app, mutation, false);
+                }
+                if (second != null) {
+                    try {
+                        Shadows.shadowOf(Looper.getMainLooper()).idle();
+                        assertEquals(0, activity.adapter.getItemCount());
+                    } finally {
+                        OnlineFavoritePageStore.finishMutation(app, second, false);
+                    }
+                }
+                if (scenario == 2) controller.start().resume();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                InspectorV3 reloaded = (InspectorV3) fieldValue(activity, "inspector");
+                if (scenario == 4) assertSame(initial, reloaded);
+                else assertNotSame(initial, reloaded);
+                reloaded.join(5000);
+                assertFalse(reloaded.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+            }
+        } finally {
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
     }
 
     @Test public void displayedFavoriteAppendIsRemovedWhenInvalidatedAfterRefresh() throws Exception {

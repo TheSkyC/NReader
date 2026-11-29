@@ -166,9 +166,14 @@ public final class OnlineFavoriteClient {
         }
         Result finished = new Result() {
             private void release() {
+                boolean released = false;
                 synchronized (confirmedStates) {
-                    if (operationIdentityVersion == identityVersion && inFlight.remove(key)) markChanged(key);
+                    if (inFlight.remove(key) && identity.equals(activeIdentity)) {
+                        markChanged(key);
+                        released = true;
+                    }
                 }
+                if (released) persist(context);
             }
             @Override public void onSuccess(boolean favorited) {
                 release();
@@ -363,28 +368,55 @@ public final class OnlineFavoriteClient {
     private static void mutate(Context context, int galleryId, boolean remove,
                                String identity, long generation, OkHttpClient client, Result result) {
         try {
+            Context application = context.getApplicationContext();
+            storage.execute(() -> startMutation(application, galleryId, remove, identity, generation, client, result));
+        } catch (RuntimeException exception) {
+            LogUtility.w("Unable to schedule online favorite update", exception);
+            result.onFailure();
+        }
+    }
+
+    private static void startMutation(Context context, int galleryId, boolean remove,
+                                      String identity, long generation, OkHttpClient client, Result result) {
+        OnlineFavoritePageStore.Mutation mutation = null;
+        try {
             if (!isCurrentOperation(context, identity, generation)) {
                 result.onFailure();
                 return;
             }
+            mutation = OnlineFavoritePageStore.beginMutation(context, identity);
+            removePersistedStateBeforeMutation(context, identity, galleryId);
+            if (!isCurrentOperation(context, identity, generation)) {
+                finishPageMutation(context, mutation, false);
+                result.onFailure();
+                return;
+            }
+            OnlineFavoritePageStore.Mutation activeMutation = mutation;
             enqueue(context, client, request(context, galleryId, remove ? "DELETE" : "POST", identity, generation), identity, new Result() {
             @Override public void onSuccess(boolean favorited) {
                 if (favorited == remove || !isCurrentOperation(context, identity, generation)) {
                     onUncertain();
                     return;
                 }
-                remember(identity, generation, galleryId, favorited);
-                invalidateFavoritePages(context, identity);
+                try {
+                    remember(identity, generation, galleryId, favorited);
+                } finally {
+                    finishPageMutation(context, activeMutation, true);
+                }
                 result.onSuccess(favorited);
             }
-            @Override public void onFailure() { result.onFailure(); }
+            @Override public void onFailure() {
+                finishPageMutation(context, activeMutation, false);
+                result.onFailure();
+            }
             @Override public void onUncertain() {
-                invalidateFavoritePages(context, identity);
+                finishPageMutation(context, activeMutation, true);
                 boolean removed;
                 synchronized (confirmedStates) {
                     if (identity.equals(activeIdentity) && generation == identityVersion) {
                         removed = confirmedStates.remove(cacheKey(identity, galleryId)) != null;
                         restoredStates.remove(cacheKey(identity, galleryId));
+                        markChanged(cacheKey(identity, galleryId));
                     } else removed = false;
                 }
                 if (removed) persist(context);
@@ -393,8 +425,18 @@ public final class OnlineFavoriteClient {
             }
             });
         } catch (RuntimeException exception) {
+            if (mutation != null) finishPageMutation(context, mutation, false);
             LogUtility.w("Unable to update online favorite", exception);
             result.onFailure();
+        }
+    }
+
+    private static void finishPageMutation(Context context, OnlineFavoritePageStore.Mutation mutation,
+                                           boolean mayHaveChanged) {
+        try {
+            OnlineFavoritePageStore.finishMutation(context, mutation, mayHaveChanged);
+        } catch (RuntimeException error) {
+            LogUtility.w("Unable to finish online favorite page invalidation", error);
         }
     }
 
@@ -468,7 +510,6 @@ public final class OnlineFavoriteClient {
                 authGeneration = currentGeneration;
                 confirmedStates.clear();
                 restoredStates.clear();
-                inFlight.clear();
                 activeIdentity = identity;
                 resetIdentityChanges();
                 if (identity != null) load(context.getApplicationContext(), identity, identityVersion, mutationVersion);
@@ -484,22 +525,6 @@ public final class OnlineFavoriteClient {
 
     private static void remember(String identity, int galleryId, boolean favorited) {
         remember(identity, -1, galleryId, favorited);
-    }
-
-    private static void invalidateFavoritePages(Context context, String identity) {
-        OnlineFavoritePageStore.invalidateAccount(identity);
-        Context application = context.getApplicationContext();
-        storage.execute(() -> {
-            OnlineFavoritePageStore pageStore = null;
-            try {
-                pageStore = OnlineFavoritePageStore.open(application);
-                pageStore.clearInvalidatedAccount(identity);
-            } catch (RuntimeException error) {
-                LogUtility.w("Unable to invalidate online favorite pages", error);
-            } finally {
-                if (pageStore != null) pageStore.close();
-            }
-        });
     }
 
     private static void remember(String identity, long generation, int galleryId, boolean favorited) {
@@ -575,12 +600,34 @@ public final class OnlineFavoriteClient {
         });
     }
 
+    private static void removePersistedStateBeforeMutation(Context context, String identity, int galleryId) {
+        String key = cacheKey(identity, galleryId);
+        synchronized (confirmedStates) {
+            Map<String, Boolean> pending = pendingCacheWrites.get(identity);
+            if (pending != null) pending.remove(key);
+        }
+        SharedPreferences preferences = context.getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE);
+        if (!identity.equals(preferences.getString("identity", null))) return;
+        JSONObject states;
+        try {
+            states = new JSONObject(preferences.getString("states", "{}"));
+        } catch (JSONException | ClassCastException error) {
+            LogUtility.w("Unable to read online favorite cache before mutation", error);
+            states = new JSONObject();
+        }
+        states.remove(Integer.toString(galleryId));
+        if (!preferences.edit().putString("states", states.toString()).commit())
+            throw new IllegalStateException("Unable to invalidate online favorite state before mutation");
+    }
+
     private static void persist(@Nullable Context context) {
         if (context == null) return;
         Context application = context.getApplicationContext();
         synchronized (confirmedStates) {
             if (activeIdentity == null) return;
-            pendingCacheWrites.put(activeIdentity, new LinkedHashMap<>(confirmedStates));
+            Map<String, Boolean> snapshot = new LinkedHashMap<>(confirmedStates);
+            for (String key : inFlight) snapshot.remove(key);
+            pendingCacheWrites.put(activeIdentity, snapshot);
             while (pendingCacheWrites.size() > MAX_PENDING_CACHE_IDENTITIES) {
                 String oldest = pendingCacheWrites.keySet().iterator().next();
                 pendingCacheWrites.remove(oldest);

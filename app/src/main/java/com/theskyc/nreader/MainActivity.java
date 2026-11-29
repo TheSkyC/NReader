@@ -213,9 +213,11 @@ public class MainActivity extends BaseActivity
     private boolean acceptedAccountTagFallback;
     private final Runnable accountFilterObserver = this::refreshAccountFilter;
     private final Runnable favoriteIdentityObserver = this::refreshFavoriteIdentity;
-    private final Runnable favoritePageInvalidationObserver = this::removeInvalidFavoritePages;
+    private final Runnable favoritePageInvalidationObserver = this::handleFavoritePageInvalidation;
     private final LinkedHashMap<Integer, DisplayedFavoritePage> displayedFavoritePages = new LinkedHashMap<>();
     @Nullable private InspectorV3 pendingFavoriteUiRequest;
+    @Nullable private OnlineFavoritePageStore.Request favoriteMutationRetry;
+    private long favoriteMutationRetryGeneration = -1;
     private final Runnable accountHeaderObserver = this::refreshAccountHeader;
     private final Runnable accountRecoveryObserver = () -> {
         if (isFinishing() || isDestroyed()) return;
@@ -370,6 +372,7 @@ public class MainActivity extends BaseActivity
     }
 
     private void startInspector() {
+        favoriteMutationRetry = null;
         if (modeType == ModeType.NORMAL && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) {
             if (Login.isOnlineTagMutationPending()) refresher.setRefreshing(true);
             else loadInitialOnlineTags(inspector);
@@ -469,6 +472,11 @@ public class MainActivity extends BaseActivity
         if (token != null) displayedFavoritePages.put(request.getPage(), new DisplayedFavoritePage(token, cached));
     }
 
+    private void handleFavoritePageInvalidation() {
+        removeInvalidFavoritePages();
+        resumeFavoriteMutationRetry();
+    }
+
     private void removeInvalidFavoritePages() {
         if (isFinishing() || isDestroyed() || modeType != ModeType.FAVORITE || inspector == null || adapter == null)
             return;
@@ -505,6 +513,19 @@ public class MainActivity extends BaseActivity
     }
 
     private void resetInvalidFavoritePages() {
+        OnlineFavoritePageStore.Request mutationRequest = null;
+        for (DisplayedFavoritePage page : displayedFavoritePages.values()) {
+            if (OnlineFavoritePageStore.mutationStatus(page.request) != OnlineFavoritePageStore.MutationStatus.NONE) {
+                mutationRequest = page.request;
+                break;
+            }
+        }
+        if (mutationRequest == null) {
+            OnlineFavoritePageStore.Request request = inspector.getFavoritePageDeliveryRequest();
+            if (request != null
+                && OnlineFavoritePageStore.mutationStatus(request) != OnlineFavoritePageStore.MutationStatus.NONE)
+                mutationRequest = request;
+        }
         clearDisplayedFavoritePages();
         inspector.cancelRequest();
         pendingFavoriteUiRequest = null;
@@ -513,6 +534,24 @@ public class MainActivity extends BaseActivity
         inspecting = false;
         refresher.setRefreshing(false);
         resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        favoriteMutationRetry = mutationRequest;
+        favoriteMutationRetryGeneration = favoriteInspectorGeneration;
+        resumeFavoriteMutationRetry();
+    }
+
+    private void resumeFavoriteMutationRetry() {
+        OnlineFavoritePageStore.Request request = favoriteMutationRetry;
+        if (request == null) return;
+        if (isFinishing() || isDestroyed() || modeType != ModeType.FAVORITE
+            || favoriteMutationRetryGeneration != AuthStore.identityGeneration()) {
+            favoriteMutationRetry = null;
+            return;
+        }
+        OnlineFavoritePageStore.MutationStatus status = OnlineFavoritePageStore.mutationStatus(request);
+        if (status == OnlineFavoritePageStore.MutationStatus.ACTIVE) return;
+        if (!getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
+        favoriteMutationRetry = null;
+        if (status == OnlineFavoritePageStore.MutationStatus.READY) startInspector();
     }
 
     private static final class DisplayedFavoritePage {
@@ -528,6 +567,7 @@ public class MainActivity extends BaseActivity
         if (isFinishing() || isDestroyed() || modeType != ModeType.FAVORITE || inspector == null) return;
         long generation = AuthStore.identityGeneration();
         if (generation < 0 || generation == favoriteInspectorGeneration) return;
+        favoriteMutationRetry = null;
         if (inspector.getRequestType() == ApiRequestType.FAVORITE) {
             inspector = inspector.cloneInspector(this, resetDataset);
             inspector.setPage(1);
@@ -588,7 +628,7 @@ public class MainActivity extends BaseActivity
         AuthStore.observeIdentityChanges(accountRecoveryObserver);
         refreshAccountFilter();
         refreshFavoriteIdentity();
-        removeInvalidFavoritePages();
+        handleFavoritePageInvalidation();
         refreshAccountHeader();
     }
 

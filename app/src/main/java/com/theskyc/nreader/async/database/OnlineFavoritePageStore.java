@@ -50,8 +50,10 @@ public final class OnlineFavoritePageStore {
     private static final Object DATABASE_INIT_LOCK = new Object();
     private static final Map<String, RequestState> requests = new LinkedHashMap<>(32, 0.75f, true);
     private static final Set<String> accountsPendingInvalidation = new HashSet<>();
+    private static final Map<String, MutationState> activeMutations = new LinkedHashMap<>();
     private static final Set<Runnable> invalidationObservers = new HashSet<>();
     private static long nextRequestToken;
+    private static boolean journalUnavailable;
 
     private final SQLiteDatabase database;
     private Limits limits;
@@ -79,6 +81,10 @@ public final class OnlineFavoritePageStore {
     }
 
     public static OnlineFavoritePageStore open(Context context) {
+        return open(context, true);
+    }
+
+    private static OnlineFavoritePageStore open(Context context, boolean recover) {
         Context application = context.getApplicationContext();
         File directory = CacheDirectories.favoritePageCache(application);
         if (!directory.isDirectory() && !directory.mkdirs())
@@ -89,16 +95,83 @@ public final class OnlineFavoritePageStore {
         boolean initialized = false;
         try {
             initializeDatabase(database);
+            OnlineFavoritePageStore store = new OnlineFavoritePageStore(
+                database, Limits.fromPreferences(application), true, application);
+            if (recover) store.recoverInterruptedMutations(application);
             initialized = true;
-            return new OnlineFavoritePageStore(database, Limits.fromPreferences(application), true, application);
+            return store;
         } finally {
             if (!initialized) database.close();
+        }
+    }
+
+    public static void clearAllAndRepairMalformedJournal(Context context) {
+        Context application = context.getApplicationContext();
+        synchronized (REQUEST_LOCK) {
+            if (!activeMutations.isEmpty())
+                throw new IllegalStateException("Cannot repair favorite journal during active mutations");
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(application)) {
+                try {
+                    journal.pending();
+                    throw new IllegalStateException("Favorite journal no longer needs repair");
+                } catch (OnlineFavoriteMutationJournal.InvalidJournalException expected) {
+                    blockUnavailableJournal();
+                }
+                OnlineFavoritePageStore store = open(application, false);
+                try {
+                    store.clearAll(true);
+                    journal.clearAllForRepair();
+                    accountsPendingInvalidation.clear();
+                    releaseUnavailableJournal();
+                } finally {
+                    store.close();
+                }
+            }
         }
     }
 
     public void close() {
         if (!ownsDatabase || !database.isOpen()) return;
         database.close();
+    }
+
+    private void recoverInterruptedMutations(Context context) {
+        synchronized (REQUEST_LOCK) {
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                for (OnlineFavoriteMutationJournal.Intent intent : journal.pending()) {
+                    if (activeMutations.containsKey(intent.identityHash)) continue;
+                    invalidateRequests(intent.identityHash);
+                    accountsPendingInvalidation.add(intent.identityHash);
+                    notifyInvalidationObservers();
+                    try {
+                        deleteAccountRows(intent.identityHash);
+                        if (!journal.clear(intent))
+                            throw new IllegalStateException("Favorite mutation intent changed during recovery");
+                        accountsPendingInvalidation.remove(intent.identityHash);
+                    } catch (RuntimeException error) {
+                        LogUtility.w("Unable to recover online favorite mutation", error);
+                    }
+                }
+                releaseUnavailableJournal();
+            } catch (RuntimeException error) {
+                blockUnavailableJournal();
+                throw error;
+            }
+        }
+    }
+
+    private static void blockUnavailableJournal() {
+        if (journalUnavailable) return;
+        journalUnavailable = true;
+        for (RequestState state : requests.values()) invalidateRequestState(state);
+        notifyInvalidationObservers();
+    }
+
+    private static void releaseUnavailableJournal() {
+        if (!journalUnavailable) return;
+        for (RequestState state : requests.values()) invalidateRequestState(state);
+        journalUnavailable = false;
+        notifyInvalidationObservers();
     }
 
     public static boolean isFresh(long syncedAt, long nowMillis) {
@@ -201,6 +274,7 @@ public final class OnlineFavoritePageStore {
             trimRequestStates();
             Request request = new Request(requestKey, identityHash, requestHash, pageIdentity.collectionHash,
                 pageIdentity.pageNumber, state.latestToken, state);
+            request.invalidatedByMutation = activeMutations.containsKey(identityHash);
             state.deliveries.put(request, Boolean.TRUE);
             return request;
         }
@@ -217,13 +291,28 @@ public final class OnlineFavoritePageStore {
         synchronized (REQUEST_LOCK) {
             return request.deliveryGeneration == request.state.deliveryGeneration
                 && Boolean.TRUE.equals(request.state.deliveries.get(request))
-                && !accountsPendingInvalidation.contains(request.identityHash);
+                && !isAccountBlocked(request.identityHash);
         }
+    }
+
+    private static boolean isAccountBlocked(String identityHash) {
+        return journalUnavailable || accountsPendingInvalidation.contains(identityHash)
+            || activeMutations.containsKey(identityHash);
     }
 
     public static boolean isCachedDeliveryCurrent(Request request) {
         synchronized (REQUEST_LOCK) {
             return isDeliveryCurrent(request) && request.cachedDeliveryGeneration == request.state.cachedDeliveryGeneration;
+        }
+    }
+
+    public enum MutationStatus { NONE, ACTIVE, BLOCKED, READY }
+
+    public static MutationStatus mutationStatus(Request request) {
+        synchronized (REQUEST_LOCK) {
+            if (!request.invalidatedByMutation) return MutationStatus.NONE;
+            if (activeMutations.containsKey(request.identityHash)) return MutationStatus.ACTIVE;
+            return isAccountBlocked(request.identityHash) ? MutationStatus.BLOCKED : MutationStatus.READY;
         }
     }
 
@@ -262,7 +351,7 @@ public final class OnlineFavoritePageStore {
     @Nullable
     public CachedPage load(Request request, long nowMillis) {
         synchronized (REQUEST_LOCK) {
-            if (!isCurrentLocked(request) || accountsPendingInvalidation.contains(request.identityHash)) return null;
+            if (!isCurrentLocked(request) || isAccountBlocked(request.identityHash)) return null;
             try (Cursor cursor = database.query(TABLE_NAME,
                 new String[]{"schema_version", "page_count", "synced_at", "payload_bytes", "payload",
                     "collection_hash", "page_number"},
@@ -427,7 +516,7 @@ public final class OnlineFavoritePageStore {
             accountsPendingInvalidation.add(identityHash);
             notifyInvalidationObservers();
             deleteAccountRows(identityHash);
-            accountsPendingInvalidation.remove(identityHash);
+            releaseAccountAfterPageClear(identityHash);
         }
     }
 
@@ -440,12 +529,121 @@ public final class OnlineFavoritePageStore {
         }
     }
 
+    public static Mutation beginMutation(Context context, String identity) {
+        String identityHash = sha256(identity);
+        synchronized (REQUEST_LOCK) {
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                MutationState state = activeMutations.get(identityHash);
+                boolean priorIntent = false;
+                if (state == null) {
+                    for (OnlineFavoriteMutationJournal.Intent intent : journal.pending()) {
+                        if (identityHash.equals(intent.identityHash)) priorIntent = true;
+                    }
+                }
+                OnlineFavoriteMutationJournal.Intent intent = journal.mark(identity);
+                if (state == null) {
+                    state = new MutationState(identityHash);
+                    state.requiresClear = priorIntent;
+                    activeMutations.put(identityHash, state);
+                }
+                state.latestIntent = intent;
+                state.activeCount++;
+                for (RequestState requestState : requests.values()) {
+                    if (identityHash.equals(requestState.identityHash)) {
+                        for (Request request : requestState.deliveries.keySet()) request.invalidatedByMutation = true;
+                    }
+                }
+                invalidateRequests(identityHash);
+                notifyInvalidationObservers();
+                return new Mutation(state);
+            } catch (RuntimeException error) {
+                blockUnavailableJournal();
+                throw error;
+            }
+        }
+    }
+
+    public static void finishMutation(Context context, Mutation mutation, boolean mayHaveChanged) {
+        synchronized (REQUEST_LOCK) {
+            MutationState state = mutation.state;
+            if (mutation.finished || activeMutations.get(state.identityHash) != state)
+                throw new IllegalStateException("Favorite mutation is not active");
+            mutation.finished = true;
+            state.requiresClear |= mayHaveChanged;
+            state.activeCount--;
+            if (state.activeCount > 0) return;
+            invalidateRequests(state.identityHash);
+            notifyInvalidationObservers();
+            state.requiresClear |= accountsPendingInvalidation.contains(state.identityHash);
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                if (state.requiresClear) {
+                    OnlineFavoritePageStore store = OnlineFavoritePageStore.open(context);
+                    try {
+                        store.deleteAccountRows(state.identityHash);
+                    } finally {
+                        store.close();
+                    }
+                }
+                if (!journal.clear(state.latestIntent))
+                    throw new IllegalStateException("Favorite mutation intent changed before completion");
+                if (state.requiresClear) accountsPendingInvalidation.remove(state.identityHash);
+                activeMutations.remove(state.identityHash);
+            } catch (RuntimeException error) {
+                accountsPendingInvalidation.add(state.identityHash);
+                activeMutations.remove(state.identityHash);
+                throw error;
+            }
+        }
+    }
+
+    public static final class Mutation {
+        private final MutationState state;
+        private boolean finished;
+
+        private Mutation(MutationState state) {
+            this.state = state;
+        }
+    }
+
+    private static final class MutationState {
+        final String identityHash;
+        OnlineFavoriteMutationJournal.Intent latestIntent;
+        int activeCount;
+        boolean requiresClear;
+
+        MutationState(String identityHash) {
+            this.identityHash = identityHash;
+        }
+    }
+
     public void clearInvalidatedAccount(String identity) {
         String identityHash = sha256(identity);
         synchronized (REQUEST_LOCK) {
             deleteAccountRows(identityHash);
+            releaseAccountAfterPageClear(identityHash);
+        }
+    }
+
+    private void releaseAccountAfterPageClear(String identityHash) {
+        if (pendingJournalAccounts().contains(identityHash)) {
+            accountsPendingInvalidation.add(identityHash);
+            if (!activeMutations.containsKey(identityHash))
+                throw new IllegalStateException("Favorite mutation recovery remains incomplete");
+        } else {
             accountsPendingInvalidation.remove(identityHash);
         }
+    }
+
+    private Set<String> pendingJournalAccounts() {
+        Set<String> identities = new HashSet<>();
+        if (applicationContext == null) return identities;
+        try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(applicationContext)) {
+            for (OnlineFavoriteMutationJournal.Intent intent : journal.pending()) identities.add(intent.identityHash);
+        } catch (RuntimeException error) {
+            blockUnavailableJournal();
+            throw error;
+        }
+        return identities;
     }
 
     private void deleteAccountRows(String identityHash) {
@@ -461,6 +659,10 @@ public final class OnlineFavoritePageStore {
     }
 
     public void clearAll() {
+        clearAll(false);
+    }
+
+    private void clearAll(boolean repairingJournal) {
         synchronized (REQUEST_LOCK) {
             for (RequestState state : requests.values()) invalidateRequestState(state);
             notifyInvalidationObservers();
@@ -473,7 +675,18 @@ public final class OnlineFavoritePageStore {
             } finally {
                 database.endTransaction();
             }
-            accountsPendingInvalidation.clear();
+            if (!repairingJournal) {
+                Set<String> pendingIntents = pendingJournalAccounts();
+                accountsPendingInvalidation.retainAll(pendingIntents);
+                boolean unresolved = false;
+                for (String identityHash : pendingIntents) {
+                    if (!activeMutations.containsKey(identityHash)) {
+                        accountsPendingInvalidation.add(identityHash);
+                        unresolved = true;
+                    }
+                }
+                if (unresolved) throw new IllegalStateException("Favorite mutation recovery remains incomplete");
+            }
         }
         compactAfterMaintenance();
     }
@@ -701,7 +914,7 @@ public final class OnlineFavoritePageStore {
 
     private boolean recordRequestMetric(Request request, String column) {
         synchronized (REQUEST_LOCK) {
-            if (!isCurrentLocked(request) || accountsPendingInvalidation.contains(request.identityHash)) return false;
+            if (!isCurrentLocked(request) || isAccountBlocked(request.identityHash)) return false;
             incrementMetric(column);
             return true;
         }
@@ -803,6 +1016,7 @@ public final class OnlineFavoritePageStore {
     }
 
     public static final class Request {
+        private boolean invalidatedByMutation;
         private final String key;
         private final String identityHash;
         private final String requestHash;
