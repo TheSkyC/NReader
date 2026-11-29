@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 
 import android.app.Application;
 import android.Manifest;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ActivityInfo;
@@ -94,6 +95,62 @@ public class ReaderReliabilityTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
+    public void prefetchRespectsStoragePressureAndRecoversOnlyWhenResumed() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit().clear().commit();
+        Global.initFromShared(application);
+        NetworkUtil.setType(NetworkUtil.ConnectionType.WIFI);
+        Intent lowStorage = new Intent(Intent.ACTION_DEVICE_STORAGE_LOW);
+        application.sendStickyBroadcast(lowStorage);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                ZoomActivity activity = controller.get();
+                List<Integer> started = new ArrayList<>();
+                assertTrue("Storage observer registration failed", (boolean) ReflectionHelpers.getField(activity, "readerStorageReceiverRegistered"));
+                ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> {
+                    started.add(page);
+                    return () -> true;
+                });
+                ReflectionHelpers.setField(activity, "prefetchQueue", queue);
+                ReflectionHelpers.callInstanceMethod(activity, "updateReaderPrefetch",
+                    ReflectionHelpers.ClassParameter.from(int.class, 0),
+                    ReflectionHelpers.ClassParameter.from(int.class, 0));
+                assertTrue(started.isEmpty());
+
+                BroadcastReceiver receiver = ReflectionHelpers.getField(activity, "readerStorageReceiver");
+                receiver.onReceive(activity, new Intent(Intent.ACTION_DEVICE_STORAGE_OK));
+                assertFalse(started.isEmpty());
+                receiver.onReceive(activity, lowStorage);
+                assertEquals(0, queue.activeCount());
+                int beforeRecovery = started.size();
+                controller.pause();
+                receiver.onReceive(activity, new Intent(Intent.ACTION_DEVICE_STORAGE_OK));
+                assertEquals(beforeRecovery, started.size());
+                controller.resume();
+                assertTrue(started.size() > beforeRecovery);
+
+                activity.onLowMemory();
+                int beforeMemoryRecovery = started.size();
+                receiver.onReceive(activity, lowStorage);
+                receiver.onReceive(activity, new Intent(Intent.ACTION_DEVICE_STORAGE_OK));
+                assertEquals(beforeMemoryRecovery, started.size());
+            }
+        } finally {
+            application.removeStickyBroadcast(lowStorage);
+            NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);
+        }
+    }
+
+    @Test
+    @Config(sdk = 33)
+    public void prefetchStorageObserverWorksOnAndroid13() throws Exception {
+        prefetchRespectsStoragePressureAndRecoversOnlyWhenResumed();
+    }
+
+    @Test
     public void prefetchWaitsForResumeAfterPauseOrMemoryPressure() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
@@ -106,6 +163,7 @@ public class ReaderReliabilityTest {
                 ZoomActivity.class, readerIntent(application, folder)).setup()) {
                 ZoomActivity activity = controller.get();
                 List<Integer> started = new ArrayList<>();
+                assertTrue("Storage observer registration failed", (boolean) ReflectionHelpers.getField(activity, "readerStorageReceiverRegistered"));
                 ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> {
                     started.add(page);
                     return () -> true;

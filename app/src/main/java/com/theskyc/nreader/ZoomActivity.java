@@ -2,11 +2,14 @@
 package com.theskyc.nreader;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ActivityInfo;
@@ -47,6 +50,7 @@ import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.FileProvider;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -233,6 +237,19 @@ public class ZoomActivity extends GeneralActivity {
     private final Runnable readerPrefetchPolicyRefresh = this::refreshReaderPrefetchPolicy;
     private boolean readerResumed;
     private boolean prefetchSuspendedForMemory;
+    private boolean readerStorageLow;
+    private boolean readerStorageReceiverRegistered;
+    private final BroadcastReceiver readerStorageReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_DEVICE_STORAGE_LOW.equals(intent.getAction())) {
+                readerStorageLow = true;
+                if (prefetchQueue != null) prefetchQueue.cancelAll();
+            } else if (Intent.ACTION_DEVICE_STORAGE_OK.equals(intent.getAction())) {
+                readerStorageLow = false;
+                refreshReaderPrefetchPolicy();
+            }
+        }
+    };
     private boolean autoScrolling;
     @Nullable private AlertDialog completionDialog;
     private long autoScrollLastFrame;
@@ -760,9 +777,23 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     @Override
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     protected void onStart() {
         super.onStart();
         setContinuousTilesActive(true);
+        IntentFilter storageFilter = new IntentFilter(Intent.ACTION_DEVICE_STORAGE_LOW);
+        storageFilter.addAction(Intent.ACTION_DEVICE_STORAGE_OK);
+        try {
+            Intent sticky = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? ContextCompat.registerReceiver(this, readerStorageReceiver, storageFilter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED)
+                : registerReceiver(readerStorageReceiver, storageFilter);
+            readerStorageReceiverRegistered = true;
+            readerStorageLow = sticky != null && Intent.ACTION_DEVICE_STORAGE_LOW.equals(sticky.getAction());
+        } catch (RuntimeException error) {
+            readerStorageLow = true;
+            LogUtility.w("Unable to observe storage pressure for reader prefetch", error);
+        }
         ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (manager != null && readerConnectivityManager == null) {
             try {
@@ -777,6 +808,10 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onStop() {
         setContinuousTilesActive(false);
+        if (readerStorageReceiverRegistered) {
+            unregisterReceiver(readerStorageReceiver);
+            readerStorageReceiverRegistered = false;
+        }
         if (readerConnectivityManager != null) {
             try {
                 readerConnectivityManager.unregisterNetworkCallback(readerNetworkCallback);
@@ -2528,7 +2563,7 @@ public class ZoomActivity extends GeneralActivity {
     private void updateReaderPrefetch(int oldPage, int newPage) {
         if (prefetchQueue == null) return;
         if (newPage != oldPage) prefetchDirection = newPage > oldPage ? 1 : -1;
-        if (!readerResumed || prefetchSuspendedForMemory || continuousMode
+        if (!readerResumed || prefetchSuspendedForMemory || readerStorageLow || continuousMode
             || isFinishing() || isDestroyed()) {
             prefetchQueue.cancelAll();
             return;
