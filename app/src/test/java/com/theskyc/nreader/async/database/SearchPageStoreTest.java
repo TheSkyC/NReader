@@ -243,6 +243,35 @@ public class SearchPageStoreTest {
         assertEquals(64L * 1024 * 1024, SearchPageStore.Limits.bytesForValue("invalid"));
     }
 
+    @Test public void loweringGlobalByteQuotaEvictsOldestCollectionsInOneTrimPass() {
+        long now = System.currentTimeMillis();
+        store = new SearchPageStore(database,
+            new SearchPageStore.Limits(100, Long.MAX_VALUE, 1024));
+        for (int index = 1; index <= 20; index++) {
+            String requestUrl = "https://example.test/api/v2/search?query=term-" + index + "&page=1";
+            SearchPageStore.Request request = store.beginRequest("account", requestUrl);
+            assertTrue(store.save(request, response(2000 + index, "same-title"), 8, now - 1000 + index));
+            store.finishRequest(request);
+        }
+        long totalBytes = store.stats().bytes;
+        assertEquals(0, totalBytes % 20);
+
+        store = new SearchPageStore(database,
+            new SearchPageStore.Limits(100, totalBytes / 4, 1024));
+        store.trimToLimits();
+
+        assertEquals(5, store.stats().pageCount);
+        for (int index = 1; index <= 15; index++) {
+            assertNull(load("account", 1,
+                "https://example.test/api/v2/search?query=term-" + index + "&page=1"));
+        }
+        for (int index = 16; index <= 20; index++) {
+            assertNotNull(load("account", 1,
+                "https://example.test/api/v2/search?query=term-" + index + "&page=1"));
+        }
+        assertEquals(15, store.cacheMetrics().pageEvictions);
+    }
+
     private void save(String identity, int page, long syncedAt, String json) {
         save(identity, page, syncedAt, json, url(page));
     }

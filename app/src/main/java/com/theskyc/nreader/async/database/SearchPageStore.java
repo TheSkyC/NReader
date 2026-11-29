@@ -17,7 +17,9 @@ import com.theskyc.nreader.utility.LogUtility;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Stores visited, successfully parsed search pages without retaining query text or response fields. */
@@ -418,20 +420,25 @@ public final class SearchPageStore {
     }
 
     private void trimGlobal(long nowMillis) {
-        while (cachedPageCount(database) > limits.maxTotalPages
-            || cachedByteCount(database) > limits.maxTotalBytes) {
-            String identityHash;
-            String requestHash;
-            try (Cursor cursor = database.rawQuery("SELECT identity_hash, request_hash FROM " + TABLE_NAME
-                + " ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 1 ELSE 0 END, "
-                + "accessed_at ASC, rowid ASC LIMIT 1",
-                new String[]{Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS), Long.toString(nowMillis)})) {
-                if (!cursor.moveToFirst()) return;
-                identityHash = cursor.getString(0);
-                requestHash = cursor.getString(1);
+        long pageCount = cachedPageCount(database);
+        long byteCount = cachedByteCount(database);
+        if (pageCount <= limits.maxTotalPages && byteCount <= limits.maxTotalBytes) return;
+
+        List<EvictedPage> evictions = new ArrayList<>();
+        try (Cursor cursor = database.rawQuery("SELECT identity_hash, request_hash, payload_bytes FROM " + TABLE_NAME
+            + " ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 1 ELSE 0 END, "
+            + "accessed_at ASC, rowid ASC",
+            new String[]{Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS), Long.toString(nowMillis)})) {
+            while ((pageCount > limits.maxTotalPages || byteCount > limits.maxTotalBytes)
+                && cursor.moveToNext()) {
+                evictions.add(new EvictedPage(cursor.getString(0), cursor.getString(1)));
+                pageCount--;
+                byteCount -= cursor.getLong(2);
             }
+        }
+        for (EvictedPage eviction : evictions) {
             if (database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
-                new String[]{identityHash, requestHash}) > 0) incrementMetric("page_evictions");
+                new String[]{eviction.identityHash, eviction.requestHash}) > 0) incrementMetric("page_evictions");
         }
     }
 
@@ -561,6 +568,16 @@ public final class SearchPageStore {
             this.refreshFailures = refreshFailures;
             this.cachedFallbacks = cachedFallbacks;
             this.pageEvictions = pageEvictions;
+        }
+    }
+
+    private static final class EvictedPage {
+        final String identityHash;
+        final String requestHash;
+
+        EvictedPage(String identityHash, String requestHash) {
+            this.identityHash = identityHash;
+            this.requestHash = requestHash;
         }
     }
 
