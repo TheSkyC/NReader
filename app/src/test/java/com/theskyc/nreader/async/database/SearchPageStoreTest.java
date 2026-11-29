@@ -117,6 +117,12 @@ public class SearchPageStoreTest {
         }
     }
 
+    @Test public void compactWithoutFreePagesIsNoOp() {
+        assertEquals(0, pragmaInt(database, "freelist_count"));
+        store.compactAfterMaintenance();
+        assertEquals(0, pragmaInt(database, "freelist_count"));
+    }
+
     @Test public void versionTwoRowsArePreservedButNotTrustedAsCollectionPages() {
         String identityHash = "a".repeat(64);
         String requestHash = "b".repeat(64);

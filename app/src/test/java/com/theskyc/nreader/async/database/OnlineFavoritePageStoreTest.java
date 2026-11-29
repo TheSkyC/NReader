@@ -148,6 +148,12 @@ public class OnlineFavoritePageStoreTest {
         }
     }
 
+    @Test public void compactWithoutFreePagesIsNoOp() {
+        assertEquals(0, pragmaInt(database, "freelist_count"));
+        store.compactAfterMaintenance();
+        assertEquals(0, pragmaInt(database, "freelist_count"));
+    }
+
     @Test public void versionFourUpgradePreservesPagesAndExistingMetrics() throws Exception {
         String identity = "upgrade-v4-account";
         String url = "https://example.test/favorites?page=8";
