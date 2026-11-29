@@ -843,9 +843,11 @@ public final class OnlineFavoritePageStore {
                 Long.toString(nowMillis), Integer.toString(limits.maxAccountPages)})) {
             while (cursor.moveToNext()) excess.add(cursor.getString(0));
         }
+        long evictedCount = 0;
         for (String requestHash : excess) {
-            deleteEvictedPage(identityHash, requestHash);
+            if (deleteEvictedPage(identityHash, requestHash)) evictedCount++;
         }
+        incrementMetric("page_evictions", evictedCount);
     }
 
     private void trimGlobal(long nowMillis) {
@@ -865,16 +867,16 @@ public final class OnlineFavoritePageStore {
                 byteCount -= cursor.getLong(2);
             }
         }
+        long evictedCount = 0;
         for (EvictedPage eviction : evictions) {
-            deleteEvictedPage(eviction.identityHash, eviction.requestHash);
+            if (deleteEvictedPage(eviction.identityHash, eviction.requestHash)) evictedCount++;
         }
+        incrementMetric("page_evictions", evictedCount);
     }
 
-    private void deleteEvictedPage(String identityHash, String requestHash) {
-        if (database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
-            new String[]{identityHash, requestHash}) > 0) {
-            incrementMetric("page_evictions");
-        }
+    private boolean deleteEvictedPage(String identityHash, String requestHash) {
+        return database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
+            new String[]{identityHash, requestHash}) > 0;
     }
 
     @Nullable
@@ -984,11 +986,16 @@ public final class OnlineFavoritePageStore {
     }
 
     private void incrementMetric(String column) {
+        incrementMetric(column, 1);
+    }
+
+    private void incrementMetric(String column, long amount) {
+        if (amount <= 0) return;
         synchronized (REQUEST_LOCK) {
             try {
                 database.execSQL("UPDATE `" + METRICS_TABLE_NAME + "` SET `" + column + "`="
-                    + "CASE WHEN `" + column + "` < ? THEN `" + column + "` + 1 ELSE `" + column + "` END "
-                    + "WHERE `id`=1", new Object[]{Long.MAX_VALUE});
+                    + "CASE WHEN `" + column + "` <= ? THEN `" + column + "` + ? ELSE `" + column + "` END "
+                    + "WHERE `id`=1", new Object[]{Long.MAX_VALUE - amount, amount});
             } catch (RuntimeException error) {
                 LogUtility.w("Unable to update online favorite page cache metrics", error);
             }

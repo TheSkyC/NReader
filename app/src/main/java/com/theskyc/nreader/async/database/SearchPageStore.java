@@ -436,10 +436,12 @@ public final class SearchPageStore {
                 byteCount -= cursor.getLong(2);
             }
         }
+        long evictedCount = 0;
         for (EvictedPage eviction : evictions) {
             if (database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
-                new String[]{eviction.identityHash, eviction.requestHash}) > 0) incrementMetric("page_evictions");
+                new String[]{eviction.identityHash, eviction.requestHash}) > 0) evictedCount++;
         }
+        incrementMetric("page_evictions", evictedCount);
     }
 
     private boolean recordRequestMetric(Request request, String column) {
@@ -451,11 +453,16 @@ public final class SearchPageStore {
     }
 
     private void incrementMetric(String column) {
+        incrementMetric(column, 1);
+    }
+
+    private void incrementMetric(String column, long amount) {
+        if (amount <= 0) return;
         synchronized (REQUEST_LOCK) {
             try {
                 database.execSQL("UPDATE `" + METRICS_TABLE_NAME + "` SET `" + column + "`="
-                    + "CASE WHEN `" + column + "` < ? THEN `" + column + "` + 1 ELSE `" + column + "` END "
-                    + "WHERE `id`=1", new Object[]{Long.MAX_VALUE});
+                    + "CASE WHEN `" + column + "` <= ? THEN `" + column + "` + ? ELSE `" + column + "` END "
+                    + "WHERE `id`=1", new Object[]{Long.MAX_VALUE - amount, amount});
             } catch (RuntimeException error) {
                 LogUtility.w("Unable to update search page cache metrics", error);
             }

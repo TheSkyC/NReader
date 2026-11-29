@@ -693,6 +693,7 @@ public class OnlineFavoritePageStoreTest {
 
         assertEquals(1, store.stats("account-a").pageCount);
         assertEquals(1, store.stats("account-b").pageCount);
+        assertEquals(3, store.cacheMetrics().pageEvictions);
     }
 
     @Test public void configuredLimitsAcceptOnlySupportedValues() {
