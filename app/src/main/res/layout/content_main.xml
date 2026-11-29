@@ -84,19 +84,18 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <com.google.android.material.button.MaterialButton
+        <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/cached_content_indicator_button"
-            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_gravity="top|start"
+            android:background="@drawable/cache_status_indicator_background"
             android:contentDescription="@string/cached_content_status_refreshing"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
+            android:padding="12dp"
+            android:scaleType="centerInside"
             android:visibility="gone"
-            app:icon="@drawable/ic_cached_content"
-            app:iconPadding="0dp"
-            app:iconSize="24dp" />
+            app:srcCompat="@drawable/ic_cache_status_indicator"
+            app:tint="@android:color/white" />
     </com.theskyc.nreader.components.views.CacheStatusIndicator>
 
     <com.theskyc.nreader.components.views.PageSwitcher

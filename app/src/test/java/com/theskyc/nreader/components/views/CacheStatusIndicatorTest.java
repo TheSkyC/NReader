@@ -99,6 +99,26 @@ public class CacheStatusIndicatorTest {
         }
     }
 
+    @Test public void defaultPositionKeepsCenteredIconInsideBottomRightContentCorner() {
+        try (ActivityController<Activity> controller = activity()) {
+            CacheStatusIndicator indicator = controller.get().findViewById(R.id.cached_content_indicator);
+            indicator.showStatus(false, "Cached content");
+            layout(indicator, 600, 900);
+
+            View button = indicator.findViewById(R.id.cached_content_indicator_button);
+            float density = app.getResources().getDisplayMetrics().density;
+            float margin = 12 * density;
+            assertEquals(48 * density, button.getWidth(), 0f);
+            assertEquals(48 * density, button.getHeight(), 0f);
+            assertEquals(12 * density, button.getPaddingLeft(), 0f);
+            assertEquals(12 * density, button.getPaddingTop(), 0f);
+            assertEquals(indicator.getWidth() - button.getWidth() - margin, button.getX(), 0f);
+            assertEquals(indicator.getHeight() - button.getHeight() - margin, button.getY(), 0f);
+            assertTrue(button.getX() + button.getWidth() <= indicator.getWidth() - margin + 1f);
+            assertTrue(button.getY() + button.getHeight() <= indicator.getHeight() - margin + 1f);
+        }
+    }
+
     @Test public void longPressDragRemembersPositionAcrossResizeAndRecreation() {
         float storedX;
         float storedY;
