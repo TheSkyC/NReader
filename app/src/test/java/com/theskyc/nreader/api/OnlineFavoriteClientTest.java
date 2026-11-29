@@ -807,6 +807,45 @@ public class OnlineFavoriteClientTest {
         }
     }
 
+    @Test public void unreadableMutationJournalPreventsNetworkOnlyFavoriteFallback() throws Exception {
+        OnlineFavoritePageStore.open(context).close();
+        context.deleteDatabase("online_favorite_mutations.db");
+        java.nio.file.Path journal = context.getDatabasePath("online_favorite_mutations.db").toPath();
+        java.nio.file.Files.write(journal, "invalid journal fixture".getBytes(StandardCharsets.UTF_8));
+
+        java.nio.file.Path database = com.theskyc.nreader.components.cache.CacheDirectories
+            .favoritePageCache(context).toPath().resolve("pages.db");
+        java.nio.file.Path backup = database.resolveSibling("pages.db.fixture-backup");
+        OkHttpClient previous = Global.client;
+        boolean moved = false;
+        boolean directoryCreated = false;
+        try {
+            java.nio.file.Files.move(database, backup);
+            moved = true;
+            java.nio.file.Files.createDirectory(database);
+            directoryCreated = true;
+
+            AtomicInteger networkCalls = new AtomicInteger();
+            Global.client = client(chain -> {
+                networkCalls.incrementAndGet();
+                return response(chain, 200, "{\"num_pages\":1,\"result\":[]}");
+            });
+            List<String> events = Collections.synchronizedList(new ArrayList<>());
+            runFavoriteInspector(events, new AtomicInteger(-1), new AtomicInteger(-1), 1);
+
+            assertEquals(Collections.singletonList("failure"), events);
+            assertEquals(0, networkCalls.get());
+            assertTrue(java.util.Arrays.equals("invalid journal fixture".getBytes(StandardCharsets.UTF_8),
+                java.nio.file.Files.readAllBytes(journal)));
+        } finally {
+            Global.client = previous;
+            if (directoryCreated) java.nio.file.Files.delete(database);
+            if (moved) java.nio.file.Files.move(backup, database);
+            context.deleteDatabase("online_favorite_mutations.db");
+            OnlineFavoritePageStore.open(context).close();
+        }
+    }
+
     @Test public void networkOnlyFavoriteRequestIsRejectedWhileMutationIntentIsPending() {
         String identity = OnlineFavoriteClient.sessionIdentity(context);
         String url = "https://nhentai.net/api/v2/favorites?page=1";
