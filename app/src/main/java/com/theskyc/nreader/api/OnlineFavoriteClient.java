@@ -49,6 +49,7 @@ public final class OnlineFavoriteClient {
     private static int maxCachedStates = OnlineFavoriteStateQuota.DEFAULT_ENTRIES;
     private static final Set<String> inFlight = new HashSet<>();
     private static final Set<String> restoredStates = new HashSet<>();
+    private static final Set<String> failedCacheClears = new HashSet<>();
     private static final ExecutorService storage = Executors.newSingleThreadExecutor();
     private static final String CACHE_PREFERENCES = "online_favorite_cache";
     private static boolean saveQueued;
@@ -217,8 +218,15 @@ public final class OnlineFavoriteClient {
     }
 
     public static void rememberState(@NonNull Context context, int galleryId, boolean favorited) {
+        long authVersion = AuthStore.identityGeneration();
         String identity = identity(context);
-        if (identity != null && galleryId > 0) remember(identity, galleryId, favorited);
+        long generation;
+        synchronized (confirmedStates) {
+            if (identity == null || galleryId <= 0 || authVersion < 0 || authVersion != authGeneration
+                || authVersion != AuthStore.identityGeneration() || !identity.equals(activeIdentity)) return;
+            generation = identityVersion;
+        }
+        remember(identity, generation, galleryId, favorited);
     }
 
     @Nullable
@@ -238,8 +246,15 @@ public final class OnlineFavoriteClient {
             }
             SharedPreferences preferences = context.getApplicationContext()
                 .getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE);
-            if (identity.equals(preferences.getString("identity", null)) && !preferences.edit().clear().commit())
-                throw new IllegalStateException("Unable to clear online favorite state cache");
+            boolean matches = identity.equals(preferences.getString("identity", null));
+            if (matches || failedCacheClears.contains(identity)) {
+                failedCacheClears.add(identity);
+                SharedPreferences.Editor editor = preferences.edit();
+                if (matches) editor.clear();
+                else editor.putBoolean("clear_sync_marker", !preferences.getBoolean("clear_sync_marker", false));
+                if (!editor.commit()) throw new IllegalStateException("Unable to clear online favorite state cache");
+                failedCacheClears.remove(identity);
+            }
         }
     }
 
@@ -402,7 +417,7 @@ public final class OnlineFavoriteClient {
                 return;
             }
             mutation = OnlineFavoritePageStore.beginMutation(context, identity);
-            removePersistedStateBeforeMutation(context, identity, galleryId);
+            removePersistedStateBeforeMutation(context, identity, generation, galleryId);
             if (!isCurrentOperation(context, identity, generation)) {
                 finishPageMutation(context, mutation, false);
                 result.onFailure();
@@ -540,10 +555,6 @@ public final class OnlineFavoriteClient {
         return identity;
     }
 
-    private static void remember(String identity, int galleryId, boolean favorited) {
-        remember(identity, -1, galleryId, favorited);
-    }
-
     private static void remember(String identity, long generation, int galleryId, boolean favorited) {
         boolean changed;
         boolean evicted = false;
@@ -617,24 +628,25 @@ public final class OnlineFavoriteClient {
         });
     }
 
-    private static void removePersistedStateBeforeMutation(Context context, String identity, int galleryId) {
+    private static void removePersistedStateBeforeMutation(Context context, String identity, long generation, int galleryId) {
         String key = cacheKey(identity, galleryId);
         synchronized (confirmedStates) {
+            if (!identity.equals(activeIdentity) || generation != identityVersion) return;
             Map<String, Boolean> pending = pendingCacheWrites.get(identity);
             if (pending != null) pending.remove(key);
+            SharedPreferences preferences = context.getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE);
+            if (!identity.equals(preferences.getString("identity", null))) return;
+            JSONObject states;
+            try {
+                states = new JSONObject(preferences.getString("states", "{}"));
+            } catch (JSONException | ClassCastException error) {
+                LogUtility.w("Unable to read online favorite cache before mutation", error);
+                states = new JSONObject();
+            }
+            states.remove(Integer.toString(galleryId));
+            if (!preferences.edit().putString("states", states.toString()).commit())
+                throw new IllegalStateException("Unable to invalidate online favorite state before mutation");
         }
-        SharedPreferences preferences = context.getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE);
-        if (!identity.equals(preferences.getString("identity", null))) return;
-        JSONObject states;
-        try {
-            states = new JSONObject(preferences.getString("states", "{}"));
-        } catch (JSONException | ClassCastException error) {
-            LogUtility.w("Unable to read online favorite cache before mutation", error);
-            states = new JSONObject();
-        }
-        states.remove(Integer.toString(galleryId));
-        if (!preferences.edit().putString("states", states.toString()).commit())
-            throw new IllegalStateException("Unable to invalidate online favorite state before mutation");
     }
 
     private static void persist(@Nullable Context context) {

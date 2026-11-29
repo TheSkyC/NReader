@@ -203,6 +203,114 @@ public class OnlineFavoriteClientTest {
         assertNull(OnlineFavoriteClient.cachedState(context, 41210));
     }
 
+    @Test public void failedAccountClearMustBeCommittedAgainOnRetry() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, 41212, true);
+        awaitStorage();
+        android.content.SharedPreferences original = context.getSharedPreferences("online_favorite_cache", 0);
+        AtomicInteger commits = new AtomicInteger();
+        android.content.SharedPreferences failing = (android.content.SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class[]{android.content.SharedPreferences.class}, (proxy, method, args) -> {
+                if (!method.getName().equals("edit")) return method.invoke(original, args);
+                android.content.SharedPreferences.Editor editor = original.edit();
+                return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{android.content.SharedPreferences.Editor.class}, (editProxy, editMethod, editArgs) -> {
+                        Object value = editMethod.invoke(editor, editArgs);
+                        if (editMethod.getName().equals("commit")) return commits.incrementAndGet() > 1;
+                        return value == editor ? editProxy : value;
+                    });
+            });
+        android.content.Context wrapped = new android.content.ContextWrapper(context) {
+            @Override public android.content.Context getApplicationContext() { return this; }
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return "online_favorite_cache".equals(name) ? failing : super.getSharedPreferences(name, mode);
+            }
+        };
+        try {
+            OnlineFavoriteClient.clearAccountCache(wrapped, identity);
+            org.junit.Assert.fail("A failed commit must prevent switching");
+        } catch (IllegalStateException expected) {
+            assertNull(original.getString("identity", null));
+        }
+        OnlineFavoriteClient.clearAccountCache(wrapped, identity);
+        assertEquals(2, commits.get());
+        assertTrue(original.contains("clear_sync_marker"));
+    }
+
+    @Test public void staleMutationCannotRewriteClearedAccountState() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        java.lang.reflect.Field generation = OnlineFavoriteClient.class.getDeclaredField("identityVersion");
+        generation.setAccessible(true);
+        long staleGeneration = generation.getLong(null);
+        OnlineFavoriteClient.clearAccountCache(context, identity);
+        android.content.SharedPreferences preferences = context.getSharedPreferences("online_favorite_cache", 0);
+        preferences.edit().putString("identity", "other-account").putString("states", "{\"123\":true}").commit();
+        java.lang.reflect.Method invalidate = OnlineFavoriteClient.class.getDeclaredMethod(
+            "removePersistedStateBeforeMutation", android.content.Context.class, String.class, long.class, int.class);
+        invalidate.setAccessible(true);
+        invalidate.invoke(null, context, identity, staleGeneration, 123);
+        assertEquals("other-account", preferences.getString("identity", null));
+        assertTrue(new org.json.JSONObject(preferences.getString("states", "{}")).getBoolean("123"));
+    }
+
+    @Test public void accountClearWaitsForInProgressStateInvalidation() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, 41213, true);
+        awaitStorage();
+        android.content.SharedPreferences original = context.getSharedPreferences("online_favorite_cache", 0);
+        CountDownLatch reading = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch clearStarted = new CountDownLatch(1);
+        CountDownLatch clearDone = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        android.content.SharedPreferences gated = (android.content.SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class[]{android.content.SharedPreferences.class}, (proxy, method, args) -> {
+                if (method.getName().equals("getString") && "states".equals(args[0])) {
+                    reading.countDown();
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("Timed out waiting for clear");
+                }
+                return method.invoke(original, args);
+            });
+        android.content.Context wrapped = new android.content.ContextWrapper(context) {
+            @Override public android.content.Context getApplicationContext() { return this; }
+            @Override public android.content.SharedPreferences getSharedPreferences(String name, int mode) {
+                return "online_favorite_cache".equals(name) ? gated : super.getSharedPreferences(name, mode);
+            }
+        };
+        java.lang.reflect.Field generation = OnlineFavoriteClient.class.getDeclaredField("identityVersion");
+        generation.setAccessible(true);
+        java.lang.reflect.Method invalidate = OnlineFavoriteClient.class.getDeclaredMethod(
+            "removePersistedStateBeforeMutation", android.content.Context.class, String.class, long.class, int.class);
+        invalidate.setAccessible(true);
+        long version = generation.getLong(null);
+        Thread mutation = new Thread(() -> {
+            try { invalidate.invoke(null, wrapped, identity, version, 41213); }
+            catch (Throwable error) { failure.set(error); }
+        });
+        Thread clearing = new Thread(() -> {
+            clearStarted.countDown();
+            try { OnlineFavoriteClient.clearAccountCache(context, identity); }
+            catch (Throwable error) { failure.set(error); }
+            finally { clearDone.countDown(); }
+        });
+        mutation.start();
+        try {
+            assertTrue(reading.await(5, TimeUnit.SECONDS));
+            clearing.start();
+            assertTrue(clearStarted.await(5, TimeUnit.SECONDS));
+            assertFalse(clearDone.await(150, TimeUnit.MILLISECONDS));
+        } finally {
+            release.countDown();
+            mutation.join(5000);
+            if (clearing.getState() != Thread.State.NEW) clearing.join(5000);
+        }
+        assertNull(failure.get());
+        assertFalse(mutation.isAlive());
+        assertFalse(clearing.isAlive());
+        assertNull(original.getString("identity", null));
+        assertNull(original.getString("states", null));
+    }
+
     @Test public void clearAccountCacheDiscardsQueuedStateWrites() throws Exception {
         String identity = OnlineFavoriteClient.sessionIdentity(context);
         awaitStorage();
