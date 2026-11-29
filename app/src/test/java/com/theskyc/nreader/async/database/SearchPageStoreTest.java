@@ -65,6 +65,36 @@ public class SearchPageStoreTest {
         store.finishRequest(write);
     }
 
+    @Test public void versionTwoRowsArePreservedButNotTrustedAsCollectionPages() {
+        String identityHash = "a".repeat(64);
+        String requestHash = "b".repeat(64);
+        String payload = response(109, "legacy-page");
+        database.execSQL("DROP TABLE `" + SearchPageStore.TABLE_NAME + "`");
+        database.execSQL("DROP TABLE `SearchPageCacheMetrics`");
+        database.execSQL("CREATE TABLE `" + SearchPageStore.TABLE_NAME + "` ("
+            + "`identity_hash` TEXT NOT NULL, `request_hash` TEXT NOT NULL, `schema_version` INTEGER NOT NULL,"
+            + "`page_count` INTEGER NOT NULL, `synced_at` INTEGER NOT NULL, `accessed_at` INTEGER NOT NULL,"
+            + "`payload_bytes` INTEGER NOT NULL, `payload` TEXT NOT NULL, `write_token` INTEGER NOT NULL,"
+            + "PRIMARY KEY (`identity_hash`, `request_hash`))");
+        database.execSQL("CREATE TABLE `SearchPageCacheMetrics` (`id` INTEGER PRIMARY KEY CHECK (`id`=1),"
+            + "`cache_hits` INTEGER NOT NULL DEFAULT 0, `cache_misses` INTEGER NOT NULL DEFAULT 0,"
+            + "`refresh_successes` INTEGER NOT NULL DEFAULT 0, `refresh_failures` INTEGER NOT NULL DEFAULT 0,"
+            + "`page_evictions` INTEGER NOT NULL DEFAULT 0)");
+        database.execSQL("INSERT INTO `" + SearchPageStore.TABLE_NAME + "` VALUES(?,?,?,?,?,?,?,?,?)",
+            new Object[]{identityHash, requestHash, 1, 8, 100, 100,
+                payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length, payload, 1});
+        database.setVersion(2);
+
+        SearchPageStore.initializeDatabase(database);
+
+        assertEquals(3, database.getVersion());
+        assertEquals(1, SearchPageStore.cachedPageCount(database));
+        SearchPageStore.Request current = store.beginRequest(identityHash,
+            "https://example.test/api/v2/search?query=legacy&page=1");
+        assertNull(store.load(current, 200));
+        store.finishRequest(current);
+    }
+
     @Test public void lateOlderResponseCannotReplaceNewerPage() throws Exception {
         String url = "https://example.test/api/v2/search?query=term&page=1";
         SearchPageStore.Request older = store.beginRequest("public", url);
@@ -82,6 +112,36 @@ public class SearchPageStoreTest {
         store.finishRequest(older);
         store.finishRequest(newer);
         store.finishRequest(read);
+    }
+
+    @Test public void successfulFirstPageRefreshInvalidatesOnlyItsCollectionAndOldRequests() {
+        save("account-a", 2, 100, response(211, "old-page-two"));
+        save("account-a", 1, 100, response(212, "other-collection"),
+            "https://example.test/api/v2/search?query=other&page=1");
+        save("account-b", 2, 100, response(213, "other-account"));
+        SearchPageStore.Request stalePageTwo = store.beginRequest("account-a", url(2));
+        SearchPageStore.Request firstPage = store.beginRequest("account-a", url(1));
+
+        assertTrue(store.save(firstPage, response(214, "new-home"), 8, 200));
+        assertFalse(store.save(stalePageTwo, response(215, "late-page-two"), 8, 300));
+        assertNull(load("account-a", 2));
+        assertNotNull(load("account-a", 1));
+        assertNotNull(load("account-a", 1, "https://example.test/api/v2/search?query=other&page=1"));
+        assertNotNull(load("account-b", 2));
+        store.finishRequest(stalePageTwo);
+        store.finishRequest(firstPage);
+    }
+
+    @Test public void failedFirstPageWriteRollsBackCollectionInvalidation() {
+        save("account-a", 2, 100, response(221, "old-page-two"));
+        SearchPageStore.Request firstPage = store.beginRequest("account-a", url(1));
+        database.execSQL("CREATE TRIGGER reject_search_home BEFORE INSERT ON " + SearchPageStore.TABLE_NAME
+            + " WHEN NEW.page_number=1 BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+
+        assertFalse(store.save(firstPage, response(222, "new-home"), 8, 200));
+        assertNotNull(load("account-a", 2));
+
+        store.finishRequest(firstPage);
     }
 
     @Test public void visitedPagesAreKeptStaleUntilCapacityPressure() {
@@ -168,13 +228,21 @@ public class SearchPageStoreTest {
     }
 
     private void save(String identity, int page, long syncedAt, String json) {
-        SearchPageStore.Request request = store.beginRequest(identity, url(page));
+        save(identity, page, syncedAt, json, url(page));
+    }
+
+    private void save(String identity, int page, long syncedAt, String json, String requestUrl) {
+        SearchPageStore.Request request = store.beginRequest(identity, requestUrl);
         assertTrue(store.save(request, json, 8, syncedAt));
         store.finishRequest(request);
     }
 
     private SearchPageStore.CachedPage load(String identity, int page) {
-        SearchPageStore.Request request = store.beginRequest(identity, url(page));
+        return load(identity, page, url(page));
+    }
+
+    private SearchPageStore.CachedPage load(String identity, int page, String requestUrl) {
+        SearchPageStore.Request request = store.beginRequest(identity, requestUrl);
         SearchPageStore.CachedPage result = store.load(request, System.currentTimeMillis());
         store.finishRequest(request);
         return result;

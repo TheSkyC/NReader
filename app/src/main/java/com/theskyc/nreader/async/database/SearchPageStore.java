@@ -24,7 +24,7 @@ import java.util.Map;
 public final class SearchPageStore {
     public static final String TABLE_NAME = "SearchPages";
     private static final String METRICS_TABLE_NAME = "SearchPageCacheMetrics";
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
     private static final int PAGE_SCHEMA_VERSION = GalleryPageCachePayload.SCHEMA_VERSION;
     private static final int MAX_ENTRY_BYTES = 256 * 1024;
     private static final int MAX_TOTAL_PAGES = 200;
@@ -101,10 +101,16 @@ public final class SearchPageStore {
             + "`payload_bytes` INTEGER NOT NULL,"
             + "`payload` TEXT NOT NULL,"
             + "`write_token` INTEGER NOT NULL,"
+            + "`collection_hash` TEXT NOT NULL DEFAULT '',"
+            + "`page_number` INTEGER NOT NULL DEFAULT 0,"
             + "PRIMARY KEY (`identity_hash`, `request_hash`)"
             + ")");
+        ensureColumn(database, TABLE_NAME, "collection_hash", "TEXT NOT NULL DEFAULT ''");
+        ensureColumn(database, TABLE_NAME, "page_number", "INTEGER NOT NULL DEFAULT 0");
         database.execSQL("CREATE INDEX IF NOT EXISTS `SearchPagesAccess` ON `"
             + TABLE_NAME + "` (`accessed_at`)");
+        database.execSQL("CREATE INDEX IF NOT EXISTS `SearchPagesCollection` ON `"
+            + TABLE_NAME + "` (`identity_hash`, `collection_hash`, `page_number`)");
         createMetricsTable(database);
     }
 
@@ -115,7 +121,7 @@ public final class SearchPageStore {
             if (version == 0) database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.beginTransaction();
             try {
-                if (version != 0 && version != 1 && version != DATABASE_VERSION) {
+                if (version != 0 && version != 1 && version != 2 && version != DATABASE_VERSION) {
                     database.execSQL("DROP TABLE IF EXISTS `" + TABLE_NAME + "`");
                     database.execSQL("DROP TABLE IF EXISTS `" + METRICS_TABLE_NAME + "`");
                 }
@@ -158,17 +164,28 @@ public final class SearchPageStore {
     public Request beginRequest(String identity, String requestUrl) {
         String identityHash = sha256(identity == null ? PUBLIC_IDENTITY : identity);
         String requestHash = sha256(requestUrl);
+        okhttp3.HttpUrl parsedUrl = okhttp3.HttpUrl.get(requestUrl);
+        String collectionHash = sha256(parsedUrl.newBuilder().removeAllQueryParameters("page").build().toString());
+        int pageNumber;
+        try {
+            pageNumber = Integer.parseInt(parsedUrl.queryParameter("page"));
+        } catch (RuntimeException error) {
+            pageNumber = 0;
+        }
         String requestKey = identityHash + ':' + requestHash;
+        String collectionKey = identityHash + ':' + collectionHash;
         synchronized (REQUEST_LOCK) {
             RequestState state = requests.get(requestKey);
             if (state == null) {
-                state = new RequestState();
+                state = new RequestState(collectionKey);
                 requests.put(requestKey, state);
             }
+            state.collectionKey = collectionKey;
             state.latestToken = ++nextRequestToken;
             state.activeRequests++;
             trimRequestStates();
-            return new Request(requestKey, identityHash, requestHash, state.latestToken);
+            return new Request(requestKey, identityHash, requestHash, collectionHash, collectionKey,
+                Math.max(0, pageNumber), state.latestToken);
         }
     }
 
@@ -193,7 +210,8 @@ public final class SearchPageStore {
         synchronized (REQUEST_LOCK) {
             if (!isCurrentLocked(request) || clearPending) return null;
             try (Cursor cursor = database.query(TABLE_NAME,
-                new String[]{"schema_version", "page_count", "synced_at", "payload_bytes", "payload"},
+                new String[]{"schema_version", "page_count", "synced_at", "payload_bytes", "payload",
+                    "collection_hash", "page_number"},
                 "identity_hash=? AND request_hash=?",
                 new String[]{request.identityHash, request.requestHash}, null, null, null, "1")) {
                 if (!cursor.moveToFirst()) {
@@ -205,6 +223,8 @@ public final class SearchPageStore {
                 if (cursor.getInt(0) != PAGE_SCHEMA_VERSION || payload == null
                     || payloadBytes <= 0 || payloadBytes > limits.maxEntryBytes
                     || payload.getBytes(StandardCharsets.UTF_8).length != payloadBytes
+                    || !request.collectionHash.equals(cursor.getString(5))
+                    || request.pageNumber != cursor.getInt(6)
                     || !GalleryPageCachePayload.isValid(payload)) {
                     delete(request);
                     incrementMetric("cache_misses");
@@ -231,9 +251,15 @@ public final class SearchPageStore {
         synchronized (REQUEST_LOCK) {
             refreshLimits();
             if (!isCurrentLocked(request) || clearPending) return false;
+            if (request.pageNumber == 1 && database.inTransaction()) return false;
             boolean ownTransaction = !database.inTransaction();
             if (ownTransaction) database.beginTransactionNonExclusive();
+            boolean saved = false;
             try {
+                if (request.pageNumber == 1) {
+                    database.delete(TABLE_NAME, "identity_hash=? AND collection_hash=?",
+                        new String[]{request.identityHash, request.collectionHash});
+                }
                 ContentValues values = new ContentValues();
                 values.put("identity_hash", request.identityHash);
                 values.put("request_hash", request.requestHash);
@@ -244,17 +270,26 @@ public final class SearchPageStore {
                 values.put("payload_bytes", bytes.length);
                 values.put("payload", payload);
                 values.put("write_token", request.token);
+                values.put("collection_hash", request.collectionHash);
+                values.put("page_number", request.pageNumber);
                 if (database.insertWithOnConflict(TABLE_NAME, null, values,
-                    SQLiteDatabase.CONFLICT_REPLACE) < 0) return false;
-                trimGlobal(nowMillis);
-                if (ownTransaction) database.setTransactionSuccessful();
-                return true;
+                    SQLiteDatabase.CONFLICT_REPLACE) >= 0) {
+                    trimGlobal(nowMillis);
+                    if (ownTransaction) database.setTransactionSuccessful();
+                    saved = true;
+                }
             } catch (RuntimeException error) {
                 LogUtility.w("Unable to save search page cache", error);
-                return false;
             } finally {
                 if (ownTransaction) database.endTransaction();
             }
+            if (saved && request.pageNumber == 1) {
+                for (RequestState state : requests.values()) {
+                    if (state != requests.get(request.key) && request.collectionKey.equals(state.collectionKey))
+                        state.latestToken = ++nextRequestToken;
+                }
+            }
+            return saved;
         }
     }
 
@@ -467,13 +502,20 @@ public final class SearchPageStore {
         private final String key;
         private final String identityHash;
         private final String requestHash;
-        private final long token;
+        private final String collectionHash;
+        private final String collectionKey;
+        private final int pageNumber;
+        private long token;
         private boolean finished;
 
-        private Request(String key, String identityHash, String requestHash, long token) {
+        private Request(String key, String identityHash, String requestHash, String collectionHash,
+                        String collectionKey, int pageNumber, long token) {
             this.key = key;
             this.identityHash = identityHash;
             this.requestHash = requestHash;
+            this.collectionHash = collectionHash;
+            this.collectionKey = collectionKey;
+            this.pageNumber = pageNumber;
             this.token = token;
         }
     }
@@ -553,10 +595,12 @@ public final class SearchPageStore {
     }
 
     private static final class RequestState {
+        String collectionKey;
         long latestToken;
         int activeRequests;
 
-        RequestState() {
+        RequestState(String collectionKey) {
+            this.collectionKey = collectionKey;
         }
     }
 }
