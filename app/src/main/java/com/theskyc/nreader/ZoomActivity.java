@@ -2516,13 +2516,13 @@ public class ZoomActivity extends GeneralActivity {
     private ReaderPrefetchQueue createPrefetchQueue() {
         return new ReaderPrefetchQueue((page, sourceKey, onComplete) -> {
             if (prefetchByteBudget.remainingBytes() <= 0) {
-                onComplete.run();
+                onComplete.finish(false);
                 return () -> false;
             }
             Object source = prefetchSource(page);
             RequestManager manager = GlideX.with(getApplicationContext());
             if (source == null || manager == null) {
-                onComplete.run();
+                onComplete.finish(false);
                 return () -> false;
             }
             String scheme = Uri.parse(source.toString()).getScheme();
@@ -2537,11 +2537,14 @@ public class ZoomActivity extends GeneralActivity {
                 .diskCacheStrategy(DiskCacheStrategy.DATA).priority(Priority.LOW).submit();
             AtomicBoolean cancelled = new AtomicBoolean();
             Future<?> watcher = READER_PREFETCH_EXECUTOR.submit(() -> {
+                boolean successful = false;
                 try {
                     target.get();
+                    successful = true;
                 } catch (Exception ignored) {
                 } finally {
-                    if (!cancelled.get()) readerHandler.post(onComplete);
+                    boolean result = successful;
+                    if (!cancelled.get()) readerHandler.post(() -> onComplete.finish(result));
                 }
             });
             return () -> {

@@ -14,7 +14,11 @@ public final class ReaderPrefetchQueue {
     public static final int MAX_CONCURRENT = 2;
 
     public interface Backend {
-        Cancellable start(int page, @NonNull String sourceKey, @NonNull Runnable onComplete);
+        Cancellable start(int page, @NonNull String sourceKey, @NonNull Completion onComplete);
+    }
+
+    public interface Completion {
+        void finish(boolean successful);
     }
 
     public interface Cancellable {
@@ -92,17 +96,18 @@ public final class ReaderPrefetchQueue {
             Entry entry = new Entry(request.page, request.sourceKey);
             active.put(request.page, entry);
             try {
-                entry.cancellable = backend.start(request.page, request.sourceKey, () -> complete(entry));
+                entry.cancellable = backend.start(request.page, request.sourceKey,
+                    successful -> complete(entry, successful));
             } catch (RuntimeException error) {
-                complete(entry);
+                complete(entry, false);
             }
         }
     }
 
-    private void complete(Entry entry) {
+    private void complete(Entry entry, boolean successful) {
         if (entry.cancelled || active.get(entry.page) != entry) return;
         active.remove(entry.page);
-        if (Objects.equals(desired.get(entry.page), entry.sourceKey))
+        if (successful && Objects.equals(desired.get(entry.page), entry.sourceKey))
             completed.put(entry.page, entry.sourceKey);
         startNext();
     }
