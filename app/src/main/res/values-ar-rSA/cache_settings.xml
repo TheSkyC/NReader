@@ -58,10 +58,10 @@
     <string name="online_favorite_pages_cleared">تم مسح صفحات المفضلة</string>
     <string name="online_favorite_pages_clear_failed">تعذر مسح صفحات المفضلة</string>
     <string-array name="online_favorite_page_limit_entries">
-        <item>20 صفحة</item><item>35 صفحة</item><item>50 صفحة</item>
+        <item>20 صفحة</item><item>35 صفحة</item><item>50 صفحة</item><item>100 صفحة</item>
     </string-array>
     <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item>
+        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
     </string-array>
     <string name="settings_search_page_cache">ذاكرة صفحات التصفح</string>
     <string name="title_search_page_quota">حد ذاكرة صفحات التصفح</string>

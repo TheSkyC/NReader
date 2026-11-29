@@ -58,10 +58,10 @@
     <string name="online_favorite_pages_cleared">Páginas favoritas borradas</string>
     <string name="online_favorite_pages_clear_failed">No se pudieron borrar las páginas favoritas</string>
     <string-array name="online_favorite_page_limit_entries">
-        <item>20 páginas</item><item>35 páginas</item><item>50 páginas</item>
+        <item>20 páginas</item><item>35 páginas</item><item>50 páginas</item><item>100 páginas</item>
     </string-array>
     <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item>
+        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
     </string-array>
     <string name="settings_search_page_cache">Caché de páginas de exploración</string>
     <string name="title_search_page_quota">Límite de caché de páginas de exploración</string>

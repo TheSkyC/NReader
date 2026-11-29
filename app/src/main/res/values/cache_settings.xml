@@ -147,21 +147,25 @@
         <item>20 pages</item>
         <item>35 pages</item>
         <item>50 pages</item>
+        <item>100 pages</item>
     </string-array>
     <string-array name="online_favorite_page_limit_values" translatable="false">
         <item>20</item>
         <item>35</item>
         <item>50</item>
+        <item>100</item>
     </string-array>
     <string-array name="online_favorite_page_quota_entries">
         <item>8 MiB</item>
         <item>16 MiB</item>
         <item>32 MiB</item>
+        <item>64 MiB</item>
     </string-array>
     <string-array name="online_favorite_page_quota_values" translatable="false">
         <item>8</item>
         <item>16</item>
         <item>32</item>
+        <item>64</item>
     </string-array>
     <string-array name="search_page_quota_entries">
         <item>32 MiB</item>

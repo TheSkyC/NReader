@@ -58,10 +58,10 @@
     <string name="online_favorite_pages_cleared">Страницы избранного очищены</string>
     <string name="online_favorite_pages_clear_failed">Не удалось очистить страницы избранного</string>
     <string-array name="online_favorite_page_limit_entries">
-        <item>20 страниц</item><item>35 страниц</item><item>50 страниц</item>
+        <item>20 страниц</item><item>35 страниц</item><item>50 страниц</item><item>100 страниц</item>
     </string-array>
     <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item>
+        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
     </string-array>
     <string name="settings_search_page_cache">Кэш страниц просмотра</string>
     <string name="title_search_page_quota">Лимит кэша страниц просмотра</string>

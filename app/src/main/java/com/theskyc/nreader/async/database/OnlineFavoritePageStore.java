@@ -1190,12 +1190,14 @@ public final class OnlineFavoritePageStore {
         static int accountPagesForValue(@Nullable String value) {
             if ("20".equals(value)) return 20;
             if ("35".equals(value)) return 35;
+            if ("100".equals(value)) return 100;
             return DEFAULT_ACCOUNT_PAGES;
         }
 
         static long bytesForValue(@Nullable String value) {
             if ("8".equals(value)) return 8L * 1024 * 1024;
             if ("32".equals(value)) return 32L * 1024 * 1024;
+            if ("64".equals(value)) return 64L * 1024 * 1024;
             return DEFAULT_TOTAL_BYTES;
         }
     }

@@ -652,10 +652,12 @@ public class OnlineFavoritePageStoreTest {
     @Test public void configuredLimitsAcceptOnlySupportedValues() {
         assertEquals(20, OnlineFavoritePageStore.Limits.accountPagesForValue("20"));
         assertEquals(35, OnlineFavoritePageStore.Limits.accountPagesForValue("35"));
+        assertEquals(100, OnlineFavoritePageStore.Limits.accountPagesForValue("100"));
         assertEquals(50, OnlineFavoritePageStore.Limits.accountPagesForValue("invalid"));
         assertEquals(8L * 1024 * 1024, OnlineFavoritePageStore.Limits.bytesForValue("8"));
         assertEquals(16L * 1024 * 1024, OnlineFavoritePageStore.Limits.bytesForValue("16"));
         assertEquals(32L * 1024 * 1024, OnlineFavoritePageStore.Limits.bytesForValue("32"));
+        assertEquals(64L * 1024 * 1024, OnlineFavoritePageStore.Limits.bytesForValue("64"));
         assertEquals(16L * 1024 * 1024, OnlineFavoritePageStore.Limits.bytesForValue("invalid"));
     }
 

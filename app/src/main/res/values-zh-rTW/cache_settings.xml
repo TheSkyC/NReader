@@ -58,10 +58,10 @@
     <string name="online_favorite_pages_cleared">已清除收藏清單頁</string>
     <string name="online_favorite_pages_clear_failed">無法清除收藏清單頁</string>
     <string-array name="online_favorite_page_limit_entries">
-        <item>20 頁</item><item>35 頁</item><item>50 頁</item>
+        <item>20 頁</item><item>35 頁</item><item>50 頁</item><item>100 頁</item>
     </string-array>
     <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item>
+        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
     </string-array>
     <string name="settings_search_page_cache">瀏覽列表頁面快取</string>
     <string name="title_search_page_quota">瀏覽列表頁面快取配額</string>

@@ -58,10 +58,10 @@
     <string name="online_favorite_pages_cleared">Pagine preferite cancellate</string>
     <string name="online_favorite_pages_clear_failed">Impossibile cancellare le pagine preferite</string>
     <string-array name="online_favorite_page_limit_entries">
-        <item>20 pagine</item><item>35 pagine</item><item>50 pagine</item>
+        <item>20 pagine</item><item>35 pagine</item><item>50 pagine</item><item>100 pagine</item>
     </string-array>
     <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item>
+        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
     </string-array>
     <string name="settings_search_page_cache">Cache delle pagine di navigazione</string>
     <string name="title_search_page_quota">Limite cache delle pagine di navigazione</string>
