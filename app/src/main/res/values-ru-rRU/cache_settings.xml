@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Не удалось обновить кэшированное содержимое</string>
     <string name="cached_content_status_saved_at">Кэшированные результаты синхронизированы: %1$s.</string>
     <string name="settings_web_data">Веб-данные</string>
+    <string name="clear_departed_account_cache_title">Очищать кэш при смене аккаунта</string>
+    <string name="clear_departed_account_cache_summary">При выходе из аккаунта удалять его избранное, поиск и сведения из кэша. Общие данные и загрузки сохраняются.</string>
+    <string name="account_cache_clear_before_switch_failed">Не удалось очистить кэш предыдущего аккаунта. Аккаунт не переключён.</string>
+    <string name="account_cache_identity_history_full">Слишком много прежних ключей API. Проверьте дубликаты аккаунтов, включите очистку кэша аккаунта и переключитесь на другой аккаунт перед повторной попыткой.</string>
 </resources>

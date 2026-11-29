@@ -52,6 +52,172 @@ public class AccountRepositoryTest {
             .canAutoReauthenticate(noPassword, 10));
     }
 
+    @Test public void departureCleanupRunsBeforeSwitchAndFailurePreservesSelection() throws Exception {
+        java.util.List<String> departures = new java.util.ArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean fail = new java.util.concurrent.atomic.AtomicBoolean();
+        AccountRepository guarded = new AccountRepository(vault, (previous, clearCurrent) -> {
+            departures.add(previous.id);
+            if (fail.get()) throw new IOException("Fixture cleanup failed");
+            return true;
+        });
+        guarded.open();
+        guarded.putAndSelect(account("one"), guarded.identityGeneration());
+        guarded.putAccount(account("two"), guarded.identityGeneration(), false);
+        guarded.select("one");
+        assertTrue(departures.isEmpty());
+        fail.set(true);
+        try {
+            guarded.select("two");
+            org.junit.Assert.fail("Failed cleanup must prevent the account switch");
+        } catch (IOException expected) {
+            assertEquals("one", guarded.snapshot().activeId);
+            assertEquals("one", vault.load().activeId);
+        }
+        fail.set(false);
+        guarded.select("two");
+        assertEquals(java.util.Arrays.asList("one", "one"), departures);
+        guarded.select(null);
+        assertEquals(java.util.Arrays.asList("one", "one", "two"), departures);
+    }
+
+    @Test public void keyRotationRetainsOldIdentityUntilAccountDeparture() throws Exception {
+        java.util.List<String> departures = new java.util.ArrayList<>();
+        AccountRepository guarded = new AccountRepository(vault, (previous, clearCurrent) -> departures.add(previous.id));
+        guarded.open();
+        AccountVault.Account original = apiKey("rotation-old", 42);
+        guarded.putAndSelect(original, guarded.identityGeneration());
+        assertTrue(guarded.putApiKeyAndSelect(apiKey("rotation-new", 42), original.id,
+            guarded.identityGeneration()));
+        assertTrue(departures.isEmpty());
+        AccountRepository reopened = new AccountRepository(vault, (previous, clearCurrent) -> {
+            departures.addAll(previous.retiredCacheIdentities);
+            return true;
+        });
+        reopened.open();
+        assertEquals(java.util.Collections.singletonList(original.id), reopened.snapshot().activeAccount().retiredCacheIdentities);
+        reopened.select(null);
+        assertEquals(java.util.Collections.singletonList(original.id), departures);
+        assertTrue(vault.load().accounts.get(0).retiredCacheIdentities.isEmpty());
+    }
+
+    @Test public void rotatingInactiveKeyCleansOnlyDepartedAccount() throws Exception {
+        java.util.List<String> cleared = new java.util.ArrayList<>();
+        AccountRepository guarded = new AccountRepository(vault, (previous, clearCurrent) -> cleared.add(previous.id));
+        guarded.open();
+        AccountVault.Account original = apiKey("inactive-rotation-old", 42);
+        guarded.putAndSelect(original, guarded.identityGeneration());
+        guarded.putAndSelect(account("other"), guarded.identityGeneration());
+        cleared.clear();
+        assertTrue(guarded.putApiKeyAndSelect(apiKey("inactive-rotation-new", 42), original.id,
+            guarded.identityGeneration()));
+        assertEquals(java.util.Collections.singletonList("other"), cleared);
+        assertEquals(java.util.Collections.singletonList(original.id), guarded.snapshot().activeAccount().retiredCacheIdentities);
+    }
+
+    @Test public void retiredIdentitiesSurviveDisabledCleanupAndFailedDeparture() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean enabled = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean fail = new java.util.concurrent.atomic.AtomicBoolean();
+        AccountRepository guarded = new AccountRepository(vault, (previous, clearCurrent) -> {
+            if (fail.get()) throw new IOException("Fixture cleanup failure");
+            return enabled.get();
+        });
+        guarded.open();
+        AccountVault.Account first = apiKey("history-first", 42);
+        AccountVault.Account second = apiKey("history-second", 42);
+        AccountVault.Account third = apiKey("history-third", 42);
+        guarded.putAndSelect(first, guarded.identityGeneration());
+        guarded.putApiKeyAndSelect(second, first.id, guarded.identityGeneration());
+        guarded.select(null);
+        guarded.select(second.id);
+        guarded.putApiKeyAndSelect(third, second.id, guarded.identityGeneration());
+        guarded.updateProfile(third.id, guarded.identityGeneration(), 42, "updated", null);
+        java.util.List<String> expected = java.util.Arrays.asList(first.id, second.id);
+        assertEquals(expected, vault.load().activeAccount().retiredCacheIdentities);
+        enabled.set(true);
+        fail.set(true);
+        try {
+            guarded.select(null);
+            org.junit.Assert.fail("Failed cleanup must prevent the account switch");
+        } catch (IOException expectedFailure) {
+            assertEquals(expected, vault.load().activeAccount().retiredCacheIdentities);
+        }
+        fail.set(false);
+        guarded.select(null);
+        assertTrue(vault.load().accounts.get(0).retiredCacheIdentities.isEmpty());
+    }
+
+    @Test public void retiredIdentityClaimedByAnotherAccountIsNotCleaned() throws Exception {
+        java.util.List<String> retired = new java.util.ArrayList<>();
+        AccountRepository guarded = new AccountRepository(vault, (previous, clearCurrent) -> {
+            retired.addAll(previous.retiredCacheIdentities);
+            return true;
+        });
+        guarded.open();
+        AccountVault.Account first = apiKey("shared-history-first", 42);
+        AccountVault.Account second = apiKey("shared-history-second", 42);
+        guarded.putAndSelect(first, guarded.identityGeneration());
+        guarded.putApiKeyAndSelect(second, first.id, guarded.identityGeneration());
+        guarded.putAccount(first, guarded.identityGeneration(), false);
+        guarded.select(first.id);
+        assertTrue(retired.isEmpty());
+    }
+
+    @Test public void sharedCurrentIdentityAndUnclearedHistoryRemainProtected() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean enabled = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.List<String> cleared = new java.util.ArrayList<>();
+        AccountRepository guarded = new AccountRepository(vault, (previous, clearCurrent) -> {
+            if (!enabled.get()) return false;
+            if (clearCurrent) cleared.add(previous.id);
+            cleared.addAll(previous.retiredCacheIdentities);
+            return true;
+        });
+        guarded.open();
+        AccountVault.Account first = apiKey("shared-first", 42);
+        AccountVault.Account second = apiKey("shared-second", 42);
+        AccountVault.Account third = apiKey("shared-third", 42);
+        guarded.putAndSelect(first, guarded.identityGeneration());
+        guarded.putApiKeyAndSelect(second, first.id, guarded.identityGeneration());
+        guarded.putAndSelect(first, guarded.identityGeneration());
+        enabled.set(true);
+        guarded.select(second.id);
+        assertFalse(cleared.contains(first.id));
+        enabled.set(false);
+        guarded.select(first.id);
+        guarded.putApiKeyAndSelect(third, first.id, guarded.identityGeneration());
+        enabled.set(true);
+        guarded.select(second.id);
+        assertEquals(java.util.Collections.singletonList(first.id), guarded.account(third.id).retiredCacheIdentities);
+        guarded.select(third.id);
+        assertFalse(cleared.contains(first.id));
+        assertEquals(java.util.Collections.singletonList(first.id), guarded.account(second.id).retiredCacheIdentities);
+    }
+
+    @Test public void rotationRecordsFingerprintForLegacyApiKeyAccountId() throws Exception {
+        AccountVault.Account legacy = new AccountVault.Account("legacy-id", AccountVault.Type.API_KEY,
+            "fixture", null, "legacy-key", null, null, 0, 0, false, 42);
+        AccountVault.Account replacement = apiKey("new-legacy-key", 42);
+        repository.putAndSelect(legacy, repository.identityGeneration());
+        repository.putApiKeyAndSelect(replacement, legacy.id, repository.identityGeneration());
+        assertEquals(java.util.Collections.singletonList(ApiAuthInterceptor.fingerprint("legacy-key")),
+            vault.load().activeAccount().retiredCacheIdentities);
+    }
+
+    @Test public void fullIdentityHistoryRejectsRotationWithoutLosingAccount() throws Exception {
+        AccountVault.Account original = apiKey("history-full-current", 42);
+        java.util.List<String> identities = new java.util.ArrayList<>();
+        for (int i = 0; i < AccountVault.MAX_RETIRED_CACHE_IDENTITIES; i++)
+            identities.add(ApiAuthInterceptor.fingerprint("history-full-" + i));
+        original = original.withRetiredCacheIdentities(identities);
+        repository.putAndSelect(original, repository.identityGeneration());
+        try {
+            repository.putApiKeyAndSelect(apiKey("history-full-next", 42), original.id, repository.identityGeneration());
+            org.junit.Assert.fail("A full history must not lose track of an identity");
+        } catch (AccountRepository.CacheIdentityHistoryFullException expected) {
+            assertEquals(original.id, vault.load().activeId);
+            assertEquals(identities, vault.load().activeAccount().retiredCacheIdentities);
+        }
+    }
+
     @Test public void switchAndRemoveSurviveReopenWithoutChangingOtherRecords() throws Exception {
         assertTrue(repository.putAndSelect(account("one"), repository.identityGeneration()));
         assertTrue(repository.putAndSelect(account("two"), repository.identityGeneration()));

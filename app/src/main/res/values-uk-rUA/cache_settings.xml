@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Не вдалося оновити кешований вміст</string>
     <string name="cached_content_status_saved_at">Кешовані результати синхронізовано: %1$s.</string>
     <string name="settings_web_data">Вебдані</string>
+    <string name="clear_departed_account_cache_title">Очищати кеш під час зміни облікового запису</string>
+    <string name="clear_departed_account_cache_summary">Під час виходу з облікового запису видаляти його обране, пошуки й відомості з кешу. Спільні дані та завантаження зберігаються.</string>
+    <string name="account_cache_clear_before_switch_failed">Не вдалося очистити кеш попереднього облікового запису. Обліковий запис не змінено.</string>
+    <string name="account_cache_identity_history_full">Забагато попередніх ключів API. Перевірте дублікати облікових записів, увімкніть очищення кешу та змініть обліковий запис перед повторною спробою.</string>
 </resources>

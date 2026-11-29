@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Aggiornamento del contenuto memorizzato non riuscito</string>
     <string name="cached_content_status_saved_at">Risultati memorizzati sincronizzati il %1$s.</string>
     <string name="settings_web_data">Dati web</string>
+    <string name="clear_departed_account_cache_title">Cancella la cache al cambio account</string>
+    <string name="clear_departed_account_cache_summary">Quando lasci un account, cancella dalla cache i suoi preferiti, le ricerche e i dettagli. Conserva i dati condivisi e i download.</string>
+    <string name="account_cache_clear_before_switch_failed">Impossibile cancellare la cache del vecchio account. Il cambio account non è avvenuto.</string>
+    <string name="account_cache_identity_history_full">Troppe chiavi API precedenti. Controlla gli account duplicati, attiva la pulizia della cache e cambia account prima di riprovare.</string>
 </resources>

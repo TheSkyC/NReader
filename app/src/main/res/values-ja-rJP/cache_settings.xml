@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">キャッシュ済みコンテンツの更新に失敗</string>
     <string name="cached_content_status_saved_at">キャッシュ済みの結果を %1$s に同期しました。</string>
     <string name="settings_web_data">ウェブデータ</string>
+    <string name="clear_departed_account_cache_title">アカウント切り替え時にキャッシュを消去</string>
+    <string name="clear_departed_account_cache_summary">アカウントを切り替えるとき、そのアカウント専用のお気に入り、検索、詳細のキャッシュを消去します。共有データとダウンロードは保持します。</string>
+    <string name="account_cache_clear_before_switch_failed">切り替え前のアカウントのキャッシュを消去できませんでした。アカウントは切り替わっていません。</string>
+    <string name="account_cache_identity_history_full">過去の API キーが多すぎます。重複するアカウントを確認し、アカウントのキャッシュ消去を有効にして別のアカウントに切り替えてから、再試行してください。</string>
 </resources>

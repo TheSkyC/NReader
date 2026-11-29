@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Aktualisierung gespeicherter Inhalte fehlgeschlagen</string>
     <string name="cached_content_status_saved_at">Gespeicherte Ergebnisse synchronisiert um %1$s.</string>
     <string name="settings_web_data">Webdaten</string>
+    <string name="clear_departed_account_cache_title">Kontocache beim Wechseln leeren</string>
+    <string name="clear_departed_account_cache_summary">Beim Verlassen eines Kontos dessen Favoriten, Suchen und Details aus dem Cache entfernen. Gemeinsame Daten und Downloads bleiben erhalten.</string>
+    <string name="account_cache_clear_before_switch_failed">Der Cache des bisherigen Kontos konnte nicht geleert werden. Das Konto wurde nicht gewechselt.</string>
+    <string name="account_cache_identity_history_full">Zu viele frühere API-Schlüssel. Prüfe doppelte Konten, aktiviere das Leeren des Kontocaches und wechsle das Konto, bevor du es erneut versuchst.</string>
 </resources>

@@ -173,7 +173,7 @@ public final class AccountsActivity extends GeneralActivity {
         AccountRuntime.execute(operation, error -> {
             if (isFinishing() || isDestroyed()) return;
             busy = false;
-            if (error != null) Toast.makeText(this, R.string.account_storage_error, Toast.LENGTH_LONG).show();
+            if (error != null) Toast.makeText(this, AccountRuntime.errorMessage(error), Toast.LENGTH_LONG).show();
             else {
                 Login.updateUser(null);
                 Login.isLogged(this);

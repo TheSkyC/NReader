@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Échec de l’actualisation du contenu en cache</string>
     <string name="cached_content_status_saved_at">Résultats en cache synchronisés le %1$s.</string>
     <string name="settings_web_data">Données web</string>
+    <string name="clear_departed_account_cache_title">Vider le cache du compte au changement</string>
+    <string name="clear_departed_account_cache_summary">En quittant un compte, effacer ses favoris, recherches et détails en cache. Les données partagées et les téléchargements sont conservés.</string>
+    <string name="account_cache_clear_before_switch_failed">Impossible de vider le cache du compte précédent. Le compte reste inchangé.</string>
+    <string name="account_cache_identity_history_full">Trop de clés API précédentes. Vérifiez les comptes en double, activez le nettoyage du cache et changez de compte avant de réessayer.</string>
 </resources>

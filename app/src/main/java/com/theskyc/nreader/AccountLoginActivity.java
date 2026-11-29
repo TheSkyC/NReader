@@ -341,7 +341,8 @@ public final class AccountLoginActivity extends GeneralActivity {
                 LogUtility.w("Account sign-in failed: " + exception.getClass().getSimpleName());
                 int message = exception instanceof NhentaiLoginApi.ProtectionException
                     ? R.string.account_protection_error : exception instanceof AuthSessionStore.AccountMismatchException
-                    ? R.string.account_identity_unconfirmed : R.string.account_login_error;
+                    ? R.string.account_identity_unconfirmed : exception instanceof AccountRuntime.CacheCleanupException
+                    ? AccountRuntime.errorMessage(exception) : R.string.account_login_error;
                 postIfActive(() -> fail(message));
             }
         });
@@ -376,7 +377,7 @@ public final class AccountLoginActivity extends GeneralActivity {
                         Login.updateUser(null);
                         Login.isLogged(this);
                         showIdle();
-                        if (error != null) status.setText(R.string.account_storage_error);
+                        if (error != null) status.setText(AccountRuntime.errorMessage(error));
                     }));
                     return;
                 }

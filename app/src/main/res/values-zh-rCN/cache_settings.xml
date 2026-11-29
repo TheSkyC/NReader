@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">缓存内容刷新失败</string>
     <string name="cached_content_status_saved_at">缓存结果同步于 %1$s。</string>
     <string name="settings_web_data">网页数据</string>
+    <string name="clear_departed_account_cache_title">切换账号时清除账号缓存</string>
+    <string name="clear_departed_account_cache_summary">离开账号时清除其专属的收藏、搜索和作品详情缓存，保留共享数据与下载。</string>
+    <string name="account_cache_clear_before_switch_failed">无法清除原账号的缓存，账号未切换。</string>
+    <string name="account_cache_identity_history_full">历史 API 密钥过多。请检查重复账号，开启账号缓存清理并切换到其他账号后重试。</string>
 </resources>

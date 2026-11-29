@@ -15,12 +15,28 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Coordinates durable account changes and exposes a read-only in-memory snapshot. */
 public final class AccountRepository {
     private final AccountVault vault;
+    @Nullable private final AccountDepartureHandler departureHandler;
     private final AtomicLong generation = new AtomicLong();
     private final Map<String, Long> accountRevisions = new HashMap<>();
     @Nullable private volatile AccountVault.State state;
 
     public AccountRepository(@NonNull AccountVault vault) {
+        this(vault, null);
+    }
+
+    AccountRepository(@NonNull AccountVault vault, @Nullable AccountDepartureHandler departureHandler) {
         this.vault = vault;
+        this.departureHandler = departureHandler;
+    }
+
+    interface AccountDepartureHandler {
+        boolean beforeDeparture(@NonNull AccountVault.Account account, boolean clearCurrentIdentity) throws IOException;
+    }
+
+    public static final class CacheIdentityHistoryFullException extends IOException {
+        CacheIdentityHistoryFullException() {
+            super("Account cache identity history is full");
+        }
     }
 
     @WorkerThread
@@ -73,7 +89,7 @@ public final class AccountRepository {
             List<AccountVault.Account> accounts = new ArrayList<>(current.accounts);
             int index = indexOf(accounts, account.id);
             if (index < 0) accounts.add(account);
-            else accounts.set(index, account);
+            else accounts.set(index, preserveCacheIdentities(account, accounts.get(index)));
             return new AccountVault.State(accounts, select ? account.id : current.activeId);
         });
         bumpAccountRevision(account.id);
@@ -97,12 +113,33 @@ public final class AccountRepository {
             throw new AuthSessionStore.AccountMismatchException();
         transition(value -> {
             List<AccountVault.Account> accounts = new ArrayList<>(value.accounts);
+            AccountVault.Account old = find(accounts, targetId == null ? account.id : targetId);
+            AccountVault.Account existing = find(accounts, account.id);
+            List<String> identities = new ArrayList<>();
+            if (old != null) {
+                identities.addAll(old.retiredCacheIdentities);
+                String oldIdentity = cacheIdentity(old);
+                if (!oldIdentity.equals(cacheIdentity(account)) && !identities.contains(oldIdentity)) identities.add(oldIdentity);
+            }
+            if (existing != null) {
+                for (String identity : existing.retiredCacheIdentities)
+                    if (!identities.contains(identity)) identities.add(identity);
+            }
+            identities.remove(cacheIdentity(account));
+            if (identities.size() > AccountVault.MAX_RETIRED_CACHE_IDENTITIES)
+                throw new CacheIdentityHistoryFullException();
+            AccountVault.Account replacement;
+            try {
+                replacement = account.withRetiredCacheIdentities(identities);
+            } catch (IllegalArgumentException error) {
+                throw new IOException("Unable to preserve account cache identities", error);
+            }
             if (targetId != null) accounts.removeIf(item -> targetId.equals(item.id));
             int index = indexOf(accounts, account.id);
-            if (index < 0) accounts.add(account);
-            else accounts.set(index, account);
+            if (index < 0) accounts.add(replacement);
+            else accounts.set(index, replacement);
             return new AccountVault.State(accounts, account.id);
-        });
+        }, previous == null ? null : previous.id);
         return true;
     }
 
@@ -239,9 +276,48 @@ public final class AccountRepository {
     }
 
     private void transition(AccountVault.Update update) throws IOException {
+        transition(update, null);
+    }
+
+    private void transition(AccountVault.Update update, @Nullable String continuingAccountId) throws IOException {
         beginChange();
         try {
-            state = vault.update(update);
+            state = vault.update(current -> {
+                AccountVault.State next = update.apply(current);
+                AccountVault.Account previous = current.activeAccount();
+                if (departureHandler != null && previous != null
+                    && !Objects.equals(current.activeId, next.activeId)
+                    && !Objects.equals(previous.id, continuingAccountId)) {
+                    List<String> owned = new ArrayList<>(previous.retiredCacheIdentities);
+                    boolean clearCurrentIdentity = true;
+                    String previousIdentity = cacheIdentity(previous);
+                    for (AccountVault.Account other : current.accounts) {
+                        if (!other.id.equals(previous.id)) {
+                            owned.remove(cacheIdentity(other));
+                            owned.removeAll(other.retiredCacheIdentities);
+                            if (other.retiredCacheIdentities.contains(previousIdentity)
+                                || cacheIdentity(other).equals(previousIdentity)) clearCurrentIdentity = false;
+                        }
+                    }
+                    for (AccountVault.Account other : next.accounts) {
+                        if (!other.id.equals(previous.id)) {
+                            owned.remove(cacheIdentity(other));
+                            owned.removeAll(other.retiredCacheIdentities);
+                            if (other.retiredCacheIdentities.contains(previousIdentity)
+                                || cacheIdentity(other).equals(previousIdentity)) clearCurrentIdentity = false;
+                        }
+                    }
+                    if (departureHandler.beforeDeparture(previous.withRetiredCacheIdentities(owned), clearCurrentIdentity)) {
+                        AccountVault.Account retained = find(next.accounts, previous.id);
+                        if (retained != null && !owned.isEmpty()) {
+                            List<String> remaining = new ArrayList<>(retained.retiredCacheIdentities);
+                            remaining.removeAll(owned);
+                            next = replace(next, retained.withRetiredCacheIdentities(remaining), false);
+                        }
+                    }
+                }
+                return next;
+            });
         } finally {
             endChange();
         }
@@ -264,11 +340,27 @@ public final class AccountRepository {
     }
 
     private static AccountVault.State replace(AccountVault.State state, AccountVault.Account account) throws IOException {
+        return replace(state, account, true);
+    }
+
+    private static AccountVault.State replace(AccountVault.State state, AccountVault.Account account,
+                                               boolean preserveIdentities) throws IOException {
         List<AccountVault.Account> accounts = new ArrayList<>(state.accounts);
         int index = indexOf(accounts, account.id);
         if (index < 0) throw new IOException("Account no longer exists");
-        accounts.set(index, account);
+        accounts.set(index, preserveIdentities ? preserveCacheIdentities(account, accounts.get(index)) : account);
         return new AccountVault.State(accounts, state.activeId);
+    }
+
+    private static AccountVault.Account preserveCacheIdentities(AccountVault.Account account, AccountVault.Account old) {
+        if (account.type != AccountVault.Type.API_KEY || old.type != AccountVault.Type.API_KEY
+            || old.retiredCacheIdentities.isEmpty()) return account;
+        return account.withRetiredCacheIdentities(old.retiredCacheIdentities);
+    }
+
+    private static String cacheIdentity(AccountVault.Account account) {
+        return account.type == AccountVault.Type.API_KEY
+            ? ApiAuthInterceptor.fingerprint(account.apiKey) : account.id;
     }
 
     private static int indexOf(List<AccountVault.Account> accounts, String id) {

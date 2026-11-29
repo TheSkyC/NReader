@@ -200,7 +200,7 @@ public class ApiKeyActivity extends GeneralActivity {
                 if (isFinishing() || isDestroyed()) return;
                 setLoading(false);
                 if (error != null) {
-                    Toast.makeText(this, R.string.account_storage_error, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, AccountRuntime.errorMessage(error), Toast.LENGTH_SHORT).show();
                     return;
                 }
                 Login.updateUser(null);
@@ -279,7 +279,7 @@ public class ApiKeyActivity extends GeneralActivity {
                                     setLoading(false);
                                     Toast.makeText(ApiKeyActivity.this,
                                         exception instanceof com.theskyc.nreader.settings.AuthSessionStore.AccountMismatchException
-                                            ? R.string.account_identity_unconfirmed : R.string.account_storage_error,
+                                            ? R.string.account_identity_unconfirmed : AccountRuntime.errorMessage(exception),
                                         Toast.LENGTH_LONG).show();
                                 });
                                 return;

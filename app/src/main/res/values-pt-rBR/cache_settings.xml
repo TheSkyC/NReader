@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Falha ao atualizar o conteúdo em cache</string>
     <string name="cached_content_status_saved_at">Resultados em cache sincronizados em %1$s.</string>
     <string name="settings_web_data">Dados da Web</string>
+    <string name="clear_departed_account_cache_title">Limpar cache da conta ao trocar</string>
+    <string name="clear_departed_account_cache_summary">Ao sair de uma conta, limpa os favoritos, pesquisas e detalhes em cache dessa conta. Mantém os dados compartilhados e os downloads.</string>
+    <string name="account_cache_clear_before_switch_failed">Não foi possível limpar o cache da conta anterior. A conta não foi alterada.</string>
+    <string name="account_cache_identity_history_full">Há muitas chaves de API anteriores. Verifique contas duplicadas, ative a limpeza do cache da conta e troque de conta antes de tentar novamente.</string>
 </resources>

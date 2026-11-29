@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">تعذر تحديث المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_saved_at">تمت مزامنة النتائج المخزنة مؤقتًا في %1$s.</string>
     <string name="settings_web_data">بيانات الويب</string>
+    <string name="clear_departed_account_cache_title">مسح ذاكرة الحساب المؤقتة عند التبديل</string>
+    <string name="clear_departed_account_cache_summary">عند مغادرة الحساب، امسح المفضلة وعمليات البحث والتفاصيل المخزنة مؤقتًا الخاصة به. تبقى البيانات المشتركة والتنزيلات محفوظة.</string>
+    <string name="account_cache_clear_before_switch_failed">تعذر مسح ذاكرة الحساب السابق المؤقتة. لم يتم تبديل الحساب.</string>
+    <string name="account_cache_identity_history_full">يوجد عدد كبير من مفاتيح API السابقة. راجع الحسابات المكررة، وفعّل مسح ذاكرة الحساب المؤقتة، ثم بدّل الحساب قبل إعادة المحاولة.</string>
 </resources>

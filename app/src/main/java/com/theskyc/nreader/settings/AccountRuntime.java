@@ -7,6 +7,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -28,7 +29,8 @@ public final class AccountRuntime {
     public static synchronized void initialize(@NonNull Context context) {
         Context application = context.getApplicationContext();
         if (repository != null) return;
-        AccountRepository created = new AccountRepository(new AccountVault(application));
+        AccountRepository created = new AccountRepository(new AccountVault(application),
+            (account, clearCurrentIdentity) -> AccountCachePrivacy.beforeDeparture(application, account, clearCurrentIdentity));
         CountDownLatch ready = new CountDownLatch(1);
         initialization = ready;
         openError = null;
@@ -81,6 +83,19 @@ public final class AccountRuntime {
 
     public interface Completion {
         void complete(@Nullable IOException error);
+    }
+
+    public static final class CacheCleanupException extends IOException {
+        CacheCleanupException(Throwable cause) {
+            super("Unable to clear departed account caches", cause);
+        }
+    }
+
+    public static int errorMessage(@Nullable Throwable error) {
+        if (error instanceof AccountRepository.CacheIdentityHistoryFullException)
+            return R.string.account_cache_identity_history_full;
+        return error instanceof CacheCleanupException
+            ? R.string.account_cache_clear_before_switch_failed : R.string.account_storage_error;
     }
 
     public static void execute(@NonNull Operation operation, @NonNull Completion completion) {

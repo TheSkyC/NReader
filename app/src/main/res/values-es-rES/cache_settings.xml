@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">No se pudo actualizar el contenido en caché</string>
     <string name="cached_content_status_saved_at">Resultados en caché sincronizados: %1$s.</string>
     <string name="settings_web_data">Datos web</string>
+    <string name="clear_departed_account_cache_title">Borrar caché de la cuenta al cambiar</string>
+    <string name="clear_departed_account_cache_summary">Al salir de una cuenta, borra sus favoritos, búsquedas y detalles guardados en caché. Conserva los datos compartidos y las descargas.</string>
+    <string name="account_cache_clear_before_switch_failed">No se pudo borrar la caché de la cuenta anterior. No se cambió de cuenta.</string>
+    <string name="account_cache_identity_history_full">Hay demasiadas claves API anteriores. Revisa las cuentas duplicadas, activa el borrado de caché de cuenta y cambia de cuenta antes de volver a intentarlo.</string>
 </resources>

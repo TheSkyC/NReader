@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">快取內容更新失敗</string>
     <string name="cached_content_status_saved_at">快取結果同步於 %1$s。</string>
     <string name="settings_web_data">網頁資料</string>
+    <string name="clear_departed_account_cache_title">切換帳號時清除帳號快取</string>
+    <string name="clear_departed_account_cache_summary">離開帳號時清除其專屬的收藏、搜尋與作品詳情快取，保留共用資料和下載。</string>
+    <string name="account_cache_clear_before_switch_failed">無法清除原帳號的快取，帳號未切換。</string>
+    <string name="account_cache_identity_history_full">歷史 API 金鑰過多。請檢查重複帳號，開啟帳號快取清理並切換至其他帳號後重試。</string>
 </resources>

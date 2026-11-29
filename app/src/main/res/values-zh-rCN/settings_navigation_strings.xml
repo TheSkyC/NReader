@@ -24,7 +24,7 @@
     <string name="settings_appearance">外观与语言</string>
     <string name="settings_appearance_summary">主题和应用语言</string>
     <string name="settings_privacy">隐私与安全</string>
-    <string name="settings_privacy_summary">设备验证和启动器伪装</string>
+    <string name="settings_privacy_summary">账号缓存、设备验证和启动器伪装</string>
     <string name="settings_data_maintenance">数据与维护</string>
     <string name="settings_data_summary">备份、缓存和兼容性</string>
     <string name="settings_backup">备份与恢复</string>

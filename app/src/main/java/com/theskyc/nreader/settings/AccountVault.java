@@ -41,6 +41,7 @@ public final class AccountVault {
     private static final int MAX_FILE_BYTES = 1024 * 1024;
     private static final int MAX_ACCOUNTS = 64;
     private static final int MAX_FIELD_LENGTH = 8192;
+    static final int MAX_RETIRED_CACHE_IDENTITIES = 128;
     private static final Object FILE_LOCK = new Object();
 
     interface KeyProvider {
@@ -67,6 +68,7 @@ public final class AccountVault {
         public final long refreshExpiry;
         public final boolean rejected;
         public final long userId;
+        @NonNull public final List<String> retiredCacheIdentities;
 
         public Account(@NonNull String id, @NonNull Type type, @NonNull String username,
                        @Nullable String password, @Nullable String apiKey,
@@ -81,6 +83,16 @@ public final class AccountVault {
                        @Nullable String accessToken, @Nullable String refreshToken,
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl) {
+            this(id, type, username, password, apiKey, accessToken, refreshToken, accessExpiry,
+                refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList());
+        }
+
+        private Account(@NonNull String id, @NonNull Type type, @NonNull String username,
+                       @Nullable String password, @Nullable String apiKey,
+                       @Nullable String accessToken, @Nullable String refreshToken,
+                       long accessExpiry, long refreshExpiry, boolean rejected, long userId,
+                       @Nullable String loginName, @Nullable String avatarUrl,
+                       @NonNull List<String> retiredCacheIdentities) {
             if (id == null || id.isEmpty() || id.length() > 128 || type == null
                 || username == null || username.length() > 256
                 || (loginName != null && (loginName.isEmpty() || loginName.length() > 256))
@@ -89,8 +101,17 @@ public final class AccountVault {
                 || !validField(refreshToken) || accessExpiry < 0 || refreshExpiry < 0 || userId < 0
                 || (type == Type.API_KEY && (apiKey == null || apiKey.trim().isEmpty()))
                 || (type == Type.API_KEY && (password != null || accessToken != null || refreshToken != null))
-                || (type == Type.PASSWORD && apiKey != null)) {
+                || (type == Type.PASSWORD && apiKey != null)
+                || retiredCacheIdentities == null || retiredCacheIdentities.size() > MAX_RETIRED_CACHE_IDENTITIES
+                || (type != Type.API_KEY && !retiredCacheIdentities.isEmpty())) {
                 throw new IllegalArgumentException("Invalid account record");
+            }
+            Set<String> uniqueIdentities = new HashSet<>();
+            for (String identity : retiredCacheIdentities) {
+                if (identity == null || !identity.matches("[0-9a-f]{64}")
+                    || (type == Type.API_KEY && identity.equals(ApiAuthInterceptor.fingerprint(apiKey)))
+                    || !uniqueIdentities.add(identity))
+                    throw new IllegalArgumentException("Invalid retired cache identity");
             }
             this.id = id;
             this.type = type;
@@ -105,6 +126,12 @@ public final class AccountVault {
             this.refreshExpiry = refreshExpiry;
             this.rejected = rejected;
             this.userId = userId;
+            this.retiredCacheIdentities = Collections.unmodifiableList(new ArrayList<>(retiredCacheIdentities));
+        }
+
+        Account withRetiredCacheIdentities(@NonNull List<String> identities) {
+            return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, identities);
         }
 
         private static boolean validField(@Nullable String value) {
@@ -126,16 +153,23 @@ public final class AccountVault {
             object.put("refreshExpiry", refreshExpiry);
             object.put("rejected", rejected);
             object.put("userId", userId);
+            if (!retiredCacheIdentities.isEmpty()) object.put("retiredCacheIdentities", new JSONArray(retiredCacheIdentities));
             return object;
         }
 
         static Account fromJson(JSONObject object) throws JSONException {
+            List<String> identities = new ArrayList<>();
+            if (object.has("retiredCacheIdentities")) {
+                JSONArray array = object.getJSONArray("retiredCacheIdentities");
+                if (array.length() > MAX_RETIRED_CACHE_IDENTITIES) throw new JSONException("Too many cache identities");
+                for (int i = 0; i < array.length(); i++) identities.add(array.getString(i));
+            }
             return new Account(object.getString("id"), Type.valueOf(object.getString("type")),
                 object.getString("username"), optionalString(object, "password"),
                 optionalString(object, "apiKey"), optionalString(object, "accessToken"),
                 optionalString(object, "refreshToken"), object.getLong("accessExpiry"),
                 object.getLong("refreshExpiry"), object.getBoolean("rejected"), object.getLong("userId"),
-                optionalString(object, "loginName"), optionalString(object, "avatarUrl"));
+                optionalString(object, "loginName"), optionalString(object, "avatarUrl"), identities);
         }
 
         @Nullable

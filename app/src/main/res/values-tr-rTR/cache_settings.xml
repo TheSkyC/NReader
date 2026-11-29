@@ -123,4 +123,8 @@
     <string name="cached_content_status_failed">Önbelleğe alınan içerik yenilenemedi</string>
     <string name="cached_content_status_saved_at">Önbelleğe alınan sonuçların eşitleme zamanı: %1$s.</string>
     <string name="settings_web_data">Web verileri</string>
+    <string name="clear_departed_account_cache_title">Hesap değiştirirken önbelleği temizle</string>
+    <string name="clear_departed_account_cache_summary">Hesaptan ayrılırken o hesaba ait favori, arama ve ayrıntı önbelleğini temizler. Paylaşılan veriler ve indirmeler korunur.</string>
+    <string name="account_cache_clear_before_switch_failed">Önceki hesabın önbelleği temizlenemedi. Hesap değiştirilmedi.</string>
+    <string name="account_cache_identity_history_full">Çok fazla eski API anahtarı var. Yinelenen hesapları kontrol edin, hesap önbelleği temizliğini açın ve tekrar denemeden önce hesap değiştirin.</string>
 </resources>
