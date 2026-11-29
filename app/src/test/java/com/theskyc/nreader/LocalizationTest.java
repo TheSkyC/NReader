@@ -169,6 +169,7 @@ public class LocalizationTest {
             assertFalse(languageTag, resources.getString(R.string.title_search_page_quota).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.title_search_page_usage).isEmpty());
             String summary = resources.getString(R.string.summary_search_page_usage, 12, "3 MB", "now");
+            String quotaSummary = resources.getString(R.string.summary_search_page_quota, "64 MiB");
             String metrics = resources.getString(R.string.summary_search_page_metrics,
                 12, 3, "80%", 9, 1, 4);
             String empty = resources.getString(R.string.summary_search_page_metrics_empty, 9, 1, 4);
@@ -179,6 +180,8 @@ public class LocalizationTest {
                 resources.getStringArray(R.array.search_page_quota_values));
             assertFalse(languageTag, summary.contains("%1$") || summary.contains("%2$")
                 || summary.contains("%3$"));
+            assertTrue(languageTag, quotaSummary.contains("64 MiB"));
+            assertFalse(languageTag, quotaSummary.contains("%1$"));
             assertFalse(languageTag, metrics.contains("%1$") || metrics.contains("%2$")
                 || metrics.contains("%3$") || metrics.contains("%4$")
                 || metrics.contains("%5$") || metrics.contains("%6$"));
@@ -225,6 +228,9 @@ public class LocalizationTest {
             "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
         for (String languageTag : locales) {
             Resources resources = resources(languageTag);
+            String favoriteQuota = resources.getString(R.string.summary_online_favorite_page_quota, "16 MiB");
+            assertTrue(languageTag, favoriteQuota.contains("16 MiB"));
+            assertFalse(languageTag, favoriteQuota.contains("%1$"));
             assertFalse(languageTag, resources.getString(R.string.settings_cache_management).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.summary_image_cache_management).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.summary_online_favorite_cache_management).isEmpty());

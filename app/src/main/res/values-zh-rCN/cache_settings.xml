@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">每个账号上限：%1$s。较久未访问的页面优先淘汰。</string>
     <string name="online_favorite_page_limit_default">50 页</string>
     <string name="title_online_favorite_page_quota">收藏列表缓存容量</string>
-    <string name="summary_online_favorite_page_quota">所有账号共用：%1$s。优先淘汰较旧页面。</string>
+    <string name="summary_online_favorite_page_quota">所有账号共用：%1$s 的已保存 JSON 数据。数据库文件实际占用可能更大，优先淘汰较旧页面。</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">已缓存的收藏列表页</string>
     <string name="online_favorite_page_usage_checking">正在检查当前账号的缓存…</string>
@@ -65,7 +65,7 @@
     </string-array>
     <string name="settings_search_page_cache">浏览列表页面缓存</string>
     <string name="title_search_page_quota">浏览列表页面缓存配额</string>
-    <string name="summary_search_page_quota">已保存浏览列表页面的上限：%1$s。优先淘汰较旧页面。</string>
+    <string name="summary_search_page_quota">已保存 JSON 数据上限：%1$s。数据库文件实际占用可能更大，优先淘汰较旧页面。</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">已缓存浏览列表页面</string>
     <string name="search_page_usage_checking">正在检查浏览列表页面缓存…</string>
