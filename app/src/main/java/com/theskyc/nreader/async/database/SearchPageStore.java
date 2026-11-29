@@ -481,6 +481,9 @@ public final class SearchPageStore {
     private void compact() {
         if (database.inTransaction()) return;
         try {
+            try (Cursor cursor = database.rawQuery("PRAGMA freelist_count", null)) {
+                if (!cursor.moveToFirst() || cursor.getLong(0) <= 0) return;
+            }
             try (Cursor cursor = database.rawQuery("PRAGMA incremental_vacuum", null)) {
                 cursor.moveToFirst();
             }
