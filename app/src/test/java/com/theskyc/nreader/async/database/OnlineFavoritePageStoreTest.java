@@ -692,6 +692,27 @@ public class OnlineFavoritePageStoreTest {
         assertEquals(1, store.cacheMetrics().pageEvictions);
     }
 
+    @Test public void loweringGlobalByteQuotaEvictsOldestPagesInOneTrimPass() {
+        String identity = "global-quota-trim";
+        long now = System.currentTimeMillis();
+        store = new OnlineFavoritePageStore(database,
+            new OnlineFavoritePageStore.Limits(50, 100, Long.MAX_VALUE, 1024));
+        for (int page = 1; page <= 20; page++) {
+            save(identity, page, now - 1000 + page, response(1000 + page, "same-title"));
+        }
+        long totalBytes = store.stats(identity).bytes;
+        assertEquals(0, totalBytes % 20);
+
+        store = new OnlineFavoritePageStore(database,
+            new OnlineFavoritePageStore.Limits(50, 100, totalBytes / 4, 1024));
+        store.trimToLimits();
+
+        assertEquals(5, store.stats(identity).pageCount);
+        for (int page = 1; page <= 15; page++) assertNull(loadPage(identity, page));
+        for (int page = 16; page <= 20; page++) assertNotNull(loadPage(identity, page));
+        assertEquals(15, store.cacheMetrics().pageEvictions);
+    }
+
     @Test public void inFlightWriterUsesUpdatedQuotaBeforeSaving() {
         Context context = RuntimeEnvironment.getApplication();
         SharedPreferences settings = context.getSharedPreferences("Settings", Context.MODE_PRIVATE);

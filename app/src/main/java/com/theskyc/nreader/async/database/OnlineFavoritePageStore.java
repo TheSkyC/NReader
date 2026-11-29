@@ -849,19 +849,24 @@ public final class OnlineFavoritePageStore {
     }
 
     private void trimGlobal(long nowMillis) {
-        while (cachedPageCount(database) > limits.maxTotalPages
-            || cachedByteCount(database) > limits.maxTotalBytes) {
-            String identityHash;
-            String requestHash;
-            try (Cursor cursor = database.rawQuery("SELECT identity_hash, request_hash FROM " + TABLE_NAME
-                + " ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 1 ELSE 0 END, "
-                + "accessed_at ASC, rowid ASC LIMIT 1",
-                new String[]{Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS), Long.toString(nowMillis)})) {
-                if (!cursor.moveToFirst()) return;
-                identityHash = cursor.getString(0);
-                requestHash = cursor.getString(1);
+        long pageCount = cachedPageCount(database);
+        long byteCount = cachedByteCount(database);
+        if (pageCount <= limits.maxTotalPages && byteCount <= limits.maxTotalBytes) return;
+
+        List<EvictedPage> evictions = new ArrayList<>();
+        try (Cursor cursor = database.rawQuery("SELECT identity_hash, request_hash, payload_bytes FROM " + TABLE_NAME
+            + " ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 1 ELSE 0 END, "
+            + "accessed_at ASC, rowid ASC",
+            new String[]{Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS), Long.toString(nowMillis)})) {
+            while ((pageCount > limits.maxTotalPages || byteCount > limits.maxTotalBytes)
+                && cursor.moveToNext()) {
+                evictions.add(new EvictedPage(cursor.getString(0), cursor.getString(1)));
+                pageCount--;
+                byteCount -= cursor.getLong(2);
             }
-            deleteEvictedPage(identityHash, requestHash);
+        }
+        for (EvictedPage eviction : evictions) {
+            deleteEvictedPage(eviction.identityHash, eviction.requestHash);
         }
     }
 
@@ -965,6 +970,16 @@ public final class OnlineFavoritePageStore {
         FirstPageSnapshot(String payload, int pageCount) {
             this.payload = payload;
             this.pageCount = pageCount;
+        }
+    }
+
+    private static final class EvictedPage {
+        final String identityHash;
+        final String requestHash;
+
+        EvictedPage(String identityHash, String requestHash) {
+            this.identityHash = identityHash;
+            this.requestHash = requestHash;
         }
     }
 
