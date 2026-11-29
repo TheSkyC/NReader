@@ -689,6 +689,87 @@ public class OnlineFavoritePageStoreTest {
         store.finishRequest(afterClear);
     }
 
+    @Test public void failedAccountCleanupRollsBackPagesAndKeepsInvalidationPending() {
+        String identity = "account-cleanup-failure";
+        String url = "https://example.test/favorites?page=1";
+        save(identity, url, 100, response(905, "before"));
+        database.execSQL("INSERT INTO OnlineFavoriteLegacyInvalidations (identity_hash, collection_hash) "
+            + "SELECT identity_hash, '*' FROM OnlineFavoritePages LIMIT 1");
+        database.execSQL("CREATE TRIGGER fail_favorite_marker_delete BEFORE DELETE ON "
+            + "OnlineFavoriteLegacyInvalidations BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+        OnlineFavoritePageStore.invalidateAccount(identity);
+        try {
+            try {
+                store.clearInvalidatedAccount(identity);
+                org.junit.Assert.fail("Expected marker deletion to fail");
+            } catch (android.database.SQLException expected) {
+                assertEquals(1, store.stats(identity).pageCount);
+            }
+            OnlineFavoritePageStore.Request blocked = store.beginRequest(identity, url);
+            assertNull(store.load(blocked, 200));
+            assertFalse(store.save(blocked, response(906, "premature"), 1, 200));
+            store.finishRequest(blocked);
+        } finally {
+            database.execSQL("DROP TRIGGER fail_favorite_marker_delete");
+            store.clearInvalidatedAccount(identity);
+        }
+        assertNull(load(identity, url));
+    }
+
+    @Test public void accountCleanupDoesNotReleaseInvalidationInsideOuterTransaction() {
+        String identity = "account-outer-cleanup";
+        String url = "https://example.test/favorites?page=1";
+        save(identity, url, 100, response(907, "before"));
+        OnlineFavoritePageStore.invalidateAccount(identity);
+        database.beginTransaction();
+        try {
+            try {
+                store.clearInvalidatedAccount(identity);
+                org.junit.Assert.fail("Expected outer transaction to be rejected");
+            } catch (IllegalStateException expected) {
+                // The caller cannot make a pending invalidation durable in its own transaction.
+            }
+        } finally {
+            database.endTransaction();
+        }
+        try {
+            OnlineFavoritePageStore.Request blocked = store.beginRequest(identity, url);
+            assertNull(store.load(blocked, 200));
+            store.finishRequest(blocked);
+        } finally {
+            store.clearInvalidatedAccount(identity);
+        }
+    }
+
+    @Test public void failedFullCleanupRollsBackAllAccountsAndKeepsPendingInvalidation() {
+        String pendingIdentity = "account-full-cleanup-pending";
+        String otherIdentity = "account-full-cleanup-other";
+        String url = "https://example.test/favorites?page=1";
+        save(pendingIdentity, url, 100, response(908, "pending"));
+        save(otherIdentity, url, 100, response(909, "other"));
+        database.execSQL("INSERT INTO OnlineFavoriteLegacyInvalidations (identity_hash, collection_hash) "
+            + "SELECT identity_hash, '*' FROM OnlineFavoritePages LIMIT 1");
+        database.execSQL("CREATE TRIGGER fail_full_marker_delete BEFORE DELETE ON "
+            + "OnlineFavoriteLegacyInvalidations BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+        OnlineFavoritePageStore.invalidateAccount(pendingIdentity);
+        try {
+            try {
+                store.clearAll();
+                org.junit.Assert.fail("Expected marker deletion to fail");
+            } catch (android.database.SQLException expected) {
+                assertEquals(1, store.stats(pendingIdentity).pageCount);
+                assertEquals(1, store.stats(otherIdentity).pageCount);
+            }
+            OnlineFavoritePageStore.Request blocked = store.beginRequest(pendingIdentity, url);
+            assertNull(store.load(blocked, 200));
+            store.finishRequest(blocked);
+            assertNotNull(load(otherIdentity, url));
+        } finally {
+            database.execSQL("DROP TRIGGER fail_full_marker_delete");
+            store.clearAll();
+        }
+    }
+
     private void save(String identity, int page, long time, String response) {
         save(identity, "https://example.test/favorites?page=" + page, time, response);
     }

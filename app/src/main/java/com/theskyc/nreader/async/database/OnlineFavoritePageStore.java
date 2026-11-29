@@ -426,8 +426,7 @@ public final class OnlineFavoritePageStore {
             invalidateRequests(identityHash);
             accountsPendingInvalidation.add(identityHash);
             notifyInvalidationObservers();
-            database.delete(TABLE_NAME, "identity_hash=?", new String[]{identityHash});
-            database.delete(LEGACY_INVALIDATIONS_TABLE_NAME, "identity_hash=?", new String[]{identityHash});
+            deleteAccountRows(identityHash);
             accountsPendingInvalidation.remove(identityHash);
         }
     }
@@ -444,9 +443,20 @@ public final class OnlineFavoritePageStore {
     public void clearInvalidatedAccount(String identity) {
         String identityHash = sha256(identity);
         synchronized (REQUEST_LOCK) {
+            deleteAccountRows(identityHash);
+            accountsPendingInvalidation.remove(identityHash);
+        }
+    }
+
+    private void deleteAccountRows(String identityHash) {
+        if (database.inTransaction()) throw new IllegalStateException("Cannot clear favorite pages in an outer transaction");
+        database.beginTransactionNonExclusive();
+        try {
             database.delete(TABLE_NAME, "identity_hash=?", new String[]{identityHash});
             database.delete(LEGACY_INVALIDATIONS_TABLE_NAME, "identity_hash=?", new String[]{identityHash});
-            accountsPendingInvalidation.remove(identityHash);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
         }
     }
 
@@ -454,8 +464,15 @@ public final class OnlineFavoritePageStore {
         synchronized (REQUEST_LOCK) {
             for (RequestState state : requests.values()) invalidateRequestState(state);
             notifyInvalidationObservers();
-            database.delete(TABLE_NAME, null, null);
-            database.delete(LEGACY_INVALIDATIONS_TABLE_NAME, null, null);
+            if (database.inTransaction()) throw new IllegalStateException("Cannot clear favorite pages in an outer transaction");
+            database.beginTransactionNonExclusive();
+            try {
+                database.delete(TABLE_NAME, null, null);
+                database.delete(LEGACY_INVALIDATIONS_TABLE_NAME, null, null);
+                database.setTransactionSuccessful();
+            } finally {
+                database.endTransaction();
+            }
             accountsPendingInvalidation.clear();
         }
         compactAfterMaintenance();
