@@ -908,21 +908,27 @@ public class ZoomActivity extends GeneralActivity {
         if (prefetchQueue != null) prefetchQueue.cancelAll();
         long prefetchedBytes = prefetchByteBudget.consumedBytes();
         long cancelledPrefetchRequests = prefetchQueue == null ? 0 : prefetchQueue.cancelledCount();
-        prefetchByteBudget.close();
-        if (prefetchedBytes > 0 || cancelledPrefetchRequests > 0) {
-            Context application = getApplicationContext();
-            ReaderPrefetchStatsStore.executeIo(() -> {
-                try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
-                    store.recordSession(prefetchedBytes, cancelledPrefetchRequests);
-                } catch (RuntimeException error) {
-                    LogUtility.w("Unable to save reader prefetch metrics", error);
-                }
-            });
-        }
+        Context application = getApplicationContext();
+        recordReaderPrefetchStats(application, prefetchedBytes, cancelledPrefetchRequests);
+        prefetchByteBudget.closeAndNotify(finalBytes -> {
+            long unrecordedBytes = finalBytes - prefetchedBytes;
+            if (unrecordedBytes > 0) recordReaderPrefetchStats(application, unrecordedBytes, 0);
+        });
         continuousZoomViewport.setOnUserInteractionListener(null);
         if (pageExportTask != null) pageExportTask.cancel(true);
         if (readerStatusOverlay != null) readerStatusOverlay.close();
         super.onDestroy();
+    }
+
+    private void recordReaderPrefetchStats(Context application, long bytes, long cancelledRequests) {
+        if (bytes <= 0 && cancelledRequests <= 0) return;
+        ReaderPrefetchStatsStore.executeIo(() -> {
+            try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+                store.recordSession(bytes, cancelledRequests);
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to save reader prefetch metrics", error);
+            }
+        });
     }
 
     @Override

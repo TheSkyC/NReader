@@ -1,6 +1,7 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components.reader;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.UUID;
@@ -16,6 +17,12 @@ public final class ReaderPrefetchByteBudget implements AutoCloseable {
     private long consumedBytes;
     private long reservedBytes;
     private boolean closed;
+    private boolean closeCallbackRegistered;
+    @Nullable private CloseCallback closeCallback;
+
+    public interface CloseCallback {
+        void onClosed(long consumedBytes);
+    }
 
     public ReaderPrefetchByteBudget(long limitBytes) {
         if (limitBytes <= 0) throw new IllegalArgumentException("Prefetch byte budget must be positive");
@@ -60,18 +67,57 @@ public final class ReaderPrefetchByteBudget implements AutoCloseable {
         return reserved;
     }
 
-    public synchronized void finishRead(long reserved, long consumed) {
-        if (reserved <= 0 || reserved > reservedBytes || consumed < 0 || consumed > reserved)
-            throw new IllegalArgumentException("Invalid prefetch byte reservation");
-        reservedBytes -= reserved;
-        recordConsumed(consumed);
+    public void finishRead(long reserved, long consumed) {
+        CloseCallback callback = null;
+        long finalConsumed = 0;
+        synchronized (this) {
+            if (reserved <= 0 || reserved > reservedBytes || consumed < 0 || consumed > reserved)
+                throw new IllegalArgumentException("Invalid prefetch byte reservation");
+            reservedBytes -= reserved;
+            consumedBytes = saturatedAdd(consumedBytes, consumed);
+            if (closed && reservedBytes == 0 && closeCallback != null) {
+                callback = closeCallback;
+                closeCallback = null;
+                finalConsumed = consumedBytes;
+            }
+        }
+        if (callback != null) callback.onClosed(finalConsumed);
     }
 
     @Override
     public void close() {
+        closeInternal(null);
+    }
+
+    public void closeAndNotify(@NonNull CloseCallback callback) {
+        closeInternal(callback);
+    }
+
+    private void closeInternal(@Nullable CloseCallback callback) {
+        CloseCallback callbackNow = null;
+        long finalConsumed = 0;
+        boolean removeFromActive = false;
         synchronized (this) {
-            closed = true;
+            if (!closed) {
+                closed = true;
+                removeFromActive = true;
+            }
+            if (callback != null) {
+                if (closeCallbackRegistered) return;
+                closeCallbackRegistered = true;
+                if (reservedBytes == 0) {
+                    callbackNow = callback;
+                    finalConsumed = consumedBytes;
+                } else {
+                    closeCallback = callback;
+                }
+            }
         }
-        ACTIVE.remove(token, this);
+        if (removeFromActive) ACTIVE.remove(token, this);
+        if (callbackNow != null) callbackNow.onClosed(finalConsumed);
+    }
+
+    private static long saturatedAdd(long total, long increment) {
+        return total > Long.MAX_VALUE - increment ? Long.MAX_VALUE : total + increment;
     }
 }
