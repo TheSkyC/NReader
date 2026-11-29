@@ -4,8 +4,6 @@ import android.app.Application;
 import android.content.Intent;
 import android.os.Looper;
 
-import androidx.appcompat.widget.SearchView;
-
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
@@ -220,7 +218,8 @@ public class SearchOnlineTagsTest {
                 assertFalse(Login.useAccountTag());
                 assertTrue(Login.hasCurrentOnlineTags());
 
-                ((SearchView) activity.findViewById(R.id.search)).setQuery("fixture", true);
+                activity.setQuery("fixture", true);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 Intent search = Shadows.shadowOf(activity).getNextStartedActivity();
                 assertNotNull(search);
                 ArrayList<Tag> selection = search.getParcelableArrayListExtra(activity.getPackageName() + ".TAGS");

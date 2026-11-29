@@ -33,7 +33,7 @@ import com.bumptech.glide.request.Request;
 import com.bumptech.glide.request.target.ImageViewTarget;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
-import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.api.components.GenericGallery;
@@ -871,7 +871,7 @@ public class ReaderReliabilityTest {
                 dialog.findViewById(R.id.reader_scale_width).performClick();
                 assertEquals(ReaderScaleMode.FIT_WIDTH,
                     application.getSharedPreferences("Settings", 0).getInt("reader_scale_mode", -1));
-                ((SwitchMaterial) dialog.findViewById(R.id.reader_auto_crop)).setChecked(true);
+                ((MaterialSwitch) dialog.findViewById(R.id.reader_auto_crop)).setChecked(true);
                 assertTrue(application.getSharedPreferences("Settings", 0)
                     .getBoolean("reader_auto_crop", false));
                 ((Slider) dialog.findViewById(R.id.reader_brightness)).setValue(140);
@@ -881,8 +881,8 @@ public class ReaderReliabilityTest {
                 assertEquals(-30, application.getSharedPreferences("Settings", 0).getInt("reader_contrast", 0));
                 assertEquals(25, application.getSharedPreferences("Settings", 0).getInt("reader_saturation", 0));
                 dialog.findViewById(R.id.reader_tap_action_controls).performClick();
-                ((SwitchMaterial) dialog.findViewById(R.id.reader_volume_turn)).setChecked(false);
-                ((SwitchMaterial) dialog.findViewById(R.id.reader_instant_turn)).setChecked(true);
+                ((MaterialSwitch) dialog.findViewById(R.id.reader_volume_turn)).setChecked(false);
+                ((MaterialSwitch) dialog.findViewById(R.id.reader_instant_turn)).setChecked(true);
                 assertFalse(Global.isButtonChangePage());
                 assertFalse(Global.volumeOverride());
                 assertTrue(application.getSharedPreferences("Settings", 0).getBoolean("instant_page_turn", false));
@@ -901,13 +901,13 @@ public class ReaderReliabilityTest {
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_vertical)).isChecked());
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_filter_grayscale)).isChecked());
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_scale_width)).isChecked());
-                assertTrue(((SwitchMaterial) dialog.findViewById(R.id.reader_auto_crop)).isChecked());
+                assertTrue(((MaterialSwitch) dialog.findViewById(R.id.reader_auto_crop)).isChecked());
                 assertEquals(140f, ((Slider) dialog.findViewById(R.id.reader_brightness)).getValue(), 0f);
                 assertEquals(70f, ((Slider) dialog.findViewById(R.id.reader_contrast)).getValue(), 0f);
                 assertEquals(125f, ((Slider) dialog.findViewById(R.id.reader_saturation)).getValue(), 0f);
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_tap_action_controls)).isChecked());
-                assertFalse(((SwitchMaterial) dialog.findViewById(R.id.reader_volume_turn)).isChecked());
-                assertTrue(((SwitchMaterial) dialog.findViewById(R.id.reader_instant_turn)).isChecked());
+                assertFalse(((MaterialSwitch) dialog.findViewById(R.id.reader_volume_turn)).isChecked());
+                assertTrue(((MaterialSwitch) dialog.findViewById(R.id.reader_instant_turn)).isChecked());
                 dialog.dismiss();
             }
         }
@@ -1106,7 +1106,7 @@ public class ReaderReliabilityTest {
                 dialog.findViewById(R.id.reader_preset_scan).performClick();
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_filter_grayscale)).isChecked());
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_background_white)).isChecked());
-                assertTrue(((SwitchMaterial) dialog.findViewById(R.id.reader_auto_crop)).isChecked());
+                assertTrue(((MaterialSwitch) dialog.findViewById(R.id.reader_auto_crop)).isChecked());
                 assertEquals(104f, ((Slider) dialog.findViewById(R.id.reader_brightness)).getValue(), 0f);
                 assertEquals(118f, ((Slider) dialog.findViewById(R.id.reader_contrast)).getValue(), 0f);
                 assertEquals(0f, ((Slider) dialog.findViewById(R.id.reader_saturation)).getValue(), 0f);
@@ -1116,7 +1116,7 @@ public class ReaderReliabilityTest {
                 dialog.findViewById(R.id.reader_preset_night).performClick();
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_filter_none)).isChecked());
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_background_black)).isChecked());
-                assertFalse(((SwitchMaterial) dialog.findViewById(R.id.reader_auto_crop)).isChecked());
+                assertFalse(((MaterialSwitch) dialog.findViewById(R.id.reader_auto_crop)).isChecked());
                 assertEquals(88f, ((Slider) dialog.findViewById(R.id.reader_brightness)).getValue(), 0f);
                 assertEquals(108f, ((Slider) dialog.findViewById(R.id.reader_contrast)).getValue(), 0f);
                 assertEquals(92f, ((Slider) dialog.findViewById(R.id.reader_saturation)).getValue(), 0f);
@@ -1300,7 +1300,7 @@ public class ReaderReliabilityTest {
                 ZoomActivity activity = controller.get();
                 activity.findViewById(R.id.reader_settings).performClick();
                 BottomSheetDialog dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
-                SwitchMaterial instant = dialog.findViewById(R.id.reader_instant_turn);
+                MaterialSwitch instant = dialog.findViewById(R.id.reader_instant_turn);
                 assertFalse(instant.isChecked());
                 instant.setChecked(true);
                 assertTrue(application.getSharedPreferences("Settings", 0).getBoolean("instant_page_turn", false));

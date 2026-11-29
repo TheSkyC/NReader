@@ -66,6 +66,9 @@ require(allowUnsignedTagFeeds || listOf(tagCatalogManifestUrl, tagTranslationMan
     .all { it.isEmpty() || it.endsWith("/manifest-v2.json") }) {
     "Unsigned tag manifest URLs require nreaderEnableUnsignedTagFeeds=true"
 }
+// Avoid the observed Windows Java 21 C2 crash in Robolectric test workers.
+val useConservativeWindowsTestJit = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+    && JavaVersion.current().majorVersion == "21"
 val tagCatalogManifestUrlConfig = tagCatalogManifestUrl
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
@@ -187,6 +190,12 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            if (useConservativeWindowsTestJit) it.jvmArgs(
+                "-XX:TieredStopAtLevel=3",
+                "-XX:ReservedCodeCacheSize=512m"
+            )
+        }
     }
     bundle {
         language {
