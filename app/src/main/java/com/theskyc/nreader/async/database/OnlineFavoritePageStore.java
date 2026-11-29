@@ -283,20 +283,61 @@ public final class OnlineFavoritePageStore {
         PageIdentity pageIdentity = PageIdentity.fromUrl(requestUrl);
         String requestKey = identityHash + ':' + requestHash;
         synchronized (REQUEST_LOCK) {
-            RequestState state = requests.get(requestKey);
-            if (state == null) {
-                state = new RequestState(identityHash, pageIdentity.collectionHash, pageIdentity.pageNumber);
-                requests.put(requestKey, state);
-            }
-            state.latestToken = ++nextRequestToken;
-            state.activeRequests++;
-            trimRequestStates();
-            Request request = new Request(requestKey, identityHash, requestHash, pageIdentity.collectionHash,
-                pageIdentity.pageNumber, state.latestToken, state);
-            request.invalidatedByMutation = activeMutations.containsKey(identityHash);
-            state.deliveries.put(request, Boolean.TRUE);
-            return request;
+            return beginRequestLocked(identityHash, requestHash, requestKey, pageIdentity);
         }
+    }
+
+    /** Creates a delivery token when the disposable page database cannot be opened. */
+    @Nullable
+    public static Request beginNetworkOnlyRequest(Context context, String identity, String requestUrl) {
+        String identityHash = sha256(identity);
+        String requestHash = sha256(requestUrl);
+        PageIdentity pageIdentity = PageIdentity.fromUrl(requestUrl);
+        String requestKey = identityHash + ':' + requestHash;
+        synchronized (REQUEST_LOCK) {
+            if (isAccountBlocked(identityHash)) return null;
+            try (OnlineFavoriteMutationJournal journal = OnlineFavoriteMutationJournal.open(context)) {
+                for (OnlineFavoriteMutationJournal.Intent intent : journal.pending()) {
+                    if (identityHash.equals(intent.identityHash)) {
+                        accountsPendingInvalidation.add(identityHash);
+                        invalidateRequests(identityHash);
+                        notifyInvalidationObservers();
+                        return null;
+                    }
+                }
+            } catch (RuntimeException error) {
+                blockUnavailableJournal();
+                throw error;
+            }
+            return beginRequestLocked(identityHash, requestHash, requestKey, pageIdentity);
+        }
+    }
+
+    public static void finishNetworkOnlyRequest(Request request) {
+        synchronized (REQUEST_LOCK) {
+            if (request.finished) return;
+            request.finished = true;
+            RequestState state = requests.get(request.key);
+            if (state != null && state.activeRequests > 0) state.activeRequests--;
+            trimRequestStates();
+        }
+    }
+
+    private static Request beginRequestLocked(String identityHash, String requestHash, String requestKey,
+                                              PageIdentity pageIdentity) {
+        RequestState state = requests.get(requestKey);
+        if (state == null) {
+            state = new RequestState(identityHash, pageIdentity.collectionHash, pageIdentity.pageNumber);
+            requests.put(requestKey, state);
+        }
+        state.latestToken = ++nextRequestToken;
+        state.activeRequests++;
+        trimRequestStates();
+        Request request = new Request(requestKey, identityHash, requestHash, pageIdentity.collectionHash,
+            pageIdentity.pageNumber, state.latestToken, state);
+        request.invalidatedByMutation = activeMutations.containsKey(identityHash);
+        state.deliveries.put(request, Boolean.TRUE);
+        return request;
     }
 
     public boolean isCurrent(Request request) {

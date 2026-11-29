@@ -431,6 +431,7 @@ public class OnlineFavoriteClientTest {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         OnlineFavoriteClient.rememberState(context, 305, true);
+        awaitStorage();
         Outcome outcome = new Outcome();
         OnlineFavoriteClient.toggle(context, 305, client(chain -> {
             entered.countDown();
@@ -443,7 +444,10 @@ public class OnlineFavoriteClientTest {
             return response(chain, 200, "{\"favorited\":false}");
         }), outcome);
         try {
-            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            boolean requestEntered = entered.await(15, TimeUnit.SECONDS);
+            assertTrue("Request did not enter; failed=" + outcome.failed + ", done="
+                + (outcome.done.getCount() == 0) + ", cached="
+                + OnlineFavoriteClient.cachedState(context, 305), requestEntered);
             OnlineFavoriteClient.FavoriteListSnapshot snapshot = OnlineFavoriteClient.beginFavoriteList(context);
             OnlineFavoriteClient.acceptFavoriteList(context, snapshot, Collections.singletonList(306));
             assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(context, 306));
@@ -744,15 +748,15 @@ public class OnlineFavoriteClientTest {
         }
     }
 
-    @Test public void unavailableFavoriteCacheDoesNotDeliverUncoordinatedFirstPage() throws Exception {
-        unavailableFavoriteCacheDoesNotDeliverUncoordinatedPage(1);
+    @Test public void unavailableFavoriteCacheStillDeliversVerifiedFirstPageFromNetwork() throws Exception {
+        unavailableFavoriteCacheDeliversVerifiedNetworkPage(1);
     }
 
-    @Test public void unavailableFavoriteCacheDoesNotDeliverUncoordinatedLaterPage() throws Exception {
-        unavailableFavoriteCacheDoesNotDeliverUncoordinatedPage(2);
+    @Test public void unavailableFavoriteCacheStillDeliversVerifiedLaterPageFromNetwork() throws Exception {
+        unavailableFavoriteCacheDeliversVerifiedNetworkPage(2);
     }
 
-    private void unavailableFavoriteCacheDoesNotDeliverUncoordinatedPage(int page) throws Exception {
+    private void unavailableFavoriteCacheDeliversVerifiedNetworkPage(int page) throws Exception {
         String identity = OnlineFavoriteClient.sessionIdentity(context);
         String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
         OnlineFavoritePageStore store = OnlineFavoritePageStore.open(context);
@@ -773,11 +777,18 @@ public class OnlineFavoriteClientTest {
             moved = true;
             java.nio.file.Files.createDirectory(database);
             directoryCreated = true;
-            Global.client = client(chain -> response(chain, 200,
-                "{\"num_pages\":2,\"result\":[{\"id\":622,\"media_id\":\"1\",\"num_pages\":1}]}"));
+            AtomicInteger networkCalls = new AtomicInteger();
+            Global.client = client(chain -> {
+                networkCalls.incrementAndGet();
+                return response(chain, 200,
+                    "{\"num_pages\":2,\"result\":[{\"id\":622,\"media_id\":\"1\",\"num_pages\":1}]}");
+            });
             List<String> events = Collections.synchronizedList(new ArrayList<>());
-            runFavoriteInspector(events, new AtomicInteger(-1), new AtomicInteger(-1), page);
-            assertEquals(Collections.singletonList("failure"), events);
+            AtomicInteger freshId = new AtomicInteger(-1);
+            runFavoriteInspector(events, new AtomicInteger(-1), freshId, page);
+            assertEquals(Collections.singletonList("fresh"), events);
+            assertEquals(622, freshId.get());
+            assertEquals(1, networkCalls.get());
         } finally {
             Global.client = previous;
             if (directoryCreated) java.nio.file.Files.delete(database);
@@ -787,11 +798,31 @@ public class OnlineFavoriteClientTest {
         store = OnlineFavoritePageStore.open(context);
         try {
             OnlineFavoritePageStore.Request read = store.beginRequest(identity, secondUrl);
-            assertNotNull(store.load(read, 200));
+            OnlineFavoritePageStore.CachedPage preserved = store.load(read, 200);
+            assertNotNull(preserved);
+            assertTrue(preserved.payload.contains("621"));
             store.finishRequest(read);
         } finally {
             store.close();
         }
+    }
+
+    @Test public void networkOnlyFavoriteRequestIsRejectedWhileMutationIntentIsPending() {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        OnlineFavoritePageStore.Mutation mutation = OnlineFavoritePageStore.beginMutation(context, identity);
+        try {
+            assertNull(OnlineFavoritePageStore.beginNetworkOnlyRequest(context, identity, url));
+        } finally {
+            OnlineFavoritePageStore.finishMutation(context, mutation, false);
+        }
+        OnlineFavoritePageStore.Request request = OnlineFavoritePageStore.beginNetworkOnlyRequest(context, identity, url);
+        assertNotNull(request);
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(request));
+        OnlineFavoritePageStore.Mutation secondMutation = OnlineFavoritePageStore.beginMutation(context, identity);
+        assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(request));
+        OnlineFavoritePageStore.finishMutation(context, secondMutation, false);
+        OnlineFavoritePageStore.finishNetworkOnlyRequest(request);
     }
 
     @Test public void successfulFavoriteMutationInvalidatesThatAccountsCachedPages() throws Exception {

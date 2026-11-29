@@ -627,7 +627,8 @@ public class InspectorV3 extends Thread implements Parcelable {
             String searchResponseForCache = isCacheableListRequest(requestType) ? jsonResponse : null;
             String detailResponseForCache = galleryDetailRequest == null ? null : jsonResponse;
             parseDocument();
-            if (requestType == ApiRequestType.FAVORITE && favoritePageCacheUnavailable)
+            if (requestType == ApiRequestType.FAVORITE && favoritePageCacheUnavailable
+                && !isFavoritePageDeliveryCurrent())
                 throw new IOException("Unable to maintain online favorite page consistency");
             try {
                 saveGalleryDetailCache(detailResponseForCache);
@@ -703,6 +704,9 @@ public class InspectorV3 extends Thread implements Parcelable {
                 if (favoritePageRequest != null) favoritePageStore.finishRequest(favoritePageRequest);
                 favoritePageStore.close();
                 favoritePageStore = null;
+                favoritePageRequest = null;
+            } else if (favoritePageRequest != null) {
+                OnlineFavoritePageStore.finishNetworkOnlyRequest(favoritePageRequest);
                 favoritePageRequest = null;
             }
             if (searchPageStore != null) {
@@ -808,6 +812,15 @@ public class InspectorV3 extends Thread implements Parcelable {
             favoritePageStore = null;
             favoritePageCacheUnavailable = true;
             LogUtility.w("Online favorite page cache is unavailable", error);
+            try {
+                favoritePageRequest = OnlineFavoritePageStore.beginNetworkOnlyRequest(
+                    requestContext, favoriteListSnapshot.identity, requestUrl);
+            } catch (RuntimeException journalError) {
+                LogUtility.w("Unable to verify online favorite page delivery", journalError);
+            }
+            if (favoritePageRequest == null)
+                throw new IOException("Unable to verify online favorite page consistency");
+            favoritePageDeliveryRequest = favoritePageRequest;
             return;
         }
         OnlineFavoritePageStore.CachedPage cached = favoritePageStore.load(favoritePageRequest,
