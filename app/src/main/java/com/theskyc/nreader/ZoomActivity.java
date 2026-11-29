@@ -231,6 +231,8 @@ public class ZoomActivity extends GeneralActivity {
         @Override public void onLost(@NonNull Network network) { handleReaderNetworkChange(); }
     };
     private final Runnable readerPrefetchPolicyRefresh = this::refreshReaderPrefetchPolicy;
+    private boolean readerResumed;
+    private boolean prefetchSuspendedForMemory;
     private boolean autoScrolling;
     @Nullable private AlertDialog completionDialog;
     private long autoScrollLastFrame;
@@ -793,6 +795,7 @@ public class ZoomActivity extends GeneralActivity {
         super.onTrimMemory(level);
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             setContinuousTilesActive(false);
+            prefetchSuspendedForMemory = true;
             if (prefetchQueue != null) prefetchQueue.cancelAll();
         }
     }
@@ -801,6 +804,7 @@ public class ZoomActivity extends GeneralActivity {
     public void onLowMemory() {
         super.onLowMemory();
         setContinuousTilesActive(false);
+        prefetchSuspendedForMemory = true;
         if (prefetchQueue != null) prefetchQueue.cancelAll();
     }
 
@@ -829,6 +833,8 @@ public class ZoomActivity extends GeneralActivity {
 
     @Override
     protected void onPause() {
+        readerResumed = false;
+        readerHandler.removeCallbacks(readerPrefetchPolicyRefresh);
         stopAutoScroll();
         if (prefetchQueue != null) prefetchQueue.cancelAll();
         savePosition();
@@ -839,6 +845,8 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        readerResumed = true;
+        prefetchSuspendedForMemory = false;
         if (readerStatusOverlay != null) readerStatusOverlay.onResume();
         if (prefetchQueue != null) updateReaderPrefetch(actualPage, actualPage);
     }
@@ -2520,6 +2528,11 @@ public class ZoomActivity extends GeneralActivity {
     private void updateReaderPrefetch(int oldPage, int newPage) {
         if (prefetchQueue == null) return;
         if (newPage != oldPage) prefetchDirection = newPage > oldPage ? 1 : -1;
+        if (!readerResumed || prefetchSuspendedForMemory || continuousMode
+            || isFinishing() || isDestroyed()) {
+            prefetchQueue.cancelAll();
+            return;
+        }
         SharedPreferences preferences = getSharedPreferences("Settings", Context.MODE_PRIVATE);
         String value = preferences.getString(getString(R.string.preference_key_reader_prefetch), "4");
         int pageCount = ReaderPrefetchPlan.pageCountForValue(value);

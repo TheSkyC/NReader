@@ -43,6 +43,7 @@ import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
 import com.theskyc.nreader.components.reader.ReaderPageRotations;
+import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
 import com.theskyc.nreader.components.reader.ReaderScaleMode;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.DoublePageFragment;
@@ -91,6 +92,60 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class ReaderReliabilityTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
+    @Test
+    public void prefetchWaitsForResumeAfterPauseOrMemoryPressure() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit().clear().commit();
+        Global.initFromShared(application);
+        NetworkUtil.setType(NetworkUtil.ConnectionType.WIFI);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                ZoomActivity activity = controller.get();
+                List<Integer> started = new ArrayList<>();
+                ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> {
+                    started.add(page);
+                    return () -> true;
+                });
+                ReflectionHelpers.setField(activity, "prefetchQueue", queue);
+                ReflectionHelpers.callInstanceMethod(activity, "updateReaderPrefetch",
+                    ReflectionHelpers.ClassParameter.from(int.class, 0),
+                    ReflectionHelpers.ClassParameter.from(int.class, 0));
+                assertFalse(started.isEmpty());
+
+                ReflectionHelpers.callInstanceMethod(activity, "handleReaderNetworkChange");
+                controller.pause();
+                int beforePauseRefresh = started.size();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+                assertEquals(beforePauseRefresh, started.size());
+                assertEquals(0, queue.activeCount());
+
+                controller.resume();
+                assertTrue(started.size() > beforePauseRefresh);
+                activity.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+                int beforeMemoryRefresh = started.size();
+                ReflectionHelpers.callInstanceMethod(activity, "updateReaderPrefetch",
+                    ReflectionHelpers.ClassParameter.from(int.class, 0),
+                    ReflectionHelpers.ClassParameter.from(int.class, 1));
+                assertEquals(beforeMemoryRefresh, started.size());
+                assertEquals(0, queue.activeCount());
+
+                controller.pause().resume();
+                assertTrue(started.size() > beforeMemoryRefresh);
+                ReflectionHelpers.setField(activity, "continuousMode", true);
+                ReflectionHelpers.callInstanceMethod(activity, "updateReaderPrefetch",
+                    ReflectionHelpers.ClassParameter.from(int.class, 0),
+                    ReflectionHelpers.ClassParameter.from(int.class, 0));
+                assertEquals(0, queue.activeCount());
+                ReflectionHelpers.setField(activity, "continuousMode", false);
+            }
+        } finally {
+            NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);
+        }
+    }
 
     @Test
     public void pageLabelIsAnAccessiblePageSelector() throws Exception {
