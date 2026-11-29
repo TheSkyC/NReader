@@ -94,12 +94,14 @@ public class InspectorV3 extends Thread implements Parcelable {
     private volatile long favoriteAuthGeneration = -1;
     @Nullable private OnlineFavoritePageStore favoritePageStore;
     @Nullable private OnlineFavoritePageStore.Request favoritePageRequest;
+    @Nullable private volatile OnlineFavoritePageStore.Request favoritePageDeliveryRequest;
     @Nullable private SearchPageStore searchPageStore;
     @Nullable private SearchPageStore.Request searchPageRequest;
     @Nullable private String searchCacheIdentity;
     private long searchAuthGeneration = -1;
     private boolean searchAccountScopedCache;
     private boolean favoriteCacheHit;
+    private boolean favoritePageCacheUnavailable;
     private boolean favoriteNetworkRequestAttempted;
     private boolean favoriteRefreshSucceeded;
     private boolean searchNetworkRequestAttempted;
@@ -117,6 +119,21 @@ public class InspectorV3 extends Thread implements Parcelable {
         if (requestType != ApiRequestType.FAVORITE && requestType != ApiRequestType.RANDOM_FAVORITE) return true;
         return favoriteAuthGeneration < 0
             || favoriteAuthGeneration == com.theskyc.nreader.settings.AuthStore.identityGeneration();
+    }
+
+    public boolean isFavoritePageDeliveryCurrent() {
+        OnlineFavoritePageStore.Request request = favoritePageDeliveryRequest;
+        return request == null || OnlineFavoritePageStore.isDeliveryCurrent(request);
+    }
+
+    public boolean isFavoritePageCacheDeliveryCurrent() {
+        OnlineFavoritePageStore.Request request = favoritePageDeliveryRequest;
+        return request == null || OnlineFavoritePageStore.isCachedDeliveryCurrent(request);
+    }
+
+    @Nullable
+    public OnlineFavoritePageStore.Request getFavoritePageDeliveryRequest() {
+        return favoritePageDeliveryRequest;
     }
 
     static boolean isCacheableListRequest(@Nullable ApiRequestType requestType) {
@@ -607,6 +624,8 @@ public class InspectorV3 extends Thread implements Parcelable {
             String searchResponseForCache = isCacheableListRequest(requestType) ? jsonResponse : null;
             String detailResponseForCache = galleryDetailRequest == null ? null : jsonResponse;
             parseDocument();
+            if (requestType == ApiRequestType.FAVORITE && favoritePageCacheUnavailable)
+                throw new IOException("Unable to maintain online favorite page consistency");
             try {
                 saveGalleryDetailCache(detailResponseForCache);
             } catch (RuntimeException error) {
@@ -614,13 +633,20 @@ public class InspectorV3 extends Thread implements Parcelable {
             }
             if (favoritePageStore != null && favoritePageRequest != null && favoriteResponseForCache != null
                 && responseCode == HttpURLConnection.HTTP_OK && !canceled && resultCurrent.getAsBoolean()
-                && isFavoriteIdentityCurrent() && favoritePageStore.recordRefreshSuccess(favoritePageRequest)) {
-                favoriteRefreshSucceeded = true;
+                && isFavoriteIdentityCurrent()) {
+                OnlineFavoritePageStore.NetworkPageResult cacheResult;
                 try {
-                    favoritePageStore.save(favoritePageRequest, favoriteResponseForCache, pageCount,
+                    cacheResult = favoritePageStore.saveNetworkPage(favoritePageRequest, favoriteResponseForCache, pageCount,
                         System.currentTimeMillis());
                 } catch (RuntimeException error) {
                     LogUtility.w("Unable to update online favorite page cache", error);
+                    cacheResult = OnlineFavoritePageStore.NetworkPageResult.FAILED;
+                }
+                if (cacheResult == OnlineFavoritePageStore.NetworkPageResult.FAILED && page == 1)
+                    throw new IOException("Unable to maintain online favorite page consistency");
+                if (cacheResult != OnlineFavoritePageStore.NetworkPageResult.INVALIDATED) {
+                    favoritePageStore.recordRefreshSuccess(favoritePageRequest);
+                    favoriteRefreshSucceeded = true;
                 }
             }
             if (searchPageStore != null && searchPageRequest != null && searchResponseForCache != null
@@ -636,7 +662,8 @@ public class InspectorV3 extends Thread implements Parcelable {
                 }
             }
             if (deliveryResponse != null && resultCurrent.getAsBoolean() && isFavoriteIdentityCurrent()
-                && isSearchIdentityCurrent() && isAccountTagScopeCurrent()) {
+                && isSearchIdentityCurrent() && isAccountTagScopeCurrent()
+                && isFavoritePageDeliveryCurrent()) {
                 deliveryResponse.onSuccess(galleries);
             }
             if (pendingRelated != null && deferredRelatedResponse != null && !canceled) {
@@ -769,9 +796,11 @@ public class InspectorV3 extends Thread implements Parcelable {
         try {
             favoritePageStore = OnlineFavoritePageStore.open(requestContext);
             favoritePageRequest = favoritePageStore.beginRequest(favoriteListSnapshot.identity, requestUrl);
+            favoritePageDeliveryRequest = favoritePageRequest;
         } catch (RuntimeException error) {
             if (favoritePageStore != null) favoritePageStore.close();
             favoritePageStore = null;
+            favoritePageCacheUnavailable = true;
             LogUtility.w("Online favorite page cache is unavailable", error);
             return;
         }
@@ -796,7 +825,8 @@ public class InspectorV3 extends Thread implements Parcelable {
             return;
         }
         if (deliveryResponse != null && resultCurrent.getAsBoolean() && !canceled
-            && isFavoriteIdentityCurrent() && favoritePageStore.recordCacheHit(favoritePageRequest)) {
+            && isFavoriteIdentityCurrent() && isFavoritePageCacheDeliveryCurrent()
+            && favoritePageStore.recordCacheHit(favoritePageRequest)) {
             deliveryResponse.onCacheHit(galleries, cached.syncedAt);
         }
     }

@@ -1,6 +1,7 @@
 package com.theskyc.nreader.async.database;
 
 import android.app.Application;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDatabase;
@@ -15,6 +16,11 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+import okhttp3.HttpUrl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -100,7 +106,7 @@ public class OnlineFavoritePageStoreTest {
 
         OnlineFavoritePageStore.initializeDatabase(database);
 
-        assertEquals(2, database.getVersion());
+        assertEquals(4, database.getVersion());
         OnlineFavoritePageStore.Request read = store.beginRequest(identity, url);
         OnlineFavoritePageStore.CachedPage cached = store.load(read, 200);
         assertNotNull(cached);
@@ -109,6 +115,417 @@ public class OnlineFavoritePageStoreTest {
         assertEquals(0, store.cacheMetrics().cacheHits);
         assertEquals(0, store.cacheMetrics().cacheMisses);
         store.finishRequest(read);
+    }
+
+    @Test public void versionTwoUpgradeAddsPageGroupingAndPreservesCachedRows() {
+        SQLiteDatabase legacy = SQLiteDatabase.create(null);
+        try {
+            legacy.execSQL("CREATE TABLE `OnlineFavoritePages` ("
+                + "`identity_hash` TEXT NOT NULL, `request_hash` TEXT NOT NULL,"
+                + "`schema_version` INTEGER NOT NULL, `page_count` INTEGER NOT NULL,"
+                + "`synced_at` INTEGER NOT NULL, `accessed_at` INTEGER NOT NULL,"
+                + "`payload_bytes` INTEGER NOT NULL, `payload` TEXT NOT NULL,"
+                + "`write_token` INTEGER NOT NULL,"
+                + "PRIMARY KEY (`identity_hash`, `request_hash`))");
+            String payload = GalleryPageCachePayload.create(response(930, "preserved"), 4);
+            ContentValues values = new ContentValues();
+            values.put("identity_hash", "legacy-identity-hash");
+            values.put("request_hash", "legacy-request-hash");
+            values.put("schema_version", GalleryPageCachePayload.SCHEMA_VERSION);
+            values.put("page_count", 4);
+            values.put("synced_at", 100);
+            values.put("accessed_at", 100);
+            values.put("payload_bytes", payload.getBytes(StandardCharsets.UTF_8).length);
+            values.put("payload", payload);
+            values.put("write_token", 1);
+            assertTrue(legacy.insert(OnlineFavoritePageStore.TABLE_NAME, null, values) > 0);
+            legacy.setVersion(2);
+
+            OnlineFavoritePageStore.initializeDatabase(legacy);
+
+            assertEquals(4, legacy.getVersion());
+            assertEquals(1, OnlineFavoritePageStore.cachedPageCount(legacy));
+            assertTrue(hasColumn(legacy, "collection_hash"));
+            assertTrue(hasColumn(legacy, "page_number"));
+        } finally {
+            legacy.close();
+        }
+    }
+
+    @Test public void versionThreeUpgradeCreatesLegacyInvalidationTableAndPreservesRows() {
+        String identity = "upgrade-v3-account";
+        String pageUrl = "https://example.test/favorites?page=2";
+        save(identity, pageUrl, 100, responseWithIds("preserved", 9));
+        database.execSQL("DROP TABLE IF EXISTS `OnlineFavoriteLegacyInvalidations`");
+        database.setVersion(3);
+
+        OnlineFavoritePageStore.initializeDatabase(database);
+
+        assertEquals(4, database.getVersion());
+        assertNotNull(load(identity, pageUrl));
+        try (android.database.Cursor cursor = database.rawQuery(
+            "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations`", null)) {
+            assertTrue(cursor.moveToFirst());
+        }
+    }
+
+    @Test public void versionThreeEncodedQueryPagesRemainAvailableAfterUpgrade() throws Exception {
+        String identity = "upgrade-v3-encoded";
+        String firstPageUrl = "https://example.test/favorites?page=1&q=red+blue%2Fgreen";
+        String secondPageUrl = "https://example.test/favorites?page=2&q=red+blue%2Fgreen";
+        save(identity, firstPageUrl, 100, responseWithIds("first", 9, 10));
+        save(identity, secondPageUrl, 200, responseWithIds("second", 11));
+        simulateVersionThreeGrouping(firstPageUrl);
+
+        OnlineFavoritePageStore.initializeDatabase(database);
+
+        assertNotNull(load(identity, firstPageUrl));
+        assertNotNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void versionThreeEncodedQueryLaterPagesInvalidateWhenFirstPageChanges() throws Exception {
+        String identity = "upgrade-v3-changed";
+        String firstPageUrl = "https://example.test/favorites?page=1&q=red+blue%2Fgreen";
+        String secondPageUrl = "https://example.test/favorites?page=2&q=red+blue%2Fgreen";
+        save(identity, firstPageUrl, 100, responseWithIds("first", 9, 10));
+        save(identity, secondPageUrl, 200, responseWithIds("second", 11));
+        simulateVersionThreeGrouping(firstPageUrl);
+
+        OnlineFavoritePageStore.initializeDatabase(database);
+        save(identity, firstPageUrl, 300, responseWithIds("changed", 10, 9));
+
+        assertNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void changedFirstPageInvalidatesOlderDeliveredFirstPage() {
+        String identity = "displayed-first-account";
+        String firstPageUrl = "https://example.test/favorites?page=1";
+        OnlineFavoritePageStore.Request old = store.beginRequest(identity, firstPageUrl);
+        assertEquals(OnlineFavoritePageStore.NetworkPageResult.SAVED,
+            store.saveNetworkPage(old, responseWithIds("old", 11, 12), 2, 100));
+        store.finishRequest(old);
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(old));
+
+        OnlineFavoritePageStore.Request changed = store.beginRequest(identity, firstPageUrl);
+        assertTrue(store.save(changed, responseWithIds("changed", 12, 11), 2, 200));
+        assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(old));
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(changed));
+        store.finishRequest(changed);
+    }
+
+    @Test public void changingFirstPageOrderInvalidatesLaterPagesInTheSameCollection() {
+        String identity = "ordered-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&sort=popular";
+        String secondPageUrl = "https://example.test/favorites?page=2&sort=popular";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 11, 12));
+        save(identity, secondPageUrl, 200, responseWithIds("page-two", 13, 14));
+
+        save(identity, firstPageUrl, 300, responseWithIds("new", 12, 11));
+
+        assertNotNull(load(identity, firstPageUrl));
+        assertNull(load(identity, secondPageUrl));
+        assertEquals(0, store.cacheMetrics().pageEvictions);
+    }
+
+    @Test public void changedFirstPageRejectsLegacyLaterPageWithEncodedSearchQuery() {
+        String identity = "legacy-search-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&q=red+blue%2Fgreen";
+        String secondPageUrl = "https://example.test/favorites?page=2&q=red+blue%2Fgreen";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 11, 12));
+        save(identity, secondPageUrl, 200, responseWithIds("page-two", 13, 14));
+        database.execSQL("UPDATE `OnlineFavoritePages` SET `collection_hash`='', `page_number`=0");
+        database.setVersion(2);
+        OnlineFavoritePageStore.initializeDatabase(database);
+
+        save(identity, firstPageUrl, 300, responseWithIds("new", 12, 11));
+
+        assertNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void legacyMarkersDisappearAfterLastLegacyPageAndAccountClear() {
+        String first = "https://example.test/favorites?page=1";
+        String second = "https://example.test/favorites?page=2";
+        for (String identity : new String[]{"legacy-clear-a", "legacy-clear-b"}) {
+            save(identity, first, 100, responseWithIds("old", 1, 2));
+            save(identity, second, 100, responseWithIds("next", 3));
+        }
+        database.execSQL("UPDATE `OnlineFavoritePages` SET collection_hash='', page_number=0 WHERE page_number=2");
+        save("legacy-clear-a", first, 200, responseWithIds("changed", 2, 1));
+        save("legacy-clear-b", first, 200, responseWithIds("changed", 2, 1));
+        assertEquals(2, android.database.DatabaseUtils.longForQuery(database,
+            "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations`", null));
+
+        assertNull(load("legacy-clear-a", second));
+        assertEquals(1, android.database.DatabaseUtils.longForQuery(database,
+            "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations`", null));
+        store.clearAccount("legacy-clear-b");
+        assertEquals(0, android.database.DatabaseUtils.longForQuery(database,
+            "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations`", null));
+    }
+
+    @Test public void legacyMarkerCapacityCollapsesToWildcard() {
+        String identity = "legacy-marker-capacity";
+        String first = "https://example.test/favorites?page=1&q=changed";
+        String other = "https://example.test/favorites?page=2&q=other";
+        save(identity, first, 100, responseWithIds("old", 1, 2));
+        save(identity, other, 100, responseWithIds("next", 3));
+        database.execSQL("UPDATE `OnlineFavoritePages` SET collection_hash='', page_number=0 WHERE page_number=2");
+        String identityHash;
+        try (android.database.Cursor cursor = database.rawQuery("SELECT identity_hash FROM `OnlineFavoritePages` LIMIT 1", null)) {
+            assertTrue(cursor.moveToFirst());
+            identityHash = cursor.getString(0);
+        }
+        for (int index = 0; index < 200; index++) {
+            ContentValues values = new ContentValues();
+            values.put("identity_hash", identityHash);
+            values.put("collection_hash", "marker-" + index);
+            assertTrue(database.insert("OnlineFavoriteLegacyInvalidations", null, values) >= 0);
+        }
+        save(identity, first, 200, responseWithIds("changed", 2, 1));
+        assertEquals(1, android.database.DatabaseUtils.longForQuery(database,
+            "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations` WHERE collection_hash='*'", null));
+        assertNull(load(identity, other));
+        assertEquals(0, android.database.DatabaseUtils.longForQuery(database,
+            "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations`", null));
+    }
+
+    @Test public void failureToInsertLegacyMarkerRollsBackFirstPageChange() {
+        String identity = "legacy-marker-failure";
+        String first = "https://example.test/favorites?page=1";
+        String second = "https://example.test/favorites?page=2";
+        save(identity, first, 100, responseWithIds("old", 1, 2));
+        save(identity, second, 100, responseWithIds("next", 3));
+        database.execSQL("UPDATE `OnlineFavoritePages` SET collection_hash='', page_number=0 WHERE page_number=2");
+        database.execSQL("CREATE TRIGGER reject_marker BEFORE INSERT ON OnlineFavoriteLegacyInvalidations "
+            + "BEGIN SELECT RAISE(IGNORE); END");
+        OnlineFavoritePageStore.Request changed = store.beginRequest(identity, first);
+        assertEquals(OnlineFavoritePageStore.NetworkPageResult.FAILED,
+            store.saveNetworkPage(changed, responseWithIds("changed", 2, 1), 8, 200));
+        store.finishRequest(changed);
+        assertNotNull(load(identity, first));
+        assertNotNull(load(identity, second));
+    }
+
+    @Test public void unchangedFirstPageKeepsLegacyLaterPageAfterRefresh() {
+        String identity = "legacy-unchanged-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&q=red+blue";
+        String secondPageUrl = "https://example.test/favorites?page=2&q=red+blue";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 15, 16));
+        save(identity, secondPageUrl, 200, responseWithIds("next", 17, 18));
+        database.execSQL("UPDATE `OnlineFavoritePages` SET `collection_hash`='', `page_number`=0");
+        database.setVersion(2);
+        OnlineFavoritePageStore.initializeDatabase(database);
+
+        save(identity, firstPageUrl, 300, responseWithIds("updated", 15, 16));
+
+        assertNotNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void changedFirstPageInvalidatesLegacyPagesDespiteClockChangeAndFirstPageRemoval() {
+        String identity = "legacy-clock-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&q=red+blue";
+        String secondPageUrl = "https://example.test/favorites?page=2&q=red+blue";
+        String otherPageUrl = "https://example.test/favorites?page=2&q=other";
+        save(identity, firstPageUrl, 500, responseWithIds("old", 15, 16));
+        save(identity, secondPageUrl, 600, responseWithIds("next", 17, 18));
+        save(identity, otherPageUrl, 600, responseWithIds("other", 19, 20));
+        database.execSQL("UPDATE `OnlineFavoritePages` SET `collection_hash`='', `page_number`=0");
+        database.setVersion(2);
+        OnlineFavoritePageStore.initializeDatabase(database);
+
+        save(identity, firstPageUrl, 100, responseWithIds("new", 16, 15));
+        OnlineFavoritePageStore.Request first = store.beginRequest(identity, firstPageUrl);
+        store.delete(first);
+        store.finishRequest(first);
+
+        assertNull(load(identity, secondPageUrl));
+        assertNotNull(load(identity, otherPageUrl));
+    }
+
+    @Test public void unchangedFirstPageOrderKeepsLaterPagesAndOtherSorts() {
+        String identity = "stable-order-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&sort=popular";
+        String popularPageUrl = "https://example.test/favorites?page=2&sort=popular";
+        String recentPageUrl = "https://example.test/favorites?page=2&sort=recent";
+        save(identity, firstPageUrl, 100, responseWithIds("old-title", 21, 22));
+        save(identity, popularPageUrl, 200, responseWithIds("popular-page", 23));
+        save(identity, recentPageUrl, 200, responseWithIds("recent-page", 24));
+
+        save(identity, firstPageUrl, 300, responseWithIds("updated-title", 21, 22));
+
+        assertNotNull(load(identity, popularPageUrl));
+        assertNotNull(load(identity, recentPageUrl));
+    }
+
+    @Test public void changingFirstPageCountInvalidatesLaterPagesEvenWhenOrderIsStable() {
+        String identity = "page-count-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&sort=popular";
+        String secondPageUrl = "https://example.test/favorites?page=2&sort=popular";
+        save(identity, firstPageUrl, 100, responseWithIds("page-one", 25, 26));
+        save(identity, secondPageUrl, 200, responseWithIds("page-two", 27, 28));
+
+        OnlineFavoritePageStore.Request refresh = store.beginRequest(identity, firstPageUrl);
+        assertTrue(store.save(refresh, responseWithIds("page-one", 25, 26), 3, 300));
+        store.finishRequest(refresh);
+
+        assertNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void savingFirstPageWithoutPreviousSnapshotInvalidatesLaterPages() {
+        String identity = "missing-first-page-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&sort=popular";
+        String secondPageUrl = "https://example.test/favorites?page=2&sort=popular";
+        save(identity, secondPageUrl, 100, responseWithIds("page-two", 29, 30));
+
+        save(identity, firstPageUrl, 200, responseWithIds("page-one", 25, 26));
+
+        assertNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void orderChangeRejectsAnInFlightLaterPageWrite() {
+        String identity = "pending-page-account";
+        String firstPageUrl = "https://example.test/favorites?page=1&sort=popular";
+        String secondPageUrl = "https://example.test/favorites?page=2&sort=popular";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 31, 32));
+        OnlineFavoritePageStore.Request pending = store.beginRequest(identity, secondPageUrl);
+
+        save(identity, firstPageUrl, 200, responseWithIds("new", 32, 31));
+
+        assertFalse(store.save(pending, responseWithIds("stale-page-two", 33), 4, 300));
+        store.finishRequest(pending);
+        assertNull(load(identity, secondPageUrl));
+    }
+
+    @Test public void samePageRequestsKeepIndependentDeliveryValidity() {
+        String url = "https://example.test/favorites?page=2";
+        OnlineFavoritePageStore.Request older = store.beginRequest("independent-account", url);
+        OnlineFavoritePageStore.Request newer = store.beginRequest("independent-account", url);
+
+        assertFalse(store.isCurrent(older));
+        assertTrue(store.isCurrent(newer));
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(older));
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(newer));
+        store.finishRequest(older);
+        store.finishRequest(newer);
+    }
+
+    @Test public void newerSuccessfulFirstPageInvalidatesOlderQueuedDelivery() {
+        String url = "https://example.test/favorites?page=1";
+        OnlineFavoritePageStore.Request older = store.beginRequest("ordered-delivery-account", url);
+        OnlineFavoritePageStore.Request newer = store.beginRequest("ordered-delivery-account", url);
+
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(older));
+        assertEquals(OnlineFavoritePageStore.NetworkPageResult.SAVED,
+            store.saveNetworkPage(newer, responseWithIds("new", 45), 2, 200));
+
+        assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(older));
+        assertEquals(OnlineFavoritePageStore.NetworkPageResult.INVALIDATED,
+            store.saveNetworkPage(older, responseWithIds("old", 44), 2, 300));
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(newer));
+        store.finishRequest(older);
+        store.finishRequest(newer);
+    }
+
+    @Test public void olderChangedFirstPageInvalidatesNewerCachedDeliveryButKeepsItsNetworkResultValid() {
+        String identity = "concurrent-first-cache-account";
+        String url = "https://example.test/favorites?page=1";
+        save(identity, url, 100, responseWithIds("old", 45));
+        OnlineFavoritePageStore.Request older = store.beginRequest(identity, url);
+        OnlineFavoritePageStore.Request newer = store.beginRequest(identity, url);
+        assertNotNull(store.load(newer, 150));
+
+        assertEquals(OnlineFavoritePageStore.NetworkPageResult.NOT_CACHED,
+            store.saveNetworkPage(older, responseWithIds("changed", 46), 8, 200));
+
+        assertFalse(OnlineFavoritePageStore.isCachedDeliveryCurrent(newer));
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(newer));
+        assertEquals(OnlineFavoritePageStore.NetworkPageResult.SAVED,
+            store.saveNetworkPage(newer, responseWithIds("latest", 47), 8, 300));
+        store.finishRequest(older);
+        store.finishRequest(newer);
+    }
+
+    @Test public void networkPageRefusesToPublishFromAnOuterTransaction() {
+        String identity = "outer-transaction-account";
+        String firstPageUrl = "https://example.test/favorites?page=1";
+        String secondPageUrl = "https://example.test/favorites?page=2";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 46));
+        save(identity, secondPageUrl, 150, responseWithIds("later", 47));
+        OnlineFavoritePageStore.Request queued = store.beginRequest(identity, secondPageUrl);
+        OnlineFavoritePageStore.Request first = store.beginRequest(identity, firstPageUrl);
+        database.beginTransaction();
+        try {
+            assertEquals(OnlineFavoritePageStore.NetworkPageResult.FAILED,
+                store.saveNetworkPage(first, responseWithIds("new", 48), 8, 200));
+        } finally {
+            database.endTransaction();
+        }
+
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(queued));
+        assertNotNull(load(identity, secondPageUrl));
+        store.finishRequest(queued);
+        store.finishRequest(first);
+    }
+
+    @Test public void queuedDeliveryRemainsTrackedAfterRequestFinishesAndStatePressure() {
+        String identity = "queued-delivery-account";
+        String firstPageUrl = "https://example.test/favorites?page=1";
+        String secondPageUrl = "https://example.test/favorites?page=2";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 41, 42));
+        OnlineFavoritePageStore.Request queued = store.beginRequest(identity, secondPageUrl);
+        store.finishRequest(queued);
+        for (int index = 0; index < 300; index++) {
+            OnlineFavoritePageStore.Request other = store.beginRequest(identity,
+                "https://example.test/favorites?page=" + (index + 3));
+            store.finishRequest(other);
+        }
+
+        save(identity, firstPageUrl, 200, responseWithIds("new", 42, 41));
+
+        assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(queued));
+    }
+
+    @Test public void nonCacheableChangedFirstPageInvalidatesLaterPageAndDelivery() {
+        String identity = "uncacheable-account";
+        String firstPageUrl = "https://example.test/favorites?page=1";
+        String secondPageUrl = "https://example.test/favorites?page=2";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 51, 52));
+        save(identity, secondPageUrl, 150, responseWithIds("next", 53));
+        OnlineFavoritePageStore.Request pending = store.beginRequest(identity, secondPageUrl);
+        OnlineFavoritePageStore.Request refresh = store.beginRequest(identity, firstPageUrl);
+        StringBuilder tags = new StringBuilder();
+        for (int index = 0; index < 257; index++) {
+            if (index > 0) tags.append(',');
+            tags.append(index + 1);
+        }
+        String response = "{\"result\":[{\"id\":52,\"tag_ids\":[" + tags + "]},{\"id\":51}]}";
+
+        assertFalse(store.save(refresh, response, 8, 200));
+
+        assertFalse(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+        assertNull(load(identity, secondPageUrl));
+        assertNull(load(identity, firstPageUrl));
+        store.finishRequest(pending);
+        store.finishRequest(refresh);
+    }
+
+    @Test public void failedFirstPageTransactionKeepsLaterPageAndDeliveryValid() {
+        String identity = "rollback-account";
+        String firstPageUrl = "https://example.test/favorites?page=1";
+        String secondPageUrl = "https://example.test/favorites?page=2";
+        save(identity, firstPageUrl, 100, responseWithIds("old", 61, 62));
+        save(identity, secondPageUrl, 150, responseWithIds("next", 63));
+        OnlineFavoritePageStore.Request pending = store.beginRequest(identity, secondPageUrl);
+        OnlineFavoritePageStore.Request refresh = store.beginRequest(identity, firstPageUrl);
+        database.execSQL("CREATE TRIGGER fail_favorite_insert BEFORE INSERT ON OnlineFavoritePages "
+            + "BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+
+        assertFalse(store.save(refresh, responseWithIds("new", 62, 61), 8, 200));
+
+        assertTrue(OnlineFavoritePageStore.isDeliveryCurrent(pending));
+        assertNotNull(load(identity, secondPageUrl));
+        store.finishRequest(pending);
+        store.finishRequest(refresh);
     }
 
     @Test public void lateOlderResponseCannotReplaceNewerPage() throws Exception {
@@ -273,18 +690,69 @@ public class OnlineFavoritePageStoreTest {
     }
 
     private void save(String identity, int page, long time, String response) {
-        OnlineFavoritePageStore.Request request = store.beginRequest(identity,
-            "https://example.test/favorites?page=" + page);
+        save(identity, "https://example.test/favorites?page=" + page, time, response);
+    }
+
+    private void save(String identity, String url, long time, String response) {
+        OnlineFavoritePageStore.Request request = store.beginRequest(identity, url);
         assertTrue(store.save(request, response, 8, time));
         store.finishRequest(request);
     }
 
     private OnlineFavoritePageStore.CachedPage loadPage(String identity, int page) {
-        OnlineFavoritePageStore.Request request = store.beginRequest(identity,
-            "https://example.test/favorites?page=" + page);
+        return load(identity, "https://example.test/favorites?page=" + page);
+    }
+
+    private OnlineFavoritePageStore.CachedPage load(String identity, String url) {
+        OnlineFavoritePageStore.Request request = store.beginRequest(identity, url);
         OnlineFavoritePageStore.CachedPage cached = store.load(request, System.currentTimeMillis());
         store.finishRequest(request);
         return cached;
+    }
+
+    private static boolean hasColumn(SQLiteDatabase database, String columnName) {
+        try (android.database.Cursor cursor = database.rawQuery(
+            "PRAGMA table_info(`" + OnlineFavoritePageStore.TABLE_NAME + "`)", null)) {
+            while (cursor.moveToNext()) {
+                if (columnName.equals(cursor.getString(1))) return true;
+            }
+        }
+        return false;
+    }
+
+    private void simulateVersionThreeGrouping(String requestUrl) throws Exception {
+        HttpUrl url = HttpUrl.get(requestUrl);
+        HttpUrl.Builder collection = url.newBuilder().query(null);
+        for (int index = 0; index < url.querySize(); index++) {
+            if (!"page".equals(url.queryParameterName(index))) {
+                collection.addQueryParameter(url.queryParameterName(index), url.queryParameterValue(index));
+            }
+        }
+        byte[] digest = MessageDigest.getInstance("SHA-256")
+            .digest(collection.build().toString().getBytes(StandardCharsets.UTF_8));
+        StringBuilder legacyHash = new StringBuilder();
+        for (byte value : digest) legacyHash.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        try (android.database.Cursor cursor = database.rawQuery(
+            "SELECT collection_hash FROM `OnlineFavoritePages` LIMIT 1", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertFalse(legacyHash.toString().equals(cursor.getString(0)));
+        }
+        ContentValues grouping = new ContentValues();
+        grouping.put("collection_hash", legacyHash.toString());
+        assertEquals(2, database.update(OnlineFavoritePageStore.TABLE_NAME, grouping, null, null));
+        database.execSQL("DROP TABLE IF EXISTS `OnlineFavoriteLegacyInvalidations`");
+        database.setVersion(3);
+    }
+
+    private static String responseWithIds(String title, int... ids) {
+        StringBuilder result = new StringBuilder("{\"result\":[");
+        for (int index = 0; index < ids.length; index++) {
+            if (index > 0) result.append(',');
+            result.append("{\"id\":").append(ids[index])
+                .append(",\"media_id\":\"1\",\"english_title\":\"")
+                .append(title).append(index).append("\",\"thumbnail\":\"g/1.jpg\"}");
+        }
+        return result.append("]}").toString();
     }
 
     private static String response(int id, String title) {

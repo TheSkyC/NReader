@@ -6,6 +6,7 @@ import android.view.MenuItem;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
@@ -398,6 +399,447 @@ public class MainActivityRequestTest {
         } finally {
             release.countDown();
             releaseFilter.countDown();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
+    }
+
+    @Test public void invalidatedFavoritePageQueuedForUiReportsFailureAndEnds() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-queued-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        String firstUrl = "https://nhentai.net/api/v2/favorites?page=1";
+        String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
+        String first = "{\"num_pages\":2,\"result\":[{\"id\":701,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String second = "{\"num_pages\":2,\"result\":[{\"id\":702,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request firstWrite = store.beginRequest(identity, firstUrl);
+        assertTrue(store.save(firstWrite, first, 2, 100));
+        store.finishRequest(firstWrite);
+        OnlineFavoritePageStore.Request secondWrite = store.beginRequest(identity, secondUrl);
+        assertTrue(store.save(secondWrite, second, 2, 100));
+        store.finishRequest(secondWrite);
+
+        OkHttpClient previous = Global.client;
+        CountDownLatch secondEntered = new CountDownLatch(1), releaseSecond = new CountDownLatch(1);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            boolean secondPage = "2".equals(chain.request().url().queryParameter("page"));
+            if (secondPage) {
+                secondEntered.countDown();
+                try {
+                    if (!releaseSecond.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("fixture timeout");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.IOException(exception);
+                }
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture").body(ResponseBody.create(secondPage ? second : first, null)).build();
+        }).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 initial = (InspectorV3) fieldValue(activity, "inspector");
+                initial.join(5000);
+                assertFalse(initial.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                java.util.List<String> events = new java.util.ArrayList<>();
+                InspectorV3 request = InspectorV3.favoriteInspector(app, null, 2,
+                    new InspectorV3.DefaultInspectorResponse() {
+                        @Override public void onStart() { events.add("start"); }
+                        @Override public void onCacheHit(java.util.List<com.theskyc.nreader.api.components.GenericGallery> galleries,
+                                                         long syncedAt) { events.add("cache"); }
+                        @Override public void onSuccess(java.util.List<com.theskyc.nreader.api.components.GenericGallery> galleries) {
+                            events.add("success");
+                        }
+                        @Override public void onFailure(Exception error) { events.add("failure"); }
+                        @Override public void onEnd() { events.add("end"); }
+                    });
+                java.lang.reflect.Field inspectorField = MainActivity.class.getDeclaredField("inspector");
+                inspectorField.setAccessible(true);
+                inspectorField.set(activity, request);
+                java.lang.reflect.Method start = MainActivity.class.getDeclaredMethod("startInspector");
+                start.setAccessible(true);
+                start.invoke(activity);
+                assertTrue(secondEntered.await(5, TimeUnit.SECONDS));
+                OnlineFavoritePageStore.Request changed = store.beginRequest(identity, firstUrl);
+                assertTrue(store.save(changed,
+                    "{\"num_pages\":2,\"result\":[{\"id\":703,\"media_id\":\"1\",\"num_pages\":1}]}", 2, 200));
+                store.finishRequest(changed);
+                releaseSecond.countDown();
+                request.join(5000);
+                assertFalse(request.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(java.util.Arrays.asList("start", "failure", "end"), events);
+            }
+        } finally {
+            releaseSecond.countDown();
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
+    }
+
+    @Test public void invalidatedFavoriteBookmarkPageRetriesFromFirstPage() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-bookmark-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        String firstUrl = "https://nhentai.net/api/v2/favorites?page=1";
+        String first = "{\"num_pages\":2,\"result\":[{\"id\":731,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String changedFirst = "{\"num_pages\":2,\"result\":[{\"id\":732,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String second = "{\"num_pages\":2,\"result\":[{\"id\":733,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request seed = store.beginRequest(identity, firstUrl);
+        assertTrue(store.save(seed, first, 2, 100));
+        store.finishRequest(seed);
+        OkHttpClient previous = Global.client;
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        AtomicInteger lastPage = new AtomicInteger(-1);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            int page = Integer.parseInt(chain.request().url().queryParameter("page"));
+            lastPage.set(page);
+            if (page == 2) {
+                entered.countDown();
+                try {
+                    if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("fixture timeout");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.IOException(exception);
+                }
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture").body(ResponseBody.create(page == 2 ? second : changedFirst, null)).build();
+        }).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".BYBOOKMARK", true)
+                .putExtra(app.getPackageName() + ".INSPECTOR",
+                    InspectorV3.favoriteInspector(app, null, 2, new InspectorV3.DefaultInspectorResponse() {}));
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 request = (InspectorV3) fieldValue(activity, "inspector");
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(0, activity.adapter.getItemCount());
+                OnlineFavoritePageStore.Request changed = store.beginRequest(identity, firstUrl);
+                assertTrue(store.save(changed, changedFirst, 2, 200));
+                store.finishRequest(changed);
+                release.countDown();
+                request.join(5000);
+                assertFalse(request.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                android.view.View retry = activity.findViewById(R.id.content_state_action);
+                assertEquals(android.view.View.VISIBLE, retry.getVisibility());
+                retry.performClick();
+                InspectorV3 retried = (InspectorV3) fieldValue(activity, "inspector");
+                assertEquals(1, retried.getPage());
+                retried.join(5000);
+                assertFalse(retried.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, lastPage.get());
+                assertEquals(1, activity.adapter.getItemCount());
+            }
+        } finally {
+            release.countDown();
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
+    }
+
+    @Test public void displayedFavoriteAppendIsRemovedWhenInvalidatedDuringRefresh() throws Exception {
+        displayedFavoriteAppendIsRemovedWhenInvalidated(0);
+    }
+
+    @Test public void displayedFavoriteAppendIsRemovedWhenInvalidatedAfterRefresh() throws Exception {
+        displayedFavoriteAppendIsRemovedWhenInvalidated(1);
+    }
+
+    @Test public void earlierFavoriteAppendIsRemovedAfterAdvancingToAnotherPage() throws Exception {
+        displayedFavoriteAppendIsRemovedWhenInvalidated(2);
+    }
+
+    @Test public void favoritePagesAreRecheckedAfterActivityRestarts() throws Exception {
+        displayedFavoriteAppendIsRemovedWhenInvalidated(3);
+    }
+
+    private void displayedFavoriteAppendIsRemovedWhenInvalidated(int scenario) throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-displayed-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        String firstUrl = "https://nhentai.net/api/v2/favorites?page=1";
+        String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
+        String first = "{\"num_pages\":2,\"result\":[{\"id\":711,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String second = "{\"num_pages\":2,\"result\":[{\"id\":712,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request firstWrite = store.beginRequest(identity, firstUrl);
+        assertTrue(store.save(firstWrite, first, 2, 100));
+        store.finishRequest(firstWrite);
+        OnlineFavoritePageStore.Request secondWrite = store.beginRequest(identity, secondUrl);
+        assertTrue(store.save(secondWrite, second, 2, 100));
+        store.finishRequest(secondWrite);
+
+        OkHttpClient previous = Global.client;
+        CountDownLatch secondEntered = new CountDownLatch(1), releaseSecond = new CountDownLatch(1);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            boolean secondPage = "2".equals(chain.request().url().queryParameter("page"));
+            boolean thirdPage = "3".equals(chain.request().url().queryParameter("page"));
+            if (secondPage) {
+                secondEntered.countDown();
+                try {
+                    if (!releaseSecond.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("fixture timeout");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.IOException(exception);
+                }
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture").body(ResponseBody.create(secondPage || thirdPage ? second : first, null)).build();
+        }).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 initial = (InspectorV3) fieldValue(activity, "inspector");
+                initial.join(5000);
+                assertFalse(initial.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+
+                InspectorV3.InspectorResponse response =
+                    (InspectorV3.InspectorResponse) fieldValue(activity, "addDataset");
+                InspectorV3 request = InspectorV3.favoriteInspector(app, null, 2, response);
+                java.lang.reflect.Field inspectorField = MainActivity.class.getDeclaredField("inspector");
+                inspectorField.setAccessible(true);
+                inspectorField.set(activity, request);
+                java.lang.reflect.Method start = MainActivity.class.getDeclaredMethod("startInspector");
+                start.setAccessible(true);
+                start.invoke(activity);
+                assertTrue(secondEntered.await(5, TimeUnit.SECONDS));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(2, activity.adapter.getItemCount());
+
+                if (scenario > 0) {
+                    releaseSecond.countDown();
+                    request.join(5000);
+                    assertFalse(request.isAlive());
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    assertEquals(2, activity.adapter.getItemCount());
+                }
+                if (scenario == 2) {
+                    InspectorV3 third = InspectorV3.favoriteInspector(app, null, 3, response);
+                    inspectorField.set(activity, third);
+                    start.invoke(activity);
+                    third.join(5000);
+                    assertFalse(third.isAlive());
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    assertEquals(3, activity.adapter.getItemCount());
+                }
+                if (scenario == 3) controller.pause().stop();
+                OnlineFavoritePageStore.Request changed = store.beginRequest(identity, firstUrl);
+                assertTrue(store.save(changed,
+                    "{\"num_pages\":2,\"result\":[{\"id\":713,\"media_id\":\"1\",\"num_pages\":1}]}", 2, 200));
+                store.finishRequest(changed);
+                if (scenario == 3) controller.start().resume();
+                releaseSecond.countDown();
+                request.join(5000);
+                assertFalse(request.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(0, activity.adapter.getItemCount());
+                assertFalse(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
+                assertEquals(1, ((InspectorV3) fieldValue(activity, "inspector")).getPage());
+                android.view.View retry = activity.findViewById(R.id.content_state_action);
+                assertEquals(android.view.View.VISIBLE, retry.getVisibility());
+                retry.performClick();
+                InspectorV3 retried = (InspectorV3) fieldValue(activity, "inspector");
+                assertEquals(1, retried.getPage());
+                retried.join(5000);
+                assertFalse(retried.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+            }
+        } finally {
+            releaseSecond.countDown();
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
+    }
+
+    @Test public void invalidatedCachedFirstPageKeepsRetryAfterRefreshFailure() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-failed-refresh-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        String oldPage = "{\"num_pages\":2,\"result\":[{\"id\":741,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String newPage = "{\"num_pages\":2,\"result\":[{\"id\":742,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request seed = store.beginRequest(identity, url);
+        assertTrue(store.save(seed, oldPage, 2, 100));
+        store.finishRequest(seed);
+        OnlineFavoritePageStore.Request older = store.beginRequest(identity, url);
+        OkHttpClient previous = Global.client;
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            entered.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("fixture timeout");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException(exception);
+            }
+            throw new java.io.IOException("fixture refresh failure");
+        }).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 request = (InspectorV3) fieldValue(activity, "inspector");
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                release.countDown();
+                request.join(5000);
+                assertFalse(request.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+                Object status = fieldValue(activity, "cachedContentStatus");
+                assertNotNull(status);
+                java.lang.reflect.Field failed = status.getClass().getDeclaredField("refreshFailed");
+                failed.setAccessible(true);
+                assertTrue(failed.getBoolean(status));
+                assertEquals(OnlineFavoritePageStore.NetworkPageResult.NOT_CACHED,
+                    store.saveNetworkPage(older, newPage, 2, 200));
+                store.finishRequest(older);
+                java.lang.reflect.Method invalidate = MainActivity.class.getDeclaredMethod("removeInvalidFavoritePages");
+                invalidate.setAccessible(true);
+                invalidate.invoke(activity);
+                assertEquals(0, activity.adapter.getItemCount());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                android.view.View retry = activity.findViewById(R.id.content_state_action);
+                assertEquals(android.view.View.VISIBLE, retry.getVisibility());
+                assertEquals(1, ((InspectorV3) fieldValue(activity, "inspector")).getPage());
+            }
+        } finally {
+            release.countDown();
+            store.finishRequest(older);
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
+    }
+
+    @Test public void staleDisplayedFirstPageDoesNotCancelQueuedValidRefresh() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-refresh-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        String url = "https://nhentai.net/api/v2/favorites?page=1";
+        String oldPage = "{\"num_pages\":2,\"result\":[{\"id\":721,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String newPage = "{\"num_pages\":2,\"result\":[{\"id\":722,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request seed = store.beginRequest(identity, url);
+        assertTrue(store.save(seed, oldPage, 2, 100));
+        store.finishRequest(seed);
+        OnlineFavoritePageStore.Request older = store.beginRequest(identity, url);
+        OkHttpClient previous = Global.client;
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            entered.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("fixture timeout");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException(exception);
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture").body(ResponseBody.create(newPage, null)).build();
+        }).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                assertEquals(OnlineFavoritePageStore.NetworkPageResult.NOT_CACHED,
+                    store.saveNetworkPage(older, newPage, 2, 200));
+                store.finishRequest(older);
+                release.countDown();
+                InspectorV3 current = (InspectorV3) fieldValue(activity, "inspector");
+                current.join(5000);
+                assertFalse(current.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertSame(current, fieldValue(activity, "inspector"));
+                java.lang.reflect.Field dataset = activity.adapter.getClass().getDeclaredField("mDataset");
+                dataset.setAccessible(true);
+                java.util.List<?> displayed = (java.util.List<?>) dataset.get(activity.adapter);
+                assertEquals(1, displayed.size());
+                assertEquals(722, ((com.theskyc.nreader.api.SimpleGallery) displayed.get(0)).getId());
+                assertFalse(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
+            }
+        } finally {
+            release.countDown();
+            store.finishRequest(older);
+            store.close();
             Global.client = previous;
             firstTime.setBoolean(null, oldFirstTime);
             AuthStore.clear(app);

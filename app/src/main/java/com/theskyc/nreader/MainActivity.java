@@ -103,6 +103,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Executor;
@@ -210,6 +211,9 @@ public class MainActivity extends BaseActivity
     private boolean acceptedAccountTagFallback;
     private final Runnable accountFilterObserver = this::refreshAccountFilter;
     private final Runnable favoriteIdentityObserver = this::refreshFavoriteIdentity;
+    private final Runnable favoritePageInvalidationObserver = this::removeInvalidFavoritePages;
+    private final LinkedHashMap<Integer, DisplayedFavoritePage> displayedFavoritePages = new LinkedHashMap<>();
+    @Nullable private InspectorV3 pendingFavoriteUiRequest;
     private final Runnable accountHeaderObserver = this::refreshAccountHeader;
     private final Runnable accountRecoveryObserver = () -> {
         if (isFinishing() || isDestroyed()) return;
@@ -366,6 +370,7 @@ public class MainActivity extends BaseActivity
                 inspector = InspectorV3.searchInspector(this, null, null, page, sort, null, inspector.getResponse());
             }
             InspectorV3 request = inspector;
+            pendingFavoriteUiRequest = modeType == ModeType.FAVORITE ? request : null;
             long ruleRevision = normalInspectorRuleRevision;
             if (modeType == ModeType.FAVORITE) favoriteInspectorGeneration = AuthStore.identityGeneration();
             boolean normal = modeType == ModeType.NORMAL;
@@ -379,25 +384,128 @@ public class MainActivity extends BaseActivity
             request.setResultCurrent(current);
             InspectorV3.InspectorResponse delegate = request.getResponse();
             request.setDeliveryResponse(new InspectorV3.InspectorResponse() {
+                private boolean failureDelivered;
+                private boolean lastDeliveryFromCache;
+
                 private void deliver(Runnable action) {
                     runOnUiThread(() -> { if (current.getAsBoolean()) action.run(); });
                 }
                 @Override public boolean shouldStart(InspectorV3 value) { return current.getAsBoolean() && delegate.shouldStart(value); }
                 @Override public void onStart() { deliver(delegate::onStart); }
-                @Override public void onSuccess(List<GenericGallery> galleries) { deliver(() -> delegate.onSuccess(galleries)); }
-                @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
-                    deliver(() -> delegate.onCacheHit(galleries, syncedAt));
+                @Override public void onSuccess(List<GenericGallery> galleries) {
+                    deliver(() -> {
+                        if (request.isFavoritePageDeliveryCurrent()) {
+                            delegate.onSuccess(galleries);
+                            rememberFavoritePage(request, delegate, false);
+                            lastDeliveryFromCache = false;
+                        }
+                    });
                 }
-                @Override public void onFailure(Exception error) { deliver(() -> delegate.onFailure(error)); }
+                @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
+                    deliver(() -> {
+                        if (request.isFavoritePageCacheDeliveryCurrent()) {
+                            delegate.onCacheHit(galleries, syncedAt);
+                            rememberFavoritePage(request, delegate, true);
+                            lastDeliveryFromCache = true;
+                        }
+                    });
+                }
+                @Override public void onFailure(Exception error) {
+                    deliver(() -> {
+                        failureDelivered = true;
+                        delegate.onFailure(error);
+                    });
+                }
                 @Override public void onEnd() {
                     runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed() || inspector != request) return;
+                        if (pendingFavoriteUiRequest == request) pendingFavoriteUiRequest = null;
+                        boolean invalid = current.getAsBoolean() && (!request.isFavoritePageDeliveryCurrent()
+                            || (lastDeliveryFromCache && !request.isFavoritePageCacheDeliveryCurrent()));
+                        if (invalid) {
+                            DisplayedFavoritePage displayed = displayedFavoritePages.get(request.getPage());
+                            if (displayed != null && displayed.request == request.getFavoritePageDeliveryRequest()) {
+                                removeInvalidFavoritePages();
+                                if (inspector != request) return;
+                            }
+                            if (modeType == ModeType.FAVORITE && (delegate == resetDataset || delegate == addDataset)) {
+                                resetInvalidFavoritePages();
+                                return;
+                            }
+                            if (!failureDelivered) {
+                                failureDelivered = true;
+                                delegate.onFailure(new java.io.IOException("Online favorite page expired"));
+                            }
+                        }
                         delegate.onEnd();
                         if (!normal && !request.isAccountTagScopeCurrent()) stopStaleAccountSearch(request);
                     });
                 }
             });
             request.start();
+        }
+    }
+
+    private void rememberFavoritePage(InspectorV3 request, InspectorV3.InspectorResponse delegate,
+                                      boolean cached) {
+        if (delegate == resetDataset) displayedFavoritePages.clear();
+        if (modeType != ModeType.FAVORITE || (delegate != resetDataset && delegate != addDataset)) return;
+        OnlineFavoritePageStore.Request token = request.getFavoritePageDeliveryRequest();
+        if (token != null) displayedFavoritePages.put(request.getPage(), new DisplayedFavoritePage(token, cached));
+    }
+
+    private void removeInvalidFavoritePages() {
+        if (isFinishing() || isDestroyed() || modeType != ModeType.FAVORITE || inspector == null || adapter == null)
+            return;
+        boolean invalid = false;
+        for (DisplayedFavoritePage page : displayedFavoritePages.values()) {
+            if (!(page.cached
+                ? OnlineFavoritePageStore.isCachedDeliveryCurrent(page.request)
+                : OnlineFavoritePageStore.isDeliveryCurrent(page.request))) {
+                invalid = true;
+                break;
+            }
+        }
+        if (!invalid) return;
+        if (pendingFavoriteUiRequest == inspector && inspector.getResponse() != resetDataset
+            && inspector.getResponse() != addDataset) {
+            clearDisplayedFavoritePages();
+            return;
+        }
+        if (inspector.getResponse() == resetDataset && inspector.isFavoritePageDeliveryCurrent()
+            && pendingFavoriteUiRequest == inspector) {
+            clearDisplayedFavoritePages();
+            return;
+        }
+        resetInvalidFavoritePages();
+    }
+
+    private void clearDisplayedFavoritePages() {
+        displayedFavoritePages.clear();
+        adapter.restartDataset(java.util.Collections.emptyList());
+        showingCachedFavoritePage = false;
+        setCachedContentStatus(null);
+        cachedAppendPage = -1;
+        cachedAppendCount = 0;
+    }
+
+    private void resetInvalidFavoritePages() {
+        clearDisplayedFavoritePages();
+        inspector.cancelRequest();
+        pendingFavoriteUiRequest = null;
+        inspector = inspector.cloneInspector(this, resetDataset);
+        inspector.setPage(1);
+        inspecting = false;
+        refresher.setRefreshing(false);
+        resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+    }
+
+    private static final class DisplayedFavoritePage {
+        final OnlineFavoritePageStore.Request request;
+        final boolean cached;
+        DisplayedFavoritePage(OnlineFavoritePageStore.Request request, boolean cached) {
+            this.request = request;
+            this.cached = cached;
         }
     }
 
@@ -411,6 +519,7 @@ public class MainActivity extends BaseActivity
         } else {
             inspector = InspectorV3.favoriteInspector(this, null, 1, resetDataset);
         }
+        displayedFavoritePages.clear();
         adapter.restartDataset(java.util.Collections.emptyList());
         startInspector();
     }
@@ -456,6 +565,7 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onStart() {
         super.onStart();
+        OnlineFavoritePageStore.observeInvalidations(favoritePageInvalidationObserver);
         Login.observeOnlineTags(accountFilterObserver);
         AuthStore.observeIdentityChanges(accountFilterObserver);
         AuthStore.observeIdentityChanges(favoriteIdentityObserver);
@@ -463,11 +573,13 @@ public class MainActivity extends BaseActivity
         AuthStore.observeIdentityChanges(accountRecoveryObserver);
         refreshAccountFilter();
         refreshFavoriteIdentity();
+        removeInvalidFavoritePages();
         refreshAccountHeader();
     }
 
     @Override
     protected void onStop() {
+        OnlineFavoritePageStore.removeInvalidationObserver(favoritePageInvalidationObserver);
         Login.removeOnlineTagsObserver(accountFilterObserver);
         AuthStore.removeIdentityObserver(accountFilterObserver);
         AuthStore.removeIdentityObserver(favoriteIdentityObserver);

@@ -484,6 +484,167 @@ public class OnlineFavoriteClientTest {
         }
     }
 
+    @Test public void olderConcurrentFirstPageInvalidatesLaterPagesWhenNewerRequestFails() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String firstUrl = "https://nhentai.net/api/v2/favorites?page=1";
+        String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
+        String oldFirst = "{\"num_pages\":2,\"result\":[{\"id\":601,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String oldSecond = "{\"num_pages\":2,\"result\":[{\"id\":602,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String newFirst = "{\"num_pages\":2,\"result\":[{\"id\":603,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        pageStore.clearAccount(identity);
+        OnlineFavoritePageStore.Request firstWrite = pageStore.beginRequest(identity, firstUrl);
+        assertTrue(pageStore.save(firstWrite, oldFirst, 2, 100));
+        pageStore.finishRequest(firstWrite);
+        OnlineFavoritePageStore.Request secondWrite = pageStore.beginRequest(identity, secondUrl);
+        assertTrue(pageStore.save(secondWrite, oldSecond, 2, 100));
+        pageStore.finishRequest(secondWrite);
+        pageStore.close();
+
+        OkHttpClient previous = Global.client;
+        CountDownLatch olderStarted = new CountDownLatch(1);
+        CountDownLatch releaseOlder = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        AtomicInteger delivered = new AtomicInteger();
+        try {
+            Global.client = client(chain -> {
+                if (calls.incrementAndGet() == 1) {
+                    olderStarted.countDown();
+                    try {
+                        if (!releaseOlder.await(10, TimeUnit.SECONDS)) throw new IOException("fixture timed out");
+                    } catch (InterruptedException error) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException(error);
+                    }
+                    return response(chain, 200, newFirst);
+                }
+                throw new IOException("newer request failed");
+            });
+            InspectorV3 older = InspectorV3.favoriteInspector(context, null, 1,
+                new InspectorV3.DefaultInspectorResponse() {
+                    @Override public void onSuccess(List<com.theskyc.nreader.api.components.GenericGallery> galleries) {
+                        delivered.set(galleries.get(0).getId());
+                    }
+                });
+            InspectorV3 newer = InspectorV3.favoriteInspector(context, null, 1,
+                new InspectorV3.DefaultInspectorResponse() {});
+            older.start();
+            assertTrue(olderStarted.await(5, TimeUnit.SECONDS));
+            newer.start();
+            newer.join(10000);
+            assertFalse(newer.isAlive());
+            releaseOlder.countDown();
+            older.join(10000);
+            assertFalse(older.isAlive());
+            assertEquals(603, delivered.get());
+
+            pageStore = OnlineFavoritePageStore.open(context);
+            try {
+                OnlineFavoritePageStore.Request read = pageStore.beginRequest(identity, secondUrl);
+                assertNull(pageStore.load(read, System.currentTimeMillis()));
+                pageStore.finishRequest(read);
+            } finally {
+                pageStore.close();
+            }
+        } finally {
+            releaseOlder.countDown();
+            Global.client = previous;
+        }
+    }
+
+    @Test public void failedFirstPageCacheTransactionDoesNotDeliverChangedNetworkPage() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String firstUrl = "https://nhentai.net/api/v2/favorites?page=1";
+        String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
+        String first = "{\"num_pages\":2,\"result\":[{\"id\":611,\"media_id\":\"1\",\"num_pages\":1}]}";
+        String second = "{\"num_pages\":2,\"result\":[{\"id\":612,\"media_id\":\"1\",\"num_pages\":1}]}";
+        OnlineFavoritePageStore pageStore = OnlineFavoritePageStore.open(context);
+        OkHttpClient previous = Global.client;
+        android.database.sqlite.SQLiteDatabase rawDatabase = null;
+        try {
+            pageStore.clearAccount(identity);
+            OnlineFavoritePageStore.Request firstWrite = pageStore.beginRequest(identity, firstUrl);
+            assertTrue(pageStore.save(firstWrite, first, 2, 100));
+            pageStore.finishRequest(firstWrite);
+            OnlineFavoritePageStore.Request secondWrite = pageStore.beginRequest(identity, secondUrl);
+            assertTrue(pageStore.save(secondWrite, second, 2, 100));
+            pageStore.finishRequest(secondWrite);
+            java.lang.reflect.Field databaseField = OnlineFavoritePageStore.class.getDeclaredField("database");
+            databaseField.setAccessible(true);
+            rawDatabase = (android.database.sqlite.SQLiteDatabase) databaseField.get(pageStore);
+            rawDatabase.execSQL("CREATE TRIGGER fail_favorite_network_insert BEFORE INSERT ON OnlineFavoritePages "
+                + "BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+            Global.client = client(chain -> response(chain, 200,
+                "{\"num_pages\":2,\"result\":[{\"id\":613,\"media_id\":\"1\",\"num_pages\":1}]}"));
+
+            List<String> events = Collections.synchronizedList(new ArrayList<>());
+            AtomicInteger cachedId = new AtomicInteger(-1);
+            AtomicInteger freshId = new AtomicInteger(-1);
+            runFavoriteInspector(events, cachedId, freshId);
+
+            assertEquals(java.util.Arrays.asList("cache", "failure"), events);
+            assertEquals(611, cachedId.get());
+            assertEquals(-1, freshId.get());
+            OnlineFavoritePageStore.Request read = pageStore.beginRequest(identity, secondUrl);
+            assertNotNull(pageStore.load(read, System.currentTimeMillis()));
+            pageStore.finishRequest(read);
+        } finally {
+            if (rawDatabase != null) rawDatabase.execSQL("DROP TRIGGER IF EXISTS fail_favorite_network_insert");
+            pageStore.close();
+            Global.client = previous;
+        }
+    }
+
+    @Test public void unavailableFavoriteCacheDoesNotDeliverUncoordinatedFirstPage() throws Exception {
+        unavailableFavoriteCacheDoesNotDeliverUncoordinatedPage(1);
+    }
+
+    @Test public void unavailableFavoriteCacheDoesNotDeliverUncoordinatedLaterPage() throws Exception {
+        unavailableFavoriteCacheDoesNotDeliverUncoordinatedPage(2);
+    }
+
+    private void unavailableFavoriteCacheDoesNotDeliverUncoordinatedPage(int page) throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        String secondUrl = "https://nhentai.net/api/v2/favorites?page=2";
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(context);
+        store.clearAccount(identity);
+        OnlineFavoritePageStore.Request write = store.beginRequest(identity, secondUrl);
+        assertTrue(store.save(write,
+            "{\"num_pages\":2,\"result\":[{\"id\":621,\"media_id\":\"1\",\"num_pages\":1}]}", 2, 100));
+        store.finishRequest(write);
+        store.close();
+        java.nio.file.Path database = com.theskyc.nreader.components.cache.CacheDirectories
+            .favoritePageCache(context).toPath().resolve("pages.db");
+        java.nio.file.Path backup = database.resolveSibling("pages.db.fixture-backup");
+        OkHttpClient previous = Global.client;
+        boolean moved = false;
+        boolean directoryCreated = false;
+        try {
+            java.nio.file.Files.move(database, backup);
+            moved = true;
+            java.nio.file.Files.createDirectory(database);
+            directoryCreated = true;
+            Global.client = client(chain -> response(chain, 200,
+                "{\"num_pages\":2,\"result\":[{\"id\":622,\"media_id\":\"1\",\"num_pages\":1}]}"));
+            List<String> events = Collections.synchronizedList(new ArrayList<>());
+            runFavoriteInspector(events, new AtomicInteger(-1), new AtomicInteger(-1), page);
+            assertEquals(Collections.singletonList("failure"), events);
+        } finally {
+            Global.client = previous;
+            if (directoryCreated) java.nio.file.Files.delete(database);
+            if (moved) java.nio.file.Files.move(backup, database);
+        }
+
+        store = OnlineFavoritePageStore.open(context);
+        try {
+            OnlineFavoritePageStore.Request read = store.beginRequest(identity, secondUrl);
+            assertNotNull(store.load(read, 200));
+            store.finishRequest(read);
+        } finally {
+            store.close();
+        }
+    }
+
     @Test public void successfulFavoriteMutationInvalidatesThatAccountsCachedPages() throws Exception {
         AuthStore.saveApiKey(context, "favorite-page-test-key", true);
         String identity = OnlineFavoriteClient.sessionIdentity(context);
@@ -528,8 +689,13 @@ public class OnlineFavoriteClientTest {
 
     private void runFavoriteInspector(List<String> events, AtomicInteger cachedGalleryId,
                                       AtomicInteger freshGalleryId) throws Exception {
+        runFavoriteInspector(events, cachedGalleryId, freshGalleryId, 1);
+    }
+
+    private void runFavoriteInspector(List<String> events, AtomicInteger cachedGalleryId,
+                                      AtomicInteger freshGalleryId, int page) throws Exception {
         CountDownLatch ended = new CountDownLatch(1);
-        InspectorV3 inspector = InspectorV3.favoriteInspector(context, null, 1,
+        InspectorV3 inspector = InspectorV3.favoriteInspector(context, null, page,
             new InspectorV3.DefaultInspectorResponse() {
                 @Override public void onCacheHit(List<com.theskyc.nreader.api.components.GenericGallery> galleries,
                                                  long syncedAt) {
