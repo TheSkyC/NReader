@@ -89,6 +89,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     private int responseCode;
     private String retryAfter;
     private volatile okhttp3.Call activeCall;
+    @Nullable private volatile ListRequestCoalescer.Lease listRequestLease;
     private volatile boolean canceled;
     private java.util.function.BooleanSupplier resultCurrent = () -> true;
     @Nullable private java.util.function.Consumer<List<SimpleGallery>> deferredRelatedResponse;
@@ -157,6 +158,11 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public void cancelRequest() {
         canceled = true;
+        ListRequestCoalescer.Lease lease = listRequestLease;
+        if (lease != null) {
+            lease.cancel();
+            return;
+        }
         okhttp3.Call call = activeCall;
         if (call != null) call.cancel();
     }
@@ -559,11 +565,34 @@ public class InspectorV3 extends Thread implements Parcelable {
         } else if (accountTagScope != null) {
             builder.tag(ApiAuthInterceptor.ExpectedIdentity.class, accountTagScope.expectedIdentity());
         }
+        if (requestType == ApiRequestType.FAVORITE) favoriteNetworkRequestAttempted = true;
+        else if (isCacheableListRequest(requestType)) searchNetworkRequestAttempted = true;
+        if (requestType == ApiRequestType.FAVORITE || isCacheableListRequest(requestType)) {
+            String activeIdentity = AuthStore.activeIdentity(requestContext);
+            long authGeneration = AuthStore.identityGeneration();
+            boolean identityStable = authGeneration >= 0 && (activeIdentity != null
+                || (!AuthSessionStore.hasStoredSession(requestContext) && !AuthStore.hasCredentials(requestContext)));
+            String identityScope = requestType == ApiRequestType.FAVORITE
+                ? ApiAuthInterceptor.fingerprint(favoriteListSnapshot.identity)
+                : activeIdentity == null ? "guest" : ApiAuthInterceptor.fingerprint(activeIdentity);
+            if (accountTagScope != null) identityScope += ":" + accountTagScope.cacheScopeKey();
+            if (identityStable) {
+                ListRequestCoalescer.Result shared = ListRequestCoalescer.execute(requestUrl, identityScope,
+                    authGeneration, Global.getMirrorGeneration(), Global.getClient(requestContext), builder.build(),
+                    () -> canceled, lease -> {
+                        listRequestLease = lease;
+                        if (canceled) lease.cancel();
+                    });
+                responseCode = shared.responseCode;
+                retryAfter = shared.retryAfter;
+                jsonResponse = shared.body;
+                return responseCode == HttpURLConnection.HTTP_OK;
+            }
+        }
+
         okhttp3.Call call = Global.getClient(requestContext).newCall(builder.build());
         activeCall = call;
         if (canceled) call.cancel();
-        if (requestType == ApiRequestType.FAVORITE) favoriteNetworkRequestAttempted = true;
-        else if (isCacheableListRequest(requestType)) searchNetworkRequestAttempted = true;
         try (Response response = call.execute()) {
             responseCode = response.code();
             retryAfter = response.header("Retry-After");
@@ -571,6 +600,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             return response.code() == HttpURLConnection.HTTP_OK;
         } finally {
             activeCall = null;
+            listRequestLease = null;
         }
     }
 
@@ -579,6 +609,16 @@ public class InspectorV3 extends Thread implements Parcelable {
         if (body == null) throw new IOException("API response body is unavailable");
         if (requestType != ApiRequestType.FAVORITE && !isCacheableListRequest(requestType))
             return body.string();
+        return readBoundedListResponse(body);
+    }
+
+    static String readListResponseBody(Response response) throws IOException {
+        ResponseBody body = response.body();
+        if (body == null) throw new IOException("API response body is unavailable");
+        return readBoundedListResponse(body);
+    }
+
+    private static String readBoundedListResponse(ResponseBody body) throws IOException {
         if (body.contentLength() > MAX_LIST_RESPONSE_BYTES)
             throw new IOException("List response exceeds the supported size limit");
 
@@ -733,6 +773,9 @@ public class InspectorV3 extends Thread implements Parcelable {
                 searchPageStore = null;
                 searchPageRequest = null;
             }
+            ListRequestCoalescer.Lease listLease = listRequestLease;
+            listRequestLease = null;
+            if (listLease != null) listLease.release();
         }
         if (deliveryResponse != null) deliveryResponse.onEnd();
         LogUtility.d("Finished API request: " + requestType);

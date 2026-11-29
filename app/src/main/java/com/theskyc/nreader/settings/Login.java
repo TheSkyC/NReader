@@ -129,6 +129,10 @@ public class Login {
             return new ApiAuthInterceptor.ExpectedIdentity(identity, this::isCurrent);
         }
 
+        public String cacheScopeKey() {
+            return ApiAuthInterceptor.fingerprint(identity) + ":" + revision;
+        }
+
         public boolean isCurrent() {
             synchronized (Login.class) {
                 return isAccountTagEnabled() && hasCurrentOnlineTags()

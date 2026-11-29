@@ -20,7 +20,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
@@ -136,6 +139,49 @@ public class SearchPageCacheFlowTest {
         }
     }
 
+    @Test
+    public void concurrentIdenticalBrowseRequestsShareNetworkRead() throws Exception {
+        String query = "cache-coalesce-" + UUID.randomUUID();
+        CountDownLatch requestEntered = new CountDownLatch(1);
+        CountDownLatch releaseResponse = new CountDownLatch(1);
+        AtomicInteger requests = new AtomicInteger();
+        Global.client = fixtureClient(chain -> {
+            requests.incrementAndGet();
+            requestEntered.countDown();
+            try {
+                if (!releaseResponse.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new IOException(error);
+            }
+            return response(chain.request(), 200, page(51, "shared"));
+        });
+
+        List<String> firstEvents = Collections.synchronizedList(new ArrayList<>());
+        List<String> secondEvents = Collections.synchronizedList(new ArrayList<>());
+        InspectorV3 first = inspector(query, responseEvents(firstEvents));
+        InspectorV3 second = inspector(query, responseEvents(secondEvents));
+        first.start();
+        assertTrue(requestEntered.await(5, TimeUnit.SECONDS));
+        second.start();
+        Thread.sleep(100);
+        releaseResponse.countDown();
+        first.join(10000);
+        second.join(10000);
+
+        assertTrue("First Inspector did not finish", !first.isAlive());
+        assertTrue("Second Inspector did not finish", !second.isAlive());
+        assertEquals(1, requests.get());
+        assertEquals(java.util.Arrays.asList("success:51", "end"), firstEvents);
+        assertEquals(java.util.Arrays.asList("success:51", "end"), secondEvents);
+        SearchPageStore store = SearchPageStore.open(context);
+        try {
+            assertEquals(1, store.cacheMetrics().refreshSuccesses);
+        } finally {
+            store.close();
+        }
+    }
+
     private void run(String query, List<String> events) throws InterruptedException {
         run(inspector(query, new InspectorV3.DefaultInspectorResponse() {
             @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
@@ -164,6 +210,18 @@ public class SearchPageCacheFlowTest {
 
     private InspectorV3 inspector(String query, InspectorV3.InspectorResponse response) {
         return InspectorV3.searchInspector(context, query, null, 1, SortType.RECENT_ALL_TIME, null, response);
+    }
+
+    private static InspectorV3.InspectorResponse responseEvents(List<String> events) {
+        return new InspectorV3.DefaultInspectorResponse() {
+            @Override public void onSuccess(List<GenericGallery> galleries) {
+                events.add("success:" + galleries.get(0).getId());
+            }
+
+            @Override public void onEnd() {
+                events.add("end");
+            }
+        };
     }
 
     private static OkHttpClient fixtureClient(okhttp3.Interceptor interceptor) {
