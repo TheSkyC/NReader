@@ -176,6 +176,22 @@ public class SearchPageStoreTest {
         assertTrue(store.cacheMetrics().pageEvictions > 0);
     }
 
+    @Test public void configuredByteQuotaCanRetainMoreThanTwoHundredSmallPages() {
+        store = new SearchPageStore(database, SearchPageStore.Limits.DEFAULT);
+        int pageLimit = SearchPageStore.Limits.DEFAULT.maxTotalPages;
+        for (int index = 0; index <= pageLimit; index++) {
+            String requestUrl = "https://example.test/api/v2/search?query=term-" + index + "&page=1";
+            save("public", 1, index + 1, response(700 + index, "small"), requestUrl);
+        }
+
+        assertEquals(pageLimit, store.stats().pageCount);
+        assertNull(load("public", 1,
+            "https://example.test/api/v2/search?query=term-0&page=1"));
+        assertNotNull(load("public", 1,
+            "https://example.test/api/v2/search?query=term-" + pageLimit + "&page=1"));
+        assertEquals(1, store.cacheMetrics().pageEvictions);
+    }
+
     @Test public void hardPageAndPayloadLimitsRejectOversizedPages() {
         store = new SearchPageStore(database, new SearchPageStore.Limits(200, 1024 * 1024, 80));
         SearchPageStore.Request request = store.beginRequest("public", url(1));

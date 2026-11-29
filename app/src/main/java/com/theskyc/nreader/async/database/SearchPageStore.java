@@ -27,7 +27,7 @@ public final class SearchPageStore {
     private static final int DATABASE_VERSION = 3;
     private static final int PAGE_SCHEMA_VERSION = GalleryPageCachePayload.SCHEMA_VERSION;
     private static final int MAX_ENTRY_BYTES = 256 * 1024;
-    private static final int MAX_TOTAL_PAGES = 200;
+    private static final int MAX_TOTAL_PAGES = 1024;
     private static final long DEFAULT_TOTAL_BYTES = 64L * 1024 * 1024;
     public static final long FRESHNESS_WINDOW_MILLIS = 24L * 60 * 60 * 1000;
     private static final int MAX_TRACKED_REQUESTS = 256;
