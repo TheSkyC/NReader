@@ -226,6 +226,23 @@ public final class OnlineFavoriteClient {
         return identity(context);
     }
 
+    public static void clearAccountCache(@NonNull Context context, @NonNull String identity) {
+        if (identity.isEmpty()) throw new IllegalArgumentException("Missing favorite identity");
+        synchronized (confirmedStates) {
+            pendingCacheWrites.remove(identity);
+            if (identity.equals(activeIdentity)) {
+                confirmedStates.clear();
+                restoredStates.clear();
+                activeIdentity = null;
+                resetIdentityChanges();
+            }
+            SharedPreferences preferences = context.getApplicationContext()
+                .getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE);
+            if (identity.equals(preferences.getString("identity", null)) && !preferences.edit().clear().commit())
+                throw new IllegalStateException("Unable to clear online favorite state cache");
+        }
+    }
+
     public static void applyCacheCapacity(@NonNull Context context, @Nullable String value) {
         Context application = context.getApplicationContext();
         identity(application);

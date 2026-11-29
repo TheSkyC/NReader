@@ -191,6 +191,46 @@ public class OnlineFavoriteClientTest {
         assertTrue(persisted.getBoolean(String.valueOf(queuedGalleryId)));
     }
 
+    @Test public void clearAccountCacheRemovesOnlyMatchingFavoriteState() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, 41210, true);
+        awaitStorage();
+        OnlineFavoriteClient.clearAccountCache(context, "another-account");
+        assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(context, 41210));
+        OnlineFavoriteClient.clearAccountCache(context, identity);
+        awaitStorage();
+        assertNull(context.getSharedPreferences("online_favorite_cache", 0).getString("identity", null));
+        assertNull(OnlineFavoriteClient.cachedState(context, 41210));
+    }
+
+    @Test public void clearAccountCacheDiscardsQueuedStateWrites() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        awaitStorage();
+        java.lang.reflect.Field field = OnlineFavoriteClient.class.getDeclaredField("storage");
+        field.setAccessible(true);
+        java.util.concurrent.ExecutorService storage = (java.util.concurrent.ExecutorService) field.get(null);
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        storage.execute(() -> {
+            blocked.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            assertTrue(blocked.await(5, TimeUnit.SECONDS));
+            OnlineFavoriteClient.rememberState(context, 41211, true);
+            OnlineFavoriteClient.clearAccountCache(context, identity);
+        } finally {
+            release.countDown();
+        }
+        awaitStorage();
+        assertNull(context.getSharedPreferences("online_favorite_cache", 0).getString("identity", null));
+        assertNull(OnlineFavoriteClient.cachedState(context, 41211));
+    }
+
     @Test public void cacheUsageReportsCurrentMemoryAndPersistedJsonPayload() throws Exception {
         String uniqueKey = "favorite-cache-usage-" + java.util.UUID.randomUUID();
         AuthStore.saveApiKey(context, uniqueKey, true);
