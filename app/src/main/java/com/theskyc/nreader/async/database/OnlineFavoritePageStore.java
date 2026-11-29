@@ -505,8 +505,11 @@ public final class OnlineFavoritePageStore {
     public enum NetworkPageResult { SAVED, NOT_CACHED, INVALIDATED, FAILED }
 
     public void delete(Request request) {
-        database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
-            new String[]{request.identityHash, request.requestHash});
+        synchronized (REQUEST_LOCK) {
+            if (!isCurrentLocked(request)) return;
+            database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
+                new String[]{request.identityHash, request.requestHash});
+        }
     }
 
     public void clearAccount(String identity) {

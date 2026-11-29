@@ -342,6 +342,19 @@ public class OnlineFavoritePageStoreTest {
         assertNotNull(load(identity, otherPageUrl));
     }
 
+    @Test public void staleRequestCannotDeletePageWrittenAfterAccountClear() {
+        String identity = "stale-delete-account";
+        String url = "https://example.test/favorites?page=1";
+        save(identity, url, 100, response(41, "old"));
+        OnlineFavoritePageStore.Request stale = store.beginRequest(identity, url);
+        assertNotNull(store.load(stale, 101));
+        store.clearAccount(identity);
+        save(identity, url, 102, response(42, "new"));
+        store.delete(stale);
+        assertNotNull(load(identity, url));
+        store.finishRequest(stale);
+    }
+
     @Test public void unchangedFirstPageOrderKeepsLaterPagesAndOtherSorts() {
         String identity = "stable-order-account";
         String firstPageUrl = "https://example.test/favorites?page=1&sort=popular";
