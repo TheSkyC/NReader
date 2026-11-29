@@ -3,12 +3,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/cached_content_status"
-        android:icon="@drawable/ic_cached_content"
-        android:title="@string/cached_content_status_refreshing"
-        android:visible="false"
-        app:showAsAction="always" />
-    <item
         android:id="@+id/search"
         android:icon="@drawable/ic_search"
         android:title="@string/search"

@@ -21,6 +21,7 @@ import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
@@ -85,6 +86,7 @@ import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.views.CacheStatusIndicator;
 import com.theskyc.nreader.components.views.DrawerSwipeListener;
 import com.theskyc.nreader.components.views.PageSwitcher;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
@@ -181,7 +183,7 @@ public class MainActivity extends BaseActivity
     };
     //views
     public MenuItem onlineFavoriteManager;
-    @Nullable private MenuItem cachedContentStatusItem;
+    private CacheStatusIndicator cachedContentIndicator;
     @Nullable private CachedContentStatus cachedContentStatus;
     private InspectorV3 inspector = null;
     private NavigationView navigationView;
@@ -252,6 +254,19 @@ public class MainActivity extends BaseActivity
     private List<Uri> pendingSharedLinks;
     private static final Pattern SHARED_GALLERY_LINK = Pattern.compile(
         "https?://nhentai\\.net/g/\\d+(?:/\\d+)?/?", Pattern.CASE_INSENSITIVE);
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (cachedContentIndicator != null) {
+            if (action == MotionEvent.ACTION_DOWN) cachedContentIndicator.setMultiTouchSequence(false);
+            else if (action == MotionEvent.ACTION_POINTER_DOWN) cachedContentIndicator.setMultiTouchSequence(true);
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && cachedContentIndicator != null)
+            cachedContentIndicator.setMultiTouchSequence(false);
+        return handled;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -685,6 +700,7 @@ public class MainActivity extends BaseActivity
                 return true;
             });
             favoriteSearchView.addTransitionListener((view, previousState, newState) -> {
+                cachedContentIndicator.setContentObscured(newState != SearchView.TransitionState.HIDDEN);
                 if (newState == SearchView.TransitionState.HIDDEN) {
                     favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
                     favoriteSearchView.setText(favoriteQuery);
@@ -861,6 +877,8 @@ public class MainActivity extends BaseActivity
         contentStateIcon = findViewById(R.id.content_state_icon);
         contentStateMessage = findViewById(R.id.content_state_message);
         contentStateAction = findViewById(R.id.content_state_action);
+        cachedContentIndicator = findViewById(R.id.cached_content_indicator);
+        cachedContentIndicator.setOnStatusClickListener(view -> showCachedContentStatus());
         drawerLayout = findViewById(R.id.drawer_layout);
         onlineFavoriteManager = navigationView.getMenu().findItem(R.id.online_favorite_manager);
     }
@@ -883,19 +901,19 @@ public class MainActivity extends BaseActivity
 
     private void setCachedContentStatus(@Nullable CachedContentStatus status) {
         cachedContentStatus = status;
-        if (Looper.myLooper() == Looper.getMainLooper()) updateCachedContentStatusMenu();
-        else runOnUiThread(this::updateCachedContentStatusMenu);
+        if (Looper.myLooper() == Looper.getMainLooper()) updateCachedContentIndicator();
+        else runOnUiThread(this::updateCachedContentIndicator);
     }
 
-    private void updateCachedContentStatusMenu() {
-        MenuItem item = cachedContentStatusItem;
+    private void updateCachedContentIndicator() {
+        if (cachedContentIndicator == null) return;
         CachedContentStatus status = cachedContentStatus;
-        if (item == null) return;
-        item.setVisible(status != null);
-        if (status != null) {
-            item.setTitle(status.refreshFailed
+        if (status == null) {
+            cachedContentIndicator.clearStatus();
+        } else {
+            cachedContentIndicator.showStatus(status.refreshFailed, getString(status.refreshFailed
                 ? R.string.cached_content_status_failed
-                : R.string.cached_content_status_refreshing);
+                : R.string.cached_content_status_refreshing));
         }
     }
 
@@ -916,7 +934,8 @@ public class MainActivity extends BaseActivity
         } else {
             dialog.setPositiveButton(android.R.string.ok, null);
         }
-        dialog.show();
+        cachedContentIndicator.setDialogOpen(true);
+        dialog.setOnDismissListener(ignored -> cachedContentIndicator.setDialogOpen(false)).show();
     }
 
     private void setCachedContentRefreshFailure(@StringRes int failureMessage,
@@ -1367,8 +1386,6 @@ public class MainActivity extends BaseActivity
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main, menu);
-        cachedContentStatusItem = menu.findItem(R.id.cached_content_status);
-        updateCachedContentStatusMenu();
         popularItemDispay(menu.findItem(R.id.by_popular));
 
         showLanguageIcon(menu.findItem(R.id.only_language));
@@ -1447,9 +1464,6 @@ public class MainActivity extends BaseActivity
         } else if (item.getItemId() == R.id.search) {
             i = new Intent(this, SearchActivity.class);
             startActivity(i);
-            return true;
-        } else if (item.getItemId() == R.id.cached_content_status) {
-            showCachedContentStatus();
             return true;
         } else if (item.getItemId() == R.id.open_browser) {
             if (inspector != null) {

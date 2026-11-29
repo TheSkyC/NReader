@@ -57,21 +57,106 @@ public class MainActivityRequestTest {
                 inspector.join(5000);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
 
-                android.view.Menu menu = new androidx.appcompat.view.menu.MenuBuilder(activity);
-                activity.onCreateOptionsMenu(menu);
-                MenuItem status = menu.findItem(R.id.cached_content_status);
+                android.view.View status = activity.findViewById(R.id.cached_content_indicator_button);
                 assertNotNull(status);
-                assertFalse(status.isVisible());
+                assertEquals(android.view.View.GONE, status.getVisibility());
 
                 InspectorV3.InspectorResponse response =
                     (InspectorV3.InspectorResponse) fieldValue(activity, "resetDataset");
                 response.onCacheHit(java.util.Collections.emptyList(), System.currentTimeMillis());
-                assertTrue(status.isVisible());
+                assertEquals(android.view.View.VISIBLE, status.getVisibility());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                float originalX = status.getX();
+                java.util.Map<String, ?> savedPosition = new java.util.HashMap<>(
+                    app.getSharedPreferences("cache_status_position", 0).getAll());
+                long downTime = android.os.SystemClock.uptimeMillis();
+                android.view.MotionEvent down = android.view.MotionEvent.obtain(downTime, downTime,
+                    android.view.MotionEvent.ACTION_DOWN, 100, 100, 0);
+                status.dispatchTouchEvent(down);
+                down.recycle();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(
+                    android.view.ViewConfiguration.getLongPressTimeout() + 50));
+                android.view.MotionEvent move = android.view.MotionEvent.obtain(downTime,
+                    android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, 20, 20, 0);
+                status.dispatchTouchEvent(move);
+                move.recycle();
+                assertTrue(status.getX() < originalX);
+                android.view.MotionEvent.PointerProperties[] pointers = new android.view.MotionEvent.PointerProperties[2];
+                android.view.MotionEvent.PointerCoords[] coordinates = new android.view.MotionEvent.PointerCoords[2];
+                for (int index = 0; index < 2; index++) {
+                    pointers[index] = new android.view.MotionEvent.PointerProperties();
+                    pointers[index].id = index;
+                    pointers[index].toolType = android.view.MotionEvent.TOOL_TYPE_FINGER;
+                    coordinates[index] = new android.view.MotionEvent.PointerCoords();
+                    coordinates[index].x = index == 0 ? 20 : 10;
+                    coordinates[index].y = index == 0 ? 20 : 0;
+                    coordinates[index].pressure = 1f;
+                    coordinates[index].size = 1f;
+                }
+                android.view.MotionEvent secondFinger = android.view.MotionEvent.obtain(downTime,
+                    android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_POINTER_DOWN
+                        | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                    2, pointers, coordinates, 0, 0, 1f, 1f, 0, 0, 0, 0);
+                activity.dispatchTouchEvent(secondFinger);
+                secondFinger.recycle();
+                android.view.MotionEvent up = android.view.MotionEvent.obtain(downTime,
+                    android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_UP, 20, 20, 0);
+                status.dispatchTouchEvent(up);
+                up.recycle();
+                assertEquals(originalX, status.getX(), 0.01f);
+                assertEquals(savedPosition, app.getSharedPreferences("cache_status_position", 0).getAll());
+
+                int[] location = new int[2];
+                status.getLocationInWindow(location);
+                float buttonX = location[0] + status.getWidth() / 2f;
+                float buttonY = location[1] + status.getHeight() / 2f;
+                downTime = android.os.SystemClock.uptimeMillis();
+                down = android.view.MotionEvent.obtain(downTime, downTime,
+                    android.view.MotionEvent.ACTION_DOWN, 10, 10, 0);
+                activity.dispatchTouchEvent(down);
+                down.recycle();
+                coordinates[0].x = 10;
+                coordinates[0].y = 10;
+                coordinates[1].x = buttonX;
+                coordinates[1].y = buttonY;
+                secondFinger = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
+                    android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                    2, pointers, coordinates, 0, 0, 1f, 1f, 0, 0, 0, 0);
+                activity.dispatchTouchEvent(secondFinger);
+                secondFinger.recycle();
+                // Model the ACTION_DOWN that split dispatch can deliver to the second target.
+                android.view.MotionEvent splitDown = android.view.MotionEvent.obtain(downTime,
+                    android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_DOWN, 100, 100, 0);
+                status.dispatchTouchEvent(splitDown);
+                splitDown.recycle();
+                assertFalse(status.isPressed());
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(
+                    android.view.ViewConfiguration.getLongPressTimeout() + 50));
+                android.view.MotionEvent splitMove = android.view.MotionEvent.obtain(downTime,
+                    android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, 20, 20, 0);
+                status.dispatchTouchEvent(splitMove);
+                splitMove.recycle();
+                assertEquals(originalX, status.getX(), 0.01f);
+                coordinates[1].x -= 80;
+                move = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
+                    android.view.MotionEvent.ACTION_MOVE, 2, pointers, coordinates, 0, 0, 1f, 1f, 0, 0, 0, 0);
+                activity.dispatchTouchEvent(move);
+                move.recycle();
+                secondFinger = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
+                    android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                    2, pointers, coordinates, 0, 0, 1f, 1f, 0, 0, 0, 0);
+                activity.dispatchTouchEvent(secondFinger);
+                secondFinger.recycle();
+                up = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(),
+                    android.view.MotionEvent.ACTION_UP, 10, 10, 0);
+                activity.dispatchTouchEvent(up);
+                up.recycle();
+                assertEquals(originalX, status.getX(), 0.01f);
+                assertEquals(savedPosition, app.getSharedPreferences("cache_status_position", 0).getAll());
 
                 response.onFailure(new java.io.IOException("fixture failure"));
-                assertEquals(activity.getString(R.string.cached_content_status_failed),
-                    status.getTitleCondensed() == null ? status.getTitle() : status.getTitleCondensed());
-                assertTrue(activity.onOptionsItemSelected(status));
+                assertEquals(activity.getString(R.string.cached_content_status_failed), status.getContentDescription());
+                assertTrue(status.performClick());
                 androidx.appcompat.app.AlertDialog dialog =
                     (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
                 assertTrue(dialog.isShowing());
@@ -83,7 +168,49 @@ public class MainActivityRequestTest {
                 dialog.dismiss();
 
                 response.onSuccess(java.util.Collections.emptyList());
-                assertFalse(status.isVisible());
+                assertEquals(android.view.View.GONE, status.getVisibility());
+            }
+        } finally {
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+        }
+    }
+
+    @Test public void favoriteSearchPreservesVisibleCacheIndicatorUntilClosed() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("fixture").body(ResponseBody.create("{}", null)).build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 inspector = (InspectorV3) fieldValue(activity, "inspector");
+                inspector.join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                com.theskyc.nreader.components.views.CacheStatusIndicator indicator =
+                    activity.findViewById(R.id.cached_content_indicator);
+                android.view.View button = activity.findViewById(R.id.cached_content_indicator_button);
+                com.google.android.material.search.SearchView search = activity.findViewById(R.id.favorite_search_view);
+                indicator.showStatus(false, "Cached content");
+                search.show();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(8));
+                assertTrue(search.isShowing());
+                assertEquals(android.view.View.VISIBLE, button.getVisibility());
+                search.hide();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+                assertEquals(android.view.View.VISIBLE, button.getVisibility());
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6));
+                assertEquals(android.view.View.GONE, button.getVisibility());
             }
         } finally {
             Global.client = previous;
