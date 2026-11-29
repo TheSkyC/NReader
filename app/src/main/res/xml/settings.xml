@@ -521,6 +521,22 @@
                         android:title="@string/clear_gallery_details"
                         app:iconSpaceReserved="false" />
                 </PreferenceScreen>
+                <PreferenceScreen
+                    android:key="settings_screen_reader_snapshot_cache"
+                    android:title="@string/settings_reader_snapshot_cache"
+                    android:summary="@string/summary_reader_snapshot_cache_management"
+                    app:iconSpaceReserved="false">
+                    <Preference
+                        android:key="@string/preference_key_reader_snapshot_usage"
+                        android:summary="@string/reader_snapshot_usage_checking"
+                        android:title="@string/title_reader_snapshot_usage"
+                        app:iconSpaceReserved="false" />
+                    <Preference
+                        android:key="@string/preference_key_reader_snapshot_clear"
+                        android:title="@string/clear_reader_snapshots_action"
+                        app:iconSpaceReserved="false"
+                        app:singleLineTitle="false" />
+                </PreferenceScreen>
             </PreferenceScreen>
         </PreferenceCategory>
         <PreferenceCategory

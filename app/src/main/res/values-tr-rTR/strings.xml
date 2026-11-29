@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">Hızlı konum</string>
     <string name="reader_status_position_horizontal_value">Yatay konum: %1$d%%</string>
     <string name="reader_status_position_vertical_value">Dikey konum: %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">Okuyucu anlık görüntüleri</string>
+    <string name="summary_reader_snapshot_cache_management">Okuma sırasında geçici olarak kaydedilen sayfa görselleri.</string>
+    <string name="title_reader_snapshot_usage">Kullanılan alan</string>
+    <string name="reader_snapshot_usage_checking">Depolama denetleniyor…</string>
+    <string name="summary_reader_snapshot_usage">%1$s kullanılıyor</string>
+    <string name="clear_reader_snapshots">Okuyucu görüntülerini temizle</string>
+    <string name="clear_reader_snapshots_action">Görüntüleri temizle</string>
+    <string name="message_clear_reader_snapshots">Yalnızca kullanılmayan sayfa görüntüleri silinir. Etkin okuyucunun kullandıkları korunur.</string>
+    <string name="reader_snapshots_cleared">Okuyucu görüntüleri temizlendi.</string>
+    <string name="reader_snapshots_skipped">Görüntüler kullanımda. Okuyucuyu kapatıp yeniden deneyin.</string>
+    <string name="reader_snapshots_clear_failed">Okuyucu görüntülerinin tümü temizlenemedi.</string>
 </resources>

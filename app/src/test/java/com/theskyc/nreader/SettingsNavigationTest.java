@@ -380,7 +380,88 @@ public class SettingsNavigationTest {
                 assertCacheCategoryOpens(cacheActivity, "settings_screen_gallery_detail_cache",
                     application.getString(R.string.preference_key_gallery_detail_quota),
                     application.getString(R.string.preference_key_gallery_detail_usage));
+                assertCacheCategoryOpens(cacheActivity, "settings_screen_reader_snapshot_cache",
+                    application.getString(R.string.preference_key_reader_snapshot_usage),
+                    application.getString(R.string.preference_key_reader_snapshot_clear));
             }
+        }
+    }
+
+    @Test
+    public void readerSnapshotSettingsClearOnlyAfterConfirmation() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        java.io.File snapshotDirectory = com.theskyc.nreader.components.cache.CacheDirectories
+            .readerTileSnapshots(application);
+        assertTrue(snapshotDirectory.isDirectory() || snapshotDirectory.mkdirs());
+        java.io.File snapshot = new java.io.File(snapshotDirectory, "reader-tile-settings-test.snapshot");
+        java.io.File unrelated = new java.io.File(application.getCacheDir(), "snapshot-clear-sentinel.tmp");
+        java.nio.file.Files.write(snapshot.toPath(), new byte[]{1, 2, 3});
+        java.nio.file.Files.write(unrelated.toPath(), new byte[]{4, 5, 6});
+        try {
+            Intent dataIntent = new Intent(application, SettingsActivity.class)
+                .putExtra("settings_screen", "settings_screen_data");
+            try (ActivityController<SettingsActivity> dataController =
+                     Robolectric.buildActivity(SettingsActivity.class, dataIntent).setup()) {
+                SettingsActivity dataActivity = dataController.get();
+                dataActivity.fragment.findPreference("settings_screen_cache_management").performClick();
+                Intent cacheIntent = Shadows.shadowOf(dataActivity).getNextStartedActivity();
+                try (ActivityController<SettingsActivity> cacheController =
+                         Robolectric.buildActivity(SettingsActivity.class, cacheIntent).setup()) {
+                    SettingsActivity cacheActivity = cacheController.get();
+                    cacheActivity.fragment.findPreference("settings_screen_reader_snapshot_cache").performClick();
+                    Intent readerCacheIntent = Shadows.shadowOf(cacheActivity).getNextStartedActivity();
+                    try (ActivityController<SettingsActivity> readerCacheController =
+                             Robolectric.buildActivity(SettingsActivity.class, readerCacheIntent).setup()) {
+                        SettingsActivity readerCacheActivity = readerCacheController.get();
+                        Preference clear = readerCacheController.get().fragment.findPreference(
+                            application.getString(R.string.preference_key_reader_snapshot_clear));
+                        Preference usage = readerCacheController.get().fragment.findPreference(
+                            application.getString(R.string.preference_key_reader_snapshot_usage));
+                        long usageDeadline = System.nanoTime()
+                            + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                        while (application.getString(R.string.reader_snapshot_usage_checking)
+                            .contentEquals(usage.getSummary()) && System.nanoTime() < usageDeadline) {
+                            Shadows.shadowOf(Looper.getMainLooper()).idle();
+                            Thread.sleep(10);
+                        }
+                        assertFalse(application.getString(R.string.reader_snapshot_usage_checking)
+                            .contentEquals(usage.getSummary()));
+                        assertTrue(usage.getSummary().toString().contains("used"));
+                        clear.performClick();
+                        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                        assertTrue(snapshot.exists());
+
+                        clear.performClick();
+                        dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                        while (snapshot.exists() && System.nanoTime() < deadline) {
+                            Shadows.shadowOf(Looper.getMainLooper()).idle();
+                            Thread.sleep(10);
+                        }
+                        deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+                        while (!usage.getSummary().toString().contains("0 B")
+                            && System.nanoTime() < deadline) {
+                            Shadows.shadowOf(Looper.getMainLooper()).idle();
+                            Thread.sleep(10);
+                        }
+                        Shadows.shadowOf(Looper.getMainLooper()).idle();
+                        assertFalse(snapshot.exists());
+                        assertTrue(unrelated.exists());
+                        assertTrue(com.theskyc.nreader.components.cache.CacheClearHistory.lastClearedAt(
+                            application,
+                            com.theskyc.nreader.components.cache.CacheClearHistory.Category.READER_SNAPSHOTS) > 0);
+                        assertTrue(readerCacheActivity.fragment.findPreference(
+                            application.getString(R.string.preference_key_reader_snapshot_usage))
+                            .getSummary().toString().contains("0 B"));
+                    }
+                }
+            }
+        } finally {
+            snapshot.delete();
+            unrelated.delete();
         }
     }
 

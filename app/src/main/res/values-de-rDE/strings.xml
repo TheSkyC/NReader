@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">Schnellposition</string>
     <string name="reader_status_position_horizontal_value">Horizontale Position: %1$d%%</string>
     <string name="reader_status_position_vertical_value">Vertikale Position: %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">Leseschnappschüsse</string>
+    <string name="summary_reader_snapshot_cache_management">Temporäre Seitenbilder, die während des Lesens gespeichert werden.</string>
+    <string name="title_reader_snapshot_usage">Belegter Speicher</string>
+    <string name="reader_snapshot_usage_checking">Speicher wird geprüft…</string>
+    <string name="summary_reader_snapshot_usage">%1$s belegt</string>
+    <string name="clear_reader_snapshots">Leseschnappschüsse löschen</string>
+    <string name="clear_reader_snapshots_action">Schnappschüsse löschen</string>
+    <string name="message_clear_reader_snapshots">Nur ungenutzte Seitenbilder werden entfernt. Bilder eines aktiven Lesers bleiben erhalten.</string>
+    <string name="reader_snapshots_cleared">Leseschnappschüsse gelöscht.</string>
+    <string name="reader_snapshots_skipped">Leseschnappschüsse werden verwendet. Schließe den Reader und versuche es erneut.</string>
+    <string name="reader_snapshots_clear_failed">Leseschnappschüsse konnten nicht vollständig gelöscht werden.</string>
 </resources>

@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">Position rapide</string>
     <string name="reader_status_position_horizontal_value">Position horizontale : %1$d%%</string>
     <string name="reader_status_position_vertical_value">Position verticale : %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">Instantanés du lecteur</string>
+    <string name="summary_reader_snapshot_cache_management">Images temporaires des pages enregistrées pendant la lecture.</string>
+    <string name="title_reader_snapshot_usage">Espace utilisé</string>
+    <string name="reader_snapshot_usage_checking">Vérification du stockage…</string>
+    <string name="summary_reader_snapshot_usage">%1$s utilisés</string>
+    <string name="clear_reader_snapshots">Effacer les instantanés du lecteur</string>
+    <string name="clear_reader_snapshots_action">Effacer les instantanés</string>
+    <string name="message_clear_reader_snapshots">Seuls les instantanés de pages inactifs seront supprimés. Ceux utilisés par un lecteur actif seront conservés.</string>
+    <string name="reader_snapshots_cleared">Instantanés du lecteur effacés.</string>
+    <string name="reader_snapshots_skipped">Les instantanés sont utilisés. Fermez le lecteur et réessayez.</string>
+    <string name="reader_snapshots_clear_failed">Impossible d’effacer tous les instantanés du lecteur.</string>
 </resources>

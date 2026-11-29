@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">Швидке розташування</string>
     <string name="reader_status_position_horizontal_value">Горизонтальне розташування: %1$d%%</string>
     <string name="reader_status_position_vertical_value">Вертикальне розташування: %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">Знімки сторінок</string>
+    <string name="summary_reader_snapshot_cache_management">Тимчасові зображення сторінок, збережені під час читання.</string>
+    <string name="title_reader_snapshot_usage">Використано місця</string>
+    <string name="reader_snapshot_usage_checking">Перевірка сховища…</string>
+    <string name="summary_reader_snapshot_usage">Використано %1$s</string>
+    <string name="clear_reader_snapshots">Очистити знімки сторінок</string>
+    <string name="clear_reader_snapshots_action">Очистити знімки</string>
+    <string name="message_clear_reader_snapshots">Буде видалено лише невикористані знімки сторінок. Знімки, відкриті в читачі, залишаться.</string>
+    <string name="reader_snapshots_cleared">Знімки сторінок очищено.</string>
+    <string name="reader_snapshots_skipped">Знімки використовуються. Закрийте читач і спробуйте ще раз.</string>
+    <string name="reader_snapshots_clear_failed">Не вдалося повністю очистити знімки сторінок.</string>
 </resources>

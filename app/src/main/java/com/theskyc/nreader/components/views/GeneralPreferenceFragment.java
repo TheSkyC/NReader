@@ -487,6 +487,19 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 return true;
             });
 
+            Preference clearReaderSnapshots = Objects.requireNonNull(
+                findPreference(getString(R.string.preference_key_reader_snapshot_clear)));
+            clearReaderSnapshots.setOnPreferenceClickListener(preference -> {
+                new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.clear_reader_snapshots)
+                    .setMessage(R.string.message_clear_reader_snapshots)
+                    .setNegativeButton(R.string.no, null)
+                    .setPositiveButton(R.string.yes,
+                        (dialog, which) -> clearReaderSnapshots(clearReaderSnapshots))
+                    .show();
+                return true;
+            });
+
             ListPreference favoriteStateLimit = Objects.requireNonNull(
                 findPreference(getString(R.string.preference_key_online_favorite_state_limit)));
             favoriteStateLimit.setSummaryProvider(preference -> {
@@ -850,21 +863,33 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         SettingsActivity activity = act;
         if (!isAdded() || !isResumed() || activity == null) return;
         Preference overview = findPreference(getString(R.string.preference_key_managed_cache_usage));
-        if (overview == null) return;
+        Preference readerSnapshotUsage = findPreference(
+            getString(R.string.preference_key_reader_snapshot_usage));
+        if (overview == null && readerSnapshotUsage == null) return;
         int generation = managedCacheGeneration.incrementAndGet();
-        overview.setEnabled(false);
-        overview.setSummary(R.string.managed_cache_usage_checking);
+        if (overview != null) {
+            overview.setEnabled(false);
+            overview.setSummary(R.string.managed_cache_usage_checking);
+        }
+        if (readerSnapshotUsage != null)
+            readerSnapshotUsage.setSummary(R.string.reader_snapshot_usage_checking);
         ManagedCacheStorage.measure(activity, usage -> {
             if (!isAdded() || getActivity() != activity || activity.isFinishing()
                 || managedCacheGeneration.get() != generation) return;
             managedCacheUsage = usage;
-            overview.setEnabled(true);
-            long total = usage.totalBytes();
-            if (total == ManagedCacheStorage.UNAVAILABLE) {
-                overview.setSummary(R.string.managed_cache_usage_unavailable);
-            } else {
-                overview.setSummary(getString(R.string.summary_managed_cache_usage,
-                    Formatter.formatFileSize(activity, total)));
+            if (overview != null) {
+                overview.setEnabled(true);
+                long total = usage.totalBytes();
+                if (total == ManagedCacheStorage.UNAVAILABLE) {
+                    overview.setSummary(R.string.managed_cache_usage_unavailable);
+                } else {
+                    overview.setSummary(getString(R.string.summary_managed_cache_usage,
+                        Formatter.formatFileSize(activity, total)));
+                }
+            }
+            if (readerSnapshotUsage != null) {
+                String size = formatManagedCacheBytes(usage.readerSnapshotBytes);
+                readerSnapshotUsage.setSummary(getString(R.string.summary_reader_snapshot_usage, size));
             }
         });
     }
@@ -917,6 +942,23 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         });
     }
 
+    private void clearReaderSnapshots(Preference clearPreference) {
+        SettingsActivity activity = act;
+        if (activity == null) return;
+        clearPreference.setEnabled(false);
+        ManagedCacheStorage.clearReaderSnapshots(activity, status -> {
+            if (!isAdded() || getActivity() != activity || activity.isFinishing()) return;
+            clearPreference.setEnabled(true);
+            updateManagedCacheUsage();
+            updateCacheClearSummaries();
+            int message = status == ManagedCacheStorage.ReaderSnapshotClearStatus.CLEARED
+                ? R.string.reader_snapshots_cleared
+                : status == ManagedCacheStorage.ReaderSnapshotClearStatus.SKIPPED_ACTIVE
+                    ? R.string.reader_snapshots_skipped : R.string.reader_snapshots_clear_failed;
+            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+        });
+    }
+
     private void updateFavoriteCacheUsage() {
         if (!isAdded() || act == null) return;
         Preference usage = findPreference(getString(R.string.preference_key_online_favorite_state_usage));
@@ -941,6 +983,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             CacheClearHistory.Category.FAVORITE_PAGES);
         setCacheClearSummary(R.string.preference_key_search_pages_clear, CacheClearHistory.Category.BROWSE_PAGES);
         setCacheClearSummary(R.string.preference_key_gallery_detail_clear, CacheClearHistory.Category.GALLERY_DETAILS);
+        setCacheClearSummary(R.string.preference_key_reader_snapshot_clear,
+            CacheClearHistory.Category.READER_SNAPSHOTS);
         Preference clearAll = findPreference(getString(R.string.preference_key_managed_cache_clear));
         if (clearAll != null) {
             clearAll.setSummary(cacheClearSummary(CacheClearHistory.lastManagedClearAt(act),

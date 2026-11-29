@@ -900,4 +900,17 @@
     <string name="tag_translation_zh_hans_source_url" translatable="false">https://github.com/TheSkyC/NReader/blob/main/feed/translations/README.md</string>
     <string name="tag_translation_zh_hans_license_url" translatable="false">https://github.com/TheSkyC/NReader/blob/main/feed/translations/LICENSE-zh-Hans.md</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
+    <string name="preference_key_reader_snapshot_usage" translatable="false">reader_snapshot_usage</string>
+    <string name="preference_key_reader_snapshot_clear" translatable="false">reader_snapshot_clear</string>
+    <string name="settings_reader_snapshot_cache">Reader snapshots</string>
+    <string name="summary_reader_snapshot_cache_management">Temporary page snapshots created while reading.</string>
+    <string name="title_reader_snapshot_usage">Storage used</string>
+    <string name="reader_snapshot_usage_checking">Checking storage…</string>
+    <string name="summary_reader_snapshot_usage">%1$s used</string>
+    <string name="clear_reader_snapshots">Clear reader snapshots</string>
+    <string name="clear_reader_snapshots_action">Clear snapshots</string>
+    <string name="message_clear_reader_snapshots">Only idle reader page snapshots will be removed. Snapshots in use by an active reader are kept.</string>
+    <string name="reader_snapshots_cleared">Reader snapshots cleared.</string>
+    <string name="reader_snapshots_skipped">Reader snapshots are in use. Close the reader and try again.</string>
+    <string name="reader_snapshots_clear_failed">Could not clear reader snapshots. Some files may remain.</string>
 </resources>

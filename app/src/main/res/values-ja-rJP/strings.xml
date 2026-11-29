@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">位置のプリセット</string>
     <string name="reader_status_position_horizontal_value">横位置: %1$d%%</string>
     <string name="reader_status_position_vertical_value">縦位置: %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">リーダーのスナップショット</string>
+    <string name="summary_reader_snapshot_cache_management">読書中に一時保存されたページ画像です。</string>
+    <string name="title_reader_snapshot_usage">使用容量</string>
+    <string name="reader_snapshot_usage_checking">ストレージを確認しています…</string>
+    <string name="summary_reader_snapshot_usage">使用量 %1$s</string>
+    <string name="clear_reader_snapshots">スナップショットを削除</string>
+    <string name="clear_reader_snapshots_action">スナップショットを削除</string>
+    <string name="message_clear_reader_snapshots">未使用のページ画像だけを削除します。読書中に使用している画像は保持されます。</string>
+    <string name="reader_snapshots_cleared">リーダーのスナップショットを削除しました。</string>
+    <string name="reader_snapshots_skipped">スナップショットは使用中です。リーダーを閉じてから再試行してください。</string>
+    <string name="reader_snapshots_clear_failed">リーダーのスナップショットをすべて削除できませんでした。</string>
 </resources>

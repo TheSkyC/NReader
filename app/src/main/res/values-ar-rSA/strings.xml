@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">موضع سريع</string>
     <string name="reader_status_position_horizontal_value">الموضع الأفقي: %1$d%%</string>
     <string name="reader_status_position_vertical_value">الموضع العمودي: %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">لقطات القارئ</string>
+    <string name="summary_reader_snapshot_cache_management">لقطات مؤقتة للصفحات تُنشأ أثناء القراءة.</string>
+    <string name="title_reader_snapshot_usage">المساحة المستخدمة</string>
+    <string name="reader_snapshot_usage_checking">جارٍ فحص مساحة التخزين…</string>
+    <string name="summary_reader_snapshot_usage">المستخدم: %1$s</string>
+    <string name="clear_reader_snapshots">مسح لقطات القارئ</string>
+    <string name="clear_reader_snapshots_action">مسح اللقطات</string>
+    <string name="message_clear_reader_snapshots">ستُحذف لقطات الصفحات غير المستخدمة فقط. ستبقى اللقطات التي يستخدمها قارئ نشط.</string>
+    <string name="reader_snapshots_cleared">تم مسح لقطات القارئ.</string>
+    <string name="reader_snapshots_skipped">لقطات القارئ قيد الاستخدام. أغلق القارئ ثم حاول مجددًا.</string>
+    <string name="reader_snapshots_clear_failed">تعذر مسح لقطات القارئ. قد تبقى بعض الملفات.</string>
 </resources>

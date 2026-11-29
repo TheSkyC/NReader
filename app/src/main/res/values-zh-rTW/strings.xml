@@ -748,4 +748,15 @@
     <string name="reader_status_position_corners">快速定位</string>
     <string name="reader_status_position_horizontal_value">水平位置：%1$d%%</string>
     <string name="reader_status_position_vertical_value">垂直位置：%1$d%%</string>
+    <string name="settings_reader_snapshot_cache">閱讀器頁面快照</string>
+    <string name="summary_reader_snapshot_cache_management">閱讀期間暫存的頁面影像。</string>
+    <string name="title_reader_snapshot_usage">已使用空間</string>
+    <string name="reader_snapshot_usage_checking">正在檢查儲存空間…</string>
+    <string name="summary_reader_snapshot_usage">佔用 %1$s</string>
+    <string name="clear_reader_snapshots">清除閱讀器快照</string>
+    <string name="clear_reader_snapshots_action">清除快照</string>
+    <string name="message_clear_reader_snapshots">只會刪除目前未使用的頁面快照。閱讀器正在使用的快照會予以保留。</string>
+    <string name="reader_snapshots_cleared">已清除閱讀器快照。</string>
+    <string name="reader_snapshots_skipped">快照目前正在使用中。請關閉閱讀器後再試一次。</string>
+    <string name="reader_snapshots_clear_failed">無法完整清除閱讀器快照，部分檔案可能仍會保留。</string>
 </resources>

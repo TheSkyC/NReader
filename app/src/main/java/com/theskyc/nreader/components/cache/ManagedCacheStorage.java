@@ -33,6 +33,16 @@ public final class ManagedCacheStorage {
         void onComplete(@NonNull ClearResult result);
     }
 
+    public enum ReaderSnapshotClearStatus {
+        CLEARED,
+        SKIPPED_ACTIVE,
+        FAILED
+    }
+
+    public interface ReaderSnapshotClearCallback {
+        void onComplete(@NonNull ReaderSnapshotClearStatus status);
+    }
+
     public static final class ClearResult {
         public final long imageCacheBytes;
         @Nullable public final Exception imageError;
@@ -133,6 +143,28 @@ public final class ManagedCacheStorage {
             GalleryDetailCacheStore.cancelPendingClear(detailClear);
             throw error;
         }
+    }
+
+    public static void clearReaderSnapshots(@NonNull Context context,
+                                            @NonNull ReaderSnapshotClearCallback callback) {
+        Context application = context.getApplicationContext();
+        Handler main = new Handler(Looper.getMainLooper());
+        worker.execute(() -> {
+            ReaderSnapshotClearStatus status;
+            try {
+                if (ContinuousPageAdapter.clearIdleSnapshots(application)) {
+                    CacheClearHistory.record(application, CacheClearHistory.Category.READER_SNAPSHOTS);
+                    status = ReaderSnapshotClearStatus.CLEARED;
+                } else {
+                    status = ReaderSnapshotClearStatus.SKIPPED_ACTIVE;
+                }
+            } catch (IOException | RuntimeException error) {
+                LogUtility.w("Unable to clear reader snapshot cache", error);
+                status = ReaderSnapshotClearStatus.FAILED;
+            }
+            ReaderSnapshotClearStatus result = status;
+            main.post(() -> callback.onComplete(result));
+        });
     }
 
     static boolean clearGalleryDetails(Context application, GalleryDetailCacheStore.ClearToken token) {

@@ -697,4 +697,15 @@
     <string name="reader_status_position_corners">Быстрое размещение</string>
     <string name="reader_status_position_horizontal_value">По горизонтали: %1$d%%</string>
     <string name="reader_status_position_vertical_value">По вертикали: %1$d%%</string>
+    <string name="settings_reader_snapshot_cache">Снимки страниц</string>
+    <string name="summary_reader_snapshot_cache_management">Временные изображения страниц, сохранённые во время чтения.</string>
+    <string name="title_reader_snapshot_usage">Занято места</string>
+    <string name="reader_snapshot_usage_checking">Проверка хранилища…</string>
+    <string name="summary_reader_snapshot_usage">Занято: %1$s</string>
+    <string name="clear_reader_snapshots">Очистить снимки страниц</string>
+    <string name="clear_reader_snapshots_action">Очистить снимки</string>
+    <string name="message_clear_reader_snapshots">Будут удалены только неиспользуемые снимки страниц. Снимки, открытые в активной читалке, останутся.</string>
+    <string name="reader_snapshots_cleared">Снимки страниц очищены.</string>
+    <string name="reader_snapshots_skipped">Снимки используются. Закройте читалку и повторите попытку.</string>
+    <string name="reader_snapshots_clear_failed">Не удалось полностью очистить снимки страниц.</string>
 </resources>
