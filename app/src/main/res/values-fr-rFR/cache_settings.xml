@@ -25,7 +25,9 @@
         <item>10 240 états</item>
     </string-array>
     <string name="title_online_favorite_state_usage">États de favoris en cache</string>
-    <string name="summary_online_favorite_state_usage">En mémoire pour ce compte : %1$d</string>
+    <string name="summary_online_favorite_state_usage">En mémoire : %1$d états\nEnregistrés pour ce compte : %2$d états (données JSON : %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">Connectez-vous pour consulter l’utilisation du cache des favoris.</string>
+    <string name="online_favorite_state_usage_unavailable">Utilisation du cache des favoris indisponible.</string>
     <string name="online_favorite_cache_showing">Favoris enregistrés le %1$s affichés pendant l’actualisation</string>
     <string name="online_favorite_cache_showing_stale">Anciens favoris enregistrés le %1$s affichés pendant l’actualisation</string>
     <string name="online_favorite_cache_refresh_failed">Impossible d’actualiser les favoris. Les résultats enregistrés restent affichés.</string>

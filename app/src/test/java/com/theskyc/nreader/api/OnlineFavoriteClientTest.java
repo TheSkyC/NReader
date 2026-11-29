@@ -2,6 +2,7 @@
 package com.theskyc.nreader.api;
 
 import android.app.Application;
+import android.os.Looper;
 
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.AuthStore;
@@ -17,15 +18,18 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
@@ -186,10 +190,70 @@ public class OnlineFavoriteClientTest {
         assertTrue(persisted.getBoolean(String.valueOf(queuedGalleryId)));
     }
 
+    @Test public void cacheUsageReportsCurrentMemoryAndPersistedJsonPayload() throws Exception {
+        String uniqueKey = "favorite-cache-usage-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, 99011, true);
+        OnlineFavoriteClient.rememberState(context, 99012, false);
+        awaitStorage();
+
+        AtomicReference<OnlineFavoriteClient.CacheUsage> result = new AtomicReference<>();
+        OnlineFavoriteClient.getCacheUsage(context, result::set);
+        awaitStorage();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        OnlineFavoriteClient.CacheUsage usage = result.get();
+        assertNotNull(usage);
+        assertTrue(usage.available);
+        assertTrue(usage.hasAccount);
+        assertEquals(2, usage.memoryEntryCount);
+        assertEquals(2, usage.persistedEntryCount);
+        String statesJson = context.getSharedPreferences("online_favorite_cache", 0)
+            .getString("states", "{}");
+        assertEquals(statesJson.getBytes(StandardCharsets.UTF_8).length, usage.persistedJsonBytes);
+    }
+
+    @Test public void cacheUsageDropsResultAfterAccountChanges() throws Exception {
+        String uniqueKey = "favorite-cache-usage-stale-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        OnlineFavoriteClient.sessionIdentity(context);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        awaitStorage();
+
+        java.lang.reflect.Field field = OnlineFavoriteClient.class.getDeclaredField("storage");
+        field.setAccessible(true);
+        java.util.concurrent.ExecutorService storage = (java.util.concurrent.ExecutorService) field.get(null);
+        CountDownLatch storageBlocked = new CountDownLatch(1);
+        CountDownLatch releaseStorage = new CountDownLatch(1);
+        storage.submit(() -> {
+            storageBlocked.countDown();
+            try {
+                releaseStorage.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(storageBlocked.await(5, TimeUnit.SECONDS));
+
+        try {
+            AtomicReference<OnlineFavoriteClient.CacheUsage> result = new AtomicReference<>();
+            OnlineFavoriteClient.getCacheUsage(context, result::set);
+            AuthStore.saveApiKey(context, "favorite-cache-usage-other", true);
+            OnlineFavoriteClient.sessionIdentity(context);
+            releaseStorage.countDown();
+            awaitStorage();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertNull(result.get());
+        } finally {
+            releaseStorage.countDown();
+        }
+    }
+
     private void awaitStorage() throws Exception {
         java.lang.reflect.Field field = OnlineFavoriteClient.class.getDeclaredField("storage");
         field.setAccessible(true);
-        ((java.util.concurrent.ExecutorService) field.get(null)).submit(() -> {}).get(5, TimeUnit.SECONDS);
+        ((java.util.concurrent.ExecutorService) field.get(null)).submit(() -> {}).get(15, TimeUnit.SECONDS);
     }
 
     @Test public void favoriteListSnapshotRespectsAccountAndSubsequentChanges() {

@@ -228,6 +228,13 @@ public class LocalizationTest {
             assertFalse(languageTag, resources.getString(R.string.settings_cache_management).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.summary_image_cache_management).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.summary_online_favorite_cache_management).isEmpty());
+            String favoriteStateUsage = resources.getString(R.string.summary_online_favorite_state_usage,
+                12, 8, "240 bytes");
+            assertFalse(languageTag, favoriteStateUsage.contains("%1$")
+                || favoriteStateUsage.contains("%2$") || favoriteStateUsage.contains("%3$"));
+            assertTrue(languageTag, favoriteStateUsage.contains("240 bytes"));
+            assertFalse(languageTag, resources.getString(R.string.online_favorite_state_usage_no_account).isEmpty());
+            assertFalse(languageTag, resources.getString(R.string.online_favorite_state_usage_unavailable).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.summary_search_page_cache_management).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_cache_management).isEmpty());
             assertFalse(languageTag, resources.getString(R.string.cached_content_status_title).isEmpty());

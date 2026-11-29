@@ -25,7 +25,9 @@
         <item>10.240 estados</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Estados favoritos en caché</string>
-    <string name="summary_online_favorite_state_usage">En memoria para esta cuenta: %1$d</string>
+    <string name="summary_online_favorite_state_usage">En memoria: %1$d estados\nGuardados para esta cuenta: %2$d estados (datos JSON: %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">Inicia sesión para consultar el uso de la caché de favoritos.</string>
+    <string name="online_favorite_state_usage_unavailable">No se pudo consultar el uso de la caché de favoritos.</string>
     <string name="online_favorite_cache_showing">Se muestran los favoritos guardados el %1$s mientras se actualizan</string>
     <string name="online_favorite_cache_showing_stale">Se muestran favoritos guardados anteriormente el %1$s mientras se actualizan</string>
     <string name="online_favorite_cache_refresh_failed">No se pudieron actualizar los favoritos. Se muestran los resultados guardados.</string>

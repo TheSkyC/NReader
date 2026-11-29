@@ -22,6 +22,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -68,6 +69,27 @@ public final class OnlineFavoriteClient {
         void onSuccess(boolean favorited);
         void onFailure();
         default void onUncertain() { onFailure(); }
+    }
+
+    public interface CacheUsageCallback {
+        void onResult(@NonNull CacheUsage usage);
+    }
+
+    public static final class CacheUsage {
+        public final int memoryEntryCount;
+        public final int persistedEntryCount;
+        public final long persistedJsonBytes;
+        public final boolean hasAccount;
+        public final boolean available;
+
+        private CacheUsage(int memoryEntryCount, int persistedEntryCount, long persistedJsonBytes,
+                           boolean hasAccount, boolean available) {
+            this.memoryEntryCount = memoryEntryCount;
+            this.persistedEntryCount = persistedEntryCount;
+            this.persistedJsonBytes = persistedJsonBytes;
+            this.hasAccount = hasAccount;
+            this.available = available;
+        }
     }
 
     private OnlineFavoriteClient() {
@@ -219,6 +241,58 @@ public final class OnlineFavoriteClient {
         synchronized (confirmedStates) {
             return confirmedStates.size();
         }
+    }
+
+    public static void getCacheUsage(@NonNull Context context, @NonNull CacheUsageCallback callback) {
+        Context application = context.getApplicationContext();
+        String requestedIdentity = identity(application);
+        long requestedGeneration;
+        synchronized (confirmedStates) {
+            requestedGeneration = identityVersion;
+        }
+        storage.execute(() -> {
+            int persistedCount = 0;
+            long payloadBytes = 0;
+            boolean available = true;
+            if (requestedIdentity != null) {
+                try {
+                    SharedPreferences preferences = application.getSharedPreferences(
+                        CACHE_PREFERENCES, Context.MODE_PRIVATE);
+                    if (requestedIdentity.equals(preferences.getString("identity", null))) {
+                        String statesJson = preferences.getString("states", "{}");
+                        JSONObject states = new JSONObject(statesJson);
+                        payloadBytes = statesJson.getBytes(StandardCharsets.UTF_8).length;
+                        java.util.Iterator<String> keys = states.keys();
+                        while (keys.hasNext()) {
+                            String id = keys.next();
+                            int galleryId;
+                            try {
+                                galleryId = Integer.parseInt(id);
+                            } catch (NumberFormatException ignored) {
+                                continue;
+                            }
+                            if (galleryId > 0 && states.opt(id) instanceof Boolean) persistedCount++;
+                        }
+                    }
+                } catch (JSONException | RuntimeException exception) {
+                    available = false;
+                    LogUtility.w("Unable to measure online favorite cache", exception);
+                }
+            }
+            int measuredPersistedCount = persistedCount;
+            long measuredPayloadBytes = payloadBytes;
+            boolean measurementAvailable = available;
+            main.post(() -> {
+                int memoryCount;
+                synchronized (confirmedStates) {
+                    if (requestedGeneration != identityVersion
+                        || !java.util.Objects.equals(requestedIdentity, activeIdentity)) return;
+                    memoryCount = confirmedStates.size();
+                }
+                callback.onResult(new CacheUsage(memoryCount, measuredPersistedCount,
+                    measuredPayloadBytes, requestedIdentity != null, measurementAvailable));
+            });
+        });
     }
 
     static final class FavoriteListSnapshot {

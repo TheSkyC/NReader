@@ -23,7 +23,9 @@
     <string name="summary_online_favorite_state_limit">Limit for this account: %1$s. Least recently used states are evicted first.</string>
     <string name="online_favorite_state_limit_default">512 states</string>
     <string name="title_online_favorite_state_usage">Cached favorite states</string>
-    <string name="summary_online_favorite_state_usage">In memory for the current account: %1$d</string>
+    <string name="summary_online_favorite_state_usage">Memory: %1$d states\nSaved for this account: %2$d states (%3$s JSON payload)</string>
+    <string name="online_favorite_state_usage_no_account">Log in to view favorite status cache usage.</string>
+    <string name="online_favorite_state_usage_unavailable">Favorite status cache usage unavailable.</string>
     <string name="online_favorite_cache_showing">Showing cached favorites from %1$s while refreshing</string>
     <string name="online_favorite_cache_showing_stale">Showing an older saved favorites page from %1$s while refreshing</string>
     <string name="online_favorite_cache_refresh_failed">Couldn’t refresh favorites. Showing saved results.</string>

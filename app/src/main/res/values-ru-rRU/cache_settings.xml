@@ -25,7 +25,9 @@
         <item>10 240 состояний</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Состояния избранного в кэше</string>
-    <string name="summary_online_favorite_state_usage">В памяти для этого аккаунта: %1$d</string>
+    <string name="summary_online_favorite_state_usage">В памяти: %1$d состояний\nСохранено для этого аккаунта: %2$d состояний (данные JSON: %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">Войдите, чтобы посмотреть использование кэша избранного.</string>
+    <string name="online_favorite_state_usage_unavailable">Не удалось измерить использование кэша избранного.</string>
     <string name="online_favorite_cache_showing">Во время обновления показаны избранные, сохранённые %1$s</string>
     <string name="online_favorite_cache_showing_stale">Во время обновления показаны старые избранные, сохранённые %1$s</string>
     <string name="online_favorite_cache_refresh_failed">Не удалось обновить избранное. Показаны сохранённые результаты.</string>

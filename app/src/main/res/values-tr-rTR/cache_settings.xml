@@ -25,7 +25,9 @@
         <item>10.240 durum</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Önbelleğe alınan favori durumları</string>
-    <string name="summary_online_favorite_state_usage">Bu hesap için bellekte: %1$d</string>
+    <string name="summary_online_favorite_state_usage">Bellekte: %1$d durum\nBu hesap için kaydedilen: %2$d durum (JSON verisi: %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">Favori durumu önbelleği kullanımını görmek için giriş yapın.</string>
+    <string name="online_favorite_state_usage_unavailable">Favori durumu önbelleği kullanımı ölçülemiyor.</string>
     <string name="online_favorite_cache_showing">Güncellenirken %1$s tarihinde kaydedilen favoriler gösteriliyor</string>
     <string name="online_favorite_cache_showing_stale">Güncelleme sırasında %1$s tarihinde kaydedilmiş eski favoriler gösteriliyor</string>
     <string name="online_favorite_cache_refresh_failed">Favoriler güncellenemedi. Kaydedilmiş sonuçlar gösteriliyor.</string>

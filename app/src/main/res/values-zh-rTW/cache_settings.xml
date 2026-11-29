@@ -25,7 +25,9 @@
         <item>10,240 筆狀態</item>
     </string-array>
     <string name="title_online_favorite_state_usage">已快取的收藏狀態</string>
-    <string name="summary_online_favorite_state_usage">目前帳戶記憶體中的狀態數：%1$d 筆</string>
+    <string name="summary_online_favorite_state_usage">記憶體：%1$d 筆\n目前帳戶已儲存：%2$d 筆（JSON 資料：%3$s）</string>
+    <string name="online_favorite_state_usage_no_account">登入後即可查看收藏狀態快取用量。</string>
+    <string name="online_favorite_state_usage_unavailable">無法取得收藏狀態快取用量。</string>
     <string name="online_favorite_cache_showing">正在更新，顯示的是 %1$s 儲存的收藏</string>
     <string name="online_favorite_cache_showing_stale">正在更新，顯示的是 %1$s 儲存的較舊收藏</string>
     <string name="online_favorite_cache_refresh_failed">收藏更新失敗，目前顯示的是已快取結果。</string>

@@ -910,10 +910,19 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     private void updateFavoriteCacheUsage() {
         if (!isAdded() || act == null) return;
         Preference usage = findPreference(getString(R.string.preference_key_online_favorite_state_usage));
-        if (usage != null) {
-            usage.setSummary(getString(R.string.summary_online_favorite_state_usage,
-                OnlineFavoriteClient.cachedStateCount(act)));
-        }
+        if (usage == null) return;
+        OnlineFavoriteClient.getCacheUsage(act, cacheUsage -> {
+            if (!isAdded() || !isResumed()) return;
+            if (!cacheUsage.available) {
+                usage.setSummary(R.string.online_favorite_state_usage_unavailable);
+            } else if (!cacheUsage.hasAccount) {
+                usage.setSummary(R.string.online_favorite_state_usage_no_account);
+            } else {
+                usage.setSummary(getString(R.string.summary_online_favorite_state_usage,
+                    cacheUsage.memoryEntryCount, cacheUsage.persistedEntryCount,
+                    Formatter.formatFileSize(requireContext(), cacheUsage.persistedJsonBytes)));
+            }
+        });
     }
 
     private void scheduleGalleryDetailCacheTrim() {

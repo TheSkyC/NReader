@@ -25,7 +25,9 @@
         <item>10,240 条状态</item>
     </string-array>
     <string name="title_online_favorite_state_usage">已缓存的收藏状态</string>
-    <string name="summary_online_favorite_state_usage">当前账号内存中的状态数：%1$d 条</string>
+    <string name="summary_online_favorite_state_usage">内存：%1$d 条\n当前账号已保存：%2$d 条（JSON 数据：%3$s）</string>
+    <string name="online_favorite_state_usage_no_account">登录后可查看收藏状态缓存占用。</string>
+    <string name="online_favorite_state_usage_unavailable">无法获取收藏状态缓存占用。</string>
     <string name="online_favorite_cache_showing">正在刷新，显示的是 %1$s 保存的收藏</string>
     <string name="online_favorite_cache_showing_stale">正在刷新，显示的是 %1$s 保存的较旧收藏</string>
     <string name="online_favorite_cache_refresh_failed">收藏刷新失败，当前显示的是已缓存结果。</string>

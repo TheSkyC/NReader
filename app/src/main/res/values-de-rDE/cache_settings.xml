@@ -25,7 +25,9 @@
         <item>10.240 Status</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Gespeicherte Favoritenstatus</string>
-    <string name="summary_online_favorite_state_usage">Im Speicher für dieses Konto: %1$d</string>
+    <string name="summary_online_favorite_state_usage">Im Speicher: %1$d Status\nFür dieses Konto gespeichert: %2$d Status (%3$s JSON-Daten)</string>
+    <string name="online_favorite_state_usage_no_account">Melde dich an, um die Nutzung des Favoritenstatus-Caches zu sehen.</string>
+    <string name="online_favorite_state_usage_unavailable">Die Nutzung des Favoritenstatus-Caches ist nicht verfügbar.</string>
     <string name="online_favorite_cache_showing">Gespeicherte Favoriten vom %1$s werden während der Aktualisierung angezeigt</string>
     <string name="online_favorite_cache_showing_stale">Ältere gespeicherte Favoriten vom %1$s werden während der Aktualisierung angezeigt</string>
     <string name="online_favorite_cache_refresh_failed">Favoriten konnten nicht aktualisiert werden. Gespeicherte Ergebnisse werden angezeigt.</string>

@@ -16,7 +16,9 @@
     <string name="image_cache_cleared">تم مسح ذاكرة الصور المؤقتة</string>
     <string name="image_cache_clear_failed">تعذر مسح ذاكرة الصور المؤقتة</string>
     <string name="title_online_favorite_state_usage">حالات المفضلة المخزنة</string>
-    <string name="summary_online_favorite_state_usage">في الذاكرة للحساب الحالي: %1$d</string>
+    <string name="summary_online_favorite_state_usage">في الذاكرة: %1$d حالة\nالمحفوظ لهذا الحساب: %2$d حالة (بيانات JSON: %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">سجّل الدخول لعرض استخدام ذاكرة حالات المفضلة.</string>
+    <string name="online_favorite_state_usage_unavailable">تعذر قياس استخدام ذاكرة حالات المفضلة.</string>
     <string name="online_favorite_cache_showing">عرض المفضلة المحفوظة من %1$s أثناء التحديث</string>
     <string name="online_favorite_cache_showing_stale">عرض صفحة المفضلة الأقدم المحفوظة في %1$s أثناء التحديث</string>
     <string name="online_favorite_cache_refresh_failed">تعذر تحديث المفضلة. يتم عرض النتائج المحفوظة.</string>

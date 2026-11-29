@@ -25,7 +25,9 @@
         <item>10 240 станів</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Стани обраного в кеші</string>
-    <string name="summary_online_favorite_state_usage">У пам’яті для цього облікового запису: %1$d</string>
+    <string name="summary_online_favorite_state_usage">У пам’яті: %1$d станів\nЗбережено для цього облікового запису: %2$d станів (дані JSON: %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">Увійдіть, щоб переглянути використання кешу обраного.</string>
+    <string name="online_favorite_state_usage_unavailable">Не вдалося виміряти використання кешу обраного.</string>
     <string name="online_favorite_cache_showing">Під час оновлення показано обране, збережене %1$s</string>
     <string name="online_favorite_cache_showing_stale">Під час оновлення показано давніше обране, збережене %1$s</string>
     <string name="online_favorite_cache_refresh_failed">Не вдалося оновити обране. Показано збережені результати.</string>
