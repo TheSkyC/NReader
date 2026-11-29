@@ -1017,7 +1017,9 @@ public final class OnlineFavoritePageStore {
     private void compact() {
         if (database.inTransaction()) return;
         try {
-            database.execSQL("PRAGMA incremental_vacuum(32)");
+            try (Cursor cursor = database.rawQuery("PRAGMA incremental_vacuum", null)) {
+                cursor.moveToFirst();
+            }
         } catch (RuntimeException error) {
             LogUtility.w("Unable to compact online favorite page cache", error);
         }

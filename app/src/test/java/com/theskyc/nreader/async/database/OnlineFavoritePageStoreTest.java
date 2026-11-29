@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import com.theskyc.nreader.R;
@@ -17,6 +18,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -94,6 +96,50 @@ public class OnlineFavoritePageStoreTest {
         assertEquals(1, store.cacheMetrics().refreshFailures);
         store.finishRequest(stale);
         store.finishRequest(current);
+    }
+
+    @Test public void maintenanceReclaimsAllIncrementalVacuumPages() throws Exception {
+        File file = File.createTempFile("favorite-cache-vacuum", ".db",
+            RuntimeEnvironment.getApplication().getCacheDir());
+        SQLiteDatabase fileDatabase = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null,
+            SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.CREATE_IF_NECESSARY);
+        try {
+            OnlineFavoritePageStore.initializeDatabase(fileDatabase);
+            assertEquals(2, pragmaInt(fileDatabase, "auto_vacuum"));
+            OnlineFavoritePageStore fileStore = new OnlineFavoritePageStore(fileDatabase);
+            ContentValues values = new ContentValues();
+            values.put("identity_hash", "a".repeat(64));
+            values.put("request_hash", "b".repeat(64));
+            values.put("schema_version", 1);
+            values.put("page_count", 1);
+            values.put("synced_at", 1);
+            values.put("accessed_at", 1);
+            values.put("payload_bytes", 8192);
+            values.put("payload", "x".repeat(8192));
+            values.put("write_token", 1);
+            values.put("collection_hash", "c".repeat(64));
+            values.put("page_number", 1);
+            for (int i = 0; i < 128; i++) {
+                values.put("request_hash", String.format(java.util.Locale.ROOT, "%064x", i + 1));
+                assertTrue(fileDatabase.insert(OnlineFavoritePageStore.TABLE_NAME, null, values) > 0);
+            }
+            fileDatabase.delete(OnlineFavoritePageStore.TABLE_NAME, null, null);
+            assertTrue(pragmaInt(fileDatabase, "freelist_count") > 32);
+
+            fileStore.compactAfterMaintenance();
+
+            assertEquals(0, pragmaInt(fileDatabase, "freelist_count"));
+        } finally {
+            fileDatabase.close();
+            file.delete();
+        }
+    }
+
+    private static int pragmaInt(SQLiteDatabase database, String name) {
+        try (Cursor cursor = database.rawQuery("PRAGMA " + name, null)) {
+            assertTrue(cursor.moveToFirst());
+            return cursor.getInt(0);
+        }
     }
 
     @Test public void versionFourUpgradePreservesPagesAndExistingMetrics() throws Exception {
