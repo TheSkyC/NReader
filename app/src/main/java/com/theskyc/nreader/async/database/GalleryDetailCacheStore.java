@@ -268,6 +268,7 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             } finally {
                 database.endTransaction();
             }
+            compactLocked();
         }
     }
 
@@ -381,6 +382,7 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             }
             if (database.inTransaction()) throw new IllegalStateException("Cannot clear gallery details in an outer transaction");
             database.delete(TABLE, "identity_hash=?", new String[]{identityHash});
+            compactLocked();
         }
     }
 
