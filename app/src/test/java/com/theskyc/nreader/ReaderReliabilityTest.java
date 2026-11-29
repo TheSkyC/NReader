@@ -96,6 +96,16 @@ public class ReaderReliabilityTest {
 
     @Test
     public void prefetchRespectsStoragePressureAndRecoversOnlyWhenResumed() throws Exception {
+        assertPrefetchRespectsStoragePressureAndRecoversOnlyWhenResumed();
+    }
+
+    @Test
+    @Config(sdk = 33)
+    public void prefetchStorageObserverWorksOnAndroid13() throws Exception {
+        assertPrefetchRespectsStoragePressureAndRecoversOnlyWhenResumed();
+    }
+
+    private void assertPrefetchRespectsStoragePressureAndRecoversOnlyWhenResumed() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear().commit();
@@ -109,7 +119,8 @@ public class ReaderReliabilityTest {
                 ZoomActivity.class, readerIntent(application, folder)).setup()) {
                 ZoomActivity activity = controller.get();
                 List<Integer> started = new ArrayList<>();
-                assertTrue("Storage observer registration failed", (boolean) ReflectionHelpers.getField(activity, "readerStorageReceiverRegistered"));
+                assertTrue("Storage observer registration failed",
+                    (boolean) ReflectionHelpers.getField(activity, "readerStorageReceiverRegistered"));
                 ReaderPrefetchQueue queue = new ReaderPrefetchQueue((page, key, complete) -> {
                     started.add(page);
                     return () -> true;
@@ -142,12 +153,6 @@ public class ReaderReliabilityTest {
             application.removeStickyBroadcast(lowStorage);
             NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);
         }
-    }
-
-    @Test
-    @Config(sdk = 33)
-    public void prefetchStorageObserverWorksOnAndroid13() throws Exception {
-        prefetchRespectsStoragePressureAndRecoversOnlyWhenResumed();
     }
 
     @Test
