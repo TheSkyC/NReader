@@ -331,6 +331,19 @@ public final class SearchPageStore {
         }
     }
 
+    public void clearAccount(String identity) {
+        if (identity == null || identity.isEmpty()) throw new IllegalArgumentException("Missing cache identity");
+        String identityHash = sha256(identity);
+        synchronized (REQUEST_LOCK) {
+            String prefix = identityHash + ':';
+            for (Map.Entry<String, RequestState> entry : requests.entrySet()) {
+                if (entry.getKey().startsWith(prefix)) entry.getValue().latestToken = ++nextRequestToken;
+            }
+            if (database.inTransaction()) throw new IllegalStateException("Cannot clear search pages in an outer transaction");
+            database.delete(TABLE_NAME, "identity_hash=?", new String[]{identityHash});
+        }
+    }
+
     public void clearAll() {
         invalidateAll();
         synchronized (REQUEST_LOCK) {

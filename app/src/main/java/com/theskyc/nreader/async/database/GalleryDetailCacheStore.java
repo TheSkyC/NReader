@@ -350,6 +350,21 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         }
     }
 
+    public void clearAccount(@NonNull String identity) {
+        if (identity.isEmpty()) throw new IllegalArgumentException("Missing cache identity");
+        String identityHash = hash("account:" + identity);
+        synchronized (LOCK) {
+            String segment = ':' + identityHash + ':';
+            for (Map.Entry<String, StateReference> entry : requests.entrySet()) {
+                if (!entry.getKey().contains(segment)) continue;
+                RequestState state = entry.getValue().get();
+                if (state != null) state.latestToken = ++nextToken;
+            }
+            if (database.inTransaction()) throw new IllegalStateException("Cannot clear gallery details in an outer transaction");
+            database.delete(TABLE, "identity_hash=?", new String[]{identityHash});
+        }
+    }
+
     public void clearAll(@NonNull ClearToken token) {
         synchronized (LOCK) {
             if (!token.pending) throw new IllegalStateException("Gallery detail cache clear already finished");

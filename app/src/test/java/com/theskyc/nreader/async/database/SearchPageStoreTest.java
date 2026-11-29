@@ -124,6 +124,24 @@ public class SearchPageStoreTest {
         store.finishRequest(request);
     }
 
+    @Test public void accountClearPreservesOtherPartitionsAndRejectsLateWrites() {
+        save("account-a", 1, 100, response(601, "first"));
+        save("account-b", 1, 100, response(602, "second"));
+        save(null, 1, 100, response(603, "guest"));
+        SearchPageStore.Request old = store.beginRequest("account-a", url(1));
+        SearchPageStore.Request other = store.beginRequest("account-b", url(1));
+        try {
+            store.clearAccount("account-a");
+            assertFalse(store.save(old, response(604, "late"), 1, 200));
+            assertNull(load("account-a", 1));
+            assertNotNull(store.load(other, 200));
+            assertNotNull(load(null, 1));
+        } finally {
+            store.finishRequest(old);
+            store.finishRequest(other);
+        }
+    }
+
     @Test public void clearingInvalidatesPendingWritesAndKeepsAggregateMetrics() {
         SearchPageStore.Request request = store.beginRequest("public", url(1));
         assertNull(store.load(request, 100));

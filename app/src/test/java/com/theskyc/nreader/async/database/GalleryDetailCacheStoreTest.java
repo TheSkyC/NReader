@@ -205,6 +205,28 @@ public class GalleryDetailCacheStoreTest {
         }
     }
 
+    @Test public void accountClearPreservesOtherPartitionsAndRejectsLateWrites() {
+        store = new GalleryDetailCacheStore(database, 10, 1024 * 1024);
+        GalleryDetailCacheStore.Request old = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
+        GalleryDetailCacheStore.Request other = GalleryDetailCacheStore.beginRequest(SOURCE, "account-b", 1);
+        GalleryDetailCacheStore.Request guest = GalleryDetailCacheStore.beginRequest(SOURCE, null, 1);
+        try {
+            assertTrue(store.save(old, detail(1, "first"), 100));
+            assertTrue(store.save(other, detail(1, "second"), 100));
+            assertTrue(store.save(guest, detail(1, "guest"), 100));
+            store.clearAccount("account-a");
+            assertFalse(store.save(old, detail(1, "late"), 200));
+            assertFalse(GalleryDetailCacheStore.canDeliverCached(old));
+            assertNotNull(store.load(other, 200));
+            assertNotNull(store.load(guest, 200));
+            assertNull(load(SOURCE, "account-a", 1, 200));
+        } finally {
+            GalleryDetailCacheStore.finishRequest(old);
+            GalleryDetailCacheStore.finishRequest(other);
+            GalleryDetailCacheStore.finishRequest(guest);
+        }
+    }
+
     @Test public void clearBlocksOldRequestsAndOverlappingClears() {
         save(1, 100);
         GalleryDetailCacheStore.Request old = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 1);
