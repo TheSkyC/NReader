@@ -26,6 +26,8 @@ import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import okio.Buffer;
+import okio.BufferedSource;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -107,6 +109,33 @@ public class SearchPageCacheFlowTest {
         }
     }
 
+    @Test
+    public void oversizedUnknownLengthResponseFailsAndPreservesCachedPage() throws Exception {
+        String query = "cache-oversize-" + UUID.randomUUID();
+        Global.client = fixtureClient(chain -> response(chain.request(), 200, page(37, "saved")));
+        run(inspector(query, new InspectorV3.DefaultInspectorResponse() {}));
+
+        char[] oversizedChars = new char[1024 * 1024 + 1];
+        String oversizedBody = new String(oversizedChars);
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        Global.client = fixtureClient(chain -> new Response.Builder().request(chain.request())
+            .protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+            .body(unknownLengthBody(oversizedBody)).build());
+
+        run(query, events);
+
+        assertEquals(java.util.Arrays.asList("cache:37", "failure", "end"), events);
+        SearchPageStore store = SearchPageStore.open(context);
+        try {
+            SearchPageStore.Request request = store.beginRequest(null, inspector(query,
+                new InspectorV3.DefaultInspectorResponse() {}).getUrl());
+            assertNotNull(store.load(request, System.currentTimeMillis()));
+            store.finishRequest(request);
+        } finally {
+            store.close();
+        }
+    }
+
     private void run(String query, List<String> events) throws InterruptedException {
         run(inspector(query, new InspectorV3.DefaultInspectorResponse() {
             @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
@@ -144,6 +173,22 @@ public class SearchPageCacheFlowTest {
     private static Response response(okhttp3.Request request, int code, String body) {
         return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code)
             .message("Fixture").body(ResponseBody.create(body, null)).build();
+    }
+
+    private static ResponseBody unknownLengthBody(String content) {
+        return new ResponseBody() {
+            @Override public okhttp3.MediaType contentType() {
+                return null;
+            }
+
+            @Override public long contentLength() {
+                return -1;
+            }
+
+            @Override public BufferedSource source() {
+                return new Buffer().writeUtf8(content);
+            }
+        };
     }
 
     private static String page(int id, String title) {

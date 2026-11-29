@@ -54,8 +54,11 @@ import java.util.Set;
 
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okio.BufferedSource;
 
 public class InspectorV3 extends Thread implements Parcelable {
+    private static final long MAX_LIST_RESPONSE_BYTES = 1024L * 1024L;
     public static final Creator<InspectorV3> CREATOR = new Creator<>() {
         @Override
         public InspectorV3 createFromParcel(Parcel in) {
@@ -564,11 +567,26 @@ public class InspectorV3 extends Thread implements Parcelable {
         try (Response response = call.execute()) {
             responseCode = response.code();
             retryAfter = response.header("Retry-After");
-            jsonResponse = response.body().string();
+            jsonResponse = readResponseBody(response);
             return response.code() == HttpURLConnection.HTTP_OK;
         } finally {
             activeCall = null;
         }
+    }
+
+    private String readResponseBody(Response response) throws IOException {
+        ResponseBody body = response.body();
+        if (body == null) throw new IOException("API response body is unavailable");
+        if (requestType != ApiRequestType.FAVORITE && !isCacheableListRequest(requestType))
+            return body.string();
+        if (body.contentLength() > MAX_LIST_RESPONSE_BYTES)
+            throw new IOException("List response exceeds the supported size limit");
+
+        BufferedSource source = body.source();
+        if (source.request(MAX_LIST_RESPONSE_BYTES + 1)
+            && source.getBuffer().size() > MAX_LIST_RESPONSE_BYTES)
+            throw new IOException("List response exceeds the supported size limit");
+        return ResponseBody.create(body.contentType(), source.getBuffer().readByteArray()).string();
     }
 
     private String resolveRequestUrl(Context requestContext, boolean accountFavorites) {
