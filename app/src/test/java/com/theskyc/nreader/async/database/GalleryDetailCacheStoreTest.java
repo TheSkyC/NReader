@@ -24,6 +24,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class GalleryDetailCacheStoreTest {
@@ -153,6 +155,50 @@ public class GalleryDetailCacheStoreTest {
         assertEquals(beforeClear.refreshFailures, afterClear.refreshFailures);
         assertEquals(beforeClear.cachedFallbacks, afterClear.cachedFallbacks);
         assertEquals(beforeClear.entryEvictions, afterClear.entryEvictions);
+    }
+
+    @Test public void clearAllReclaimsFreelistPagesInFileDatabase() throws Exception {
+        File file = File.createTempFile("gallery-detail-cache", ".db");
+        assertTrue(file.delete());
+        SQLiteDatabase fileDatabase = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null,
+            SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.CREATE_IF_NECESSARY);
+        try {
+            GalleryDetailCacheStore.initializeDatabase(fileDatabase);
+            fileDatabase.beginTransaction();
+            try {
+                for (int i = 0; i < 18; i++) {
+                    ContentValues values = new ContentValues();
+                    values.put("source_hash", "a".repeat(64));
+                    values.put("identity_hash", "b".repeat(64));
+                    values.put("gallery_id", i + 1);
+                    values.put("schema_version", GalleryDetailCachePayload.SCHEMA_VERSION);
+                    values.put("synced_at", 1);
+                    values.put("accessed_at", 1);
+                    values.put("payload_bytes", 8192);
+                    values.put("payload", "x".repeat(8192));
+                    assertTrue(fileDatabase.insert(GalleryDetailCacheStore.TABLE, null, values) > 0);
+                }
+                fileDatabase.setTransactionSuccessful();
+            } finally {
+                fileDatabase.endTransaction();
+            }
+            fileDatabase.delete(GalleryDetailCacheStore.TABLE, null, null);
+            assertTrue(pragmaInt(fileDatabase, "freelist_count") > 32);
+            GalleryDetailCacheStore fileStore = new GalleryDetailCacheStore(fileDatabase, 250, 32L * 1024 * 1024);
+            GalleryDetailCacheStore.ClearToken token = GalleryDetailCacheStore.markClearPending();
+            fileStore.clearAll(token);
+            assertEquals(0, pragmaInt(fileDatabase, "freelist_count"));
+        } finally {
+            fileDatabase.close();
+            assertTrue(file.delete());
+        }
+    }
+
+    private static int pragmaInt(SQLiteDatabase database, String name) {
+        try (Cursor cursor = database.rawQuery("PRAGMA " + name, null)) {
+            assertTrue(cursor.moveToFirst());
+            return cursor.getInt(0);
+        }
     }
 
     @Test public void staleLookupsDoNotCountAsMisses() {
