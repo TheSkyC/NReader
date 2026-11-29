@@ -73,22 +73,25 @@ final class ReaderPrefetchByteLimitInterceptor implements Interceptor {
                 @Override
                 public long read(@NonNull Buffer sink, long byteCount) throws IOException {
                     if (byteCount == 0) return 0;
-                    synchronized (LimitedBody.this.budget) {
-                        if (LimitedBody.this.expectedLength >= 0
-                            && LimitedBody.this.bytesRead >= LimitedBody.this.expectedLength) return -1;
-                        long remaining = LimitedBody.this.budget.remainingBytes();
-                        if (remaining <= 0) throw new IOException("Reader prefetch byte budget exceeded");
-                        long requested = Math.min(byteCount, remaining);
-                        if (LimitedBody.this.expectedLength >= 0) {
-                            requested = Math.min(requested,
-                                LimitedBody.this.expectedLength - LimitedBody.this.bytesRead);
-                        }
-                        long read = super.read(sink, requested);
+                    if (LimitedBody.this.expectedLength >= 0
+                        && LimitedBody.this.bytesRead >= LimitedBody.this.expectedLength) return -1;
+                    long requested = Math.min(byteCount, 8192);
+                    if (LimitedBody.this.expectedLength >= 0) {
+                        requested = Math.min(requested,
+                            LimitedBody.this.expectedLength - LimitedBody.this.bytesRead);
+                    }
+                    long reserved = LimitedBody.this.budget.reserveBytes(requested);
+                    if (reserved <= 0) throw new IOException("Reader prefetch byte budget exceeded");
+                    long consumed = 0;
+                    try {
+                        long read = super.read(sink, reserved);
                         if (read > 0) {
+                            consumed = read;
                             LimitedBody.this.bytesRead += read;
-                            LimitedBody.this.budget.recordConsumed(read);
                         }
                         return read;
+                    } finally {
+                        LimitedBody.this.budget.finishRead(reserved, consumed);
                     }
                 }
             };

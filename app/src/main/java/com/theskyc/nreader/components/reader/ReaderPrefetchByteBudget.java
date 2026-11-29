@@ -14,6 +14,7 @@ public final class ReaderPrefetchByteBudget implements AutoCloseable {
     private final String token = UUID.randomUUID().toString();
     private long limitBytes;
     private long consumedBytes;
+    private long reservedBytes;
     private boolean closed;
 
     public ReaderPrefetchByteBudget(long limitBytes) {
@@ -48,6 +49,22 @@ public final class ReaderPrefetchByteBudget implements AutoCloseable {
         if (bytes <= 0) return;
         consumedBytes = consumedBytes > Long.MAX_VALUE - bytes
             ? Long.MAX_VALUE : consumedBytes + bytes;
+    }
+
+    public synchronized long reserveBytes(long requestedBytes) {
+        if (requestedBytes <= 0) return 0;
+        long remaining = remainingBytes();
+        if (reservedBytes >= remaining) return 0;
+        long reserved = Math.min(requestedBytes, remaining - reservedBytes);
+        reservedBytes += reserved;
+        return reserved;
+    }
+
+    public synchronized void finishRead(long reserved, long consumed) {
+        if (reserved <= 0 || reserved > reservedBytes || consumed < 0 || consumed > reserved)
+            throw new IllegalArgumentException("Invalid prefetch byte reservation");
+        reservedBytes -= reserved;
+        recordConsumed(consumed);
     }
 
     @Override
