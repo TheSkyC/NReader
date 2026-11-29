@@ -102,6 +102,7 @@ public class GalleryDetailCacheWriteTest {
         GalleryDetailCacheStore.CacheMetrics afterFailure = cacheMetrics();
         assertEquals(afterSuccess.cacheHits + 1, afterFailure.cacheHits);
         assertEquals(afterSuccess.refreshFailures + 1, afterFailure.refreshFailures);
+        assertEquals(afterSuccess.cachedFallbacks + 1, afterFailure.cachedFallbacks);
         assertEquals(saved.payload, cached(accountA).payload);
         AuthStore.saveApiKey(app, "account-b-test-key", true);
         assertNull(cached(AuthStore.activeIdentity(app)));
@@ -193,6 +194,7 @@ public class GalleryDetailCacheWriteTest {
         assertTrue(refresh.end.await(5, TimeUnit.SECONDS));
         assertNotNull(refresh.error);
         assertNotNull(cached(null));
+        assertEquals(1, cacheMetrics().cachedFallbacks);
     }
 
     @Test public void clearInvalidatesCacheAlreadyQueuedForAnotherSubscriber() throws Exception {

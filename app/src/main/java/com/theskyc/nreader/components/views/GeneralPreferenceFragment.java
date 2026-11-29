@@ -1075,17 +1075,17 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         long lookups = metricsResult.cacheHits > Long.MAX_VALUE - metricsResult.cacheMisses
                             ? Long.MAX_VALUE : metricsResult.cacheHits + metricsResult.cacheMisses;
                         if (lookups == 0) {
-                            metrics.setSummary(getString(R.string.summary_gallery_detail_metrics_empty,
+                            metrics.setSummary(withCachedFallbackSummary(getString(R.string.summary_gallery_detail_metrics_empty,
                                 metricsResult.refreshSuccesses, metricsResult.refreshFailures,
-                                metricsResult.entryEvictions));
+                                metricsResult.entryEvictions), metricsResult.cachedFallbacks));
                         } else {
                             String hitRate = NumberFormat.getPercentInstance(
                                 activity.getResources().getConfiguration().getLocales().get(0))
                                 .format((double) metricsResult.cacheHits / lookups);
-                            metrics.setSummary(getString(R.string.summary_gallery_detail_metrics,
+                            metrics.setSummary(withCachedFallbackSummary(getString(R.string.summary_gallery_detail_metrics,
                                 metricsResult.cacheHits, metricsResult.cacheMisses, hitRate,
                                 metricsResult.refreshSuccesses, metricsResult.refreshFailures,
-                                metricsResult.entryEvictions));
+                                metricsResult.entryEvictions), metricsResult.cachedFallbacks));
                         }
                     }
                 }
@@ -1203,6 +1203,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         });
     }
 
+    private String withCachedFallbackSummary(String summary, long fallbackCount) {
+        return summary + "\n" + getString(R.string.summary_cached_fallbacks, fallbackCount);
+    }
+
     private void updateSearchPageCacheMetrics() {
         SettingsActivity activity = act;
         if (!isAdded() || activity == null) return;
@@ -1242,16 +1246,16 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 long lookups = result.cacheHits > Long.MAX_VALUE - result.cacheMisses
                     ? Long.MAX_VALUE : result.cacheHits + result.cacheMisses;
                 if (lookups == 0) {
-                    metrics.setSummary(getString(R.string.summary_search_page_metrics_empty,
-                        result.refreshSuccesses, result.refreshFailures, result.pageEvictions));
+                    metrics.setSummary(withCachedFallbackSummary(getString(R.string.summary_search_page_metrics_empty,
+                        result.refreshSuccesses, result.refreshFailures, result.pageEvictions), result.cachedFallbacks));
                     return;
                 }
                 String hitRate = NumberFormat.getPercentInstance(
                     activity.getResources().getConfiguration().getLocales().get(0))
                     .format((double) result.cacheHits / lookups);
-                metrics.setSummary(getString(R.string.summary_search_page_metrics,
+                metrics.setSummary(withCachedFallbackSummary(getString(R.string.summary_search_page_metrics,
                     result.cacheHits, result.cacheMisses, hitRate, result.refreshSuccesses,
-                    result.refreshFailures, result.pageEvictions));
+                    result.refreshFailures, result.pageEvictions), result.cachedFallbacks));
             });
         });
     }
@@ -1416,16 +1420,16 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 long lookups = result.cacheHits > Long.MAX_VALUE - result.cacheMisses
                     ? Long.MAX_VALUE : result.cacheHits + result.cacheMisses;
                 if (lookups == 0) {
-                    metrics.setSummary(getString(R.string.summary_online_favorite_page_metrics_empty,
-                        result.refreshSuccesses, result.refreshFailures, result.pageEvictions));
+                    metrics.setSummary(withCachedFallbackSummary(getString(R.string.summary_online_favorite_page_metrics_empty,
+                        result.refreshSuccesses, result.refreshFailures, result.pageEvictions), result.cachedFallbacks));
                     return;
                 }
                 String hitRate = NumberFormat.getPercentInstance(
                     activity.getResources().getConfiguration().getLocales().get(0))
                     .format((double) result.cacheHits / lookups);
-                metrics.setSummary(getString(R.string.summary_online_favorite_page_metrics,
+                metrics.setSummary(withCachedFallbackSummary(getString(R.string.summary_online_favorite_page_metrics,
                     result.cacheHits, result.cacheMisses, hitRate, result.refreshSuccesses,
-                    result.refreshFailures, result.pageEvictions));
+                    result.refreshFailures, result.pageEvictions), result.cachedFallbacks));
             });
         });
     }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">Cached pages retained after refresh failure: %1$d.</string>
     <string name="preference_key_managed_cache_usage" translatable="false">managed_cache_usage</string>
     <string name="title_managed_cache_usage">Managed cache usage</string>
     <string name="managed_cache_usage_checking">Calculating cache usage…</string>

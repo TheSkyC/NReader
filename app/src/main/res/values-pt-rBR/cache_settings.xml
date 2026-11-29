@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">Páginas em cache exibidas após falha na atualização: %1$d.</string>
     <string name="title_managed_cache_usage">Uso do cache gerenciado</string>
     <string name="managed_cache_usage_checking">Calculando o uso do cache…</string>
     <string name="summary_managed_cache_usage">Total nos caches gerenciados: %1$s</string>

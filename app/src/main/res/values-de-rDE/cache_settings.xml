@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">Nach fehlgeschlagener Aktualisierung angezeigte Cache-Seiten: %1$d.</string>
     <string name="title_managed_cache_usage">Nutzung verwalteter Caches</string>
     <string name="managed_cache_usage_checking">Cache-Nutzung wird berechnet…</string>
     <string name="summary_managed_cache_usage">In verwalteten Caches: %1$s</string>

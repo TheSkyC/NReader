@@ -27,7 +27,7 @@ import java.util.Map;
 public final class GalleryDetailCacheStore implements AutoCloseable {
     static final String TABLE = "GalleryDetails";
     static final String METRICS_TABLE = "GalleryDetailCacheMetrics";
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
     private static final Object LOCK = new Object();
     // Keep states alive while a queued delivery can still reference its request.
     private static final Map<String, StateReference> requests = new HashMap<>();
@@ -91,13 +91,14 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         synchronized (LOCK) {
             int version = database.getVersion();
             if (version == DATABASE_VERSION) return;
-            if (version != 0 && version != 1)
+            if (version != 0 && version != 1 && version != 2)
                 throw new IllegalStateException("Unsupported gallery detail cache version");
             if (version == 0) database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.beginTransaction();
             try {
                 if (version == 0) createTable(database);
-                else createMetricsTable(database);
+                else if (version == 1) createMetricsTable(database);
+                ensureColumn(database, METRICS_TABLE, "cached_fallbacks", "INTEGER NOT NULL DEFAULT 0");
                 database.setVersion(DATABASE_VERSION);
                 database.setTransactionSuccessful();
             } finally {
@@ -113,9 +114,23 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             + "`cache_misses` INTEGER NOT NULL DEFAULT 0,"
             + "`refresh_successes` INTEGER NOT NULL DEFAULT 0,"
             + "`refresh_failures` INTEGER NOT NULL DEFAULT 0,"
+            + "`cached_fallbacks` INTEGER NOT NULL DEFAULT 0,"
             + "`entry_evictions` INTEGER NOT NULL DEFAULT 0"
             + ")");
         database.execSQL("INSERT OR IGNORE INTO `" + METRICS_TABLE + "` (`id`) VALUES (1)");
+    }
+
+    private static void ensureColumn(SQLiteDatabase database, String table, String column, String definition) {
+        boolean found = false;
+        try (Cursor cursor = database.rawQuery("PRAGMA table_info(`" + table + "`)", null)) {
+            while (cursor.moveToNext()) {
+                if (column.equals(cursor.getString(1))) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (!found) database.execSQL("ALTER TABLE `" + table + "` ADD COLUMN `" + column + "` " + definition);
     }
 
     @NonNull
@@ -271,10 +286,10 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
     public CacheMetrics cacheMetrics() {
         synchronized (LOCK) {
             try (Cursor cursor = database.rawQuery("SELECT cache_hits, cache_misses, refresh_successes, "
-                + "refresh_failures, entry_evictions FROM `" + METRICS_TABLE + "` WHERE id=1", null)) {
+                + "refresh_failures, cached_fallbacks, entry_evictions FROM `" + METRICS_TABLE + "` WHERE id=1", null)) {
                 if (!cursor.moveToFirst()) return CacheMetrics.EMPTY;
                 return new CacheMetrics(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2),
-                    cursor.getLong(3), cursor.getLong(4));
+                    cursor.getLong(3), cursor.getLong(4), cursor.getLong(5));
             }
         }
     }
@@ -293,6 +308,10 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
 
     public boolean recordRefreshFailure(@NonNull Request request) {
         return recordRequestMetric(request, "refresh_failures");
+    }
+
+    public boolean recordCachedFallback(@NonNull Request request) {
+        return recordRequestMetric(request, "cached_fallbacks");
     }
 
     private void refreshLimitsLocked() {
@@ -495,19 +514,21 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
     }
 
     public static final class CacheMetrics {
-        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0);
+        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0, 0);
         public final long cacheHits;
         public final long cacheMisses;
         public final long refreshSuccesses;
         public final long refreshFailures;
+        public final long cachedFallbacks;
         public final long entryEvictions;
 
         CacheMetrics(long cacheHits, long cacheMisses, long refreshSuccesses,
-                     long refreshFailures, long entryEvictions) {
+                     long refreshFailures, long cachedFallbacks, long entryEvictions) {
             this.cacheHits = cacheHits;
             this.cacheMisses = cacheMisses;
             this.refreshSuccesses = refreshSuccesses;
             this.refreshFailures = refreshFailures;
+            this.cachedFallbacks = cachedFallbacks;
             this.entryEvictions = entryEvictions;
         }
     }

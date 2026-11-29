@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">更新失敗後に表示したキャッシュページ: %1$d。</string>
     <string name="title_managed_cache_usage">管理対象キャッシュの使用量</string>
     <string name="managed_cache_usage_checking">キャッシュ使用量を計算しています…</string>
     <string name="summary_managed_cache_usage">管理対象キャッシュの合計: %1$s</string>

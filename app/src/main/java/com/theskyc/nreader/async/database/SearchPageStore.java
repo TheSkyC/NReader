@@ -24,7 +24,7 @@ import java.util.Map;
 public final class SearchPageStore {
     public static final String TABLE_NAME = "SearchPages";
     private static final String METRICS_TABLE_NAME = "SearchPageCacheMetrics";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
     private static final int PAGE_SCHEMA_VERSION = GalleryPageCachePayload.SCHEMA_VERSION;
     private static final int MAX_ENTRY_BYTES = 256 * 1024;
     private static final int MAX_TOTAL_PAGES = 200;
@@ -115,11 +115,12 @@ public final class SearchPageStore {
             if (version == 0) database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.beginTransaction();
             try {
-                if (version != 0 && version != DATABASE_VERSION) {
+                if (version != 0 && version != 1 && version != DATABASE_VERSION) {
                     database.execSQL("DROP TABLE IF EXISTS `" + TABLE_NAME + "`");
                     database.execSQL("DROP TABLE IF EXISTS `" + METRICS_TABLE_NAME + "`");
                 }
                 createTable(database);
+                ensureColumn(database, METRICS_TABLE_NAME, "cached_fallbacks", "INTEGER NOT NULL DEFAULT 0");
                 database.setVersion(DATABASE_VERSION);
                 database.setTransactionSuccessful();
             } finally {
@@ -135,9 +136,23 @@ public final class SearchPageStore {
             + "`cache_misses` INTEGER NOT NULL DEFAULT 0,"
             + "`refresh_successes` INTEGER NOT NULL DEFAULT 0,"
             + "`refresh_failures` INTEGER NOT NULL DEFAULT 0,"
+            + "`cached_fallbacks` INTEGER NOT NULL DEFAULT 0,"
             + "`page_evictions` INTEGER NOT NULL DEFAULT 0"
             + ")");
         database.execSQL("INSERT OR IGNORE INTO `" + METRICS_TABLE_NAME + "` (`id`) VALUES (1)");
+    }
+
+    private static void ensureColumn(SQLiteDatabase database, String table, String column, String definition) {
+        boolean found = false;
+        try (Cursor cursor = database.rawQuery("PRAGMA table_info(`" + table + "`)", null)) {
+            while (cursor.moveToNext()) {
+                if (column.equals(cursor.getString(1))) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (!found) database.execSQL("ALTER TABLE `" + table + "` ADD COLUMN `" + column + "` " + definition);
     }
 
     public Request beginRequest(String identity, String requestUrl) {
@@ -282,10 +297,10 @@ public final class SearchPageStore {
 
     public CacheMetrics cacheMetrics() {
         try (Cursor cursor = database.rawQuery("SELECT cache_hits, cache_misses, refresh_successes, "
-            + "refresh_failures, page_evictions FROM " + METRICS_TABLE_NAME + " WHERE id=1", null)) {
+            + "refresh_failures, cached_fallbacks, page_evictions FROM " + METRICS_TABLE_NAME + " WHERE id=1", null)) {
             if (!cursor.moveToFirst()) return CacheMetrics.EMPTY;
             return new CacheMetrics(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2),
-                cursor.getLong(3), cursor.getLong(4));
+                cursor.getLong(3), cursor.getLong(4), cursor.getLong(5));
         }
     }
 
@@ -303,6 +318,10 @@ public final class SearchPageStore {
 
     public boolean recordRefreshFailure(Request request) {
         return recordRequestMetric(request, "refresh_failures");
+    }
+
+    public boolean recordCachedFallback(Request request) {
+        return recordRequestMetric(request, "cached_fallbacks");
     }
 
     public static int cachedPageCount(SQLiteDatabase database) {
@@ -484,19 +503,21 @@ public final class SearchPageStore {
     }
 
     public static final class CacheMetrics {
-        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0);
+        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0, 0);
         public final long cacheHits;
         public final long cacheMisses;
         public final long refreshSuccesses;
         public final long refreshFailures;
+        public final long cachedFallbacks;
         public final long pageEvictions;
 
         CacheMetrics(long cacheHits, long cacheMisses, long refreshSuccesses,
-                     long refreshFailures, long pageEvictions) {
+                     long refreshFailures, long cachedFallbacks, long pageEvictions) {
             this.cacheHits = cacheHits;
             this.cacheMisses = cacheMisses;
             this.refreshSuccesses = refreshSuccesses;
             this.refreshFailures = refreshFailures;
+            this.cachedFallbacks = cachedFallbacks;
             this.pageEvictions = pageEvictions;
         }
     }

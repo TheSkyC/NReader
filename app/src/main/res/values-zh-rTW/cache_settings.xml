@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">刷新失敗後保留的快取頁面：%1$d。</string>
     <string name="title_managed_cache_usage">快取用量</string>
     <string name="managed_cache_usage_checking">正在計算快取用量…</string>
     <string name="summary_managed_cache_usage">受管理快取總計：%1$s</string>

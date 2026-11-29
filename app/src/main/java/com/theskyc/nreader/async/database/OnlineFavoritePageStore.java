@@ -38,7 +38,7 @@ public final class OnlineFavoritePageStore {
     public static final String TABLE_NAME = "OnlineFavoritePages";
     private static final String METRICS_TABLE_NAME = "OnlineFavoritePageCacheMetrics";
     private static final String LEGACY_INVALIDATIONS_TABLE_NAME = "OnlineFavoriteLegacyInvalidations";
-    private static final int DATABASE_VERSION = 4;
+    private static final int DATABASE_VERSION = 5;
     private static final int PAGE_SCHEMA_VERSION = GalleryPageCachePayload.SCHEMA_VERSION;
     private static final int MAX_ENTRY_BYTES = 256 * 1024;
     private static final int DEFAULT_ACCOUNT_PAGES = 50;
@@ -232,12 +232,13 @@ public final class OnlineFavoritePageStore {
             if (version == 0) database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.beginTransaction();
             try {
-                if (version != 1 && version != 2 && version != 3 && version != DATABASE_VERSION) {
+                if (version != 1 && version != 2 && version != 3 && version != 4 && version != DATABASE_VERSION) {
                     database.execSQL("DROP TABLE IF EXISTS `" + TABLE_NAME + "`");
                     database.execSQL("DROP TABLE IF EXISTS `" + METRICS_TABLE_NAME + "`");
                     database.execSQL("DROP TABLE IF EXISTS `" + LEGACY_INVALIDATIONS_TABLE_NAME + "`");
                 }
                 createTable(database);
+                ensureColumn(database, METRICS_TABLE_NAME, "cached_fallbacks", "INTEGER NOT NULL DEFAULT 0");
                 if (version == 3) {
                     // Version 3 used a different query encoding for collection hashes.
                     database.execSQL("UPDATE `" + TABLE_NAME + "` SET `collection_hash`='', `page_number`=0");
@@ -270,6 +271,7 @@ public final class OnlineFavoritePageStore {
             + "`cache_misses` INTEGER NOT NULL DEFAULT 0,"
             + "`refresh_successes` INTEGER NOT NULL DEFAULT 0,"
             + "`refresh_failures` INTEGER NOT NULL DEFAULT 0,"
+            + "`cached_fallbacks` INTEGER NOT NULL DEFAULT 0,"
             + "`page_evictions` INTEGER NOT NULL DEFAULT 0"
             + ")");
         database.execSQL("INSERT OR IGNORE INTO `" + METRICS_TABLE_NAME + "` (`id`) VALUES (1)");
@@ -754,10 +756,10 @@ public final class OnlineFavoritePageStore {
 
     public CacheMetrics cacheMetrics() {
         try (Cursor cursor = database.rawQuery("SELECT cache_hits, cache_misses, refresh_successes, "
-            + "refresh_failures, page_evictions FROM " + METRICS_TABLE_NAME + " WHERE id=1", null)) {
+            + "refresh_failures, cached_fallbacks, page_evictions FROM " + METRICS_TABLE_NAME + " WHERE id=1", null)) {
             if (!cursor.moveToFirst()) return CacheMetrics.EMPTY;
             return new CacheMetrics(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2),
-                cursor.getLong(3), cursor.getLong(4));
+                cursor.getLong(3), cursor.getLong(4), cursor.getLong(5));
         }
     }
 
@@ -775,6 +777,10 @@ public final class OnlineFavoritePageStore {
 
     public boolean recordRefreshFailure(Request request) {
         return recordRequestMetric(request, "refresh_failures");
+    }
+
+    public boolean recordCachedFallback(Request request) {
+        return recordRequestMetric(request, "cached_fallbacks");
     }
 
     static int cachedPageCount(SQLiteDatabase database) {
@@ -1087,19 +1093,21 @@ public final class OnlineFavoritePageStore {
     }
 
     public static final class CacheMetrics {
-        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0);
+        private static final CacheMetrics EMPTY = new CacheMetrics(0, 0, 0, 0, 0, 0);
         public final long cacheHits;
         public final long cacheMisses;
         public final long refreshSuccesses;
         public final long refreshFailures;
+        public final long cachedFallbacks;
         public final long pageEvictions;
 
         CacheMetrics(long cacheHits, long cacheMisses, long refreshSuccesses,
-                     long refreshFailures, long pageEvictions) {
+                     long refreshFailures, long cachedFallbacks, long pageEvictions) {
             this.cacheHits = cacheHits;
             this.cacheMisses = cacheMisses;
             this.refreshSuccesses = refreshSuccesses;
             this.refreshFailures = refreshFailures;
+            this.cachedFallbacks = cachedFallbacks;
             this.pageEvictions = pageEvictions;
         }
     }

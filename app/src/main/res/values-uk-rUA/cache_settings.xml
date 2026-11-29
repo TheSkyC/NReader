@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">Кешовані сторінки, показані після невдалого оновлення: %1$d.</string>
     <string name="title_managed_cache_usage">Використання керованого кешу</string>
     <string name="managed_cache_usage_checking">Обчислення використання кешу…</string>
     <string name="summary_managed_cache_usage">Усього в керованому кеші: %1$s</string>

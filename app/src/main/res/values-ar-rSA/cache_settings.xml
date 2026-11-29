@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">صفحات مخبأة عُرضت بعد فشل التحديث: %1$d.</string>
     <string name="title_managed_cache_usage">استخدام ذاكرة التخزين المؤقت المُدارة</string>
     <string name="managed_cache_usage_checking">جارٍ حساب استخدام ذاكرة التخزين المؤقت…</string>
     <string name="summary_managed_cache_usage">الإجمالي عبر الذاكرات المُدارة: %1$s</string>

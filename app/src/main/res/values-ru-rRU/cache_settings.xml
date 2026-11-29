@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="summary_cached_fallbacks">Показано кэшированных страниц после неудачного обновления: %1$d.</string>
     <string name="title_managed_cache_usage">Использование управляемого кэша</string>
     <string name="managed_cache_usage_checking">Подсчёт занятого места в кэше…</string>
     <string name="summary_managed_cache_usage">Всего в управляемом кэше: %1$s</string>

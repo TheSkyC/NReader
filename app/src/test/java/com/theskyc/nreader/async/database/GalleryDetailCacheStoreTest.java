@@ -141,6 +141,7 @@ public class GalleryDetailCacheStoreTest {
         assertEquals(1, beforeClear.cacheMisses);
         assertEquals(1, beforeClear.refreshSuccesses);
         assertEquals(1, beforeClear.refreshFailures);
+        assertEquals(0, beforeClear.cachedFallbacks);
 
         GalleryDetailCacheStore.ClearToken token = GalleryDetailCacheStore.markClearPending();
         store.clearAll(token);
@@ -150,6 +151,7 @@ public class GalleryDetailCacheStoreTest {
         assertEquals(beforeClear.cacheMisses, afterClear.cacheMisses);
         assertEquals(beforeClear.refreshSuccesses, afterClear.refreshSuccesses);
         assertEquals(beforeClear.refreshFailures, afterClear.refreshFailures);
+        assertEquals(beforeClear.cachedFallbacks, afterClear.cachedFallbacks);
         assertEquals(beforeClear.entryEvictions, afterClear.entryEvictions);
     }
 
@@ -174,7 +176,7 @@ public class GalleryDetailCacheStoreTest {
 
         GalleryDetailCacheStore.initializeDatabase(database);
 
-        assertEquals(2, database.getVersion());
+        assertEquals(3, database.getVersion());
         try (Cursor cursor = database.rawQuery("SELECT COUNT(*) FROM `" + GalleryDetailCacheStore.TABLE + "`", null)) {
             assertTrue(cursor.moveToFirst());
             assertEquals(1, cursor.getInt(0));
@@ -184,7 +186,32 @@ public class GalleryDetailCacheStoreTest {
         assertEquals(0, metrics.cacheMisses);
         assertEquals(0, metrics.refreshSuccesses);
         assertEquals(0, metrics.refreshFailures);
+        assertEquals(0, metrics.cachedFallbacks);
         assertEquals(0, metrics.entryEvictions);
+    }
+
+    @Test public void versionTwoUpgradePreservesDetailsAndMetrics() {
+        save(14, 100);
+        database.execSQL("UPDATE `" + GalleryDetailCacheStore.METRICS_TABLE
+            + "` SET `cache_hits`=4, `refresh_failures`=2");
+        database.execSQL("ALTER TABLE `" + GalleryDetailCacheStore.METRICS_TABLE + "` RENAME TO `MetricsBeforeFallbacks`");
+        database.execSQL("CREATE TABLE `" + GalleryDetailCacheStore.METRICS_TABLE + "` ("
+            + "`id` INTEGER PRIMARY KEY CHECK (`id`=1), `cache_hits` INTEGER NOT NULL DEFAULT 0,"
+            + "`cache_misses` INTEGER NOT NULL DEFAULT 0, `refresh_successes` INTEGER NOT NULL DEFAULT 0,"
+            + "`refresh_failures` INTEGER NOT NULL DEFAULT 0, `entry_evictions` INTEGER NOT NULL DEFAULT 0)");
+        database.execSQL("INSERT INTO `" + GalleryDetailCacheStore.METRICS_TABLE
+            + "` SELECT `id`, `cache_hits`, `cache_misses`, `refresh_successes`, `refresh_failures`, `entry_evictions`"
+            + " FROM `MetricsBeforeFallbacks`");
+        database.execSQL("DROP TABLE `MetricsBeforeFallbacks`");
+        database.setVersion(2);
+
+        GalleryDetailCacheStore.initializeDatabase(database);
+
+        assertEquals(3, database.getVersion());
+        assertNotNull(load(SOURCE, "account-a", 14, 200));
+        assertEquals(4, store.cacheMetrics().cacheHits);
+        assertEquals(2, store.cacheMetrics().refreshFailures);
+        assertEquals(0, store.cacheMetrics().cachedFallbacks);
     }
 
     @Test public void byteBudgetEvictsOldEntriesAndRejectsAnOversizedReplacement() {

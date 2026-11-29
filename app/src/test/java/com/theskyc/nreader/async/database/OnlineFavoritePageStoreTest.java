@@ -83,6 +83,7 @@ public class OnlineFavoritePageStoreTest {
         assertEquals(1, metrics.cacheMisses);
         assertEquals(1, metrics.refreshSuccesses);
         assertEquals(1, metrics.refreshFailures);
+        assertEquals(0, metrics.cachedFallbacks);
         assertEquals(0, metrics.pageEvictions);
 
         OnlineFavoritePageStore.Request stale = store.beginRequest("account-a",
@@ -93,6 +94,31 @@ public class OnlineFavoritePageStoreTest {
         assertEquals(1, store.cacheMetrics().refreshFailures);
         store.finishRequest(stale);
         store.finishRequest(current);
+    }
+
+    @Test public void versionFourUpgradePreservesPagesAndExistingMetrics() throws Exception {
+        String identity = "upgrade-v4-account";
+        String url = "https://example.test/favorites?page=8";
+        save(identity, url, 100, response(205, "preserved"));
+        database.execSQL("UPDATE `OnlineFavoritePageCacheMetrics` SET `cache_hits`=4, `refresh_failures`=2");
+        database.execSQL("ALTER TABLE `OnlineFavoritePageCacheMetrics` RENAME TO `MetricsBeforeFallbacks`");
+        database.execSQL("CREATE TABLE `OnlineFavoritePageCacheMetrics` ("
+            + "`id` INTEGER PRIMARY KEY CHECK (`id`=1), `cache_hits` INTEGER NOT NULL DEFAULT 0,"
+            + "`cache_misses` INTEGER NOT NULL DEFAULT 0, `refresh_successes` INTEGER NOT NULL DEFAULT 0,"
+            + "`refresh_failures` INTEGER NOT NULL DEFAULT 0, `page_evictions` INTEGER NOT NULL DEFAULT 0)");
+        database.execSQL("INSERT INTO `OnlineFavoritePageCacheMetrics`"
+            + " SELECT `id`, `cache_hits`, `cache_misses`, `refresh_successes`, `refresh_failures`, `page_evictions`"
+            + " FROM `MetricsBeforeFallbacks`");
+        database.execSQL("DROP TABLE `MetricsBeforeFallbacks`");
+        database.setVersion(4);
+
+        OnlineFavoritePageStore.initializeDatabase(database);
+
+        assertEquals(5, database.getVersion());
+        assertNotNull(load(identity, url));
+        assertEquals(4, store.cacheMetrics().cacheHits);
+        assertEquals(2, store.cacheMetrics().refreshFailures);
+        assertEquals(0, store.cacheMetrics().cachedFallbacks);
     }
 
     @Test public void databaseUpgradePreservesPagesAndAddsMetrics() throws Exception {
@@ -106,7 +132,7 @@ public class OnlineFavoritePageStoreTest {
 
         OnlineFavoritePageStore.initializeDatabase(database);
 
-        assertEquals(4, database.getVersion());
+        assertEquals(5, database.getVersion());
         OnlineFavoritePageStore.Request read = store.beginRequest(identity, url);
         OnlineFavoritePageStore.CachedPage cached = store.load(read, 200);
         assertNotNull(cached);
@@ -143,7 +169,7 @@ public class OnlineFavoritePageStoreTest {
 
             OnlineFavoritePageStore.initializeDatabase(legacy);
 
-            assertEquals(4, legacy.getVersion());
+            assertEquals(5, legacy.getVersion());
             assertEquals(1, OnlineFavoritePageStore.cachedPageCount(legacy));
             assertTrue(hasColumn(legacy, "collection_hash"));
             assertTrue(hasColumn(legacy, "page_number"));
@@ -161,7 +187,7 @@ public class OnlineFavoritePageStoreTest {
 
         OnlineFavoritePageStore.initializeDatabase(database);
 
-        assertEquals(4, database.getVersion());
+        assertEquals(5, database.getVersion());
         assertNotNull(load(identity, pageUrl));
         try (android.database.Cursor cursor = database.rawQuery(
             "SELECT COUNT(*) FROM `OnlineFavoriteLegacyInvalidations`", null)) {

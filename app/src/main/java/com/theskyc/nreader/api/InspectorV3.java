@@ -101,11 +101,14 @@ public class InspectorV3 extends Thread implements Parcelable {
     private long searchAuthGeneration = -1;
     private boolean searchAccountScopedCache;
     private boolean favoriteCacheHit;
+    private boolean favoriteCacheDelivered;
     private boolean favoritePageCacheUnavailable;
     private boolean favoriteNetworkRequestAttempted;
     private boolean favoriteRefreshSucceeded;
     private boolean searchNetworkRequestAttempted;
     private boolean searchRefreshSucceeded;
+    private boolean searchCacheDelivered;
+    private boolean galleryDetailCacheDelivered;
     @Nullable private List<GenericGallery> cachedSearchGalleries;
     private long cachedSearchSyncedAt;
     @Nullable private String galleryCacheSource;
@@ -677,8 +680,9 @@ public class InspectorV3 extends Thread implements Parcelable {
                 }
             }
         } catch (Exception e) {
-            if (galleryDetailStore != null && galleryDetailRequest != null && isGalleryCacheScopeCurrent())
-                galleryDetailStore.recordRefreshFailure(galleryDetailRequest);
+            if (galleryDetailStore != null && galleryDetailRequest != null && isGalleryCacheScopeCurrent()
+                && galleryDetailStore.recordRefreshFailure(galleryDetailRequest) && galleryDetailCacheDelivered)
+                galleryDetailStore.recordCachedFallback(galleryDetailRequest);
             recordFavoriteRefreshFailure();
             recordSearchRefreshFailure();
             if (deliveryResponse != null && resultCurrent.getAsBoolean() && isAccountTagScopeCurrent()
@@ -772,8 +776,10 @@ public class InspectorV3 extends Thread implements Parcelable {
         if (deliveryResponse != null && isGalleryCacheScopeCurrent() && GalleryDetailCacheStore.isCurrent(request)) {
             java.util.function.BooleanSupplier valid = () -> isGalleryCacheScopeCurrent()
                 && GalleryDetailCacheStore.canDeliverCached(request);
-            if (deliveryResponse.onGalleryDetailCacheHit(Collections.singletonList(gallery), cached.syncedAt, valid))
+            if (deliveryResponse.onGalleryDetailCacheHit(Collections.singletonList(gallery), cached.syncedAt, valid)) {
                 store.recordCacheHit(request);
+                galleryDetailCacheDelivered = true;
+            }
         }
     }
 
@@ -828,6 +834,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             && isFavoriteIdentityCurrent() && isFavoritePageCacheDeliveryCurrent()
             && favoritePageStore.recordCacheHit(favoritePageRequest)) {
             deliveryResponse.onCacheHit(galleries, cached.syncedAt);
+            favoriteCacheDelivered = true;
         }
     }
 
@@ -835,7 +842,8 @@ public class InspectorV3 extends Thread implements Parcelable {
         if (!favoriteNetworkRequestAttempted || favoriteRefreshSucceeded || canceled
             || !resultCurrent.getAsBoolean() || !isFavoriteIdentityCurrent()
             || favoritePageStore == null || favoritePageRequest == null) return;
-        favoritePageStore.recordRefreshFailure(favoritePageRequest);
+        if (favoritePageStore.recordRefreshFailure(favoritePageRequest) && favoriteCacheDelivered)
+            favoritePageStore.recordCachedFallback(favoritePageRequest);
     }
 
     private void loadSearchPageCache() {
@@ -893,15 +901,18 @@ public class InspectorV3 extends Thread implements Parcelable {
         if (cached == null || deliveryResponse == null || canceled || !resultCurrent.getAsBoolean()
             || !isSearchIdentityCurrent() || !isAccountTagScopeCurrent() || searchPageStore == null
             || searchPageRequest == null || !searchPageStore.isCurrent(searchPageRequest)) return;
-        if (searchPageStore.recordCacheHit(searchPageRequest))
+        if (searchPageStore.recordCacheHit(searchPageRequest)) {
             deliveryResponse.onCacheHit(cached, cachedSearchSyncedAt);
+            searchCacheDelivered = true;
+        }
     }
 
     private void recordSearchRefreshFailure() {
         if (!searchNetworkRequestAttempted || searchRefreshSucceeded || canceled
             || !resultCurrent.getAsBoolean() || !isSearchIdentityCurrent() || !isAccountTagScopeCurrent()
             || searchPageStore == null || searchPageRequest == null) return;
-        searchPageStore.recordRefreshFailure(searchPageRequest);
+        if (searchPageStore.recordRefreshFailure(searchPageRequest) && searchCacheDelivered)
+            searchPageStore.recordCachedFallback(searchPageRequest);
     }
 
     private void filterDocumentTags() {

@@ -75,6 +75,7 @@ public class SearchPageCacheFlowTest {
             assertEquals(1, store.stats().pageCount);
             assertEquals(2, store.cacheMetrics().refreshSuccesses);
             assertEquals(1, store.cacheMetrics().cacheHits);
+            assertEquals(0, store.cacheMetrics().cachedFallbacks);
         } finally {
             store.close();
         }
@@ -100,6 +101,7 @@ public class SearchPageCacheFlowTest {
             assertNotNull(store.load(request, System.currentTimeMillis()));
             store.finishRequest(request);
             assertEquals(1, store.cacheMetrics().refreshFailures);
+            assertEquals(1, store.cacheMetrics().cachedFallbacks);
         } finally {
             store.close();
         }
