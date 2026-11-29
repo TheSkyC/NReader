@@ -88,6 +88,22 @@ public class ListRequestCoalescerTest {
     }
 
     @Test
+    public void completedResponseIsNotRetainedForLaterRequests() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            int request = requests.incrementAndGet();
+            return response(chain.request(), "response-" + request);
+        }).build();
+
+        ListRequestCoalescer.Result first = request(client, "account-a");
+        ListRequestCoalescer.Result second = request(client, "account-a");
+
+        assertEquals(2, requests.get());
+        assertEquals("response-1", first.body);
+        assertEquals("response-2", second.body);
+    }
+
+    @Test
     public void cancelingLastSubscriberCancelsUnderlyingCall() throws Exception {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);

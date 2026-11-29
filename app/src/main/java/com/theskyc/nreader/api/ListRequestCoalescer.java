@@ -125,7 +125,7 @@ final class ListRequestCoalescer {
 
         if (canceled.getAsBoolean()) lease.cancel();
 
-        if (leader) perform(entry);
+        if (leader) perform(key, entry);
         while (true) {
             if (canceled.getAsBoolean()) throw new IOException("List request was canceled");
             try {
@@ -145,15 +145,23 @@ final class ListRequestCoalescer {
         }
     }
 
-    private static void perform(Entry entry) {
+    private static void perform(Key key, Entry entry) {
         try {
             try (Response response = entry.call.execute()) {
                 Result result = new Result(response.code(), response.header("Retry-After"),
                     InspectorV3.readListResponseBody(response));
+                removeCompletedEntry(key, entry);
                 entry.result.complete(result);
             }
         } catch (IOException | RuntimeException error) {
+            removeCompletedEntry(key, entry);
             entry.result.completeExceptionally(error);
+        }
+    }
+
+    private static void removeCompletedEntry(Key key, Entry entry) {
+        synchronized (LOCK) {
+            ENTRIES.remove(key, entry);
         }
     }
 }
