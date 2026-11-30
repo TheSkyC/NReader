@@ -136,9 +136,24 @@ public class ImageDownloadUtility {
         return displayed;
     }
 
+    public static void transferDetailCover(@Nullable ImageView from, ImageView to) {
+        if (from == null || from == to || !(from.getTag() instanceof DetailCoverTarget)) return;
+        releaseDetailCover(to, false);
+        RequestManager manager = GlideX.with(to);
+        if (manager != null) manager.clear(to);
+        DetailCoverTarget target = (DetailCoverTarget) from.getTag();
+        Drawable drawable = from.getDrawable();
+        from.setTag(null);
+        from.setImageDrawable(null);
+        target.view = to;
+        if (target.previous != null) target.previous.view = to;
+        to.setTag(target);
+        to.setImageDrawable(drawable);
+    }
+
     private static final class DetailCoverTarget extends CustomTarget<Drawable> {
         private final Context context;
-        private final ImageView view;
+        private ImageView view;
         private final RequestManager manager;
         @Nullable private DetailCoverTarget previous;
         @Nullable private Drawable displayed;

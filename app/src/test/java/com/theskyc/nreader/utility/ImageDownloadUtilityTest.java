@@ -361,6 +361,13 @@ public class ImageDownloadUtilityTest {
 
                 Request displayedRequest = ((com.bumptech.glide.request.target.CustomTarget<?>) detail.getTag()).getRequest();
                 Drawable displayedCover = detail.getDrawable();
+                ImageView replacementView = imageView(activity);
+                ImageDownloadUtility.transferDetailCover(detail, replacementView);
+                assertNull(detail.getTag());
+                assertNull(detail.getDrawable());
+                assertSame(displayedCover, replacementView.getDrawable());
+                assertFalse(displayedRequest.isCleared());
+                detail = replacementView;
                 ImageDownloadUtility.loadImagePreservingCurrent(activity, missing, detail);
                 Request missingRequest = ((com.bumptech.glide.request.target.CustomTarget<?>) detail.getTag()).getRequest();
                 long missingDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);

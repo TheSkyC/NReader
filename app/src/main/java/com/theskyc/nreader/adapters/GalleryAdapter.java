@@ -2,7 +2,6 @@
 package com.theskyc.nreader.adapters;
 
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
 import android.util.SparseIntArray;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -73,7 +72,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     private final boolean details;
     private boolean loading;
     private boolean loadFailed;
-    @Nullable private Drawable initialCover;
+    @Nullable private ImageView initialCover;
     private final boolean[] expandedTags = new boolean[TagType.values.length];
     private Map<Integer, String> tagDisplayNames = Collections.emptyMap();
     private boolean tagNamesLoading;
@@ -106,7 +105,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         LogUtility.d("Max maxSize: " + gallery.getMaxSize() + ", min maxSize: " + gallery.getMinSize());
     }
 
-    public void setInitialCover(@Nullable Drawable initialCover) {
+    public void setInitialCover(@Nullable ImageView initialCover) {
         this.initialCover = initialCover;
     }
 
@@ -220,7 +219,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     private void loadHeaderCover(ViewHolder holder) {
         ImageView cover = holder.master.findViewById(R.id.gallery_cover);
         if (initialCover != null) {
-            cover.setImageDrawable(initialCover);
+            ImageDownloadUtility.transferDetailCover(initialCover, cover);
             initialCover = null;
         }
         File firstPage = directory == null ? null : directory.getPage(1);

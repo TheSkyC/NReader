@@ -337,7 +337,7 @@ public class GalleryActivity extends BaseActivity {
     private void loadGallery(GenericGallery gall, int zoom, boolean updateHistory) {
         if (updateHistory && !isLocal && gall instanceof Gallery)
             Queries.HistoryTable.updateMetadata(((Gallery) gall).toSimpleGallery());
-        Drawable retainedCover = currentDetailCover();
+        ImageView retainedCover = currentDetailCover();
         this.gallery = gall;
         detailReady = gall instanceof Gallery || gall.isLocal();
         if (getSupportActionBar() != null) {
@@ -403,12 +403,12 @@ public class GalleryActivity extends BaseActivity {
     }
 
     @Nullable
-    private Drawable currentDetailCover() {
+    private ImageView currentDetailCover() {
         if (detailsList == null || detailsAdapter == null) return null;
         RecyclerView.ViewHolder holder = detailsList.findViewHolderForAdapterPosition(0);
         if (holder == null) return null;
         ImageView cover = holder.itemView.findViewById(R.id.gallery_cover);
-        return cover == null ? null : cover.getDrawable();
+        return cover;
     }
 
     private void loadShell(SimpleGallery shell) {
