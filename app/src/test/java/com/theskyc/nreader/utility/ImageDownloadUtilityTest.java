@@ -414,6 +414,28 @@ public class ImageDownloadUtilityTest {
     }
 
     @Test
+    public void replacingOrdinaryGlideCoverDoesNotRetainReleasedDrawable() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity()) {
+            AppCompatActivity activity = controller.get();
+            ImageView image = imageView(activity);
+            File local = File.createTempFile("ordinary-cover", ".png", activity.getCacheDir());
+            try (FileOutputStream output = new FileOutputStream(local)) {
+                Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output);
+            }
+            ImageDownloadUtility.loadImageOp(activity, image, local, 0);
+            awaitTerminal(image);
+            Request ordinary = DebugImageMask.target(image).getRequest();
+            assertTrue(ordinary.isComplete());
+            Drawable released = image.getDrawable();
+
+            ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/new.png"), image);
+
+            assertTrue(ordinary.isCleared());
+            assertNotSame("A cleared Glide resource must not remain visible", released, image.getDrawable());
+        }
+    }
+
+    @Test
     public void replacingPendingDetailCoverClearsItsGlideRequest() throws Exception {
         try (ActivityController<AppCompatActivity> controller = imageActivity()) {
             AppCompatActivity activity = controller.get();

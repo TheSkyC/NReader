@@ -105,7 +105,8 @@ public class ImageDownloadUtility {
         RequestManager glide = GlideX.with(context);
         if (glide == null) return;
 
-        Drawable current = view.getDrawable();
+        // Clearing an ordinary view request releases its drawable, so it cannot be retained.
+        Drawable current = DebugImageMask.target(view).getRequest() == null ? view.getDrawable() : null;
         DetailCoverTarget previous = releaseDetailCover(view, true);
         glide.clear(view);
         if (current == null) loadLogo(view);
