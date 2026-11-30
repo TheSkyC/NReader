@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
+import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.settings.Global;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -37,11 +38,44 @@ import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 
+import java.text.NumberFormat;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SettingsNavigationTest {
+    @Test
+    public void readerWaitAppearsWithoutPrefetchActivity() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+            store.recordVisibleWaitTotals(2, 1000);
+        }
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_reader");
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            SettingsActivity activity = controller.get();
+            CountDownLatch loaded = new CountDownLatch(1);
+            ReaderPrefetchStatsStore.executeIo(loaded::countDown);
+            assertTrue(loaded.await(10, TimeUnit.SECONDS));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Preference wait = activity.fragment.findPreference(activity.getString(R.string.preference_key_reader_wait_metrics));
+            Preference prefetch = activity.fragment.findPreference(activity.getString(R.string.preference_key_reader_prefetch_metrics));
+            assertNotNull(wait);
+            assertNotNull(prefetch);
+            java.util.Locale locale = activity.getResources().getConfiguration().getLocales().get(0);
+            NumberFormat number = NumberFormat.getNumberInstance(locale);
+            number.setMaximumFractionDigits(2);
+            assertEquals(activity.getString(R.string.summary_reader_wait_metrics, number.format(0.5),
+                NumberFormat.getIntegerInstance(locale).format(2)), wait.getSummary());
+            assertEquals(activity.getString(R.string.summary_reader_prefetch_metrics_empty), prefetch.getSummary());
+        }
+    }
+
     @Test
     @Config(qualifiers = "w320dp-h640dp")
     public void settingsSectionRowsWrapLongTitlesAtLargeTextSize() {
