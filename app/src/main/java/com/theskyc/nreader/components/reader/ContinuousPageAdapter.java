@@ -591,6 +591,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         holder.image.setImageDrawable(null);
         Object source = pageSource(gallery, directory, position);
         holder.source = source;
+        holder.cacheOnlyRequest = false;
         holder.cacheOrigin = null;
         if (source == null || manager == null) {
             holder.showError(source == null && gallery instanceof Gallery);
@@ -626,6 +627,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
                                                boolean firstResource) {
                     if (generation != holder.generation) return true;
                     holder.cacheOrigin = ReaderCacheOrigin.from(dataSource);
+                    holder.cacheOnlyRequest = false;
                     holder.showImage();
                     notifyPageLoadChanged();
                     holder.image.post(() -> {
@@ -634,10 +636,24 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
                     return false;
                 }
             });
-        if (source instanceof android.net.Uri
-            && ReaderImageRequestPolicy.onlyUseCache((android.net.Uri) source, Global.getDownloadPolicy()))
+        holder.cacheOnlyRequest = source instanceof android.net.Uri
+            && ReaderImageRequestPolicy.onlyUseCache((android.net.Uri) source, Global.getDownloadPolicy());
+        if (holder.cacheOnlyRequest)
             request = request.onlyRetrieveFromCache(true);
         request.into(DebugImageMask.target(holder.image));
+    }
+
+    public void retryAttachedCacheOnlyRequests() {
+        if (recycler == null || recycler.getAdapter() != this
+            || Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
+        for (int index = 0; index < recycler.getChildCount(); index++) {
+            RecyclerView.ViewHolder child = recycler.getChildViewHolder(recycler.getChildAt(index));
+            if (!(child instanceof Holder) || child.getBindingAdapter() != this) continue;
+            Holder holder = (Holder) child;
+            int page = holder.getBindingAdapterPosition();
+            if (page != RecyclerView.NO_POSITION && holder.cacheOnlyRequest && !holder.retryPending)
+                load(holder, page);
+        }
     }
 
     public boolean rotate(@NonNull RecyclerView.ViewHolder viewHolder) {
@@ -685,6 +701,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         holder.suppressNextClick = false;
         holder.generation++;
         holder.retryPending = false;
+        holder.cacheOnlyRequest = false;
         holder.source = null;
         RequestManager manager = GlideX.with(holder.image);
         if (manager != null) manager.clear(holder.image);
@@ -714,6 +731,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         @Nullable Drawable tileFallback;
         @Nullable Runnable tileRetry;
         boolean retryPending;
+        boolean cacheOnlyRequest;
         @Nullable Object source;
         float tapPosition = 0.5f;
         @Nullable OnPageDoubleTapListener doubleTapListener;

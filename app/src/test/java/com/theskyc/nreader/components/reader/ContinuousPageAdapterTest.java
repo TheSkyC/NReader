@@ -57,6 +57,44 @@ public class ContinuousPageAdapterTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
+    public void recoveryReplacesOnlyUnfinishedCacheOnlyRequests() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        NetworkUtil.ConnectionType previous = NetworkUtil.getType();
+        NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        RecyclerView recycler = new RecyclerView(activity);
+        try {
+            Gallery gallery = new Gallery(null, "{\"id\":42,\"num_pages\":1,\"pages\":[{\"path\":\"1.png\"}]}", null, false);
+            recycler.setLayoutManager(new LinearLayoutManager(activity));
+            ContinuousPageAdapter adapter = new ContinuousPageAdapter(gallery, null, (page, x) -> {});
+            recycler.setAdapter(adapter);
+            activity.setContentView(recycler);
+            measureRecycler(recycler, 600);
+            ContinuousPageAdapter.Holder holder = (ContinuousPageAdapter.Holder) recycler.findViewHolderForAdapterPosition(0);
+            assertNotNull(holder);
+            Request offline = (Request) holder.image.getTag(com.bumptech.glide.R.id.glide_custom_view_target_tag);
+            assertTrue(holder.cacheOnlyRequest);
+            adapter.retryAttachedCacheOnlyRequests();
+            assertSame(offline, holder.image.getTag(com.bumptech.glide.R.id.glide_custom_view_target_tag));
+            NetworkUtil.setType(NetworkUtil.ConnectionType.WIFI);
+            adapter.retryAttachedCacheOnlyRequests();
+            Request online = (Request) holder.image.getTag(com.bumptech.glide.R.id.glide_custom_view_target_tag);
+            assertTrue(offline != online && offline.isCleared());
+            assertFalse(holder.cacheOnlyRequest);
+            BaseRequestOptions<?> options = ReflectionHelpers.getField(online, "requestOptions");
+            assertFalse((boolean) ReflectionHelpers.getField(options, "onlyRetrieveFromCache"));
+            adapter.retryAttachedCacheOnlyRequests();
+            assertSame(online, holder.image.getTag(com.bumptech.glide.R.id.glide_custom_view_target_tag));
+        } finally {
+            recycler.setAdapter(null);
+            Global.initFromShared(application);
+            NetworkUtil.setType(previous);
+        }
+    }
+
+    @Test
     public void offlineRemotePageUsesCacheOnlyAndLocalPageRemainsReadable() throws Exception {
         Global.initFromShared(RuntimeEnvironment.getApplication());
         NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);

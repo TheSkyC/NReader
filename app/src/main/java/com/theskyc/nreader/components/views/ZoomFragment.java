@@ -79,6 +79,7 @@ public class ZoomFragment extends Fragment {
     private int saturation;
     private float initialScale;
     private boolean completedDownload = false;
+    private boolean cacheOnlyRequest;
     @Nullable private ReaderCacheOrigin cacheOrigin;
     private ImageViewTarget<Drawable> target = null;
     private boolean loadOnCreate = true;
@@ -334,6 +335,12 @@ public class ZoomFragment extends Fragment {
         loadImage(priority, false);
     }
 
+    public void retryCacheOnlyRequest() {
+        if (!cacheOnlyRequest || completedDownload || retryPending
+            || Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
+        loadImage(Priority.IMMEDIATE, true);
+    }
+
     private void retryPage() {
         String path = requireArguments().getString("DIRECTORY_PATH");
         if (path == null) {
@@ -402,6 +409,7 @@ public class ZoomFragment extends Fragment {
                 @Override
                 public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model, Target<Drawable> target, @NonNull DataSource dataSource, boolean isFirstResource) {
                     completedDownload = true;
+                    cacheOnlyRequest = false;
                     cacheOrigin = ReaderCacheOrigin.from(dataSource);
                     notifyCacheOriginChanged();
                     return false;
@@ -423,7 +431,8 @@ public class ZoomFragment extends Fragment {
             request = glide.load(url);
         }
         request = request.override(SIZE_ORIGINAL);
-        if (pageFile == null && ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
+        cacheOnlyRequest = pageFile == null && ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy());
+        if (cacheOnlyRequest)
             request = request.onlyRetrieveFromCache(true);
         return request;
     }
@@ -460,6 +469,7 @@ public class ZoomFragment extends Fragment {
             if (manager != null) manager.clear(target);
         }
         completedDownload = false;
+        cacheOnlyRequest = false;
         cacheOrigin = null;
         target = null;
         photoView = null;

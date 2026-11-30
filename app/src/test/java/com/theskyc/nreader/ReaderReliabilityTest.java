@@ -95,6 +95,47 @@ public class ReaderReliabilityTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
+    public void pagedReaderRetriesCacheOnlyPageWhenNetworkReturns() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        NetworkUtil.ConnectionType previous = NetworkUtil.getType();
+        NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, galleryFolder())).setup()) {
+                ZoomActivity activity = controller.get();
+                ZoomFragment existing = (ZoomFragment) activity.getSupportFragmentManager().findFragmentByTag("f0");
+                if (existing != null) activity.getSupportFragmentManager().beginTransaction().remove(existing).commitNow();
+                com.theskyc.nreader.api.components.Gallery remote = new com.theskyc.nreader.api.components.Gallery(
+                    null, "{\"id\":42,\"num_pages\":1,\"pages\":[{\"path\":\"1.png\"}]}", null, false);
+                ZoomFragment fragment = ZoomFragment.newInstance(remote, 0, null);
+                activity.getSupportFragmentManager().beginTransaction().add(android.R.id.content, fragment, "f0").commitNow();
+                ImageViewTarget<?> target = ReflectionHelpers.getField(fragment, "target");
+                Request offline = target.getRequest();
+                assertNotNull(offline);
+                BaseRequestOptions<?> offlineOptions = ReflectionHelpers.getField(offline, "requestOptions");
+                assertTrue((boolean) ReflectionHelpers.getField(offlineOptions, "onlyRetrieveFromCache"));
+                NetworkUtil.setType(NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Request online = target.getRequest();
+                assertTrue(offline != online && offline.isCleared());
+                BaseRequestOptions<?> onlineOptions = ReflectionHelpers.getField(online, "requestOptions");
+                assertFalse((boolean) ReflectionHelpers.getField(onlineOptions, "onlyRetrieveFromCache"));
+                controller.pause().stop();
+                NetworkUtil.setType(NetworkUtil.ConnectionType.UNKNOWN);
+                NetworkUtil.setType(NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertSame(online, target.getRequest());
+            }
+        } finally {
+            Global.initFromShared(application);
+            NetworkUtil.setType(previous);
+        }
+    }
+
+    @Test
     public void prefetchRespectsStoragePressureAndRecoversOnlyWhenResumed() throws Exception {
         assertPrefetchRespectsStoragePressureAndRecoversOnlyWhenResumed();
     }

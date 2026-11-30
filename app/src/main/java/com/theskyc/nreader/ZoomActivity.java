@@ -236,6 +236,8 @@ public class ZoomActivity extends GeneralActivity {
     };
     private final Runnable readerPrefetchPolicyRefresh = this::refreshReaderPrefetchPolicy;
     private boolean readerResumed;
+    private Global.DataUsageType lastImagePolicy;
+    private final java.util.function.Consumer<NetworkUtil.ConnectionType> imageNetworkObserver = this::onImageNetworkChanged;
     private boolean prefetchSuspendedForMemory;
     private boolean readerStorageLow;
     private boolean readerStorageReceiverRegistered;
@@ -305,6 +307,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        lastImagePolicy = Global.getDownloadPolicy();
         if (savedInstanceState != null) {
             pendingContinuousSave = savedInstanceState.getInt(PENDING_CONTINUOUS_SAVE, -1);
             String source = savedInstanceState.getString(PENDING_CONTINUOUS_SOURCE);
@@ -780,6 +783,8 @@ public class ZoomActivity extends GeneralActivity {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     protected void onStart() {
         super.onStart();
+        NetworkUtil.observe(imageNetworkObserver);
+        onImageNetworkChanged(NetworkUtil.getType());
         setContinuousTilesActive(true);
         IntentFilter storageFilter = new IntentFilter(Intent.ACTION_DEVICE_STORAGE_LOW);
         storageFilter.addAction(Intent.ACTION_DEVICE_STORAGE_OK);
@@ -807,6 +812,7 @@ public class ZoomActivity extends GeneralActivity {
 
     @Override
     protected void onStop() {
+        NetworkUtil.removeObserver(imageNetworkObserver);
         setContinuousTilesActive(false);
         if (readerStorageReceiverRegistered) {
             unregisterReceiver(readerStorageReceiver);
@@ -823,6 +829,25 @@ public class ZoomActivity extends GeneralActivity {
         readerHandler.removeCallbacks(readerPrefetchPolicyRefresh);
         if (prefetchQueue != null) prefetchQueue.cancelAll();
         super.onStop();
+    }
+
+    private void onImageNetworkChanged(NetworkUtil.ConnectionType type) {
+        Global.DataUsageType currentPolicy = Global.getDownloadPolicy(type);
+        Global.DataUsageType previousPolicy = lastImagePolicy;
+        lastImagePolicy = currentPolicy;
+        if (previousPolicy != Global.DataUsageType.NONE || currentPolicy == Global.DataUsageType.NONE
+            || Global.getDownloadPolicy() == Global.DataUsageType.NONE || readerNavigation == null) return;
+        if (continuousMode) {
+            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+            if (adapter instanceof ContinuousPageAdapter)
+                ((ContinuousPageAdapter) adapter).retryAttachedCacheOnlyRequests();
+        } else {
+            int[] range = visiblePageRange(readerNavigation.currentPage());
+            for (int page = range[0]; page <= range[1]; page++) {
+                ZoomFragment fragment = getActualFragment(page);
+                if (fragment != null) fragment.retryCacheOnlyRequest();
+            }
+        }
     }
 
     @Override
