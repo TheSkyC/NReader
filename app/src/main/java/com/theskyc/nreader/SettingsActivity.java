@@ -16,7 +16,6 @@ import android.text.util.Linkify;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
@@ -46,6 +45,8 @@ import com.theskyc.nreader.async.database.export.Exporter;
 import com.theskyc.nreader.async.database.export.Importer;
 import com.theskyc.nreader.async.database.export.Manager;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.GeneralPreferenceFragment;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
@@ -295,10 +296,14 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                     String output = in.lines().collect(Collectors.joining("\n"));
                     writer.write(output);
                 }
-                Toast.makeText(this, getString(process.exitValue() != 0 ? R.string.copy_logs_fail : R.string.export_finished), Toast.LENGTH_SHORT).show();
+                int exitCode = process.exitValue();
+                showSettingsFeedback(exitCode != 0 ? R.string.copy_logs_fail : R.string.export_finished,
+                    exitCode != 0 ? FeedbackMessage.Category.ERROR : FeedbackMessage.Category.SUCCESS,
+                    "settings-copy-logs", 3500, false);
             } catch (IOException e) {
                 LogUtility.e("Error getting logcat", e);
-                Toast.makeText(this, getString(R.string.copy_logs_fail), Toast.LENGTH_SHORT).show();
+                showSettingsFeedback(R.string.copy_logs_fail, FeedbackMessage.Category.ERROR,
+                    "settings-copy-logs", 4500, false);
             }
         });
         settingsScreenLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -335,7 +340,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 });
             } catch (RuntimeException error) {
                 LogUtility.e("Unable to list tag display languages", error);
-                runOnUiThread(() -> showTranslationToast(R.string.failed, Toast.LENGTH_SHORT));
+                runOnUiThread(() -> showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                    "tag-display-language", 4500, false));
             }
         }).start();
     }
@@ -350,14 +356,16 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                             EXPORT_TAG_RULES.launch("nreader-tag-rules.json");
                         } catch (RuntimeException error) {
                             LogUtility.e("Unable to open tag rule export picker", error);
-                            showTranslationToast(R.string.tag_rule_transfer_failed, Toast.LENGTH_LONG);
+                            showSettingsFeedback(R.string.tag_rule_transfer_failed, FeedbackMessage.Category.ERROR,
+                                "tag-rule-transfer", 4500, false);
                         }
                     } else {
                         try {
                             IMPORT_TAG_RULES.launch(new String[]{"application/json", "application/octet-stream", "text/*"});
                         } catch (RuntimeException error) {
                             LogUtility.e("Unable to open tag rule import picker", error);
-                            showTranslationToast(R.string.tag_rule_transfer_failed, Toast.LENGTH_LONG);
+                            showSettingsFeedback(R.string.tag_rule_transfer_failed, FeedbackMessage.Category.ERROR,
+                                "tag-rule-transfer", 4500, false);
                         }
                     }
                 })
@@ -374,10 +382,12 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                     if (output == null) throw new IOException("Unable to open tag rule destination");
                     output.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 }
-                runOnUiThread(() -> showTranslationToast(R.string.tag_rule_export_done, Toast.LENGTH_LONG));
+                runOnUiThread(() -> showSettingsFeedback(R.string.tag_rule_export_done,
+                    FeedbackMessage.Category.SUCCESS, "tag-rule-export", 3500, false));
             } catch (Exception error) {
                 LogUtility.e("Unable to export tag rules", error);
-                runOnUiThread(() -> showTranslationToast(R.string.tag_rule_transfer_failed, Toast.LENGTH_LONG));
+                runOnUiThread(() -> showSettingsFeedback(R.string.tag_rule_transfer_failed,
+                    FeedbackMessage.Category.ERROR, "tag-rule-export", 4500, false));
             }
         }).start();
     }
@@ -391,7 +401,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 runOnUiThread(() -> showTagRulePreview(bytes, preview));
             } catch (Exception error) {
                 LogUtility.e("Unable to preview tag rules", error);
-                runOnUiThread(() -> showTranslationToast(R.string.tag_rule_transfer_failed, Toast.LENGTH_LONG));
+                runOnUiThread(() -> showSettingsFeedback(R.string.tag_rule_transfer_failed,
+                    FeedbackMessage.Category.ERROR, "tag-rule-import", 4500, false));
             }
         }).start();
     }
@@ -419,11 +430,13 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             try {
                 TagRuleTransfer.Result result = TagRuleTransfer.apply(Database.getDatabase(),
                     new ByteArrayInputStream(bytes), mode);
-                runOnUiThread(() -> showTranslationToast(
-                    getString(R.string.tag_rule_import_done, result.affected), Toast.LENGTH_LONG));
+                runOnUiThread(() -> showSettingsFeedback(
+                    getString(R.string.tag_rule_import_done, result.affected),
+                    FeedbackMessage.Category.SUCCESS, "tag-rule-import", 3500, false));
             } catch (Exception error) {
                 LogUtility.e("Unable to import tag rules", error);
-                runOnUiThread(() -> showTranslationToast(R.string.tag_rule_transfer_failed, Toast.LENGTH_LONG));
+                runOnUiThread(() -> showSettingsFeedback(R.string.tag_rule_transfer_failed,
+                    FeedbackMessage.Category.ERROR, "tag-rule-import", 4500, false));
             }
         }).start();
     }
@@ -457,7 +470,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 });
             } catch (RuntimeException error) {
                 LogUtility.e("Unable to list tag translation packs", error);
-                runOnUiThread(() -> showTranslationToast(R.string.failed, Toast.LENGTH_SHORT));
+                runOnUiThread(() -> showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                    "translation-packs", 4500, false));
             }
         }).start();
     }
@@ -518,7 +532,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         } catch (RuntimeException error) {
             pendingTranslationExport = null;
             LogUtility.e("Unable to open translation export picker", error);
-            showTranslationToast(R.string.tag_translation_export_picker_failed, Toast.LENGTH_LONG);
+            showSettingsFeedback(R.string.tag_translation_export_picker_failed, FeedbackMessage.Category.ERROR,
+                "translation-export", 4500, false);
         }
     }
 
@@ -527,7 +542,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         pendingTranslationExport = null;
         if (destination == null) return;
         if (selection == null || !translationExport.start(getApplicationContext(), destination, selection)) {
-            showTranslationToast(R.string.tag_translation_export_picker_failed, Toast.LENGTH_LONG);
+            showSettingsFeedback(R.string.tag_translation_export_picker_failed, FeedbackMessage.Category.ERROR,
+                "translation-export", 4500, false);
         }
     }
 
@@ -598,7 +614,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 }, packs -> showOnlineTranslationPacks(feed, packs));
         } catch (IOException error) {
             LogUtility.e("Unable to open tag translation feed", error);
-            Toast.makeText(this, R.string.tag_translation_online_failed, Toast.LENGTH_LONG).show();
+            showSettingsFeedback(R.string.tag_translation_online_failed, FeedbackMessage.Category.ERROR,
+                "translation-feed", 5000, false);
         }
     }
 
@@ -643,8 +660,10 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.install, (dialog, which) -> runTranslationFeedTask(feed,
                 getString(R.string.downloading_format, label), R.string.tag_translation_install_failed,
-                () -> feed.install(Database.getDatabase(), pack), applied -> Toast.makeText(this,
-                    applied ? R.string.tag_translation_installed : R.string.tag_translation_not_newer, Toast.LENGTH_LONG).show()))
+                () -> feed.install(Database.getDatabase(), pack), applied -> showSettingsFeedback(
+                    applied ? R.string.tag_translation_installed : R.string.tag_translation_not_newer,
+                    applied ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.NEUTRAL,
+                    "translation-install", 4000, false)))
             .show();
         if (knownPack) {
             TextView text = confirmationDialog.findViewById(android.R.id.message);
@@ -713,20 +732,32 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             .setPositiveButton(R.string.tag_translation_remove, (dialog, which) -> new Thread(() -> {
                 try {
                     boolean removed = TagTranslationCatalog.removeIfUnchanged(Database.getDatabase(), locale, state);
-                    runOnUiThread(() -> showTranslationToast(removed
+                    runOnUiThread(() -> showSettingsFeedback(removed
                         ? getString(R.string.tag_translation_removed, locale)
-                        : getString(R.string.tag_translation_remove_changed), Toast.LENGTH_LONG));
+                        : getString(R.string.tag_translation_remove_changed),
+                        removed ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.WARNING,
+                        "translation-remove", 4500, false));
                 } catch (RuntimeException error) {
                     LogUtility.e("Unable to remove tag translation pack", error);
-                    runOnUiThread(() -> showTranslationToast(R.string.failed, Toast.LENGTH_SHORT));
+                    runOnUiThread(() -> showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                        "translation-remove", 4500, false));
                 }
             }).start())
             .show();
     }
 
-    private void showTranslationToast(int messageId, int duration) {
+    private void showSettingsFeedback(int messageId, FeedbackMessage.Category category,
+            String key, long lifetimeMillis, boolean deliverAfterNavigation) {
+        showSettingsFeedback(getString(messageId), category, key, lifetimeMillis, deliverAfterNavigation);
+    }
+
+    private void showSettingsFeedback(CharSequence message, FeedbackMessage.Category category,
+            String key, long lifetimeMillis, boolean deliverAfterNavigation) {
         if (isFinishing() || isDestroyed()) return;
-        Toast.makeText(this, messageId, duration).show();
+        FeedbackCenter.show(this, new FeedbackMessage(message.toString(), category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            key, lifetimeMillis, deliverAfterNavigation, null, null));
     }
 
     private void showTranslationFailure(Throwable error, int fallbackMessage) {
@@ -771,9 +802,11 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 translationImportErrorDialog = builder.show();
             }
         } else if (error instanceof TagTranslationCatalog.ChangedDuringImportException) {
-            Toast.makeText(this, R.string.tag_translation_import_changed, Toast.LENGTH_LONG).show();
+            showSettingsFeedback(R.string.tag_translation_import_changed, FeedbackMessage.Category.WARNING,
+                "translation-import", 5000, false);
         } else {
-            Toast.makeText(this, fallbackMessage, Toast.LENGTH_LONG).show();
+            showSettingsFeedback(fallbackMessage, FeedbackMessage.Category.ERROR,
+                "translation-import", 5000, false);
         }
     }
 
@@ -818,14 +851,10 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 ? View.VISIBLE : View.GONE);
     }
 
-    private void showTranslationToast(CharSequence message, int duration) {
-        if (isFinishing() || isDestroyed()) return;
-        Toast.makeText(this, message, duration).show();
-    }
-
     private void importTranslationPack(Uri uri) {
         if (!translationImport.start(getApplicationContext(), uri)) {
-            showTranslationToast(R.string.tag_translation_import_in_progress, Toast.LENGTH_SHORT);
+            showSettingsFeedback(R.string.tag_translation_import_in_progress, FeedbackMessage.Category.NEUTRAL,
+                "translation-import", 3000, false);
         }
     }
 
@@ -838,8 +867,9 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             if (result.error != null) {
                 showTranslationFailure(result.error, R.string.tag_translation_install_failed);
             } else {
-                showTranslationToast(result.changed ? R.string.tag_translation_installed : R.string.tag_translation_not_newer,
-                    Toast.LENGTH_LONG);
+                showSettingsFeedback(result.changed ? R.string.tag_translation_installed : R.string.tag_translation_not_newer,
+                    result.changed ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.NEUTRAL,
+                    "translation-install", 4000, false);
             }
         }
     }
@@ -880,18 +910,21 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                         summary.integrityChecked ? getString(R.string.backup_integrity_verified) : getString(R.string.backup_legacy_format)))
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.ok, (dialog, which) -> new Manager(selectedFile, this, false, () -> {
-                        Toast.makeText(this, R.string.import_finished, Toast.LENGTH_SHORT).show();
+                        showSettingsFeedback(R.string.import_finished, FeedbackMessage.Category.SUCCESS,
+                            "backup-import-finished", 3000, true);
                         finishAfterDataRestore();
                     }).start()).show());
             } catch (IOException exception) {
                 LogUtility.e("Unable to preview backup", exception);
-                runOnUiThread(() -> Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                    "backup-preview", 4500, false));
             }
         }).start();
     }
 
     private void exportSettings(Uri selectedFile) {
-        new Manager(selectedFile, this, true, () -> Toast.makeText(this, R.string.export_finished, Toast.LENGTH_SHORT).show()).start();
+        new Manager(selectedFile, this, true, () -> showSettingsFeedback(R.string.export_finished,
+            FeedbackMessage.Category.SUCCESS, "backup-export-finished", 3000, false)).start();
     }
 
     public void importSettings() {
@@ -911,12 +944,14 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 try {
                     Importer.restoreLastSnapshot(this);
                     runOnUiThread(() -> {
-                        Toast.makeText(this, R.string.import_finished, Toast.LENGTH_SHORT).show();
+                        showSettingsFeedback(R.string.import_finished, FeedbackMessage.Category.SUCCESS,
+                            "backup-import-finished", 3000, true);
                         finishAfterDataRestore();
                     });
                 } catch (IOException exception) {
                     LogUtility.e("Unable to restore backup snapshot", exception);
-                    runOnUiThread(() -> Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                        "backup-restore", 4500, false));
                 }
             }).start()).show();
     }
@@ -947,7 +982,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
 
     public void exportLogs() {
         if (COPY_LOGS == null) {
-            Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show();
+            showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                "settings-copy-logs", 4500, false);
             return;
         }
         Date actualTime = new Date();
@@ -979,7 +1015,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     @RequiresApi(Build.VERSION_CODES.R)
     public void requestStorageManager() {
         if (REQUEST_STORAGE_MANAGER == null) {
-            Toast.makeText(this, R.string.failed, Toast.LENGTH_SHORT).show();
+            showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
+                "storage-manager", 4500, false);
             return;
         }
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this);
