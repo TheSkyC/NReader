@@ -18,6 +18,7 @@ import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.load.resource.bitmap.Rotate;
+import com.bumptech.glide.request.Request;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
@@ -39,7 +40,7 @@ public class ImageDownloadUtility {
     }
 
     public static void loadImageOp(Context context, ImageView view, File file, int angle) {
-        view.setTag(null);
+        cancelPendingDetailCover(view);
         RequestManager glide = GlideX.with(context);
         if (glide == null) return;
         Drawable logo = placeholder(view);
@@ -75,7 +76,7 @@ public class ImageDownloadUtility {
             loadLogo(view, placeholderWidthDp);
             return;
         }
-        view.setTag(null);
+        cancelPendingDetailCover(view);
         // Clear the previous binding even when network loading has been disabled.
         glide.clear(view);
         loadLogo(view, placeholderWidthDp);
@@ -105,26 +106,37 @@ public class ImageDownloadUtility {
         if (glide == null) return;
 
         Drawable current = view.getDrawable();
-        view.setTag(null);
+        cancelPendingDetailCover(view);
         glide.clear(view);
         if (current == null) loadLogo(view);
         else view.setImageDrawable(current);
-        Object requestToken = new Object();
-        view.setTag(requestToken);
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
             request = request.onlyRetrieveFromCache(true);
-        request.into(new CustomTarget<Drawable>() {
+        CustomTarget<Drawable> target = new CustomTarget<>() {
             @Override
             public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-                if (view.getTag() == requestToken)
+                if (view.getTag() == this)
                     view.setImageDrawable(DebugImageMask.wrap(context, resource));
             }
 
             @Override
             public void onLoadCleared(@Nullable Drawable placeholder) {
             }
-        });
+        };
+        view.setTag(target);
+        request.into(target);
+    }
+
+    private static void cancelPendingDetailCover(ImageView view) {
+        Object binding = view.getTag();
+        view.setTag(null);
+        if (!(binding instanceof CustomTarget<?>)) return;
+        CustomTarget<?> target = (CustomTarget<?>) binding;
+        Request request = target.getRequest();
+        if (request == null || request.isComplete()) return;
+        RequestManager glide = GlideX.with(view);
+        if (glide != null) glide.clear(target);
     }
 
     private static Uri getUrlForGallery(Gallery gallery, int page, boolean shouldFull) {
@@ -176,7 +188,7 @@ public class ImageDownloadUtility {
      * Load Resource using id
      */
     public static void loadImage(@DrawableRes int resource, ImageView imageView) {
-        imageView.setTag(null);
+        cancelPendingDetailCover(imageView);
         RequestManager glide = GlideX.with(imageView);
         if (glide != null) glide.clear(imageView);
         imageView.setImageResource(resource);

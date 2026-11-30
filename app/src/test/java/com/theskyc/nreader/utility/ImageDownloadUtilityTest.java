@@ -380,18 +380,36 @@ public class ImageDownloadUtilityTest {
     }
 
     @Test
+    public void replacingPendingDetailCoverClearsItsGlideRequest() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity()) {
+            AppCompatActivity activity = controller.get();
+            ImageView image = imageView(activity);
+            ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/old.png"), image);
+            com.bumptech.glide.request.target.CustomTarget<?> previous =
+                (com.bumptech.glide.request.target.CustomTarget<?>) image.getTag();
+            Request request = previous.getRequest();
+            assertNotNull(request);
+            ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/new.png"), image);
+            assertTrue("The superseded request must be cleared", request.isCleared());
+            assertNotSame(previous, image.getTag());
+        }
+    }
+
+    @Test
     public void localCoverInvalidatesPreviousRemoteCoverBinding() throws Exception {
         try (ActivityController<AppCompatActivity> controller = imageActivity()) {
             AppCompatActivity activity = controller.get();
             ImageView image = imageView(activity);
             ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/old.png"), image);
             assertNotNull(image.getTag());
+            Request previous = ((com.bumptech.glide.request.target.CustomTarget<?>) image.getTag()).getRequest();
             File local = File.createTempFile("local-cover", ".png", activity.getCacheDir());
             try (FileOutputStream output = new FileOutputStream(local)) {
                 Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output);
             }
             ImageDownloadUtility.loadImageOp(activity, image, local, 0);
             assertNull("An older remote cover must no longer own the view", image.getTag());
+            assertTrue("The pending remote request must be cleared", previous.isCleared());
             awaitTerminal(image);
             assertTrue(DebugImageMask.target(image).getRequest().isComplete());
         }
