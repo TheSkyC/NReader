@@ -7,7 +7,6 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,6 +17,8 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -173,8 +174,11 @@ public final class AccountsActivity extends GeneralActivity {
         AccountRuntime.execute(operation, error -> {
             if (isFinishing() || isDestroyed()) return;
             busy = false;
-            if (error != null) Toast.makeText(this, AccountRuntime.errorMessage(error), Toast.LENGTH_LONG).show();
-            else {
+            if (error != null) {
+                FeedbackCenter.show(this, new FeedbackMessage(getString(AccountRuntime.errorMessage(error)),
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                    "account-operation", 5000, false, null, null));
+            } else {
                 Login.updateUser(null);
                 Login.isLogged(this);
             }

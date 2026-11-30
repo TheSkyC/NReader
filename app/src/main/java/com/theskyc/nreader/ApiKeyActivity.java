@@ -9,7 +9,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,6 +17,8 @@ import androidx.appcompat.widget.Toolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.User;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -200,13 +201,15 @@ public class ApiKeyActivity extends GeneralActivity {
                 if (isFinishing() || isDestroyed()) return;
                 setLoading(false);
                 if (error != null) {
-                    Toast.makeText(this, AccountRuntime.errorMessage(error), Toast.LENGTH_SHORT).show();
+                    showAccountFeedback(getString(AccountRuntime.errorMessage(error)), FeedbackMessage.Category.ERROR,
+                        "api-key-remove", 4500, false);
                     return;
                 }
                 Login.updateUser(null);
                 apiKeyInput.setText("");
                 loadSavedApiKey();
-                Toast.makeText(this, R.string.login_api_key_removed, Toast.LENGTH_SHORT).show();
+                showAccountFeedback(getString(R.string.login_api_key_removed), FeedbackMessage.Category.SUCCESS,
+                    "api-key-remove", 2800, false);
             });
             return;
         }
@@ -215,7 +218,8 @@ public class ApiKeyActivity extends GeneralActivity {
         apiKeyInput.setText("");
         clearApiKey.setEnabled(false);
         updateStatusMessage(getStatusMessage());
-        Toast.makeText(this, R.string.login_api_key_removed, Toast.LENGTH_SHORT).show();
+        showAccountFeedback(getString(R.string.login_api_key_removed), FeedbackMessage.Category.SUCCESS,
+            "api-key-remove", 2800, false);
     }
 
     private void validateAndSaveApiKey() {
@@ -232,7 +236,8 @@ public class ApiKeyActivity extends GeneralActivity {
         long generation = repository == null ? -1 : repository.identityGeneration();
         if (repository != null && generation < 0) {
             setLoading(false);
-            Toast.makeText(this, R.string.account_storage_error, Toast.LENGTH_SHORT).show();
+            showAccountFeedback(getString(R.string.account_storage_error), FeedbackMessage.Category.ERROR,
+                "account-storage", 4500, false);
             return;
         }
         Request request = new Request.Builder()
@@ -252,7 +257,8 @@ public class ApiKeyActivity extends GeneralActivity {
                 runOnUiThread(() -> {
                     if (stopped.get() || isFinishing() || isDestroyed()) return;
                     setLoading(false);
-                    Toast.makeText(ApiKeyActivity.this, R.string.unable_to_connect_to_the_site, Toast.LENGTH_SHORT).show();
+                    showAccountFeedback(getString(R.string.unable_to_connect_to_the_site),
+                        FeedbackMessage.Category.ERROR, "api-key-validation", 4500, false);
                 });
             }
 
@@ -277,10 +283,11 @@ public class ApiKeyActivity extends GeneralActivity {
                                 runOnUiThread(() -> {
                                     if (isFinishing() || isDestroyed()) return;
                                     setLoading(false);
-                                    Toast.makeText(ApiKeyActivity.this,
+                                    showAccountFeedback(
                                         exception instanceof com.theskyc.nreader.settings.AuthSessionStore.AccountMismatchException
-                                            ? R.string.account_identity_unconfirmed : AccountRuntime.errorMessage(exception),
-                                        Toast.LENGTH_LONG).show();
+                                            ? getString(R.string.account_identity_unconfirmed)
+                                            : getString(AccountRuntime.errorMessage(exception)),
+                                        FeedbackMessage.Category.ERROR, "api-key-save", 5000, false);
                                 });
                                 return;
                             }
@@ -290,7 +297,8 @@ public class ApiKeyActivity extends GeneralActivity {
                         runOnUiThread(() -> {
                             if (stopped.get() || isFinishing() || isDestroyed()) return;
                             setLoading(false);
-                            Toast.makeText(ApiKeyActivity.this, R.string.login_api_key_saved, Toast.LENGTH_SHORT).show();
+                            showAccountFeedback(getString(R.string.login_api_key_saved),
+                                FeedbackMessage.Category.SUCCESS, "api-key-saved", 3000, true);
                             finish();
                         });
                         return;
@@ -303,13 +311,23 @@ public class ApiKeyActivity extends GeneralActivity {
                     runOnUiThread(() -> {
                         if (stopped.get() || isFinishing() || isDestroyed()) return;
                         setLoading(false);
-                        Toast.makeText(ApiKeyActivity.this, errorMessage, Toast.LENGTH_SHORT).show();
+                        showAccountFeedback(getString(errorMessage), errorMessage == R.string.login_api_key_invalid
+                            ? FeedbackMessage.Category.WARNING : FeedbackMessage.Category.ERROR,
+                            "api-key-validation", 4500, false);
                     });
                 } finally {
                     validationCall.compareAndSet(call, null);
                 }
             }
         });
+    }
+
+    private void showAccountFeedback(String text, FeedbackMessage.Category category,
+            String key, long lifetimeMillis, boolean deliverAfterNavigation) {
+        FeedbackCenter.show(this, new FeedbackMessage(text, category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            key, lifetimeMillis, deliverAfterNavigation, null, null));
     }
 
     @Nullable private static User readValidatedProfile(@NonNull Response response) {
