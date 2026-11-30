@@ -48,6 +48,7 @@ jobs:
         env:
           REPORT: ${{ runner.temp }}/tag-update-report.md
           PR_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
+          PR_OPERATION: ${{ steps.pull-request.outputs.pull-request-operation }}
           SERVER_URL: ${{ github.server_url }}
           REPOSITORY: ${{ github.repository }}
         run: |
@@ -59,3 +60,4 @@ jobs:
           if [ -n "$PR_NUMBER" ]; then
             echo "Pull request: $SERVER_URL/$REPOSITORY/pull/$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY"
           fi
+          echo "Pull request action: ${PR_OPERATION:-none}" >> "$GITHUB_STEP_SUMMARY"

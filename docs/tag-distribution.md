@@ -84,6 +84,13 @@ run with no catalog or translation changes exits without creating a new commit.
 A feed update therefore needs only a normal `main` push that changes the
 catalog data, translation feed, or release tooling.
 
+The update workflow summary reports the collection revision and its pull
+request action. After that PR is merged to `main`, the signed-feed workflow
+reports catalog verification, signing, and publication outcomes, including the
+published commit when one was created. A failed stage fails its workflow run;
+configure GitHub Actions notifications for the repository to receive failure
+alerts. A successful PR merge alone does not mean the client feed was published.
+
 ## Preparing a release
 
 Run `python -m scripts.build_tag_catalog --catalog data/tags.json --revision N

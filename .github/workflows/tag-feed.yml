@@ -76,6 +76,7 @@ jobs:
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
       - name: Sign verified feed manifests
+        id: sign
         env:
           NREADER_FEED_SIGNING_KEY: ${{ secrets.NREADER_FEED_SIGNING_KEY }}
         run: |
@@ -92,6 +93,7 @@ jobs:
             --translation-feed "${{ steps.feed.outputs.translation_root }}"
 
       - name: Publish immutable payloads and manifest pointers
+        id: publish
         shell: bash
         env:
           FEED_ROOT: ${{ steps.feed.outputs.root }}
@@ -103,12 +105,15 @@ jobs:
           git add feed/catalog feed/translations
           if git diff --cached --quiet; then
             echo "Catalog revision $REVISION is already published"
+            echo 'result=unchanged' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           base="$(git rev-parse HEAD)"
           git commit -m "data(tags): publish catalog revision $REVISION"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then
+              echo 'result=published' >> "$GITHUB_OUTPUT"
+              echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             git fetch origin main
@@ -121,3 +126,23 @@ jobs:
           done
           echo 'Could not publish after three attempts; rerun the workflow' >&2
           exit 1
+
+      - name: Summarize feed publication
+        if: always()
+        shell: bash
+        env:
+          BUILD_RESULT: ${{ steps.catalog.outcome }}
+          SIGN_RESULT: ${{ steps.sign.outcome }}
+          PUBLISH_RESULT: ${{ steps.publish.outputs.result || steps.publish.outcome }}
+          REVISION: ${{ steps.catalog.outputs.revision }}
+          COMMIT: ${{ steps.publish.outputs.commit }}
+        run: |
+          {
+            echo '## Signed tag feed publication'
+            echo
+            echo "- Catalog build and verification: ${BUILD_RESULT:-not run}"
+            echo "- Manifest signing: ${SIGN_RESULT:-not run}"
+            echo "- Feed publication: ${PUBLISH_RESULT:-not run}"
+            if [ -n "$REVISION" ]; then echo "- Catalog revision: $REVISION"; fi
+            if [ -n "$COMMIT" ]; then echo "- Published commit: $COMMIT"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
