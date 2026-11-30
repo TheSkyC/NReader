@@ -6,13 +6,17 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.app.Application;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -65,5 +69,36 @@ public class ReaderPrefetchStatsStoreTest {
         ReaderPrefetchStatsStore.Stats stats = store.stats();
         assertEquals(Long.MAX_VALUE, stats.responseBodyBytes);
         assertEquals(Long.MAX_VALUE, stats.cancelledRequests);
+    }
+
+    @Test public void unsupportedDatabaseVersionPreservesExistingStatistics() throws Exception {
+        java.io.File directory = java.nio.file.Files.createTempDirectory("reader-stats-version").toFile();
+        java.io.File file = new java.io.File(directory, "reader-prefetch-stats.db");
+        try (SQLiteDatabase future = SQLiteDatabase.openOrCreateDatabase(file, null)) {
+            ReaderPrefetchStatsStore.createTable(future);
+            future.execSQL("UPDATE ReaderPrefetchStats SET response_body_bytes=42 WHERE id=1");
+            future.setVersion(2);
+        }
+        Context application = RuntimeEnvironment.getApplication();
+        Context isolated = new ContextWrapper(application) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public java.io.File getCacheDir() { return directory; }
+        };
+
+        try {
+            ReaderPrefetchStatsStore.open(isolated).close();
+            fail("An unsupported version must not be opened or reset");
+        } catch (SQLiteException expected) {
+            // Preserve the newer database for a compatible application version.
+        }
+        try (SQLiteDatabase unchanged = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null,
+            SQLiteDatabase.OPEN_READONLY)) {
+            assertEquals(2, unchanged.getVersion());
+            try (android.database.Cursor cursor = unchanged.rawQuery(
+                "SELECT response_body_bytes FROM ReaderPrefetchStats WHERE id=1", null)) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(42, cursor.getLong(0));
+            }
+        }
     }
 }

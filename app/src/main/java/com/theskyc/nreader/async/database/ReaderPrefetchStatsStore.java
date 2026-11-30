@@ -5,6 +5,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
 
 import androidx.annotation.NonNull;
 
@@ -65,9 +66,9 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
         synchronized (DATABASE_LOCK) {
             int version = database.getVersion();
             if (version == DATABASE_VERSION) return;
+            if (version != 0) throw new SQLiteException("Unsupported reader prefetch statistics database version: " + version);
             database.beginTransaction();
             try {
-                if (version != 0) database.execSQL("DROP TABLE IF EXISTS `" + TABLE + "`");
                 createTable(database);
                 database.setVersion(DATABASE_VERSION);
                 database.setTransactionSuccessful();
