@@ -203,6 +203,75 @@ public class OnlineFavoriteClientTest {
         assertEquals(Boolean.TRUE, outcome.value);
     }
 
+    @Test public void confirmedStateFreshnessExpiresAtTwentyFourHours() {
+        long now = 1_000_000_000L;
+        long window = 24L * 60 * 60 * 1000;
+        assertTrue(OnlineFavoriteClient.isStateFresh(now, now));
+        assertTrue(OnlineFavoriteClient.isStateFresh(now, now + window - 1));
+        assertFalse(OnlineFavoriteClient.isStateFresh(now, now + window));
+        assertFalse(OnlineFavoriteClient.isStateFresh(now + 1, now));
+        assertFalse(OnlineFavoriteClient.isStateFresh(0, now));
+    }
+
+    @Test public void expiredPersistedStateIsClearedAndRecheckedBeforeToggle() throws Exception {
+        int galleryId = 99004;
+        String uniqueKey = "favorite-expired-state-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        awaitStorage();
+
+        android.content.SharedPreferences preferences = context.getSharedPreferences("online_favorite_cache", 0);
+        org.json.JSONObject times = new org.json.JSONObject(preferences.getString("confirmed_at", "{}"));
+        times.put(Integer.toString(galleryId), System.currentTimeMillis() - 24L * 60 * 60 * 1000);
+        preferences.edit().putString("confirmed_at", times.toString()).commit();
+
+        AuthStore.saveApiKey(context, uniqueKey + "-other", true);
+        OnlineFavoriteClient.sessionIdentity(context);
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        assertEquals(identity, OnlineFavoriteClient.sessionIdentity(context));
+        awaitStorage();
+
+        assertNull(OnlineFavoriteClient.cachedState(context, galleryId));
+        org.json.JSONObject expiredStates = new org.json.JSONObject(preferences.getString("states", "{}"));
+        org.json.JSONObject expiredTimes = new org.json.JSONObject(preferences.getString("confirmed_at", "{}"));
+        assertFalse(expiredStates.has(Integer.toString(galleryId)));
+        assertFalse(expiredTimes.has(Integer.toString(galleryId)));
+
+        List<String> methods = Collections.synchronizedList(new ArrayList<>());
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+            methods.add(chain.request().method());
+            return response(chain, 200, methods.size() == 1
+                ? "{\"favorited\":false}" : "{\"favorited\":true}");
+        }), outcome);
+        outcome.await();
+        assertEquals(java.util.Arrays.asList("GET", "POST"), methods);
+        assertEquals(Boolean.TRUE, outcome.value);
+    }
+
+    @Test public void expiredMemoryStateIsReclaimedDuringCacheMaintenance() throws Exception {
+        int galleryId = 99005;
+        String uniqueKey = "favorite-expired-memory-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, galleryId, true);
+        awaitStorage();
+
+        java.lang.reflect.Field field = OnlineFavoriteClient.class.getDeclaredField("confirmedAt");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Long> confirmationTimes = (java.util.Map<String, Long>) field.get(null);
+        confirmationTimes.put(identity + ":" + galleryId,
+            System.currentTimeMillis() - 24L * 60 * 60 * 1000);
+
+        assertEquals(0, OnlineFavoriteClient.cachedStateCount(context));
+        awaitStorage();
+        assertNull(OnlineFavoriteClient.cachedState(context, galleryId));
+        assertFalse(new org.json.JSONObject(context.getSharedPreferences("online_favorite_cache", 0)
+            .getString("states", "{}")).has(Integer.toString(galleryId)));
+    }
+
     @Test public void queuedPersistenceDoesNotEraseStateAfterSwitchingAwayAndBack() throws Exception {
         int existingGalleryId = 99002;
         int queuedGalleryId = 99003;
@@ -415,7 +484,13 @@ public class OnlineFavoriteClientTest {
         assertEquals(2, usage.persistedEntryCount);
         String statesJson = context.getSharedPreferences("online_favorite_cache", 0)
             .getString("states", "{}");
-        assertEquals(statesJson.getBytes(StandardCharsets.UTF_8).length, usage.persistedJsonBytes);
+        String confirmationTimesJson = context.getSharedPreferences("online_favorite_cache", 0)
+            .getString("confirmed_at", "{}");
+        assertEquals(statesJson.getBytes(StandardCharsets.UTF_8).length
+            + confirmationTimesJson.getBytes(StandardCharsets.UTF_8).length, usage.persistedJsonBytes);
+        org.json.JSONObject confirmationTimes = new org.json.JSONObject(confirmationTimesJson);
+        assertTrue(confirmationTimes.getLong("99011") > 0);
+        assertTrue(confirmationTimes.getLong("99012") > 0);
     }
 
     @Test public void cacheUsageDropsResultAfterAccountChanges() throws Exception {
@@ -1032,8 +1107,11 @@ public class OnlineFavoriteClientTest {
         awaitStorage();
         Outcome outcome = new Outcome();
         AtomicReference<String> beforeRequest = new AtomicReference<>();
+        AtomicReference<String> beforeRequestTimes = new AtomicReference<>();
         OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
             beforeRequest.set(context.getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
+            beforeRequestTimes.set(context.getSharedPreferences("online_favorite_cache", 0)
+                .getString("confirmed_at", "{}"));
             return response(chain, 200, "{\"favorited\":false}");
         }), outcome);
         outcome.await();
@@ -1041,6 +1119,9 @@ public class OnlineFavoriteClientTest {
         org.json.JSONObject before = new org.json.JSONObject(beforeRequest.get());
         assertFalse(before.has(Integer.toString(galleryId)));
         assertTrue(before.getBoolean(Integer.toString(otherGalleryId)));
+        org.json.JSONObject beforeTimes = new org.json.JSONObject(beforeRequestTimes.get());
+        assertFalse(beforeTimes.has(Integer.toString(galleryId)));
+        assertTrue(beforeTimes.has(Integer.toString(otherGalleryId)));
         awaitStorage();
         org.json.JSONObject saved = new org.json.JSONObject(context
             .getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));

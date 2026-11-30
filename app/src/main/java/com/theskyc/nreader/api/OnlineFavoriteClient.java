@@ -45,7 +45,9 @@ public final class OnlineFavoriteClient {
     private static final int MAX_TRACKED_MUTATIONS = 512;
     // Bound retained snapshots while allowing an account switch during a queued write.
     private static final int MAX_PENDING_CACHE_IDENTITIES = 2;
+    private static final long STATE_FRESHNESS_WINDOW_MILLIS = 24L * 60 * 60 * 1000;
     private static final Map<String, Boolean> confirmedStates = new LinkedHashMap<>(128, 0.75f, true);
+    private static final Map<String, Long> confirmedAt = new java.util.HashMap<>();
     private static int maxCachedStates = OnlineFavoriteStateQuota.DEFAULT_ENTRIES;
     private static final Set<String> inFlight = new HashSet<>();
     private static final Set<String> restoredStates = new HashSet<>();
@@ -53,7 +55,7 @@ public final class OnlineFavoriteClient {
     private static final ExecutorService storage = Executors.newSingleThreadExecutor();
     private static final String CACHE_PREFERENCES = "online_favorite_cache";
     private static boolean saveQueued;
-    private static final Map<String, Map<String, Boolean>> pendingCacheWrites =
+    private static final Map<String, CacheSnapshot> pendingCacheWrites =
         new LinkedHashMap<>(4, 0.75f, true);
     private static long mutationVersion;
     private static long identityVersion;
@@ -90,6 +92,16 @@ public final class OnlineFavoriteClient {
             this.persistedJsonBytes = persistedJsonBytes;
             this.hasAccount = hasAccount;
             this.available = available;
+        }
+    }
+
+    private static final class CacheSnapshot {
+        final Map<String, Boolean> states;
+        final Map<String, Long> confirmationTimes;
+
+        CacheSnapshot(Map<String, Boolean> states, Map<String, Long> confirmationTimes) {
+            this.states = states;
+            this.confirmationTimes = confirmationTimes;
         }
     }
 
@@ -154,13 +166,19 @@ public final class OnlineFavoriteClient {
         String key = cacheKey(identity, galleryId);
         Boolean currentFavorite;
         boolean started;
+        boolean expired;
         long operationIdentityVersion;
         synchronized (confirmedStates) {
             started = identity.equals(activeIdentity) && inFlight.add(key);
             if (started) markChanged(key);
-            currentFavorite = restoredStates.contains(key) ? null : confirmedStates.get(key);
+            Boolean previous = confirmedStates.get(key);
+            boolean restored = restoredStates.contains(key);
+            Boolean freshState = stateIfFreshLocked(key, System.currentTimeMillis());
+            currentFavorite = restored ? null : freshState;
+            expired = previous != null && !confirmedStates.containsKey(key);
             operationIdentityVersion = identityVersion;
         }
+        if (expired) persist(context);
         if (!started) {
             result.onFailure();
             return;
@@ -213,7 +231,11 @@ public final class OnlineFavoriteClient {
         String identity = identity(context);
         if (identity == null || galleryId <= 0) return null;
         synchronized (confirmedStates) {
-            return confirmedStates.get(cacheKey(identity, galleryId));
+            String key = cacheKey(identity, galleryId);
+            Boolean previous = confirmedStates.get(key);
+            Boolean state = stateIfFreshLocked(key, System.currentTimeMillis());
+            if (previous != null && state == null) persist(context);
+            return state;
         }
     }
 
@@ -240,6 +262,7 @@ public final class OnlineFavoriteClient {
             pendingCacheWrites.remove(identity);
             if (identity.equals(activeIdentity)) {
                 confirmedStates.clear();
+                confirmedAt.clear();
                 restoredStates.clear();
                 activeIdentity = null;
                 resetIdentityChanges();
@@ -297,8 +320,11 @@ public final class OnlineFavoriteClient {
                         CACHE_PREFERENCES, Context.MODE_PRIVATE);
                     if (requestedIdentity.equals(preferences.getString("identity", null))) {
                         String statesJson = preferences.getString("states", "{}");
+                        String confirmationTimesJson = preferences.getString("confirmed_at", "{}");
                         JSONObject states = new JSONObject(statesJson);
-                        payloadBytes = statesJson.getBytes(StandardCharsets.UTF_8).length;
+                        JSONObject confirmationTimes = new JSONObject(confirmationTimesJson);
+                        payloadBytes = statesJson.getBytes(StandardCharsets.UTF_8).length
+                            + confirmationTimesJson.getBytes(StandardCharsets.UTF_8).length;
                         java.util.Iterator<String> keys = states.keys();
                         while (keys.hasNext()) {
                             String id = keys.next();
@@ -308,7 +334,9 @@ public final class OnlineFavoriteClient {
                             } catch (NumberFormatException ignored) {
                                 continue;
                             }
-                            if (galleryId > 0 && states.opt(id) instanceof Boolean) persistedCount++;
+                            long timestamp = confirmationTimes.optLong(id, 0);
+                            if (galleryId > 0 && states.opt(id) instanceof Boolean
+                                && isStateFresh(timestamp, System.currentTimeMillis())) persistedCount++;
                         }
                     }
                 } catch (JSONException | RuntimeException exception) {
@@ -360,6 +388,8 @@ public final class OnlineFavoriteClient {
     static void acceptFavoriteList(Context context, FavoriteListSnapshot snapshot, Collection<Integer> ids) {
         if (snapshot == null || !snapshot.identity.equals(identity(context))) return;
         boolean changed = false;
+        boolean confirmed = false;
+        long confirmationTime = System.currentTimeMillis();
         synchronized (confirmedStates) {
             if (!snapshot.identity.equals(activeIdentity) || snapshot.identityVersion != identityVersion
                 || snapshot.version < discardedVersion) return;
@@ -370,12 +400,14 @@ public final class OnlineFavoriteClient {
                 if (snapshot.inFlightAtStart.contains(key) || inFlight.contains(key)
                     || (changedAt != null && changedAt > snapshot.version)) continue;
                 Boolean previous = confirmedStates.put(key, true);
+                confirmedAt.put(key, confirmationTime);
                 restoredStates.remove(key);
                 changed |= !Boolean.TRUE.equals(previous);
                 changed |= trimConfirmedStates();
+                confirmed = true;
             }
         }
-        if (changed) persist(context);
+        if (changed || confirmed) persist(context);
         if (changed) notifyStateChanged(0);
     }
 
@@ -388,9 +420,21 @@ public final class OnlineFavoriteClient {
 
     private static boolean trimConfirmedStates() {
         boolean evicted = false;
+        long now = System.currentTimeMillis();
+        java.util.Iterator<String> keys = confirmedStates.keySet().iterator();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            Long timestamp = confirmedAt.get(key);
+            if (timestamp != null && isStateFresh(timestamp, now)) continue;
+            keys.remove();
+            confirmedAt.remove(key);
+            restoredStates.remove(key);
+            evicted = true;
+        }
         while (confirmedStates.size() > maxCachedStates) {
             String oldest = confirmedStates.keySet().iterator().next();
             confirmedStates.remove(oldest);
+            confirmedAt.remove(oldest);
             restoredStates.remove(oldest);
             evicted = true;
         }
@@ -447,6 +491,7 @@ public final class OnlineFavoriteClient {
                 synchronized (confirmedStates) {
                     if (identity.equals(activeIdentity) && generation == identityVersion) {
                         removed = confirmedStates.remove(cacheKey(identity, galleryId)) != null;
+                        confirmedAt.remove(cacheKey(identity, galleryId));
                         restoredStates.remove(cacheKey(identity, galleryId));
                         markChanged(cacheKey(identity, galleryId));
                     } else removed = false;
@@ -541,6 +586,7 @@ public final class OnlineFavoriteClient {
             if (changed) {
                 authGeneration = currentGeneration;
                 confirmedStates.clear();
+                confirmedAt.clear();
                 restoredStates.clear();
                 activeIdentity = identity;
                 resetIdentityChanges();
@@ -561,18 +607,34 @@ public final class OnlineFavoriteClient {
         synchronized (confirmedStates) {
             if (!identity.equals(activeIdentity) || (generation >= 0 && generation != identityVersion)) return;
             Boolean previous = confirmedStates.put(cacheKey(identity, galleryId), favorited);
+            confirmedAt.put(cacheKey(identity, galleryId), System.currentTimeMillis());
             restoredStates.remove(cacheKey(identity, galleryId));
             changed = previous == null || previous != favorited;
             if (changed) markChanged(cacheKey(identity, galleryId));
             evicted = trimConfirmedStates();
         }
-        if (changed || evicted) persist(authContext);
+        persist(authContext);
         if (evicted) notifyStateChanged(0);
         else if (changed) notifyStateChanged(galleryId);
     }
 
     private static String cacheKey(String identity, int galleryId) {
         return identity + ':' + galleryId;
+    }
+
+    private static Boolean stateIfFreshLocked(String key, long now) {
+        Boolean state = confirmedStates.get(key);
+        Long timestamp = confirmedAt.get(key);
+        if (state != null && timestamp != null && isStateFresh(timestamp, now)) return state;
+        confirmedStates.remove(key);
+        confirmedAt.remove(key);
+        restoredStates.remove(key);
+        return null;
+    }
+
+    static boolean isStateFresh(long confirmedAtMillis, long nowMillis) {
+        return confirmedAtMillis > 0 && confirmedAtMillis <= nowMillis
+            && nowMillis - confirmedAtMillis < STATE_FRESHNESS_WINDOW_MILLIS;
     }
 
     private static void markChanged(String key) {
@@ -596,8 +658,11 @@ public final class OnlineFavoriteClient {
             if (!identity.equals(preferences.getString("identity", null))) return;
             try {
                 JSONObject states = new JSONObject(preferences.getString("states", "{}"));
+                JSONObject confirmationTimes = new JSONObject(preferences.getString("confirmed_at", "{}"));
                 boolean changed = false;
                 boolean truncated = false;
+                boolean expired = false;
+                long now = System.currentTimeMillis();
                 synchronized (confirmedStates) {
                     if (!identity.equals(activeIdentity) || generation != identityVersion) return;
                     java.util.Iterator<String> keys = states.keys();
@@ -612,15 +677,24 @@ public final class OnlineFavoriteClient {
                         Object value = states.opt(id);
                         String key = cacheKey(identity, galleryId);
                         Long changedAt = changedVersions.get(key);
-                        if (galleryId <= 0 || !(value instanceof Boolean) || confirmedStates.containsKey(key)
-                            || inFlight.contains(key) || (changedAt != null && changedAt > version)
-                            || version < discardedVersion) continue;
+                        if (galleryId <= 0 || !(value instanceof Boolean)) {
+                            expired = true;
+                            continue;
+                        }
+                        if (confirmedStates.containsKey(key) || inFlight.contains(key)
+                            || (changedAt != null && changedAt > version) || version < discardedVersion) continue;
+                        long timestamp = confirmationTimes.optLong(id, 0);
+                        if (!isStateFresh(timestamp, now)) {
+                            expired = true;
+                            continue;
+                        }
                         confirmedStates.put(key, (Boolean) value);
+                        confirmedAt.put(key, timestamp);
                         restoredStates.add(key);
                         changed = true;
                     }
                 }
-                if (truncated) persist(context);
+                if (truncated || expired) persist(context);
                 if (changed) notifyStateChanged(0);
             } catch (JSONException | ClassCastException exception) {
                 LogUtility.w("Unable to read online favorite cache", exception);
@@ -632,19 +706,27 @@ public final class OnlineFavoriteClient {
         String key = cacheKey(identity, galleryId);
         synchronized (confirmedStates) {
             if (!identity.equals(activeIdentity) || generation != identityVersion) return;
-            Map<String, Boolean> pending = pendingCacheWrites.get(identity);
-            if (pending != null) pending.remove(key);
+            CacheSnapshot pending = pendingCacheWrites.get(identity);
+            if (pending != null) {
+                pending.states.remove(key);
+                pending.confirmationTimes.remove(key);
+            }
             SharedPreferences preferences = context.getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE);
             if (!identity.equals(preferences.getString("identity", null))) return;
             JSONObject states;
+            JSONObject confirmationTimes;
             try {
                 states = new JSONObject(preferences.getString("states", "{}"));
+                confirmationTimes = new JSONObject(preferences.getString("confirmed_at", "{}"));
             } catch (JSONException | ClassCastException error) {
                 LogUtility.w("Unable to read online favorite cache before mutation", error);
                 states = new JSONObject();
+                confirmationTimes = new JSONObject();
             }
             states.remove(Integer.toString(galleryId));
-            if (!preferences.edit().putString("states", states.toString()).commit())
+            confirmationTimes.remove(Integer.toString(galleryId));
+            if (!preferences.edit().putString("states", states.toString())
+                .putString("confirmed_at", confirmationTimes.toString()).commit())
                 throw new IllegalStateException("Unable to invalidate online favorite state before mutation");
         }
     }
@@ -654,9 +736,13 @@ public final class OnlineFavoriteClient {
         Context application = context.getApplicationContext();
         synchronized (confirmedStates) {
             if (activeIdentity == null) return;
-            Map<String, Boolean> snapshot = new LinkedHashMap<>(confirmedStates);
-            for (String key : inFlight) snapshot.remove(key);
-            pendingCacheWrites.put(activeIdentity, snapshot);
+            Map<String, Boolean> states = new LinkedHashMap<>(confirmedStates);
+            Map<String, Long> confirmationTimes = new java.util.HashMap<>(confirmedAt);
+            for (String key : inFlight) {
+                states.remove(key);
+                confirmationTimes.remove(key);
+            }
+            pendingCacheWrites.put(activeIdentity, new CacheSnapshot(states, confirmationTimes));
             while (pendingCacheWrites.size() > MAX_PENDING_CACHE_IDENTITIES) {
                 String oldest = pendingCacheWrites.keySet().iterator().next();
                 pendingCacheWrites.remove(oldest);
@@ -679,14 +765,18 @@ public final class OnlineFavoriteClient {
                 if (identity == null) {
                     for (String pendingIdentity : pendingCacheWrites.keySet()) identity = pendingIdentity;
                 }
-                Map<String, Boolean> snapshot = pendingCacheWrites.remove(identity);
+                CacheSnapshot snapshot = pendingCacheWrites.remove(identity);
                 pendingCacheWrites.clear();
                 JSONObject states = new JSONObject();
+                JSONObject confirmationTimes = new JSONObject();
                 try {
                     String prefix = identity + ":";
-                    for (Map.Entry<String, Boolean> entry : snapshot.entrySet()) {
+                    for (Map.Entry<String, Boolean> entry : snapshot.states.entrySet()) {
                         if (entry.getKey().startsWith(prefix)) {
-                            states.put(entry.getKey().substring(prefix.length()), entry.getValue());
+                            String id = entry.getKey().substring(prefix.length());
+                            states.put(id, entry.getValue());
+                            Long timestamp = snapshot.confirmationTimes.get(entry.getKey());
+                            if (timestamp != null && timestamp > 0) confirmationTimes.put(id, timestamp);
                         }
                     }
                 } catch (JSONException exception) {
@@ -694,7 +784,9 @@ public final class OnlineFavoriteClient {
                     continue;
                 }
                 context.getSharedPreferences(CACHE_PREFERENCES, Context.MODE_PRIVATE).edit()
-                    .putString("identity", identity).putString("states", states.toString()).apply();
+                    .putString("identity", identity)
+                    .putString("states", states.toString())
+                    .putString("confirmed_at", confirmationTimes.toString()).apply();
             }
         }
     }
