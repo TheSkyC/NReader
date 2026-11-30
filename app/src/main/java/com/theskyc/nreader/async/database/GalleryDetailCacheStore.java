@@ -345,13 +345,18 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
         try (Cursor cursor = database.rawQuery("SELECT rowid, payload_bytes FROM `" + TABLE
             + "` ORDER BY accessed_at ASC, synced_at ASC, rowid ASC", null)) {
             while ((count > maxEntries || bytes > maxBytes) && cursor.moveToNext()) {
-                long rowId = cursor.getLong(0), entryBytes = cursor.getLong(1);
-                if (database.delete(TABLE, "rowid=?", new String[]{Long.toString(rowId)}) != 1)
-                    throw new IllegalStateException("Unable to evict gallery detail cache entry");
+                long entryBytes = cursor.getLong(1);
                 evictedCount++;
                 count--;
                 bytes -= entryBytes;
             }
+        }
+        if (evictedCount > 0) {
+            int deleted = database.delete(TABLE, "rowid IN (SELECT rowid FROM `" + TABLE
+                + "` ORDER BY accessed_at ASC, synced_at ASC, rowid ASC LIMIT ?)",
+                new String[]{Long.toString(evictedCount)});
+            if (deleted != evictedCount)
+                throw new IllegalStateException("Unable to evict gallery detail cache entries");
         }
         incrementMetric("entry_evictions", evictedCount);
     }

@@ -129,6 +129,24 @@ public class GalleryDetailCacheStoreTest {
         assertEquals(Long.MAX_VALUE, store.cacheMetrics().entryEvictions);
     }
 
+    @Test public void quotaReductionDeletesOldestEntriesAsOneOrderedBatch() {
+        store = new GalleryDetailCacheStore(database, 10, 1024 * 1024);
+        save(1, 100);
+        save(2, 200);
+        save(3, 300);
+        save(4, 400);
+        assertNotNull(load(SOURCE, "account-a", 1, 500));
+
+        store = new GalleryDetailCacheStore(database, 2, 1024 * 1024);
+        store.trimToLimits();
+
+        assertNotNull(load(SOURCE, "account-a", 1, 501));
+        assertNull(load(SOURCE, "account-a", 2, 502));
+        assertNull(load(SOURCE, "account-a", 3, 503));
+        assertNotNull(load(SOURCE, "account-a", 4, 504));
+        assertEquals(2, store.cacheMetrics().entryEvictions);
+    }
+
     @Test public void recordsAggregateMetricsAndKeepsThemAfterUserClear() {
         GalleryDetailCacheStore.Request missing = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 10);
         try {
