@@ -5,7 +5,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.AppCompatImageButton;
@@ -18,6 +17,8 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.classes.Bookmark;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.utility.IntentUtility;
 
 import java.util.List;
@@ -64,7 +65,10 @@ public class BookmarkAdapter extends RecyclerView.Adapter<BookmarkAdapter.ViewHo
     private void loadBookmark(Bookmark bookmark) {
         InspectorV3 inspector = bookmark.createInspector(bookmarkActivity, null);
         if (inspector == null) {
-            Toast.makeText(bookmarkActivity, R.string.search_bookmark_unavailable, Toast.LENGTH_SHORT).show();
+            FeedbackCenter.show(bookmarkActivity, new FeedbackMessage(
+                bookmarkActivity.getString(R.string.search_bookmark_unavailable),
+                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.ROUTINE,
+                "bookmark-unavailable", 3500, false, null, null));
             return;
         }
         Intent i = new Intent(bookmarkActivity, MainActivity.class);

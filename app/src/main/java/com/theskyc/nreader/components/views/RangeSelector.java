@@ -5,7 +5,6 @@ import android.view.View;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
@@ -14,6 +13,8 @@ import com.google.android.material.slider.Slider;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 
 public class RangeSelector extends MaterialAlertDialogBuilder {
     private final Gallery gallery;
@@ -34,7 +35,9 @@ public class RangeSelector extends MaterialAlertDialogBuilder {
             if (start <= end)
                 DownloadGalleryV2.downloadRange(context, gallery, start, end);
             else
-                Toast.makeText(context, R.string.invalid_range_selected, Toast.LENGTH_SHORT).show();
+                FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.invalid_range_selected),
+                    FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.ROUTINE,
+                    "download-range-invalid", 3000, false, null, null));
         }).setNegativeButton(R.string.cancel, null);
         setCancelable(true);
     }
