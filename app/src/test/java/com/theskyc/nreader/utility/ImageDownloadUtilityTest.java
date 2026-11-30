@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.Request;
+import com.bumptech.glide.request.BaseRequestOptions;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.R;
@@ -236,7 +237,7 @@ public class ImageDownloadUtilityTest {
     }
 
     @Test
-    public void disablingImageLoadingClearsThePreviousBinding() throws Exception {
+    public void disablingNetworkImagesStillLoadsLocalFilesAndClearsPreviousBinding() throws Exception {
         try (ActivityController<AppCompatActivity> controller = imageActivity()) {
             AppCompatActivity activity = controller.get();
             ImageView image = imageView(activity);
@@ -247,10 +248,38 @@ public class ImageDownloadUtilityTest {
             ReflectionHelpers.setStaticField(Global.class, "usageMobile", Global.DataUsageType.NONE);
             ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.NONE);
             try {
-                ImageDownloadUtility.loadImageOp(activity, image, gallery, 0, 0, true);
+                ImageDownloadUtility.loadImageOp(activity, image, gallery, 1, 0, true);
                 assertTrue(previous.isCleared());
-                assertNull(DebugImageMask.target(image).getRequest());
-                assertTrue(image.getDrawable().getIntrinsicWidth() > image.getDrawable().getIntrinsicHeight() * 2);
+                awaitTerminal(image);
+                assertTrue(DebugImageMask.target(image).getRequest().isComplete());
+            } finally {
+                Global.initFromShared(activity);
+            }
+        }
+    }
+
+    @Test
+    public void disabledNetworkUsesCacheOnlyForRemoteImages() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity();
+             java.net.ServerSocket server = new java.net.ServerSocket(0)) {
+            AppCompatActivity activity = controller.get();
+            ImageView image = imageView(activity);
+            ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.NONE);
+            try {
+                Uri url = Uri.parse("http://127.0.0.1:" + server.getLocalPort() + "/uncached.png");
+                ImageDownloadUtility.loadImage(activity, url, image);
+                Request request = DebugImageMask.target(image).getRequest();
+                BaseRequestOptions<?> options = ReflectionHelpers.getField(request, "requestOptions");
+                assertTrue((boolean) ReflectionHelpers.getField(options, "onlyRetrieveFromCache"));
+                awaitTerminal(image);
+                assertFalse(request.isComplete());
+                server.setSoTimeout(300);
+                try {
+                    server.accept().close();
+                    fail("Cache-only image request reached the network");
+                } catch (java.net.SocketTimeoutException expected) {
+                    // No network request was made.
+                }
             } finally {
                 Global.initFromShared(activity);
             }

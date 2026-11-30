@@ -24,6 +24,7 @@ import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
 import com.theskyc.nreader.settings.Global;
 
 import java.io.File;
@@ -77,9 +78,10 @@ public class ImageDownloadUtility {
         // Clear the previous binding even when network loading has been disabled.
         glide.clear(view);
         loadLogo(view, placeholderWidthDp);
-        if (Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
         Drawable logo = placeholder(view, placeholderWidthDp);
         RequestBuilder<Drawable> request = glide.load(url);
+        if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
+            request = request.onlyRetrieveFromCache(true);
         if (angle != 0) request = request.transform(new Rotate(angle));
         request.error(logo).placeholder(logo).addListener(new RequestListener<>() {
             @Override
@@ -102,14 +104,16 @@ public class ImageDownloadUtility {
         if (glide == null) return;
 
         Drawable current = view.getDrawable();
+        view.setTag(null);
         glide.clear(view);
         if (current == null) loadLogo(view);
         else view.setImageDrawable(current);
-        if (Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
-
         Object requestToken = new Object();
         view.setTag(requestToken);
-        glide.load(url).into(new CustomTarget<Drawable>() {
+        RequestBuilder<Drawable> request = glide.load(url);
+        if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
+            request = request.onlyRetrieveFromCache(true);
+        request.into(new CustomTarget<Drawable>() {
             @Override
             public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
                 if (view.getTag() == requestToken)
