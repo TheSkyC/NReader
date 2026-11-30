@@ -24,6 +24,11 @@ public class MainContentStateLayoutTest {
         activity.setTheme(R.style.AppTheme_Material3);
         View root = LayoutInflater.from(activity).inflate(R.layout.content_main, null, false);
 
+        View noticeSlot = root.findViewById(R.id.account_notice_slot);
+        assertEquals(View.GONE, noticeSlot.getVisibility());
+        ConstraintLayout.LayoutParams feedbackParams =
+            (ConstraintLayout.LayoutParams) root.findViewById(R.id.feedback_host_slot).getLayoutParams();
+        assertEquals(R.id.account_notice_slot, feedbackParams.topToBottom);
         View feedbackSlot = root.findViewById(R.id.feedback_host_slot);
         assertEquals(View.GONE, feedbackSlot.getVisibility());
         ConstraintLayout.LayoutParams refreshParams =

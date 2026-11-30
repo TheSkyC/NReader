@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,6 +20,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.ContextThemeWrapper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -26,7 +29,9 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -54,6 +59,8 @@ import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.adapters.ListAdapter;
 import com.theskyc.nreader.api.AccountSearchTags;
@@ -206,6 +213,11 @@ public class MainActivity extends BaseActivity
     private ImageView contentStateIcon;
     private TextView contentStateMessage;
     private MaterialButton contentStateAction;
+    @Nullable private FrameLayout accountNoticeSlot;
+    @Nullable private MaterialCardView accountNoticeCard;
+    @Nullable private TextView accountNoticeMessage;
+    @Nullable private MaterialButton accountNoticeAction;
+    @Nullable private String accountNoticeKey;
     private long normalInspectorRuleRevision = -1;
     private boolean readingTagRules;
     private Tag browsedTag;
@@ -587,11 +599,21 @@ public class MainActivity extends BaseActivity
         if (isFinishing() || isDestroyed() || inspector == null) return;
         if (modeType != ModeType.NORMAL) {
             if (!inspector.isAccountTagScopeCurrent()) stopStaleAccountSearch(inspector);
+            else {
+                staleAccountSearch = null;
+                hideAccountNotice("stale-account-search");
+            }
             return;
         }
         if (blacklistLoadingInspector != null) return;
         if (inspector.usesCurrentDefaultAccountTags()
-            && (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags())) return;
+            && (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags())) {
+            if (Login.hasCurrentOnlineTags()) {
+                staleAccountSearch = null;
+                hideAccountNotice("stale-account-search");
+            }
+            return;
+        }
         inspector.cancelRequest();
         inspector = inspector.cloneInspector(this, resetDataset);
         adapter.restartDataset(java.util.Collections.emptyList());
@@ -607,18 +629,18 @@ public class MainActivity extends BaseActivity
         adapter.restartDataset(java.util.Collections.emptyList());
         pageSwitcher.setVisibility(View.GONE);
         hideError();
-        snackbar = Snackbar.make(masterLayout, R.string.online_blacklist_search_unavailable, Snackbar.LENGTH_INDEFINITE);
-        snackbar.setAction(R.string.online_blacklist_search_without, view -> {
-            if (inspector != request || isFinishing() || isDestroyed()) return;
-            staleAccountSearch = null;
-            inspector = request.withoutAccountTags().cloneInspector(this, resetDataset);
-            inspector.setPage(1);
-            acceptedAccountTagFallback = true;
-            setActivityTitle();
-            invalidateOptionsMenu();
-            startInspector();
-        });
-        snackbar.show();
+        showAccountNotice("stale-account-search", R.string.online_blacklist_search_unavailable,
+            R.string.online_blacklist_search_without, view -> {
+                if (inspector != request || isFinishing() || isDestroyed()) return;
+                staleAccountSearch = null;
+                hideAccountNotice("stale-account-search");
+                inspector = request.withoutAccountTags().cloneInspector(this, resetDataset);
+                inspector.setPage(1);
+                acceptedAccountTagFallback = true;
+                setActivityTitle();
+                invalidateOptionsMenu();
+                startInspector();
+            });
     }
 
     @Override
@@ -687,15 +709,9 @@ public class MainActivity extends BaseActivity
             if (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags()) {
                 startInspector();
             } else if (AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null) {
-                snackbar = Snackbar.make(masterLayout, R.string.online_blacklist_session_expired, Snackbar.LENGTH_INDEFINITE)
-                    .setAction(R.string.account_sign_in, view -> {
-                        Intent login = new Intent(this, AccountLoginActivity.class);
-                        AccountVault.Account account = AccountRuntime.activeAccount();
-                        if (account != null && account.type == AccountVault.Type.PASSWORD)
-                            login.putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
-                        startActivity(login);
-                    });
-                snackbar.show();
+                hideAccountNotice("stale-account-search");
+                showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
+                    R.string.account_sign_in, view -> openAccountSignIn());
             } else {
                 showError(R.string.online_blacklist_load_error, view -> loadInitialOnlineTags(pendingInspector));
             }
@@ -934,6 +950,7 @@ public class MainActivity extends BaseActivity
         contentStateIcon = findViewById(R.id.content_state_icon);
         contentStateMessage = findViewById(R.id.content_state_message);
         contentStateAction = findViewById(R.id.content_state_action);
+        accountNoticeSlot = findViewById(R.id.account_notice_slot);
         cachedContentIndicator = findViewById(R.id.cached_content_indicator);
         cachedContentIndicator.setOnStatusClickListener(view -> showCachedContentStatus());
         drawerLayout = findViewById(R.id.drawer_layout);
@@ -1414,18 +1431,97 @@ public class MainActivity extends BaseActivity
     }
 
     private void showExpiredAccountNoticeIfNeeded() {
-        if (modeType != ModeType.NORMAL || !Login.isAccountTagEnabled() || Login.wantsAccountTag()
-            || !AuthSessionStore.hasStoredSession(this) || AuthSessionStore.identity(this) != null) return;
-        if (snackbar != null && snackbar.isShown()) return;
-        snackbar = Snackbar.make(masterLayout, R.string.online_blacklist_session_expired, Snackbar.LENGTH_INDEFINITE)
-            .setAction(R.string.account_sign_in, view -> {
-                Intent login = new Intent(this, AccountLoginActivity.class);
-                AccountVault.Account account = AccountRuntime.activeAccount();
-                if (account != null && account.type == AccountVault.Type.PASSWORD)
-                    login.putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
-                startActivity(login);
-            });
-        snackbar.show();
+        boolean expired = modeType == ModeType.NORMAL && Login.isAccountTagEnabled()
+            && !Login.wantsAccountTag() && AuthSessionStore.hasStoredSession(this)
+            && AuthSessionStore.identity(this) == null;
+        if (expired) {
+            showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
+                R.string.account_sign_in, view -> openAccountSignIn());
+        } else {
+            hideAccountNotice("expired-account-session");
+        }
+    }
+
+    private void openAccountSignIn() {
+        Intent login = new Intent(this, AccountLoginActivity.class);
+        AccountVault.Account account = AccountRuntime.activeAccount();
+        if (account != null && account.type == AccountVault.Type.PASSWORD)
+            login.putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
+        startActivity(login);
+    }
+
+    private void showAccountNotice(@NonNull String key, @StringRes int message,
+                                   @StringRes int actionLabel, @NonNull View.OnClickListener action) {
+        if (accountNoticeSlot == null) return;
+        if (accountNoticeCard == null) {
+            MaterialCardView card = new MaterialCardView(this);
+            card.setCardBackgroundColor(MaterialColors.getColor(this,
+                R.attr.colorSurfaceContainerHigh, Color.BLACK));
+            card.setStrokeColor(MaterialColors.getColor(this, R.attr.colorOutlineVariant, Color.GRAY));
+            card.setStrokeWidth(dp(1));
+            card.setRadius(dp(12));
+            card.setCardElevation(dp(1));
+            card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+            LinearLayout content = new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(12), dp(8), dp(8), dp(8));
+
+            LinearLayout messageRow = new LinearLayout(this);
+            messageRow.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(R.drawable.ic_feedback_warning);
+            icon.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(this,
+                R.attr.colorSecondary, Color.DKGRAY)));
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
+            iconParams.setMargins(0, 0, dp(12), 0);
+            messageRow.addView(icon, iconParams);
+
+            TextView text = new TextView(this);
+            text.setTextColor(MaterialColors.getColor(this, R.attr.colorOnSurface, Color.BLACK));
+            text.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            messageRow.addView(text, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            content.addView(messageRow);
+            accountNoticeMessage = text;
+
+            MaterialButton button = new MaterialButton(this);
+            button.setTextColor(MaterialColors.getColor(this, R.attr.colorPrimary, Color.DKGRAY));
+            button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+            button.setMinHeight(dp(48));
+            button.setInsetTop(0);
+            button.setInsetBottom(0);
+            button.setAllCaps(false);
+            LinearLayout buttonRow = new LinearLayout(this);
+            buttonRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            buttonRow.addView(button, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)));
+            content.addView(buttonRow);
+            accountNoticeAction = button;
+
+            card.addView(content);
+            FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            cardParams.setMargins(dp(16), dp(8), dp(16), dp(8));
+            accountNoticeSlot.addView(card, cardParams);
+            accountNoticeCard = card;
+        }
+        accountNoticeKey = key;
+        accountNoticeMessage.setText(message);
+        accountNoticeAction.setText(actionLabel);
+        accountNoticeAction.setOnClickListener(action);
+        accountNoticeSlot.setVisibility(View.VISIBLE);
+    }
+
+    private void hideAccountNotice(@NonNull String key) {
+        if (!key.equals(accountNoticeKey)) return;
+        if (accountNoticeSlot != null) accountNoticeSlot.setVisibility(View.GONE);
+        accountNoticeKey = null;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override
