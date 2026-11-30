@@ -17,7 +17,7 @@ import java.util.concurrent.Executors;
 public final class ReaderPrefetchStatsStore implements AutoCloseable {
     private static final String DATABASE_NAME = "reader-prefetch-stats.db";
     private static final String TABLE = "ReaderPrefetchStats";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
     private static final Object DATABASE_LOCK = new Object();
     private static final ExecutorService IO_WORKER = Executors.newSingleThreadExecutor();
 
@@ -53,7 +53,9 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
         database.execSQL("CREATE TABLE IF NOT EXISTS `" + TABLE + "` ("
             + "`id` INTEGER PRIMARY KEY CHECK (`id`=1),"
             + "`response_body_bytes` INTEGER NOT NULL DEFAULT 0,"
-            + "`cancelled_requests` INTEGER NOT NULL DEFAULT 0"
+            + "`cancelled_requests` INTEGER NOT NULL DEFAULT 0,"
+            + "`visible_wait_samples` INTEGER NOT NULL DEFAULT 0,"
+            + "`visible_wait_millis` INTEGER NOT NULL DEFAULT 0"
             + ")");
         database.execSQL("INSERT OR IGNORE INTO `" + TABLE + "` (`id`) VALUES (1)");
     }
@@ -66,15 +68,41 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
         synchronized (DATABASE_LOCK) {
             int version = database.getVersion();
             if (version == DATABASE_VERSION) return;
-            if (version != 0) throw new SQLiteException("Unsupported reader prefetch statistics database version: " + version);
+            if (version != 0 && version != 1)
+                throw new SQLiteException("Unsupported reader prefetch statistics database version: " + version);
             database.beginTransaction();
             try {
-                createTable(database);
+                if (version == 0) createTable(database);
+                else {
+                    database.execSQL("ALTER TABLE `" + TABLE + "` ADD COLUMN `visible_wait_samples` INTEGER NOT NULL DEFAULT 0");
+                    database.execSQL("ALTER TABLE `" + TABLE + "` ADD COLUMN `visible_wait_millis` INTEGER NOT NULL DEFAULT 0");
+                }
                 database.setVersion(DATABASE_VERSION);
                 database.setTransactionSuccessful();
             } finally {
                 database.endTransaction();
             }
+        }
+    }
+
+    public void recordVisibleWait(long elapsedMillis) {
+        if (elapsedMillis < 0) throw new IllegalArgumentException("Visible wait cannot be negative");
+        database.beginTransaction();
+        try (Cursor cursor = database.rawQuery("SELECT visible_wait_samples, visible_wait_millis FROM `"
+            + TABLE + "` WHERE id=1", null)) {
+            long samples = 0;
+            long millis = 0;
+            if (cursor.moveToFirst()) {
+                samples = cursor.getLong(0);
+                millis = cursor.getLong(1);
+            }
+            ContentValues values = new ContentValues();
+            values.put("visible_wait_samples", saturatedAdd(samples, 1));
+            values.put("visible_wait_millis", saturatedAdd(millis, elapsedMillis));
+            database.update(TABLE, values, "id=1", null);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
         }
     }
 
@@ -104,10 +132,10 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
 
     @NonNull
     public Stats stats() {
-        try (Cursor cursor = database.rawQuery("SELECT response_body_bytes, cancelled_requests FROM `"
+        try (Cursor cursor = database.rawQuery("SELECT response_body_bytes, cancelled_requests, visible_wait_samples, visible_wait_millis FROM `"
             + TABLE + "` WHERE id=1", null)) {
             if (!cursor.moveToFirst()) return Stats.EMPTY;
-            return new Stats(cursor.getLong(0), cursor.getLong(1));
+            return new Stats(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2), cursor.getLong(3));
         }
     }
 
@@ -121,14 +149,18 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
     }
 
     public static final class Stats {
-        static final Stats EMPTY = new Stats(0, 0);
+        static final Stats EMPTY = new Stats(0, 0, 0, 0);
 
         public final long responseBodyBytes;
         public final long cancelledRequests;
+        public final long visibleWaitSamples;
+        public final long visibleWaitMillis;
 
-        Stats(long responseBodyBytes, long cancelledRequests) {
+        Stats(long responseBodyBytes, long cancelledRequests, long visibleWaitSamples, long visibleWaitMillis) {
             this.responseBodyBytes = responseBodyBytes;
             this.cancelledRequests = cancelledRequests;
+            this.visibleWaitSamples = visibleWaitSamples;
+            this.visibleWaitMillis = visibleWaitMillis;
         }
 
         public boolean isEmpty() {

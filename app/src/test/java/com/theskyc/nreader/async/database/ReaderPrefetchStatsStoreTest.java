@@ -71,13 +71,48 @@ public class ReaderPrefetchStatsStoreTest {
         assertEquals(Long.MAX_VALUE, stats.cancelledRequests);
     }
 
+    @Test public void aggregatesVisibleWaitIncludingReadyPages() {
+        store.recordVisibleWait(0);
+        store.recordVisibleWait(250);
+        assertEquals(2, store.stats().visibleWaitSamples);
+        assertEquals(250, store.stats().visibleWaitMillis);
+        try {
+            store.recordVisibleWait(-1);
+            fail("Negative wait must be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(2, store.stats().visibleWaitSamples);
+        }
+    }
+
+    @Test public void upgradePreservesPrefetchTotals() throws Exception {
+        java.io.File directory = java.nio.file.Files.createTempDirectory("reader-stats-upgrade").toFile();
+        java.io.File file = new java.io.File(directory, "reader-prefetch-stats.db");
+        try (SQLiteDatabase old = SQLiteDatabase.openOrCreateDatabase(file, null)) {
+            old.execSQL("CREATE TABLE ReaderPrefetchStats (id INTEGER PRIMARY KEY, response_body_bytes INTEGER NOT NULL, cancelled_requests INTEGER NOT NULL)");
+            old.execSQL("INSERT INTO ReaderPrefetchStats VALUES (1, 42, 3)");
+            old.setVersion(1);
+        }
+        Context application = RuntimeEnvironment.getApplication();
+        Context isolated = new ContextWrapper(application) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public java.io.File getCacheDir() { return directory; }
+        };
+        try (ReaderPrefetchStatsStore upgraded = ReaderPrefetchStatsStore.open(isolated)) {
+            assertEquals(42, upgraded.stats().responseBodyBytes);
+            assertEquals(3, upgraded.stats().cancelledRequests);
+            upgraded.recordVisibleWait(25);
+            assertEquals(1, upgraded.stats().visibleWaitSamples);
+            assertEquals(25, upgraded.stats().visibleWaitMillis);
+        }
+    }
+
     @Test public void unsupportedDatabaseVersionPreservesExistingStatistics() throws Exception {
         java.io.File directory = java.nio.file.Files.createTempDirectory("reader-stats-version").toFile();
         java.io.File file = new java.io.File(directory, "reader-prefetch-stats.db");
         try (SQLiteDatabase future = SQLiteDatabase.openOrCreateDatabase(file, null)) {
             ReaderPrefetchStatsStore.createTable(future);
             future.execSQL("UPDATE ReaderPrefetchStats SET response_body_bytes=42 WHERE id=1");
-            future.setVersion(2);
+            future.setVersion(3);
         }
         Context application = RuntimeEnvironment.getApplication();
         Context isolated = new ContextWrapper(application) {
@@ -93,7 +128,7 @@ public class ReaderPrefetchStatsStoreTest {
         }
         try (SQLiteDatabase unchanged = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null,
             SQLiteDatabase.OPEN_READONLY)) {
-            assertEquals(2, unchanged.getVersion());
+            assertEquals(3, unchanged.getVersion());
             try (android.database.Cursor cursor = unchanged.rawQuery(
                 "SELECT response_body_bytes FROM ReaderPrefetchStats WHERE id=1", null)) {
                 assertTrue(cursor.moveToFirst());
