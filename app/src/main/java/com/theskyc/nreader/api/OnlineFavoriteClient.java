@@ -288,7 +288,7 @@ public final class OnlineFavoriteClient {
         boolean evicted;
         synchronized (confirmedStates) {
             maxCachedStates = capacity;
-            evicted = trimConfirmedStates();
+            evicted = pruneExpiredStatesLocked() | trimConfirmedStates();
         }
         if (evicted) {
             persist(application);
@@ -298,9 +298,14 @@ public final class OnlineFavoriteClient {
 
     public static int cachedStateCount(@NonNull Context context) {
         identity(context);
+        boolean expired;
+        int count;
         synchronized (confirmedStates) {
-            return confirmedStates.size();
+            expired = pruneExpiredStatesLocked();
+            count = confirmedStates.size();
         }
+        if (expired) persist(context);
+        return count;
     }
 
     public static void getCacheUsage(@NonNull Context context, @NonNull CacheUsageCallback callback) {
@@ -311,6 +316,13 @@ public final class OnlineFavoriteClient {
             requestedGeneration = identityVersion;
         }
         storage.execute(() -> {
+            boolean expired;
+            synchronized (confirmedStates) {
+                if (requestedGeneration != identityVersion
+                    || !java.util.Objects.equals(requestedIdentity, activeIdentity)) return;
+                expired = pruneExpiredStatesLocked();
+            }
+            if (expired) persist(application);
             int persistedCount = 0;
             long payloadBytes = 0;
             boolean available = true;
@@ -420,6 +432,18 @@ public final class OnlineFavoriteClient {
 
     private static boolean trimConfirmedStates() {
         boolean evicted = false;
+        while (confirmedStates.size() > maxCachedStates) {
+            String oldest = confirmedStates.keySet().iterator().next();
+            confirmedStates.remove(oldest);
+            confirmedAt.remove(oldest);
+            restoredStates.remove(oldest);
+            evicted = true;
+        }
+        return evicted;
+    }
+
+    private static boolean pruneExpiredStatesLocked() {
+        boolean evicted = false;
         long now = System.currentTimeMillis();
         java.util.Iterator<String> keys = confirmedStates.keySet().iterator();
         while (keys.hasNext()) {
@@ -429,13 +453,6 @@ public final class OnlineFavoriteClient {
             keys.remove();
             confirmedAt.remove(key);
             restoredStates.remove(key);
-            evicted = true;
-        }
-        while (confirmedStates.size() > maxCachedStates) {
-            String oldest = confirmedStates.keySet().iterator().next();
-            confirmedStates.remove(oldest);
-            confirmedAt.remove(oldest);
-            restoredStates.remove(oldest);
             evicted = true;
         }
         return evicted;
