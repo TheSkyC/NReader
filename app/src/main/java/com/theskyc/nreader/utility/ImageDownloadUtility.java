@@ -40,7 +40,7 @@ public class ImageDownloadUtility {
     }
 
     public static void loadImageOp(Context context, ImageView view, File file, int angle) {
-        cancelPendingDetailCover(view);
+        releaseDetailCover(view, false);
         RequestManager glide = GlideX.with(context);
         if (glide == null) return;
         Drawable logo = placeholder(view);
@@ -76,7 +76,7 @@ public class ImageDownloadUtility {
             loadLogo(view, placeholderWidthDp);
             return;
         }
-        cancelPendingDetailCover(view);
+        releaseDetailCover(view, false);
         // Clear the previous binding even when network loading has been disabled.
         glide.clear(view);
         loadLogo(view, placeholderWidthDp);
@@ -106,37 +106,68 @@ public class ImageDownloadUtility {
         if (glide == null) return;
 
         Drawable current = view.getDrawable();
-        cancelPendingDetailCover(view);
+        DetailCoverTarget previous = releaseDetailCover(view, true);
         glide.clear(view);
         if (current == null) loadLogo(view);
         else view.setImageDrawable(current);
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
             request = request.onlyRetrieveFromCache(true);
-        CustomTarget<Drawable> target = new CustomTarget<>() {
-            @Override
-            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-                if (view.getTag() == this)
-                    view.setImageDrawable(DebugImageMask.wrap(context, resource));
-            }
-
-            @Override
-            public void onLoadCleared(@Nullable Drawable placeholder) {
-            }
-        };
+        DetailCoverTarget target = new DetailCoverTarget(context, view, glide, previous);
         view.setTag(target);
         request.into(target);
     }
 
-    private static void cancelPendingDetailCover(ImageView view) {
+    @Nullable
+    private static DetailCoverTarget releaseDetailCover(ImageView view, boolean preserveDisplayed) {
         Object binding = view.getTag();
         view.setTag(null);
-        if (!(binding instanceof CustomTarget<?>)) return;
-        CustomTarget<?> target = (CustomTarget<?>) binding;
+        if (!(binding instanceof DetailCoverTarget)) return null;
+        DetailCoverTarget target = (DetailCoverTarget) binding;
         Request request = target.getRequest();
-        if (request == null || request.isComplete()) return;
-        RequestManager glide = GlideX.with(view);
-        if (glide != null) glide.clear(target);
+        boolean completed = request != null && request.isComplete();
+        DetailCoverTarget displayed = completed ? target : target.previous;
+        target.previous = null;
+        if (!completed) target.manager.clear(target);
+        if (!preserveDisplayed && displayed != null) {
+            displayed.manager.clear(displayed);
+            return null;
+        }
+        return displayed;
+    }
+
+    private static final class DetailCoverTarget extends CustomTarget<Drawable> {
+        private final Context context;
+        private final ImageView view;
+        private final RequestManager manager;
+        @Nullable private DetailCoverTarget previous;
+        @Nullable private Drawable displayed;
+
+        DetailCoverTarget(Context context, ImageView view, RequestManager manager,
+                          @Nullable DetailCoverTarget previous) {
+            this.context = context;
+            this.view = view;
+            this.manager = manager;
+            this.previous = previous;
+        }
+
+        @Override
+        public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+            if (view.getTag() != this) return;
+            displayed = DebugImageMask.wrap(context, resource);
+            view.setImageDrawable(displayed);
+            if (previous != null) {
+                DetailCoverTarget replaced = previous;
+                previous = null;
+                replaced.manager.clear(replaced);
+            }
+        }
+
+        @Override
+        public void onLoadCleared(@Nullable Drawable placeholder) {
+            if (displayed != null && view.getDrawable() == displayed) view.setImageDrawable(null);
+            displayed = null;
+        }
     }
 
     private static Uri getUrlForGallery(Gallery gallery, int page, boolean shouldFull) {
@@ -188,7 +219,7 @@ public class ImageDownloadUtility {
      * Load Resource using id
      */
     public static void loadImage(@DrawableRes int resource, ImageView imageView) {
-        cancelPendingDetailCover(imageView);
+        releaseDetailCover(imageView, false);
         RequestManager glide = GlideX.with(imageView);
         if (glide != null) glide.clear(imageView);
         imageView.setImageResource(resource);

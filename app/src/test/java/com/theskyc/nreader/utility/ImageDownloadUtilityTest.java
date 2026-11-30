@@ -359,6 +359,33 @@ public class ImageDownloadUtilityTest {
                 assertNotSame("Detail cover should be restored from cache", previous, detail.getDrawable());
                 assertEquals("Detail cover must not fetch the remote image again", 1, fetches.get());
 
+                Request displayedRequest = ((com.bumptech.glide.request.target.CustomTarget<?>) detail.getTag()).getRequest();
+                Drawable displayedCover = detail.getDrawable();
+                ImageDownloadUtility.loadImagePreservingCurrent(activity, missing, detail);
+                Request missingRequest = ((com.bumptech.glide.request.target.CustomTarget<?>) detail.getTag()).getRequest();
+                long missingDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (missingRequest.isRunning() && System.nanoTime() < missingDeadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertFalse(missingRequest.isRunning());
+                assertFalse(missingRequest.isComplete());
+                assertSame("A failed replacement must retain the old cover", displayedCover, detail.getDrawable());
+                assertFalse(displayedRequest.isCleared());
+
+                ImageDownloadUtility.loadImagePreservingCurrent(activity, uri, detail);
+                Request replacement = ((com.bumptech.glide.request.target.CustomTarget<?>) detail.getTag()).getRequest();
+                long replacementDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (replacement.isRunning() && System.nanoTime() < replacementDeadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(replacement.isComplete());
+                assertTrue("The old request must be released after replacement", displayedRequest.isCleared());
+                assertNotNull(detail.getDrawable());
+
                 ImageView missed = imageView(activity);
                 ImageDownloadUtility.loadImage(activity, missing, missed);
                 awaitTerminal(missed);
