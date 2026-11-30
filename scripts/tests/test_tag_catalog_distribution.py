@@ -268,6 +268,9 @@ class CatalogCollectorTest(unittest.TestCase):
         self.assertEqual((5, 10), session.get.call_args.kwargs["timeout"])
         self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
 
+    def test_request_interval_stays_below_anonymous_tag_list_quota(self):
+        self.assertGreaterEqual(collector.MIN_REQUEST_INTERVAL, 60 / 15)
+
     def test_transient_connection_and_partial_body_failures_retry_the_whole_page(self):
         session = MagicMock()
         partial = MagicMock()
