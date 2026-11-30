@@ -35,7 +35,7 @@ public class ImageDownloadUtility {
     public static void preloadImage(Context context, Uri url) {
         if (Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
         RequestManager manager = GlideX.with(context);
-        LogUtility.d("Requested url glide: " + url);
+        LogUtility.d("Requested image preload");
         if (manager != null) manager.load(url).preload();
     }
 
@@ -45,7 +45,7 @@ public class ImageDownloadUtility {
         if (glide == null) return;
         Drawable logo = placeholder(view);
         glide.load(file).transform(new Rotate(angle)).error(logo).placeholder(logo).into(DebugImageMask.target(view));
-        LogUtility.d("Requested file glide: " + file);
+        LogUtility.d("Requested local image");
     }
 
     public static void loadImageOp(Context context, ImageView view, Gallery gallery, int page, int angle) {
