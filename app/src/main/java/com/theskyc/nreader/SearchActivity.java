@@ -593,6 +593,7 @@ public class SearchActivity extends GeneralActivity {
                     for (Tag t : filtered) if (!tagAlreadyExist(t)) addChipTag(t, true, true);
                     for (Tag t : categories) addChipTag(t, false, false);
                     for (Tag t : languages) {
+                        if (t.getId() == SpecialTagIds.HIDDEN_LANGUAGE_TAG) continue;
                         if ((t.getId() == SpecialTagIds.LANGUAGE_ENGLISH && Global.getOnlyLanguage() == Language.ENGLISH)
                             || (t.getId() == SpecialTagIds.LANGUAGE_JAPANESE && Global.getOnlyLanguage() == Language.JAPANESE)
                             || (t.getId() == SpecialTagIds.LANGUAGE_CHINESE && Global.getOnlyLanguage() == Language.CHINESE))

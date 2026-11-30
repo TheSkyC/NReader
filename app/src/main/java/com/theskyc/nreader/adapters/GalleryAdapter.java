@@ -49,6 +49,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -325,7 +326,8 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         TagList tagList = this.gallery.getGalleryData().getTags();
         for (TagType type : TagType.values) {
             idStringTagName = TAG_NAMES[type.getId()];
-            tagCount = tagList.getCount(type);
+            List<Tag> displayTags = getDisplayTags(tagList, type);
+            tagCount = displayTags.size();
             lay = (ViewGroup) vg.getChildAt(type.getId());
             cg = lay.findViewById(R.id.chip_group);
             lay.setVisibility(tagCount == 0 ? View.GONE : View.VISIBLE);
@@ -337,7 +339,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             }
             for (int index = 0; index < cg.getChildCount(); index++) {
                 MaterialButton action = (MaterialButton) cg.getChildAt(index);
-                Tag tag = tagList.getTag(type, index);
+                Tag tag = displayTags.get(index);
                 action.setOnClickListener(v -> {
                     Intent intent = new Intent(context, MainActivity.class);
                     intent.putExtra(context.getPackageName() + ".TAG", tag);
@@ -361,6 +363,14 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                 notifyItemChanged(1);
             });
         }
+    }
+
+    private static List<Tag> getDisplayTags(TagList tagList, TagType type) {
+        List<Tag> displayTags = new ArrayList<>();
+        for (Tag tag : tagList.retrieveForType(type)) {
+            if (tag.getId() != SpecialTagIds.HIDDEN_LANGUAGE_TAG) displayTags.add(tag);
+        }
+        return displayTags;
     }
 
     private void initializeIdContainer(TextView idContainer) {
