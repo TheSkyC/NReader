@@ -1,5 +1,6 @@
 """Collect and validate the next bundled tag snapshot before writing any output."""
 
+import argparse
 import json
 import re
 import shutil
@@ -185,6 +186,58 @@ def merge(previous: dict[int, TagInfo], observed: dict[int, TagInfo]) -> dict[in
     return result
 
 
+def update_report(previous: dict[int, TagInfo], observed: dict[int, TagInfo],
+                  updated: dict[int, TagInfo], revision: int) -> str:
+    lines = [
+        f"## Tag catalog update (revision {revision})",
+        "",
+        "Missing upstream IDs are retained in the bundled catalog and listed for review. "
+        f"Count changes at or below {COUNT_CHANGE_PERCENT}% are retained from the prior snapshot.",
+        "",
+        "| Type | API rows | Known IDs | Missing | Added | Renamed | Count changed | Count threshold retained |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    missing_examples = []
+    added_examples = []
+    rename_examples = []
+    for name, category in TAG_TYPES:
+        old = {tag_id: tag for tag_id, tag in previous.items() if tag.category == category}
+        seen = {tag_id: tag for tag_id, tag in observed.items() if tag.category == category}
+        missing = old.keys() - seen.keys()
+        added = seen.keys() - old.keys()
+        renamed = [tag_id for tag_id in old.keys() & seen.keys()
+                   if old[tag_id].title != seen[tag_id].title]
+        raw_count_changes = [tag_id for tag_id in old.keys() & seen.keys()
+                             if old[tag_id].amount != seen[tag_id].amount]
+        applied_count_changes = [tag_id for tag_id in old.keys() & updated.keys()
+                                 if old[tag_id].amount != updated[tag_id].amount
+                                 and updated[tag_id].category == category]
+        retained_counts = len(raw_count_changes) - len(applied_count_changes)
+        lines.append(
+            f"| {name} | {len(seen)} | {len(old)} | {len(missing)} | {len(added)} | "
+            f"{len(renamed)} | {len(applied_count_changes)} | {retained_counts} |")
+        missing_examples.extend((name, old[tag_id]) for tag_id in sorted(missing)[:5])
+        added_examples.extend((name, seen[tag_id]) for tag_id in sorted(added)[:5])
+        rename_examples.extend((name, old[tag_id], seen[tag_id]) for tag_id in sorted(renamed)[:5])
+
+    def code(value: str) -> str:
+        return "`" + value.replace("`", "\\`").replace("\n", " ") + "`"
+
+    for title, entries in (("Missing IDs (retained)", missing_examples),
+                           ("New IDs", added_examples)):
+        if entries:
+            lines.extend(["", f"### {title}"])
+            for name, tag in entries:
+                lines.append(f"- {name}: {code(tag.title)} (ID {tag.id_})")
+    if rename_examples:
+        lines.extend(["", "### Renamed IDs"])
+        for name, before, after in rename_examples:
+            lines.append(f"- {name}: {code(before.title)} -> {code(after.title)} (ID {after.id_})")
+    if not missing_examples and not added_examples and not rename_examples:
+        lines.extend(["", "No missing IDs, additions, or renames."])
+    return "\n".join(lines) + "\n"
+
+
 def recover_snapshot(directory: Path) -> None:
     journal = directory / TRANSACTION
     if not journal.exists():
@@ -251,7 +304,7 @@ def write_snapshot(directory: Path, contents: dict[str, bytes]) -> None:
             shutil.rmtree(staging)
 
 
-def update_snapshot(directory: Path, get_page: Callable[[str], dict]) -> bool:
+def update_snapshot(directory: Path, get_page: Callable[[str], dict], report_path: Path | None = None) -> bool:
     directory.mkdir(parents=True, exist_ok=True)
     recover_snapshot(directory)
     catalog = directory / "tags.json"
@@ -262,7 +315,13 @@ def update_snapshot(directory: Path, get_page: Callable[[str], dict]) -> bool:
         raise ValueError("Invalid or exhausted bundled catalog revision")
     observed = collect(get_page, previous)
     updated = merge(previous, observed)
+    next_version = int(current_version) + (updated != previous)
+    report = update_report(previous, observed, updated, next_version)
+    if report_path is not None:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(report, encoding="utf-8", newline="\n")
     if updated == previous:
+        print(report, end="")
         print("No catalog changes")
         return False
 
@@ -278,18 +337,22 @@ def update_snapshot(directory: Path, get_page: Callable[[str], dict]) -> bool:
     write_snapshot(directory, {
         "tagsPretty.json": pretty,
         "tags.json": compact,
-        "tagsVersion": f"{int(current_version) + 1}\n".encode("ascii"),
+        "tagsVersion": f"{next_version}\n".encode("ascii"),
     })
+    print(report, end="")
     print(f"Catalog update: {new_ids} added, {renamed} renamed, {changed_counts} count changes")
     return True
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--report-path", type=Path)
+    args = parser.parse_args()
     with CatalogSession() as session:
         session.trust_env = False
         session.headers["User-Agent"] = "NReader/tag-update-ci (https://github.com/TheSkyC/NReader)"
         session.headers["Accept-Encoding"] = "identity"
-        update_snapshot(DATA_DIR, CatalogApi(session).get)
+        update_snapshot(DATA_DIR, CatalogApi(session).get, args.report_path)
 
 
 if __name__ == "__main__":

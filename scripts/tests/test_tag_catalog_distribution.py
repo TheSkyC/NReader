@@ -140,6 +140,22 @@ class CatalogCollectorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "type changed"):
             collector.merge(self.previous, {1: TagInfo(1, "name", 100, 2)})
 
+    def test_update_report_surfaces_missing_added_renamed_and_suppressed_counts(self):
+        observed = self.previous.copy()
+        del observed[5]
+        observed[2] = TagInfo(2, "renamed", 110, 2)
+        observed[100] = TagInfo(100, "new", 1, 3)
+        updated = collector.merge(self.previous, observed)
+        report = collector.update_report(self.previous, observed, updated, 44)
+        self.assertIn("revision 44", report)
+        self.assertIn("### Missing IDs (retained)", report)
+        self.assertIn("group: `name` (ID 5)", report)
+        self.assertIn("tag: `new` (ID 100)", report)
+        self.assertIn("`name` -> `renamed` (ID 2)", report)
+        self.assertIn("| character | 1 | 1 | 0 | 0 | 1 | 0 | 1 |", report)
+        self.assertIn("Count changes at or below 10%", report)
+        self.assertIn(5, updated)
+
     def test_pagination_rejects_short_pages_and_changing_totals(self):
         page = self.pages["tags/parody?page=1&per_page=100"]
         page["num_pages"] = 2

@@ -5,8 +5,15 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 The catalog tool builds an independent feed from a validated full snapshot.
 The files in `data/` still supply the bundled catalog. A data pull request does
 not publish a runtime feed. Release builds use the signed NReader catalog feed
-by default. Debug builds keep using the legacy upstream feed unless a NReader
-feed is explicitly configured.
+by default. Debug builds use the legacy upstream feed unless a NReader feed is
+explicitly configured.
+
+The scheduled collection PR includes a per-type summary of observed rows,
+retained IDs missing from the latest API crawl, additions, renames, and count
+changes. Missing IDs remain in `data/tags.json`; they are reported for review
+and are never removed from a single crawl. Existing counts are updated only
+when the absolute change is greater than 10 percent of the prior count. The
+report also shows observed count changes that were held below that threshold.
 
 ## Catalog manifest v1
 
