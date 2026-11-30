@@ -110,6 +110,24 @@ public class GalleryOpeningTest {
     }
 
     @Test
+    public void requestedPageDoesNotOpenAgainAfterActivityRecreation() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Global.initFromShared(application);
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new Gallery(application, DETAIL, null, false));
+            intent.putExtra(application.getPackageName() + ".ZOOM", 1);
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                assertTrue(Shadows.shadowOf(controller.get()).getNextStartedActivity() != null);
+                controller.recreate();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(Shadows.shadowOf(controller.get()).getNextStartedActivity() == null);
+            }
+        }
+    }
+
+    @Test
     public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsDisabled() throws Exception {
         assertRequestedPageOpensFromRecentDetailCache(false, false);
     }

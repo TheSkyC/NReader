@@ -158,6 +158,7 @@ public class GalleryActivity extends BaseActivity {
     private ReadingPosition automaticPosition;
     private boolean positionReady;
     private boolean readerOpened;
+    private boolean initialReaderLaunched;
     private boolean restoringPosition;
     private ReadingPosition pendingPosition;
     private boolean scrollDirty;
@@ -227,6 +228,8 @@ public class GalleryActivity extends BaseActivity {
             onlineFavoriteState = OnlineFavoriteClient.cachedState(this, gallery.getId());
         }
         zoom = getIntent().getIntExtra(getPackageName() + ".ZOOM", 0);
+        initialReaderLaunched = savedInstanceState != null && savedInstanceState.getBoolean("initialReaderLaunched");
+        if (initialReaderLaunched) zoom = 0;
         refresher.setEnabled(false);
         recycler.setLayoutManager(new CustomGridLayoutManager(this, Global.getColumnCount()));
 
@@ -363,6 +366,7 @@ public class GalleryActivity extends BaseActivity {
             intent.putExtra(getPackageName() + ".DIRECTORY", adapter.getDirectory());
             intent.putExtra(getPackageName() + ".PAGE", zoom);
             startActivity(intent);
+            initialReaderLaunched = true;
         }
     }
 
@@ -818,6 +822,7 @@ public class GalleryActivity extends BaseActivity {
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
+        state.putBoolean("initialReaderLaunched", initialReaderLaunched);
         if (commentComposer != null) commentComposer.save(state);
         saveScrollPosition();
         ReadingPosition currentPosition = pendingPosition != null ? pendingPosition : displayedTab == 1
