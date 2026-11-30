@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -24,6 +23,8 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.async.database.SearchPlanStore;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.utility.IntentUtility;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -215,7 +216,9 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
     private void reportError(RuntimeException exception) {
         LogUtility.e("Unable to update search plans", exception);
         activity.runOnUiThread(() -> {
-            if (active()) Toast.makeText(activity, R.string.search_plan_storage_error, Toast.LENGTH_LONG).show();
+            if (active()) FeedbackCenter.show(activity, new FeedbackMessage(
+                activity.getString(R.string.search_plan_storage_error), FeedbackMessage.Category.ERROR,
+                FeedbackMessage.Priority.NORMAL, "search-plan-storage", 5000, false, null, null));
         });
     }
 

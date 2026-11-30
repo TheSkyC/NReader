@@ -92,6 +92,8 @@ import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
 import com.theskyc.nreader.components.views.DrawerSwipeListener;
@@ -1642,7 +1644,9 @@ public class MainActivity extends BaseActivity
             TagRuleEdits.cycle(tag, false, result -> {
                 if (!showsTagRule(tag)) return;
                 if (result.outcome != TagRuleEdits.Outcome.SAVED) {
-                    Toast.makeText(this, R.string.local_tag_rule_save_error, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.local_tag_rule_save_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "tag-rule-error", 4000, false, null, null));
                 }
             });
             return true;
@@ -1689,7 +1693,9 @@ public class MainActivity extends BaseActivity
                     runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed()) return;
                         view.setEnabled(true);
-                        Toast.makeText(this, R.string.search_plan_storage_error, Toast.LENGTH_LONG).show();
+                        FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.search_plan_storage_error),
+                            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                            "search-plan-storage", 5000, false, null, null));
                     });
                 }
             });

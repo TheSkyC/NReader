@@ -8,7 +8,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +22,8 @@ import com.theskyc.nreader.async.ScrapeTags;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.database.TagRuleEdits;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.AuthStore;
@@ -293,7 +294,9 @@ public class TagTypePage extends Fragment {
                 Activity host = getActivity();
                 if (host == null || host.isFinishing() || getView() != root) return;
                 if (result.outcome != TagRuleEdits.Outcome.SAVED) {
-                    Toast.makeText(host, R.string.local_tag_rule_save_error, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(host, new FeedbackMessage(host.getString(R.string.local_tag_rule_save_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "tag-rule-error", 4000, false, null, null));
                 }
             });
         } else if (!type.equals(TagType.CATEGORY)) {
