@@ -360,7 +360,6 @@ public class GalleryData implements Parcelable {
     }
 
     private void readPagePathNew(String path) {
-        LogUtility.d(path);
         String[] parts = path.split(";");
         if (parts[1].startsWith("http")) {
             changedInfo = true;

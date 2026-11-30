@@ -444,9 +444,9 @@ public class ZoomFragment extends Fragment {
         if (glide == null) return null;
         if (pageFile != null) {
             request = glide.load(pageFile);
-            LogUtility.d("Requested file glide: " + pageFile);
+            LogUtility.d("Requested local reader page");
         } else {
-            LogUtility.d("Requested url glide: " + url);
+            LogUtility.d("Requested remote reader page");
             request = glide.load(url);
         }
         request = request.override(SIZE_ORIGINAL);
