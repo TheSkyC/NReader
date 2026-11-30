@@ -24,6 +24,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowToast;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -60,6 +61,24 @@ public class VersionCheckerQuietCheckTest {
     @Test
     public void silentCheckStillPublishesReleaseWithoutNotes() throws Exception {
         publishRelease(null);
+    }
+
+    @Test
+    public void stateListenerSuppressesRedundantToastFallback() throws Exception {
+        ShadowToast.reset();
+        VersionChecker observedChecker = new VersionChecker(controller.get(), false,
+            new VersionChecker.Listener() {
+                @Override public void onUpdateState(UpdateState state) {}
+                @Override public void onReleaseAvailable(VersionChecker.GitHubRelease release) {}
+            }, false);
+        Method showToast = VersionChecker.class.getDeclaredMethod(
+            "showToastWithoutStateListener", int.class, int.class);
+        showToast.setAccessible(true);
+        showToast.invoke(observedChecker, com.theskyc.nreader.R.string.error_retrieving,
+            android.widget.Toast.LENGTH_SHORT);
+
+        assertNull(ShadowToast.getLatestToast());
+        observedChecker.cancel();
     }
 
     private void publishRelease(String notes) throws Exception {

@@ -337,7 +337,9 @@ public class VersionChecker {
                 metadataStore.clearSelectedRelease();
                 UpdateNotification.clearAvailable(context);
                 saveState(UpdateState.idle(System.currentTimeMillis()));
-                if (!silent) Toast.makeText(context, R.string.no_updates_found, Toast.LENGTH_SHORT).show();
+                if (!silent && listener == null) {
+                    Toast.makeText(context, R.string.no_updates_found, Toast.LENGTH_SHORT).show();
+                }
             } else {
                 if (!release.versionCode.equals(metadataStore.getSelectedVersion())) {
                     UpdateNotification.clearAvailable(context);
@@ -382,7 +384,9 @@ public class VersionChecker {
             context.runOnUiThread(() -> UpdateCheckCoordinator.runIfCurrent(checkGeneration, () -> {
                 if (!cancelled) {
                     LogUtility.e("Update metadata request failed: " + exception.getClass().getSimpleName());
-                    if (!silent) Toast.makeText(context, R.string.error_retrieving, Toast.LENGTH_SHORT).show();
+                    if (!silent && listener == null) {
+                        Toast.makeText(context, R.string.error_retrieving, Toast.LENGTH_SHORT).show();
+                    }
                 }
             }));
         });
@@ -404,6 +408,10 @@ public class VersionChecker {
         if (listener != null) {
             context.runOnUiThread(() -> listener.onUpdateState(stateStore.load()));
         }
+    }
+
+    private void showToastWithoutStateListener(int message, int duration) {
+        if (listener == null) Toast.makeText(context, message, duration).show();
     }
 
     public void startDownload() {
@@ -769,7 +777,7 @@ public class VersionChecker {
                     try {
                         runIfReadyForInstall(revision, f, () -> {
                             saveState(UpdateState.error(null, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
-                            Toast.makeText(context, R.string.download_update_failed, Toast.LENGTH_LONG).show();
+                            showToastWithoutStateListener(R.string.download_update_failed, Toast.LENGTH_LONG);
                         });
                     } finally {
                         INSTALL_VALIDATION_ACTIVE.set(false);
@@ -840,7 +848,8 @@ public class VersionChecker {
             else context.startActivityForResult(intent, INSTALL_REQUEST_CODE);
         } catch (IllegalArgumentException | SecurityException | ActivityNotFoundException exception) {
             saveState(UpdateState.error(null, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
-            context.runOnUiThread(() -> Toast.makeText(context, R.string.download_update_failed, Toast.LENGTH_LONG).show());
+            context.runOnUiThread(() -> showToastWithoutStateListener(
+                R.string.download_update_failed, Toast.LENGTH_LONG));
 
         }
     }
