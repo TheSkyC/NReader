@@ -408,6 +408,10 @@ public class Global {
         return getDownloadPolicy(NetworkUtil.getType(), usageWifi, usageMobile);
     }
 
+    public static DataUsageType getDownloadPolicy(NetworkUtil.ConnectionType type) {
+        return getDownloadPolicy(type, usageWifi, usageMobile);
+    }
+
     static DataUsageType getDownloadPolicy(NetworkUtil.ConnectionType type, DataUsageType wifi, DataUsageType mobile) {
         switch (type) {
             case WIFI:

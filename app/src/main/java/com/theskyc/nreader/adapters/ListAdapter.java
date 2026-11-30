@@ -96,6 +96,19 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         }
     }
 
+    public void reloadAttachedCovers() {
+        RecyclerView recycler = attachedRecycler;
+        if (recycler == null || recycler.getAdapter() != this) return;
+        for (int index = 0; index < recycler.getChildCount(); index++) {
+            RecyclerView.ViewHolder child = recycler.getChildViewHolder(recycler.getChildAt(index));
+            if (!(child instanceof GenericAdapter.ViewHolder) || child.getBindingAdapter() != this) continue;
+            int position = child.getBindingAdapterPosition();
+            if (position < 0 || position >= mDataset.size()) continue;
+            SimpleGallery gallery = mDataset.get(position);
+            if (gallery != null) loadGallery((GenericAdapter.ViewHolder) child, gallery);
+        }
+    }
+
     @Override
     public void onBindViewHolder(@NonNull final GenericAdapter.ViewHolder holder, int position) {
         int holderPos = position;

@@ -37,6 +37,117 @@ import static org.junit.Assert.*;
 public class MainActivityRequestTest {
     @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
 
+    @Test public void imageRecoveryFollowsPolicyAndActivityLifecycle() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        org.robolectric.util.ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        org.robolectric.util.ReflectionHelpers.setStaticField(Global.class, "usageMobile", Global.DataUsageType.NONE);
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("fixture").body(ResponseBody.create("{}", null)).build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity activity = controller.get();
+                AtomicInteger reloads = new AtomicInteger();
+                activity.adapter = new com.theskyc.nreader.adapters.ListAdapter(activity) {
+                    @Override public void reloadAttachedCovers() { reloads.incrementAndGet(); }
+                };
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.METERED);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(0, reloads.get());
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, reloads.get());
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(2, reloads.get());
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals("A stale online event must not reload while offline", 2, reloads.get());
+                controller.pause().stop();
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(2, reloads.get());
+                controller.start().resume();
+                assertEquals(3, reloads.get());
+            }
+        } finally {
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            Global.initFromShared(app);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        }
+    }
+
+    @Test public void imageRecoveryRebindsAttachedHomeCoverWithCurrentPolicy() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        org.robolectric.util.ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("fixture").body(ResponseBody.create("{}", null)).build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 inspector = (InspectorV3) fieldValue(activity, "inspector");
+                inspector.join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                com.theskyc.nreader.api.components.Gallery gallery = new com.theskyc.nreader.api.components.Gallery(
+                    null, "{\"id\":123,\"num_pages\":1,\"pages\":[{\"path\":\"1.jpg\"}]}", null, false);
+                com.theskyc.nreader.api.SimpleGallery card = new com.theskyc.nreader.api.SimpleGallery(gallery);
+                org.robolectric.util.ReflectionHelpers.setField(card, "thumbnail", android.net.Uri.parse("http://127.0.0.1:1/cover.png"));
+                activity.adapter.restartDataset(java.util.Collections.singletonList(card));
+                androidx.recyclerview.widget.RecyclerView recycler = activity.findViewById(R.id.recycler);
+                recycler.measure(android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY));
+                recycler.layout(0, 0, 600, 1000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                androidx.recyclerview.widget.RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(0);
+                assertNotNull(holder);
+                android.widget.ImageView cover = holder.itemView.findViewById(R.id.image);
+                com.bumptech.glide.request.Request offline = com.theskyc.nreader.utility.DebugImageMask.target(cover).getRequest();
+                assertNotNull(offline);
+                com.bumptech.glide.request.BaseRequestOptions<?> offlineOptions =
+                    org.robolectric.util.ReflectionHelpers.getField(offline, "requestOptions");
+                assertTrue((boolean) org.robolectric.util.ReflectionHelpers.getField(offlineOptions, "onlyRetrieveFromCache"));
+
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                com.bumptech.glide.request.Request online = com.theskyc.nreader.utility.DebugImageMask.target(cover).getRequest();
+                assertNotSame(offline, online);
+                assertTrue(offline.isCleared());
+                com.bumptech.glide.request.BaseRequestOptions<?> onlineOptions =
+                    org.robolectric.util.ReflectionHelpers.getField(online, "requestOptions");
+                assertFalse((boolean) org.robolectric.util.ReflectionHelpers.getField(onlineOptions, "onlyRetrieveFromCache"));
+            }
+        } finally {
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            Global.initFromShared(app);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        }
+    }
+
     @Test public void cachedBrowseStatusShowsFailureAndClearsAfterRefresh() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
@@ -1566,6 +1677,7 @@ public class MainActivityRequestTest {
                 field.setAccessible(true);
                 InspectorV3 first = (InspectorV3) field.get(activity);
                 InspectorV3 second = first.cloneInspector(activity, first.getResponse());
+                second.setPage(2);
                 field.set(activity, second);
                 java.lang.reflect.Method start = MainActivity.class.getDeclaredMethod("startInspector");
                 start.setAccessible(true);

@@ -100,6 +100,7 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
+import com.theskyc.nreader.utility.network.NetworkUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -154,6 +155,8 @@ public class MainActivity extends BaseActivity
     };
     private final Handler changeLanguageTimeHandler = new Handler(Objects.requireNonNull(Looper.myLooper()));
     public ListAdapter adapter;
+    private Global.DataUsageType lastImagePolicy;
+    private final java.util.function.Consumer<NetworkUtil.ConnectionType> imageNetworkObserver = this::onImageNetworkChanged;
     private final InspectorV3.InspectorResponse addDataset = new MainInspectorResponse() {
         @Override
         public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
@@ -273,6 +276,7 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
         if (savedInstanceState != null) {
@@ -620,6 +624,8 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onStart() {
         super.onStart();
+        NetworkUtil.observe(imageNetworkObserver);
+        onImageNetworkChanged(NetworkUtil.getType());
         OnlineFavoritePageStore.observeInvalidations(favoritePageInvalidationObserver);
         Login.observeOnlineTags(accountFilterObserver);
         AuthStore.observeIdentityChanges(accountFilterObserver);
@@ -634,6 +640,7 @@ public class MainActivity extends BaseActivity
 
     @Override
     protected void onStop() {
+        NetworkUtil.removeObserver(imageNetworkObserver);
         OnlineFavoritePageStore.removeInvalidationObserver(favoritePageInvalidationObserver);
         Login.removeOnlineTagsObserver(accountFilterObserver);
         AuthStore.removeIdentityObserver(accountFilterObserver);
@@ -645,6 +652,16 @@ public class MainActivity extends BaseActivity
             headerProfileGeneration = -1;
         }
         super.onStop();
+    }
+
+    private void onImageNetworkChanged(NetworkUtil.ConnectionType type) {
+        Global.DataUsageType currentPolicy = Global.getDownloadPolicy(type);
+        Global.DataUsageType previousPolicy = lastImagePolicy;
+        lastImagePolicy = currentPolicy;
+        if (previousPolicy == Global.DataUsageType.NONE && currentPolicy != Global.DataUsageType.NONE
+            && Global.getDownloadPolicy() != Global.DataUsageType.NONE && adapter != null) {
+            adapter.reloadAttachedCovers();
+        }
     }
 
     private void loadInitialOnlineTags(InspectorV3 pendingInspector) {

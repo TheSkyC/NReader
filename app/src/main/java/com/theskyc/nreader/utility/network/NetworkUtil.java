@@ -4,14 +4,20 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 
 import com.theskyc.nreader.utility.LogUtility;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+
 public class NetworkUtil {
     private volatile static ConnectionType type = ConnectionType.UNKNOWN;
     private static Network activeNetwork;
+    private static final ConcurrentHashMap<Consumer<ConnectionType>, Object> observers = new ConcurrentHashMap<>();
 
     public static ConnectionType getType() {
         return type;
@@ -21,6 +27,20 @@ public class NetworkUtil {
         if (type == x) return;
         type = x;
         LogUtility.d("new Status: " + x);
+        if (!observers.isEmpty()) {
+            Handler handler = new Handler(Looper.getMainLooper());
+            observers.forEach((observer, registration) -> handler.post(() -> {
+                if (observers.get(observer) == registration) observer.accept(x);
+            }));
+        }
+    }
+
+    public static void observe(Consumer<ConnectionType> observer) {
+        observers.put(observer, new Object());
+    }
+
+    public static void removeObserver(Consumer<ConnectionType> observer) {
+        observers.remove(observer);
     }
 
     static ConnectionType classifyCapabilities(NetworkCapabilities capabilities) {
