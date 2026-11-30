@@ -22,7 +22,6 @@ import android.text.format.Formatter;
 import android.util.JsonWriter;
 import android.view.View;
 import android.webkit.CookieManager;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -706,7 +705,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         .show();
                 } catch (IOException e) {
                     LogUtility.e("Error reading legal notices", e);
-                    Toast.makeText(act, R.string.error_retrieving, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(act, new FeedbackMessage(getString(R.string.error_retrieving),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "settings-legal-text", 4000, false, null, null));
                 }
                 return true;
             });
@@ -718,7 +719,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     CopyToClipboardActivity.copyTextToClipboard(act, getDataSettings(act));
                 } catch (IOException e) {
                     LogUtility.e("Error copying settings into clipboard", e);
-                    Toast.makeText(act, R.string.clipboard_settings_error, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(act, new FeedbackMessage(getString(R.string.clipboard_settings_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "settings-copy", 4000, false, null, null));
                 }
                 return true;
             });
