@@ -341,17 +341,19 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
             count = cursor.getLong(0);
             bytes = cursor.getLong(1);
         }
+        long evictedCount = 0;
         try (Cursor cursor = database.rawQuery("SELECT rowid, payload_bytes FROM `" + TABLE
             + "` ORDER BY accessed_at ASC, synced_at ASC, rowid ASC", null)) {
             while ((count > maxEntries || bytes > maxBytes) && cursor.moveToNext()) {
                 long rowId = cursor.getLong(0), entryBytes = cursor.getLong(1);
                 if (database.delete(TABLE, "rowid=?", new String[]{Long.toString(rowId)}) != 1)
                     throw new IllegalStateException("Unable to evict gallery detail cache entry");
-                incrementMetric("entry_evictions");
+                evictedCount++;
                 count--;
                 bytes -= entryBytes;
             }
         }
+        incrementMetric("entry_evictions", evictedCount);
     }
 
     /** Immediately prevents old requests from reading or restoring entries while a clear is queued. */
@@ -431,10 +433,15 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
     }
 
     private void incrementMetric(String column) {
+        incrementMetric(column, 1);
+    }
+
+    private void incrementMetric(String column, long amount) {
+        if (amount <= 0) return;
         try {
             database.execSQL("UPDATE `" + METRICS_TABLE + "` SET `" + column + "`="
-                + "CASE WHEN `" + column + "` < ? THEN `" + column + "` + 1 ELSE `" + column + "` END "
-                + "WHERE `id`=1", new Object[]{Long.MAX_VALUE});
+                + "CASE WHEN `" + column + "` <= ? THEN `" + column + "` + ? ELSE ? END "
+                + "WHERE `id`=1", new Object[]{Long.MAX_VALUE - amount, amount, Long.MAX_VALUE});
         } catch (RuntimeException error) {
             LogUtility.w("Unable to update gallery detail cache metrics", error);
         }

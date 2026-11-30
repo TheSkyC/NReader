@@ -994,8 +994,8 @@ public final class OnlineFavoritePageStore {
         synchronized (REQUEST_LOCK) {
             try {
                 database.execSQL("UPDATE `" + METRICS_TABLE_NAME + "` SET `" + column + "`="
-                    + "CASE WHEN `" + column + "` <= ? THEN `" + column + "` + ? ELSE `" + column + "` END "
-                    + "WHERE `id`=1", new Object[]{Long.MAX_VALUE - amount, amount});
+                    + "CASE WHEN `" + column + "` <= ? THEN `" + column + "` + ? ELSE ? END "
+                    + "WHERE `id`=1", new Object[]{Long.MAX_VALUE - amount, amount, Long.MAX_VALUE});
             } catch (RuntimeException error) {
                 LogUtility.w("Unable to update online favorite page cache metrics", error);
             }

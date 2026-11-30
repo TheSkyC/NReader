@@ -114,6 +114,21 @@ public class GalleryDetailCacheStoreTest {
         assertEquals(1, store.cacheMetrics().entryEvictions);
     }
 
+    @Test public void quotaReductionBatchesEntryEvictionMetricsAndSaturates() {
+        store = new GalleryDetailCacheStore(database, 3, 1024 * 1024);
+        save(1, 100);
+        save(2, 200);
+        save(3, 300);
+        database.execSQL("UPDATE `" + GalleryDetailCacheStore.METRICS_TABLE + "` "
+            + "SET entry_evictions=? WHERE id=1", new Object[]{Long.MAX_VALUE - 1});
+
+        store = new GalleryDetailCacheStore(database, 1, 1024 * 1024);
+        store.trimToLimits();
+
+        assertEquals(1, store.stats().entries);
+        assertEquals(Long.MAX_VALUE, store.cacheMetrics().entryEvictions);
+    }
+
     @Test public void recordsAggregateMetricsAndKeepsThemAfterUserClear() {
         GalleryDetailCacheStore.Request missing = GalleryDetailCacheStore.beginRequest(SOURCE, "account-a", 10);
         try {
