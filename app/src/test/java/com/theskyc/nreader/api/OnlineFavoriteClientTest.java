@@ -662,6 +662,14 @@ public class OnlineFavoriteClientTest {
         org.json.JSONObject persisted = new org.json.JSONObject(context
             .getSharedPreferences("online_favorite_cache", 0).getString("states", "{}"));
         assertEquals(512, persisted.length());
+        org.json.JSONObject confirmationTimes = new org.json.JSONObject(context
+            .getSharedPreferences("online_favorite_cache", 0).getString("confirmed_at", "{}"));
+        assertEquals(persisted.length(), confirmationTimes.length());
+        java.util.Iterator<String> ids = persisted.keys();
+        while (ids.hasNext()) {
+            String id = ids.next();
+            assertTrue(confirmationTimes.getLong(id) > 0);
+        }
     }
 
     @Test public void authenticatedFavoriteListSeedsOnlySuccessfulCurrentAccountResults() throws Exception {
