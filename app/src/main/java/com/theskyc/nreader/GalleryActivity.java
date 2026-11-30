@@ -82,6 +82,7 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
+import com.theskyc.nreader.utility.network.NetworkUtil;
 
 import java.io.IOException;
 import java.io.File;
@@ -117,6 +118,8 @@ public class GalleryActivity extends BaseActivity {
     private Toolbar toolbar;
     private RecyclerView detailsList;
     private GalleryAdapter detailsAdapter;
+    private Global.DataUsageType lastImagePolicy;
+    private final java.util.function.Consumer<NetworkUtil.ConnectionType> imageNetworkObserver = this::onImageNetworkChanged;
     private final ExecutorService tagLabelLoader = Executors.newSingleThreadExecutor();
     @Nullable private Future<?> tagLabelRequest;
     private long tagLabelGeneration;
@@ -181,6 +184,7 @@ public class GalleryActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        lastImagePolicy = Global.getDownloadPolicy();
         //Global.initActivity(this);
         setContentView(R.layout.activity_gallery);
         if (Global.isLockScreen())
@@ -742,6 +746,29 @@ public class GalleryActivity extends BaseActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) stopRestoringPosition();
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        NetworkUtil.observe(imageNetworkObserver);
+        onImageNetworkChanged(NetworkUtil.getType());
+    }
+
+    @Override
+    protected void onStop() {
+        NetworkUtil.removeObserver(imageNetworkObserver);
+        super.onStop();
+    }
+
+    private void onImageNetworkChanged(NetworkUtil.ConnectionType type) {
+        Global.DataUsageType currentPolicy = Global.getDownloadPolicy(type);
+        Global.DataUsageType previousPolicy = lastImagePolicy;
+        lastImagePolicy = currentPolicy;
+        if (previousPolicy != Global.DataUsageType.NONE || currentPolicy == Global.DataUsageType.NONE
+            || Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
+        if (detailsAdapter != null) detailsAdapter.reloadAttachedImages(detailsList);
+        if (adapter != null) adapter.reloadAttachedImages(recycler);
     }
 
     @Override

@@ -63,6 +63,48 @@ public class GalleryOpeningTest {
         + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}";
 
     @Test
+    public void detailCoverRetriesOnlyWhileStartedAndNetworkIsAllowed() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        ReflectionHelpers.setStaticField(Global.class, "usageMobile", Global.DataUsageType.NONE);
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previous =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(
+            com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new Gallery(application, DETAIL, null, false));
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                View cover = activity.findViewById(R.id.gallery_cover);
+                Object original = cover.getTag();
+                assertTrue(original != null);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                    com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.METERED);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(original == cover.getTag());
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                    com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Object retried = cover.getTag();
+                assertTrue(original != retried && retried != null);
+                controller.pause().stop();
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                    com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                    com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(retried == cover.getTag());
+            }
+        } finally {
+            Global.initFromShared(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previous);
+        }
+    }
+
+    @Test
     public void offlineReaderEntryAllowsCachedPages() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         Global.initFromShared(application);

@@ -206,6 +206,16 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             language.setVisibility(View.VISIBLE);
         } else language.setVisibility(View.GONE);
         initializeIdContainer(holder.master.findViewById(R.id.id_num));
+        loadHeaderCover(holder);
+        holder.master.findViewById(R.id.gallery_load_error).setVisibility(loadFailed ? View.VISIBLE : View.GONE);
+        holder.master.findViewById(R.id.gallery_load_retry).setOnClickListener(view -> context.retryDetailLoading());
+        View local = holder.master.findViewById(R.id.gallery_load_local);
+        local.setVisibility(context.hasLocalFallback() ? View.VISIBLE : View.GONE);
+        local.setOnClickListener(view -> context.openLocalFallback());
+        context.bindReadingActions(holder.master, loading);
+    }
+
+    private void loadHeaderCover(ViewHolder holder) {
         ImageView cover = holder.master.findViewById(R.id.gallery_cover);
         if (initialCover != null) {
             cover.setImageDrawable(initialCover);
@@ -221,12 +231,32 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         } else {
             ImageDownloadUtility.loadImage(R.drawable.ic_logo, cover);
         }
-        holder.master.findViewById(R.id.gallery_load_error).setVisibility(loadFailed ? View.VISIBLE : View.GONE);
-        holder.master.findViewById(R.id.gallery_load_retry).setOnClickListener(view -> context.retryDetailLoading());
-        View local = holder.master.findViewById(R.id.gallery_load_local);
-        local.setVisibility(context.hasLocalFallback() ? View.VISIBLE : View.GONE);
-        local.setOnClickListener(view -> context.openLocalFallback());
-        context.bindReadingActions(holder.master, loading);
+    }
+
+    public void reloadAttachedImages(@Nullable RecyclerView recycler) {
+        if (recycler == null || recycler.getAdapter() != this) return;
+        for (int index = 0; index < recycler.getChildCount(); index++) {
+            RecyclerView.ViewHolder child = recycler.getChildViewHolder(recycler.getChildAt(index));
+            if (!(child instanceof ViewHolder) || child.getBindingAdapter() != this) continue;
+            int position = child.getBindingAdapterPosition();
+            if (position < 0 || position >= getItemCount()) continue;
+            ViewHolder holder = (ViewHolder) child;
+            switch (positionToType(position)) {
+                case HEADER:
+                    loadHeaderCover(holder);
+                    break;
+                case PAGE:
+                    loadImageOnPolicy(holder.master.findViewById(R.id.image), position);
+                    break;
+                case RELATED:
+                    RecyclerView related = holder.master.findViewById(R.id.recycler);
+                    if (related.getAdapter() instanceof ListAdapter)
+                        ((ListAdapter) related.getAdapter()).reloadAttachedCovers();
+                    break;
+                default:
+                    break;
+            }
+        }
     }
 
     public void setLoading(boolean loading) {
