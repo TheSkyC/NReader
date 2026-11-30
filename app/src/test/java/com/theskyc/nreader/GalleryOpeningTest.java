@@ -63,6 +63,43 @@ public class GalleryOpeningTest {
         + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}";
 
     @Test
+    public void offlineReaderEntryAllowsCachedPages() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previous =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(
+            com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Gallery gallery = new Gallery(application, DETAIL, null, false);
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", gallery);
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                ReflectionHelpers.callInstanceMethod(activity, "openPagedReader",
+                    ReflectionHelpers.ClassParameter.from(int.class, 1));
+                Intent opened = Shadows.shadowOf(activity).getNextStartedActivity();
+                assertEquals(ZoomActivity.class.getName(), opened.getComponent().getClassName());
+                assertEquals(1, opened.getIntExtra(application.getPackageName() + ".PAGE", 0));
+                com.theskyc.nreader.adapters.GalleryAdapter adapter = ReflectionHelpers.getField(activity, "adapter");
+                ReflectionHelpers.callInstanceMethod(adapter, "startGallery",
+                    ReflectionHelpers.ClassParameter.from(int.class, 1));
+                opened = Shadows.shadowOf(activity).getNextStartedActivity();
+                assertEquals(ZoomActivity.class.getName(), opened.getComponent().getClassName());
+            }
+            intent.putExtra(application.getPackageName() + ".ZOOM", 1);
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                Intent opened = Shadows.shadowOf(controller.get()).getNextStartedActivity();
+                assertEquals(ZoomActivity.class.getName(), opened.getComponent().getClassName());
+                assertEquals(1, opened.getIntExtra(application.getPackageName() + ".PAGE", 0));
+            }
+        } finally {
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previous);
+        }
+    }
+
+    @Test
     public void downloadedGalleryLoadsCommentsUsingItsId() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");

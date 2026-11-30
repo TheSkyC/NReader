@@ -353,7 +353,7 @@ public class GalleryActivity extends BaseActivity {
             LogUtility.d("Gallery shell ready in " + (SystemClock.elapsedRealtime() - shellStartedAt) + " ms");
             shellStartedAt = -1;
         }
-        if (zoom > 0 && (gallery.isLocal() || Global.getDownloadPolicy() != Global.DataUsageType.NONE)) {
+        if (zoom > 0) {
             Intent intent = new Intent(this, ZoomActivity.class);
             intent.putExtra(getPackageName() + ".GALLERY", this.gallery);
             intent.putExtra(getPackageName() + ".DIRECTORY", adapter.getDirectory());
@@ -851,11 +851,6 @@ public class GalleryActivity extends BaseActivity {
         if (!detailReady || adapter == null || gallery.getPageCount() <= 0) return;
         ReadingPosition target = position.clamp(gallery.getPageCount());
         int page = target.page;
-        if (!gallery.isLocal() && Global.getDownloadPolicy() == Global.DataUsageType.NONE
-            && (adapter.getDirectory() == null || adapter.getDirectory().getPage(page) == null)) {
-            Toast.makeText(this, R.string.enable_network_to_continue, Toast.LENGTH_SHORT).show();
-            return;
-        }
         Intent intent = new Intent(this, ZoomActivity.class);
         saveScrollPosition();
         scrollDirty = false;
