@@ -446,6 +446,7 @@ public class GalleryActivity extends BaseActivity {
                     GenericGallery cached = galleries.get(0);
                     if (cached.getId() != requestedId || !cached.isValid() || cached.getGalleryData().isIncomplete()
                         || cached.getPageCount() <= 0
+                        || zoom > cached.getPageCount()
                         || cached.getPageCount() != cached.getGalleryData().getPages().size()) return;
                     loadGallery(cached, zoom, false);
                     applyLoadedPosition();

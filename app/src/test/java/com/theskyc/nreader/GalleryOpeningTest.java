@@ -111,15 +111,21 @@ public class GalleryOpeningTest {
 
     @Test
     public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsDisabled() throws Exception {
-        assertRequestedPageOpensFromRecentDetailCache(false);
+        assertRequestedPageOpensFromRecentDetailCache(false, false);
     }
 
     @Test
     public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsAllowed() throws Exception {
-        assertRequestedPageOpensFromRecentDetailCache(true);
+        assertRequestedPageOpensFromRecentDetailCache(true, false);
     }
 
-    private void assertRequestedPageOpensFromRecentDetailCache(boolean networkAllowed) throws Exception {
+    @Test
+    public void requestedPageOutsideCachedManifestWaitsForOnlineDetails() throws Exception {
+        assertRequestedPageOpensFromRecentDetailCache(true, true);
+    }
+
+    private void assertRequestedPageOpensFromRecentDetailCache(boolean networkAllowed, boolean outsideCache)
+        throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
         OkHttpClient previousClient = Global.client;
@@ -148,16 +154,29 @@ public class GalleryOpeningTest {
                     Thread.currentThread().interrupt();
                     throw new IOException(error);
                 }
+                String updated = payload.replace("\"num_pages\":1", "\"num_pages\":2")
+                    .replace("\"width\":1,\"height\":1}]", "\"width\":1,\"height\":1},"
+                        + "{\"path\":\"galleries/1/2.png\",\"width\":1,\"height\":1}]");
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
-                    .code(503).message("offline").body(ResponseBody.create("{}", null)).build();
+                    .code(outsideCache ? 200 : 503).message(outsideCache ? "OK" : "offline")
+                    .body(ResponseBody.create(outsideCache ? updated : "{}", null)).build();
             }).build();
             Intent intent = new Intent(application, GalleryActivity.class);
             intent.putExtra(application.getPackageName() + ".GALLERY",
                 new SimpleGallery(new Gallery(application, DETAIL, null, false)));
-            intent.putExtra(application.getPackageName() + ".ZOOM", 1);
+            intent.putExtra(application.getPackageName() + ".ZOOM", outsideCache ? 2 : 1);
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 assertTrue(entered.await(5, TimeUnit.SECONDS));
+                if (outsideCache) {
+                    long cacheDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(500);
+                    while (System.nanoTime() < cacheDeadline) {
+                        Shadows.shadowOf(Looper.getMainLooper()).idle();
+                        assertTrue(Shadows.shadowOf(activity).getNextStartedActivity() == null);
+                        Thread.sleep(10);
+                    }
+                    release.countDown();
+                }
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 Intent opened = null;
                 while (opened == null && System.nanoTime() < deadline) {
@@ -167,7 +186,7 @@ public class GalleryOpeningTest {
                 }
                 assertTrue(opened != null);
                 assertEquals(ZoomActivity.class.getName(), opened.getComponent().getClassName());
-                assertEquals(1, opened.getIntExtra(application.getPackageName() + ".PAGE", 0));
+                assertEquals(outsideCache ? 2 : 1, opened.getIntExtra(application.getPackageName() + ".PAGE", 0));
                 release.countDown();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(Shadows.shadowOf(activity).getNextStartedActivity() == null);
