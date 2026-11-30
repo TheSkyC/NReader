@@ -828,10 +828,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         SettingsActivity activity = act;
         if (!isAdded() || !isResumed() || activity == null) return;
         Preference metrics = findPreference(getString(R.string.preference_key_reader_prefetch_metrics));
-        if (metrics == null) return;
+        Preference waits = findPreference(getString(R.string.preference_key_reader_wait_metrics));
+        if (metrics == null || waits == null) return;
 
         int generation = readerPrefetchMetricsGeneration.incrementAndGet();
         metrics.setSummary(R.string.summary_reader_prefetch_metrics_checking);
+        waits.setSummary(R.string.summary_reader_wait_metrics_checking);
         Context application = activity.getApplicationContext();
         ReaderPrefetchStatsStore.executeIo(() -> {
             ReaderPrefetchStatsStore.Stats stats = null;
@@ -848,12 +850,25 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     || readerPrefetchMetricsGeneration.get() != generation) return;
                 if (error != null || result == null) {
                     metrics.setSummary(R.string.summary_reader_prefetch_metrics_unavailable);
+                    waits.setSummary(R.string.summary_reader_wait_metrics_unavailable);
                 } else if (result.isEmpty()) {
                     metrics.setSummary(R.string.summary_reader_prefetch_metrics_empty);
                 } else {
                     metrics.setSummary(getString(R.string.summary_reader_prefetch_metrics,
                         Formatter.formatFileSize(activity, result.responseBodyBytes),
                         String.valueOf(result.cancelledRequests)));
+                }
+                if (error == null && result != null) {
+                    if (result.visibleWaitSamples == 0) {
+                        waits.setSummary(R.string.summary_reader_wait_metrics_empty);
+                    } else {
+                        NumberFormat format = NumberFormat.getNumberInstance(getResources().getConfiguration().getLocales().get(0));
+                        format.setMaximumFractionDigits(2);
+                        String seconds = format.format((double) result.visibleWaitMillis / result.visibleWaitSamples / 1000.0);
+                        String samples = NumberFormat.getIntegerInstance(getResources().getConfiguration().getLocales().get(0))
+                            .format(result.visibleWaitSamples);
+                        waits.setSummary(getString(R.string.summary_reader_wait_metrics, seconds, samples));
+                    }
                 }
             });
         });

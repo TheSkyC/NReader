@@ -24,6 +24,11 @@
     <string name="summary_reader_prefetch_metrics_empty">尚無預載資料或已取消要求的記錄。</string>
     <string name="summary_reader_prefetch_metrics_unavailable">預載統計暫時無法使用。</string>
     <string name="summary_reader_prefetch_metrics">接收回應資料：%1$s。已取消的進行中要求：%2$s。</string>
+    <string name="title_reader_wait_metrics">頁面等待</string>
+    <string name="summary_reader_wait_metrics_checking">正在載入頁面等待統計…</string>
+    <string name="summary_reader_wait_metrics_empty">尚無已完成的頁面等待紀錄。</string>
+    <string name="summary_reader_wait_metrics_unavailable">頁面等待統計暫時無法使用。</string>
+    <string name="summary_reader_wait_metrics">%2$s 次完成的頁面瀏覽，平均等待 %1$s 秒。已載入的頁面以零秒計算，失敗或中斷的載入不計入。</string>
     <string name="reader_cache_status_title">圖片快取來源</string>
     <string name="reader_cache_status_memory">此頁圖片來自記憶體快取。</string>
     <string name="reader_cache_status_disk">此頁圖片從裝置圖片磁碟快取讀取。</string>

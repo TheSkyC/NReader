@@ -98,6 +98,12 @@
                 android:summary="@string/summary_reader_prefetch_metrics_checking"
                 android:selectable="false"
                 app:iconSpaceReserved="false" />
+            <Preference
+                android:key="@string/preference_key_reader_wait_metrics"
+                android:title="@string/title_reader_wait_metrics"
+                android:summary="@string/summary_reader_wait_metrics_checking"
+                android:selectable="false"
+                app:iconSpaceReserved="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 
