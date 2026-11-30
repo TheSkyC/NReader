@@ -60,6 +60,8 @@ import com.theskyc.nreader.components.activities.CrashApplication;
 import com.theskyc.nreader.components.cache.CacheClearHistory;
 import com.theskyc.nreader.components.cache.ImageCacheManager;
 import com.theskyc.nreader.components.cache.ManagedCacheStorage;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
@@ -646,8 +648,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         updateImageCacheSummary(cache, bytes, error);
                         updateCacheClearSummaries();
                         updateManagedCacheUsage();
-                        Toast.makeText(act, error == null
-                            ? R.string.image_cache_cleared : R.string.image_cache_clear_failed, Toast.LENGTH_SHORT).show();
+                        showCacheFeedback(act, error == null
+                            ? R.string.image_cache_cleared : R.string.image_cache_clear_failed,
+                            error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                            "cache-image-clear", error == null ? 2800 : 4500);
                     });
                 }).setNegativeButton(R.string.no, null).setCancelable(true);
                 builder.show();
@@ -957,6 +961,14 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         });
     }
 
+    private static void showCacheFeedback(SettingsActivity activity, int messageId,
+            FeedbackMessage.Category category, String key, long lifetimeMillis) {
+        FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(messageId), category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            key, lifetimeMillis, false, null, null));
+    }
+
     private void clearReaderSnapshots(Preference clearPreference) {
         SettingsActivity activity = act;
         if (activity == null) return;
@@ -970,7 +982,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 ? R.string.reader_snapshots_cleared
                 : status == ManagedCacheStorage.ReaderSnapshotClearStatus.SKIPPED_ACTIVE
                     ? R.string.reader_snapshots_skipped : R.string.reader_snapshots_clear_failed;
-            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+            showCacheFeedback(activity, message,
+                status == ManagedCacheStorage.ReaderSnapshotClearStatus.CLEARED
+                    ? FeedbackMessage.Category.SUCCESS
+                    : status == ManagedCacheStorage.ReaderSnapshotClearStatus.SKIPPED_ACTIVE
+                        ? FeedbackMessage.Category.WARNING : FeedbackMessage.Category.ERROR,
+                "cache-reader-snapshots", 3500);
         });
     }
 
@@ -1132,9 +1149,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 MAIN_HANDLER.post(() -> {
                     galleryDetailClearInProgress = false;
                     if (!isAdded() || getActivity() != activity || activity.isFinishing()) return;
-                    Toast.makeText(activity, error == null
+                    showCacheFeedback(activity, error == null
                         ? R.string.gallery_details_cleared : R.string.gallery_details_clear_failed,
-                        Toast.LENGTH_SHORT).show();
+                        error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                        "cache-gallery-details", error == null ? 2800 : 4500);
                     updateGalleryDetailCacheUsage();
                     updateManagedCacheUsage();
                     updateCacheClearSummaries();
@@ -1145,7 +1163,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             galleryDetailClearInProgress = false;
             clearPreference.setEnabled(true);
             LogUtility.w("Unable to schedule gallery detail cache clear", error);
-            Toast.makeText(activity, R.string.gallery_details_clear_failed, Toast.LENGTH_SHORT).show();
+            showCacheFeedback(activity, R.string.gallery_details_clear_failed,
+                FeedbackMessage.Category.ERROR, "cache-gallery-details", 4500);
         }
     }
 
@@ -1306,9 +1325,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || getActivity() != activity || activity.isFinishing()
                     || searchPageCacheGeneration.get() != generation) return;
-                Toast.makeText(activity, error == null
+                showCacheFeedback(activity, error == null
                     ? R.string.search_pages_cleared : R.string.search_pages_clear_failed,
-                    Toast.LENGTH_SHORT).show();
+                    error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                    "cache-search-pages", error == null ? 2800 : 4500);
                 updateSearchPageCacheUsage();
                 updateSearchPageCacheMetrics();
                 updateManagedCacheUsage();
@@ -1483,9 +1503,11 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     updateFavoritePageCacheUsage();
                     return;
                 }
-                Toast.makeText(activity, error == null
+                showCacheFeedback(activity, error == null
                     ? R.string.online_favorite_pages_cleared
-                    : R.string.online_favorite_pages_clear_failed, Toast.LENGTH_SHORT).show();
+                    : R.string.online_favorite_pages_clear_failed,
+                    error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                    "cache-online-favorite-pages", error == null ? 2800 : 4500);
                 updateFavoritePageCacheUsage();
                 updateManagedCacheUsage();
             });
