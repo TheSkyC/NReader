@@ -439,7 +439,8 @@ public class GalleryActivity extends BaseActivity {
             public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
                                    java.util.function.BooleanSupplier valid) {
                 runOnUiThread(() -> {
-                    if (zoom != 0 || requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
+                    if ((zoom != 0 && Global.getDownloadPolicy() != Global.DataUsageType.NONE)
+                        || requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
                         || !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration)
                         || !valid.getAsBoolean() || detailReady || !(gallery instanceof SimpleGallery)
                         || galleries.size() != 1 || !(galleries.get(0) instanceof Gallery)) return;
@@ -447,7 +448,7 @@ public class GalleryActivity extends BaseActivity {
                     if (cached.getId() != requestedId || !cached.isValid() || cached.getGalleryData().isIncomplete()
                         || cached.getPageCount() <= 0
                         || cached.getPageCount() != cached.getGalleryData().getPages().size()) return;
-                    loadGallery(cached, 0, false);
+                    loadGallery(cached, zoom, false);
                     applyLoadedPosition();
                     detailLoadingState(false);
                     if (detailRefreshFailed) detailsAdapter.setRefreshFailed();

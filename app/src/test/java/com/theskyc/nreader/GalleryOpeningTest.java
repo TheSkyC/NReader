@@ -63,6 +63,66 @@ public class GalleryOpeningTest {
         + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}";
 
     @Test
+    public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsDisabled() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        OkHttpClient previousClient = Global.client;
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previousNetwork =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Global.initFromShared(application);
+            AuthStore.clear(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+            String payload = DETAIL.substring(0, DETAIL.length() - 1) + ",\"tags\":[]}";
+            GalleryDetailCacheStore.Request cacheRequest = GalleryDetailCacheStore.beginRequest(Utility.getBaseUrl(), null, 117);
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
+                assertTrue(store.save(cacheRequest, payload, System.currentTimeMillis()));
+            } finally {
+                GalleryDetailCacheStore.finishRequest(cacheRequest);
+            }
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(503).message("offline").body(ResponseBody.create("{}", null)).build();
+            }).build();
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY",
+                new SimpleGallery(new Gallery(application, DETAIL, null, false)));
+            intent.putExtra(application.getPackageName() + ".ZOOM", 1);
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                Intent opened = null;
+                while (opened == null && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    opened = Shadows.shadowOf(activity).getNextStartedActivity();
+                    if (opened == null) Thread.sleep(10);
+                }
+                assertTrue(opened != null);
+                assertEquals(ZoomActivity.class.getName(), opened.getComponent().getClassName());
+                assertEquals(1, opened.getIntExtra(application.getPackageName() + ".PAGE", 0));
+                release.countDown();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(Shadows.shadowOf(activity).getNextStartedActivity() == null);
+            }
+        } finally {
+            release.countDown();
+            AuthStore.clear(application);
+            Global.client = previousClient;
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previousNetwork);
+        }
+    }
+
+    @Test
     public void detailCoverRetriesOnlyWhileStartedAndNetworkIsAllowed() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         Global.initFromShared(application);
