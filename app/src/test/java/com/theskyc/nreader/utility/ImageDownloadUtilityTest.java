@@ -17,9 +17,17 @@ import android.widget.ImageView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.Priority;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.data.DataFetcher;
+import com.bumptech.glide.load.model.ModelLoader;
+import com.bumptech.glide.load.model.ModelLoaderFactory;
+import com.bumptech.glide.load.model.MultiModelLoaderFactory;
 import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.Request;
 import com.bumptech.glide.request.BaseRequestOptions;
+import com.bumptech.glide.signature.ObjectKey;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.R;
@@ -40,7 +48,9 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
 
@@ -280,6 +290,73 @@ public class ImageDownloadUtilityTest {
                 } catch (java.net.SocketTimeoutException expected) {
                     // No network request was made.
                 }
+            } finally {
+                Global.initFromShared(activity);
+            }
+        }
+    }
+
+    @Test
+    public void disabledNetworkRestoresPreviouslyLoadedRemoteCover() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity()) {
+            AppCompatActivity activity = controller.get();
+            Uri uri = Uri.parse("https://cache-test.invalid/" + java.util.UUID.randomUUID() + ".png");
+            java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+            Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, png);
+            byte[] bytes = png.toByteArray();
+            AtomicInteger fetches = new AtomicInteger();
+            Glide.get(activity).getRegistry().prepend(Uri.class, InputStream.class, new ModelLoaderFactory<Uri, InputStream>() {
+                @Override public ModelLoader<Uri, InputStream> build(MultiModelLoaderFactory factory) {
+                    return new ModelLoader<Uri, InputStream>() {
+                        @Override public boolean handles(Uri model) { return uri.equals(model); }
+                        @Override public LoadData<InputStream> buildLoadData(Uri model, int width, int height,
+                                                                            com.bumptech.glide.load.Options options) {
+                            return new LoadData<>(new ObjectKey(model), new DataFetcher<InputStream>() {
+                                @Override public void loadData(Priority priority, DataCallback<? super InputStream> callback) {
+                                    fetches.incrementAndGet();
+                                    callback.onDataReady(new java.io.ByteArrayInputStream(bytes));
+                                }
+                                @Override public void cleanup() {}
+                                @Override public void cancel() {}
+                                @Override public Class<InputStream> getDataClass() { return InputStream.class; }
+                                @Override public DataSource getDataSource() { return DataSource.REMOTE; }
+                            });
+                        }
+                    };
+                }
+                @Override public void teardown() {}
+            });
+            ImageView first = imageView(activity);
+            try {
+                ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+                ImageDownloadUtility.loadImage(activity, uri, first);
+                awaitTerminal(first);
+                assertTrue(DebugImageMask.target(first).getRequest().isComplete());
+                assertEquals(1, fetches.get());
+
+                Glide.with(activity).clear(first);
+                Glide.get(activity).clearMemory();
+                ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.NONE);
+                ImageView second = imageView(activity);
+                ImageDownloadUtility.loadImage(activity, uri, second);
+                awaitTerminal(second);
+                assertTrue(DebugImageMask.target(second).getRequest().isComplete());
+                assertEquals("Cache-only load must not fetch the remote image again", 1, fetches.get());
+
+                Glide.with(activity).clear(second);
+                Glide.get(activity).clearMemory();
+                ImageView detail = imageView(activity);
+                Drawable previous = new android.graphics.drawable.ColorDrawable(Color.MAGENTA);
+                detail.setImageDrawable(previous);
+                ImageDownloadUtility.loadImagePreservingCurrent(activity, uri, detail);
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (detail.getDrawable() == previous && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertNotSame("Detail cover should be restored from cache", previous, detail.getDrawable());
+                assertEquals("Detail cover must not fetch the remote image again", 1, fetches.get());
             } finally {
                 Global.initFromShared(activity);
             }
