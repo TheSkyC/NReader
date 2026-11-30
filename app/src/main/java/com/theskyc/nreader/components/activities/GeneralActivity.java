@@ -7,13 +7,13 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.CFTokenView;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.DebugImageMask;
@@ -40,7 +40,9 @@ public abstract class GeneralActivity extends AppCompatActivity {
 
     private void inflateWebView() {
         if (tokenView == null) {
-            Toast.makeText(this, R.string.fetching_cloudflare_token, Toast.LENGTH_SHORT).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.fetching_cloudflare_token),
+                FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.ROUTINE,
+                "cloudflare-token", 3000, false, null, null));
             ViewGroup rootView = (ViewGroup) findViewById(android.R.id.content).getRootView();
             ViewGroup v = (ViewGroup) LayoutInflater.from(this).inflate(R.layout.cftoken_layout, rootView, false);
             tokenView = new CFTokenView(v);
