@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,6 +24,8 @@ import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagRowPages;
 import com.theskyc.nreader.async.database.TagRuleEdits;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.AuthStore;
@@ -211,11 +212,15 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
                     TagRuleEdits.cycle(ent, true, result -> {
                         if (closed || context.isFinishing() || context.isDestroyed()) return;
                         if (result.outcome == TagRuleEdits.Outcome.LIMIT_REACHED) {
-                            Toast.makeText(context, context.getResources().getQuantityString(
-                                R.plurals.tags_max_reached, TagV2.MAXTAGS, TagV2.MAXTAGS), Toast.LENGTH_LONG).show();
+                            showTagFeedback(context.getResources().getQuantityString(
+                                R.plurals.tags_max_reached, TagV2.MAXTAGS, TagV2.MAXTAGS),
+                                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                                "tag-rule-limit", 5000);
                         } else if (result.outcome == TagRuleEdits.Outcome.FAILED
                             || result.outcome == TagRuleEdits.Outcome.SUPERSEDED) {
-                            Toast.makeText(context, R.string.local_tag_rule_save_error, Toast.LENGTH_SHORT).show();
+                            showTagFeedback(context.getString(R.string.local_tag_rule_save_error),
+                                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                                "tag-rule-error", 4000);
                         }
                     });
                     break;
@@ -228,7 +233,9 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         if (tagMode != TagMode.ONLINE && logged) holder.master.setOnLongClickListener(view -> {
             if (!Login.isOnlineTags(ent)) showBlacklistDialog(ent);
             else
-                Toast.makeText(context, R.string.tag_already_in_blacklist, Toast.LENGTH_SHORT).show();
+                showTagFeedback(context.getString(R.string.tag_already_in_blacklist),
+                    FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.ROUTINE,
+                    "online-blacklist-already-set", 2800);
             return true;
         });
         TagStatus status = tagMode == TagMode.ONLINE ? TagStatus.AVOIDED : ent.getStatus();
@@ -255,7 +262,9 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
     private void onlineTagUpdate(final Tag tag, final boolean add) {
         long operation = identity == null ? -1 : Login.beginOnlineTagMutation(context, identity);
         if (operation < 0) {
-            Toast.makeText(context, R.string.online_blacklist_update_error, Toast.LENGTH_SHORT).show();
+            showTagFeedback(context.getString(R.string.online_blacklist_update_error),
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "online-blacklist-update", 4500);
             return;
         }
         try {
@@ -314,10 +323,18 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             })).start();
         context.runOnUiThread(() -> {
             if (!closed && !context.isFinishing() && !context.isDestroyed()) {
-                Toast.makeText(context, R.string.online_blacklist_update_error, Toast.LENGTH_SHORT).show();
+                showTagFeedback(context.getString(R.string.online_blacklist_update_error),
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                    "online-blacklist-update", 4500);
                 filter(lastQuery);
             }
         });
+    }
+
+    private void showTagFeedback(String text, FeedbackMessage.Category category,
+            FeedbackMessage.Priority priority, String key, long lifetimeMillis) {
+        FeedbackCenter.show(context, new FeedbackMessage(text, category, priority, key,
+            lifetimeMillis, false, null, null));
     }
 
     private void updateLogo(ImageView img, TagStatus s) {
