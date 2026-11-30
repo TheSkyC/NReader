@@ -439,8 +439,7 @@ public class GalleryActivity extends BaseActivity {
             public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
                                    java.util.function.BooleanSupplier valid) {
                 runOnUiThread(() -> {
-                    if ((zoom != 0 && Global.getDownloadPolicy() != Global.DataUsageType.NONE)
-                        || requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
+                    if (requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
                         || !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration)
                         || !valid.getAsBoolean() || detailReady || !(gallery instanceof SimpleGallery)
                         || galleries.size() != 1 || !(galleries.get(0) instanceof Gallery)) return;

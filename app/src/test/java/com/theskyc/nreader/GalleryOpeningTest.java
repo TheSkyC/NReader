@@ -111,6 +111,15 @@ public class GalleryOpeningTest {
 
     @Test
     public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsDisabled() throws Exception {
+        assertRequestedPageOpensFromRecentDetailCache(false);
+    }
+
+    @Test
+    public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsAllowed() throws Exception {
+        assertRequestedPageOpensFromRecentDetailCache(true);
+    }
+
+    private void assertRequestedPageOpensFromRecentDetailCache(boolean networkAllowed) throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
         OkHttpClient previousClient = Global.client;
@@ -120,8 +129,10 @@ public class GalleryOpeningTest {
             database.getWritableDatabase();
             Global.initFromShared(application);
             AuthStore.clear(application);
+            if (networkAllowed) ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
             com.theskyc.nreader.utility.network.NetworkUtil.setType(
-                com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+                networkAllowed ? com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI
+                    : com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
             String payload = DETAIL.substring(0, DETAIL.length() - 1) + ",\"tags\":[]}";
             GalleryDetailCacheStore.Request cacheRequest = GalleryDetailCacheStore.beginRequest(Utility.getBaseUrl(), null, 117);
             try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(application)) {
@@ -165,6 +176,7 @@ public class GalleryOpeningTest {
             release.countDown();
             AuthStore.clear(application);
             Global.client = previousClient;
+            Global.initFromShared(application);
             com.theskyc.nreader.utility.network.NetworkUtil.setType(previousNetwork);
         }
     }
