@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="feedback_dismiss">关闭提示</string>
+    <string name="feedback_category_neutral">信息</string>
+    <string name="feedback_category_success">成功</string>
+    <string name="feedback_category_warning">注意</string>
+    <string name="feedback_category_error">错误</string>
     <string name="comment_show_more">展开</string>
     <string name="comment_show_less">收起</string>
     <string name="random_gallery_loading">正在加载随机画廊…</string>

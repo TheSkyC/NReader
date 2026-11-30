@@ -22,6 +22,7 @@ public final class FeedbackMessage {
     }
 
     public interface Action {
+        /** Uses the active host supplied at invocation; implementations must not capture an Activity or View. */
         void invoke(@NonNull GeneralActivity activity);
     }
 

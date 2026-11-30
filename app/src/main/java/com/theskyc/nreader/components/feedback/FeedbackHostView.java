@@ -1,0 +1,311 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.components.feedback;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.util.TypedValue;
+
+import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackQueue.ScheduledMessage;
+import com.google.android.material.appbar.AppBarLayout;
+
+/** Activity-scoped floating feedback card. */
+final class FeedbackHostView extends FrameLayout {
+    private final GeneralActivity activity;
+    private final boolean reservedSlot;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable timeout = this::dismiss;
+    private final ViewTreeObserver.OnGlobalLayoutListener layoutListener = this::updateLayout;
+    private MaterialCardView card;
+    private Runnable dismissed;
+    private long timeoutAt;
+    private long remainingTimeout;
+    private boolean actionInvoked;
+    private boolean suppressDismissCallback;
+
+    FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot) {
+        super(activity);
+        this.activity = activity;
+        this.reservedSlot = reservedSlot;
+        setClipChildren(false);
+        setClipToPadding(false);
+        setClickable(false);
+        setFocusable(false);
+        setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    void show(@NonNull ScheduledMessage scheduled, @NonNull Runnable action,
+              @NonNull Runnable onDismissed) {
+        dismissed = onDismissed;
+        actionInvoked = false;
+        long remaining = scheduled.remainingLifetime(SystemClock.elapsedRealtime());
+        if (remaining <= 0) {
+            dismiss();
+            return;
+        }
+        card = createCard(scheduled.message, action);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        int margin = dp(16);
+        params.setMargins(margin, reservedSlot ? dp(8) : topInset(), margin, 0);
+        addView(card, params);
+        getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+        card.setAlpha(0f);
+        card.setTranslationY(-dp(12));
+        card.post(() -> {
+            if (card == null) return;
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                card.animate().alpha(1f).translationY(0f).setDuration(180).start();
+            } else {
+                card.setAlpha(1f);
+                card.setTranslationY(0f);
+            }
+        });
+        timeoutAt = SystemClock.uptimeMillis() + recommendedTimeout(remaining, scheduled.message.isActionable());
+        remainingTimeout = timeoutAt - SystemClock.uptimeMillis();
+        handler.postDelayed(timeout, remainingTimeout);
+    }
+
+    void dismissSilently() {
+        handler.removeCallbacks(timeout);
+        getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        if (card != null) removeView(card);
+        card = null;
+        dismissed = null;
+        suppressDismissCallback = false;
+    }
+
+    private MaterialCardView createCard(FeedbackMessage message, Runnable action) {
+        MaterialCardView cardView = new MaterialCardView(activity);
+        cardView.setCardBackgroundColor(color(R.attr.colorSurfaceContainerHigh));
+        cardView.setStrokeColor(color(R.attr.colorOutlineVariant));
+        cardView.setStrokeWidth(dp(1));
+        cardView.setRadius(dp(14));
+        cardView.setCardElevation(dp(5));
+        cardView.setUseCompatPadding(true);
+
+        LinearLayout cardContent = new LinearLayout(activity);
+        cardContent.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setPadding(dp(12), dp(10), dp(4), dp(10));
+
+        ImageView icon = new ImageView(activity);
+        icon.setImageResource(iconFor(message.category));
+        icon.setImageTintList(ColorStateList.valueOf(color(colorFor(message.category))));
+        icon.setContentDescription(activity.getString(categoryLabelFor(message.category)));
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
+        iconParams.setMargins(0, 0, dp(12), 0);
+        content.addView(icon, iconParams);
+
+        TextView text = new TextView(activity);
+        text.setText(message.text);
+        text.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        text.setTextColor(color(R.attr.colorOnSurface));
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        content.addView(text, textParams);
+
+        ImageView close = new ImageView(activity);
+        close.setImageResource(R.drawable.ic_feedback_dismiss);
+        close.setImageTintList(ColorStateList.valueOf(color(R.attr.colorOnSurfaceVariant)));
+        close.setContentDescription(activity.getString(R.string.feedback_dismiss));
+        close.setFocusable(true);
+        close.setClickable(true);
+        TypedValue ripple = new TypedValue();
+        if (activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+            && ripple.resourceId != 0) close.setBackgroundResource(ripple.resourceId);
+        close.setPadding(dp(12), dp(12), dp(12), dp(12));
+        close.setOnTouchListener(this::handleCardTouch);
+        close.setOnClickListener(view -> dismiss());
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        closeParams.setMargins(dp(4), 0, 0, 0);
+        content.addView(close, closeParams);
+        cardContent.addView(content);
+
+        if (message.isActionable()) {
+            MaterialButton actionButton = new MaterialButton(activity);
+            actionButton.setText(message.actionLabel);
+            actionButton.setTextColor(color(R.attr.colorPrimary));
+            actionButton.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+            actionButton.setMinHeight(dp(48));
+            actionButton.setInsetTop(0);
+            actionButton.setInsetBottom(0);
+            actionButton.setAllCaps(false);
+            actionButton.setOnClickListener(view -> {
+                if (actionInvoked) return;
+                actionInvoked = true;
+                action.run();
+                dismiss();
+            });
+            actionButton.setOnTouchListener(this::handleCardTouch);
+            LinearLayout actionRow = new LinearLayout(activity);
+            actionRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            actionRow.addView(actionButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+            cardContent.addView(actionRow);
+        }
+        cardView.addView(cardContent);
+
+        ViewCompat.setAccessibilityLiveRegion(cardView, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        cardView.setOnTouchListener(this::handleCardTouch);
+        return cardView;
+    }
+
+    private boolean handleCardTouch(View view, MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            handler.removeCallbacks(timeout);
+            remainingTimeout = Math.max(0, timeoutAt - SystemClock.uptimeMillis());
+        } else if (event.getActionMasked() == MotionEvent.ACTION_UP
+            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+            timeoutAt = SystemClock.uptimeMillis() + remainingTimeout;
+            handler.postDelayed(timeout, remainingTimeout);
+        }
+        return false;
+    }
+
+    private void dismiss() {
+        handler.removeCallbacks(timeout);
+        getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        MaterialCardView oldCard = card;
+        card = null;
+        Runnable onDismissed = dismissed;
+        boolean notify = !suppressDismissCallback;
+        dismissed = null;
+        suppressDismissCallback = false;
+        Runnable complete = () -> {
+            if (oldCard != null && oldCard.getParent() == this) removeView(oldCard);
+            if (notify && onDismissed != null) onDismissed.run();
+        };
+        if (oldCard != null) {
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                oldCard.animate().alpha(0f).translationY(-dp(8)).setDuration(120)
+                    .withEndAction(complete).start();
+            } else {
+                complete.run();
+            }
+        } else complete.run();
+    }
+
+    private void updateLayout() {
+        if (card == null) return;
+        int width = getWidth();
+        if (width <= 0) return;
+        int maxWidth = dp(640);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
+        int cardWidth = Math.min(maxWidth, width - dp(32));
+        int cardTop = topInset();
+        if (params.width != cardWidth || params.topMargin != cardTop) {
+            params.width = cardWidth;
+            params.topMargin = cardTop;
+            card.setLayoutParams(params);
+        }
+    }
+
+    private int topInset() {
+        View content = activity.findViewById(android.R.id.content);
+        View appBar = findAppBar(content);
+        if (appBar == null) appBar = activity.findViewById(R.id.toolbar);
+        if (appBar == null || appBar.getVisibility() != View.VISIBLE || appBar.getHeight() == 0) return dp(16);
+        int[] contentLocation = new int[2];
+        int[] appBarLocation = new int[2];
+        content.getLocationOnScreen(contentLocation);
+        appBar.getLocationOnScreen(appBarLocation);
+        if (reservedSlot) return dp(8);
+        return Math.max(dp(8), appBarLocation[1] + appBar.getHeight() - contentLocation[1] + dp(8));
+    }
+
+    private View findAppBar(View view) {
+        if (view instanceof AppBarLayout && view.getVisibility() == View.VISIBLE && view.getHeight() > 0) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            View best = null;
+            int bottom = -1;
+            int[] location = new int[2];
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View found = findAppBar(group.getChildAt(index));
+                if (found != null) {
+                    found.getLocationOnScreen(location);
+                    int candidateBottom = location[1] + found.getHeight();
+                    if (candidateBottom > bottom) {
+                        bottom = candidateBottom;
+                        best = found;
+                    }
+                }
+            }
+            return best;
+        }
+        return null;
+    }
+
+    private int recommendedTimeout(long duration, boolean controls) {
+        AccessibilityManager manager = (AccessibilityManager) activity.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        int timeoutMillis = (int) Math.min(Integer.MAX_VALUE, duration);
+        if (manager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return timeoutMillis;
+        int flags = AccessibilityManager.FLAG_CONTENT_TEXT;
+        if (controls) flags |= AccessibilityManager.FLAG_CONTENT_CONTROLS;
+        return manager.getRecommendedTimeoutMillis(timeoutMillis, flags);
+    }
+
+    private int iconFor(FeedbackMessage.Category category) {
+        switch (category) {
+            case SUCCESS: return R.drawable.ic_feedback_success;
+            case WARNING: return R.drawable.ic_feedback_warning;
+            case ERROR: return R.drawable.ic_feedback_error;
+            default: return R.drawable.ic_feedback_info;
+        }
+    }
+
+    private int categoryLabelFor(FeedbackMessage.Category category) {
+        switch (category) {
+            case SUCCESS: return R.string.feedback_category_success;
+            case WARNING: return R.string.feedback_category_warning;
+            case ERROR: return R.string.feedback_category_error;
+            default: return R.string.feedback_category_neutral;
+        }
+    }
+
+    private int colorFor(FeedbackMessage.Category category) {
+        switch (category) {
+            case SUCCESS: return R.attr.colorTertiary;
+            case WARNING: return R.attr.colorSecondary;
+            case ERROR: return R.attr.colorError;
+            default: return R.attr.colorPrimary;
+        }
+    }
+
+    private int color(int attribute) {
+        return MaterialColors.getColor(activity, attribute, Color.BLACK);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    }
+}

@@ -18,6 +18,9 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.components.Gallery;
@@ -77,9 +80,11 @@ final class GalleryCardActions {
                     main.post(() -> {
                         if (!active(feedback)) return;
                         if (current.getAsBoolean()) finished.run();
-                        Snackbar.make(feedback, R.string.cover_favorite_removed, Snackbar.LENGTH_LONG)
-                            .setAction(R.string.cover_undo, view -> favorite(feedback,
-                                saved == null ? gallery : saved, false, current, finished)).show();
+                        showFeedback(feedback, R.string.cover_favorite_removed, "favorite-state",
+                            FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL,
+                            5000, R.string.cover_undo, activity -> favorite(
+                                activity.findViewById(android.R.id.content),
+                                saved == null ? gallery : saved, false, current, finished));
                     });
                 } catch (RuntimeException exception) {
                     fail(anchor, current, finished, exception);
@@ -105,9 +110,10 @@ final class GalleryCardActions {
                     if (!active(anchor) || !current.getAsBoolean()) return;
                     updated.accept(favorited);
                     finished.run();
-                    Snackbar.make(feedbackAnchor(anchor), favorited
-                        ? R.string.cover_online_favorite_added : R.string.cover_online_favorite_removed,
-                        Snackbar.LENGTH_SHORT).show();
+                    showFeedback(feedbackAnchor(anchor), favorited
+                            ? R.string.cover_online_favorite_added : R.string.cover_online_favorite_removed,
+                        "online-favorite-state", FeedbackMessage.Category.SUCCESS,
+                        FeedbackMessage.Priority.ROUTINE, 2800, 0, null);
                 });
             }
 
@@ -126,7 +132,9 @@ final class GalleryCardActions {
                 main.post(() -> {
                     if (!active(feedback)) return;
                     if (current.getAsBoolean()) finished.run();
-                    Snackbar.make(feedback, R.string.cover_favorite_added, Snackbar.LENGTH_SHORT).show();
+                    showFeedback(feedback, R.string.cover_favorite_added, "favorite-state",
+                        FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                        2800, 0, null);
                 });
             } catch (RuntimeException exception) {
                 fail(anchor, current, finished, exception);
@@ -178,6 +186,20 @@ final class GalleryCardActions {
             finished.run();
             Snackbar.make(anchor, R.string.unable_to_connect_to_the_site, Snackbar.LENGTH_LONG).show();
         });
+    }
+
+    private static void showFeedback(View anchor, int messageId, String key,
+            FeedbackMessage.Category category, FeedbackMessage.Priority priority,
+            long lifetimeMillis, int actionLabelId, FeedbackMessage.Action action) {
+        Context context = anchor.getContext();
+        while (context instanceof ContextWrapper && !(context instanceof GeneralActivity)) {
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        if (!(context instanceof GeneralActivity)) return;
+        GeneralActivity activity = (GeneralActivity) context;
+        FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(messageId), category,
+            priority, key, lifetimeMillis, false,
+            actionLabelId == 0 ? null : activity.getString(actionLabelId), action));
     }
 
     static void download(View anchor, GenericGallery gallery, BooleanSupplier current, Runnable finished) {

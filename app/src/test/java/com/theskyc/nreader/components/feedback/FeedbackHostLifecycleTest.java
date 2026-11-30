@@ -1,0 +1,150 @@
+package com.theskyc.nreader.components.feedback;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import com.google.android.material.button.MaterialButton;
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.activities.GeneralActivity;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
+public class FeedbackHostLifecycleTest {
+    private ActivityController<?> controller;
+
+    @Before
+    public void clearFeedback() {
+        FeedbackCenter.onProcessBackground();
+    }
+
+    @After
+    public void clearFeedbackAfterTest() {
+        if (controller != null) controller.pause().stop().destroy();
+        FeedbackCenter.onProcessBackground();
+        controller = null;
+    }
+
+    @Test
+    public void activeScreenShowsAccessibleCardAndInvokesActionOnceWithoutMovingFocus() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Favorite removed",
+            FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL,
+            "favorite", 5000, false, "Undo", ignored -> actionCalls.incrementAndGet()));
+
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        FeedbackHostView host = null;
+        for (int index = 0; index < content.getChildCount(); index++) {
+            if (content.getChildAt(index) instanceof FeedbackHostView) {
+                host = (FeedbackHostView) content.getChildAt(index);
+            }
+        }
+        assertNotNull(host);
+        assertFalse(host.isFocusable());
+        assertTrue(host.getChildCount() > 0);
+        assertNull(activity.getCurrentFocus());
+
+        MaterialButton action = findAction(host);
+        assertNotNull(action);
+        action.performClick();
+        action.performClick();
+
+        assertEquals(1, actionCalls.get());
+    }
+
+    @Test
+    public void readerScreenDoesNotAttachFeedbackOverlay() {
+        ActivityController<ReaderTestActivity> activityController =
+            Robolectric.buildActivity(ReaderTestActivity.class);
+        controller = activityController;
+        ReaderTestActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+
+        for (int index = 0; index < content.getChildCount(); index++) {
+            assertFalse(content.getChildAt(index) instanceof FeedbackHostView);
+        }
+    }
+
+    @Test
+    public void reservedFeedbackSlotBecomesVisibleAndIsReleasedWhenHostDetaches() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        FrameLayout slot = activity.findViewById(R.id.feedback_host_slot);
+        assertEquals(View.GONE, slot.getVisibility());
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.ROUTINE, "saved", 3000, false, null, null));
+
+        assertEquals(View.VISIBLE, slot.getVisibility());
+        assertTrue(slot.getChildAt(0) instanceof FeedbackHostView);
+        FeedbackCenter.detach(activity);
+        assertEquals(View.GONE, slot.getVisibility());
+    }
+
+    private static MaterialButton findAction(View view) {
+        if (view instanceof MaterialButton) return (MaterialButton) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                MaterialButton found = findAction(group.getChildAt(index));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    public static class TestFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(new FrameLayout(this));
+        }
+    }
+
+    public static class ReaderTestActivity extends TestFeedbackActivity {
+        @Override
+        protected boolean supportsFeedback() {
+            return false;
+        }
+    }
+
+    public static class SlotFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            FrameLayout root = new FrameLayout(this);
+            FrameLayout slot = new FrameLayout(this);
+            slot.setId(R.id.feedback_host_slot);
+            slot.setVisibility(View.GONE);
+            root.addView(slot, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            setContentView(root);
+        }
+    }
+}

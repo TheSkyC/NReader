@@ -16,7 +16,7 @@ public final class FeedbackQueue {
         @NonNull public final FeedbackMessage message;
         public final long expiresAtMillis;
 
-        private ScheduledMessage(@NonNull FeedbackMessage message, long expiresAtMillis) {
+        ScheduledMessage(@NonNull FeedbackMessage message, long expiresAtMillis) {
             this.message = message;
             this.expiresAtMillis = expiresAtMillis;
         }

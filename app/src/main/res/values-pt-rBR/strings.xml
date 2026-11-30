@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="feedback_dismiss">Fechar mensagem</string>
+    <string name="feedback_category_neutral">Informação</string>
+    <string name="feedback_category_success">Sucesso</string>
+    <string name="feedback_category_warning">Atenção</string>
+    <string name="feedback_category_error">Erro</string>
     <string name="comment_show_more">Mostrar mais</string>
     <string name="comment_show_less">Mostrar menos</string>
     <string name="search_keyword_hint">Palavras da busca</string>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="feedback_dismiss">メッセージを閉じる</string>
+    <string name="feedback_category_neutral">情報</string>
+    <string name="feedback_category_success">完了</string>
+    <string name="feedback_category_warning">警告</string>
+    <string name="feedback_category_error">エラー</string>
     <string name="comment_show_more">続きを読む</string>
     <string name="comment_show_less">折りたたむ</string>
     <string name="search_keyword_hint">検索キーワード</string>

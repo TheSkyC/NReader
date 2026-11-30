@@ -127,6 +127,11 @@ import java.util.function.IntConsumer;
 
 public class ZoomActivity extends GeneralActivity {
     @Override
+    protected boolean supportsFeedback() {
+        return false;
+    }
+
+    @Override
     protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
     }

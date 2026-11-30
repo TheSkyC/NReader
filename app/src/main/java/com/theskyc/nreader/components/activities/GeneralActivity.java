@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.views.CFTokenView;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.DebugImageMask;
@@ -51,6 +52,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        FeedbackCenter.detach(this);
         super.onPause();
     }
 
@@ -71,11 +73,16 @@ public abstract class GeneralActivity extends AppCompatActivity {
             return;
         }
         lastActivity = new WeakReference<>(this);
+        FeedbackCenter.attach(this, supportsFeedback());
         com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
         if (!isFastScrollerApplied) {
             isFastScrollerApplied = true;
             Global.applyFastScroller(findViewById(R.id.recycler));
         }
+    }
+
+    protected boolean supportsFeedback() {
+        return true;
     }
 
     @Override

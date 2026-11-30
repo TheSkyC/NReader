@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="feedback_dismiss">Закрити повідомлення</string>
+    <string name="feedback_category_neutral">Інформація</string>
+    <string name="feedback_category_success">Успіх</string>
+    <string name="feedback_category_warning">Попередження</string>
+    <string name="feedback_category_error">Помилка</string>
     <string name="comment_show_more">Показати більше</string>
     <string name="comment_show_less">Показати менше</string>
     <string name="search_keyword_hint">Ключові слова</string>

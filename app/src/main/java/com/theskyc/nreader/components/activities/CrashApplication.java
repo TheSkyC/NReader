@@ -142,6 +142,7 @@ public class CrashApplication extends Application implements Configuration.Provi
     }
 
     private static class CustomActivityLifecycleCallback implements ActivityLifecycleCallbacks {
+        private int startedActivities;
 
         @Override
         public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
@@ -171,12 +172,15 @@ public class CrashApplication extends Application implements Configuration.Provi
 
         @Override
         public void onActivityStarted(@NonNull Activity activity) {
-
+            startedActivities++;
         }
 
         @Override
         public void onActivityStopped(@NonNull Activity activity) {
-
+            startedActivities = Math.max(0, startedActivities - 1);
+            if (startedActivities == 0) {
+                com.theskyc.nreader.components.feedback.FeedbackCenter.onProcessBackground();
+            }
         }
     }
 }
