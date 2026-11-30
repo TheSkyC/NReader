@@ -51,7 +51,7 @@ val updateEndpointConfig = updateEndpoint
 val configuredTagCatalogManifestUrl = providers.gradleProperty("nreaderTagCatalogManifestUrl").orNull
 val tagCatalogManifestUrl = configuredTagCatalogManifestUrl
     ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json"
-val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: ""
+val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: tagCatalogManifestUrl
 val configuredTagTranslationManifestUrl = providers.gradleProperty("nreaderTagTranslationManifestUrl").orNull
 val tagTranslationManifestUrl = configuredTagTranslationManifestUrl
     ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json"

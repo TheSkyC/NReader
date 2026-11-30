@@ -5,8 +5,8 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 The catalog tool builds an independent feed from a validated full snapshot.
 The files in `data/` still supply the bundled catalog. A data pull request does
 not publish a runtime feed. Release builds use the signed NReader catalog feed
-by default. Debug builds use the legacy upstream feed unless a NReader feed is
-explicitly configured.
+by default. Debug builds use the same signed NReader catalog feed unless a
+different source is explicitly configured.
 
 The scheduled collection PR includes a per-type summary of observed rows,
 retained IDs missing from the latest API crawl, additions, renames, and count
@@ -62,13 +62,12 @@ identity for the manifest; payload size and digest bind the downloaded bytes to
 that signed descriptor.
 
 The app build accepts the manifest URL through Gradle property
-`nreaderTagCatalogManifestUrl`. Its Release default is
+`nreaderTagCatalogManifestUrl`. Both Debug and Release default to
 `https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json`.
-Debug defaults to an empty NReader URL and continues checking the legacy
-upstream feed. An explicit property overrides the relevant default; an explicit
-empty value disables the NReader catalog feed. Because manifest v1 has no
-publisher signature, a build that configures either NReader manifest URL to a
-v1 `manifest.json` must also set `nreaderEnableUnsignedTagFeeds=true`.
+An explicit property overrides both defaults; an explicit empty value returns
+to the legacy upstream feed. Because manifest v1 has no publisher signature,
+a build that configures either NReader manifest URL to a v1 `manifest.json`
+must also set `nreaderEnableUnsignedTagFeeds=true`.
 
 The checked-in `Publish Tag Catalog Feed` workflow publishes the validated
 catalog to `feed/catalog/` on the public `main` branch. Release builds use this

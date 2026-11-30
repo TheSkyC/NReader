@@ -120,11 +120,10 @@ The relevant fields in [app/build.gradle.kts](app/build.gradle.kts) are:
 
 Leave `ISSUE_TRACKER_URL` empty to keep issue reporting disabled. Publish APKs
 built with NReader's application ID and your own signing key. NReader bundles a
-tag directory for offline search. Debug builds check the upstream NClientV3
-data feed by default, independently of APK updates. Release builds use the
-signed NReader catalog feed by default. The Gradle property
-`nreaderTagCatalogManifestUrl` overrides either default; set it to an empty
-value to disable the NReader feed. See the
+tag directory for offline search. Debug and release builds use the signed
+NReader catalog feed by default, independently of APK updates. The Gradle
+property `nreaderTagCatalogManifestUrl` overrides either default; set it to an
+empty value to use the legacy upstream feed. See the
 [catalog distribution contract](docs/tag-distribution.md) and
 [tag directory and rules](docs/tags.md) for refresh and storage behavior.
 The separate `nreaderTagTranslationManifestUrl` property enables optional

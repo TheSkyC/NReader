@@ -373,12 +373,13 @@ private temporary file before starting the database transaction. It checks the
 revision again after downloading because the upstream paths are mutable. The
 legacy protocol has no digest that binds the revision to the payload.
 
-A build can set the Gradle property `nreaderTagCatalogManifestUrl` to the
-HTTPS URL of a NReader catalog manifest. Because manifest v1 is unsigned, the
-same build must explicitly set `nreaderEnableUnsignedTagFeeds=true`; leaving
-the URL empty keeps the default path. A configured build checks that feed
-instead of the legacy one. See [catalog distribution](tag-distribution.md) for
-its independent revisions, integrity checks, and publishing procedure.
+Debug and release builds default to the signed NReader catalog manifest. A
+build can set the Gradle property `nreaderTagCatalogManifestUrl` to override
+that source; an explicit empty value selects the legacy upstream feed.
+Because manifest v1 is unsigned, a build that configures a v1 NReader manifest
+must also set `nreaderEnableUnsignedTagFeeds=true`. See
+[catalog distribution](tag-distribution.md) for independent revisions,
+integrity checks, and publishing procedure.
 
 Directory payloads are limited to 16 MiB and 250,000 rows. They must contain at least
 50,000 rows covering all seven known types. A canonical name must fit in the
