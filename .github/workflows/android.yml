@@ -188,6 +188,7 @@ jobs:
                     cache: gradle
 
             -   name: Run all debug unit tests
+                timeout-minutes: 55
                 run: ./gradlew --no-daemon --console plain :app:test${{ matrix.flavor }}DebugUnitTest
 
             -   name: Upload test results
