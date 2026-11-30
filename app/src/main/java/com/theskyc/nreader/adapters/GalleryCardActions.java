@@ -184,7 +184,8 @@ final class GalleryCardActions {
         main.post(() -> {
             if (!active(anchor) || !current.getAsBoolean()) return;
             finished.run();
-            Snackbar.make(anchor, R.string.unable_to_connect_to_the_site, Snackbar.LENGTH_LONG).show();
+            showFeedback(anchor, R.string.unable_to_connect_to_the_site, "gallery-card-action-failure",
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, 5000, 0, null);
         });
     }
 
@@ -204,7 +205,8 @@ final class GalleryCardActions {
 
     static void download(View anchor, GenericGallery gallery, BooleanSupplier current, Runnable finished) {
         if (!Global.hasStoragePermission(anchor.getContext())) {
-            Snackbar.make(anchor, R.string.download_error_storage, Snackbar.LENGTH_LONG).show();
+            showFeedback(anchor, R.string.download_error_storage, "download-storage-permission",
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, 5000, 0, null);
             finished.run();
             return;
         }
