@@ -26,6 +26,7 @@ PAGE_SIZE = 100
 MAX_PAGES = MAX_ROWS // PAGE_SIZE + 1
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_ATTEMPTS = 3
+MAX_SNAPSHOT_ATTEMPTS = 3
 MIN_REQUEST_INTERVAL = 4.2
 REQUEST_DEADLINE = 30
 MAX_RETRY_DELAY = 60
@@ -33,6 +34,10 @@ TRANSACTION = ".tag-catalog-transaction.json"
 TRANSACTION_FILES = ("tagsPretty.json", "tags.json", "tagsVersion")
 COUNT_CHANGE_PERCENT = 10
 MIN_RETAINED_PERCENT = 90
+
+
+class CatalogSnapshotChanged(ValueError):
+    pass
 
 
 class CatalogSession(requests.Session):
@@ -105,38 +110,63 @@ def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> di
     observed = {}
     known_by_type = Counter(tag.category for tag in previous.values())
     for name, category in TAG_TYPES:
-        page_count = None
-        matched = 0
-        for page in range(1, MAX_PAGES + 1):
-            result = get_page(f"tags/{name}?page={page}&per_page={PAGE_SIZE}")
-            advertised = result.get("num_pages") if isinstance(result, dict) else None
-            if (type(advertised) is not int or not page <= advertised <= MAX_PAGES
-                    or (page_count is not None and page_count != advertised)):
-                raise ValueError(f"Inconsistent page count for {name}")
-            page_count = advertised
-            rows = result.get("result")
-            if (not isinstance(rows, list) or not 1 <= len(rows) <= PAGE_SIZE
-                    or (page < page_count and len(rows) != PAGE_SIZE)):
-                row_count = str(len(rows)) if isinstance(rows, list) else "not a list"
-                raise ValueError(f"Incomplete page for {name}: page {page} of {page_count}, "
-                                 f"received {row_count} rows (requested {PAGE_SIZE})")
-            for row in rows:
-                if not isinstance(row, dict) or not {"id", "name", "count"} <= row.keys():
-                    raise ValueError("Invalid tag API row")
-                tag = TagInfo(row["id"], row["name"], row["count"], category)
-                if tag.id_ in observed or len(observed) >= MAX_ROWS:
-                    raise ValueError("Duplicate tag ID or row limit exceeded during collection")
-                prior = previous.get(tag.id_)
-                if prior is not None:
-                    if prior.category != tag.category:
-                        raise ValueError(f"Catalog type changed for tag ID {tag.id_}")
-                    matched += 1
-                observed[tag.id_] = tag
-            if page == page_count:
-                break
-        if matched * 100 < known_by_type[category] * MIN_RETAINED_PERCENT:
-            raise ValueError(f"Too many known {name} IDs missing from collection")
-        print(f"Validated {name}: {page_count} pages, {matched} known IDs")
+        for attempt in range(1, MAX_SNAPSHOT_ATTEMPTS + 1):
+            type_observed = {}
+            page_count = None
+            matched = 0
+            try:
+                for page in range(1, MAX_PAGES + 1):
+                    result = get_page(f"tags/{name}?page={page}&per_page={PAGE_SIZE}")
+                    advertised = result.get("num_pages") if isinstance(result, dict) else None
+                    if type(advertised) is not int or not 1 <= advertised <= MAX_PAGES:
+                        raise ValueError(f"Invalid page count for {name} page {page}: {advertised}")
+                    if page > advertised or (page_count is not None and page_count != advertised):
+                        raise CatalogSnapshotChanged(
+                            f"Inconsistent page count for {name}: page {page}, "
+                            f"previously {page_count}, now {advertised}")
+                    page_count = advertised
+                    rows = result.get("result")
+                    if not isinstance(rows, list) or len(rows) > PAGE_SIZE:
+                        raise ValueError(f"Invalid tag API result for {name} page {page}")
+                    if (not rows or (page < page_count and len(rows) != PAGE_SIZE)):
+                        row_count = str(len(rows))
+                        raise CatalogSnapshotChanged(
+                            f"Incomplete page for {name}: page {page} of {page_count}, "
+                            f"received {row_count} rows (requested {PAGE_SIZE})")
+                    for row in rows:
+                        if not isinstance(row, dict) or not {"id", "name", "count"} <= row.keys():
+                            raise ValueError(f"Invalid tag API row in {name} page {page}")
+                        tag = TagInfo(row["id"], row["name"], row["count"], category)
+                        if tag.id_ in type_observed:
+                            raise CatalogSnapshotChanged(
+                                f"Duplicate tag ID {tag.id_} while collecting {name} page {page}")
+                        if len(observed) + len(type_observed) >= MAX_ROWS:
+                            raise ValueError("Catalog row limit exceeded during collection")
+                        prior = previous.get(tag.id_)
+                        if prior is not None:
+                            if prior.category != tag.category:
+                                raise ValueError(f"Catalog type changed for tag ID {tag.id_}")
+                            matched += 1
+                        type_observed[tag.id_] = tag
+                    if page == page_count:
+                        break
+                if matched * 100 < known_by_type[category] * MIN_RETAINED_PERCENT:
+                    raise CatalogSnapshotChanged(
+                        f"Too many known {name} IDs missing: {matched}/{known_by_type[category]} retained")
+            except CatalogSnapshotChanged as error:
+                if attempt == MAX_SNAPSHOT_ATTEMPTS:
+                    raise ValueError(
+                        f"Could not collect a consistent {name} snapshot after {attempt} attempts: {error}") from error
+                print(f"Retrying {name} snapshot ({attempt}/{MAX_SNAPSHOT_ATTEMPTS}): {error}")
+                continue
+
+            collision = set(observed).intersection(type_observed)
+            if collision:
+                tag_id = min(collision)
+                raise ValueError(f"Duplicate tag ID {tag_id} across catalog types")
+            observed.update(type_observed)
+            print(f"Validated {name}: {page_count} pages, {matched} known IDs")
+            break
     if len(observed) < MIN_ROWS:
         raise ValueError("The collected catalog does not meet the minimum size")
     return observed

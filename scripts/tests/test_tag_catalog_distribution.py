@@ -145,12 +145,35 @@ class CatalogCollectorTest(unittest.TestCase):
         page["num_pages"] = 2
         with self.assertRaises(ValueError) as failure:
             self.collect_small()
-        self.assertEqual("Incomplete page for parody: page 1 of 2, received 1 rows (requested 100)",
-                         str(failure.exception))
+        self.assertIn("Incomplete page for parody: page 1 of 2, received 1 rows (requested 100)",
+                      str(failure.exception))
         page["result"] += [{"id": id_, "name": "extra", "count": 1} for id_ in range(100, 199)]
         self.pages["tags/parody?page=2&per_page=100"] = {"num_pages": 3, "result": []}
         with self.assertRaisesRegex(ValueError, "Inconsistent page count"):
             self.collect_small()
+
+    def test_collection_retries_a_type_when_its_page_changes_during_crawl(self):
+        first_page = self.pages["tags/parody?page=1&per_page=100"]
+        requests = 0
+
+        def get_page(endpoint):
+            nonlocal requests
+            if endpoint == "tags/parody?page=1&per_page=100":
+                requests += 1
+                if requests == 1:
+                    return {"num_pages": 2, "result": [{"id": 1, "name": "name", "count": 100}]}
+            return self.pages[endpoint]
+
+        with patch.object(collector, "MIN_ROWS", len(TAG_TYPES)):
+            self.assertEqual(self.previous, collector.collect(get_page, self.previous))
+        self.assertEqual(2, requests)
+
+    def test_collection_reports_exhausted_snapshot_retries(self):
+        pages = dict(self.pages)
+        pages["tags/parody?page=1&per_page=100"] = {"num_pages": 1, "result": []}
+        with patch.object(collector, "MIN_ROWS", len(TAG_TYPES)):
+            with self.assertRaisesRegex(ValueError, "after 3 attempts: Incomplete page for parody"):
+                collector.collect(pages.__getitem__, self.previous)
 
     def test_count_only_change_advances_revision_and_failure_leaves_files_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
