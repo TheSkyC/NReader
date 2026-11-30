@@ -272,6 +272,43 @@ public class OnlineFavoriteClientTest {
             .getString("states", "{}")).has(Integer.toString(galleryId)));
     }
 
+    @Test public void legacyStatesWithoutConfirmationTimesAreDiscarded() throws Exception {
+        int galleryId = 99006;
+        String uniqueKey = "favorite-legacy-state-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        awaitStorage();
+        AuthStore.saveApiKey(context, uniqueKey + "-other", true);
+        OnlineFavoriteClient.sessionIdentity(context);
+        awaitStorage();
+
+        android.content.SharedPreferences preferences = context.getSharedPreferences("online_favorite_cache", 0);
+        assertTrue(preferences.edit().putString("identity", identity)
+            .putString("states", "{\"99006\":true}").remove("confirmed_at").commit());
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        assertEquals(identity, OnlineFavoriteClient.sessionIdentity(context));
+        awaitStorage();
+        awaitStorage();
+
+        assertNull(OnlineFavoriteClient.cachedState(context, galleryId));
+        assertFalse(new org.json.JSONObject(preferences.getString("states", "{}"))
+            .has(Integer.toString(galleryId)));
+        assertFalse(new org.json.JSONObject(preferences.getString("confirmed_at", "{}"))
+            .has(Integer.toString(galleryId)));
+
+        List<String> methods = Collections.synchronizedList(new ArrayList<>());
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.toggle(context, galleryId, client(chain -> {
+            methods.add(chain.request().method());
+            return response(chain, 200, methods.size() == 1
+                ? "{\"favorited\":false}" : "{\"favorited\":true}");
+        }), outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(java.util.Arrays.asList("GET", "POST"), methods);
+        assertEquals(Boolean.TRUE, outcome.value);
+    }
+
     @Test public void queuedPersistenceDoesNotEraseStateAfterSwitchingAwayAndBack() throws Exception {
         int existingGalleryId = 99002;
         int queuedGalleryId = 99003;
