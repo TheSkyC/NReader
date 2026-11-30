@@ -55,6 +55,7 @@ public final class OnlineFavoriteClient {
     private static final ExecutorService storage = Executors.newSingleThreadExecutor();
     private static final String CACHE_PREFERENCES = "online_favorite_cache";
     private static boolean saveQueued;
+    private static long expirationCleanupGeneration = -1;
     private static final Map<String, CacheSnapshot> pendingCacheWrites =
         new LinkedHashMap<>(4, 0.75f, true);
     private static long mutationVersion;
@@ -234,9 +235,24 @@ public final class OnlineFavoriteClient {
             String key = cacheKey(identity, galleryId);
             Boolean previous = confirmedStates.get(key);
             Boolean state = stateIfFreshLocked(key, System.currentTimeMillis());
-            if (previous != null && state == null) persist(context);
+            if (previous != null && state == null) queueExpiredStateCleanupLocked(context);
             return state;
         }
+    }
+
+    private static void queueExpiredStateCleanupLocked(Context context) {
+        long generation = identityVersion;
+        if (expirationCleanupGeneration == generation) return;
+        expirationCleanupGeneration = generation;
+        Context application = context.getApplicationContext();
+        storage.execute(() -> {
+            synchronized (confirmedStates) {
+                if (expirationCleanupGeneration == generation) expirationCleanupGeneration = -1;
+                if (generation != identityVersion || activeIdentity == null) return;
+                pruneExpiredStatesLocked();
+                persist(application);
+            }
+        });
     }
 
     public static void rememberState(@NonNull Context context, int galleryId, boolean favorited) {

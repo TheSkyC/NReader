@@ -309,6 +309,117 @@ public class OnlineFavoriteClientTest {
         assertEquals(Boolean.TRUE, outcome.value);
     }
 
+    @Test public void expiredLookupsCoalesceCleanupOnStorageQueue() throws Exception {
+        String uniqueKey = "favorite-expired-batch-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, uniqueKey, true);
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, 99021, true);
+        OnlineFavoriteClient.rememberState(context, 99022, false);
+        OnlineFavoriteClient.rememberState(context, 99023, true);
+        awaitStorage();
+
+        java.lang.reflect.Field statesField = OnlineFavoriteClient.class.getDeclaredField("confirmedStates");
+        statesField.setAccessible(true);
+        Object lock = statesField.get(null);
+        java.lang.reflect.Field timesField = OnlineFavoriteClient.class.getDeclaredField("confirmedAt");
+        timesField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Long> times = (java.util.Map<String, Long>) timesField.get(null);
+        synchronized (lock) {
+            long expiredAt = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+            times.put(identity + ":99021", expiredAt);
+            times.put(identity + ":99022", expiredAt);
+        }
+
+        java.lang.reflect.Field storageField = OnlineFavoriteClient.class.getDeclaredField("storage");
+        storageField.setAccessible(true);
+        java.util.concurrent.ExecutorService storage = (java.util.concurrent.ExecutorService) storageField.get(null);
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        storage.execute(() -> {
+            blocked.countDown();
+            try { release.await(10, TimeUnit.SECONDS); }
+            catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+        });
+        try {
+            assertTrue(blocked.await(5, TimeUnit.SECONDS));
+            assertNull(OnlineFavoriteClient.cachedState(context, 99021));
+            assertNull(OnlineFavoriteClient.cachedState(context, 99022));
+            java.lang.reflect.Field pendingField = OnlineFavoriteClient.class.getDeclaredField("pendingCacheWrites");
+            pendingField.setAccessible(true);
+            synchronized (lock) {
+                assertTrue(((java.util.Map<?, ?>) pendingField.get(null)).isEmpty());
+            }
+        } finally {
+            release.countDown();
+        }
+        awaitStorage();
+        awaitStorage();
+        android.content.SharedPreferences preferences = context.getSharedPreferences("online_favorite_cache", 0);
+        org.json.JSONObject states = new org.json.JSONObject(preferences.getString("states", "{}"));
+        org.json.JSONObject savedTimes = new org.json.JSONObject(preferences.getString("confirmed_at", "{}"));
+        assertFalse(states.has("99021"));
+        assertFalse(states.has("99022"));
+        assertFalse(savedTimes.has("99021"));
+        assertFalse(savedTimes.has("99022"));
+        assertTrue(states.getBoolean("99023"));
+        assertTrue(savedTimes.has("99023"));
+    }
+
+    @Test public void queuedExpirationCleanupDoesNotCrossAccountSwitch() throws Exception {
+        String firstKey = "favorite-expiration-switch-" + java.util.UUID.randomUUID();
+        AuthStore.saveApiKey(context, firstKey, true);
+        String firstIdentity = OnlineFavoriteClient.sessionIdentity(context);
+        OnlineFavoriteClient.rememberState(context, 99031, true);
+        awaitStorage();
+
+        java.lang.reflect.Field statesField = OnlineFavoriteClient.class.getDeclaredField("confirmedStates");
+        statesField.setAccessible(true);
+        Object lock = statesField.get(null);
+        java.lang.reflect.Field timesField = OnlineFavoriteClient.class.getDeclaredField("confirmedAt");
+        timesField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Long> times = (java.util.Map<String, Long>) timesField.get(null);
+        synchronized (lock) {
+            times.put(firstIdentity + ":99031", System.currentTimeMillis() - 24L * 60 * 60 * 1000);
+        }
+        java.lang.reflect.Field storageField = OnlineFavoriteClient.class.getDeclaredField("storage");
+        storageField.setAccessible(true);
+        java.util.concurrent.ExecutorService storage = (java.util.concurrent.ExecutorService) storageField.get(null);
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        storage.execute(() -> {
+            blocked.countDown();
+            try { release.await(10, TimeUnit.SECONDS); }
+            catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+        });
+        String secondIdentity;
+        try {
+            assertTrue(blocked.await(5, TimeUnit.SECONDS));
+            assertNull(OnlineFavoriteClient.cachedState(context, 99031));
+            AuthStore.saveApiKey(context, firstKey + "-other", true);
+            secondIdentity = OnlineFavoriteClient.sessionIdentity(context);
+            OnlineFavoriteClient.rememberState(context, 99032, true);
+            OnlineFavoriteClient.rememberState(context, 99033, true);
+            synchronized (lock) {
+                times.put(secondIdentity + ":99032", System.currentTimeMillis() - 24L * 60 * 60 * 1000);
+            }
+            assertNull(OnlineFavoriteClient.cachedState(context, 99032));
+        } finally {
+            release.countDown();
+        }
+        awaitStorage();
+        awaitStorage();
+        android.content.SharedPreferences preferences = context.getSharedPreferences("online_favorite_cache", 0);
+        assertEquals(secondIdentity, preferences.getString("identity", null));
+        org.json.JSONObject states = new org.json.JSONObject(preferences.getString("states", "{}"));
+        org.json.JSONObject savedTimes = new org.json.JSONObject(preferences.getString("confirmed_at", "{}"));
+        assertFalse(states.has("99032"));
+        assertFalse(savedTimes.has("99032"));
+        assertTrue(states.getBoolean("99033"));
+        assertTrue(savedTimes.has("99033"));
+    }
+
     @Test public void queuedPersistenceDoesNotEraseStateAfterSwitchingAwayAndBack() throws Exception {
         int existingGalleryId = 99002;
         int queuedGalleryId = 99003;
