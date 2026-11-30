@@ -143,8 +143,10 @@ class CatalogCollectorTest(unittest.TestCase):
     def test_pagination_rejects_short_pages_and_changing_totals(self):
         page = self.pages["tags/parody?page=1&per_page=100"]
         page["num_pages"] = 2
-        with self.assertRaisesRegex(ValueError, "Incomplete page"):
+        with self.assertRaises(ValueError) as failure:
             self.collect_small()
+        self.assertEqual("Incomplete page for parody: page 1 of 2, received 1 rows (requested 100)",
+                         str(failure.exception))
         page["result"] += [{"id": id_, "name": "extra", "count": 1} for id_ in range(100, 199)]
         self.pages["tags/parody?page=2&per_page=100"] = {"num_pages": 3, "result": []}
         with self.assertRaisesRegex(ValueError, "Inconsistent page count"):

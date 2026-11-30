@@ -117,7 +117,9 @@ def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> di
             rows = result.get("result")
             if (not isinstance(rows, list) or not 1 <= len(rows) <= PAGE_SIZE
                     or (page < page_count and len(rows) != PAGE_SIZE)):
-                raise ValueError(f"Incomplete page for {name}")
+                row_count = str(len(rows)) if isinstance(rows, list) else "not a list"
+                raise ValueError(f"Incomplete page for {name}: page {page} of {page_count}, "
+                                 f"received {row_count} rows (requested {PAGE_SIZE})")
             for row in rows:
                 if not isinstance(row, dict) or not {"id", "name", "count"} <= row.keys():
                     raise ValueError("Invalid tag API row")
