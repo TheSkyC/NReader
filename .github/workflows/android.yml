@@ -169,7 +169,7 @@ jobs:
     unit-tests:
         name: Unit tests (${{ matrix.flavor }})
         runs-on: ubuntu-latest
-        timeout-minutes: 60
+        timeout-minutes: 75
         strategy:
             fail-fast: false
             matrix:
@@ -196,6 +196,41 @@ jobs:
                 uses: actions/upload-artifact@v7
                 with:
                     name: Unit test results ${{ matrix.flavor }}
+                    path: |
+                        app/build/reports/tests/
+                        app/build/test-results/
+                    if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Test with a configured catalog source
+                id: catalog_source_test
+                timeout-minutes: 10
+                run: |
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
+                        :app:test${{ matrix.flavor }}DebugUnitTest \
+                        --tests 'com.theskyc.nreader.TranslationFailureDialogTest.missingTagsWithCatalogSourceOffersAnUpdateCheck'
+
+            -   name: Verify the configured catalog test ran
+                run: |
+                    python - <<'PY'
+                    from pathlib import Path
+                    from xml.etree import ElementTree
+
+                    report = Path('app/build/test-results/test${{ matrix.flavor }}DebugUnitTest/TEST-com.theskyc.nreader.TranslationFailureDialogTest.xml')
+                    suite = ElementTree.parse(report).getroot()
+                    cases = suite.findall('testcase')
+                    if (len(cases) != 1 or cases[0].get('name') != 'missingTagsWithCatalogSourceOffersAnUpdateCheck'
+                            or cases[0].find('skipped') is not None or cases[0].find('failure') is not None
+                            or cases[0].find('error') is not None):
+                        raise SystemExit('Configured catalog source test did not pass')
+                    PY
+
+            -   name: Upload configured catalog test results
+                if: ${{ always() && steps.catalog_source_test.outcome != 'skipped' && steps.catalog_source_test.outcome != '' }}
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Configured catalog test results ${{ matrix.flavor }}
                     path: |
                         app/build/reports/tests/
                         app/build/test-results/

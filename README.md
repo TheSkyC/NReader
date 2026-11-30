@@ -72,7 +72,8 @@ Run the regression tests and shared debug packaging checks with:
 
 The tests use Robolectric for migrations, backup rollback, reading positions,
 local file state and download lifecycle behavior. CI runs both debug unit-test
-variants, builds the instrumentation APKs and publishes test and lint reports.
+variants and separately checks the catalog-source dialog with a configured test
+URL. It builds the instrumentation APKs and publishes test and lint reports.
 Lint fails on errors outside the existing [baseline](app/lint-baseline.xml).
 The baseline records known errors, including missing translations and API 26
 compatibility findings; a successful task does not mean they are fixed. Review
