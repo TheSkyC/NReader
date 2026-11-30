@@ -46,6 +46,25 @@ public class OnlineFavoritePageStoreTest {
         database.close();
     }
 
+    @Test public void unsupportedVersionPreservesPagesAndInvalidationMarkers() throws Exception {
+        String identity = "future-version-account";
+        String url = "https://example.test/favorites?page=2";
+        save(identity, url, 100, response(201, "preserved"));
+        database.execSQL("INSERT INTO OnlineFavoriteLegacyInvalidations VALUES ('identity', 'collection')");
+        database.setVersion(99);
+        try {
+            OnlineFavoritePageStore.initializeDatabase(database);
+            org.junit.Assert.fail("Unsupported cache versions must not be reset");
+        } catch (IllegalStateException expected) {
+            assertEquals(99, database.getVersion());
+        }
+        assertNotNull(load(identity, url));
+        try (Cursor cursor = database.rawQuery("SELECT COUNT(*) FROM OnlineFavoriteLegacyInvalidations", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(1, cursor.getInt(0));
+        }
+    }
+
     @Test public void cacheIsScopedToIdentityAndCompleteRequestUrl() throws Exception {
         String identity = "account-a";
         String url = "https://nhentai.net/api/v2/favorites?page=2&q=artist";

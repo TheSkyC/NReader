@@ -230,14 +230,11 @@ public final class OnlineFavoritePageStore {
         synchronized (DATABASE_INIT_LOCK) {
             int version = database.getVersion();
             if (version == DATABASE_VERSION) return;
+            if (version < 0 || version > DATABASE_VERSION)
+                throw new IllegalStateException("Unsupported online favorite page cache version: " + version);
             if (version == 0) database.execSQL("PRAGMA auto_vacuum=INCREMENTAL");
             database.beginTransaction();
             try {
-                if (version != 1 && version != 2 && version != 3 && version != 4 && version != DATABASE_VERSION) {
-                    database.execSQL("DROP TABLE IF EXISTS `" + TABLE_NAME + "`");
-                    database.execSQL("DROP TABLE IF EXISTS `" + METRICS_TABLE_NAME + "`");
-                    database.execSQL("DROP TABLE IF EXISTS `" + LEGACY_INVALIDATIONS_TABLE_NAME + "`");
-                }
                 createTable(database);
                 ensureColumn(database, METRICS_TABLE_NAME, "cached_fallbacks", "INTEGER NOT NULL DEFAULT 0");
                 if (version == 3) {

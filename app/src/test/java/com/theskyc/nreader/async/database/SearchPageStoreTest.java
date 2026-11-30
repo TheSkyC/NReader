@@ -37,6 +37,23 @@ public class SearchPageStoreTest {
         database.close();
     }
 
+    @Test public void unsupportedVersionPreservesCachedPages() throws Exception {
+        String url = "https://example.test/search?page=2";
+        SearchPageStore.Request request = store.beginRequest(null, url);
+        assertTrue(store.save(request, response(101, "preserved"), 5, 100));
+        store.finishRequest(request);
+        database.setVersion(99);
+        try {
+            SearchPageStore.initializeDatabase(database);
+            org.junit.Assert.fail("Unsupported cache versions must not be reset");
+        } catch (IllegalStateException expected) {
+            assertEquals(99, database.getVersion());
+        }
+        SearchPageStore.Request read = store.beginRequest(null, url);
+        assertNotNull(store.load(read, 200));
+        store.finishRequest(read);
+    }
+
     @Test public void cacheIsScopedToIdentityAndCompleteRequestUrlWithoutPersistingEither() throws Exception {
         String identity = "account-fingerprint";
         String url = "https://nhentai.net/api/v2/search?query=private+query&page=2";
