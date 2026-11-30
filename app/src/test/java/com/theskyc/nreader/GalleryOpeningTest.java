@@ -486,6 +486,7 @@ public class GalleryOpeningTest {
                 assertEquals("Test", activity.getTitle().toString());
                 assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
+                assertEquals(View.INVISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
                 assertTrue(((CircularProgressIndicator) activity.findViewById(R.id.gallery_read_progress)).isIndeterminate());
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());
@@ -1172,11 +1173,15 @@ public class GalleryOpeningTest {
                     error = activity.findViewById(R.id.gallery_load_error);
                 }
                 assertEquals(View.VISIBLE, error.getVisibility());
-                assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
+                assertTrue(activity.findViewById(R.id.gallery_read).isEnabled());
+                assertEquals(activity.getString(R.string.retry),
+                    ((android.widget.TextView) activity.findViewById(R.id.gallery_read)).getText().toString());
+                assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_retry).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
                 ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(1).select();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_pages_retry).getVisibility());
-                activity.findViewById(R.id.gallery_pages_retry).performClick();
+                ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(0).select();
+                activity.findViewById(R.id.gallery_read).performClick();
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
                     && System.nanoTime() < deadline) {

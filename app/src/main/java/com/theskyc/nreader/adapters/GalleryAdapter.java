@@ -208,12 +208,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         } else language.setVisibility(View.GONE);
         initializeIdContainer(holder.master.findViewById(R.id.id_num));
         loadHeaderCover(holder);
-        holder.master.findViewById(R.id.gallery_load_error).setVisibility(loadFailed ? View.VISIBLE : View.GONE);
-        holder.master.findViewById(R.id.gallery_load_retry).setOnClickListener(view -> context.retryDetailLoading());
-        View local = holder.master.findViewById(R.id.gallery_load_local);
-        local.setVisibility(context.hasLocalFallback() ? View.VISIBLE : View.GONE);
-        local.setOnClickListener(view -> context.openLocalFallback());
-        context.bindReadingActions(holder.master, loading);
+        context.bindReadingActions(holder.master, loading, loadFailed);
     }
 
     private void loadHeaderCover(ViewHolder holder) {

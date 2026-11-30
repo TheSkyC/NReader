@@ -198,6 +198,9 @@ public class GalleryActivity extends BaseActivity {
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
         detailsList = findViewById(R.id.gallery_details);
+        if (detailsList.getItemAnimator() instanceof androidx.recyclerview.widget.SimpleItemAnimator)
+            ((androidx.recyclerview.widget.SimpleItemAnimator) detailsList.getItemAnimator())
+                .setSupportsChangeAnimations(false);
         commentsList = findViewById(R.id.comments_list);
         commentsRefresher = findViewById(R.id.comments_refresher);
         tabs = findViewById(R.id.gallery_tabs);
@@ -859,19 +862,30 @@ public class GalleryActivity extends BaseActivity {
         });
     }
 
-    public void bindReadingActions(View header, boolean loading) {
+    public void bindReadingActions(View header, boolean loading, boolean loadFailed) {
         MaterialButton read = header.findViewById(R.id.gallery_read);
         MaterialButton start = header.findViewById(R.id.gallery_read_from_start);
         boolean showLoading = (!detailReady && loading) || (detailReady && !positionReady);
-        read.setEnabled(detailReady && positionReady && gallery.getPageCount() > 0);
+        boolean showPrimaryRetry = !detailReady && loadFailed && !loading;
+        View error = header.findViewById(R.id.gallery_load_error);
+        error.setVisibility(loadFailed ? View.VISIBLE : !detailReady && loading ? View.INVISIBLE : View.GONE);
+        View retry = header.findViewById(R.id.gallery_load_retry);
+        retry.setVisibility(detailReady && loadFailed ? View.VISIBLE : View.GONE);
+        retry.setOnClickListener(v -> retryDetailLoading());
+        View local = header.findViewById(R.id.gallery_load_local);
+        local.setVisibility(loadFailed && hasLocalFallback() ? View.VISIBLE : View.GONE);
+        local.setOnClickListener(v -> openLocalFallback());
+        read.setEnabled(showPrimaryRetry || (detailReady && positionReady && gallery.getPageCount() > 0));
         String readLabel = automaticPosition == null ? getString(R.string.gallery_start_reading)
             : getString(R.string.gallery_continue_page, automaticPosition.page);
-        read.setText(showLoading ? "" : readLabel);
+        read.setText(showLoading ? "" : showPrimaryRetry ? getString(R.string.retry) : readLabel);
         read.setContentDescription(showLoading ? getString(R.string.gallery_loading_details) : null);
         header.findViewById(R.id.gallery_read_loading).setVisibility(showLoading ? View.VISIBLE : View.GONE);
-        read.setOnClickListener(v -> openPagedReader(automaticPosition == null
-            ? new ReadingPosition(1, 0f) : automaticPosition));
-        start.setVisibility(automaticPosition == null ? View.GONE : View.VISIBLE);
+        read.setOnClickListener(v -> {
+            if (showPrimaryRetry) retryDetailLoading();
+            else openPagedReader(automaticPosition == null ? new ReadingPosition(1, 0f) : automaticPosition);
+        });
+        start.setVisibility(detailReady && automaticPosition != null ? View.VISIBLE : View.GONE);
         start.setEnabled(detailReady && positionReady);
         start.setOnClickListener(v -> openPagedReader(1));
     }
