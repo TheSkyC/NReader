@@ -363,6 +363,42 @@ public class ImageDownloadUtilityTest {
         }
     }
 
+    @Test
+    public void localCoverInvalidatesPreviousRemoteCoverBinding() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity()) {
+            AppCompatActivity activity = controller.get();
+            ImageView image = imageView(activity);
+            ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/old.png"), image);
+            assertNotNull(image.getTag());
+            File local = File.createTempFile("local-cover", ".png", activity.getCacheDir());
+            try (FileOutputStream output = new FileOutputStream(local)) {
+                Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, output);
+            }
+            ImageDownloadUtility.loadImageOp(activity, image, local, 0);
+            assertNull("An older remote cover must no longer own the view", image.getTag());
+            awaitTerminal(image);
+            assertTrue(DebugImageMask.target(image).getRequest().isComplete());
+        }
+    }
+
+    @Test
+    public void resourceCoverInvalidatesRemoteBindingAndClearsGlideRequest() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity()) {
+            AppCompatActivity activity = controller.get();
+            ImageView image = imageView(activity);
+            ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/old.png"), image);
+            assertNotNull(image.getTag());
+            ImageDownloadUtility.loadImage(R.drawable.ic_logo, image);
+            assertNull("An older remote cover must no longer own the view", image.getTag());
+
+            ImageDownloadUtility.loadImage(activity, Uri.parse("https://cache-test.invalid/other.png"), image);
+            Request previous = DebugImageMask.target(image).getRequest();
+            assertNotNull(previous);
+            ImageDownloadUtility.loadImage(R.drawable.ic_logo, image);
+            assertTrue("A previous Glide request must not replace the resource", previous.isCleared());
+        }
+    }
+
     private ImageView imageView(AppCompatActivity activity) {
         ImageView image = new ImageView(activity);
         image.layout(0, 0, 100, 100);

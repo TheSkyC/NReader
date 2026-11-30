@@ -39,6 +39,7 @@ public class ImageDownloadUtility {
     }
 
     public static void loadImageOp(Context context, ImageView view, File file, int angle) {
+        view.setTag(null);
         RequestManager glide = GlideX.with(context);
         if (glide == null) return;
         Drawable logo = placeholder(view);
@@ -175,6 +176,9 @@ public class ImageDownloadUtility {
      * Load Resource using id
      */
     public static void loadImage(@DrawableRes int resource, ImageView imageView) {
+        imageView.setTag(null);
+        RequestManager glide = GlideX.with(imageView);
+        if (glide != null) glide.clear(imageView);
         imageView.setImageResource(resource);
     }
 }
