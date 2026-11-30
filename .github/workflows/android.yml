@@ -75,7 +75,7 @@ jobs:
                     persist-credentials: false
 
             -   name: set up JDK 17
-                uses: actions/setup-java@v6.1.0
+                uses: actions/setup-java@v6.3.0
                 with:
                     java-version: '17'
                     distribution: 'temurin'
@@ -181,7 +181,7 @@ jobs:
                     persist-credentials: false
 
             -   name: Set up JDK 21
-                uses: actions/setup-java@v6.1.0
+                uses: actions/setup-java@v6.3.0
                 with:
                     java-version: '21'
                     distribution: 'temurin'
