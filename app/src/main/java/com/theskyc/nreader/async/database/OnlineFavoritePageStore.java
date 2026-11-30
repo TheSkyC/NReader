@@ -835,18 +835,11 @@ public final class OnlineFavoritePageStore {
     }
 
     private void trimAccount(String identityHash, long nowMillis) {
-        List<String> excess = new ArrayList<>();
-        try (Cursor cursor = database.rawQuery("SELECT request_hash FROM " + TABLE_NAME
-            + " WHERE identity_hash=? ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 0 ELSE 1 END, "
-            + "accessed_at DESC, rowid DESC LIMIT -1 OFFSET ?",
-            new String[]{identityHash, Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS),
-                Long.toString(nowMillis), Integer.toString(limits.maxAccountPages)})) {
-            while (cursor.moveToNext()) excess.add(cursor.getString(0));
-        }
-        long evictedCount = 0;
-        for (String requestHash : excess) {
-            if (deleteEvictedPage(identityHash, requestHash)) evictedCount++;
-        }
+        int evictedCount = database.delete(TABLE_NAME, "identity_hash=? AND request_hash IN (SELECT request_hash FROM "
+            + TABLE_NAME + " WHERE identity_hash=? ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 0 ELSE 1 END, "
+            + "accessed_at DESC, rowid DESC LIMIT -1 OFFSET ?)",
+            new String[]{identityHash, identityHash, Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS),
+                Long.toString(nowMillis), Integer.toString(limits.maxAccountPages)});
         incrementMetric("page_evictions", evictedCount);
     }
 
@@ -855,28 +848,28 @@ public final class OnlineFavoritePageStore {
         long byteCount = cachedByteCount(database);
         if (pageCount <= limits.maxTotalPages && byteCount <= limits.maxTotalBytes) return;
 
-        List<EvictedPage> evictions = new ArrayList<>();
-        try (Cursor cursor = database.rawQuery("SELECT identity_hash, request_hash, payload_bytes FROM " + TABLE_NAME
+        long evictedCount = 0;
+        try (Cursor cursor = database.rawQuery("SELECT payload_bytes FROM " + TABLE_NAME
             + " ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 1 ELSE 0 END, "
             + "accessed_at ASC, rowid ASC",
             new String[]{Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS), Long.toString(nowMillis)})) {
             while ((pageCount > limits.maxTotalPages || byteCount > limits.maxTotalBytes)
                 && cursor.moveToNext()) {
-                evictions.add(new EvictedPage(cursor.getString(0), cursor.getString(1)));
+                evictedCount++;
                 pageCount--;
-                byteCount -= cursor.getLong(2);
+                byteCount -= cursor.getLong(0);
             }
         }
-        long evictedCount = 0;
-        for (EvictedPage eviction : evictions) {
-            if (deleteEvictedPage(eviction.identityHash, eviction.requestHash)) evictedCount++;
+        if (evictedCount > 0) {
+            int deleted = database.delete(TABLE_NAME, "rowid IN (SELECT rowid FROM " + TABLE_NAME
+                + " ORDER BY CASE WHEN synced_at>? AND synced_at<=? THEN 1 ELSE 0 END, "
+                + "accessed_at ASC, rowid ASC LIMIT ?)", new String[]{
+                    Long.toString(nowMillis - FRESHNESS_WINDOW_MILLIS), Long.toString(nowMillis),
+                    Long.toString(evictedCount)});
+            if (deleted != evictedCount)
+                throw new IllegalStateException("Unable to evict online favorite page cache entries");
         }
         incrementMetric("page_evictions", evictedCount);
-    }
-
-    private boolean deleteEvictedPage(String identityHash, String requestHash) {
-        return database.delete(TABLE_NAME, "identity_hash=? AND request_hash=?",
-            new String[]{identityHash, requestHash}) > 0;
     }
 
     @Nullable
@@ -972,16 +965,6 @@ public final class OnlineFavoritePageStore {
         FirstPageSnapshot(String payload, int pageCount) {
             this.payload = payload;
             this.pageCount = pageCount;
-        }
-    }
-
-    private static final class EvictedPage {
-        final String identityHash;
-        final String requestHash;
-
-        EvictedPage(String identityHash, String requestHash) {
-            this.identityHash = identityHash;
-            this.requestHash = requestHash;
         }
     }
 
