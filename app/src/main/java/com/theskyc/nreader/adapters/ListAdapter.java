@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.request.Request;
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.HistoryActivity;
 import com.theskyc.nreader.MainActivity;
@@ -25,6 +26,7 @@ import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagV2;
+import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LogUtility;
@@ -104,8 +106,11 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             if (!(child instanceof GenericAdapter.ViewHolder) || child.getBindingAdapter() != this) continue;
             int position = child.getBindingAdapterPosition();
             if (position < 0 || position >= mDataset.size()) continue;
+            GenericAdapter.ViewHolder holder = (GenericAdapter.ViewHolder) child;
+            Request request = DebugImageMask.target(holder.imgView).getRequest();
+            if (request != null && request.isComplete()) continue;
             SimpleGallery gallery = mDataset.get(position);
-            if (gallery != null) loadGallery((GenericAdapter.ViewHolder) child, gallery);
+            if (gallery != null) loadGallery(holder, gallery);
         }
     }
 

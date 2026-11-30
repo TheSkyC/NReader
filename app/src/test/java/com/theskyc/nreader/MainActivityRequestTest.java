@@ -139,6 +139,28 @@ public class MainActivityRequestTest {
                 com.bumptech.glide.request.BaseRequestOptions<?> onlineOptions =
                     org.robolectric.util.ReflectionHelpers.getField(online, "requestOptions");
                 assertFalse((boolean) org.robolectric.util.ReflectionHelpers.getField(onlineOptions, "onlyRetrieveFromCache"));
+
+                com.bumptech.glide.request.target.DrawableImageViewTarget target =
+                    com.theskyc.nreader.utility.DebugImageMask.target(cover);
+                com.bumptech.glide.Glide.with(activity).clear(target);
+                AtomicInteger clears = new AtomicInteger();
+                com.bumptech.glide.request.Request completed = (com.bumptech.glide.request.Request)
+                    java.lang.reflect.Proxy.newProxyInstance(com.bumptech.glide.request.Request.class.getClassLoader(),
+                        new Class<?>[]{com.bumptech.glide.request.Request.class}, (proxy, method, arguments) -> {
+                            if (method.getName().equals("clear")) { clears.incrementAndGet(); return null; }
+                            if (method.getName().equals("isComplete")) return true;
+                            if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                            if (method.getName().equals("equals")) return proxy == arguments[0];
+                            if (method.getReturnType() == boolean.class) return false;
+                            return null;
+                        });
+                target.setRequest(completed);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertSame(completed, target.getRequest());
+                assertEquals(0, clears.get());
+                target.setRequest(null);
             }
         } finally {
             Global.client = previous;
