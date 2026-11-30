@@ -204,10 +204,12 @@ class CatalogCollectorTest(unittest.TestCase):
             self.assertFalse((path / "tagsPretty.json").exists())
             with patch.object(collector, "collect", return_value={1: TagInfo(1, "tag", 110, 1)}):
                 self.assertFalse(collector.update_snapshot(path, None))
+            report_path = path / "reports" / "tag-update.md"
             with patch.object(collector, "collect", return_value={1: TagInfo(1, "tag", 111, 1)}):
-                self.assertTrue(collector.update_snapshot(path, None))
+                self.assertTrue(collector.update_snapshot(path, None, report_path))
             self.assertEqual(b"44\n", version.read_bytes())
             self.assertEqual(111, parse_catalog(data.read_bytes())[1].amount)
+            self.assertIn("revision 44", report_path.read_text(encoding="utf-8"))
 
     def test_snapshot_recovery_rolls_back_interrupted_multi_file_commit(self):
         with tempfile.TemporaryDirectory() as directory:
