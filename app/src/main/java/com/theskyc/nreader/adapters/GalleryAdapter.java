@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.request.Request;
 import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.MainActivity;
@@ -38,6 +39,7 @@ import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.ui.TagLabel;
+import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
@@ -248,8 +250,11 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                     break;
                 case PAGE:
                     File localPage = directory == null ? null : directory.getPage(position);
-                    if (localPage == null || !localPage.exists())
-                        loadImageOnPolicy(holder.master.findViewById(R.id.image), position);
+                    ImageView pageImage = holder.master.findViewById(R.id.image);
+                    Request pageRequest = DebugImageMask.target(pageImage).getRequest();
+                    if ((localPage == null || !localPage.exists())
+                        && (pageRequest == null || !pageRequest.isComplete()))
+                        loadImageOnPolicy(pageImage, position);
                     break;
                 case RELATED:
                     RecyclerView related = holder.master.findViewById(R.id.recycler);

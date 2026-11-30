@@ -212,6 +212,63 @@ public class GalleryOpeningTest {
     }
 
     @Test
+    public void completedPageThumbnailIsNotRestartedOnNetworkRecovery() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previous =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(
+            com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new Gallery(application, DETAIL, null, false));
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                androidx.recyclerview.widget.RecyclerView originalRecycler = activity.findViewById(R.id.recycler);
+                com.theskyc.nreader.adapters.GalleryAdapter adapter = ReflectionHelpers.getField(activity, "adapter");
+                originalRecycler.setAdapter(null);
+                androidx.recyclerview.widget.RecyclerView recycler = new androidx.recyclerview.widget.RecyclerView(activity);
+                recycler.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(activity));
+                recycler.setAdapter(adapter);
+                recycler.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+                recycler.layout(0, 0, 600, 1000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                androidx.recyclerview.widget.RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(1);
+                assertTrue(holder != null);
+                android.widget.ImageView image = holder.itemView.findViewById(R.id.image);
+                com.bumptech.glide.request.target.DrawableImageViewTarget target =
+                    com.theskyc.nreader.utility.DebugImageMask.target(image);
+                com.bumptech.glide.Glide.with(activity).clear(target);
+                AtomicInteger clears = new AtomicInteger();
+                com.bumptech.glide.request.Request completed = (com.bumptech.glide.request.Request)
+                    java.lang.reflect.Proxy.newProxyInstance(com.bumptech.glide.request.Request.class.getClassLoader(),
+                        new Class<?>[]{com.bumptech.glide.request.Request.class}, (proxy, method, arguments) -> {
+                            if (method.getName().equals("clear")) { clears.incrementAndGet(); return null; }
+                            if (method.getName().equals("isComplete")) return true;
+                            if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                            if (method.getName().equals("equals")) return proxy == arguments[0];
+                            if (method.getReturnType() == boolean.class) return false;
+                            return null;
+                        });
+                target.setRequest(completed);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                    com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                adapter.reloadAttachedImages(recycler);
+                assertTrue(target.getRequest() == completed);
+                assertEquals(0, clears.get());
+                target.setRequest(null);
+            }
+        } finally {
+            Global.initFromShared(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previous);
+        }
+    }
+
+    @Test
     public void offlineReaderEntryAllowsCachedPages() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         Global.initFromShared(application);
