@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +21,8 @@ import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.ZoomActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GalleryData;
@@ -348,7 +349,9 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                 });
                 action.setOnLongClickListener(v -> {
                     CopyToClipboardActivity.copyTextToClipboard(context, tag.getName());
-                    Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.copied_to_clipboard),
+                        FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                        "clipboard-copy", 2800, false, null, null));
                     return true;
                 });
                 action.setText(TagLabel.format(cg, tag.getName(), tagDisplayNames.get(tag.getId())));
@@ -385,9 +388,9 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         idContainer.setVisibility(gallery.getId() != SpecialTagIds.INVALID_ID ? View.VISIBLE : View.GONE);
         idContainer.setOnClickListener(v -> {
             CopyToClipboardActivity.copyTextToClipboard(context, id);
-            context.runOnUiThread(() ->
-                Toast.makeText(context, R.string.id_copied_to_clipboard, Toast.LENGTH_SHORT).show()
-            );
+            context.runOnUiThread(() -> FeedbackCenter.show(context, new FeedbackMessage(
+                context.getString(R.string.id_copied_to_clipboard), FeedbackMessage.Category.SUCCESS,
+                FeedbackMessage.Priority.ROUTINE, "clipboard-copy", 2800, false, null, null)));
         });
         ViewCompat.replaceAccessibilityAction(idContainer,
             AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,

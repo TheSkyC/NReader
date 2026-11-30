@@ -5,9 +5,9 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
-import android.widget.Toast;
-
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 
 public class CopyToClipboardActivity extends GeneralActivity {
     public static void copyTextToClipboard(Context context, String text) {
@@ -23,7 +23,9 @@ public class CopyToClipboardActivity extends GeneralActivity {
         Uri uri = getIntent().getData();
         if (uri != null) {
             copyTextToClipboard(this, uri.toString());
-            Toast.makeText(this, R.string.link_copied_to_clipboard, Toast.LENGTH_SHORT).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.link_copied_to_clipboard),
+                FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                "clipboard-copy", 2800, true, null, null));
         }
         finish();
     }

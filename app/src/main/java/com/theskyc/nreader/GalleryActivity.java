@@ -33,7 +33,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -68,6 +67,8 @@ import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.status.Status;
 import com.theskyc.nreader.components.status.StatusColorPickerDialog;
 import com.theskyc.nreader.components.status.StatusManager;
@@ -857,7 +858,9 @@ public class GalleryActivity extends BaseActivity {
         setTitle(getDisplayTitle());
         toolbar.setOnLongClickListener(v -> {
             CopyToClipboardActivity.copyTextToClipboard(this, getDisplayTitle());
-            Toast.makeText(this, R.string.title_copied_to_clipboard, Toast.LENGTH_SHORT).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.title_copied_to_clipboard),
+                FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                "clipboard-copy", 2800, false, null, null));
             return true;
         });
     }
@@ -1202,7 +1205,9 @@ public class GalleryActivity extends BaseActivity {
             try {
                 startActivity(intent);
             } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, R.string.gallery_browser_unavailable, Toast.LENGTH_SHORT).show();
+                FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.gallery_browser_unavailable),
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                    "gallery-browser-unavailable", 4000, false, null, null));
             }
             return true;
         }
@@ -1266,7 +1271,9 @@ public class GalleryActivity extends BaseActivity {
         colorSwatch.setBackgroundTintList(ColorStateList.valueOf(newStatusColor));
         btnColor.setOnClickListener(v -> StatusColorPickerDialog.show(GalleryActivity.this, newStatusColor, selectedColor -> {
             if (selectedColor == Color.WHITE || selectedColor == Color.BLACK) {
-                Toast.makeText(GalleryActivity.this, R.string.invalid_color_selected, Toast.LENGTH_SHORT).show();
+                FeedbackCenter.show(GalleryActivity.this, new FeedbackMessage(
+                    getString(R.string.invalid_color_selected), FeedbackMessage.Category.WARNING,
+                    FeedbackMessage.Priority.ROUTINE, "invalid-status-color", 3500, false, null, null));
                 return;
             }
             newStatusColor = selectedColor;
@@ -1301,7 +1308,9 @@ public class GalleryActivity extends BaseActivity {
             onlineFavoritePending = false;
             if (onlineFavoriteItem != null) onlineFavoriteItem.setEnabled(true);
             supportInvalidateOptionsMenu();
-            Toast.makeText(this, R.string.unable_to_connect_to_the_site, Toast.LENGTH_LONG).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.unable_to_connect_to_the_site),
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "online-favorite-failure", 5000, false, null, null));
         });
     }
 
