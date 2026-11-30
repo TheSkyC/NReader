@@ -184,7 +184,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     lint {
-        abortOnError = false
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
         checkReleaseBuilds = false
         disable += "RestrictedApi"
     }
