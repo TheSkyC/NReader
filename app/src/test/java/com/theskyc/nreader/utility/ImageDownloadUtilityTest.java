@@ -301,6 +301,7 @@ public class ImageDownloadUtilityTest {
         try (ActivityController<AppCompatActivity> controller = imageActivity()) {
             AppCompatActivity activity = controller.get();
             Uri uri = Uri.parse("https://cache-test.invalid/" + java.util.UUID.randomUUID() + ".png");
+            Uri missing = Uri.parse("https://cache-test.invalid/" + java.util.UUID.randomUUID() + ".png");
             java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
             Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, png);
             byte[] bytes = png.toByteArray();
@@ -308,7 +309,7 @@ public class ImageDownloadUtilityTest {
             Glide.get(activity).getRegistry().prepend(Uri.class, InputStream.class, new ModelLoaderFactory<Uri, InputStream>() {
                 @Override public ModelLoader<Uri, InputStream> build(MultiModelLoaderFactory factory) {
                     return new ModelLoader<Uri, InputStream>() {
-                        @Override public boolean handles(Uri model) { return uri.equals(model); }
+                        @Override public boolean handles(Uri model) { return uri.equals(model) || missing.equals(model); }
                         @Override public LoadData<InputStream> buildLoadData(Uri model, int width, int height,
                                                                             com.bumptech.glide.load.Options options) {
                             return new LoadData<>(new ObjectKey(model), new DataFetcher<InputStream>() {
@@ -357,6 +358,21 @@ public class ImageDownloadUtilityTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertNotSame("Detail cover should be restored from cache", previous, detail.getDrawable());
                 assertEquals("Detail cover must not fetch the remote image again", 1, fetches.get());
+
+                ImageView missed = imageView(activity);
+                ImageDownloadUtility.loadImage(activity, missing, missed);
+                awaitTerminal(missed);
+                Request stalePolicyRequest = DebugImageMask.target(missed).getRequest();
+                assertFalse(stalePolicyRequest.isComplete());
+                ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+                stalePolicyRequest.begin();
+                awaitTerminal(missed);
+                assertFalse("Restart retains the original cache-only policy", stalePolicyRequest.isComplete());
+                assertEquals(1, fetches.get());
+                ImageDownloadUtility.loadImage(activity, missing, missed);
+                awaitTerminal(missed);
+                assertTrue(DebugImageMask.target(missed).getRequest().isComplete());
+                assertEquals(2, fetches.get());
             } finally {
                 Global.initFromShared(activity);
             }
