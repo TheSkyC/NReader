@@ -2709,6 +2709,7 @@ public class ZoomActivity extends GeneralActivity {
                     successful = true;
                 } catch (Exception ignored) {
                 } finally {
+                    manager.clear(target);
                     boolean result = successful;
                     if (!cancelled.get()) readerHandler.post(() -> onComplete.finish(result));
                 }
