@@ -66,13 +66,16 @@ use the synthetic fixtures with masking disabled to check those actions.
 Run the regression tests and shared debug packaging checks with:
 
 ```powershell
-.\gradlew.bat :app:testMinApi28DebugUnitTest
-.\gradlew.bat assembleDebug bundleDebug :app:lintMinApi28Debug
+.\gradlew.bat :app:testMinApi26DebugUnitTest :app:testMinApi28DebugUnitTest
+.\gradlew.bat assembleDebug bundleDebug :app:lintMinApi26Debug :app:lintMinApi28Debug
 ```
 
 The tests use Robolectric for migrations, backup rollback, reading positions,
-local file state and download lifecycle behavior. Inspect the lint report even
-when its task succeeds: the existing configuration does not fail on findings.
+local file state and download lifecycle behavior. CI runs both debug unit-test
+variants, builds the instrumentation APKs and publishes test and lint reports.
+Inspect the lint report even when its task succeeds: the existing configuration
+does not fail on findings. Instrumentation tests require a device; process-death
+scenarios also require the host scripts in `scripts/` and are not run by CI.
 
 ## Data and updates
 
