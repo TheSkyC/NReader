@@ -98,6 +98,17 @@ public class OnlineFavoritePageStoreTest {
         store.finishRequest(current);
     }
 
+    @Test public void metricIncrementSaturatesAtLongMaximum() {
+        database.execSQL("UPDATE `OnlineFavoritePageCacheMetrics` "
+            + "SET cache_hits=? WHERE id=1", new Object[]{Long.MAX_VALUE - 1});
+        OnlineFavoritePageStore.Request request = store.beginRequest("account-a",
+            "https://example.test/favorites?page=1");
+
+        assertTrue(store.recordCacheHit(request));
+        assertEquals(Long.MAX_VALUE, store.cacheMetrics().cacheHits);
+        store.finishRequest(request);
+    }
+
     @Test public void maintenanceReclaimsAllIncrementalVacuumPages() throws Exception {
         File file = File.createTempFile("favorite-cache-vacuum", ".db",
             RuntimeEnvironment.getApplication().getCacheDir());

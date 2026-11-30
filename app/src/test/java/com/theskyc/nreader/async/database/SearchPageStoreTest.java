@@ -123,6 +123,16 @@ public class SearchPageStoreTest {
         assertEquals(0, pragmaInt(database, "freelist_count"));
     }
 
+    @Test public void metricIncrementSaturatesAtLongMaximum() {
+        database.execSQL("UPDATE `SearchPageCacheMetrics` "
+            + "SET cache_hits=? WHERE id=1", new Object[]{Long.MAX_VALUE - 1});
+        SearchPageStore.Request request = store.beginRequest("account", url(1));
+
+        assertTrue(store.recordCacheHit(request));
+        assertEquals(Long.MAX_VALUE, store.cacheMetrics().cacheHits);
+        store.finishRequest(request);
+    }
+
     @Test public void versionTwoRowsArePreservedButNotTrustedAsCollectionPages() {
         String identityHash = "a".repeat(64);
         String requestHash = "b".repeat(64);
