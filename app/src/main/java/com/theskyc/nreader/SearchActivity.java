@@ -46,6 +46,8 @@ import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.widgets.ChipTag;
 import com.theskyc.nreader.components.widgets.CustomLinearLayoutManager;
 import com.theskyc.nreader.components.widgets.LiveSearchResults;
@@ -361,8 +363,10 @@ public class SearchActivity extends GeneralActivity {
     private void loadOnlineSearchTags() {
         String requestedIdentity = AuthStore.activeIdentity(this);
         if (requestedIdentity == null) {
-            android.widget.Toast.makeText(this, R.string.online_blacklist_sign_in_required,
-                android.widget.Toast.LENGTH_LONG).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_sign_in_required),
+                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                "search-tags-sign-in", 7000, false, getString(R.string.account_title),
+                activity -> activity.startActivity(new Intent(activity, AccountLoginActivity.class))));
             return;
         }
         if (Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
@@ -371,8 +375,9 @@ public class SearchActivity extends GeneralActivity {
             runOnUiThread(() -> {
                 if (Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) onlineTagsLoadingIdentity = null;
                 if (!successful && !isFinishing() && !isDestroyed())
-                    android.widget.Toast.makeText(this, R.string.online_blacklist_load_error,
-                        android.widget.Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_load_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "search-tags-load", 4000, false, null, null));
             });
         }).start();
     }

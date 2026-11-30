@@ -22,9 +22,10 @@ import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 
 import com.google.android.material.progressindicator.CircularProgressIndicator;
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.components.Gallery;
@@ -433,10 +434,12 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
 
     private void toggleOnlineFavorite() {
         if (!onlineFavoriteAvailable()) {
-            Snackbar.make(item, R.string.account_online_favorite_unavailable, Snackbar.LENGTH_LONG)
-                .setAction(R.string.account_title,
-                    view -> item.getContext().startActivity(new Intent(item.getContext(), AccountLoginActivity.class)))
-                .show();
+            FeedbackCenter.show(item.getContext(), new FeedbackMessage(
+                item.getContext().getString(R.string.account_online_favorite_unavailable),
+                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                "online-favorite-sign-in", 7000, false,
+                item.getContext().getString(R.string.account_title),
+                activity -> activity.startActivity(new Intent(activity, AccountLoginActivity.class))));
             return;
         }
         if (onlineFavoritePending) return;

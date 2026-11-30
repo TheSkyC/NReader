@@ -1,6 +1,8 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components.feedback;
 
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -29,6 +31,13 @@ public final class FeedbackCenter {
     private static ScheduledMessage activeMessage;
 
     private FeedbackCenter() {}
+
+    public static void show(@NonNull Context context, @NonNull FeedbackMessage message) {
+        while (context instanceof ContextWrapper && !(context instanceof GeneralActivity)) {
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        if (context instanceof GeneralActivity) show((GeneralActivity) context, message);
+    }
 
     public static void show(@NonNull GeneralActivity origin, @NonNull FeedbackMessage message) {
         if (Looper.myLooper() != Looper.getMainLooper()) {

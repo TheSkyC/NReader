@@ -16,12 +16,13 @@ import androidx.appcompat.widget.Toolbar;
 import com.theskyc.nreader.api.RandomLoader;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Objects;
 
@@ -153,9 +154,15 @@ public class RandomActivity extends GeneralActivity {
             randomState.setText(R.string.random_gallery_load_failed);
             randomState.setVisibility(View.VISIBLE);
         } else {
-            Snackbar.make(shuffle, R.string.random_gallery_retry, Snackbar.LENGTH_LONG)
-                .setAction(R.string.retry, view -> loader.requestGallery()).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.random_gallery_retry),
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "random-gallery-load", 6000, false, getString(R.string.retry),
+                activity -> ((RandomActivity) activity).retryGallery()));
         }
+    }
+
+    private void retryGallery() {
+        if (loader != null) loader.requestGallery();
     }
 
     private void setGalleryActionsEnabled(boolean enabled) {

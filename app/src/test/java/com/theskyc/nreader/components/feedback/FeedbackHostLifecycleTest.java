@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
+import android.content.ContextWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -50,7 +51,7 @@ public class FeedbackHostLifecycleTest {
         controller = activityController;
         TestFeedbackActivity activity = activityController.setup().get();
         AtomicInteger actionCalls = new AtomicInteger();
-        FeedbackCenter.show(activity, new FeedbackMessage("Favorite removed",
+        FeedbackCenter.show(new ContextWrapper(activity), new FeedbackMessage("Favorite removed",
             FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL,
             "favorite", 5000, false, "Undo", ignored -> actionCalls.incrementAndGet()));
 

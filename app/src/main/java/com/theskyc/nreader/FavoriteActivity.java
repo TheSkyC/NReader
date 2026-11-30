@@ -23,6 +23,8 @@ import com.theskyc.nreader.adapters.FavoriteAdapter;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.PageSwitcher;
 import com.theskyc.nreader.components.widgets.LiveSearchResults;
 import com.theskyc.nreader.components.widgets.ResultsSearchView;
@@ -31,7 +33,6 @@ import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
-import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Objects;
 
@@ -170,9 +171,15 @@ public class FavoriteActivity extends BaseActivity {
         if (adapter.getItemCount() == 0) {
             showContentState(R.string.favorites_load_failed, R.drawable.ic_refresh, true);
         } else {
-            Snackbar.make(findViewById(android.R.id.content), R.string.favorites_load_failed, Snackbar.LENGTH_LONG)
-                .setAction(R.string.retry, view -> adapter.forceReload()).show();
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.favorites_load_failed),
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "favorites-load", 6000, false, getString(R.string.retry),
+                activity -> ((FavoriteActivity) activity).retryFavorites()));
         }
+    }
+
+    private void retryFavorites() {
+        if (adapter != null) adapter.forceReload();
     }
 
     private void showContentState(int message, int icon, boolean retry) {
