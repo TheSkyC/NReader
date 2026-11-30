@@ -2,6 +2,7 @@
 package com.theskyc.nreader.async.downloader;
 
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.net.Uri;
 
 import androidx.annotation.NonNull;
@@ -17,6 +18,9 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
@@ -25,6 +29,7 @@ import org.json.JSONException;
 import java.io.IOException;
 import java.util.List;
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class DownloadGalleryV2 extends Worker {
@@ -70,6 +75,7 @@ public class DownloadGalleryV2 extends Worker {
 
     private static void enqueue(Context context, GalleryDownloaderManager manager) {
         Context application = context.getApplicationContext();
+        WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(findFeedbackHost(context));
         DownloadTaskStore.execute(() -> {
             int error = 0;
             try {
@@ -81,10 +87,23 @@ public class DownloadGalleryV2 extends Worker {
             }
             if (error != 0) {
                 int message = error;
-                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
-                    android.widget.Toast.makeText(application, message, android.widget.Toast.LENGTH_LONG).show());
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    GeneralActivity activity = feedbackHost.get();
+                    if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+                    FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(message),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.IMPORTANT,
+                        "download-enqueue-" + message, 5000, false, null, null));
+                });
             }
         });
+    }
+
+    @Nullable
+    private static GeneralActivity findFeedbackHost(Context context) {
+        while (context instanceof ContextWrapper && !(context instanceof GeneralActivity)) {
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return context instanceof GeneralActivity ? (GeneralActivity) context : null;
     }
 
     public static void loadDownloads(Context context) {

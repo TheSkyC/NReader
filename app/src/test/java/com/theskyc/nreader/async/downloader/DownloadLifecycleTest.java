@@ -4,6 +4,8 @@ package com.theskyc.nreader.async.downloader;
 import android.app.Application;
 import android.content.Context;
 
+import androidx.appcompat.app.AppCompatActivity;
+
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -16,8 +18,10 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
@@ -78,6 +82,22 @@ public class DownloadLifecycleTest {
         assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
         assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
         assertFalse(downloader.canBeFetched());
+    }
+
+    @Test
+    public void queuedManagerKeepsApplicationContextInsteadOfActivity() throws Exception {
+        ActivityController<AppCompatActivity> controller =
+            Robolectric.buildActivity(AppCompatActivity.class).setup();
+        try {
+            GalleryDownloaderManager manager = new GalleryDownloaderManager(
+                controller.get(), "Test", null, 123);
+            java.lang.reflect.Field contextField = GalleryDownloaderManager.class.getDeclaredField("context");
+            contextField.setAccessible(true);
+
+            assertSame(context, contextField.get(manager));
+        } finally {
+            controller.pause().stop().destroy();
+        }
     }
 
     @Test
