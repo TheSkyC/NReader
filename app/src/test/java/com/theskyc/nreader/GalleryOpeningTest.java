@@ -63,6 +63,53 @@ public class GalleryOpeningTest {
         + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}";
 
     @Test
+    public void localGalleryCoverIsNotRestartedOnNetworkRecovery() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previous =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(
+            com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            File folder = new File(application.getCacheDir(), "local-cover-recovery-test");
+            assertTrue(folder.isDirectory() || folder.mkdirs());
+            File page = new File(folder, "1.jpg");
+            assertTrue(page.isFile() || page.createNewFile());
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new LocalGallery(folder, true));
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                android.widget.ImageView cover = activity.findViewById(R.id.gallery_cover);
+                com.bumptech.glide.request.target.DrawableImageViewTarget target =
+                    com.theskyc.nreader.utility.DebugImageMask.target(cover);
+                com.bumptech.glide.Glide.with(activity).clear(target);
+                AtomicInteger clears = new AtomicInteger();
+                com.bumptech.glide.request.Request original = (com.bumptech.glide.request.Request)
+                    java.lang.reflect.Proxy.newProxyInstance(com.bumptech.glide.request.Request.class.getClassLoader(),
+                        new Class<?>[]{com.bumptech.glide.request.Request.class}, (proxy, method, arguments) -> {
+                            if (method.getName().equals("clear")) { clears.incrementAndGet(); return null; }
+                            if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                            if (method.getName().equals("equals")) return proxy == arguments[0];
+                            if (method.getReturnType() == boolean.class) return false;
+                            return null;
+                        });
+                target.setRequest(original);
+                com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                    com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(0, clears.get());
+                assertTrue(target.getRequest() == original);
+                target.setRequest(null);
+            }
+        } finally {
+            Global.initFromShared(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previous);
+        }
+    }
+
+    @Test
     public void requestedPageOpensFromRecentDetailCacheWhenImageNetworkIsDisabled() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);

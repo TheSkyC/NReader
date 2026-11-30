@@ -234,7 +234,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     }
 
     public void reloadAttachedImages(@Nullable RecyclerView recycler) {
-        if (recycler == null || recycler.getAdapter() != this) return;
+        if (gallery.isLocal() || recycler == null || recycler.getAdapter() != this) return;
         for (int index = 0; index < recycler.getChildCount(); index++) {
             RecyclerView.ViewHolder child = recycler.getChildViewHolder(recycler.getChildAt(index));
             if (!(child instanceof ViewHolder) || child.getBindingAdapter() != this) continue;
@@ -243,10 +243,13 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             ViewHolder holder = (ViewHolder) child;
             switch (positionToType(position)) {
                 case HEADER:
-                    loadHeaderCover(holder);
+                    File firstPage = directory == null ? null : directory.getPage(1);
+                    if (firstPage == null || !firstPage.exists()) loadHeaderCover(holder);
                     break;
                 case PAGE:
-                    loadImageOnPolicy(holder.master.findViewById(R.id.image), position);
+                    File localPage = directory == null ? null : directory.getPage(position);
+                    if (localPage == null || !localPage.exists())
+                        loadImageOnPolicy(holder.master.findViewById(R.id.image), position);
                     break;
                 case RELATED:
                     RecyclerView related = holder.master.findViewById(R.id.recycler);
