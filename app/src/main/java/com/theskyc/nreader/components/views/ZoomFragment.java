@@ -39,6 +39,7 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
+import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
 import com.theskyc.nreader.components.reader.ReaderScaleMode;
 import com.theskyc.nreader.components.reader.ReaderImageFilter;
@@ -81,6 +82,7 @@ public class ZoomFragment extends Fragment {
     private boolean completedDownload = false;
     private boolean cacheOnlyRequest;
     @Nullable private ReaderCacheOrigin cacheOrigin;
+    private ReaderPageLoadState pageLoadState = ReaderPageLoadState.LOADING;
     private ImageViewTarget<Drawable> target = null;
     private boolean loadOnCreate = true;
 
@@ -220,6 +222,7 @@ public class ZoomFragment extends Fragment {
             @Override
             public void onLoadStarted(@Nullable Drawable placeholder) {
                 super.onLoadStarted(placeholder);
+                pageLoadState = ReaderPageLoadState.LOADING;
                 cacheOrigin = null;
                 notifyCacheOriginChanged();
                 loadingView.setVisibility(View.VISIBLE);
@@ -234,6 +237,8 @@ public class ZoomFragment extends Fragment {
                 loadingView.setVisibility(View.GONE);
                 ReaderLoadErrorMessage.apply(errorMessage, pageFile == null && url != null);
                 errorView.setVisibility(View.VISIBLE);
+                pageLoadState = ReaderPageLoadState.FAILED;
+                notifyCacheOriginChanged();
             }
 
             @Override
@@ -245,11 +250,14 @@ public class ZoomFragment extends Fragment {
                 scalePhoto(resource);
                 if (resource instanceof Animatable)
                     ((Animatable) resource).start();
+                pageLoadState = ReaderPageLoadState.READY;
+                notifyCacheOriginChanged();
             }
 
             @Override
             public void onLoadCleared(@Nullable Drawable placeholder) {
                 super.onLoadCleared(placeholder);
+                pageLoadState = ReaderPageLoadState.LOADING;
                 cacheOrigin = null;
                 notifyCacheOriginChanged();
                 loadingView.setVisibility(View.GONE);
@@ -322,6 +330,11 @@ public class ZoomFragment extends Fragment {
         return cacheOrigin;
     }
 
+    @NonNull
+    public ReaderPageLoadState getPageLoadState() {
+        return pageLoadState;
+    }
+
     private void notifyCacheOriginChanged() {
         if (getActivity() instanceof ZoomActivity)
             ((ZoomActivity) getActivity()).onReaderPageCacheOriginChanged(pageIndex);
@@ -344,9 +357,11 @@ public class ZoomFragment extends Fragment {
     private void retryPage() {
         String path = requireArguments().getString("DIRECTORY_PATH");
         if (path == null) {
+            notifyLoadInvalidated();
             loadImage();
             return;
         }
+        notifyLoadInvalidated();
         int generation = ++retryGeneration;
         retryPending = true;
         ImageViewTarget<Drawable> expectedTarget = target;
@@ -384,7 +399,11 @@ public class ZoomFragment extends Fragment {
         if (!force && current != null && current.isRunning()) return;
         retryGeneration++;
         retryPending = false;
-        if (force) clearRequest();
+        if (force) {
+            notifyLoadInvalidated();
+            clearRequest();
+        }
+        pageLoadState = ReaderPageLoadState.LOADING;
         if (pageFile == null && url == null) {
             target.onLoadFailed(null);
             return;
@@ -460,6 +479,11 @@ public class ZoomFragment extends Fragment {
         }
     }
 
+    private void notifyLoadInvalidated() {
+        if (getActivity() instanceof ZoomActivity)
+            ((ZoomActivity) getActivity()).onReaderPageLoadInvalidated(pageIndex);
+    }
+
     @Override
     public void onDestroyView() {
         retryGeneration++;
@@ -471,6 +495,7 @@ public class ZoomFragment extends Fragment {
         completedDownload = false;
         cacheOnlyRequest = false;
         cacheOrigin = null;
+        pageLoadState = ReaderPageLoadState.LOADING;
         target = null;
         photoView = null;
         loadingView = null;

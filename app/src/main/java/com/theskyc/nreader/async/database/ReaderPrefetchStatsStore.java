@@ -86,7 +86,13 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
     }
 
     public void recordVisibleWait(long elapsedMillis) {
-        if (elapsedMillis < 0) throw new IllegalArgumentException("Visible wait cannot be negative");
+        recordVisibleWaitTotals(1, elapsedMillis);
+    }
+
+    public void recordVisibleWaitTotals(long sampleCount, long elapsedMillis) {
+        if (sampleCount < 0 || elapsedMillis < 0 || (sampleCount == 0 && elapsedMillis != 0))
+            throw new IllegalArgumentException("Invalid visible wait totals");
+        if (sampleCount == 0) return;
         database.beginTransaction();
         try (Cursor cursor = database.rawQuery("SELECT visible_wait_samples, visible_wait_millis FROM `"
             + TABLE + "` WHERE id=1", null)) {
@@ -97,7 +103,7 @@ public final class ReaderPrefetchStatsStore implements AutoCloseable {
                 millis = cursor.getLong(1);
             }
             ContentValues values = new ContentValues();
-            values.put("visible_wait_samples", saturatedAdd(samples, 1));
+            values.put("visible_wait_samples", saturatedAdd(samples, sampleCount));
             values.put("visible_wait_millis", saturatedAdd(millis, elapsedMillis));
             database.update(TABLE, values, "id=1", null);
             database.setTransactionSuccessful();

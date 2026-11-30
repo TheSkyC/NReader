@@ -84,6 +84,22 @@ public class ReaderPrefetchStatsStoreTest {
         }
     }
 
+    @Test public void aggregatesBatchedWaitTotalsWithoutOverflow() {
+        store.recordVisibleWaitTotals(3, 120);
+        store.recordVisibleWaitTotals(2, 80);
+        assertEquals(5, store.stats().visibleWaitSamples);
+        assertEquals(200, store.stats().visibleWaitMillis);
+        store.recordVisibleWaitTotals(Long.MAX_VALUE, Long.MAX_VALUE);
+        assertEquals(Long.MAX_VALUE, store.stats().visibleWaitSamples);
+        assertEquals(Long.MAX_VALUE, store.stats().visibleWaitMillis);
+        try {
+            store.recordVisibleWaitTotals(0, 1);
+            fail("Elapsed time requires at least one sample");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(Long.MAX_VALUE, store.stats().visibleWaitMillis);
+        }
+    }
+
     @Test public void upgradePreservesPrefetchTotals() throws Exception {
         java.io.File directory = java.nio.file.Files.createTempDirectory("reader-stats-upgrade").toFile();
         java.io.File file = new java.io.File(directory, "reader-prefetch-stats.db");

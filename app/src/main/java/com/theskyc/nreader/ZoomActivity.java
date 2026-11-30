@@ -94,6 +94,8 @@ import com.theskyc.nreader.components.reader.ReaderPrefetchPlan;
 import com.theskyc.nreader.components.reader.ReaderPrefetchByteBudget;
 import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
 import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
+import com.theskyc.nreader.components.reader.ReaderPageLoadState;
+import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.ZoomFragment;
 import com.theskyc.nreader.components.views.DoublePageFragment;
@@ -235,7 +237,13 @@ public class ZoomActivity extends GeneralActivity {
         @Override public void onLost(@NonNull Network network) { handleReaderNetworkChange(); }
     };
     private final Runnable readerPrefetchPolicyRefresh = this::refreshReaderPrefetchPolicy;
+    private final Runnable visibleWaitRefresh = this::updateVisibleWait;
     private boolean readerResumed;
+    private long visibleWaitSamples;
+    private long visibleWaitMillis;
+    private int visibleWaitTarget = -1;
+    private int visibleWaitMode = -1;
+    private final ReaderVisibleWaitTracker visibleWaitTracker = new ReaderVisibleWaitTracker(this::accumulateVisibleWait);
     private Global.DataUsageType lastImagePolicy;
     private final java.util.function.Consumer<NetworkUtil.ConnectionType> imageNetworkObserver = this::onImageNetworkChanged;
     private boolean prefetchSuspendedForMemory;
@@ -439,6 +447,7 @@ public class ZoomActivity extends GeneralActivity {
                 if (continuousMode || switchingReaderMode) return;
                 int oldPage = actualPage;
                 actualPage = readerNavigation.currentPage();
+                beginVisibleWait();
                 if (!initializingPager && initialPosition.page != actualPage + 1) {
                     initialPosition = new ReadingPosition(actualPage + 1, 0f);
                 }
@@ -540,7 +549,12 @@ public class ZoomActivity extends GeneralActivity {
             adapter.setTilesActive(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
             adapter.setOnPageDoubleTapListener((ignored, x, y) -> continuousZoomViewport.toggleDoubleTapZoom(x, y));
             adapter.setOnAccessibilityToggleControls(this::toggleReaderControls);
-            adapter.setOnPageLoadChanged(this::updateReaderCacheStatusMenu);
+            adapter.setOnPageLoadInvalidated(this::onReaderPageLoadInvalidated);
+            adapter.setOnPageLoadChanged(() -> {
+                updateReaderCacheStatusMenu();
+                beginVisibleWait();
+                updateVisibleWait();
+            });
             continuousReader.setAdapter(adapter);
             readerNavigation = new ContinuousReaderNavigation(continuousReader, layout, page, this::onContinuousPageChanged);
             continuousReader.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -554,6 +568,7 @@ public class ZoomActivity extends GeneralActivity {
 
                 @Override
                 public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                    beginVisibleWait();
                     if (readerStatusOverlay != null) readerStatusOverlay.onReaderActivity();
                 }
             });
@@ -582,6 +597,7 @@ public class ZoomActivity extends GeneralActivity {
         setPageText(page + 1);
         pageSlider.setValue(page);
         switchingReaderMode = false;
+        beginVisibleWait();
         if (!continuousMode && prefetchQueue != null) {
             makeNearRequests(page);
             updateReaderPrefetch(page, page);
@@ -619,6 +635,7 @@ public class ZoomActivity extends GeneralActivity {
         setPageText(actualPage + 1);
         pageSlider.setValue(actualPage);
         switchingReaderMode = false;
+        beginVisibleWait();
         makeNearRequests(actualPage);
         if (prefetchQueue != null) updateReaderPrefetch(actualPage, actualPage);
     }
@@ -687,6 +704,7 @@ public class ZoomActivity extends GeneralActivity {
     private void onContinuousPageChanged(int page) {
         if (!continuousMode) return;
         actualPage = page;
+        beginVisibleWait();
         setPageText(page + 1);
         pageSlider.setValue(page);
         updateReaderCacheStatusMenu();
@@ -894,6 +912,10 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onPause() {
         readerResumed = false;
+        visibleWaitTracker.cancel();
+        visibleWaitTarget = -1;
+        readerHandler.removeCallbacks(visibleWaitRefresh);
+        flushVisibleWaitStats();
         readerHandler.removeCallbacks(readerPrefetchPolicyRefresh);
         stopAutoScroll();
         if (prefetchQueue != null) prefetchQueue.cancelAll();
@@ -906,6 +928,7 @@ public class ZoomActivity extends GeneralActivity {
     protected void onResume() {
         super.onResume();
         readerResumed = true;
+        beginVisibleWait();
         prefetchSuspendedForMemory = false;
         if (readerStatusOverlay != null) readerStatusOverlay.onResume();
         if (prefetchQueue != null) updateReaderPrefetch(actualPage, actualPage);
@@ -934,6 +957,7 @@ public class ZoomActivity extends GeneralActivity {
         long prefetchedBytes = prefetchByteBudget.consumedBytes();
         long cancelledPrefetchRequests = prefetchQueue == null ? 0 : prefetchQueue.cancelledCount();
         Context application = getApplicationContext();
+        flushVisibleWaitStats();
         recordReaderPrefetchStats(application, prefetchedBytes, cancelledPrefetchRequests);
         prefetchByteBudget.closeAndNotify(finalBytes -> {
             long unrecordedBytes = finalBytes - prefetchedBytes;
@@ -2274,9 +2298,120 @@ public class ZoomActivity extends GeneralActivity {
         item.setIcon(bookmarked ? R.drawable.ic_bookmark : R.drawable.ic_bookmark_border);
     }
 
+    private void accumulateVisibleWait(long millis) {
+        if (visibleWaitSamples < Long.MAX_VALUE) visibleWaitSamples++;
+        visibleWaitMillis = visibleWaitMillis > Long.MAX_VALUE - millis
+            ? Long.MAX_VALUE : visibleWaitMillis + millis;
+    }
+
+    private void flushVisibleWaitStats() {
+        long samples = visibleWaitSamples;
+        long millis = visibleWaitMillis;
+        if (samples == 0) return;
+        visibleWaitSamples = 0;
+        visibleWaitMillis = 0;
+        Context application = getApplicationContext();
+        ReaderPrefetchStatsStore.executeIo(() -> {
+            try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+                store.recordVisibleWaitTotals(samples, millis);
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to save reader wait metrics", error);
+            }
+        });
+    }
+
+    private int currentWaitMode() {
+        return continuousMode ? 2 : doublePageMode ? 1 : 0;
+    }
+
+    private int currentWaitTarget() {
+        int page = readerNavigation.currentPage();
+        return doublePageMode && !continuousMode
+            ? SpreadReaderNavigation.firstPageForSpread(
+                SpreadReaderNavigation.spreadForPage(page, gallery.getPageCount()), gallery.getPageCount())
+            : page;
+    }
+
+    private void beginVisibleWait() {
+        if (!readerResumed || switchingReaderMode || readerNavigation == null || gallery == null) return;
+        int target = currentWaitTarget();
+        if (target < 0 || target >= gallery.getPageCount()) return;
+        int mode = currentWaitMode();
+        if (mode == 2 && !isContinuousPageVisible(target)) {
+            visibleWaitTracker.cancel();
+            visibleWaitTarget = -1;
+            return;
+        }
+        if (target == visibleWaitTarget && mode == visibleWaitMode) return;
+        visibleWaitTarget = target;
+        visibleWaitMode = mode;
+        ReaderPageLoadState state = currentVisiblePageState(target, mode);
+        visibleWaitTracker.begin(SystemClock.elapsedRealtime(), state == ReaderPageLoadState.READY,
+            state == ReaderPageLoadState.FAILED);
+    }
+
+    private void updateVisibleWait() {
+        if (!readerResumed || switchingReaderMode || readerNavigation == null || gallery == null
+            || visibleWaitTarget != currentWaitTarget() || visibleWaitMode != currentWaitMode()) return;
+        if (visibleWaitMode == 2 && !isContinuousPageVisible(visibleWaitTarget)) {
+            visibleWaitTracker.cancel();
+            visibleWaitTarget = -1;
+            return;
+        }
+        ReaderPageLoadState state = currentVisiblePageState(visibleWaitTarget, visibleWaitMode);
+        visibleWaitTracker.update(SystemClock.elapsedRealtime(), state == ReaderPageLoadState.READY,
+            state == ReaderPageLoadState.FAILED);
+    }
+
+    private boolean isContinuousPageVisible(int page) {
+        RecyclerView.LayoutManager manager = continuousReader.getLayoutManager();
+        if (!(manager instanceof LinearLayoutManager)) return false;
+        LinearLayoutManager layout = (LinearLayoutManager) manager;
+        int first = layout.findFirstVisibleItemPosition();
+        int last = layout.findLastVisibleItemPosition();
+        return first != RecyclerView.NO_POSITION && page >= first && page <= last
+            && continuousReader.findViewHolderForAdapterPosition(page) != null;
+    }
+
+    private ReaderPageLoadState currentVisiblePageState(int page, int mode) {
+        if (mode == 2) {
+            RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);
+            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+            return holder != null && adapter instanceof ContinuousPageAdapter
+                ? ((ContinuousPageAdapter) adapter).pageLoadState(holder) : ReaderPageLoadState.LOADING;
+        }
+        ReaderPageLoadState first = pagedLoadState(page);
+        if (mode != 1) return first;
+        int spread = SpreadReaderNavigation.spreadForPage(page, gallery.getPageCount());
+        int secondPage = SpreadReaderNavigation.secondPageForSpread(spread, gallery.getPageCount());
+        if (secondPage < 0) return first;
+        ReaderPageLoadState second = pagedLoadState(secondPage);
+        if (first == ReaderPageLoadState.FAILED || second == ReaderPageLoadState.FAILED)
+            return ReaderPageLoadState.FAILED;
+        return first == ReaderPageLoadState.READY && second == ReaderPageLoadState.READY
+            ? ReaderPageLoadState.READY : ReaderPageLoadState.LOADING;
+    }
+
+    private ReaderPageLoadState pagedLoadState(int page) {
+        ZoomFragment fragment = getActualFragment(page);
+        return fragment == null ? ReaderPageLoadState.LOADING : fragment.getPageLoadState();
+    }
+
     public void onReaderPageCacheOriginChanged(int page) {
+        updateVisibleWait();
+        readerHandler.removeCallbacks(visibleWaitRefresh);
+        readerHandler.post(visibleWaitRefresh);
         if (readerNavigation == null || page != readerNavigation.currentPage()) return;
         updateReaderCacheStatusMenu();
+    }
+
+    public void onReaderPageLoadInvalidated(int page) {
+        if (!readerResumed || switchingReaderMode || visibleWaitTarget < 0 || gallery == null) return;
+        int secondPage = visibleWaitMode == 1
+            ? SpreadReaderNavigation.secondPageForSpread(
+                SpreadReaderNavigation.spreadForPage(visibleWaitTarget, gallery.getPageCount()),
+                gallery.getPageCount()) : -1;
+        if (page == visibleWaitTarget || page == secondPage) visibleWaitTracker.cancel();
     }
 
     private void updateReaderCacheStatusMenu() {

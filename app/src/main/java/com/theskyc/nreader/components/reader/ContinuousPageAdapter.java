@@ -59,6 +59,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 public final class ContinuousPageAdapter extends RecyclerView.Adapter<ContinuousPageAdapter.Holder> {
     private static final int MAX_DECODE_WIDTH = 2048;
@@ -81,6 +82,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     @Nullable private OnPageDoubleTapListener onPageDoubleTap;
     @Nullable private Runnable onAccessibilityToggleControls;
     @Nullable private Runnable onPageLoadChanged;
+    @Nullable private IntConsumer onPageLoadInvalidated;
     @Nullable private BiConsumer<View, Runnable> imageTransition;
     @Nullable private Consumer<View> imageTransitionCancellation;
     private final Executor retryExecutor;
@@ -250,6 +252,14 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
 
     public void setOnPageLoadChanged(@Nullable Runnable listener) {
         onPageLoadChanged = listener;
+    }
+
+    public void setOnPageLoadInvalidated(@Nullable IntConsumer listener) {
+        onPageLoadInvalidated = listener;
+    }
+
+    private void invalidatePageLoad(int page) {
+        if (onPageLoadInvalidated != null) onPageLoadInvalidated.accept(page);
     }
 
     private void notifyPageLoadChanged() {
@@ -543,6 +553,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     }
 
     private void retry(@NonNull Holder holder, int page) {
+        invalidatePageLoad(page);
         cancelImageTransition(holder);
         clearTiles(holder);
         if (directoryPath == null) {
@@ -651,8 +662,10 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             if (!(child instanceof Holder) || child.getBindingAdapter() != this) continue;
             Holder holder = (Holder) child;
             int page = holder.getBindingAdapterPosition();
-            if (page != RecyclerView.NO_POSITION && holder.cacheOnlyRequest && !holder.retryPending)
+            if (page != RecyclerView.NO_POSITION && holder.cacheOnlyRequest && !holder.retryPending) {
+                invalidatePageLoad(page);
                 load(holder, page);
+            }
         }
     }
 
@@ -661,6 +674,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         Holder holder = (Holder) viewHolder;
         int page = holder.getBindingAdapterPosition();
         if (holder.getBindingAdapter() != this || page == RecyclerView.NO_POSITION) return false;
+        invalidatePageLoad(page);
         int evicted = rotations.rotate(page);
         load(holder, page);
         if (evicted >= 0) notifyItemChanged(evicted);
@@ -680,6 +694,14 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     public ReaderCacheOrigin cacheOrigin(@NonNull RecyclerView.ViewHolder viewHolder) {
         if (!(viewHolder instanceof Holder) || loadedSource(viewHolder) == null) return null;
         return ((Holder) viewHolder).cacheOrigin;
+    }
+
+    @NonNull
+    public ReaderPageLoadState pageLoadState(@NonNull RecyclerView.ViewHolder viewHolder) {
+        if (!(viewHolder instanceof Holder)) return ReaderPageLoadState.LOADING;
+        Holder holder = (Holder) viewHolder;
+        if (holder.error.getVisibility() == View.VISIBLE) return ReaderPageLoadState.FAILED;
+        return loadedSource(holder) != null ? ReaderPageLoadState.READY : ReaderPageLoadState.LOADING;
     }
 
     @Nullable

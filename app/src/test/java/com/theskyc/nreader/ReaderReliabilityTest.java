@@ -10,6 +10,7 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.Looper;
 import android.view.KeyEvent;
@@ -40,10 +41,13 @@ import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
+import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
 import com.theskyc.nreader.components.reader.ReaderPageRotations;
+import com.theskyc.nreader.components.reader.ReaderPageLoadState;
+import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
 import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
 import com.theskyc.nreader.components.reader.ReaderScaleMode;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
@@ -93,6 +97,118 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class ReaderReliabilityTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void pagedLoadStateFollowsDisplayedTargetInsteadOfOldDrawable() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, galleryFolder())).setup()) {
+                ZoomActivity activity = controller.get();
+                com.theskyc.nreader.api.components.Gallery remote = new com.theskyc.nreader.api.components.Gallery(
+                    null, "{\"id\":42,\"num_pages\":1,\"pages\":[{\"path\":\"1.png\"}]}", null, false);
+                ZoomFragment fragment = ZoomFragment.newDeferredInstance(remote, 0, null,
+                    ReaderScaleMode.SMART, 0, false, 0, 0, 0, 0f);
+                activity.getSupportFragmentManager().beginTransaction()
+                    .add(android.R.id.content, fragment, "wait-state-test").commitNow();
+                ImageViewTarget<Drawable> target = ReflectionHelpers.getField(fragment, "target");
+                target.onLoadStarted(null);
+                PhotoView photo = ReflectionHelpers.getField(fragment, "photoView");
+                photo.setImageDrawable(new ColorDrawable(Color.RED));
+                ReflectionHelpers.setField(fragment, "completedDownload", true);
+                assertEquals(ReaderPageLoadState.LOADING, fragment.getPageLoadState());
+                target.onResourceReady(new ColorDrawable(Color.BLUE), null);
+                assertEquals(ReaderPageLoadState.READY, fragment.getPageLoadState());
+                target.onLoadFailed(null);
+                assertEquals(ReaderPageLoadState.FAILED, fragment.getPageLoadState());
+                target.onLoadCleared(null);
+                assertEquals(ReaderPageLoadState.LOADING, fragment.getPageLoadState());
+            }
+        }
+    }
+
+    @Test
+    public void replacingVisiblePageRequestDiscardsPendingWait() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, galleryFolder())).setup()) {
+                ZoomActivity activity = controller.get();
+                ReflectionHelpers.setField(activity, "visibleWaitTarget", 0);
+                ReflectionHelpers.setField(activity, "visibleWaitMode", 0);
+                ReaderVisibleWaitTracker tracker = ReflectionHelpers.getField(activity, "visibleWaitTracker");
+                long initial = ReflectionHelpers.getField(activity, "visibleWaitSamples");
+                tracker.begin(100, false, false);
+                activity.onReaderPageLoadInvalidated(1);
+                tracker.update(110, true, false);
+                assertEquals(initial + 1, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
+                tracker.begin(200, false, false);
+                activity.onReaderPageLoadInvalidated(0);
+                tracker.update(220, true, false);
+                assertEquals(initial + 1, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
+            }
+        }
+    }
+
+    @Test
+    public void pausingReaderFlushesCompletedWaitsAndCancelsPendingWait() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, galleryFolder())).setup()) {
+                ZoomActivity activity = controller.get();
+                ReaderVisibleWaitTracker tracker = ReflectionHelpers.getField(activity, "visibleWaitTracker");
+                CountDownLatch priorWrites = new CountDownLatch(1);
+                ReaderPrefetchStatsStore.executeIo(priorWrites::countDown);
+                assertTrue(priorWrites.await(10, TimeUnit.SECONDS));
+                long before;
+                try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+                    before = store.stats().visibleWaitSamples;
+                }
+                ReflectionHelpers.setField(activity, "visibleWaitSamples", 2L);
+                ReflectionHelpers.setField(activity, "visibleWaitMillis", 150L);
+                tracker.begin(100, false, false);
+                controller.pause();
+                tracker.update(200, true, false);
+                assertEquals(0L, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
+                CountDownLatch saved = new CountDownLatch(1);
+                ReaderPrefetchStatsStore.executeIo(saved::countDown);
+                assertTrue(saved.await(10, TimeUnit.SECONDS));
+                try (ReaderPrefetchStatsStore store = ReaderPrefetchStatsStore.open(application)) {
+                    assertEquals(before + 2, store.stats().visibleWaitSamples);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void continuousWaitCancelsWhenTargetIsNotAttached() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean("reader_continuous_vertical", true).commit();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, galleryFolder())).setup()) {
+                ZoomActivity activity = controller.get();
+                assertTrue((boolean) ReflectionHelpers.getField(activity, "continuousMode"));
+                RecyclerView reader = activity.findViewById(R.id.continuous_reader);
+                ReflectionHelpers.callInstanceMethod(activity, "beginVisibleWait");
+                assertEquals(0, (int) ReflectionHelpers.getField(activity, "visibleWaitTarget"));
+                reader.setAdapter(null);
+                ReflectionHelpers.callInstanceMethod(activity, "beginVisibleWait");
+                assertEquals(-1, (int) ReflectionHelpers.getField(activity, "visibleWaitTarget"));
+            }
+        }
+    }
 
     @Test
     public void pagedReaderRetriesCacheOnlyPageWhenNetworkReturns() throws Exception {
@@ -507,6 +623,49 @@ public class ReaderReliabilityTest {
                 navigation = ReflectionHelpers.getField(activity, "readerNavigation");
                 assertFalse(navigation instanceof SpreadReaderNavigation);
                 assertEquals(3, navigation.pageCount());
+            }
+        }
+    }
+
+    @Test
+    public void doublePageWaitCompletesAfterBothPagesAreReady() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean("reader_double_page", true).putBoolean("instant_page_turn", true).commit();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                ZoomActivity activity = controller.get();
+                LocalGallery gallery = new LocalGallery(folder, true);
+                DoublePageFragment spread = DoublePageFragment.newDeferredInstance(gallery, 1, 2,
+                    gallery.getGalleryFolder(), ReaderScaleMode.SMART, 0, false, 0, 0, 0, 0f);
+                activity.getSupportFragmentManager().beginTransaction()
+                    .add(android.R.id.content, spread, "f1").commitNow();
+                ReaderNavigation navigation = new ReaderNavigation() {
+                    @Override public int currentPage() { return 1; }
+                    @Override public int pageCount() { return 3; }
+                    @Override public void goToPage(int page, boolean smooth) { }
+                };
+                ReflectionHelpers.setField(activity, "readerNavigation", navigation);
+                ZoomFragment first = spread.pageFragment(1);
+                ZoomFragment second = spread.pageFragment(2);
+                assertNotNull(first);
+                assertNotNull(second);
+                ReflectionHelpers.setField(first, "pageLoadState", ReaderPageLoadState.READY);
+                ReflectionHelpers.setField(second, "pageLoadState", ReaderPageLoadState.LOADING);
+                ReflectionHelpers.setField(activity, "visibleWaitTarget", 1);
+                ReflectionHelpers.setField(activity, "visibleWaitMode", 1);
+                ReaderVisibleWaitTracker tracker = ReflectionHelpers.getField(activity, "visibleWaitTracker");
+                long initial = ReflectionHelpers.getField(activity, "visibleWaitSamples");
+                tracker.begin(android.os.SystemClock.elapsedRealtime(), false, false);
+                activity.onReaderPageCacheOriginChanged(1);
+                assertEquals(initial, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
+                ReflectionHelpers.setField(second, "pageLoadState", ReaderPageLoadState.READY);
+                activity.onReaderPageCacheOriginChanged(2);
+                assertEquals(initial + 1, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
             }
         }
     }
