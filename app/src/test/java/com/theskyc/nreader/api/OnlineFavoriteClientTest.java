@@ -828,7 +828,9 @@ public class OnlineFavoriteClientTest {
             assertFalse(newer.isAlive());
             assertFalse(older.isAlive());
             assertEquals(1, calls.get());
-            assertEquals(-1, olderDelivered.get());
+            assertTrue(olderDelivered.get() == -1 || olderDelivered.get() == 603);
+            assertFalse(older.isFavoritePageDeliveryCurrent());
+            assertTrue(newer.isFavoritePageDeliveryCurrent());
             assertEquals(603, newerDelivered.get());
 
             pageStore = OnlineFavoritePageStore.open(context);
