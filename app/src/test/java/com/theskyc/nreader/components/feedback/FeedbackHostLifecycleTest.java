@@ -17,6 +17,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
 
@@ -63,12 +64,17 @@ public class FeedbackHostLifecycleTest {
             Robolectric.buildActivity(TestFeedbackActivity.class);
         controller = activityController;
         TestFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        EditText input = new EditText(activity);
+        ((ViewGroup) content.getChildAt(0)).addView(input);
+        layout(content);
+        assertTrue(input.requestFocus());
+        assertEquals(input, content.findFocus());
         AtomicInteger actionCalls = new AtomicInteger();
         FeedbackCenter.show(new ContextWrapper(activity), new FeedbackMessage("Favorite removed",
             FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL,
             "favorite", 5000, false, "Undo", ignored -> actionCalls.incrementAndGet()));
 
-        ViewGroup content = activity.findViewById(android.R.id.content);
         FeedbackHostView host = null;
         for (int index = 0; index < content.getChildCount(); index++) {
             if (content.getChildAt(index) instanceof FeedbackHostView) {
@@ -78,7 +84,7 @@ public class FeedbackHostLifecycleTest {
         assertNotNull(host);
         assertFalse(host.isFocusable());
         assertTrue(host.getChildCount() > 0);
-        assertNull(activity.getCurrentFocus());
+        assertEquals(input, content.findFocus());
 
         MaterialButton action = findAction(host);
         assertNotNull(action);
@@ -86,6 +92,7 @@ public class FeedbackHostLifecycleTest {
         action.performClick();
 
         assertEquals(1, actionCalls.get());
+        assertEquals(input, content.findFocus());
     }
 
     @Test
