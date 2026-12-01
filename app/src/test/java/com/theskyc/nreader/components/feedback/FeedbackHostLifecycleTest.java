@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import android.widget.ScrollView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.tabs.TabLayout;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
@@ -138,6 +139,32 @@ public class FeedbackHostLifecycleTest {
             current = parent instanceof View ? (View) parent : null;
         }
         return true;
+    }
+
+    @Test
+    public void galleryFeedbackDoesNotCoverTabs() {
+        ActivityController<GalleryLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(GalleryLayoutFeedbackActivity.class);
+        controller = activityController;
+        GalleryLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        TabLayout tabs = activity.findViewById(R.id.gallery_tabs);
+        layout(content, 1080, 1920);
+        FeedbackCenter.show(activity, new FeedbackMessage("Problem", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "gallery-tabs", 5000, false, null, null));
+        for (int pass = 0; pass < 4; pass++) {
+            layout(content, 1080, 1920);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        FeedbackHostView host = null;
+        for (int index = 0; index < content.getChildCount(); index++) {
+            if (content.getChildAt(index) instanceof FeedbackHostView) {
+                host = (FeedbackHostView) content.getChildAt(index);
+            }
+        }
+        assertNotNull(host);
+        assertTrue(tabs.getHeight() > 0);
+        assertTrue("Feedback overlaps gallery tabs", screenBounds(host.getChildAt(0)).top >= screenBounds(tabs).bottom);
     }
 
     @Test
@@ -977,6 +1004,18 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(R.layout.content_main);
+        }
+    }
+
+    public static class GalleryLayoutFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.app_bar_gallery);
+            TabLayout tabs = findViewById(R.id.gallery_tabs);
+            tabs.addTab(tabs.newTab().setText("Details"));
+            tabs.addTab(tabs.newTab().setText("Pages"));
         }
     }
 

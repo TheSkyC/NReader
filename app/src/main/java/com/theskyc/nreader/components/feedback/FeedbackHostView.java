@@ -106,7 +106,7 @@ final class FeedbackHostView extends FrameLayout {
         getViewTreeObserver().addOnScrollChangedListener(scrollListener);
         if (reservedSlot) getViewTreeObserver().addOnPreDrawListener(preDrawListener);
         card.setAlpha(0f);
-        card.setTranslationY(reservedSlot ? 0 : -dp(12));
+        card.setTranslationY(reservedSlot ? 0 : -dp(8));
         MaterialCardView shownCard = card;
         card.post(() -> {
             if (card != shownCard) return;
@@ -526,13 +526,17 @@ final class FeedbackHostView extends FrameLayout {
         View content = activity.findViewById(android.R.id.content);
         View appBar = findAppBar(content);
         if (appBar == null) appBar = activity.findViewById(R.id.toolbar);
-        if (appBar == null || appBar.getVisibility() != View.VISIBLE || appBar.getHeight() == 0) return dp(16);
+        View tabs = activity.findViewById(R.id.gallery_tabs);
         int[] contentLocation = new int[2];
-        int[] appBarLocation = new int[2];
         content.getLocationOnScreen(contentLocation);
-        appBar.getLocationOnScreen(appBarLocation);
-        if (reservedSlot) return dp(8);
-        return Math.max(dp(8), appBarLocation[1] + appBar.getHeight() - contentLocation[1] + dp(8));
+        int bottom = contentLocation[1] + dp(8);
+        int[] location = new int[2];
+        for (View control : new View[]{appBar, tabs}) {
+            if (control == null || !control.isShown() || control.getHeight() == 0) continue;
+            control.getLocationOnScreen(location);
+            bottom = Math.max(bottom, location[1] + control.getHeight());
+        }
+        return bottom - contentLocation[1] + dp(8);
     }
 
     private View findAppBar(View view) {
