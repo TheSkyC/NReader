@@ -47,6 +47,10 @@ final class FeedbackHostView extends FrameLayout {
     private final Runnable timeout = this::dismiss;
     private final ViewTreeObserver.OnGlobalLayoutListener layoutListener = this::updateLayout;
     private final ViewTreeObserver.OnScrollChangedListener scrollListener = this::updateLayout;
+    private final ViewTreeObserver.OnPreDrawListener preDrawListener = this::updateMovingControl;
+    private final Rect cacheControlBounds = new Rect();
+    private final Rect currentControlBounds = new Rect();
+    private final int[] controlLocation = new int[2];
     private MaterialCardView card;
     private Runnable dismissed;
     private long timeoutAt;
@@ -85,6 +89,7 @@ final class FeedbackHostView extends FrameLayout {
         addView(card, params);
         getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         getViewTreeObserver().addOnScrollChangedListener(scrollListener);
+        if (reservedSlot) getViewTreeObserver().addOnPreDrawListener(preDrawListener);
         card.setAlpha(0f);
         card.setTranslationY(reservedSlot ? 0 : -dp(12));
         MaterialCardView shownCard = card;
@@ -106,6 +111,8 @@ final class FeedbackHostView extends FrameLayout {
         handler.removeCallbacks(timeout);
         getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
         getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
+        getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
+        cacheControlBounds.setEmpty();
         if (card != null) removeView(card);
         card = null;
         dismissed = null;
@@ -214,6 +221,8 @@ final class FeedbackHostView extends FrameLayout {
         handler.removeCallbacks(timeout);
         getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
         getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
+        getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
+        cacheControlBounds.setEmpty();
         MaterialCardView oldCard = card;
         card = null;
         Runnable onDismissed = dismissed;
@@ -277,6 +286,28 @@ final class FeedbackHostView extends FrameLayout {
             params.setMarginEnd(0);
             card.setLayoutParams(params);
         }
+    }
+
+    private boolean updateMovingControl() {
+        View control = activity.findViewById(R.id.cached_content_indicator_button);
+        currentControlBounds.setEmpty();
+        if (control != null && control.isShown() && control.getWidth() > 0 && control.getHeight() > 0) {
+            control.getLocationOnScreen(controlLocation);
+            currentControlBounds.set(controlLocation[0], controlLocation[1],
+                controlLocation[0] + control.getWidth(), controlLocation[1] + control.getHeight());
+        }
+        if (currentControlBounds.equals(cacheControlBounds)) return true;
+        cacheControlBounds.set(currentControlBounds);
+        if (card == null) return true;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
+        int width = params.width;
+        int top = params.topMargin;
+        int start = params.getMarginStart();
+        int end = params.getMarginEnd();
+        int gravity = params.gravity;
+        updateLayout();
+        return width == params.width && top == params.topMargin && start == params.getMarginStart()
+            && end == params.getMarginEnd() && gravity == params.gravity;
     }
 
     @Nullable

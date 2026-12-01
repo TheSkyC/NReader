@@ -276,6 +276,42 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void homeFeedbackRepositionsWhenCacheControlMovesWithoutLayout() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        CacheStatusIndicator indicator = activity.findViewById(R.id.cached_content_indicator);
+        indicator.showStatus(true, "Cache");
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved", 5000, false, null, null));
+        for (int pass = 0; pass < 4; pass++) {
+            layout(root);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        View card = host.getChildAt(0);
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        int originalTop = ((FrameLayout.LayoutParams) card.getLayoutParams()).topMargin;
+
+        View control = activity.findViewById(R.id.cached_content_indicator_button);
+        control.setX(12);
+        control.setY(12);
+        assertTrue(Rect.intersects(screenBounds(card), screenBounds(control)));
+        assertTrue(root.getViewTreeObserver().dispatchOnPreDraw());
+
+        int movedTop = ((FrameLayout.LayoutParams) card.getLayoutParams()).topMargin;
+        assertTrue("Feedback must move below the translated control", movedTop > originalTop);
+        host.measure(View.MeasureSpec.makeMeasureSpec(host.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(host.getHeight(), View.MeasureSpec.EXACTLY));
+        host.layout(host.getLeft(), host.getTop(), host.getRight(), host.getBottom());
+        assertFalse(Rect.intersects(screenBounds(card), screenBounds(control)));
+        assertFalse(root.getViewTreeObserver().dispatchOnPreDraw());
+    }
+
+    @Test
     public void homeFeedbackAvoidsPageRetryWhenGalleryIsHidden() {
         ActivityController<HomeFeedbackActivity> activityController =
             Robolectric.buildActivity(HomeFeedbackActivity.class);
