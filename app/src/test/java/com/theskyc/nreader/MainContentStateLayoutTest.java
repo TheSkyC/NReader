@@ -33,7 +33,7 @@ public class MainContentStateLayoutTest {
         assertEquals(View.GONE, feedbackSlot.getVisibility());
         ConstraintLayout.LayoutParams refreshParams =
             (ConstraintLayout.LayoutParams) root.findViewById(R.id.refresher).getLayoutParams();
-        assertEquals(R.id.feedback_host_slot, refreshParams.topToBottom);
+        assertEquals(R.id.account_notice_slot, refreshParams.topToBottom);
         assertEquals(View.GONE, root.findViewById(R.id.content_state).getVisibility());
         View action = root.findViewById(R.id.content_state_action);
         assertTrue(action instanceof MaterialButton);
