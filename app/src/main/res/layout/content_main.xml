@@ -110,8 +110,9 @@
     <FrameLayout
         android:id="@+id/feedback_host_slot"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
         android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/page_switcher"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/account_notice_slot" />

@@ -75,10 +75,8 @@ public final class FeedbackCenter {
         reservedSlot = activity.findViewById(R.id.feedback_host_slot);
         hostParent = reservedSlot == null ? content : reservedSlot;
         host = new FeedbackHostView(activity, reservedSlot != null);
-        int height = reservedSlot == null
-            ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
         hostParent.addView(host, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, height));
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         drain();
     }
 

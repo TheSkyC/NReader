@@ -5,6 +5,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -32,6 +33,9 @@ import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackQueue.ScheduledMessage;
 import com.google.android.material.appbar.AppBarLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Activity-scoped floating feedback card. */
 final class FeedbackHostView extends FrameLayout {
     private final GeneralActivity activity;
@@ -39,6 +43,7 @@ final class FeedbackHostView extends FrameLayout {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::dismiss;
     private final ViewTreeObserver.OnGlobalLayoutListener layoutListener = this::updateLayout;
+    private final ViewTreeObserver.OnScrollChangedListener scrollListener = this::updateLayout;
     private MaterialCardView card;
     private Runnable dismissed;
     private long timeoutAt;
@@ -74,6 +79,7 @@ final class FeedbackHostView extends FrameLayout {
         params.setMargins(margin, reservedSlot ? dp(8) : topInset(), margin, 0);
         addView(card, params);
         getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+        getViewTreeObserver().addOnScrollChangedListener(scrollListener);
         card.setAlpha(0f);
         card.setTranslationY(-dp(12));
         card.post(() -> {
@@ -93,6 +99,7 @@ final class FeedbackHostView extends FrameLayout {
     void dismissSilently() {
         handler.removeCallbacks(timeout);
         getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
         if (card != null) removeView(card);
         card = null;
         dismissed = null;
@@ -194,6 +201,7 @@ final class FeedbackHostView extends FrameLayout {
     private void dismiss() {
         handler.removeCallbacks(timeout);
         getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+        getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
         MaterialCardView oldCard = card;
         card = null;
         Runnable onDismissed = dismissed;
@@ -221,12 +229,60 @@ final class FeedbackHostView extends FrameLayout {
         int maxWidth = dp(640);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
         int cardWidth = Math.min(maxWidth, width - dp(32));
-        int cardTop = topInset();
+        int cardTop = reservedSlot ? homeCardTop() : topInset();
         if (params.width != cardWidth || params.topMargin != cardTop) {
             params.width = cardWidth;
             params.topMargin = cardTop;
             card.setLayoutParams(params);
         }
+    }
+
+    private int homeCardTop() {
+        int minimum = dp(8);
+        if (card == null || card.getHeight() <= 0 || getHeight() <= 0) return minimum;
+        ViewGroup recycler = activity.findViewById(R.id.recycler);
+        if (recycler == null || !recycler.isShown()) return minimum;
+        int[] hostLocation = new int[2];
+        int[] recyclerLocation = new int[2];
+        getLocationOnScreen(hostLocation);
+        recycler.getLocationOnScreen(recyclerLocation);
+        int visibleTop = recyclerLocation[1];
+        int visibleBottom = visibleTop + recycler.getHeight();
+        List<Rect> controls = new ArrayList<>();
+        for (int index = 0; index < recycler.getChildCount(); index++) {
+            View item = recycler.getChildAt(index);
+            collectControlBounds(item.findViewById(R.id.gallery_favorite), hostLocation[1],
+                visibleTop, visibleBottom, controls);
+            collectControlBounds(item.findViewById(R.id.gallery_local_files), hostLocation[1],
+                visibleTop, visibleBottom, controls);
+        }
+        return avoidControls(minimum, getHeight(), card.getHeight(), dp(8), controls);
+    }
+
+    private void collectControlBounds(View control, int hostTop, int visibleTop, int visibleBottom,
+                                      List<Rect> controls) {
+        if (control == null || !control.isShown() || control.getHeight() <= 0) return;
+        int[] location = new int[2];
+        control.getLocationOnScreen(location);
+        int top = Math.max(visibleTop, location[1]);
+        int bottom = Math.min(visibleBottom, location[1] + control.getHeight());
+        if (top < bottom) controls.add(new Rect(0, top - hostTop, 1, bottom - hostTop));
+    }
+
+    static int avoidControls(int minimum, int height, int cardHeight, int gap, List<Rect> controls) {
+        int maximum = Math.max(minimum, height - cardHeight - gap);
+        int candidate = minimum;
+        while (candidate <= maximum) {
+            int next = candidate;
+            for (Rect control : controls) {
+                if (candidate < control.bottom + gap && candidate + cardHeight > control.top - gap) {
+                    next = Math.max(next, control.bottom + gap);
+                }
+            }
+            if (next == candidate) return candidate;
+            candidate = next;
+        }
+        return minimum;
     }
 
     private int topInset() {

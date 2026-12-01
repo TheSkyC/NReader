@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.content.ContextWrapper;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -26,6 +27,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Arrays;
+import java.util.Collections;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
@@ -126,6 +129,16 @@ public class FeedbackHostLifecycleTest {
         assertEquals(View.VISIBLE, activity.findViewById(R.id.feedback_host_slot).getVisibility());
         assertEquals(originalTop, gallery.getTop());
         assertEquals(originalHeight, gallery.getHeight());
+    }
+
+    @Test
+    public void homeFeedbackMovesBelowVisibleGalleryControls() {
+        assertEquals(8, FeedbackHostView.avoidControls(8, 800, 120, 8,
+            Collections.singletonList(new Rect(0, 300, 1, 348))));
+        assertEquals(156, FeedbackHostView.avoidControls(8, 800, 120, 8,
+            Arrays.asList(new Rect(0, 100, 1, 148), new Rect(0, 400, 1, 448))));
+        assertEquals(306, FeedbackHostView.avoidControls(8, 800, 120, 8,
+            Arrays.asList(new Rect(0, 100, 1, 148), new Rect(0, 250, 1, 298))));
     }
 
     @Test
