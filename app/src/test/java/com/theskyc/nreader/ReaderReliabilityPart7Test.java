@@ -43,6 +43,8 @@ import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
 import com.theskyc.nreader.components.reader.ReaderPageRotations;
@@ -291,6 +293,43 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
                     assertEquals(appearance, shown & appearanceFlags);
                 }
             }
+        }
+    }
+
+    @Test
+    public void readerIgnoresForegroundFeedbackWithoutChangingPageTapOrControls() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean("reader_continuous_vertical", true).commit();
+        Global.initFromShared(application);
+        Global.setButtonChangePage(application, true);
+        FeedbackCenter.onProcessBackground();
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                ZoomActivity activity = controller.get();
+                ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
+                navigation.goToPage(1, false);
+                boolean controlsHidden = ReflectionHelpers.getField(activity, "isHidden");
+                View content = activity.findViewById(android.R.id.content);
+                int children = ((android.view.ViewGroup) content).getChildCount();
+
+                FeedbackCenter.show(activity, new FeedbackMessage("Reader feedback probe",
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                    "reader-probe", 5000, false, null, null));
+
+                assertNull(FeedbackTestSupport.findText(content, "Reader feedback probe"));
+                assertEquals(children, ((android.view.ViewGroup) content).getChildCount());
+                assertEquals(controlsHidden, (boolean) ReflectionHelpers.getField(activity, "isHidden"));
+                ReflectionHelpers.callInstanceMethod(activity, "handleReaderPageTap",
+                    ReflectionHelpers.ClassParameter.from(float.class, 0.95f));
+                assertEquals(2, navigation.currentPage());
+                assertEquals(controlsHidden, (boolean) ReflectionHelpers.getField(activity, "isHidden"));
+            }
+        } finally {
+            FeedbackCenter.onProcessBackground();
         }
     }
 
