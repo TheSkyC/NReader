@@ -382,7 +382,12 @@ final class FeedbackHostView extends FrameLayout {
         View space = activity.findViewById(R.id.feedback_fallback_space);
         if (space == null || card == null || getHeight() <= 0) return;
         int fallbackWidth = Math.max(1, Math.min(dp(640), getWidth() - dp(32)));
-        int height = Math.max(1, Math.min(fallbackNaturalHeight, getHeight() / 3 - dp(16)));
+        View header = cardContent.getChildAt(0);
+        int minimumHeight = Math.max(dp(64), header.getMeasuredHeight()
+            + card.getPaddingTop() + card.getPaddingBottom());
+        int preferredHeight = Math.max(minimumHeight, getHeight() / 3 - dp(16));
+        int height = Math.max(1, Math.min(getHeight() - dp(16),
+            Math.min(Math.max(fallbackNaturalHeight, minimumHeight), preferredHeight)));
         if (params.width != fallbackWidth) params.width = fallbackWidth;
         int start = (getWidth() - params.width) / 2;
         if (card.getWidth() != params.width || params.height != height || params.gravity != (Gravity.TOP | Gravity.START)

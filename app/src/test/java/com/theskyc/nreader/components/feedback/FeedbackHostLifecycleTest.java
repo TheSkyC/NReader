@@ -516,6 +516,48 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void shortHomeFallbackKeepsActionAndDismissFullyVisible() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        activity.findViewById(R.id.refresher).setVisibility(View.GONE);
+        activity.findViewById(R.id.content_state).setVisibility(View.VISIBLE);
+        activity.findViewById(R.id.content_state_action).setVisibility(View.VISIBLE);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        layout(root, width, height);
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage(
+            "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "short-window", 5000,
+            false, "Retry this operation\nwith a longer translated label", ignored -> actionCalls.incrementAndGet()));
+        for (int pass = 0; pass < 16; pass++) {
+            layout(root, width, height);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(root, width, height);
+        assertEquals(View.INVISIBLE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup card = (ViewGroup) ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
+        View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
+        MaterialButton action = findAction(card);
+        assertNotNull(close);
+        assertNotNull(action);
+        Rect visible = new Rect();
+        assertTrue(close.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(close), visible);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        assertTrue(action.getLayout().getLineCount() > 1);
+        action.performClick();
+        assertEquals(1, actionCalls.get());
+        assertEquals(View.GONE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
+    }
+
+    @Test
     public void homeFeedbackFindsAnIntermediateWidthBesideAControl() {
         ActivityController<HomeFeedbackActivity> activityController =
             Robolectric.buildActivity(HomeFeedbackActivity.class);
