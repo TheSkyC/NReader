@@ -106,6 +106,35 @@ public class FeedbackHostLifecycleTest {
         assertEquals(View.GONE, slot.getVisibility());
     }
 
+    @Test
+    public void homeFeedbackDoesNotResizeOrMoveGalleryContent() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        View gallery = activity.findViewById(R.id.refresher);
+        layout(root);
+        int originalTop = gallery.getTop();
+        int originalHeight = gallery.getHeight();
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Removed from favorites",
+            FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL,
+            "favorite", 5000, false, "Undo", ignored -> { }));
+        layout(root);
+
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.feedback_host_slot).getVisibility());
+        assertEquals(originalTop, gallery.getTop());
+        assertEquals(originalHeight, gallery.getHeight());
+    }
+
+    private static void layout(View root) {
+        int width = View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);
+        root.measure(width, height);
+        root.layout(0, 0, 400, 800);
+    }
+
     private static MaterialButton findAction(View view) {
         if (view instanceof MaterialButton) return (MaterialButton) view;
         if (view instanceof ViewGroup) {
@@ -146,6 +175,15 @@ public class FeedbackHostLifecycleTest {
             root.addView(slot, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             setContentView(root);
+        }
+    }
+
+    public static class HomeFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.content_main);
         }
     }
 }
