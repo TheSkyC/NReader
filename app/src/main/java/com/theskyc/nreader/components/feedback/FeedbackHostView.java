@@ -60,6 +60,7 @@ final class FeedbackHostView extends FrameLayout {
     private boolean actionInvoked;
     private boolean suppressDismissCallback;
     private boolean compactForControls;
+    private int compactWidth;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
         super(activity);
@@ -79,6 +80,7 @@ final class FeedbackHostView extends FrameLayout {
         dismissed = onDismissed;
         actionInvoked = false;
         compactForControls = false;
+        compactWidth = 0;
         long remaining = scheduled.remainingLifetime(SystemClock.elapsedRealtime());
         if (remaining <= 0) {
             dismiss();
@@ -272,7 +274,7 @@ final class FeedbackHostView extends FrameLayout {
         int maxWidth = dp(640);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
         int cardWidth = Math.min(maxWidth, width - dp(32));
-        if (reservedSlot && compactForControls) cardWidth = Math.min(cardWidth, dp(320));
+        if (reservedSlot && compactForControls) cardWidth = Math.min(cardWidth, compactWidth);
         if (params.width != cardWidth) {
             params.width = cardWidth;
             card.setLayoutParams(params);
@@ -287,13 +289,16 @@ final class FeedbackHostView extends FrameLayout {
             return;
         }
         Point position = homeCardPosition(cardWidth);
+        if (position == null && cardWidth > dp(320)) {
+            compactForControls = true;
+            compactWidth = Math.max(dp(320), cardWidth - dp(48));
+            params.width = compactWidth;
+            card.setLayoutParams(params);
+            return;
+        }
         if (position == null && !compactForControls) {
             compactForControls = true;
-            if (cardWidth > dp(320)) {
-                params.width = dp(320);
-                card.setLayoutParams(params);
-                return;
-            }
+            compactWidth = cardWidth;
             position = homeCardPosition(cardWidth);
         }
         if (position == null) position = new Point((width - cardWidth) / 2, dp(8));

@@ -327,6 +327,46 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void homeFeedbackFindsAnIntermediateWidthBesideAControl() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        activity.findViewById(R.id.refresher).setVisibility(View.GONE);
+        activity.findViewById(R.id.content_state).setVisibility(View.VISIBLE);
+        View control = activity.findViewById(R.id.content_state_action);
+        control.setVisibility(View.VISIBLE);
+        float density = activity.getResources().getDisplayMetrics().density;
+        ViewGroup.LayoutParams controlParams = control.getLayoutParams();
+        controlParams.width = Math.round(100 * density);
+        controlParams.height = Math.round(48 * density);
+        control.setLayoutParams(controlParams);
+        int width = Math.round(900 * density);
+        int height = Math.round(260 * density);
+        layout(root, width, height);
+        int[] controlLocation = new int[2];
+        int[] rootLocation = new int[2];
+        control.getLocationOnScreen(controlLocation);
+        root.getLocationOnScreen(rootLocation);
+        control.setTranslationY(rootLocation[1] + Math.round(100 * density) - controlLocation[1]);
+        FeedbackCenter.show(activity, new FeedbackMessage("One\nTwo\nThree\nFour",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "error", 5000,
+            false, "Retry", ignored -> { }));
+
+        for (int pass = 0; pass < 12; pass++) {
+            layout(root, width, height);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(root, width, height);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        View card = ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
+        assertTrue("The widest clear position should be tried before 320dp", card.getWidth() > 320 * density);
+        assertTrue("The initial 640dp card cannot fit beside the control", card.getWidth() < 640 * density);
+        assertFalse(Rect.intersects(screenBounds(card), screenBounds(control)));
+    }
+
+    @Test
     public void homeFeedbackAvoidsVisibleCacheControl() {
         RuntimeEnvironment.getApplication().getSharedPreferences("cache_status_position", Context.MODE_PRIVATE)
             .edit().putFloat("x", 0f).putFloat("y", 0f).commit();
@@ -616,10 +656,13 @@ public class FeedbackHostLifecycleTest {
     }
 
     private static void layout(View root) {
-        int width = View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY);
-        int height = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);
-        root.measure(width, height);
-        root.layout(0, 0, 400, 800);
+        layout(root, 400, 800);
+    }
+
+    private static void layout(View root, int width, int height) {
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, width, height);
     }
 
     private static MaterialButton findAction(View view) {
