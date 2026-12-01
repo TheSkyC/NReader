@@ -552,6 +552,18 @@ public class FeedbackHostLifecycleTest {
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
         assertTrue(action.getLayout().getLineCount() > 1);
+        int narrowWidth = Math.round(240 * density);
+        for (int pass = 0; pass < 16; pass++) {
+            layout(root, narrowWidth, height);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(root, narrowWidth, height);
+        root.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertFalse("Fallback layout should settle after resizing", card.isLayoutRequested());
+        assertTrue(close.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(close), visible);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
         action.performClick();
         assertEquals(1, actionCalls.get());
         assertEquals(View.GONE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
