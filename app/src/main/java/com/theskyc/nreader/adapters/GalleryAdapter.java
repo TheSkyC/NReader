@@ -482,7 +482,11 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     }
 
     private void sendImage(ImageView img, int pos, boolean text) {
-        Utility.sendImage(context, img.getDrawable(), text ? gallery.sharePageUrl(pos - 1) : null);
+        if (!Utility.sendImage(context, img.getDrawable(), text ? gallery.sharePageUrl(pos - 1) : null)) {
+            FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.send_image_error),
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "share-image-error", 4000, false, null, null));
+        }
     }
 
     private void rotate(int pos) {

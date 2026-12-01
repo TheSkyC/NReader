@@ -1,5 +1,7 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.utility;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -8,7 +10,6 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -146,14 +147,16 @@ public class Utility {
         }
     }
 
-    public static void sendImage(Context context, Drawable drawable, String text) {
+    public static boolean sendImage(Context context, Drawable drawable, String text) {
         context = context.getApplicationContext();
         try {
+            Bitmap image = drawableToBitmap(drawable);
+            if (image == null) return false;
             File tempFile = File.createTempFile("toSend", ".jpg");
             tempFile.deleteOnExit();
-            Bitmap image = drawableToBitmap(drawable);
-            if (image == null) return;
-            saveImage(image, tempFile);
+            try (FileOutputStream output = new FileOutputStream(tempFile)) {
+                if (!image.compress(Bitmap.CompressFormat.JPEG, 95, output)) throw new IOException("Image encoding failed");
+            }
 
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             if (text != null) shareIntent.putExtra(Intent.EXTRA_TEXT, text);
@@ -165,9 +168,10 @@ public class Utility {
             shareIntent = Intent.createChooser(shareIntent, context.getString(R.string.share_with));
             shareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(shareIntent);
-        } catch (IOException e) {
-            LogUtility.e("Error creating temp file", e);
-            Toast.makeText(context, R.string.send_image_error, Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (IOException | IllegalArgumentException | ActivityNotFoundException e) {
+            LogUtility.e("Unable to share image", e);
+            return false;
         }
 
     }

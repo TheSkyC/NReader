@@ -2783,7 +2783,9 @@ public class ZoomActivity extends GeneralActivity {
             return;
         }
         int pageNum = readerNavigation.currentPage();
-        Utility.sendImage(this, image, withText ? gallery.sharePageUrl(pageNum) : null);
+        if (!Utility.sendImage(this, image, withText ? gallery.sharePageUrl(pageNum) : null)) {
+            Toast.makeText(this, R.string.send_image_error, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void downloadPage() {
