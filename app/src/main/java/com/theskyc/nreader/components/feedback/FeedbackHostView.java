@@ -43,6 +43,7 @@ import java.util.List;
 final class FeedbackHostView extends FrameLayout {
     private final GeneralActivity activity;
     private final boolean reservedSlot;
+    private final Runnable exitFinished;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::dismiss;
     private final ViewTreeObserver.OnGlobalLayoutListener layoutListener = this::updateLayout;
@@ -60,10 +61,11 @@ final class FeedbackHostView extends FrameLayout {
     private boolean suppressDismissCallback;
     private boolean compactForControls;
 
-    FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot) {
+    FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
         super(activity);
         this.activity = activity;
         this.reservedSlot = reservedSlot;
+        this.exitFinished = exitFinished;
         setClipChildren(false);
         setClipToPadding(false);
         setClickable(false);
@@ -73,6 +75,7 @@ final class FeedbackHostView extends FrameLayout {
 
     void show(@NonNull ScheduledMessage scheduled, @NonNull Runnable action,
               @NonNull Runnable onDismissed) {
+        clearExitingCard();
         dismissed = onDismissed;
         actionInvoked = false;
         compactForControls = false;
@@ -115,14 +118,21 @@ final class FeedbackHostView extends FrameLayout {
         getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
         cacheControlBounds.setEmpty();
         if (card != null) removeView(card);
-        if (exitingCard != null) {
-            exitingCard.animate().withEndAction(null).cancel();
-            removeView(exitingCard);
-            exitingCard = null;
-        }
+        clearExitingCard();
         card = null;
         dismissed = null;
         suppressDismissCallback = false;
+    }
+
+    private void clearExitingCard() {
+        if (exitingCard == null) return;
+        exitingCard.animate().withEndAction(null).cancel();
+        removeView(exitingCard);
+        exitingCard = null;
+    }
+
+    boolean isExiting() {
+        return exitingCard != null;
     }
 
     private MaterialCardView createCard(FeedbackMessage message, Runnable action) {
@@ -241,7 +251,7 @@ final class FeedbackHostView extends FrameLayout {
         Runnable complete = () -> {
             if (oldCard != null && oldCard.getParent() == this) removeView(oldCard);
             if (exitingCard == oldCard) exitingCard = null;
-            if (notify && onDismissed != null) onDismissed.run();
+            exitFinished.run();
         };
         if (oldCard != null) {
             if (ValueAnimator.areAnimatorsEnabled()) {
@@ -252,6 +262,7 @@ final class FeedbackHostView extends FrameLayout {
                 complete.run();
             }
         } else complete.run();
+        if (notify && onDismissed != null) onDismissed.run();
     }
 
     private void updateLayout() {

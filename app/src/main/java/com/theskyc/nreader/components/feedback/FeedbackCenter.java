@@ -88,7 +88,7 @@ public final class FeedbackCenter {
         activeActivity = activity;
         reservedSlot = activity.findViewById(R.id.feedback_host_slot);
         hostParent = reservedSlot == null ? content : reservedSlot;
-        host = new FeedbackHostView(activity, reservedSlot != null);
+        host = new FeedbackHostView(activity, reservedSlot != null, () -> finishExit(activity));
         hostParent.addView(host, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         drain();
@@ -158,7 +158,7 @@ public final class FeedbackCenter {
         ScheduledMessage next = QUEUE.poll(SystemClock.elapsedRealtime());
         schedulePendingExpiry();
         if (next == null) {
-            if (reservedSlot != null) reservedSlot.setVisibility(View.GONE);
+            hideIdleSlot();
             return;
         }
         if (reservedSlot != null) reservedSlot.setVisibility(View.VISIBLE);
@@ -189,7 +189,17 @@ public final class FeedbackCenter {
         retire(scheduled.message);
         activeMessage = null;
         drain();
-        if (activeMessage == null && reservedSlot != null) reservedSlot.setVisibility(View.GONE);
+        hideIdleSlot();
+    }
+
+    private static void finishExit(GeneralActivity activity) {
+        if (activeActivity == activity) hideIdleSlot();
+    }
+
+    private static void hideIdleSlot() {
+        if (activeMessage == null && reservedSlot != null && host != null && !host.isExiting()) {
+            reservedSlot.setVisibility(View.GONE);
+        }
     }
 
     private static void retire(FeedbackMessage message) {

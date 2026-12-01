@@ -231,6 +231,30 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void dismissedPortableFeedbackDoesNotReappearAfterImmediateNavigation() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Dismissed", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "portable", 5000, true, null, null, completed::incrementAndGet));
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        FeedbackHostView host = (FeedbackHostView) slot.getChildAt(0);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(host, "dismiss");
+        FeedbackCenter.detach(activity);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1, completed.get());
+
+        try (ActivityController<HomeFeedbackActivity> nextController = Robolectric.buildActivity(HomeFeedbackActivity.class)) {
+            HomeFeedbackActivity next = nextController.setup().get();
+            assertEquals(View.GONE, next.findViewById(R.id.feedback_host_slot).getVisibility());
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                next.findViewById(android.R.id.content), "Dismissed"));
+        }
+    }
+
+    @Test
     public void readerScreenDoesNotAttachFeedbackOverlay() {
         ActivityController<ReaderTestActivity> activityController =
             Robolectric.buildActivity(ReaderTestActivity.class);
