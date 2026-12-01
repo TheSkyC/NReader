@@ -152,7 +152,7 @@ public class Utility {
         try {
             Bitmap image = drawableToBitmap(drawable);
             if (image == null) return false;
-            File tempFile = File.createTempFile("toSend", ".jpg");
+            File tempFile = File.createTempFile("toSend", ".jpg", context.getCacheDir());
             tempFile.deleteOnExit();
             try (FileOutputStream output = new FileOutputStream(tempFile)) {
                 if (!image.compress(Bitmap.CompressFormat.JPEG, 95, output)) throw new IOException("Image encoding failed");
