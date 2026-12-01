@@ -73,7 +73,7 @@ public class DownloadGalleryV2 extends Worker {
         enqueue(context, new GalleryDownloaderManager(context, gallery, start, end));
     }
 
-    private static void enqueue(Context context, GalleryDownloaderManager manager) {
+    static void enqueue(Context context, GalleryDownloaderManager manager) {
         Context application = context.getApplicationContext();
         WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(findFeedbackHost(context));
         DownloadTaskStore.execute(() -> {

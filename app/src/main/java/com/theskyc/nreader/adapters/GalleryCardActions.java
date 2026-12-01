@@ -16,7 +16,6 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -29,6 +28,7 @@ import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
+import com.theskyc.nreader.async.downloader.StoppedDownload;
 import com.theskyc.nreader.files.DownloadIntegrity;
 import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.settings.Global;
@@ -287,24 +287,17 @@ final class GalleryCardActions {
                 DownloadGalleryV2.startWork(context);
             }
         });
-        action(dialog, R.string.stop_download, () -> {
-            DownloadQueue.remove(downloader, true, false);
-            View feedback = feedbackAnchor(anchor);
-            final boolean[] undone = {false};
-            Snackbar snackbar = Snackbar.make(feedback, R.string.download_stopped, Snackbar.LENGTH_LONG)
-                .setAction(R.string.cover_undo, view -> {
-                    undone[0] = true;
-                    DownloadGalleryV2.restartAfterCancel(context, downloader);
-                });
-            snackbar.addCallback(new Snackbar.Callback() {
-                @Override
-                public void onDismissed(Snackbar transientBottomBar, int event) {
-                    if (!undone[0] && !downloader.isRepairTask()) downloader.deleteLocalFiles();
-                }
-            });
-            snackbar.show();
-        });
+        action(dialog, R.string.stop_download, () -> stopDownload(context, downloader));
         dialog.show();
+    }
+
+    static void stopDownload(Context context, GalleryDownloaderV2 downloader) {
+        StoppedDownload stopped = DownloadQueue.stopForUndo(downloader);
+        if (stopped == null) return;
+        FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.download_stopped),
+            FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.NORMAL,
+            "download-stop-" + downloader.getId(), 5000, false,
+            context.getString(R.string.cover_undo), stopped::undo, stopped::dismiss));
     }
 
     static void task(Context context, GalleryDownloaderV2 downloader) {

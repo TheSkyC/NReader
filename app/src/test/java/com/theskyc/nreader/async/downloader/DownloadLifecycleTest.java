@@ -276,6 +276,143 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void stoppedHandleDeletesFilesWhenDismissedBeforeCancellationFinishes() throws Exception {
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, "Stopped handle", null, 132);
+        assertTrue(DownloadQueue.add(manager));
+        File folder = new File(root, "[132] Stopped handle");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(manager.downloader(), "folder", folder);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        cleanup.execute(() -> {
+            blocked.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            assertTrue(blocked.await(5, TimeUnit.SECONDS));
+            StoppedDownload stopped = DownloadQueue.stopForUndo(manager.downloader());
+            assertNotNull(stopped);
+            stopped.dismiss();
+            stopped.dismiss();
+            assertTrue(page.exists());
+        } finally {
+            release.countDown();
+        }
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        assertFalse(page.exists());
+    }
+
+    @Test
+    public void dismissingStoppedRepairNeverDeletesExistingFiles() throws Exception {
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, "Repair handle", null, 133);
+        File folder = new File(root, "[133] Repair handle");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        manager.downloader().configureRepair(folder, java.util.Collections.singletonList(0));
+        assertTrue(DownloadQueue.add(manager));
+        StoppedDownload stopped = DownloadQueue.stopForUndo(manager.downloader());
+        assertNotNull(stopped);
+        stopped.dismiss();
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        assertTrue(page.exists());
+    }
+
+    @Test
+    public void dismissingOldStoppedHandleDoesNotDeleteReplacementFiles() throws Exception {
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, "Handle replacement", null, 138);
+        assertTrue(DownloadQueue.add(manager));
+        File folder = new File(root, "[138] Handle replacement");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(manager.downloader(), "folder", folder);
+        StoppedDownload stopped = DownloadQueue.stopForUndo(manager.downloader());
+        assertNotNull(stopped);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        CountDownLatch removed = new CountDownLatch(1);
+        DownloadTaskStore.execute(removed::countDown);
+        assertTrue(removed.await(5, TimeUnit.SECONDS));
+        GalleryDownloaderManager replacement = new GalleryDownloaderManager(context, "Handle replacement", null, 138);
+        try {
+            assertTrue(DownloadQueue.add(replacement));
+            Files.write(page.toPath(), new byte[]{2});
+            stopped.dismiss();
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(page.toPath()));
+        } finally {
+            DownloadQueue.remove(replacement.downloader(), false);
+        }
+    }
+
+    @Test
+    public void undoingStoppedHandlePreservesFilesAndRestoresRequestedRange() throws Exception {
+        Gallery gallery = new Gallery(null, "{\"id\":134,\"num_pages\":2,\"title\":{\"pretty\":\"Undo handle\"},"
+            + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\"},{\"path\":\"galleries/1/2.png\"}]}", null, false);
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 1, 1);
+        assertTrue(DownloadQueue.add(manager));
+        File folder = new File(root, "[134] Undo handle");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(manager.downloader(), "folder", folder);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        cleanup.execute(() -> {
+            blocked.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        ActivityController<com.theskyc.nreader.components.feedback.FeedbackHostLifecycleTest.TestFeedbackActivity> host =
+            Robolectric.buildActivity(com.theskyc.nreader.components.feedback.FeedbackHostLifecycleTest.TestFeedbackActivity.class).setup();
+        try {
+            assertTrue(blocked.await(5, TimeUnit.SECONDS));
+            StoppedDownload stopped = DownloadQueue.stopForUndo(manager.downloader());
+            assertNotNull(stopped);
+            stopped.undo(host.get());
+            stopped.dismiss();
+        } finally {
+            release.countDown();
+        }
+        try {
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            CountDownLatch stored = new CountDownLatch(1);
+            DownloadTaskStore.execute(stored::countDown);
+            assertTrue(stored.await(5, TimeUnit.SECONDS));
+            assertTrue(page.exists());
+            GalleryDownloaderV2 replacement = DownloadQueue.getDownloaders().stream()
+                .filter(task -> task.getId() == 134).findFirst().orElse(null);
+            assertNotNull(replacement);
+            assertEquals(1, replacement.getStart());
+            assertEquals(1, replacement.getEnd());
+            DownloadQueue.remove(replacement, false);
+        } finally {
+            host.pause().stop().destroy();
+        }
+    }
+
+    @Test
     public void restoringSameGalleryInvalidatesItsPendingDeletion() throws Exception {
         GalleryDownloaderV2 stopped = new GalleryDownloaderV2(context, "Restore test", null, 131);
         File folder = new File(root, "[131] Restore test");

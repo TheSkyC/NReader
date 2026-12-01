@@ -2,6 +2,7 @@
 package com.theskyc.nreader.async.downloader;
 
 import android.content.Context;
+import androidx.annotation.Nullable;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 
 import java.util.List;
@@ -103,6 +104,12 @@ public class DownloadQueue {
 
     public static synchronized void remove(GalleryDownloaderV2 downloader, boolean cancel, boolean deleteFiles) {
         remove(downloader, cancel, deleteFiles, null);
+    }
+
+    @Nullable
+    public static synchronized StoppedDownload stopForUndo(GalleryDownloaderV2 downloader) {
+        if (findManagerFromDownloader(downloader) == null) return null;
+        return downloader.stopForUndo();
     }
 
     public static synchronized void remove(GalleryDownloaderV2 downloader, boolean cancel, boolean deleteFiles,

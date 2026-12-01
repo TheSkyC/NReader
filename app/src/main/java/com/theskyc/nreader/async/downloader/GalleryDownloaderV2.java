@@ -483,6 +483,19 @@ public class GalleryDownloaderV2 {
         cancel(deleteFiles, null);
     }
 
+    @Nullable
+    StoppedDownload stopForUndo() {
+        synchronized (lifecycleLock) {
+            if (status == Status.FINISHED || status == Status.CANCELED) return null;
+            cancel(false);
+            StoppedDownload stopped = new StoppedDownload(context, this, taskGeneration,
+                deferredCleanup, cleanupExecutor);
+            if (cancelCleanupComplete) stopped.ready(folder);
+            else cancelCleanupCallbacks.add(() -> stopped.ready(folder));
+            return stopped;
+        }
+    }
+
     public void cancel(boolean deleteFiles, Runnable afterCleanup) {
         boolean runCallback = false;
         synchronized (lifecycleLock) {
