@@ -10,9 +10,25 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class DownloadQueue {
     private static final List<GalleryDownloaderManager> downloadQueue = new CopyOnWriteArrayList<>();
 
-    public static synchronized boolean add(GalleryDownloaderManager x) {
+    public static boolean add(GalleryDownloaderManager x) {
+        int id = x.downloader().getId();
+        while (true) {
+            synchronized (DownloadQueue.class) {
+                for (GalleryDownloaderManager manager : downloadQueue)
+                    if (id == manager.downloader().getId()
+                        && manager.downloader().getStatus() == GalleryDownloaderV2.Status.CANCELED) return false;
+            }
+            DeferredDownloadCleanup.beforeNewTask(id);
+            synchronized (DownloadQueue.class) {
+                if (!DeferredDownloadCleanup.hasPending(id)) return addLocked(x);
+            }
+        }
+    }
+
+    private static boolean addLocked(GalleryDownloaderManager x) {
         for (GalleryDownloaderManager manager : downloadQueue)
             if (x.downloader().getId() == manager.downloader().getId()) {
+                if (manager.downloader().getStatus() == GalleryDownloaderV2.Status.CANCELED) return false;
                 if (!manager.downloader().coversRequest(x.downloader())) return false;
                 manager.downloader().retry();
                 givePriority(manager.downloader());
@@ -24,10 +40,18 @@ public class DownloadQueue {
         return true;
     }
 
-    public static synchronized void addRestored(GalleryDownloaderManager task) {
-        for (GalleryDownloaderManager current : downloadQueue)
-            if (current.downloader().getId() == task.downloader().getId()) return;
-        downloadQueue.add(task);
+    public static void addRestored(GalleryDownloaderManager task) {
+        int id = task.downloader().getId();
+        while (true) {
+            DeferredDownloadCleanup.beforeNewTask(id);
+            synchronized (DownloadQueue.class) {
+                if (DeferredDownloadCleanup.hasPending(id)) continue;
+                for (GalleryDownloaderManager current : downloadQueue)
+                    if (current.downloader().getId() == id) return;
+                downloadQueue.add(task);
+                return;
+            }
+        }
     }
 
     public static synchronized void replaceAfterRestore(Context context) {

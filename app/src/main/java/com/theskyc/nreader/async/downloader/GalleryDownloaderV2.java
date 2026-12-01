@@ -61,6 +61,8 @@ public class GalleryDownloaderV2 {
     private boolean working;
     private boolean deleteOnCancel;
     private boolean cancelCleanupComplete;
+    private DeferredDownloadCleanup.Lease deferredCleanup;
+    private boolean deferredCleanupScheduled;
     private final List<Runnable> cancelCleanupCallbacks = new ArrayList<>();
     private boolean restartRequested;
     private String retryAfter;
@@ -482,20 +484,26 @@ public class GalleryDownloaderV2 {
     }
 
     public void cancel(boolean deleteFiles, Runnable afterCleanup) {
+        boolean runCallback = false;
         synchronized (lifecycleLock) {
             if (status == Status.FINISHED) return;
             if (afterCleanup != null) {
-                if (cancelCleanupComplete) afterCleanup.run();
+                DeferredDownloadCleanup.discard(id, deferredCleanup);
+                if (cancelCleanupComplete) runCallback = true;
                 else cancelCleanupCallbacks.add(afterCleanup);
             }
-            if (status == Status.CANCELED) return;
-            deleteOnCancel = deleteFiles;
-            status = Status.CANCELED;
-            restartRequested = false;
-            cancelRequests();
-            persist();
-            if (!working) cleanupExecutor.execute(this::cleanupCanceled);
+            if (status != Status.CANCELED) {
+                deleteOnCancel = deleteFiles;
+                if (!deleteFiles && afterCleanup == null && !isRepairTask())
+                    deferredCleanup = DeferredDownloadCleanup.register(id);
+                status = Status.CANCELED;
+                restartRequested = false;
+                cancelRequests();
+                persist();
+                if (!working) cleanupExecutor.execute(this::cleanupCanceled);
+            }
         }
+        if (runCallback) afterCleanup.run();
     }
 
     private void cancelRequests() {
@@ -524,19 +532,24 @@ public class GalleryDownloaderV2 {
     }
 
     public void deleteLocalFiles() {
+        DeferredDownloadCleanup.Lease lease;
         synchronized (lifecycleLock) {
             if (status != Status.CANCELED || isRepairTask()) return;
             if (!cancelCleanupComplete) {
                 cancelCleanupCallbacks.add(this::deleteLocalFiles);
                 return;
             }
+            if (deferredCleanupScheduled) return;
+            lease = deferredCleanup;
+            deferredCleanupScheduled = true;
         }
-        cleanupExecutor.execute(() -> {
+        if (lease == null) return;
+        cleanupExecutor.execute(() -> DeferredDownloadCleanup.finish(id, lease, () -> {
             if (taskGeneration != DownloadTaskStore.generation()) return;
             if (folder == null) folder = Global.findGalleryFolder(context, id);
             Global.recursiveDelete(folder);
             com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
-        });
+        }));
     }
 
     public void runDownload() {

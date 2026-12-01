@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.files.LocalDownloadState;
@@ -31,6 +32,7 @@ import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -218,6 +220,137 @@ public class DownloadLifecycleTest {
         assertTrue(completedPage.exists());
         assertEquals(0, resumed.getStart());
         assertEquals(1, resumed.getEnd());
+    }
+
+    @Test
+    public void delayedCleanupDoesNotDeleteAReplacementDownloadsFiles() throws Exception {
+        Gallery gallery = new Gallery(null, "{\"id\":127,\"num_pages\":1,\"title\":{\"pretty\":\"Restart test\"},"
+            + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderManager original = new GalleryDownloaderManager(context, gallery, 0, 0);
+        assertTrue(DownloadQueue.add(original));
+        GalleryDownloaderV2 stopped = original.downloader();
+        stopped.initDownload();
+        File page = new File(stopped.getFolder(), "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        CountDownLatch canceled = new CountDownLatch(1);
+        stopped.cancel(false);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(canceled::countDown);
+        assertTrue(canceled.await(5, TimeUnit.SECONDS));
+        CountDownLatch stored = new CountDownLatch(1);
+        DownloadTaskStore.execute(stored::countDown);
+        assertTrue(stored.await(5, TimeUnit.SECONDS));
+
+        GalleryDownloaderManager replacement = new GalleryDownloaderManager(context, gallery, 0, 0);
+        try {
+            assertTrue(DownloadQueue.add(replacement));
+            replacement.downloader().initDownload();
+            Files.write(page.toPath(), new byte[]{2});
+            DownloadQueue.remove(replacement.downloader(), false);
+            stopped.deleteLocalFiles();
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(page.toPath()));
+        } finally {
+            DownloadQueue.remove(replacement.downloader(), false);
+        }
+    }
+
+    @Test
+    public void delayedCleanupDeletesStoppedDownloadWhenNotUndone() throws Exception {
+        GalleryDownloaderV2 stopped = new GalleryDownloaderV2(context, "Cleanup test", null, 128);
+        File folder = new File(root, "[128] Cleanup test");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(stopped, "folder", folder);
+        stopped.cancel(false);
+        stopped.deleteLocalFiles();
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        assertFalse(page.exists());
+    }
+
+    @Test
+    public void restoringSameGalleryInvalidatesItsPendingDeletion() throws Exception {
+        GalleryDownloaderV2 stopped = new GalleryDownloaderV2(context, "Restore test", null, 131);
+        File folder = new File(root, "[131] Restore test");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(stopped, "folder", folder);
+        stopped.cancel(false);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        GalleryDownloaderManager restored = new GalleryDownloaderManager(context, "Restore test", null, 131);
+        try {
+            DownloadQueue.addRestored(restored);
+            stopped.deleteLocalFiles();
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            assertTrue(page.exists());
+        } finally {
+            DownloadQueue.remove(restored.downloader(), false);
+        }
+    }
+
+    @Test
+    public void undoBeforeDelayedCleanupPreservesStoppedFiles() throws Exception {
+        GalleryDownloaderV2 stopped = new GalleryDownloaderV2(context, "Undo test", null, 129);
+        File folder = new File(root, "[129] Undo test");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(stopped, "folder", folder);
+        CountDownLatch undone = new CountDownLatch(1);
+        stopped.cancel(false);
+        stopped.cancel(false, undone::countDown);
+        stopped.deleteLocalFiles();
+        assertTrue(undone.await(5, TimeUnit.SECONDS));
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        assertTrue(page.exists());
+    }
+
+    @Test
+    public void undoInvalidatesDeletionAlreadyWaitingOnCleanupExecutor() throws Exception {
+        GalleryDownloaderV2 stopped = new GalleryDownloaderV2(context, "Undo queued test", null, 130);
+        File folder = new File(root, "[130] Undo queued test");
+        assertTrue(folder.mkdirs());
+        File page = new File(folder, "001.png");
+        Files.write(page.toPath(), new byte[]{1});
+        org.robolectric.util.ReflectionHelpers.setField(stopped, "folder", folder);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        stopped.cancel(false);
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        CountDownLatch blocking = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        cleanup.execute(() -> {
+            blocking.countDown();
+            try {
+                if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("Cleanup timed out");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(exception);
+            }
+        });
+        try {
+            assertTrue(blocking.await(5, TimeUnit.SECONDS));
+            stopped.deleteLocalFiles();
+            CountDownLatch undone = new CountDownLatch(1);
+            stopped.cancel(false, undone::countDown);
+            assertTrue(undone.await(5, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+        }
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        assertTrue(page.exists());
     }
 
     @Test
