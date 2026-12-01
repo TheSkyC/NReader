@@ -206,6 +206,31 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void replacementRemovesCardStillExiting() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.show(activity, new FeedbackMessage("First", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "same", 5000, false, null, null));
+        View root = activity.findViewById(R.id.master_layout);
+        layout(root);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        FeedbackHostView host = (FeedbackHostView) slot.getChildAt(0);
+        View oldCard = host.getChildAt(0);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(host, "dismiss");
+        assertEquals(host, oldCard.getParent());
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Replacement", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "same", 5000, false, null, null));
+
+        assertNull(oldCard.getParent());
+        assertEquals(1, host.getChildCount());
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+        assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(host, "Replacement"));
+    }
+
+    @Test
     public void readerScreenDoesNotAttachFeedbackOverlay() {
         ActivityController<ReaderTestActivity> activityController =
             Robolectric.buildActivity(ReaderTestActivity.class);

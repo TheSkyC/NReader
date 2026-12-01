@@ -52,6 +52,7 @@ final class FeedbackHostView extends FrameLayout {
     private final Rect currentControlBounds = new Rect();
     private final int[] controlLocation = new int[2];
     private MaterialCardView card;
+    private MaterialCardView exitingCard;
     private Runnable dismissed;
     private long timeoutAt;
     private long remainingTimeout;
@@ -114,6 +115,11 @@ final class FeedbackHostView extends FrameLayout {
         getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
         cacheControlBounds.setEmpty();
         if (card != null) removeView(card);
+        if (exitingCard != null) {
+            exitingCard.animate().withEndAction(null).cancel();
+            removeView(exitingCard);
+            exitingCard = null;
+        }
         card = null;
         dismissed = null;
         suppressDismissCallback = false;
@@ -234,10 +240,12 @@ final class FeedbackHostView extends FrameLayout {
         suppressDismissCallback = false;
         Runnable complete = () -> {
             if (oldCard != null && oldCard.getParent() == this) removeView(oldCard);
+            if (exitingCard == oldCard) exitingCard = null;
             if (notify && onDismissed != null) onDismissed.run();
         };
         if (oldCard != null) {
             if (ValueAnimator.areAnimatorsEnabled()) {
+                exitingCard = oldCard;
                 oldCard.animate().alpha(0f).translationY(reservedSlot ? 0 : -dp(8)).setDuration(120)
                     .withEndAction(complete).start();
             } else {
