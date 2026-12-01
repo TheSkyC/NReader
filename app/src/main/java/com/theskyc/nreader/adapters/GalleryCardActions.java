@@ -75,16 +75,10 @@ final class GalleryCardActions {
         if (remove) {
             executor.execute(() -> {
                 try {
-                    GenericGallery saved = Queries.GalleryTable.galleryFromId(anchor.getContext(), gallery.getId());
                     Queries.FavoriteTable.removeFavorite(gallery.getId());
                     main.post(() -> {
                         if (!active(feedback)) return;
                         if (current.getAsBoolean()) finished.run();
-                        showFeedback(feedback, R.string.cover_favorite_removed, "favorite-state",
-                            FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL,
-                            5000, R.string.cover_undo, activity -> favorite(
-                                activity.findViewById(android.R.id.content),
-                                saved == null ? gallery : saved, false, current, finished));
                     });
                 } catch (RuntimeException exception) {
                     fail(anchor, current, finished, exception);
@@ -110,10 +104,6 @@ final class GalleryCardActions {
                     if (!active(anchor) || !current.getAsBoolean()) return;
                     updated.accept(favorited);
                     finished.run();
-                    showFeedback(feedbackAnchor(anchor), favorited
-                            ? R.string.cover_online_favorite_added : R.string.cover_online_favorite_removed,
-                        "online-favorite-state", FeedbackMessage.Category.SUCCESS,
-                        FeedbackMessage.Priority.ROUTINE, 2800, 0, null);
                 });
             }
 
@@ -132,9 +122,6 @@ final class GalleryCardActions {
                 main.post(() -> {
                     if (!active(feedback)) return;
                     if (current.getAsBoolean()) finished.run();
-                    showFeedback(feedback, R.string.cover_favorite_added, "favorite-state",
-                        FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
-                        2800, 0, null);
                 });
             } catch (RuntimeException exception) {
                 fail(anchor, current, finished, exception);

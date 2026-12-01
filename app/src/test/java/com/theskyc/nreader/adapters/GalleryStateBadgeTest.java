@@ -762,7 +762,7 @@ public class GalleryStateBadgeTest {
     }
 
     @Test
-    public void removingFavoriteKeepsUndoAvailableAfterTheCardIsRecycled() throws Exception {
+    public void favoriteChangesUpdateStateWithoutSuccessFeedback() throws Exception {
         Gallery gallery = new Gallery(null, "{\"id\":118,\"num_pages\":1,\"title\":{\"pretty\":\"Undo test\"},"
             + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
             + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
@@ -774,26 +774,27 @@ public class GalleryStateBadgeTest {
             feedbackActivity.setContentView(card);
             feedbackController.start().resume().visible();
             AtomicBoolean callback = new AtomicBoolean();
-            GalleryCardActions.favorite(card, gallery, true, () -> false, () -> callback.set(true));
+            GalleryCardActions.favorite(card, gallery, true, () -> true, () -> callback.set(true));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            View undo = null;
-            while (System.nanoTime() < deadline) {
+            while (!callback.get() && System.nanoTime() < deadline) {
                 shadowOf(Looper.getMainLooper()).idle();
-                undo = com.theskyc.nreader.FeedbackTestSupport.findButton(
-                    feedbackActivity.findViewById(android.R.id.content), feedbackActivity.getString(R.string.cover_undo));
-                if (!Queries.FavoriteTable.isFavorite(118) && undo != null) break;
                 Thread.sleep(10);
             }
+            assertTrue(callback.get());
             assertFalse(Queries.FavoriteTable.isFavorite(118));
-            assertNotNull(undo);
-            undo.performClick();
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                feedbackActivity.findViewById(android.R.id.content), feedbackActivity.getString(R.string.cover_favorite_removed)));
+            callback.set(false);
+            GalleryCardActions.favorite(card, gallery, false, () -> true, () -> callback.set(true));
             deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (!Queries.FavoriteTable.isFavorite(118) && System.nanoTime() < deadline) {
+            while (!callback.get() && System.nanoTime() < deadline) {
                 shadowOf(Looper.getMainLooper()).idle();
                 Thread.sleep(10);
             }
+            assertTrue(callback.get());
             assertTrue(Queries.FavoriteTable.isFavorite(118));
-            assertFalse(callback.get());
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                feedbackActivity.findViewById(android.R.id.content), feedbackActivity.getString(R.string.cover_favorite_added)));
         }
     }
 
