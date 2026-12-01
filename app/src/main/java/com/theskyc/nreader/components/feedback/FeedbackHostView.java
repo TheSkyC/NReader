@@ -86,7 +86,7 @@ final class FeedbackHostView extends FrameLayout {
         getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         getViewTreeObserver().addOnScrollChangedListener(scrollListener);
         card.setAlpha(0f);
-        card.setTranslationY(-dp(12));
+        card.setTranslationY(reservedSlot ? 0 : -dp(12));
         MaterialCardView shownCard = card;
         card.post(() -> {
             if (card != shownCard) return;
@@ -226,7 +226,7 @@ final class FeedbackHostView extends FrameLayout {
         };
         if (oldCard != null) {
             if (ValueAnimator.areAnimatorsEnabled()) {
-                oldCard.animate().alpha(0f).translationY(-dp(8)).setDuration(120)
+                oldCard.animate().alpha(0f).translationY(reservedSlot ? 0 : -dp(8)).setDuration(120)
                     .withEndAction(complete).start();
             } else {
                 complete.run();
@@ -284,23 +284,28 @@ final class FeedbackHostView extends FrameLayout {
         if (card == null || card.getHeight() <= 0 || getHeight() <= 0) {
             return new Point((getWidth() - cardWidth) / 2, dp(8));
         }
-        ViewGroup recycler = activity.findViewById(R.id.recycler);
-        if (recycler == null || !recycler.isShown()) {
-            return new Point((getWidth() - cardWidth) / 2, dp(8));
-        }
         int[] hostLocation = new int[2];
-        int[] recyclerLocation = new int[2];
         getLocationOnScreen(hostLocation);
-        recycler.getLocationOnScreen(recyclerLocation);
-        int visibleTop = recyclerLocation[1];
-        int visibleBottom = visibleTop + recycler.getHeight();
         List<Rect> controls = new ArrayList<>();
-        for (int index = 0; index < recycler.getChildCount(); index++) {
-            View item = recycler.getChildAt(index);
-            collectControlBounds(item.findViewById(R.id.gallery_favorite), hostLocation,
-                visibleTop, visibleBottom, controls);
-            collectControlBounds(item.findViewById(R.id.gallery_local_files), hostLocation,
-                visibleTop, visibleBottom, controls);
+        int visibleTop = hostLocation[1];
+        int visibleBottom = visibleTop + getHeight();
+        collectControlBounds(activity.findViewById(R.id.cached_content_indicator_button), hostLocation,
+            visibleTop, visibleBottom, controls);
+        collectControlBounds(activity.findViewById(R.id.content_state_action), hostLocation,
+            visibleTop, visibleBottom, controls);
+        ViewGroup recycler = activity.findViewById(R.id.recycler);
+        if (recycler != null && recycler.isShown()) {
+            int[] recyclerLocation = new int[2];
+            recycler.getLocationOnScreen(recyclerLocation);
+            int recyclerTop = Math.max(visibleTop, recyclerLocation[1]);
+            int recyclerBottom = Math.min(visibleBottom, recyclerLocation[1] + recycler.getHeight());
+            for (int index = 0; index < recycler.getChildCount(); index++) {
+                View item = recycler.getChildAt(index);
+                collectControlBounds(item.findViewById(R.id.gallery_favorite), hostLocation,
+                    recyclerTop, recyclerBottom, controls);
+                collectControlBounds(item.findViewById(R.id.gallery_local_files), hostLocation,
+                    recyclerTop, recyclerBottom, controls);
+            }
         }
         return findAvailablePosition(getWidth(), getHeight(), cardWidth, card.getHeight(),
             dp(16), dp(8), controls, compactForControls);

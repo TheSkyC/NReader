@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.views.CacheStatusIndicator;
 
 import org.junit.After;
 import org.junit.Before;
@@ -30,6 +31,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -250,6 +252,82 @@ public class FeedbackHostLifecycleTest {
         assertEquals(new Point(92, 8), FeedbackHostView.findAvailablePosition(
             900, 260, 300, 200, 16, 8, controls, true));
         assertNull(FeedbackHostView.findAvailablePosition(320, 180, 300, 200, 8, 8, controls, true));
+    }
+
+    @Test
+    public void homeFeedbackAvoidsVisibleCacheControl() {
+        RuntimeEnvironment.getApplication().getSharedPreferences("cache_status_position", Context.MODE_PRIVATE)
+            .edit().putFloat("x", 0f).putFloat("y", 0f).commit();
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        View control = activity.findViewById(R.id.cached_content_indicator_button);
+        ((CacheStatusIndicator) activity.findViewById(R.id.cached_content_indicator)).showStatus(true, "Cache");
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved", 5000, false, null, null));
+
+        try {
+            assertHomeFeedbackAvoidsControl(activity, root, control);
+        } finally {
+            activity.getSharedPreferences("cache_status_position", Context.MODE_PRIVATE).edit().clear().commit();
+        }
+    }
+
+    @Test
+    public void homeFeedbackAvoidsPageRetryWhenGalleryIsHidden() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        activity.findViewById(R.id.refresher).setVisibility(View.GONE);
+        activity.findViewById(R.id.content_state).setVisibility(View.VISIBLE);
+        View control = activity.findViewById(R.id.content_state_action);
+        control.setVisibility(View.VISIBLE);
+        layout(root);
+        int[] controlLocation = new int[2];
+        int[] rootLocation = new int[2];
+        control.getLocationOnScreen(controlLocation);
+        root.getLocationOnScreen(rootLocation);
+        control.setTranslationY(rootLocation[1] + 30 - controlLocation[1]);
+        FeedbackCenter.show(activity, new FeedbackMessage(
+            "A longer message that wraps across multiple lines to exercise placement alongside the page retry action. "
+                + "The message remains readable and the retry button remains available. "
+                + "Additional details wrap across several lines to reach the page action. "
+                + "This checks that even an expanded message can avoid the existing control.",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "error", 5000, false, null, null));
+
+        assertHomeFeedbackAvoidsControl(activity, root, control);
+    }
+
+    private static void assertHomeFeedbackAvoidsControl(HomeFeedbackActivity activity, View root, View control) {
+        for (int pass = 0; pass < 4; pass++) {
+            layout(root);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(root);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        View card = host.getChildAt(0);
+        Rect cardBounds = screenBounds(card);
+        Rect controlBounds = screenBounds(control);
+        int[] hostLocation = new int[2];
+        host.getLocationOnScreen(hostLocation);
+        int originalLeft = hostLocation[0] + (host.getWidth() - card.getWidth()) / 2;
+        int originalTop = hostLocation[1] + Math.round(8 * host.getResources().getDisplayMetrics().density);
+        assertTrue("Original card and control " + cardBounds + " " + controlBounds, Rect.intersects(new Rect(originalLeft, originalTop, originalLeft + card.getWidth(),
+            originalTop + card.getHeight()), controlBounds));
+        assertFalse("Card and control " + cardBounds + " " + controlBounds, Rect.intersects(cardBounds, controlBounds));
+    }
+
+    private static Rect screenBounds(View view) {
+        assertTrue(view.isShown());
+        assertTrue(view.getWidth() > 0 && view.getHeight() > 0);
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        return new Rect(location[0], location[1], location[0] + view.getWidth(), location[1] + view.getHeight());
     }
 
     @Test
