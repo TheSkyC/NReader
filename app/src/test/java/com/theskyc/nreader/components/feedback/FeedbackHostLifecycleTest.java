@@ -88,6 +88,29 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void longFeedbackActionFitsWithoutClipping() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.show(activity, new FeedbackMessage("Problem", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "long-action", 5000, false,
+            "Retry this operation\nwith a longer translated action label", ignored -> { }));
+        View root = activity.findViewById(R.id.master_layout);
+        for (int pass = 0; pass < 4; pass++) {
+            layout(root);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(root);
+        MaterialButton action = findAction(activity.findViewById(R.id.feedback_host_slot));
+        assertNotNull(action);
+        assertTrue(action.getLayout().getLineCount() > 1);
+        assertEquals(action.getText().length(), action.getLayout().getLineEnd(action.getLayout().getLineCount() - 1));
+        assertTrue(action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+    }
+
+    @Test
     public void actionCanReplaceItsOwnFeedbackWithoutDismissingReplacement() {
         ActivityController<TestFeedbackActivity> activityController =
             Robolectric.buildActivity(TestFeedbackActivity.class);

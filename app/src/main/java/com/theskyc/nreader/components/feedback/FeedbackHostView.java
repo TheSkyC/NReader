@@ -181,6 +181,9 @@ final class FeedbackHostView extends FrameLayout {
             actionButton.setInsetTop(0);
             actionButton.setInsetBottom(0);
             actionButton.setAllCaps(false);
+            actionButton.setSingleLine(false);
+            actionButton.setMaxLines(Integer.MAX_VALUE);
+            actionButton.setEllipsize(null);
             actionButton.setOnClickListener(view -> {
                 if (card != cardView || actionInvoked) return;
                 actionInvoked = true;
@@ -191,7 +194,7 @@ final class FeedbackHostView extends FrameLayout {
             LinearLayout actionRow = new LinearLayout(activity);
             actionRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             actionRow.addView(actionButton, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             cardContent.addView(actionRow);
         }
         cardView.addView(cardContent);
