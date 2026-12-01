@@ -8,10 +8,13 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.content.ContextWrapper;
+import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 
 import com.google.android.material.button.MaterialButton;
@@ -30,6 +33,7 @@ import org.robolectric.annotation.Config;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
@@ -98,6 +102,27 @@ public class FeedbackHostLifecycleTest {
 
         assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(content, "Still unavailable"));
         assertNull(findAction(content));
+    }
+
+    @Test
+    @Config(sdk = 29)
+    public void dismissButtonUsesInteractiveAccessibilityTimeoutWithoutAnAction() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        AccessibilityManager manager = (AccessibilityManager) activity.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        org.robolectric.Shadows.shadowOf(manager).setInteractiveUiTimeout(10000);
+        assertEquals(10000, manager.getRecommendedTimeoutMillis(1000,
+            AccessibilityManager.FLAG_CONTENT_TEXT | AccessibilityManager.FLAG_CONTENT_CONTROLS));
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved", 1000, false, null, null));
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS);
+
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.feedback_host_slot).getVisibility());
+        assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+            activity.findViewById(android.R.id.content), "Saved"));
     }
 
     @Test

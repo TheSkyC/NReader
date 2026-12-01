@@ -96,7 +96,7 @@ final class FeedbackHostView extends FrameLayout {
                 card.setTranslationY(0f);
             }
         });
-        timeoutAt = SystemClock.uptimeMillis() + recommendedTimeout(remaining, scheduled.message.isActionable());
+        timeoutAt = SystemClock.uptimeMillis() + recommendedTimeout(remaining);
         remainingTimeout = timeoutAt - SystemClock.uptimeMillis();
         handler.postDelayed(timeout, remainingTimeout);
     }
@@ -388,12 +388,11 @@ final class FeedbackHostView extends FrameLayout {
         return null;
     }
 
-    private int recommendedTimeout(long duration, boolean controls) {
+    private int recommendedTimeout(long duration) {
         AccessibilityManager manager = (AccessibilityManager) activity.getSystemService(Context.ACCESSIBILITY_SERVICE);
         int timeoutMillis = (int) Math.min(Integer.MAX_VALUE, duration);
         if (manager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return timeoutMillis;
-        int flags = AccessibilityManager.FLAG_CONTENT_TEXT;
-        if (controls) flags |= AccessibilityManager.FLAG_CONTENT_CONTROLS;
+        int flags = AccessibilityManager.FLAG_CONTENT_TEXT | AccessibilityManager.FLAG_CONTENT_CONTROLS;
         return manager.getRecommendedTimeoutMillis(timeoutMillis, flags);
     }
 
