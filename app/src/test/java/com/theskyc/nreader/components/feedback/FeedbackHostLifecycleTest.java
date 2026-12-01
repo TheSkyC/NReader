@@ -156,6 +156,31 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void touchFromReplacedCardDoesNotPauseReplacementTimeout() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.show(activity, new FeedbackMessage("First", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "same", 1000, false, null, null));
+        View root = activity.findViewById(android.R.id.content);
+        layout(root);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        View oldCard = host.getChildAt(0);
+        FeedbackCenter.show(activity, new FeedbackMessage("Replacement", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "same", 1000, false, null, null));
+
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1, 1, 0);
+        oldCard.dispatchTouchEvent(down);
+        down.recycle();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS);
+
+        assertEquals(View.GONE, slot.getVisibility());
+    }
+
+    @Test
     public void readerScreenDoesNotAttachFeedbackOverlay() {
         ActivityController<ReaderTestActivity> activityController =
             Robolectric.buildActivity(ReaderTestActivity.class);

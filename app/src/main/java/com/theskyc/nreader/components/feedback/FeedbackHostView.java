@@ -87,13 +87,14 @@ final class FeedbackHostView extends FrameLayout {
         getViewTreeObserver().addOnScrollChangedListener(scrollListener);
         card.setAlpha(0f);
         card.setTranslationY(-dp(12));
+        MaterialCardView shownCard = card;
         card.post(() -> {
-            if (card == null) return;
+            if (card != shownCard) return;
             if (ValueAnimator.areAnimatorsEnabled()) {
-                card.animate().alpha(1f).translationY(0f).setDuration(180).start();
+                shownCard.animate().alpha(1f).translationY(0f).setDuration(180).start();
             } else {
-                card.setAlpha(1f);
-                card.setTranslationY(0f);
+                shownCard.setAlpha(1f);
+                shownCard.setTranslationY(0f);
             }
         });
         timeoutAt = SystemClock.uptimeMillis() + recommendedTimeout(remaining);
@@ -155,7 +156,7 @@ final class FeedbackHostView extends FrameLayout {
         if (activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
             && ripple.resourceId != 0) close.setBackgroundResource(ripple.resourceId);
         close.setPadding(dp(12), dp(12), dp(12), dp(12));
-        close.setOnTouchListener(this::handleCardTouch);
+        close.setOnTouchListener((view, event) -> handleCardTouch(cardView, event));
         close.setOnClickListener(view -> {
             if (card == cardView) dismiss();
         });
@@ -179,7 +180,7 @@ final class FeedbackHostView extends FrameLayout {
                 action.run();
                 if (card == cardView) dismiss();
             });
-            actionButton.setOnTouchListener(this::handleCardTouch);
+            actionButton.setOnTouchListener((view, event) -> handleCardTouch(cardView, event));
             LinearLayout actionRow = new LinearLayout(activity);
             actionRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             actionRow.addView(actionButton, new LinearLayout.LayoutParams(
@@ -190,13 +191,14 @@ final class FeedbackHostView extends FrameLayout {
 
         ViewCompat.setAccessibilityLiveRegion(cardView, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
         cardView.setOnTouchListener((view, event) -> {
-            handleCardTouch(view, event);
+            handleCardTouch(cardView, event);
             return true;
         });
         return cardView;
     }
 
-    private boolean handleCardTouch(View view, MotionEvent event) {
+    private boolean handleCardTouch(View touchedCard, MotionEvent event) {
+        if (card != touchedCard) return false;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             handler.removeCallbacks(timeout);
             remainingTimeout = Math.max(0, timeoutAt - SystemClock.uptimeMillis());
