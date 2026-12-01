@@ -543,19 +543,27 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
-    public void shortHomeFallbackKeepsActionAndDismissFullyVisible() {
+    public void shortHomeFallbackKeepsControlsVisibleAndPreservesViewFocus() {
         ActivityController<HomeFeedbackActivity> activityController =
             Robolectric.buildActivity(HomeFeedbackActivity.class);
         controller = activityController;
         HomeFeedbackActivity activity = activityController.setup().get();
         View root = activity.findViewById(R.id.master_layout);
+        FrameLayout content = activity.findViewById(android.R.id.content);
         activity.findViewById(R.id.refresher).setVisibility(View.GONE);
         activity.findViewById(R.id.content_state).setVisibility(View.VISIBLE);
-        activity.findViewById(R.id.content_state_action).setVisibility(View.VISIBLE);
+        View pageRetry = activity.findViewById(R.id.content_state_action);
+        pageRetry.setVisibility(View.VISIBLE);
+        EditText input = new EditText(activity);
+        content.addView(input, new FrameLayout.LayoutParams(1, 1,
+            android.view.Gravity.TOP | android.view.Gravity.END));
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(300 * density);
         int height = Math.round(220 * density);
         layout(root, width, height);
+        input.setFocusableInTouchMode(true);
+        assertTrue(input.requestFocus());
+        assertEquals(input, content.findFocus());
         AtomicInteger actionCalls = new AtomicInteger();
         FeedbackCenter.show(activity, new FeedbackMessage(
             "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen",
@@ -567,6 +575,7 @@ public class FeedbackHostLifecycleTest {
         }
         layout(root, width, height);
         assertEquals(View.INVISIBLE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
+        assertEquals(input, content.findFocus());
         ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
         ViewGroup card = (ViewGroup) ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
         View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
