@@ -5,6 +5,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
@@ -23,6 +24,7 @@ import android.widget.TextView;
 import android.util.TypedValue;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.button.MaterialButton;
@@ -34,6 +36,7 @@ import com.theskyc.nreader.components.feedback.FeedbackQueue.ScheduledMessage;
 import com.google.android.material.appbar.AppBarLayout;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Activity-scoped floating feedback card. */
@@ -50,6 +53,7 @@ final class FeedbackHostView extends FrameLayout {
     private long remainingTimeout;
     private boolean actionInvoked;
     private boolean suppressDismissCallback;
+    private boolean compactForControls;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot) {
         super(activity);
@@ -66,6 +70,7 @@ final class FeedbackHostView extends FrameLayout {
               @NonNull Runnable onDismissed) {
         dismissed = onDismissed;
         actionInvoked = false;
+        compactForControls = false;
         long remaining = scheduled.remainingLifetime(SystemClock.elapsedRealtime());
         if (remaining <= 0) {
             dismiss();
@@ -229,19 +234,53 @@ final class FeedbackHostView extends FrameLayout {
         int maxWidth = dp(640);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
         int cardWidth = Math.min(maxWidth, width - dp(32));
-        int cardTop = reservedSlot ? homeCardTop() : topInset();
-        if (params.width != cardWidth || params.topMargin != cardTop) {
+        if (reservedSlot && compactForControls) cardWidth = Math.min(cardWidth, dp(320));
+        if (params.width != cardWidth) {
             params.width = cardWidth;
-            params.topMargin = cardTop;
+            card.setLayoutParams(params);
+            return;
+        }
+        if (!reservedSlot) {
+            int cardTop = topInset();
+            if (params.topMargin != cardTop) {
+                params.topMargin = cardTop;
+                card.setLayoutParams(params);
+            }
+            return;
+        }
+        Point position = homeCardPosition(cardWidth);
+        if (position == null && !compactForControls) {
+            compactForControls = true;
+            if (cardWidth > dp(320)) {
+                params.width = dp(320);
+                card.setLayoutParams(params);
+                return;
+            }
+            position = homeCardPosition(cardWidth);
+        }
+        if (position == null) position = new Point((width - cardWidth) / 2, dp(8));
+        int gravity = Gravity.TOP | Gravity.START;
+        int start = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL
+            ? width - cardWidth - position.x : position.x;
+        if (params.gravity != gravity || params.getMarginStart() != start
+            || params.topMargin != position.y || params.getMarginEnd() != 0) {
+            params.gravity = gravity;
+            params.setMarginStart(start);
+            params.topMargin = position.y;
+            params.setMarginEnd(0);
             card.setLayoutParams(params);
         }
     }
 
-    private int homeCardTop() {
-        int minimum = dp(8);
-        if (card == null || card.getHeight() <= 0 || getHeight() <= 0) return minimum;
+    @Nullable
+    private Point homeCardPosition(int cardWidth) {
+        if (card == null || card.getHeight() <= 0 || getHeight() <= 0) {
+            return new Point((getWidth() - cardWidth) / 2, dp(8));
+        }
         ViewGroup recycler = activity.findViewById(R.id.recycler);
-        if (recycler == null || !recycler.isShown()) return minimum;
+        if (recycler == null || !recycler.isShown()) {
+            return new Point((getWidth() - cardWidth) / 2, dp(8));
+        }
         int[] hostLocation = new int[2];
         int[] recyclerLocation = new int[2];
         getLocationOnScreen(hostLocation);
@@ -251,38 +290,64 @@ final class FeedbackHostView extends FrameLayout {
         List<Rect> controls = new ArrayList<>();
         for (int index = 0; index < recycler.getChildCount(); index++) {
             View item = recycler.getChildAt(index);
-            collectControlBounds(item.findViewById(R.id.gallery_favorite), hostLocation[1],
+            collectControlBounds(item.findViewById(R.id.gallery_favorite), hostLocation,
                 visibleTop, visibleBottom, controls);
-            collectControlBounds(item.findViewById(R.id.gallery_local_files), hostLocation[1],
+            collectControlBounds(item.findViewById(R.id.gallery_local_files), hostLocation,
                 visibleTop, visibleBottom, controls);
         }
-        return avoidControls(minimum, getHeight(), card.getHeight(), dp(8), controls);
+        return findAvailablePosition(getWidth(), getHeight(), cardWidth, card.getHeight(),
+            dp(16), dp(8), controls, compactForControls);
     }
 
-    private void collectControlBounds(View control, int hostTop, int visibleTop, int visibleBottom,
+    private void collectControlBounds(View control, int[] hostLocation, int visibleTop, int visibleBottom,
                                       List<Rect> controls) {
         if (control == null || !control.isShown() || control.getHeight() <= 0) return;
         int[] location = new int[2];
         control.getLocationOnScreen(location);
         int top = Math.max(visibleTop, location[1]);
         int bottom = Math.min(visibleBottom, location[1] + control.getHeight());
-        if (top < bottom) controls.add(new Rect(0, top - hostTop, 1, bottom - hostTop));
+        if (top < bottom) controls.add(new Rect(location[0] - hostLocation[0], top - hostLocation[1],
+            location[0] + control.getWidth() - hostLocation[0], bottom - hostLocation[1]));
     }
 
-    static int avoidControls(int minimum, int height, int cardHeight, int gap, List<Rect> controls) {
-        int maximum = Math.max(minimum, height - cardHeight - gap);
-        int candidate = minimum;
-        while (candidate <= maximum) {
-            int next = candidate;
+    @Nullable
+    static Point findAvailablePosition(int width, int height, int cardWidth, int cardHeight,
+                                       int margin, int gap, List<Rect> controls, boolean allowSides) {
+        int maxX = width - cardWidth - margin;
+        int maxY = height - cardHeight - gap;
+        if (maxX < margin || maxY < gap) return null;
+        int center = (width - cardWidth) / 2;
+        List<Integer> horizontal = new ArrayList<>();
+        horizontal.add(center);
+        if (allowSides) {
+            horizontal.add(margin);
+            horizontal.add(maxX);
             for (Rect control : controls) {
-                if (candidate < control.bottom + gap && candidate + cardHeight > control.top - gap) {
-                    next = Math.max(next, control.bottom + gap);
-                }
+                horizontal.add(control.left - gap - cardWidth);
+                horizontal.add(control.right + gap);
             }
-            if (next == candidate) return candidate;
-            candidate = next;
+            horizontal.sort((first, second) -> Integer.compare(Math.abs(first - center), Math.abs(second - center)));
         }
-        return minimum;
+        List<Integer> vertical = new ArrayList<>();
+        vertical.add(gap);
+        for (Rect control : controls) vertical.add(control.bottom + gap);
+        Collections.sort(vertical);
+        for (int top : vertical) {
+            if (top < gap || top > maxY) continue;
+            for (int left : horizontal) {
+                if (left < margin || left > maxX) continue;
+                boolean clear = true;
+                for (Rect control : controls) {
+                    if (left < control.right + gap && left + cardWidth > control.left - gap
+                        && top < control.bottom + gap && top + cardHeight > control.top - gap) {
+                        clear = false;
+                        break;
+                    }
+                }
+                if (clear) return new Point(left, top);
+            }
+        }
+        return null;
     }
 
     private int topInset() {

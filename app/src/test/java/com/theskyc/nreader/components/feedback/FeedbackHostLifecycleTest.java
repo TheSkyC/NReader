@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.content.ContextWrapper;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
@@ -133,12 +134,45 @@ public class FeedbackHostLifecycleTest {
 
     @Test
     public void homeFeedbackMovesBelowVisibleGalleryControls() {
-        assertEquals(8, FeedbackHostView.avoidControls(8, 800, 120, 8,
-            Collections.singletonList(new Rect(0, 300, 1, 348))));
-        assertEquals(156, FeedbackHostView.avoidControls(8, 800, 120, 8,
-            Arrays.asList(new Rect(0, 100, 1, 148), new Rect(0, 400, 1, 448))));
-        assertEquals(306, FeedbackHostView.avoidControls(8, 800, 120, 8,
-            Arrays.asList(new Rect(0, 100, 1, 148), new Rect(0, 250, 1, 298))));
+        assertEquals(new Point(50, 8), FeedbackHostView.findAvailablePosition(400, 800, 300, 120, 16, 8,
+            Collections.singletonList(new Rect(0, 300, 400, 348)), false));
+        assertEquals(new Point(50, 156), FeedbackHostView.findAvailablePosition(400, 800, 300, 120, 16, 8,
+            Arrays.asList(new Rect(0, 100, 400, 148), new Rect(0, 400, 400, 448)), false));
+        assertEquals(new Point(50, 306), FeedbackHostView.findAvailablePosition(400, 800, 300, 120, 16, 8,
+            Arrays.asList(new Rect(0, 100, 400, 148), new Rect(0, 250, 400, 298)), false));
+    }
+
+    @Test
+    public void compactFeedbackUsesSideGapWhenThereIsNoVerticalGap() {
+        java.util.List<Rect> controls = Collections.singletonList(new Rect(400, 100, 500, 148));
+        assertNull(FeedbackHostView.findAvailablePosition(900, 260, 300, 200, 16, 8, controls, false));
+        assertEquals(new Point(92, 8), FeedbackHostView.findAvailablePosition(
+            900, 260, 300, 200, 16, 8, controls, true));
+        assertNull(FeedbackHostView.findAvailablePosition(320, 180, 300, 200, 8, 8, controls, true));
+    }
+
+    @Test
+    public void homeFeedbackCentersCorrectlyInRightToLeftLayout() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved", 5000, false, null, null));
+        layout(root);
+        root.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(root);
+        root.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(root);
+
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        View card = host.getChildAt(0);
+        assertTrue(host.getWidth() > 0);
+        assertTrue(card.getWidth() > 0);
+        assertEquals((host.getWidth() - card.getWidth()) / 2, card.getLeft(), 1);
     }
 
     @Test
