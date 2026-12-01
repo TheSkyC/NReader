@@ -387,7 +387,8 @@ final class FeedbackHostView extends FrameLayout {
         int minimumHeight = Math.max(dp(64), header.getMeasuredHeight()
             + card.getPaddingTop() + card.getPaddingBottom());
         int preferredHeight = Math.max(minimumHeight, getHeight() / 3 - dp(16));
-        int height = Math.max(1, Math.min(getHeight(),
+        int availableHeight = Math.max(1, getHeight() - dp(8));
+        int height = Math.max(1, Math.min(availableHeight,
             Math.min(Math.max(fallbackNaturalHeight, minimumHeight), preferredHeight)));
         if (params.width != fallbackWidth) params.width = fallbackWidth;
         int start = (getWidth() - params.width) / 2;

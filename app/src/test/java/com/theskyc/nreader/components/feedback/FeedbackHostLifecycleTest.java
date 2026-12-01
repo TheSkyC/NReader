@@ -581,7 +581,13 @@ public class FeedbackHostLifecycleTest {
         assertTrue(toolbar.getGlobalVisibleRect(toolbarVisible));
         assertEquals(screenBounds(toolbar), toolbarVisible);
         ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
-        ViewGroup card = (ViewGroup) ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        ViewGroup card = (ViewGroup) host.getChildAt(0);
+        FrameLayout.LayoutParams cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
+        assertTrue("Fallback card and top margin exceed the host",
+            cardParams.topMargin + card.getHeight() <= host.getHeight());
+        assertTrue("Fallback card extends beyond its host",
+            screenBounds(card).bottom <= screenBounds(host).bottom);
         View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
         MaterialButton action = findAction(card);
         assertNotNull(close);
