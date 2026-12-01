@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackQueue.ScheduledMessage;
+import com.theskyc.nreader.components.widgets.ResultsSearchView;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.lang.ref.WeakReference;
@@ -91,6 +92,7 @@ public final class FeedbackCenter {
         host = new FeedbackHostView(activity, reservedSlot != null, () -> finishExit(activity));
         hostParent.addView(host, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        refreshSearchAccessibility(activity, false);
         drain();
     }
 
@@ -140,6 +142,7 @@ public final class FeedbackCenter {
     }
 
     private static void detachActiveHost() {
+        if (activeActivity != null) refreshSearchAccessibility(activeActivity, true);
         if (activeMessage != null) retire(activeMessage.message);
         if (host != null) {
             host.dismissSilently();
@@ -151,6 +154,23 @@ public final class FeedbackCenter {
         reservedSlot = null;
         activeActivity = null;
         activeMessage = null;
+    }
+
+    public static View accessibilityHostFor(@NonNull View view) {
+        return activeActivity != null && view.getRootView() == activeActivity.getWindow().getDecorView()
+            ? host : null;
+    }
+
+    private static void refreshSearchAccessibility(GeneralActivity activity, boolean clear) {
+        int[] ids = {R.id.search_view, R.id.favorite_search_view};
+        for (int id : ids) {
+            View view = activity.findViewById(id);
+            if (view instanceof ResultsSearchView) {
+                ResultsSearchView search = (ResultsSearchView) view;
+                if (clear) search.clearFeedbackAccessibility();
+                else search.refreshFeedbackAccessibility();
+            }
+        }
     }
 
     private static void drain() {

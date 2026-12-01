@@ -25,6 +25,7 @@ import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
+import com.theskyc.nreader.components.widgets.ResultsSearchView;
 
 import org.junit.After;
 import org.junit.Before;
@@ -93,6 +94,47 @@ public class FeedbackHostLifecycleTest {
 
         assertEquals(1, actionCalls.get());
         assertEquals(input, content.findFocus());
+    }
+
+    @Test
+    public void searchModalKeepsFeedbackAccessibleAndRestoresPageAccessibility() {
+        ActivityController<SearchFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchFeedbackActivity.class);
+        controller = activityController;
+        SearchFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.show(activity, new FeedbackMessage("Problem", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "search-modal", 5000, false, "Retry", ignored -> { }));
+        FrameLayout slot = activity.findViewById(R.id.feedback_host_slot);
+        View host = slot.getChildAt(0);
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+
+        search.setModalForAccessibility(true);
+
+        assertTrue(accessiblePath(host));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+            activity.pageControl.getImportantForAccessibility());
+        FeedbackCenter.detach(activity);
+        FeedbackCenter.attach(activity, true);
+        assertTrue(accessiblePath(slot.getChildAt(0)));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+            activity.pageControl.getImportantForAccessibility());
+
+        search.setModalForAccessibility(false);
+
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
+            activity.pageControl.getImportantForAccessibility());
+        assertTrue(accessiblePath(slot.getChildAt(0)));
+    }
+
+    private static boolean accessiblePath(View view) {
+        for (View current = view; current != null; ) {
+            if (current.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS) {
+                return false;
+            }
+            android.view.ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return true;
     }
 
     @Test
@@ -811,6 +853,28 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(R.layout.content_main);
+        }
+    }
+
+    public static class SearchFeedbackActivity extends GeneralActivity {
+        View pageControl;
+
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            FrameLayout root = new FrameLayout(this);
+            FrameLayout page = new FrameLayout(this);
+            pageControl = new View(this);
+            page.addView(pageControl);
+            FrameLayout slot = new FrameLayout(this);
+            slot.setId(R.id.feedback_host_slot);
+            page.addView(slot);
+            root.addView(page);
+            ResultsSearchView search = new ResultsSearchView(this, null);
+            search.setId(R.id.search_view);
+            root.addView(search);
+            setContentView(root);
         }
     }
 }
