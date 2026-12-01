@@ -80,6 +80,27 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void actionCanReplaceItsOwnFeedbackWithoutDismissingReplacement() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.show(activity, new FeedbackMessage("Retry failed", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "request", 5000, false, "Retry", host ->
+                FeedbackCenter.show(host, new FeedbackMessage("Still unavailable", FeedbackMessage.Category.ERROR,
+                    FeedbackMessage.Priority.NORMAL, "request", 5000, false, null, null))));
+
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        MaterialButton action = findAction(content);
+        assertNotNull(action);
+        action.performClick();
+        action.performClick();
+
+        assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(content, "Still unavailable"));
+        assertNull(findAction(content));
+    }
+
+    @Test
     public void readerScreenDoesNotAttachFeedbackOverlay() {
         ActivityController<ReaderTestActivity> activityController =
             Robolectric.buildActivity(ReaderTestActivity.class);

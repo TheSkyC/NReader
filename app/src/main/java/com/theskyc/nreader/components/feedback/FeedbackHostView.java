@@ -156,7 +156,9 @@ final class FeedbackHostView extends FrameLayout {
             && ripple.resourceId != 0) close.setBackgroundResource(ripple.resourceId);
         close.setPadding(dp(12), dp(12), dp(12), dp(12));
         close.setOnTouchListener(this::handleCardTouch);
-        close.setOnClickListener(view -> dismiss());
+        close.setOnClickListener(view -> {
+            if (card == cardView) dismiss();
+        });
         LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(48), dp(48));
         closeParams.setMargins(dp(4), 0, 0, 0);
         content.addView(close, closeParams);
@@ -172,10 +174,10 @@ final class FeedbackHostView extends FrameLayout {
             actionButton.setInsetBottom(0);
             actionButton.setAllCaps(false);
             actionButton.setOnClickListener(view -> {
-                if (actionInvoked) return;
+                if (card != cardView || actionInvoked) return;
                 actionInvoked = true;
                 action.run();
-                dismiss();
+                if (card == cardView) dismiss();
             });
             actionButton.setOnTouchListener(this::handleCardTouch);
             LinearLayout actionRow = new LinearLayout(activity);
