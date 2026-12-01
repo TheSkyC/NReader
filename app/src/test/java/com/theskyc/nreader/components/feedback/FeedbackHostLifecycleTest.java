@@ -25,6 +25,7 @@ import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
+import com.theskyc.nreader.components.widgets.LiveSearchResults;
 import com.theskyc.nreader.components.widgets.ResultsSearchView;
 
 import org.junit.After;
@@ -137,6 +138,40 @@ public class FeedbackHostLifecycleTest {
             current = parent instanceof View ? (View) parent : null;
         }
         return true;
+    }
+
+    @Test
+    public void favoriteSearchMovesActiveFeedbackAndRestoresAccessibility() {
+        ActivityController<FavoriteLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(FavoriteLayoutFeedbackActivity.class);
+        controller = activityController;
+        FavoriteLayoutFeedbackActivity activity = activityController.setup().get();
+        ResultsSearchView search = activity.findViewById(R.id.favorite_search_view);
+        View results = activity.findViewById(R.id.master_layout);
+        ViewGroup originalParent = (ViewGroup) results.getParent();
+        View page = activity.findViewById(R.id.refresher);
+        FrameLayout slot = activity.findViewById(R.id.feedback_host_slot);
+        FeedbackCenter.show(activity, new FeedbackMessage("Problem", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "favorite-search", 5000, false, "Retry", ignored -> { }));
+        View host = slot.getChildAt(0);
+
+        search.show();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(results.getParent() != originalParent);
+        assertTrue(accessiblePath(host));
+        assertTrue(accessiblePath(page));
+        assertFalse(accessiblePath(activity.findViewById(R.id.toolbar)));
+        FeedbackCenter.detach(activity);
+        FeedbackCenter.attach(activity, true);
+        assertTrue(accessiblePath(slot.getChildAt(0)));
+        assertTrue(accessiblePath(page));
+
+        search.hide();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(originalParent, results.getParent());
+        assertTrue(accessiblePath(slot.getChildAt(0)));
+        assertTrue(accessiblePath(activity.findViewById(R.id.toolbar)));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, page.getImportantForAccessibility());
     }
 
     @Test
@@ -877,6 +912,18 @@ public class FeedbackHostLifecycleTest {
             search.setId(R.id.search_view);
             root.addView(search);
             setContentView(root);
+        }
+    }
+
+    public static class FavoriteLayoutFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.app_bar_favorites);
+            ResultsSearchView search = findViewById(R.id.favorite_search_view);
+            search.setupWithSearchBar(findViewById(R.id.favorite_search_bar));
+            LiveSearchResults.attach(search, findViewById(R.id.master_layout));
         }
     }
 }
