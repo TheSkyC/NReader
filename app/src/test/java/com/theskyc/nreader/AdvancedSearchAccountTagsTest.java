@@ -16,7 +16,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
@@ -551,9 +550,12 @@ public class AdvancedSearchAccountTagsTest {
     }
 
     private static void chooseFallback(MainActivity activity) {
-        Snackbar snackbar = ReflectionHelpers.getField(activity, "snackbar");
-        assertNotNull(snackbar);
-        assertTrue(snackbar.getView().findViewById(com.google.android.material.R.id.snackbar_action).performClick());
+        android.view.View content = activity.findViewById(R.id.account_notice_slot);
+        assertEquals(View.VISIBLE, content.getVisibility());
+        android.widget.Button action = FeedbackTestSupport.findButton(content,
+            activity.getString(R.string.online_blacklist_search_without));
+        assertNotNull(action);
+        assertTrue(action.performClick());
     }
 
     private static void assertManualOnly(String query) {

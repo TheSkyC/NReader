@@ -37,7 +37,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowContentResolver;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowToast;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
@@ -277,8 +276,8 @@ public class TranslationImportRecoveryTest {
                     Thread.sleep(10);
                 }
                 assertNotNull(model.result().getValue());
-                assertEquals(recreated.getString(R.string.tag_translation_installed),
-                    ShadowToast.getTextOfLatestToast());
+                assertNotNull(FeedbackTestSupport.findText(recreated.findViewById(android.R.id.content),
+                    recreated.getString(R.string.tag_translation_installed)));
                 assertFalse(model.result().getValue().consume());
             }
         } finally {
@@ -323,8 +322,8 @@ public class TranslationImportRecoveryTest {
                 assertSame(model, ReflectionHelpers.getField(recreated, "translationImport"));
                 ReflectionHelpers.callInstanceMethod(recreated, "importTranslationPack",
                     ReflectionHelpers.ClassParameter.from(Uri.class, uri));
-                assertEquals(recreated.getString(R.string.tag_translation_import_in_progress),
-                    ShadowToast.getTextOfLatestToast());
+                assertNotNull(FeedbackTestSupport.findText(recreated.findViewById(android.R.id.content),
+                    recreated.getString(R.string.tag_translation_import_in_progress)));
                 assertEquals(1, calls.get());
                 release.countDown();
 

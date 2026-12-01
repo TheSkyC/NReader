@@ -1515,8 +1515,12 @@ public class MainActivityRequestTest {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.yield();
                 }
-                android.widget.TextView message = activity.findViewById(com.google.android.material.R.id.snackbar_text);
-                android.widget.TextView action = activity.findViewById(com.google.android.material.R.id.snackbar_action);
+                android.view.View content = activity.findViewById(R.id.account_notice_slot);
+                assertEquals(android.view.View.VISIBLE, content.getVisibility());
+                android.widget.TextView message = FeedbackTestSupport.findText(content,
+                    activity.getString(R.string.online_blacklist_session_expired));
+                android.widget.Button action = FeedbackTestSupport.findButton(content,
+                    activity.getString(R.string.account_sign_in));
                 assertNotNull(message);
                 assertNotNull(action);
                 assertEquals(activity.getString(R.string.online_blacklist_session_expired), message.getText().toString());

@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 import android.os.Looper;
 import android.os.Parcel;
 
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Tag;
@@ -212,8 +211,12 @@ public class InspectorAccountTagsTest {
             assertEquals(0, activity.adapter.getItemCount());
             assertEquals(1, requests.get());
 
-            Snackbar snackbar = ReflectionHelpers.getField(activity, "snackbar");
-            assertTrue(snackbar.getView().findViewById(com.google.android.material.R.id.snackbar_action).performClick());
+            android.view.View notice = activity.findViewById(R.id.account_notice_slot);
+            assertEquals(android.view.View.VISIBLE, notice.getVisibility());
+            android.widget.Button action = com.theskyc.nreader.FeedbackTestSupport.findButton(
+                notice,
+                activity.getString(R.string.online_blacklist_search_without));
+            assertTrue(action != null && action.performClick());
             awaitSearch(activity);
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertEquals(1, activity.adapter.getItemCount());

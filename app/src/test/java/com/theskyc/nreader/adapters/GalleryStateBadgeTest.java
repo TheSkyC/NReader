@@ -26,6 +26,7 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
@@ -766,29 +767,37 @@ public class GalleryStateBadgeTest {
             + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
             + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
         Queries.FavoriteTable.addFavorite(gallery);
-        View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
-        activity.setContentView(card);
-        AtomicBoolean callback = new AtomicBoolean();
-        GalleryCardActions.favorite(card, gallery, true, () -> false, () -> callback.set(true));
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        View undo = null;
-        while (System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle();
-            undo = activity.findViewById(com.google.android.material.R.id.snackbar_action);
-            if (!Queries.FavoriteTable.isFavorite(118) && undo != null) break;
-            Thread.sleep(10);
+        try (ActivityController<FeedbackActivity> feedbackController =
+                 Robolectric.buildActivity(FeedbackActivity.class).create()) {
+            FeedbackActivity feedbackActivity = feedbackController.get();
+            View card = LayoutInflater.from(feedbackActivity).inflate(R.layout.entry_layout, null);
+            feedbackActivity.setContentView(card);
+            feedbackController.start().resume().visible();
+            AtomicBoolean callback = new AtomicBoolean();
+            GalleryCardActions.favorite(card, gallery, true, () -> false, () -> callback.set(true));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            View undo = null;
+            while (System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle();
+                undo = com.theskyc.nreader.FeedbackTestSupport.findButton(
+                    feedbackActivity.findViewById(android.R.id.content), feedbackActivity.getString(R.string.cover_undo));
+                if (!Queries.FavoriteTable.isFavorite(118) && undo != null) break;
+                Thread.sleep(10);
+            }
+            assertFalse(Queries.FavoriteTable.isFavorite(118));
+            assertNotNull(undo);
+            undo.performClick();
+            deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!Queries.FavoriteTable.isFavorite(118) && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertTrue(Queries.FavoriteTable.isFavorite(118));
+            assertFalse(callback.get());
         }
-        assertFalse(Queries.FavoriteTable.isFavorite(118));
-        assertNotNull(undo);
-        undo.performClick();
-        deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!Queries.FavoriteTable.isFavorite(118) && System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle();
-            Thread.sleep(10);
-        }
-        assertTrue(Queries.FavoriteTable.isFavorite(118));
-        assertFalse(callback.get());
     }
+
+    public static class FeedbackActivity extends GeneralActivity { }
 
     @Test
     public void galleryGridLimitsColumnsToKeepActionTargetsSeparate() {
