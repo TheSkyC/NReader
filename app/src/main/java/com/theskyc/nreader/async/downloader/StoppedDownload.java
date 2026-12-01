@@ -104,7 +104,7 @@ public final class StoppedDownload {
                 replacement.downloader().configureRepair(repairFolder, repairPages);
             GeneralActivity host = feedbackHost.get();
             Context context = host == null || host.isFinishing() || host.isDestroyed() ? application : host;
-            DownloadGalleryV2.enqueue(context, replacement);
+            DownloadGalleryV2.enqueue(context, replacement, generation);
         } catch (RuntimeException exception) {
             LogUtility.e("Unable to restore stopped download", exception);
             GeneralActivity host = feedbackHost.get();

@@ -12,15 +12,21 @@ public class DownloadQueue {
     private static final List<GalleryDownloaderManager> downloadQueue = new CopyOnWriteArrayList<>();
 
     public static boolean add(GalleryDownloaderManager x) {
+        return add(x, -1);
+    }
+
+    static boolean add(GalleryDownloaderManager x, long expectedGeneration) {
         int id = x.downloader().getId();
         while (true) {
             synchronized (DownloadQueue.class) {
+                if (expectedGeneration >= 0 && expectedGeneration != DownloadTaskStore.generation()) return false;
                 for (GalleryDownloaderManager manager : downloadQueue)
                     if (id == manager.downloader().getId()
                         && manager.downloader().getStatus() == GalleryDownloaderV2.Status.CANCELED) return false;
             }
             DeferredDownloadCleanup.beforeNewTask(id);
             synchronized (DownloadQueue.class) {
+                if (expectedGeneration >= 0 && expectedGeneration != DownloadTaskStore.generation()) return false;
                 if (!DeferredDownloadCleanup.hasPending(id)) return addLocked(x);
             }
         }

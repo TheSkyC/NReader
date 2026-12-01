@@ -74,13 +74,18 @@ public class DownloadGalleryV2 extends Worker {
     }
 
     static void enqueue(Context context, GalleryDownloaderManager manager) {
+        enqueue(context, manager, -1);
+    }
+
+    static void enqueue(Context context, GalleryDownloaderManager manager, long expectedGeneration) {
         Context application = context.getApplicationContext();
         WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(findFeedbackHost(context));
         DownloadTaskStore.execute(() -> {
             int error = 0;
             try {
-                if (DownloadQueue.add(manager)) startWork(application);
-                else error = com.theskyc.nreader.R.string.download_conflicting_task;
+                if (DownloadQueue.add(manager, expectedGeneration)) startWork(application);
+                else if (expectedGeneration < 0 || expectedGeneration == DownloadTaskStore.generation())
+                    error = com.theskyc.nreader.R.string.download_conflicting_task;
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to enqueue download", exception);
                 error = com.theskyc.nreader.R.string.download_error_storage;

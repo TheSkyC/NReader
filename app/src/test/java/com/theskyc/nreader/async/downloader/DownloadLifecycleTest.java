@@ -413,6 +413,48 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void backupRestoreDiscardsUndoAlreadyWaitingToEnterQueue() throws Exception {
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, "Stale undo", null, 139);
+        assertTrue(DownloadQueue.add(manager));
+        StoppedDownload stopped = DownloadQueue.stopForUndo(manager.downloader());
+        assertNotNull(stopped);
+        ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+            GalleryDownloaderV2.class, "cleanupExecutor");
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        DownloadTaskStore.execute(() -> {
+            blocked.countDown();
+            try {
+                release.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        ActivityController<com.theskyc.nreader.components.feedback.FeedbackHostLifecycleTest.TestFeedbackActivity> host =
+            Robolectric.buildActivity(com.theskyc.nreader.components.feedback.FeedbackHostLifecycleTest.TestFeedbackActivity.class).setup();
+        GalleryDownloaderManager restored = null;
+        try {
+            assertTrue(blocked.await(5, TimeUnit.SECONDS));
+            stopped.undo(host.get());
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            DownloadTaskStore.restore(null, () -> { });
+            restored = new GalleryDownloaderManager(context, "Restored task", null, 139);
+            restored.downloader().setStatus(GalleryDownloaderV2.Status.PAUSED);
+            assertTrue(DownloadQueue.add(restored));
+            release.countDown();
+            CountDownLatch drained = new CountDownLatch(1);
+            DownloadTaskStore.execute(drained::countDown);
+            assertTrue(drained.await(5, TimeUnit.SECONDS));
+            assertEquals(GalleryDownloaderV2.Status.PAUSED, restored.downloader().getStatus());
+        } finally {
+            release.countDown();
+            if (restored != null) DownloadQueue.remove(restored.downloader(), false);
+            host.pause().stop().destroy();
+        }
+    }
+
+    @Test
     public void restoringSameGalleryInvalidatesItsPendingDeletion() throws Exception {
         GalleryDownloaderV2 stopped = new GalleryDownloaderV2(context, "Restore test", null, 131);
         File folder = new File(root, "[131] Restore test");
