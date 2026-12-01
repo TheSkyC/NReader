@@ -231,6 +231,8 @@ public class OnlineFavoriteClientTest {
         AuthStore.saveApiKey(context, uniqueKey, true);
         assertEquals(identity, OnlineFavoriteClient.sessionIdentity(context));
         awaitStorage();
+        // Loading expired entries can enqueue their cleanup behind the first barrier.
+        awaitStorage();
 
         assertNull(OnlineFavoriteClient.cachedState(context, galleryId));
         org.json.JSONObject expiredStates = new org.json.JSONObject(preferences.getString("states", "{}"));
