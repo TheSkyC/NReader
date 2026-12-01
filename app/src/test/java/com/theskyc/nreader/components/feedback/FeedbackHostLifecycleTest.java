@@ -113,6 +113,8 @@ public class FeedbackHostLifecycleTest {
         assertTrue(accessiblePath(host));
         assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
             activity.pageControl.getImportantForAccessibility());
+        search.setModalForAccessibility(true);
+        assertTrue(accessiblePath(host));
         FeedbackCenter.detach(activity);
         FeedbackCenter.attach(activity, true);
         assertTrue(accessiblePath(slot.getChildAt(0)));

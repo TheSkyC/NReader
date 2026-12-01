@@ -29,6 +29,10 @@ public class ResultsSearchView extends SearchView {
 
     @Override
     public void setModalForAccessibility(boolean modal) {
+        if (modal && modalAccessibilityActive) {
+            refreshFeedbackAccessibility();
+            return;
+        }
         clearFeedbackAccessibility();
         super.setModalForAccessibility(modal);
         modalAccessibilityActive = modal;
