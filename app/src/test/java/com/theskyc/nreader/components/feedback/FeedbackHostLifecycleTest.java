@@ -306,6 +306,104 @@ public class FeedbackHostLifecycleTest {
         }
     }
 
+    @Test
+    public void queuedFeedbackExpiresEvenWhileAnotherCardRemainsVisible() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Active", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "active", 5000, false, null, null));
+        FeedbackCenter.show(activity, new FeedbackMessage("Pending", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "pending", 1000, false, null, null, completed::incrementAndGet));
+
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS);
+
+        assertEquals(1, completed.get());
+        assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+            activity.findViewById(android.R.id.content), "Active"));
+        FeedbackCenter.onProcessBackground();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1, completed.get());
+    }
+
+    @Test
+    public void successfulActionSuppressesCompletionWhenItReplacesItsCard() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Stopped", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "operation", 5000, false, "Undo", host ->
+                FeedbackCenter.show(host, new FeedbackMessage("Resumed", FeedbackMessage.Category.SUCCESS,
+                    FeedbackMessage.Priority.NORMAL, "operation", 5000, false, null, null)), completed::incrementAndGet));
+
+        findAction(activity.findViewById(android.R.id.content)).performClick();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(0, completed.get());
+    }
+
+    @Test
+    public void backgroundRejectionCompletesFeedbackWithoutShowingIt() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.onProcessBackground();
+        FeedbackCenter.show(activity, new FeedbackMessage("Stopped", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "stop", 5000, false, null, null, completed::incrementAndGet));
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1, completed.get());
+    }
+
+    @Test
+    public void portableFeedbackCompletesOnlyAfterItsNextHostDismissesIt() {
+        ActivityController<SlotFeedbackActivity> firstController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = firstController;
+        SlotFeedbackActivity first = firstController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(first, new FeedbackMessage("Pending", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "portable", 5000, true, null, null, completed::incrementAndGet));
+        FeedbackCenter.detach(first);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, completed.get());
+
+        try (ActivityController<SlotFeedbackActivity> nextController = Robolectric.buildActivity(SlotFeedbackActivity.class)) {
+            SlotFeedbackActivity next = nextController.setup().get();
+            FeedbackCenter.cancel(next, "portable");
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, completed.get());
+            FeedbackCenter.onProcessBackground();
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, completed.get());
+        }
+    }
+
+    @Test
+    public void failedActionStillCompletesWhenItsCardWasReplaced() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Stopped", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "operation", 5000, false, "Undo", host -> {
+                FeedbackCenter.show(host, new FeedbackMessage("Failed", FeedbackMessage.Category.ERROR,
+                    FeedbackMessage.Priority.NORMAL, "operation", 5000, false, null, null));
+                throw new IllegalStateException("Test failure");
+            }, completed::incrementAndGet));
+
+        findAction(activity.findViewById(android.R.id.content)).performClick();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(1, completed.get());
+    }
+
     private static void layout(View root) {
         int width = View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY);
         int height = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);

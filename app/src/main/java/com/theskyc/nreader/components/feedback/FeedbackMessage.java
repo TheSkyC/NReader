@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.components.activities.GeneralActivity;
 
-/** Immutable description of one foreground feedback event. */
+/** Description of one foreground feedback event. Instances represent one delivery. */
 public final class FeedbackMessage {
     public enum Category {
         NEUTRAL,
@@ -34,11 +34,22 @@ public final class FeedbackMessage {
     @Nullable public final Action action;
     public final long lifetimeMillis;
     public final boolean deliverAfterNavigation;
+    @Nullable private final Completion completion;
 
     public FeedbackMessage(@NonNull String text, @NonNull Category category,
                            @NonNull Priority priority, @Nullable String deduplicationKey,
                            long lifetimeMillis, boolean deliverAfterNavigation,
                            @Nullable String actionLabel, @Nullable Action action) {
+        this(text, category, priority, deduplicationKey, lifetimeMillis, deliverAfterNavigation,
+            actionLabel, action, null);
+    }
+
+    /** The dismissal callback must not capture an Activity or View. */
+    public FeedbackMessage(@NonNull String text, @NonNull Category category,
+                           @NonNull Priority priority, @Nullable String deduplicationKey,
+                           long lifetimeMillis, boolean deliverAfterNavigation,
+                           @Nullable String actionLabel, @Nullable Action action,
+                           @Nullable Runnable onDismissWithoutAction) {
         if (text.trim().isEmpty()) throw new IllegalArgumentException("Feedback text must not be empty");
         if (lifetimeMillis <= 0) throw new IllegalArgumentException("Feedback lifetime must be positive");
         if ((actionLabel == null) != (action == null)) {
@@ -56,9 +67,57 @@ public final class FeedbackMessage {
         this.deliverAfterNavigation = deliverAfterNavigation;
         this.actionLabel = actionLabel;
         this.action = action;
+        this.completion = onDismissWithoutAction == null ? null : new Completion(onDismissWithoutAction);
     }
 
     public boolean isActionable() {
         return action != null;
+    }
+
+    void beginAction() {
+        if (completion != null) completion.beginAction();
+    }
+
+    @Nullable Runnable endAction(boolean succeeded) {
+        return completion == null ? null : completion.endAction(succeeded);
+    }
+
+    @Nullable Runnable dismissWithoutAction() {
+        return completion == null ? null : completion.dismiss();
+    }
+
+    private static final class Completion {
+        private final Runnable callback;
+        private boolean invoking;
+        private boolean dismissed;
+        private boolean finished;
+
+        Completion(Runnable callback) {
+            this.callback = callback;
+        }
+
+        synchronized void beginAction() {
+            if (!finished) invoking = true;
+        }
+
+        synchronized Runnable endAction(boolean succeeded) {
+            if (finished) return null;
+            invoking = false;
+            if (succeeded) {
+                finished = true;
+                return null;
+            }
+            return dismissed ? dismiss() : null;
+        }
+
+        synchronized Runnable dismiss() {
+            if (finished) return null;
+            if (invoking) {
+                dismissed = true;
+                return null;
+            }
+            finished = true;
+            return callback;
+        }
     }
 }

@@ -9,6 +9,11 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
 public class FeedbackQueueTest {
     @Test
     public void duplicateReplacesMessageAndRefreshesExpiryWithoutGrowingQueue() {
@@ -75,6 +80,52 @@ public class FeedbackQueueTest {
 
         assertEquals("saved", queue.poll(1).message.text);
         assertNull(queue.poll(1));
+    }
+
+    @Test
+    public void discardedMessagesAreReportedForEveryQueueRemovalPath() {
+        List<String> discarded = new ArrayList<>();
+        FeedbackQueue queue = new FeedbackQueue(2, message -> discarded.add(message.text));
+        queue.offer(message("replaced", "same", FeedbackMessage.Priority.NORMAL, 1000), 0);
+        queue.offer(message("replacement", "same", FeedbackMessage.Priority.NORMAL, 1000), 1);
+        queue.offer(message("expired", null, FeedbackMessage.Priority.ROUTINE, 1), 1);
+        queue.offer(message("important", null, FeedbackMessage.Priority.IMPORTANT, 1000), 2);
+        queue.offer(message("evicted", null, FeedbackMessage.Priority.NORMAL, 1000), 3);
+        queue.offer(message("rejected", null, FeedbackMessage.Priority.ROUTINE, 1000), 4);
+        queue.clear();
+        queue.offer(message("canceled", "cancel", FeedbackMessage.Priority.NORMAL, 1000), 5);
+        queue.removeByKey("cancel");
+        queue.offer(message("navigation", null, FeedbackMessage.Priority.NORMAL, 1000), 5);
+        queue.removeNavigationBoundMessages();
+
+        assertEquals(Arrays.asList("replaced", "expired", "replacement", "rejected", "important",
+            "evicted", "canceled", "navigation"), discarded);
+    }
+
+    @Test
+    public void completionRunsOnlyOnceAndWaitsForAnActionInProgress() {
+        AtomicInteger calls = new AtomicInteger();
+        FeedbackMessage message = new FeedbackMessage("Stopped", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, null, 1000, false, "Undo", ignored -> { }, calls::incrementAndGet);
+        message.beginAction();
+        assertNull(message.dismissWithoutAction());
+        Runnable callback = message.endAction(false);
+        assertNotNull(callback);
+        callback.run();
+        assertNull(message.dismissWithoutAction());
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    public void successfulActionSuppressesPendingDismissal() {
+        AtomicInteger calls = new AtomicInteger();
+        FeedbackMessage message = new FeedbackMessage("Stopped", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, null, 1000, false, "Undo", ignored -> { }, calls::incrementAndGet);
+        message.beginAction();
+        assertNull(message.dismissWithoutAction());
+        assertNull(message.endAction(true));
+        assertNull(message.dismissWithoutAction());
+        assertEquals(0, calls.get());
     }
 
     private static FeedbackMessage message(String text, String key,

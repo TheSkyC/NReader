@@ -21,8 +21,9 @@ import java.lang.ref.WeakReference;
 
 /** Coordinates foreground feedback with the currently resumed application screen. */
 public final class FeedbackCenter {
-    private static final FeedbackQueue QUEUE = new FeedbackQueue();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final FeedbackQueue QUEUE = new FeedbackQueue(FeedbackQueue.DEFAULT_CAPACITY, FeedbackCenter::retire);
+    private static final Runnable EXPIRE_PENDING = FeedbackCenter::schedulePendingExpiry;
     private static WeakReference<GeneralActivity> lastActivity = new WeakReference<>(null);
     private static GeneralActivity activeActivity;
     private static FeedbackHostView host;
@@ -38,6 +39,7 @@ public final class FeedbackCenter {
             context = ((ContextWrapper) context).getBaseContext();
         }
         if (context instanceof GeneralActivity) show((GeneralActivity) context, message);
+        else retire(message);
     }
 
     public static void show(@NonNull GeneralActivity origin, @NonNull FeedbackMessage message) {
@@ -45,18 +47,26 @@ public final class FeedbackCenter {
             MAIN.post(() -> show(origin, message));
             return;
         }
-        if (background || origin.isFinishing() || origin.isDestroyed()) return;
+        if (background || origin.isFinishing() || origin.isDestroyed()) {
+            retire(message);
+            return;
+        }
         GeneralActivity previous = lastActivity.get();
-        if (activeActivity != origin && previous != origin && !message.deliverAfterNavigation) return;
+        if (activeActivity != origin && previous != origin && !message.deliverAfterNavigation) {
+            retire(message);
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         if (activeMessage != null && hasSameKey(activeMessage.message, message)) {
             host.dismissSilently();
+            if (activeMessage.message != message) retire(activeMessage.message);
             activeMessage = new ScheduledMessage(message, saturatedAdd(now, message.lifetimeMillis));
             showActiveMessage(activeMessage);
             return;
         }
         QUEUE.offer(message, now);
         drain();
+        schedulePendingExpiry();
     }
 
     public static void attach(@NonNull GeneralActivity activity, boolean enabled) {
@@ -65,6 +75,8 @@ public final class FeedbackCenter {
             return;
         }
         background = false;
+        // Handler delays use uptime; recheck elapsed-time deadlines after device sleep.
+        schedulePendingExpiry();
         GeneralActivity previous = lastActivity.get();
         if (previous != null && previous != activity) QUEUE.removeNavigationBoundMessages();
         lastActivity = new WeakReference<>(activity);
@@ -92,9 +104,11 @@ public final class FeedbackCenter {
         if (activeActivity == origin && activeMessage != null
             && key.equals(activeMessage.message.deduplicationKey)) {
             host.dismissSilently();
+            retire(activeMessage.message);
             activeMessage = null;
             drain();
         }
+        schedulePendingExpiry();
     }
 
     public static void detach(@NonNull GeneralActivity activity) {
@@ -106,15 +120,12 @@ public final class FeedbackCenter {
         ScheduledMessage showing = activeMessage;
         if (showing != null && showing.message.deliverAfterNavigation) {
             long now = SystemClock.elapsedRealtime();
-            long remaining = showing.remainingLifetime(now);
-            if (remaining > 0) {
-                FeedbackMessage message = showing.message;
-                QUEUE.offer(new FeedbackMessage(message.text, message.category, message.priority,
-                    message.deduplicationKey, remaining, true, message.actionLabel, message.action), now);
-            }
+            activeMessage = null;
+            QUEUE.offer(showing, now);
         }
         QUEUE.removeNavigationBoundMessages();
         detachActiveHost();
+        schedulePendingExpiry();
     }
 
     public static void onProcessBackground() {
@@ -125,9 +136,11 @@ public final class FeedbackCenter {
         background = true;
         QUEUE.clear();
         detachActiveHost();
+        schedulePendingExpiry();
     }
 
     private static void detachActiveHost() {
+        if (activeMessage != null) retire(activeMessage.message);
         if (host != null) {
             host.dismissSilently();
             if (hostParent != null && host.getParent() == hostParent) hostParent.removeView(host);
@@ -143,6 +156,7 @@ public final class FeedbackCenter {
     private static void drain() {
         if (host == null || activeActivity == null || activeMessage != null) return;
         ScheduledMessage next = QUEUE.poll(SystemClock.elapsedRealtime());
+        schedulePendingExpiry();
         if (next == null) {
             if (reservedSlot != null) reservedSlot.setVisibility(View.GONE);
             return;
@@ -158,18 +172,46 @@ public final class FeedbackCenter {
 
     private static void invokeAction(ScheduledMessage scheduled) {
         if (activeMessage != scheduled || activeActivity == null || scheduled.message.action == null) return;
+        scheduled.message.beginAction();
+        boolean succeeded = false;
         try {
             scheduled.message.action.invoke(activeActivity);
+            succeeded = true;
         } catch (RuntimeException exception) {
             LogUtility.w("Unable to perform feedback action", exception);
+        } finally {
+            dispatch(scheduled.message.endAction(succeeded));
         }
     }
 
     private static void onDismissed(ScheduledMessage scheduled) {
         if (activeMessage != scheduled) return;
+        retire(scheduled.message);
         activeMessage = null;
         drain();
         if (activeMessage == null && reservedSlot != null) reservedSlot.setVisibility(View.GONE);
+    }
+
+    private static void retire(FeedbackMessage message) {
+        dispatch(message.dismissWithoutAction());
+    }
+
+    private static void dispatch(Runnable callback) {
+        if (callback == null) return;
+        MAIN.post(() -> {
+            try {
+                callback.run();
+            } catch (RuntimeException exception) {
+                LogUtility.w("Unable to complete dismissed feedback", exception);
+            }
+        });
+    }
+
+    private static void schedulePendingExpiry() {
+        MAIN.removeCallbacks(EXPIRE_PENDING);
+        long now = SystemClock.elapsedRealtime();
+        long expiry = QUEUE.nextExpiry(now);
+        if (expiry != Long.MAX_VALUE) MAIN.postDelayed(EXPIRE_PENDING, Math.max(0, expiry - now));
     }
 
     private static boolean hasSameKey(FeedbackMessage first, FeedbackMessage second) {
