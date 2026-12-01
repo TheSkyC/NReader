@@ -544,23 +544,23 @@ public class FeedbackHostLifecycleTest {
 
     @Test
     public void shortHomeFallbackKeepsControlsVisibleAndPreservesViewFocus() {
-        ActivityController<HomeFeedbackActivity> activityController =
-            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        ActivityController<CompactHomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(CompactHomeFeedbackActivity.class);
         controller = activityController;
-        HomeFeedbackActivity activity = activityController.setup().get();
-        View root = activity.findViewById(R.id.master_layout);
+        CompactHomeFeedbackActivity activity = activityController.setup().get();
         FrameLayout content = activity.findViewById(android.R.id.content);
         activity.findViewById(R.id.refresher).setVisibility(View.GONE);
         activity.findViewById(R.id.content_state).setVisibility(View.VISIBLE);
         View pageRetry = activity.findViewById(R.id.content_state_action);
         pageRetry.setVisibility(View.VISIBLE);
+        activity.findViewById(R.id.page_switcher).setVisibility(View.VISIBLE);
         EditText input = new EditText(activity);
         content.addView(input, new FrameLayout.LayoutParams(1, 1,
             android.view.Gravity.TOP | android.view.Gravity.END));
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(300 * density);
         int height = Math.round(220 * density);
-        layout(root, width, height);
+        layout(content, width, height);
         input.setFocusableInTouchMode(true);
         assertTrue(input.requestFocus());
         assertEquals(input, content.findFocus());
@@ -570,12 +570,16 @@ public class FeedbackHostLifecycleTest {
             FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "short-window", 5000,
             false, "Retry this operation\nwith a longer translated label", ignored -> actionCalls.incrementAndGet()));
         for (int pass = 0; pass < 16; pass++) {
-            layout(root, width, height);
-            root.getViewTreeObserver().dispatchOnGlobalLayout();
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
         }
-        layout(root, width, height);
+        layout(content, width, height);
         assertEquals(View.INVISIBLE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
         assertEquals(input, content.findFocus());
+        View toolbar = activity.findViewById(R.id.toolbar);
+        Rect toolbarVisible = new Rect();
+        assertTrue(toolbar.getGlobalVisibleRect(toolbarVisible));
+        assertEquals(screenBounds(toolbar), toolbarVisible);
         ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
         ViewGroup card = (ViewGroup) ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
         View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
@@ -588,13 +592,18 @@ public class FeedbackHostLifecycleTest {
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
         assertTrue(action.getLayout().getLineCount() > 1);
+        View pageSwitcher = activity.findViewById(R.id.page_switcher);
+        assertTrue(pageSwitcher.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(pageSwitcher), visible);
+        assertTrue("Feedback overlaps the page switcher",
+            screenBounds(card).bottom <= screenBounds(pageSwitcher).top);
         int narrowWidth = Math.round(240 * density);
         for (int pass = 0; pass < 16; pass++) {
-            layout(root, narrowWidth, height);
-            root.getViewTreeObserver().dispatchOnGlobalLayout();
+            layout(content, narrowWidth, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
         }
-        layout(root, narrowWidth, height);
-        root.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(content, narrowWidth, height);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
         assertFalse("Fallback layout should settle after resizing", card.isLayoutRequested());
         assertTrue(close.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(close), visible);
@@ -1013,6 +1022,15 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(R.layout.content_main);
+        }
+    }
+
+    public static class CompactHomeFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.app_bar_favorites);
         }
     }
 

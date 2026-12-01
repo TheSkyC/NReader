@@ -330,6 +330,7 @@ final class FeedbackHostView extends FrameLayout {
             position = homeCardPosition(cardWidth);
         }
         if (position == null && activity.findViewById(R.id.feedback_fallback_space) != null) {
+            card.setUseCompatPadding(false);
             fallbackInLayout = true;
             fallbackNaturalHeight = card.getHeight();
             arrangeFallbackContent();
@@ -386,7 +387,7 @@ final class FeedbackHostView extends FrameLayout {
         int minimumHeight = Math.max(dp(64), header.getMeasuredHeight()
             + card.getPaddingTop() + card.getPaddingBottom());
         int preferredHeight = Math.max(minimumHeight, getHeight() / 3 - dp(16));
-        int height = Math.max(1, Math.min(getHeight() - dp(16),
+        int height = Math.max(1, Math.min(getHeight(),
             Math.min(Math.max(fallbackNaturalHeight, minimumHeight), preferredHeight)));
         if (params.width != fallbackWidth) params.width = fallbackWidth;
         int start = (getWidth() - params.width) / 2;
@@ -400,7 +401,7 @@ final class FeedbackHostView extends FrameLayout {
             card.setLayoutParams(params);
         }
         ViewGroup.LayoutParams spaceParams = space.getLayoutParams();
-        int spaceHeight = height + dp(16);
+        int spaceHeight = height + dp(8);
         if (spaceParams.height != spaceHeight) {
             spaceParams.height = spaceHeight;
             space.setLayoutParams(spaceParams);
