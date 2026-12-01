@@ -316,6 +316,7 @@ final class FeedbackHostView extends FrameLayout {
     }
 
     private boolean updateMovingControl() {
+        if (card != null && card.isLayoutRequested()) return false;
         View control = activity.findViewById(R.id.cached_content_indicator_button);
         currentControlBounds.setEmpty();
         if (control != null && control.isShown() && control.getWidth() > 0 && control.getHeight() > 0) {

@@ -354,13 +354,19 @@ public class FeedbackHostLifecycleTest {
             FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "error", 5000,
             false, "Retry", ignored -> { }));
 
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        View card = ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
+        boolean deferredDraw = false;
         for (int pass = 0; pass < 12; pass++) {
             layout(root, width, height);
             root.getViewTreeObserver().dispatchOnGlobalLayout();
+            if (card.isLayoutRequested()) {
+                assertTrue("A pending card layout must defer drawing", root.getViewTreeObserver().dispatchOnPreDraw());
+                deferredDraw = true;
+            }
         }
         layout(root, width, height);
-        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
-        View card = ((ViewGroup) slot.getChildAt(0)).getChildAt(0);
+        assertTrue("The width search should request a new layout", deferredDraw);
         assertTrue("The widest clear position should be tried before 320dp", card.getWidth() > 320 * density);
         assertTrue("The initial 640dp card cannot fit beside the control", card.getWidth() < 640 * density);
         assertFalse(Rect.intersects(screenBounds(card), screenBounds(control)));
