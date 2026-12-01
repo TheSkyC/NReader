@@ -31,9 +31,16 @@ public class MainContentStateLayoutTest {
         assertEquals(R.id.account_notice_slot, feedbackParams.topToBottom);
         View feedbackSlot = root.findViewById(R.id.feedback_host_slot);
         assertEquals(View.GONE, feedbackSlot.getVisibility());
-        ConstraintLayout.LayoutParams refreshParams =
-            (ConstraintLayout.LayoutParams) root.findViewById(R.id.refresher).getLayoutParams();
-        assertEquals(R.id.account_notice_slot, refreshParams.topToBottom);
+        View fallbackSpace = root.findViewById(R.id.feedback_fallback_space);
+        assertEquals(View.GONE, fallbackSpace.getVisibility());
+        ConstraintLayout.LayoutParams fallbackParams =
+            (ConstraintLayout.LayoutParams) fallbackSpace.getLayoutParams();
+        assertEquals(R.id.account_notice_slot, fallbackParams.topToBottom);
+        for (int id : new int[] {R.id.refresher, R.id.content_state, R.id.cached_content_indicator}) {
+            ConstraintLayout.LayoutParams params =
+                (ConstraintLayout.LayoutParams) root.findViewById(id).getLayoutParams();
+            assertEquals(R.id.feedback_fallback_space, params.topToBottom);
+        }
         assertEquals(View.GONE, root.findViewById(R.id.content_state).getVisibility());
         View action = root.findViewById(R.id.content_state_action);
         assertTrue(action instanceof MaterialButton);
