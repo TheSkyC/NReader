@@ -240,6 +240,42 @@ public class FeedbackHostLifecycleTest {
         assertEquals(View.GONE, slot.getVisibility());
     }
 
+    @Test
+    public void backgroundCallbacksDoNotQueueFeedbackForNextResume() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.onProcessBackground();
+        FeedbackCenter.show(activity, new FeedbackMessage("Late local result", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "local", 5000, false, null, null));
+        FeedbackCenter.show(activity, new FeedbackMessage("Late portable result", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "portable", 5000, true, null, null));
+
+        FeedbackCenter.attach(activity, true);
+
+        assertEquals(View.GONE, activity.findViewById(R.id.feedback_host_slot).getVisibility());
+    }
+
+    @Test
+    public void portableFeedbackCanCrossForegroundActivityTransition() {
+        ActivityController<SlotFeedbackActivity> firstController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = firstController;
+        SlotFeedbackActivity first = firstController.setup().get();
+        FeedbackCenter.detach(first);
+        FeedbackCenter.show(first, new FeedbackMessage("Copied", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "copy", 5000, true, null, null));
+
+        try (ActivityController<SlotFeedbackActivity> nextController =
+                 Robolectric.buildActivity(SlotFeedbackActivity.class)) {
+            SlotFeedbackActivity next = nextController.setup().get();
+            assertEquals(View.VISIBLE, next.findViewById(R.id.feedback_host_slot).getVisibility());
+            assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                next.findViewById(android.R.id.content), "Copied"));
+        }
+    }
+
     private static void layout(View root) {
         int width = View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY);
         int height = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);

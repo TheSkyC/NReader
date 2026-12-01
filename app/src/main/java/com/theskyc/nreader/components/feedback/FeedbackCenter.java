@@ -29,6 +29,7 @@ public final class FeedbackCenter {
     private static ViewGroup hostParent;
     private static FrameLayout reservedSlot;
     private static ScheduledMessage activeMessage;
+    private static boolean background = true;
 
     private FeedbackCenter() {}
 
@@ -44,7 +45,7 @@ public final class FeedbackCenter {
             MAIN.post(() -> show(origin, message));
             return;
         }
-        if (origin.isFinishing() || origin.isDestroyed()) return;
+        if (background || origin.isFinishing() || origin.isDestroyed()) return;
         GeneralActivity previous = lastActivity.get();
         if (activeActivity != origin && previous != origin && !message.deliverAfterNavigation) return;
         long now = SystemClock.elapsedRealtime();
@@ -63,6 +64,7 @@ public final class FeedbackCenter {
             MAIN.post(() -> attach(activity, enabled));
             return;
         }
+        background = false;
         GeneralActivity previous = lastActivity.get();
         if (previous != null && previous != activity) QUEUE.removeNavigationBoundMessages();
         lastActivity = new WeakReference<>(activity);
@@ -120,6 +122,7 @@ public final class FeedbackCenter {
             MAIN.post(FeedbackCenter::onProcessBackground);
             return;
         }
+        background = true;
         QUEUE.clear();
         detachActiveHost();
     }
