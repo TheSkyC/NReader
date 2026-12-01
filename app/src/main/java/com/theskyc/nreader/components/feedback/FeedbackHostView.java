@@ -55,6 +55,11 @@ final class FeedbackHostView extends FrameLayout {
     private final int[] controlLocation = new int[2];
     private MaterialCardView card;
     private MaterialCardView exitingCard;
+    private LinearLayout cardContent;
+    private LinearLayout messageRow;
+    private LinearLayout actionRow;
+    private ImageView categoryIcon;
+    private ImageView dismissButton;
     private Runnable dismissed;
     private long timeoutAt;
     private long remainingTimeout;
@@ -157,14 +162,16 @@ final class FeedbackHostView extends FrameLayout {
         cardView.setCardElevation(dp(5));
         cardView.setUseCompatPadding(true);
 
-        LinearLayout cardContent = new LinearLayout(activity);
+        cardContent = new LinearLayout(activity);
         cardContent.setOrientation(LinearLayout.VERTICAL);
         LinearLayout content = new LinearLayout(activity);
+        messageRow = content;
         content.setOrientation(LinearLayout.HORIZONTAL);
         content.setGravity(Gravity.TOP);
         content.setPadding(dp(12), dp(10), dp(4), dp(10));
 
         ImageView icon = new ImageView(activity);
+        categoryIcon = icon;
         icon.setImageResource(iconFor(message.category));
         icon.setImageTintList(ColorStateList.valueOf(color(colorFor(message.category))));
         icon.setContentDescription(activity.getString(categoryLabelFor(message.category)));
@@ -184,6 +191,7 @@ final class FeedbackHostView extends FrameLayout {
         content.addView(text, textParams);
 
         ImageView close = new ImageView(activity);
+        dismissButton = close;
         close.setImageResource(R.drawable.ic_feedback_dismiss);
         close.setImageTintList(ColorStateList.valueOf(color(R.attr.colorOnSurfaceVariant)));
         close.setContentDescription(activity.getString(R.string.feedback_dismiss));
@@ -201,6 +209,7 @@ final class FeedbackHostView extends FrameLayout {
         content.addView(close, closeParams);
         cardContent.addView(content);
 
+        actionRow = null;
         if (message.isActionable()) {
             MaterialButton actionButton = new MaterialButton(activity);
             actionButton.setText(message.actionLabel);
@@ -219,7 +228,7 @@ final class FeedbackHostView extends FrameLayout {
                 action.run();
                 if (card == cardView) dismiss();
             });
-            LinearLayout actionRow = new LinearLayout(activity);
+            actionRow = new LinearLayout(activity);
             actionRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             actionRow.addView(actionButton, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -321,6 +330,7 @@ final class FeedbackHostView extends FrameLayout {
         if (position == null && activity.findViewById(R.id.feedback_fallback_space) != null) {
             fallbackInLayout = true;
             fallbackNaturalHeight = card.getHeight();
+            arrangeFallbackContent();
             updateFallback(params);
             return;
         }
@@ -336,6 +346,26 @@ final class FeedbackHostView extends FrameLayout {
             params.setMarginEnd(0);
             card.setLayoutParams(params);
         }
+    }
+
+    private void arrangeFallbackContent() {
+        messageRow.removeView(categoryIcon);
+        messageRow.removeView(dismissButton);
+        messageRow.setPadding(dp(12), 0, dp(12), dp(10));
+        LinearLayout header = new LinearLayout(activity);
+        header.setGravity(Gravity.TOP);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
+        iconParams.setMargins(dp(12), dp(12), dp(12), 0);
+        header.addView(categoryIcon, iconParams);
+        if (actionRow != null) {
+            View action = actionRow.getChildAt(0);
+            actionRow.removeView(action);
+            cardContent.removeView(actionRow);
+            header.addView(action, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        } else header.addView(new View(activity), new LinearLayout.LayoutParams(0, dp(1), 1f));
+        header.addView(dismissButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        cardContent.addView(header, 0);
     }
 
     private void updateFallback(FrameLayout.LayoutParams params) {
