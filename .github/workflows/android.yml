@@ -170,6 +170,8 @@ jobs:
         name: Unit tests (${{ matrix.flavor }})
         runs-on: ubuntu-latest
         timeout-minutes: 75
+        env:
+            JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
         strategy:
             fail-fast: false
             matrix:
@@ -186,6 +188,14 @@ jobs:
                     java-version: '21'
                     distribution: 'temurin'
                     cache: gradle
+
+            -   name: Cache Robolectric Android runtimes
+                uses: actions/cache@v4
+                with:
+                    path: ~/.m2/repository/org/robolectric/android-all-instrumented
+                    key: robolectric-${{ runner.os }}-${{ matrix.flavor }}-${{ hashFiles('app/build.gradle.kts', 'app/src/test/**/*.java') }}
+                    restore-keys: |
+                        robolectric-${{ runner.os }}-${{ matrix.flavor }}-
 
             -   name: Run all debug unit tests
                 timeout-minutes: 55
