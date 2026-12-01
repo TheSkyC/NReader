@@ -132,6 +132,7 @@ final class FeedbackHostView extends FrameLayout {
         if (card != null) removeView(card);
         clearExitingCard();
         card = null;
+        clearCardContentReferences();
         dismissed = null;
         suppressDismissCallback = false;
     }
@@ -266,6 +267,7 @@ final class FeedbackHostView extends FrameLayout {
         cacheControlBounds.setEmpty();
         MaterialCardView oldCard = card;
         card = null;
+        clearCardContentReferences();
         boolean wasFallback = fallbackInLayout;
         clearFallback();
         Runnable onDismissed = dismissed;
@@ -366,6 +368,14 @@ final class FeedbackHostView extends FrameLayout {
         } else header.addView(new View(activity), new LinearLayout.LayoutParams(0, dp(1), 1f));
         header.addView(dismissButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
         cardContent.addView(header, 0);
+    }
+
+    private void clearCardContentReferences() {
+        cardContent = null;
+        messageRow = null;
+        actionRow = null;
+        categoryIcon = null;
+        dismissButton = null;
     }
 
     private void updateFallback(FrameLayout.LayoutParams params) {
