@@ -492,9 +492,7 @@ public class MainActivityRequestTest {
                 }
                 assertNull(fieldValue(activity, "blacklistLoadingInspector"));
                 assertTrue(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
-                com.google.android.material.snackbar.Snackbar shown =
-                    (com.google.android.material.snackbar.Snackbar) fieldValue(activity, "snackbar");
-                assertTrue(shown == null || !shown.isShown());
+                assertNotEquals(android.view.View.VISIBLE, activity.findViewById(R.id.content_state).getVisibility());
                 com.theskyc.nreader.api.components.Tag tag = new com.theskyc.nreader.api.components.Tag(
                     "fixture", 1, 4251, com.theskyc.nreader.api.enums.TagType.TAG,
                     com.theskyc.nreader.api.enums.TagStatus.DEFAULT);
@@ -1583,8 +1581,9 @@ public class MainActivityRequestTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertFalse(refresh.isRefreshing());
                 assertEquals(0, galleryCalls.get());
-                android.view.View retry = controller.get().findViewById(com.google.android.material.R.id.snackbar_action);
+                android.view.View retry = controller.get().findViewById(R.id.content_state_action);
                 assertNotNull(retry);
+                assertEquals(android.view.View.VISIBLE, retry.getVisibility());
                 retry.performClick();
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (gallery.getCount() != 0 && System.nanoTime() < deadline) {

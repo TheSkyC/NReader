@@ -78,6 +78,13 @@ public final class FeedbackQueue {
         }
     }
 
+    public synchronized void removeByKey(@NonNull String key) {
+        Iterator<ScheduledMessage> iterator = pending.iterator();
+        while (iterator.hasNext()) {
+            if (key.equals(iterator.next().message.deduplicationKey)) iterator.remove();
+        }
+    }
+
     public synchronized void clear() {
         pending.clear();
     }

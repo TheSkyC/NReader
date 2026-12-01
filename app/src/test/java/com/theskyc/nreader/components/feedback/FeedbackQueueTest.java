@@ -65,6 +65,18 @@ public class FeedbackQueueTest {
         assertEquals("portable", queue.poll(1).message.text);
     }
 
+    @Test
+    public void cancellationRemovesOnlyMatchingPendingMessage() {
+        FeedbackQueue queue = new FeedbackQueue();
+        queue.offer(message("retry", "request", FeedbackMessage.Priority.NORMAL, 1000), 0);
+        queue.offer(message("saved", "save", FeedbackMessage.Priority.NORMAL, 1000), 0);
+
+        queue.removeByKey("request");
+
+        assertEquals("saved", queue.poll(1).message.text);
+        assertNull(queue.poll(1));
+    }
+
     private static FeedbackMessage message(String text, String key,
             FeedbackMessage.Priority priority, long lifetime) {
         return message(text, key, priority, lifetime, false);

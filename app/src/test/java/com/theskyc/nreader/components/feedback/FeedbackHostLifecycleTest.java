@@ -128,6 +128,25 @@ public class FeedbackHostLifecycleTest {
         assertEquals(originalHeight, gallery.getHeight());
     }
 
+    @Test
+    public void cancellationRemovesPendingRetryAndLeavesOtherFeedbackVisible() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        FrameLayout slot = activity.findViewById(R.id.feedback_host_slot);
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "save", 5000, false, null, null));
+        FeedbackCenter.show(activity, new FeedbackMessage("Retry", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.IMPORTANT, "request", 5000, false, "Retry", ignored -> { }));
+
+        FeedbackCenter.cancel(activity, "request");
+        assertEquals(View.VISIBLE, slot.getVisibility());
+        assertNull(findAction(slot));
+        FeedbackCenter.cancel(activity, "save");
+        assertEquals(View.GONE, slot.getVisibility());
+    }
+
     private static void layout(View root) {
         int width = View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY);
         int height = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);

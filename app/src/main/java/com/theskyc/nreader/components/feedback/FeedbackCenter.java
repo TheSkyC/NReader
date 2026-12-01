@@ -82,6 +82,21 @@ public final class FeedbackCenter {
         drain();
     }
 
+    public static void cancel(@NonNull GeneralActivity origin, @NonNull String key) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            MAIN.post(() -> cancel(origin, key));
+            return;
+        }
+        if (activeActivity != origin && lastActivity.get() != origin) return;
+        QUEUE.removeByKey(key);
+        if (activeActivity == origin && activeMessage != null
+            && key.equals(activeMessage.message.deduplicationKey)) {
+            host.dismissSilently();
+            activeMessage = null;
+            drain();
+        }
+    }
+
     public static void detach(@NonNull GeneralActivity activity) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             MAIN.post(() -> detach(activity));

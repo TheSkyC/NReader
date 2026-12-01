@@ -58,7 +58,6 @@ import com.bumptech.glide.RequestManager;
 import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
-import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
@@ -210,7 +209,8 @@ public class MainActivity extends BaseActivity
     private int idOpenedGallery = -1;//Position in the recycler of the opened gallery
     private boolean inspecting = false;
     private SortType temporaryType;
-    private Snackbar snackbar = null;
+    private static final String REQUEST_ERROR_KEY = "home-request-error";
+    @Nullable private View.OnClickListener requestErrorRetry;
     private View contentState;
     private ImageView contentStateIcon;
     private TextView contentStateMessage;
@@ -390,6 +390,7 @@ public class MainActivity extends BaseActivity
     }
 
     private void startInspector() {
+        cancelRequestError();
         favoriteMutationRetry = null;
         if (modeType == ModeType.NORMAL && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) {
             if (Login.isOnlineTagMutationPending()) refresher.setRefreshing(true);
@@ -690,6 +691,7 @@ public class MainActivity extends BaseActivity
 
     private void loadInitialOnlineTags(InspectorV3 pendingInspector) {
         if (blacklistLoadingInspector == pendingInspector) return;
+        hideError();
         blacklistLoadingInspector = pendingInspector;
         long generation = AuthStore.identityGeneration();
         long restoreGeneration = Login.onlineTagsRestoreGeneration();
@@ -715,7 +717,11 @@ public class MainActivity extends BaseActivity
                 showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
                     R.string.account_sign_in, view -> openAccountSignIn());
             } else {
-                showError(R.string.online_blacklist_load_error, view -> loadInitialOnlineTags(pendingInspector));
+                showContentState(R.string.online_blacklist_load_error, R.drawable.ic_refresh, view -> {
+                    if (inspector == pendingInspector && modeType == ModeType.NORMAL) {
+                        loadInitialOnlineTags(pendingInspector);
+                    }
+                });
             }
         })).start();
     }
@@ -961,12 +967,14 @@ public class MainActivity extends BaseActivity
 
     private void hideError() {
         runOnUiThread(() -> {
-            if (snackbar != null && snackbar.isShown()) {
-                snackbar.dismiss();
-                snackbar = null;
-            }
+            cancelRequestError();
             hideContentState();
         });
+    }
+
+    private void cancelRequestError() {
+        requestErrorRetry = null;
+        FeedbackCenter.cancel(this, REQUEST_ERROR_KEY);
     }
 
     private void hideContentState() {
@@ -1026,10 +1034,7 @@ public class MainActivity extends BaseActivity
     private void showContentState(@StringRes int message, @DrawableRes int icon,
                                   @Nullable View.OnClickListener action) {
         runOnUiThread(() -> {
-            if (snackbar != null && snackbar.isShown()) {
-                snackbar.dismiss();
-                snackbar = null;
-            }
+            cancelRequestError();
             contentStateIcon.setImageResource(icon);
             contentStateMessage.setText(message);
             contentStateAction.setVisibility(action == null ? View.GONE : View.VISIBLE);
@@ -1043,14 +1048,20 @@ public class MainActivity extends BaseActivity
             hideError();
             return;
         }
-        runOnUiThread(this::hideContentState);
-        if (listener == null) {
-            snackbar = Snackbar.make(masterLayout, text, Snackbar.LENGTH_SHORT);
-        } else {
-            snackbar = Snackbar.make(masterLayout, text, Snackbar.LENGTH_INDEFINITE);
-            snackbar.setAction(R.string.retry, listener);
-        }
-        snackbar.show();
+        runOnUiThread(() -> {
+            hideContentState();
+            requestErrorRetry = listener;
+            FeedbackCenter.show(this, new FeedbackMessage(text, FeedbackMessage.Category.ERROR,
+                FeedbackMessage.Priority.IMPORTANT, REQUEST_ERROR_KEY, 8000, false,
+                listener == null ? null : getString(R.string.retry),
+                listener == null ? null : activity -> ((MainActivity) activity).retryRequestError()));
+        });
+    }
+
+    private void retryRequestError() {
+        View.OnClickListener retry = requestErrorRetry;
+        requestErrorRetry = null;
+        if (retry != null) retry.onClick(masterLayout);
     }
 
     private void showError(@StringRes int text, View.OnClickListener listener) {
