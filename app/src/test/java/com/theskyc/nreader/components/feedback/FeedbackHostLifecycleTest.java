@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
+import android.widget.ScrollView;
 
 import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.R;
@@ -324,6 +325,71 @@ public class FeedbackHostLifecycleTest {
         assertEquals(new Point(92, 8), FeedbackHostView.findAvailablePosition(
             900, 260, 300, 200, 16, 8, controls, true));
         assertNull(FeedbackHostView.findAvailablePosition(320, 180, 300, 200, 8, 8, controls, true));
+    }
+
+    @Test
+    public void homeFeedbackReservesScrollableSpaceOnlyWhenNoGapExists() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        View root = activity.findViewById(R.id.master_layout);
+        View state = activity.findViewById(R.id.content_state);
+        activity.findViewById(R.id.refresher).setVisibility(View.GONE);
+        state.setVisibility(View.VISIBLE);
+        activity.findViewById(R.id.content_state_action).setVisibility(View.VISIBLE);
+        activity.findViewById(R.id.page_switcher).setVisibility(View.VISIBLE);
+        layout(root, 300, 400);
+        int originalStateTop = state.getTop();
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage(
+            "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen\nEleven\nTwelve",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "tall", 5000,
+            false, "Retry", ignored -> actionCalls.incrementAndGet()));
+
+        for (int pass = 0; pass < 16; pass++) {
+            layout(root, 300, 400);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(root, 300, 400);
+        View space = activity.findViewById(R.id.feedback_fallback_space);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        ViewGroup card = (ViewGroup) host.getChildAt(0);
+        root.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertFalse("Fallback layout should settle", card.isLayoutRequested());
+        assertEquals(View.INVISIBLE, space.getVisibility());
+        assertTrue(space.getHeight() > 0);
+        assertTrue(screenBounds(card).bottom <= screenBounds(state).top);
+        assertTrue(screenBounds(card).bottom <= screenBounds(activity.findViewById(R.id.page_switcher)).top);
+        View pageRetry = activity.findViewById(R.id.content_state_action);
+        Rect retryVisible = new Rect();
+        assertTrue(pageRetry.getGlobalVisibleRect(retryVisible));
+        assertEquals(screenBounds(pageRetry), retryVisible);
+        View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
+        assertNotNull(close);
+        Rect closeVisible = new Rect();
+        assertTrue(close.getGlobalVisibleRect(closeVisible));
+        assertEquals(screenBounds(close), closeVisible);
+        ScrollView scroll = (ScrollView) card.getChildAt(0);
+        assertTrue(scroll.getChildAt(0).getHeight() > scroll.getHeight());
+        scroll.fullScroll(View.FOCUS_DOWN);
+        MaterialButton action = findAction(card);
+        assertNotNull(action);
+        assertTrue(action.getGlobalVisibleRect(new Rect()));
+        action.performClick();
+        assertEquals(1, actionCalls.get());
+        assertEquals(View.GONE, space.getVisibility());
+        layout(root, 300, 400);
+        assertEquals(originalStateTop, state.getTop());
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "next", 5000, false, null, null));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(root, 300, 400);
+            root.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertEquals(View.GONE, space.getVisibility());
+        assertEquals(originalStateTop, state.getTop());
     }
 
     @Test
@@ -677,6 +743,20 @@ public class FeedbackHostLifecycleTest {
             ViewGroup group = (ViewGroup) view;
             for (int index = 0; index < group.getChildCount(); index++) {
                 MaterialButton found = findAction(group.getChildAt(index));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static View findDescription(View view, String description) {
+        if (description.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription())) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View found = findDescription(group.getChildAt(index), description);
                 if (found != null) return found;
             }
         }

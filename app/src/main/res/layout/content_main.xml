@@ -17,13 +17,23 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <View
+        android:id="@+id/feedback_fallback_space"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/account_notice_slot" />
+
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/refresher"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         app:layout_constraintBottom_toTopOf="@+id/page_switcher"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/account_notice_slot"
+        app:layout_constraintTop_toBottomOf="@id/feedback_fallback_space"
         app:layout_constraintVertical_bias="1.0">
 
         <androidx.recyclerview.widget.RecyclerView
@@ -42,7 +52,7 @@
         app:layout_constraintBottom_toTopOf="@+id/page_switcher"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/account_notice_slot">
+        app:layout_constraintTop_toBottomOf="@id/feedback_fallback_space">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -91,7 +101,7 @@
         app:layout_constraintBottom_toTopOf="@id/page_switcher"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/account_notice_slot">
+        app:layout_constraintTop_toBottomOf="@id/feedback_fallback_space">
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/cached_content_indicator_button"

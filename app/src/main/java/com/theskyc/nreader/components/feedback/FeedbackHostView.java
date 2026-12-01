@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.util.TypedValue;
 
@@ -61,6 +62,8 @@ final class FeedbackHostView extends FrameLayout {
     private boolean suppressDismissCallback;
     private boolean compactForControls;
     private int compactWidth;
+    private boolean fallbackInLayout;
+    private int fallbackNaturalHeight;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
         super(activity);
@@ -81,6 +84,7 @@ final class FeedbackHostView extends FrameLayout {
         actionInvoked = false;
         compactForControls = false;
         compactWidth = 0;
+        clearFallback();
         long remaining = scheduled.remainingLifetime(SystemClock.elapsedRealtime());
         if (remaining <= 0) {
             dismiss();
@@ -119,6 +123,7 @@ final class FeedbackHostView extends FrameLayout {
         getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
         getViewTreeObserver().removeOnPreDrawListener(preDrawListener);
         cacheControlBounds.setEmpty();
+        clearFallback();
         if (card != null) removeView(card);
         clearExitingCard();
         card = null;
@@ -138,7 +143,13 @@ final class FeedbackHostView extends FrameLayout {
     }
 
     private MaterialCardView createCard(FeedbackMessage message, Runnable action) {
-        MaterialCardView cardView = new MaterialCardView(activity);
+        MaterialCardView cardView = new MaterialCardView(activity) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                handleCardTouch(this, event);
+                return super.dispatchTouchEvent(event);
+            }
+        };
         cardView.setCardBackgroundColor(color(R.attr.colorSurfaceContainerHigh));
         cardView.setStrokeColor(color(R.attr.colorOutlineVariant));
         cardView.setStrokeWidth(dp(1));
@@ -150,7 +161,7 @@ final class FeedbackHostView extends FrameLayout {
         cardContent.setOrientation(LinearLayout.VERTICAL);
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.HORIZONTAL);
-        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setGravity(Gravity.TOP);
         content.setPadding(dp(12), dp(10), dp(4), dp(10));
 
         ImageView icon = new ImageView(activity);
@@ -159,7 +170,7 @@ final class FeedbackHostView extends FrameLayout {
         icon.setContentDescription(activity.getString(categoryLabelFor(message.category)));
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
-        iconParams.setMargins(0, 0, dp(12), 0);
+        iconParams.setMargins(0, dp(12), dp(12), 0);
         content.addView(icon, iconParams);
 
         TextView text = new TextView(activity);
@@ -167,6 +178,7 @@ final class FeedbackHostView extends FrameLayout {
         text.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
         text.setTextColor(color(R.attr.colorOnSurface));
         text.setGravity(Gravity.CENTER_VERTICAL);
+        text.setMinHeight(dp(48));
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         content.addView(text, textParams);
@@ -181,7 +193,6 @@ final class FeedbackHostView extends FrameLayout {
         if (activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
             && ripple.resourceId != 0) close.setBackgroundResource(ripple.resourceId);
         close.setPadding(dp(12), dp(12), dp(12), dp(12));
-        close.setOnTouchListener((view, event) -> handleCardTouch(cardView, event));
         close.setOnClickListener(view -> {
             if (card == cardView) dismiss();
         });
@@ -208,20 +219,20 @@ final class FeedbackHostView extends FrameLayout {
                 action.run();
                 if (card == cardView) dismiss();
             });
-            actionButton.setOnTouchListener((view, event) -> handleCardTouch(cardView, event));
             LinearLayout actionRow = new LinearLayout(activity);
             actionRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             actionRow.addView(actionButton, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             cardContent.addView(actionRow);
         }
-        cardView.addView(cardContent);
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(false);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.addView(cardContent);
+        cardView.addView(scroll);
 
         ViewCompat.setAccessibilityLiveRegion(cardView, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
-        cardView.setOnTouchListener((view, event) -> {
-            handleCardTouch(cardView, event);
-            return true;
-        });
+        cardView.setOnTouchListener((view, event) -> true);
         return cardView;
     }
 
@@ -246,6 +257,8 @@ final class FeedbackHostView extends FrameLayout {
         cacheControlBounds.setEmpty();
         MaterialCardView oldCard = card;
         card = null;
+        boolean wasFallback = fallbackInLayout;
+        clearFallback();
         Runnable onDismissed = dismissed;
         boolean notify = !suppressDismissCallback;
         dismissed = null;
@@ -256,7 +269,7 @@ final class FeedbackHostView extends FrameLayout {
             exitFinished.run();
         };
         if (oldCard != null) {
-            if (ValueAnimator.areAnimatorsEnabled()) {
+            if (!wasFallback && ValueAnimator.areAnimatorsEnabled()) {
                 exitingCard = oldCard;
                 oldCard.animate().alpha(0f).translationY(reservedSlot ? 0 : -dp(8)).setDuration(120)
                     .withEndAction(complete).start();
@@ -273,8 +286,8 @@ final class FeedbackHostView extends FrameLayout {
         if (width <= 0) return;
         int maxWidth = dp(640);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
-        int cardWidth = Math.min(maxWidth, width - dp(32));
-        if (reservedSlot && compactForControls) cardWidth = Math.min(cardWidth, compactWidth);
+        int cardWidth = Math.max(1, Math.min(maxWidth, width - dp(32)));
+        if (reservedSlot && compactForControls && !fallbackInLayout) cardWidth = Math.min(cardWidth, compactWidth);
         if (params.width != cardWidth) {
             params.width = cardWidth;
             card.setLayoutParams(params);
@@ -286,6 +299,10 @@ final class FeedbackHostView extends FrameLayout {
                 params.topMargin = cardTop;
                 card.setLayoutParams(params);
             }
+            return;
+        }
+        if (fallbackInLayout) {
+            updateFallback(params);
             return;
         }
         Point position = homeCardPosition(cardWidth);
@@ -301,6 +318,12 @@ final class FeedbackHostView extends FrameLayout {
             compactWidth = cardWidth;
             position = homeCardPosition(cardWidth);
         }
+        if (position == null && activity.findViewById(R.id.feedback_fallback_space) != null) {
+            fallbackInLayout = true;
+            fallbackNaturalHeight = card.getHeight();
+            updateFallback(params);
+            return;
+        }
         if (position == null) position = new Point((width - cardWidth) / 2, dp(8));
         int gravity = Gravity.TOP | Gravity.START;
         int start = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL
@@ -313,6 +336,38 @@ final class FeedbackHostView extends FrameLayout {
             params.setMarginEnd(0);
             card.setLayoutParams(params);
         }
+    }
+
+    private void updateFallback(FrameLayout.LayoutParams params) {
+        View space = activity.findViewById(R.id.feedback_fallback_space);
+        if (space == null || card == null || getHeight() <= 0) return;
+        int fallbackWidth = Math.max(1, Math.min(dp(640), getWidth() - dp(32)));
+        int height = Math.max(1, Math.min(fallbackNaturalHeight, getHeight() / 3 - dp(16)));
+        if (params.width != fallbackWidth) params.width = fallbackWidth;
+        int start = (getWidth() - params.width) / 2;
+        if (card.getWidth() != params.width || params.height != height || params.gravity != (Gravity.TOP | Gravity.START)
+            || params.getMarginStart() != start || params.getMarginEnd() != 0 || params.topMargin != dp(8)) {
+            params.height = height;
+            params.gravity = Gravity.TOP | Gravity.START;
+            params.setMarginStart(start);
+            params.setMarginEnd(0);
+            params.topMargin = dp(8);
+            card.setLayoutParams(params);
+        }
+        ViewGroup.LayoutParams spaceParams = space.getLayoutParams();
+        int spaceHeight = height + dp(16);
+        if (spaceParams.height != spaceHeight) {
+            spaceParams.height = spaceHeight;
+            space.setLayoutParams(spaceParams);
+        }
+        if (space.getVisibility() != View.INVISIBLE) space.setVisibility(View.INVISIBLE);
+    }
+
+    private void clearFallback() {
+        View space = activity.findViewById(R.id.feedback_fallback_space);
+        if (fallbackInLayout && space != null) space.setVisibility(View.GONE);
+        fallbackInLayout = false;
+        fallbackNaturalHeight = 0;
     }
 
     private boolean updateMovingControl() {
@@ -329,13 +384,14 @@ final class FeedbackHostView extends FrameLayout {
         if (card == null) return true;
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
         int width = params.width;
+        int height = params.height;
         int top = params.topMargin;
         int start = params.getMarginStart();
         int end = params.getMarginEnd();
         int gravity = params.gravity;
         updateLayout();
-        return width == params.width && top == params.topMargin && start == params.getMarginStart()
-            && end == params.getMarginEnd() && gravity == params.gravity;
+        return width == params.width && height == params.height && top == params.topMargin
+            && start == params.getMarginStart() && end == params.getMarginEnd() && gravity == params.gravity;
     }
 
     @Nullable
