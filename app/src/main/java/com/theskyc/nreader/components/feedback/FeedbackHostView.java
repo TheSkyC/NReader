@@ -189,7 +189,10 @@ final class FeedbackHostView extends FrameLayout {
         cardView.addView(cardContent);
 
         ViewCompat.setAccessibilityLiveRegion(cardView, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
-        cardView.setOnTouchListener(this::handleCardTouch);
+        cardView.setOnTouchListener((view, event) -> {
+            handleCardTouch(view, event);
+            return true;
+        });
         return cardView;
     }
 

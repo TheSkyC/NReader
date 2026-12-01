@@ -12,6 +12,8 @@ import android.content.Context;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
@@ -123,6 +125,34 @@ public class FeedbackHostLifecycleTest {
         assertEquals(View.VISIBLE, activity.findViewById(R.id.feedback_host_slot).getVisibility());
         assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
             activity.findViewById(android.R.id.content), "Saved"));
+    }
+
+    @Test
+    public void holdingCardBodyPausesAndThenResumesTimeout() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved", 1000, false, null, null));
+        View root = activity.findViewById(android.R.id.content);
+        layout(root);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        View card = host.getChildAt(0);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(500, TimeUnit.MILLISECONDS);
+        long downTime = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, 1, 1, 0);
+        assertTrue(card.dispatchTouchEvent(down));
+        down.recycle();
+
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS);
+        assertEquals(View.VISIBLE, slot.getVisibility());
+        MotionEvent up = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, 1, 1, 0);
+        assertTrue(card.dispatchTouchEvent(up));
+        up.recycle();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+        assertEquals(View.GONE, slot.getVisibility());
     }
 
     @Test
