@@ -141,6 +141,39 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void expandedTagSearchKeepsFeedbackBelowSearchToolbar() {
+        ActivityController<TagSearchFeedbackActivity> activityController =
+            Robolectric.buildActivity(TagSearchFeedbackActivity.class);
+        controller = activityController;
+        TagSearchFeedbackActivity activity = activityController.setup().get();
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        search.show();
+        layout(content, 1080, 1920);
+        FeedbackCenter.show(activity, new FeedbackMessage("Problem", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "search-position", 5000, false, null, null));
+        for (int pass = 0; pass < 4; pass++) {
+            layout(content, 1080, 1920);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        FeedbackHostView host = null;
+        for (int index = 0; index < content.getChildCount(); index++) {
+            if (content.getChildAt(index) instanceof FeedbackHostView) {
+                host = (FeedbackHostView) content.getChildAt(index);
+            }
+        }
+        assertNotNull(host);
+        assertTrue(search.isShowing());
+        assertTrue(search.getToolbar().getHeight() > 0);
+        int[] toolbarPosition = new int[2];
+        int[] cardPosition = new int[2];
+        search.getToolbar().getLocationOnScreen(toolbarPosition);
+        host.getChildAt(0).getLocationOnScreen(cardPosition);
+        assertTrue("Feedback overlaps the expanded search toolbar",
+            cardPosition[1] >= toolbarPosition[1] + search.getToolbar().getHeight());
+    }
+
+    @Test
     public void favoriteSearchMovesActiveFeedbackAndRestoresAccessibility() {
         ActivityController<FavoriteLayoutFeedbackActivity> activityController =
             Robolectric.buildActivity(FavoriteLayoutFeedbackActivity.class);
@@ -924,6 +957,22 @@ public class FeedbackHostLifecycleTest {
             ResultsSearchView search = findViewById(R.id.favorite_search_view);
             search.setupWithSearchBar(findViewById(R.id.favorite_search_bar));
             LiveSearchResults.attach(search, findViewById(R.id.master_layout));
+        }
+    }
+
+    public static class TagSearchFeedbackActivity extends GeneralActivity {
+        @Override
+        protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.activity_tag_filter);
+            ResultsSearchView search = findViewById(R.id.search_view);
+            search.setupWithSearchBar(findViewById(R.id.toolbar));
+            View toolbar = search.getToolbar();
+            int height = getResources().getDimensionPixelSize(R.dimen.tag_search_toolbar_height);
+            toolbar.setMinimumHeight(height);
+            toolbar.getLayoutParams().height = height;
+            LiveSearchResults.attach(search, findViewById(R.id.search_results));
         }
     }
 }
