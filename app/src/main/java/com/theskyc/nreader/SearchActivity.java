@@ -101,6 +101,7 @@ public class SearchActivity extends GeneralActivity {
     private long onlineChipsRevision = -1;
     private String onlineTagsLoadingIdentity;
     private long onlineTagsLoadGeneration;
+    private long onlineTagsIdentityGeneration = -1;
     private final Runnable authObserver = () -> runOnUiThread(this::synchronizeOnlineSearchTags);
     private ChipGroup[] groups;
     private TextView[] groupHeaders;
@@ -362,7 +363,10 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private void loadOnlineSearchTags() {
+        long identityGeneration = AuthStore.identityGeneration();
+        if (identityGeneration < 0) return;
         String requestedIdentity = AuthStore.activeIdentity(this);
+        if (identityGeneration != AuthStore.identityGeneration()) return;
         if (requestedIdentity == null) {
             FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_sign_in_required),
                 FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
@@ -370,18 +374,21 @@ public class SearchActivity extends GeneralActivity {
                 activity -> activity.startActivity(new Intent(activity, AccountLoginActivity.class))));
             return;
         }
-        if (Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
+        if (identityGeneration == onlineTagsIdentityGeneration
+            && Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
         onlineTagsLoadingIdentity = requestedIdentity;
+        onlineTagsIdentityGeneration = identityGeneration;
         long generation = ++onlineTagsLoadGeneration;
         new LoadTags(this, successful -> {
-            runOnUiThread(() -> onOnlineTagsLoaded(requestedIdentity, generation, successful));
+            runOnUiThread(() -> onOnlineTagsLoaded(requestedIdentity, generation, identityGeneration, successful));
         }).start();
     }
 
-    private void onOnlineTagsLoaded(String requestedIdentity, long generation, boolean successful) {
+    private void onOnlineTagsLoaded(String requestedIdentity, long generation, long identityGeneration, boolean successful) {
         if (generation != onlineTagsLoadGeneration || !Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
         onlineTagsLoadingIdentity = null;
         if (!successful && !isFinishing() && !isDestroyed() && Login.wantsAccountTag()
+            && identityGeneration == AuthStore.identityGeneration()
             && Objects.equals(requestedIdentity, AuthStore.activeIdentity(this))) {
             FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_load_error),
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,

@@ -57,23 +57,38 @@ public class SearchOnlineTagsTest {
                 Collections.emptyList()));
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
                 SearchActivity activity = controller.get();
+                long identityGeneration = AuthStore.identityGeneration();
                 ReflectionHelpers.setField(activity, "onlineTagsLoadingIdentity", identity);
                 ReflectionHelpers.setField(activity, "onlineTagsLoadGeneration", 3L);
                 ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
                     ReflectionHelpers.ClassParameter.from(String.class, "previous-account"),
                     ReflectionHelpers.ClassParameter.from(long.class, 2L),
+                    ReflectionHelpers.ClassParameter.from(long.class, identityGeneration),
                     ReflectionHelpers.ClassParameter.from(boolean.class, false));
                 ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
                     ReflectionHelpers.ClassParameter.from(String.class, identity),
                     ReflectionHelpers.ClassParameter.from(long.class, 1L),
+                    ReflectionHelpers.ClassParameter.from(long.class, identityGeneration),
                     ReflectionHelpers.ClassParameter.from(boolean.class, false));
                 assertEquals(identity, ReflectionHelpers.getField(activity, "onlineTagsLoadingIdentity"));
                 assertNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
                     activity.getString(R.string.online_blacklist_load_error)));
 
+                AuthStore.saveApiKey(app, "different-search-feedback-fixture", true);
+                AuthStore.saveApiKey(app, "search-feedback-fixture", true);
                 ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
                     ReflectionHelpers.ClassParameter.from(String.class, identity),
                     ReflectionHelpers.ClassParameter.from(long.class, 3L),
+                    ReflectionHelpers.ClassParameter.from(long.class, identityGeneration),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                assertNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
+                    activity.getString(R.string.online_blacklist_load_error)));
+
+                ReflectionHelpers.setField(activity, "onlineTagsLoadingIdentity", identity);
+                ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
+                    ReflectionHelpers.ClassParameter.from(String.class, identity),
+                    ReflectionHelpers.ClassParameter.from(long.class, 3L),
+                    ReflectionHelpers.ClassParameter.from(long.class, AuthStore.identityGeneration()),
                     ReflectionHelpers.ClassParameter.from(boolean.class, false));
                 assertNotNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
                     activity.getString(R.string.online_blacklist_load_error)));
