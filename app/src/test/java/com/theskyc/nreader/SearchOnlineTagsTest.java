@@ -25,12 +25,14 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -39,6 +41,49 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class SearchOnlineTagsTest {
     @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
+
+    @Test public void staleBlacklistFailureDoesNotReplaceCurrentRequestFeedback() {
+        Application app = RuntimeEnvironment.getApplication();
+        String preference = app.getString(R.string.preference_key_use_account_tag);
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        app.getSharedPreferences("Settings", 0).edit().putBoolean(preference, true).commit();
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "search-feedback-fixture", true);
+        String identity = AuthStore.activeIdentity(app);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
+                Collections.emptyList()));
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                SearchActivity activity = controller.get();
+                ReflectionHelpers.setField(activity, "onlineTagsLoadingIdentity", identity);
+                ReflectionHelpers.setField(activity, "onlineTagsLoadGeneration", 3L);
+                ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
+                    ReflectionHelpers.ClassParameter.from(String.class, "previous-account"),
+                    ReflectionHelpers.ClassParameter.from(long.class, 2L),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
+                    ReflectionHelpers.ClassParameter.from(String.class, identity),
+                    ReflectionHelpers.ClassParameter.from(long.class, 1L),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                assertEquals(identity, ReflectionHelpers.getField(activity, "onlineTagsLoadingIdentity"));
+                assertNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
+                    activity.getString(R.string.online_blacklist_load_error)));
+
+                ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
+                    ReflectionHelpers.ClassParameter.from(String.class, identity),
+                    ReflectionHelpers.ClassParameter.from(long.class, 3L),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                assertNotNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
+                    activity.getString(R.string.online_blacklist_load_error)));
+            }
+        } finally {
+            AuthStore.clear(app);
+            Login.updateUser(null);
+            app.getSharedPreferences("Settings", 0).edit().remove(preference).commit();
+        }
+    }
     @Test public void searchAppliesBlacklistChangedWhileScreenIsOpen() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         AuthSessionStore.clear(app);

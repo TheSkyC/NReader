@@ -100,6 +100,7 @@ public class SearchActivity extends GeneralActivity {
     private String onlineChipsIdentity;
     private long onlineChipsRevision = -1;
     private String onlineTagsLoadingIdentity;
+    private long onlineTagsLoadGeneration;
     private final Runnable authObserver = () -> runOnUiThread(this::synchronizeOnlineSearchTags);
     private ChipGroup[] groups;
     private TextView[] groupHeaders;
@@ -371,15 +372,21 @@ public class SearchActivity extends GeneralActivity {
         }
         if (Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
         onlineTagsLoadingIdentity = requestedIdentity;
+        long generation = ++onlineTagsLoadGeneration;
         new LoadTags(this, successful -> {
-            runOnUiThread(() -> {
-                if (Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) onlineTagsLoadingIdentity = null;
-                if (!successful && !isFinishing() && !isDestroyed())
-                    FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_load_error),
-                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
-                        "search-tags-load", 4000, false, null, null));
-            });
+            runOnUiThread(() -> onOnlineTagsLoaded(requestedIdentity, generation, successful));
         }).start();
+    }
+
+    private void onOnlineTagsLoaded(String requestedIdentity, long generation, boolean successful) {
+        if (generation != onlineTagsLoadGeneration || !Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
+        onlineTagsLoadingIdentity = null;
+        if (!successful && !isFinishing() && !isDestroyed() && Login.wantsAccountTag()
+            && Objects.equals(requestedIdentity, AuthStore.activeIdentity(this))) {
+            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_load_error),
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                "search-tags-load", 4000, false, null, null));
+        }
     }
 
     private void synchronizeOnlineSearchTags() {
