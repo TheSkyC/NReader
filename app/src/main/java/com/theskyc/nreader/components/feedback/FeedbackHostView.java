@@ -80,10 +80,6 @@ final class FeedbackHostView extends FrameLayout {
     private View searchPageSpace;
     private LinearLayout searchPage;
     private int searchPageOriginalMinimumHeight;
-    private View searchResultsSpace;
-    private View searchResultsContainer;
-    private NestedScrollView searchResultsScroll;
-    private int searchResultsOriginalMinimumHeight;
     private boolean searchImeDismissRequested;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
@@ -129,10 +125,14 @@ final class FeedbackHostView extends FrameLayout {
         card.post(() -> {
             if (card != shownCard) return;
             if (ValueAnimator.areAnimatorsEnabled()) {
-                shownCard.animate().alpha(1f).translationY(0f).setDuration(180).start();
+                shownCard.animate().alpha(1f).translationY(0f).setDuration(180)
+                    .withEndAction(() -> {
+                        if (card == shownCard) updateLayout();
+                    }).start();
             } else {
                 shownCard.setAlpha(1f);
                 shownCard.setTranslationY(0f);
+                updateLayout();
             }
         });
         timeoutAt = SystemClock.uptimeMillis() + recommendedTimeout(remaining);
@@ -328,9 +328,7 @@ final class FeedbackHostView extends FrameLayout {
 
     @NonNull
     private NestedScrollView currentSearchScroll() {
-        com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
-        return search != null && search.isShowing() && searchResultsScroll != null
-            ? searchResultsScroll : searchPageScroll;
+        return searchPageScroll;
     }
 
     private boolean handleCardTouch(View touchedCard, MotionEvent event) {
@@ -395,6 +393,23 @@ final class FeedbackHostView extends FrameLayout {
             int cardTop = topInset();
             if (hideSearchImeWhenFallbackCannotFit(cardTop)) return;
             if (updateSearchPageFallback(params, cardTop)) return;
+            Point controlSafePosition = nonHomeCardPosition(cardWidth, cardTop);
+            if (controlSafePosition != null) {
+                int gravity = Gravity.TOP | Gravity.START;
+                int start = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL
+                    ? width - cardWidth - controlSafePosition.x : controlSafePosition.x;
+                if (params.gravity != gravity || params.getMarginStart() != start
+                    || params.topMargin != controlSafePosition.y || params.height != ViewGroup.LayoutParams.WRAP_CONTENT
+                    || params.getMarginEnd() != 0) {
+                    params.gravity = gravity;
+                    params.setMarginStart(start);
+                    params.topMargin = controlSafePosition.y;
+                    params.setMarginEnd(0);
+                    params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    card.setLayoutParams(params);
+                }
+                return;
+            }
             View bottomControl = activity.findViewById(R.id.shuffle);
             if (bottomControl != null && bottomControl.isShown() && bottomControl.getHeight() > 0
                 && !compactOverlay) {
@@ -624,29 +639,6 @@ final class FeedbackHostView extends FrameLayout {
             return true;
         }
         if (expandClippedAction()) return true;
-        com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
-        boolean expanded = search != null && search.isShowing();
-        if (expanded && searchResultsScroll != null) {
-            searchPageSpace.setVisibility(View.GONE);
-            searchPage.setMinimumHeight(searchPageOriginalMinimumHeight);
-            int fallbackHeight = Math.max(1, Math.min(compactOverlayNaturalHeight, searchResultsScroll.getHeight()));
-            ViewGroup.LayoutParams spaceParams = searchResultsSpace.getLayoutParams();
-            if (spaceParams.height != fallbackHeight) {
-                spaceParams.height = fallbackHeight;
-                searchResultsSpace.setLayoutParams(spaceParams);
-            }
-            if (searchResultsSpace.getVisibility() != View.INVISIBLE) searchResultsSpace.setVisibility(View.INVISIBLE);
-            int minimumHeight = searchResultsScroll.getHeight() + fallbackHeight;
-            if (searchResultsContainer.getMinimumHeight() != minimumHeight) {
-                searchResultsContainer.setMinimumHeight(minimumHeight);
-            }
-            positionSearchCard(params, searchResultsSpace, searchResultsScroll, fallbackHeight);
-            return true;
-        }
-        if (searchResultsSpace != null) {
-            searchResultsSpace.setVisibility(View.GONE);
-            searchResultsContainer.setMinimumHeight(searchResultsOriginalMinimumHeight);
-        }
         if (searchPageSpace.getVisibility() != View.INVISIBLE) searchPageSpace.setVisibility(View.INVISIBLE);
         int pageHeaderHeight = searchPage.getChildAt(0).getHeight() + dp(8);
         int fallbackHeight = Math.max(1, Math.min(compactOverlayNaturalHeight, getHeight() - pageHeaderHeight));
@@ -669,8 +661,9 @@ final class FeedbackHostView extends FrameLayout {
         int top = spaceLocation[1] - hostLocation[1];
         Rect visible = new Rect();
         if (viewport.getGlobalVisibleRect(visible)) {
-            int clipTop = Math.max(0, Math.min(height, visible.top - spaceLocation[1]));
-            int clipBottom = Math.max(clipTop, Math.min(height, visible.bottom - spaceLocation[1]));
+            int cardTopOnScreen = spaceLocation[1] + Math.round(card.getTranslationY());
+            int clipTop = Math.max(0, Math.min(height, visible.top - cardTopOnScreen));
+            int clipBottom = Math.max(clipTop, Math.min(height, visible.bottom - cardTopOnScreen));
             card.setClipBounds(new Rect(0, clipTop, params.width, clipBottom));
         } else {
             card.setClipBounds(new Rect());
@@ -715,12 +708,6 @@ final class FeedbackHostView extends FrameLayout {
         searchPageOriginalMinimumHeight = page.getMinimumHeight();
         searchPageScroll = scroll;
         searchPageSpace = space;
-        searchResultsSpace = activity.findViewById(R.id.search_results_feedback_space);
-        searchResultsContainer = activity.findViewById(R.id.search_results_container);
-        searchResultsScroll = activity.findViewById(R.id.search_results_scroll);
-        if (searchResultsContainer != null) {
-            searchResultsOriginalMinimumHeight = searchResultsContainer.getMinimumHeight();
-        }
         ViewGroup.LayoutParams spaceParams = space.getLayoutParams();
         spaceParams.height = fallbackHeight;
         space.setLayoutParams(spaceParams);
@@ -735,16 +722,9 @@ final class FeedbackHostView extends FrameLayout {
         if (searchPageScroll == null) return;
         searchPageSpace.setVisibility(View.GONE);
         searchPage.setMinimumHeight(searchPageOriginalMinimumHeight);
-        if (searchResultsSpace != null) {
-            searchResultsSpace.setVisibility(View.GONE);
-            searchResultsContainer.setMinimumHeight(searchResultsOriginalMinimumHeight);
-        }
         searchPageScroll = null;
         searchPageSpace = null;
         searchPage = null;
-        searchResultsSpace = null;
-        searchResultsContainer = null;
-        searchResultsScroll = null;
     }
 
     private boolean updateMovingControl() {
@@ -801,6 +781,25 @@ final class FeedbackHostView extends FrameLayout {
         }
         return findAvailablePosition(getWidth(), getHeight(), cardWidth, card.getHeight(),
             dp(16), dp(8), controls, compactForControls);
+    }
+
+    @Nullable
+    private Point nonHomeCardPosition(int cardWidth, int safeTop) {
+        if (card == null || card.getHeight() <= 0 || getHeight() <= 0) return null;
+        if (activity.findViewById(R.id.search_view) != null
+            || activity.findViewById(R.id.favorite_search_view) != null) return null;
+        int[] hostLocation = new int[2];
+        getLocationOnScreen(hostLocation);
+        int visibleTop = hostLocation[1];
+        int visibleBottom = visibleTop + getHeight();
+        List<Rect> controls = new ArrayList<>();
+        controls.add(new Rect(0, 0, getWidth(), Math.max(0, safeTop)));
+        for (int controlId : new int[]{R.id.content_state_action, R.id.shuffle, R.id.favorite, R.id.share}) {
+            collectControlBounds(activity.findViewById(controlId), hostLocation,
+                visibleTop, visibleBottom, controls);
+        }
+        return findAvailablePosition(getWidth(), getHeight(), cardWidth, card.getHeight(),
+            dp(16), dp(8), controls, true);
     }
 
     private void collectControlBounds(View control, int[] hostLocation, int visibleTop, int visibleBottom,

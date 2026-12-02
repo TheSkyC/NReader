@@ -228,13 +228,15 @@ public class FeedbackHostLifecycleTest {
         }
         assertNotNull(host);
         assertTrue(search.isShowing());
-        assertTrue(search.getToolbar().getHeight() > 0);
+        assertSame(activity.findViewById(R.id.toolbar), search.getEditText().getParent());
         int[] toolbarPosition = new int[2];
         int[] cardPosition = new int[2];
-        search.getToolbar().getLocationOnScreen(toolbarPosition);
+        View toolbar = activity.findViewById(R.id.toolbar);
+        toolbar.getLocationOnScreen(toolbarPosition);
         host.getChildAt(0).getLocationOnScreen(cardPosition);
-        assertTrue("Feedback overlaps the expanded search toolbar",
-            cardPosition[1] >= toolbarPosition[1] + search.getToolbar().getHeight());
+        assertTrue("Feedback overlaps the expanded search toolbar: card="
+                + screenBounds(host.getChildAt(0)) + " toolbar=" + screenBounds(toolbar),
+            cardPosition[1] >= toolbarPosition[1] + toolbar.getHeight());
     }
 
     @Test
@@ -254,14 +256,16 @@ public class FeedbackHostLifecycleTest {
 
         search.show();
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertTrue(results.getParent() != originalParent);
+        assertSame(originalParent, results.getParent());
+        assertSame(activity.findViewById(R.id.favorite_search_bar), search.getEditText().getParent());
         assertTrue(accessiblePath(host));
         assertTrue(accessiblePath(page));
-        assertFalse(accessiblePath(activity.findViewById(R.id.toolbar)));
+        assertTrue(accessiblePath(activity.findViewById(R.id.toolbar)));
         FeedbackCenter.detach(activity);
         FeedbackCenter.attach(activity, true);
         assertTrue(accessiblePath(slot.getChildAt(0)));
         assertTrue(accessiblePath(page));
+        assertSame(originalParent, results.getParent());
 
         search.hide();
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -518,38 +522,58 @@ public class FeedbackHostLifecycleTest {
         }
         assertTrue("Feedback action should remain visible in expanded search", action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
-        searchContent.setSmoothScrollingEnabled(false);
-        searchContent.fullScroll(View.FOCUS_DOWN);
+        pageScroll.setSmoothScrollingEnabled(false);
+        pageScroll.fullScroll(View.FOCUS_DOWN);
         for (int pass = 0; pass < 8; pass++) {
             layout(content, width, height);
             content.getViewTreeObserver().dispatchOnGlobalLayout();
         }
-        assertTrue(submit.getGlobalVisibleRect(visible));
+        assertTrue("Search submit should be reachable after expanded results scroll: page="
+                + ((androidx.core.widget.NestedScrollView) page.getParent()).getScrollY()
+                + " results=" + searchContent.getScrollY()
+                + "/" + searchContent.getChildAt(0).getHeight() + " viewport=" + searchContent.getHeight()
+                + " submit=" + screenBounds(submit), submit.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(submit), visible);
         assertFalse("Expanded search submit must not be covered by feedback",
             Rect.intersects(screenBounds(card), screenBounds(submit)));
         Rect clip = card.getClipBounds();
         assertNotNull(clip);
-        assertTrue("Feedback must be clipped at the results viewport",
-            clip.isEmpty() || screenBounds(card).top + clip.top >= screenBounds(searchContent).top);
+        Rect pageVisible = new Rect();
+        assertTrue(pageScroll.getGlobalVisibleRect(pageVisible));
+        Rect clippedCard = screenBounds(card);
+        clippedCard.top += clip.top;
+        clippedCard.bottom = screenBounds(card).top + clip.bottom;
+        assertTrue("Feedback clip should stay inside its page viewport: page=" + pageVisible + " card="
+                + screenBounds(card) + " clip=" + clip + " clipped=" + clippedCard,
+            clip.isEmpty() || pageVisible.contains(clippedCard));
+        card.setTranslationY(0f);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
+        clip = card.getClipBounds();
+        clippedCard = screenBounds(card);
+        clippedCard.top += clip.top;
+        clippedCard.bottom = screenBounds(card).top + clip.bottom;
+        assertTrue("Settled feedback clip should stay inside its page viewport: page=" + pageVisible + " card="
+                + screenBounds(card) + " clip=" + clip + " clipped=" + clippedCard,
+            clip.isEmpty() || pageVisible.contains(clippedCard));
         if (clip.top > 0) {
             android.view.MotionEvent down = android.view.MotionEvent.obtain(0, 0,
                 android.view.MotionEvent.ACTION_DOWN, 1, 0, 0);
             assertFalse("Clipped feedback must not intercept input", card.dispatchTouchEvent(down));
             down.recycle();
         }
-        searchContent.fullScroll(View.FOCUS_UP);
+        pageScroll.fullScroll(View.FOCUS_UP);
         expandedSearch.hide();
         assertEquals(page, searchContent.getParent());
         for (int pass = 0; pass < 8; pass++) {
             layout(content, width, height);
             content.getViewTreeObserver().dispatchOnGlobalLayout();
         }
+        View focusedBeforeAction = content.findFocus();
         action.performClick();
         assertEquals(1, actionCalls.get());
         assertSame(pageScroll, page.getParent());
         assertEquals(View.GONE, activity.findViewById(R.id.search_feedback_space).getVisibility());
-        assertTrue("Search input should retain focus after dismissal", toolbar.hasFocus());
+        assertSame("Dismissing feedback should not change search focus", focusedBeforeAction, content.findFocus());
     }
 
     @Test
@@ -581,8 +605,8 @@ public class FeedbackHostLifecycleTest {
         ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
         View card = host.getChildAt(0);
         assertNotNull(findAction(card));
-        assertEquals(View.INVISIBLE, activity.findViewById(R.id.search_results_feedback_space).getVisibility());
-        androidx.core.widget.NestedScrollView results = activity.findViewById(R.id.search_results_scroll);
+        assertEquals(View.INVISIBLE, activity.findViewById(R.id.search_feedback_space).getVisibility());
+        androidx.core.widget.NestedScrollView results = activity.findViewById(R.id.search_page_scroll);
         results.setSmoothScrollingEnabled(false);
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
@@ -597,7 +621,9 @@ public class FeedbackHostLifecycleTest {
         down.recycle();
         move.recycle();
         up.recycle();
-        assertTrue("Dragging the feedback header should scroll search results", results.getScrollY() > 0);
+        assertTrue("Dragging the feedback header should scroll search results: scroll=" + results.getScrollY()
+                + " range=" + results.getChildAt(0).getHeight() + " viewport=" + results.getHeight()
+                + " card=" + screenBounds(card) + " clip=" + card.getClipBounds(), results.getScrollY() > 0);
         assertEquals("Dragging must not invoke the action", 0, actionCalls.get());
         results.fullScroll(View.FOCUS_DOWN);
         for (int pass = 0; pass < 8; pass++) {
@@ -633,9 +659,9 @@ public class FeedbackHostLifecycleTest {
         tapUp.recycle();
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals("Action should work after a canceled drag", 1, actionCalls.get());
-        assertEquals(View.GONE, activity.findViewById(R.id.search_results_feedback_space).getVisibility());
+        assertEquals(View.GONE, activity.findViewById(R.id.search_feedback_space).getVisibility());
         search.hide();
-        assertSame(activity.findViewById(R.id.search_page), results.getParent());
+        assertSame(activity.findViewById(R.id.search_page), results.getChildAt(0));
     }
 
     @Test
@@ -707,7 +733,9 @@ public class FeedbackHostLifecycleTest {
             content.getViewTreeObserver().dispatchOnGlobalLayout();
         }
         FeedbackCenter.show(activity, new FeedbackMessage(
-            "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen\nEleven\nTwelve",
+            "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen\nEleven\nTwelve\n"
+                + "Thirteen\nFourteen\nFifteen\nSixteen\nSeventeen\nEighteen\nNineteen\nTwenty\n"
+                + "Twenty one\nTwenty two\nTwenty three\nTwenty four",
             FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "long-search-error", 120000,
             false, "Retry", ignored -> { }));
         for (int pass = 0; pass < 16; pass++) {
@@ -718,10 +746,13 @@ public class FeedbackHostLifecycleTest {
         View card = host.getChildAt(0);
         ScrollView messageScroll = findScrollView(card);
         assertNotNull(messageScroll);
-        assertTrue("Long feedback must have its own scrolling region", messageScroll.canScrollVertically(1));
+        assertTrue("Long feedback must have its own scrolling region: child="
+                + messageScroll.getChildAt(0).getHeight() + " viewport=" + messageScroll.getHeight()
+                + " scrollY=" + messageScroll.getScrollY() + " card=" + screenBounds(card),
+            messageScroll.canScrollVertically(1));
         messageScroll.scrollTo(0, Math.max(0, messageScroll.getChildAt(0).getHeight()
             - messageScroll.getHeight() - Math.round(10 * density)));
-        androidx.core.widget.NestedScrollView results = activity.findViewById(R.id.search_results_scroll);
+        androidx.core.widget.NestedScrollView results = activity.findViewById(R.id.search_page_scroll);
         Rect visible = new Rect();
         assertTrue(messageScroll.getGlobalVisibleRect(visible));
         Rect cardBounds = screenBounds(card);
@@ -835,6 +866,45 @@ public class FeedbackHostLifecycleTest {
         assertEquals("card=" + screenBounds(card) + " scroll=" + screenBounds(scroll), screenBounds(action), visible);
         action.performClick();
         assertEquals(1, actionCalls.get());
+    }
+
+    @Test
+    public void nonHomeFeedbackMovesBelowVisiblePrimaryAction() {
+        ActivityController<RandomLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(RandomLayoutFeedbackActivity.class);
+        controller = activityController;
+        RandomLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        androidx.constraintlayout.widget.ConstraintLayout page =
+            (androidx.constraintlayout.widget.ConstraintLayout) content.getChildAt(0);
+        View control = new View(activity);
+        control.setId(R.id.content_state_action);
+        int controlWidth = Math.round(140 * activity.getResources().getDisplayMetrics().density);
+        int controlHeight = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+        int controlTop = Math.round(88 * activity.getResources().getDisplayMetrics().density);
+        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams controlParams =
+            new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(controlWidth, controlHeight);
+        controlParams.leftToLeft = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        controlParams.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        controlParams.topMargin = controlTop;
+        page.addView(control, controlParams);
+        layout(content, Math.round(400 * activity.getResources().getDisplayMetrics().density),
+            Math.round(800 * activity.getResources().getDisplayMetrics().density));
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load gallery",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "random-control", 5000,
+            false, "Retry", ignored -> { }));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, content.getWidth(), content.getHeight());
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        assertFalse("Feedback should move below the visible page action",
+            Rect.intersects(screenBounds(card), screenBounds(control)));
+        assertTrue("Feedback should preserve the safe top inset",
+            screenBounds(card).top >= screenBounds(activity.findViewById(R.id.toolbar)).bottom);
     }
 
     @Test
