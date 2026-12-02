@@ -5,9 +5,11 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.TextView;
 
-import androidx.activity.BackEventCompat;
-
+import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 
@@ -15,7 +17,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class ResultsSearchView extends SearchView {
-    private Runnable prepareResults;
+    private static final int INLINE_EDITOR_START_DP = 52;
+    private static final int INLINE_EDITOR_END_DP = 166;
+    private boolean inlineEditorAttached;
+    private boolean inlineEditorActive;
+    private View inlineEditor;
     private final Map<View, Integer> feedbackAccessibility = new LinkedHashMap<>();
     private boolean modalAccessibilityActive;
 
@@ -23,8 +29,36 @@ public class ResultsSearchView extends SearchView {
         super(context, attrs);
     }
 
-    void setPrepareResults(Runnable prepareResults) {
-        this.prepareResults = prepareResults;
+    @Override
+    public void setupWithSearchBar(SearchBar searchBar) {
+        super.setupWithSearchBar(searchBar);
+        if (inlineEditorAttached) return;
+
+        TextView label = searchBar.getTextView();
+        label.setVisibility(View.GONE);
+
+        View editText = getEditText();
+        ViewParent parent = editText.getParent();
+        if (!(parent instanceof ViewGroup)) return;
+        ((ViewGroup) parent).removeView(editText);
+
+        SearchBar.LayoutParams layoutParams = new SearchBar.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT);
+        layoutParams.gravity = android.view.Gravity.CENTER_VERTICAL;
+        searchBar.addView(editText, layoutParams);
+        EditText input = (EditText) editText;
+        input.setPaddingRelative(input.getPaddingStart(), input.getPaddingTop(),
+            input.getPaddingEnd() + dp(72), input.getPaddingBottom());
+        editText.setAlpha(1f);
+        editText.setVisibility(View.VISIBLE);
+        editText.setOnClickListener(view -> show());
+        inlineEditor = editText;
+        searchBar.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                             oldLeft, oldTop, oldRight, oldBottom) -> updateInlineEditorBounds(searchBar));
+        updateInlineEditorBounds(searchBar);
+        setVisibility(View.GONE);
+        inlineEditorAttached = true;
     }
 
     @Override
@@ -88,43 +122,57 @@ public class ResultsSearchView extends SearchView {
 
     @Override
     public void show() {
-        if (prepareResults == null) {
+        if (!inlineEditorAttached) {
             super.show();
-        } else if (!isShowing()) {
-            prepareResults.run();
-            setVisible(true);
-            if (isAutoShowKeyboard()) requestFocusAndShowKeyboard();
+            return;
         }
+        inlineEditorActive = true;
+        EditText input = getEditText();
+        input.requestFocus();
+        input.postDelayed(() -> {
+            if (inlineEditorAttached && input.hasFocus()) {
+                InputMethodManager inputMethodManager = (InputMethodManager) getContext()
+                    .getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (inputMethodManager != null) {
+                    inputMethodManager.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+                }
+            }
+        }, 100L);
     }
 
     @Override
     public void hide() {
-        if (prepareResults == null) {
+        if (!inlineEditorAttached) {
             super.hide();
-        } else if (isShowing()) {
-            clearFocusAndHideKeyboard();
-            setVisible(false);
+            return;
+        }
+        inlineEditorActive = false;
+        EditText input = getEditText();
+        input.clearFocus();
+        InputMethodManager inputMethodManager = (InputMethodManager) getContext()
+            .getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (inputMethodManager != null && input.getWindowToken() != null) {
+            inputMethodManager.hideSoftInputFromWindow(input.getWindowToken(), 0);
         }
     }
 
     @Override
-    public void startBackProgress(BackEventCompat event) {
-        if (prepareResults == null) super.startBackProgress(event);
+    public boolean isShowing() {
+        return inlineEditorAttached ? inlineEditorActive : super.isShowing();
     }
 
-    @Override
-    public void updateBackProgress(BackEventCompat event) {
-        if (prepareResults == null) super.updateBackProgress(event);
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    @Override
-    public void cancelBackProgress() {
-        if (prepareResults == null) super.cancelBackProgress();
-    }
-
-    @Override
-    public void handleBackInvoked() {
-        if (prepareResults == null) super.handleBackInvoked();
-        else hide();
+    private void updateInlineEditorBounds(SearchBar searchBar) {
+        if (inlineEditor == null || searchBar.getWidth() == 0) return;
+        ViewGroup.LayoutParams params = inlineEditor.getLayoutParams();
+        int width = Math.max(0, searchBar.getWidth() - dp(INLINE_EDITOR_END_DP));
+        if (params.width != width) {
+            params.width = width;
+            inlineEditor.setLayoutParams(params);
+        }
+        inlineEditor.setTranslationX(dp(INLINE_EDITOR_START_DP));
     }
 }

@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
@@ -29,7 +30,6 @@ import com.google.android.material.tabs.TabLayout;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
-import com.theskyc.nreader.components.widgets.LiveSearchResults;
 import com.theskyc.nreader.components.widgets.ResultsSearchView;
 
 import org.junit.After;
@@ -69,6 +69,33 @@ public class FeedbackHostLifecycleTest {
         if (controller != null) controller.pause().stop().destroy();
         FeedbackCenter.onProcessBackground();
         controller = null;
+    }
+
+    @Test
+    public void searchInputRemainsInSearchBarAcrossFocusTransitions() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        layout(content);
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        View searchBar = activity.findViewById(R.id.toolbar);
+        EditText input = search.getEditText();
+        input.setText("same input");
+
+        assertSame(searchBar, input.getParent());
+        assertEquals(View.GONE, search.getVisibility());
+        search.show();
+        assertTrue(search.isShowing());
+        assertSame(searchBar, input.getParent());
+        assertEquals("same input", input.getText().toString());
+
+        search.hide();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(search.isShowing());
+        assertSame(searchBar, input.getParent());
+        assertEquals("same input", input.getText().toString());
     }
 
     @Test
@@ -609,6 +636,56 @@ public class FeedbackHostLifecycleTest {
         assertEquals(View.GONE, activity.findViewById(R.id.search_results_feedback_space).getVisibility());
         search.hide();
         assertSame(activity.findViewById(R.id.search_page), results.getParent());
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h220dp")
+    public void compactSearchFeedbackDismissesImeWhenNoCardViewportRemains() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int fullHeight = Math.round(220 * density);
+        int resizedHeight = Math.round(140 * density);
+        layout(content, width, fullHeight);
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        search.show();
+        EditText input = search.getEditText();
+        input.requestFocus();
+        InputMethodManager inputMethodManager = (InputMethodManager) activity.getSystemService(
+            Context.INPUT_METHOD_SERVICE);
+        inputMethodManager.showSoftInput(input, 0);
+        org.robolectric.shadows.ShadowInputMethodManager inputMethodShadow =
+            org.robolectric.Shadows.shadowOf(inputMethodManager);
+        assertTrue(inputMethodShadow.isSoftInputVisible());
+        View decor = activity.getWindow().getDecorView().getRootView();
+        decor.setPadding(decor.getPaddingLeft(), decor.getPaddingTop(), decor.getPaddingRight(),
+            Math.round(180 * density));
+        layout(content, width, resizedHeight);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "ime-search-error", 5000,
+            false, "Retry", ignored -> { }));
+        for (int pass = 0; pass < 12; pass++) {
+            layout(content, width, resizedHeight);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertFalse("The keyboard should yield when it leaves no readable feedback viewport",
+            inputMethodShadow.isSoftInputVisible());
+        assertTrue("Dismissing the keyboard should retain search focus", input.hasFocus());
+        decor.setPadding(decor.getPaddingLeft(), decor.getPaddingTop(), decor.getPaddingRight(), 0);
+        layout(content, width, fullHeight);
+        for (int pass = 0; pass < 12; pass++) {
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        Rect visible = new Rect();
+        assertTrue(findAction(card).getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(findAction(card)), visible);
     }
 
     @Test
@@ -1723,7 +1800,6 @@ public class FeedbackHostLifecycleTest {
             setContentView(R.layout.activity_search);
             ResultsSearchView search = findViewById(R.id.search_view);
             search.setupWithSearchBar(findViewById(R.id.toolbar));
-            LiveSearchResults.attach(search, findViewById(R.id.search_results_scroll));
             findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
         }
     }
@@ -1818,7 +1894,6 @@ public class FeedbackHostLifecycleTest {
             setContentView(R.layout.app_bar_favorites);
             ResultsSearchView search = findViewById(R.id.favorite_search_view);
             search.setupWithSearchBar(findViewById(R.id.favorite_search_bar));
-            LiveSearchResults.attach(search, findViewById(R.id.master_layout));
         }
     }
 
@@ -1834,7 +1909,6 @@ public class FeedbackHostLifecycleTest {
             int height = getResources().getDimensionPixelSize(R.dimen.tag_search_toolbar_height);
             toolbar.setMinimumHeight(height);
             toolbar.getLayoutParams().height = height;
-            LiveSearchResults.attach(search, findViewById(R.id.search_results));
         }
     }
 }

@@ -50,8 +50,6 @@ import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.widgets.ChipTag;
 import com.theskyc.nreader.components.widgets.CustomLinearLayoutManager;
-import com.theskyc.nreader.components.widgets.LiveSearchResults;
-import com.theskyc.nreader.components.widgets.ResultsSearchView;
 import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.AuthStore;
@@ -166,7 +164,6 @@ public class SearchActivity extends GeneralActivity {
         //find IDs
         searchView = findViewById(R.id.search_view);
         searchView.setupWithSearchBar(searchBar);
-        LiveSearchResults.attach((ResultsSearchView) searchView, findViewById(R.id.search_results_scroll));
         searchView.getEditText().setHint(getString(R.string.search_keyword_hint));
         searchView.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchView.getEditText().addTextChangedListener(new TextWatcher() {

@@ -26,7 +26,6 @@ import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.PageSwitcher;
-import com.theskyc.nreader.components.widgets.LiveSearchResults;
 import com.theskyc.nreader.components.widgets.ResultsSearchView;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.Utility;
@@ -82,7 +81,6 @@ public class FavoriteActivity extends BaseActivity {
         searchBar.setNavigationOnClickListener(view -> finish());
         searchView = findViewById(R.id.favorite_search_view);
         searchView.setupWithSearchBar(searchBar);
-        LiveSearchResults.attach((ResultsSearchView) searchView, findViewById(R.id.master_layout));
         searchView.getEditText().setHint(R.string.search);
         pageSwitcher = findViewById(R.id.page_switcher);
         recycler = findViewById(R.id.recycler);

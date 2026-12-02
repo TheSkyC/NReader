@@ -345,7 +345,7 @@ public class MainActivity extends BaseActivity
             @Override
             public void handleOnBackPressed() {
                 if (modeType == ModeType.FAVORITE && favoriteSearchView.isShowing())
-                    favoriteSearchView.hide();
+                    hideFavoriteSearch();
                 else if (drawerLayout.isDrawerOpen(GravityCompat.START))
                     drawerLayout.closeDrawer(GravityCompat.START);
                 else {
@@ -780,14 +780,7 @@ public class MainActivity extends BaseActivity
                 submitFavoriteSearch();
                 return true;
             });
-            favoriteSearchView.addTransitionListener((view, previousState, newState) -> {
-                cachedContentIndicator.setContentObscured(newState != SearchView.TransitionState.HIDDEN);
-                if (newState == SearchView.TransitionState.HIDDEN) {
-                    favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
-                    favoriteSearchView.setText(favoriteQuery);
-                    favoriteSearchBar.setText(favoriteQuery);
-                }
-            });
+            cachedContentIndicator.setContentObscured(false);
             if (restoreFavoriteSearch) {
                 inspector = InspectorV3.favoriteInspector(this, activeFavoriteQuery,
                     Math.max(1, favoriteSearchPage), resetDataset);
@@ -817,7 +810,14 @@ public class MainActivity extends BaseActivity
         inspector = InspectorV3.favoriteInspector(this, normalizedQuery, 1, resetDataset);
         startInspector();
         favoriteSearchBar.setText(favoriteQuery);
+        hideFavoriteSearch();
+    }
+
+    private void hideFavoriteSearch() {
         favoriteSearchView.hide();
+        favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
+        favoriteSearchView.setText(favoriteQuery);
+        favoriteSearchBar.setText(favoriteQuery);
     }
 
     @Override

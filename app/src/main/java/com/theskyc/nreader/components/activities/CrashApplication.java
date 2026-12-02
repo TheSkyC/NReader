@@ -134,6 +134,7 @@ public class CrashApplication extends Application implements Configuration.Provi
         Insets barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
         int bottom = barsInsets.bottom;
         if (activity instanceof com.theskyc.nreader.GalleryActivity || activity instanceof TagFilterActivity
+            || activity instanceof com.theskyc.nreader.SearchActivity
             || activity instanceof AccountLoginActivity || activity instanceof ApiKeyActivity) {
             bottom = Math.max(bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
         }

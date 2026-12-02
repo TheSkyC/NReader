@@ -112,7 +112,10 @@
         <activity android:name=".HistoryActivity" android:theme="@style/AppTheme.Material3" />
         <activity android:name=".BookmarkActivity" android:theme="@style/AppTheme.Material3" />
         <activity android:name=".CommentActivity" android:theme="@style/AppTheme.Material3" />
-        <activity android:name=".SearchActivity" android:theme="@style/AppTheme.Material3" />
+        <activity
+            android:name=".SearchActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme.Material3" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize"

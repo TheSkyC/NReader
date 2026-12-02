@@ -18,6 +18,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -83,6 +84,7 @@ final class FeedbackHostView extends FrameLayout {
     private View searchResultsContainer;
     private NestedScrollView searchResultsScroll;
     private int searchResultsOriginalMinimumHeight;
+    private boolean searchImeDismissRequested;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
         super(activity);
@@ -104,6 +106,7 @@ final class FeedbackHostView extends FrameLayout {
         compactForControls = false;
         compactOverlay = false;
         compactWidth = 0;
+        searchImeDismissRequested = false;
         clearFallback();
         long remaining = scheduled.remainingLifetime(SystemClock.elapsedRealtime());
         if (remaining <= 0) {
@@ -390,6 +393,7 @@ final class FeedbackHostView extends FrameLayout {
         }
         if (!reservedSlot) {
             int cardTop = topInset();
+            if (hideSearchImeWhenFallbackCannotFit(cardTop)) return;
             if (updateSearchPageFallback(params, cardTop)) return;
             View bottomControl = activity.findViewById(R.id.shuffle);
             if (bottomControl != null && bottomControl.isShown() && bottomControl.getHeight() > 0
@@ -676,6 +680,27 @@ final class FeedbackHostView extends FrameLayout {
             params.height = height;
             card.setLayoutParams(params);
         }
+    }
+
+    private boolean hideSearchImeWhenFallbackCannotFit(int cardTop) {
+        if (searchImeDismissRequested) return false;
+        com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
+        if (search == null || !search.isShowing() || !search.getEditText().hasFocus()) return false;
+        View root = activity.getWindow().getDecorView().getRootView();
+        if (root.getPaddingBottom() < dp(64)) return false;
+        int availableHeight = Math.max(0, getHeight() - cardTop);
+        int minimumHeight = dp(96);
+        if (actionRow != null) {
+            minimumHeight = Math.max(minimumHeight, actionRow.getChildAt(0).getMeasuredHeight() + dp(48));
+        }
+        if (availableHeight >= minimumHeight) return false;
+        searchImeDismissRequested = true;
+        InputMethodManager inputMethodManager = (InputMethodManager) activity.getSystemService(
+            Context.INPUT_METHOD_SERVICE);
+        if (inputMethodManager != null) {
+            inputMethodManager.hideSoftInputFromWindow(search.getEditText().getWindowToken(), 0);
+        }
+        return true;
     }
 
     private void activateSearchPageFallback(LinearLayout page, NestedScrollView scroll, View space, int cardTop) {

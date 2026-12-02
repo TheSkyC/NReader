@@ -24,8 +24,6 @@ import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.classes.MultichoiceAdapter;
 import com.theskyc.nreader.components.widgets.GalleryListGrid;
-import com.theskyc.nreader.components.widgets.LiveSearchResults;
-import com.theskyc.nreader.components.widgets.ResultsSearchView;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.Utility;
@@ -87,7 +85,6 @@ public class LocalActivity extends BaseActivity {
         actionBar.setDisplayShowTitleEnabled(false);
         searchView = findViewById(R.id.search_view);
         searchView.setupWithSearchBar(searchBar);
-        LiveSearchResults.attach((ResultsSearchView) searchView, findViewById(R.id.master_layout));
         searchView.getEditText().setHint(R.string.search);
         searchView.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
@@ -162,6 +159,7 @@ public class LocalActivity extends BaseActivity {
         MultichoiceAdapter.Mode mode = adapter == null ? MultichoiceAdapter.Mode.NORMAL : adapter.getMode();
         boolean normalMode = mode == MultichoiceAdapter.Mode.NORMAL;
         searchBar.setEnabled(normalMode);
+        searchView.getEditText().setEnabled(normalMode);
         if (!normalMode && searchView.isShowing()) searchView.hide();
         boolean hasGallery = false;
         boolean hasDownloads = false;
