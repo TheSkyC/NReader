@@ -137,7 +137,8 @@ public class FavoriteSearchTest {
                 SearchView search = activity.findViewById(R.id.favorite_search_view);
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertTrue(isInside(activity.findViewById(R.id.recycler), search));
+                assertSame(searchBar, search.getEditText().getParent());
+                assertFalse(isInside(activity.findViewById(R.id.recycler), search));
                 search.getEditText().setText("Synthetic");
                 awaitCount(activity, 1);
                 search.getEditText().setText("No matching fixture");
@@ -148,6 +149,7 @@ public class FavoriteSearchTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertFalse(activity.isFinishing());
                 assertFalse(isInside(activity.findViewById(R.id.recycler), search));
+                assertSame(searchBar, search.getEditText().getParent());
                 activity.onSaveInstanceState(state);
                 assertEquals("Synthetic", state.getString("favorite_query"));
                 assertFalse(state.getBoolean("favorite_search_expanded"));
@@ -161,6 +163,7 @@ public class FavoriteSearchTest {
                 assertFalse(search.isShowing());
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertSame(searchBar, search.getEditText().getParent());
                 assertEquals("Synthetic", search.getEditText().getText().toString());
                 search.getEditText().setText("");
                 Bundle cleared = new Bundle();

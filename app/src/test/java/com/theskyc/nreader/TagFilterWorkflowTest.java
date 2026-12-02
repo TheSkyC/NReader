@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -77,10 +78,11 @@ public class TagFilterWorkflowTest {
                 searchBar.performClick();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(searchView.isShowing());
-                assertTrue(isInside(activity.findViewById(R.id.tabs), searchView));
-                assertTrue(isInside(activity.findViewById(R.id.container), searchView));
+                assertSame(searchBar, searchView.getEditText().getParent());
+                assertFalse(isInside(activity.findViewById(R.id.tabs), searchView));
+                assertFalse(isInside(activity.findViewById(R.id.container), searchView));
                 searchView.setText("fixture");
-                assertEquals("fixture", searchBar.getText().toString());
+                assertEquals("fixture", searchView.getEditText().getText().toString());
 
                 controller.recreate();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -88,7 +90,8 @@ public class TagFilterWorkflowTest {
                 SearchBar restoredBar = restored.findViewById(R.id.toolbar);
                 SearchView restoredView = restored.findViewById(R.id.search_view);
                 assertTrue(restoredView.isShowing());
-                assertTrue(isInside(restored.findViewById(R.id.container), restoredView));
+                assertSame(restoredBar, restoredView.getEditText().getParent());
+                assertFalse(isInside(restored.findViewById(R.id.container), restoredView));
                 assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
                     restored.findViewById(R.id.search_results).getImportantForAccessibility());
                 assertEquals("fixture", restored.getSearchQuery());
@@ -97,7 +100,7 @@ public class TagFilterWorkflowTest {
                 restoredView.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertFalse(restoredView.isShowing());
-                assertFalse(isInside(restored.findViewById(R.id.container), restoredView));
+                assertSame(restoredBar, restoredView.getEditText().getParent());
                 assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
                     restored.findViewById(R.id.search_results).getImportantForAccessibility());
                 assertEquals("fixture", restoredBar.getText().toString());

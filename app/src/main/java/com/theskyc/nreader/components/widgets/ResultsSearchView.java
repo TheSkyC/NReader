@@ -1,6 +1,7 @@
 package com.theskyc.nreader.components.widgets;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +12,7 @@ import android.widget.TextView;
 
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
+import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 
 import java.util.LinkedHashMap;
@@ -22,6 +24,7 @@ public class ResultsSearchView extends SearchView {
     private boolean inlineEditorAttached;
     private boolean inlineEditorActive;
     private View inlineEditor;
+    private TextView searchLabel;
     private final Map<View, Integer> feedbackAccessibility = new LinkedHashMap<>();
     private boolean modalAccessibilityActive;
 
@@ -35,7 +38,9 @@ public class ResultsSearchView extends SearchView {
         if (inlineEditorAttached) return;
 
         TextView label = searchBar.getTextView();
-        label.setVisibility(View.GONE);
+        searchLabel = label;
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        label.setVisibility(View.INVISIBLE);
 
         View editText = getEditText();
         ViewParent parent = editText.getParent();
@@ -48,8 +53,12 @@ public class ResultsSearchView extends SearchView {
         layoutParams.gravity = android.view.Gravity.CENTER_VERTICAL;
         searchBar.addView(editText, layoutParams);
         EditText input = (EditText) editText;
-        input.setPaddingRelative(input.getPaddingStart(), input.getPaddingTop(),
-            input.getPaddingEnd() + dp(72), input.getPaddingBottom());
+        input.setBackground(null);
+        input.setTextColor(MaterialColors.getColor(searchBar, com.google.android.material.R.attr.colorOnSurface));
+        input.setHintTextColor(ColorStateList.valueOf(MaterialColors.getColor(searchBar,
+            com.google.android.material.R.attr.colorOnSurfaceVariant)));
+        input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, label.getTextSize());
+        input.setTypeface(label.getTypeface());
         editText.setAlpha(1f);
         editText.setVisibility(View.VISIBLE);
         editText.setOnClickListener(view -> show());
@@ -161,18 +170,22 @@ public class ResultsSearchView extends SearchView {
         return inlineEditorAttached ? inlineEditorActive : super.isShowing();
     }
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
     private void updateInlineEditorBounds(SearchBar searchBar) {
         if (inlineEditor == null || searchBar.getWidth() == 0) return;
         ViewGroup.LayoutParams params = inlineEditor.getLayoutParams();
         int width = Math.max(0, searchBar.getWidth() - dp(INLINE_EDITOR_END_DP));
-        if (params.width != width) {
+        int height = searchLabel.getHeight();
+        if (width <= 0 || height <= 0) return;
+        if (params.width != width || params.height != height) {
             params.width = width;
+            params.height = height;
             inlineEditor.setLayoutParams(params);
         }
         inlineEditor.setTranslationX(dp(INLINE_EDITOR_START_DP));
+        inlineEditor.setTranslationY(searchLabel.getTop() - inlineEditor.getTop());
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }
