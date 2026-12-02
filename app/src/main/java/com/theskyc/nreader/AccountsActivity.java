@@ -28,12 +28,14 @@ import com.theskyc.nreader.settings.Login;
 import java.util.Objects;
 
 public final class AccountsActivity extends GeneralActivity {
+    private static final String STATE_OPERATION_ERROR = "account_operation_error";
     private LinearLayout list;
     private TextView status;
     private TextView operationError;
     private MaterialButton add;
     private MaterialButton guest;
     private boolean busy;
+    private int operationErrorResource;
     private final Runnable observer = this::render;
 
     @Override protected int getBlackThemeStyle() {
@@ -49,6 +51,13 @@ public final class AccountsActivity extends GeneralActivity {
         list = findViewById(R.id.accounts_list);
         status = findViewById(R.id.accounts_status);
         operationError = findViewById(R.id.accounts_operation_error);
+        if (savedInstanceState != null) {
+            operationErrorResource = savedInstanceState.getInt(STATE_OPERATION_ERROR);
+            if (operationErrorResource != 0) {
+                operationError.setText(operationErrorResource);
+                operationError.setVisibility(View.VISIBLE);
+            }
+        }
         add = findViewById(R.id.accounts_add);
         guest = findViewById(R.id.accounts_guest);
         add.setOnClickListener(view -> chooseMethod());
@@ -64,6 +73,11 @@ public final class AccountsActivity extends GeneralActivity {
     @Override protected void onStop() {
         AuthStore.removeIdentityObserver(observer);
         super.onStop();
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_OPERATION_ERROR, operationErrorResource);
     }
 
     private void render() {
@@ -170,6 +184,7 @@ public final class AccountsActivity extends GeneralActivity {
 
     private void run(AccountRuntime.Operation operation) {
         if (busy) return;
+        operationErrorResource = 0;
         operationError.setVisibility(View.GONE);
         busy = true;
         render();
@@ -177,7 +192,8 @@ public final class AccountsActivity extends GeneralActivity {
             if (isFinishing() || isDestroyed()) return;
             busy = false;
             if (error != null) {
-                operationError.setText(AccountRuntime.errorMessage(error));
+                operationErrorResource = AccountRuntime.errorMessage(error);
+                operationError.setText(operationErrorResource);
                 operationError.setVisibility(View.VISIBLE);
                 ScrollView scroll = findViewById(R.id.accounts_scroll);
                 scroll.post(() -> {

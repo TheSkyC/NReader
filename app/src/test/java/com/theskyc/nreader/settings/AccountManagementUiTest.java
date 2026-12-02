@@ -437,6 +437,11 @@ public class AccountManagementUiTest {
             assertEquals(activity.getString(R.string.account_storage_error), error.getText().toString());
             assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, error.getAccessibilityLiveRegion());
             assertTrue(activity.findViewById(R.id.accounts_add).isEnabled());
+            controller.recreate();
+            activity = controller.get();
+            error = activity.findViewById(R.id.accounts_operation_error);
+            assertEquals(View.VISIBLE, error.getVisibility());
+            assertEquals(activity.getString(R.string.account_storage_error), error.getText().toString());
             CountDownLatch release = new CountDownLatch(1);
             try {
                 run.invoke(activity, (AccountRuntime.Operation) store -> {
