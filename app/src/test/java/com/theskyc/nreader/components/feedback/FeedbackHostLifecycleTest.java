@@ -17,6 +17,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
@@ -545,7 +546,7 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
-    public void shortHomeFallbackKeepsControlsVisibleAndPreservesViewFocus() {
+    public void shortHomeFallbackKeepsControlsVisibleAndPreservesAccessibilityFocus() {
         ActivityController<CompactHomeFeedbackActivity> activityController =
             Robolectric.buildActivity(CompactHomeFeedbackActivity.class);
         controller = activityController;
@@ -559,6 +560,10 @@ public class FeedbackHostLifecycleTest {
         EditText input = new EditText(activity);
         content.addView(input, new FrameLayout.LayoutParams(1, 1,
             android.view.Gravity.TOP | android.view.Gravity.END));
+        AccessibilityManager accessibilityManager = (AccessibilityManager) activity.getSystemService(
+            Context.ACCESSIBILITY_SERVICE);
+        org.robolectric.Shadows.shadowOf(accessibilityManager).setEnabled(true);
+        org.robolectric.Shadows.shadowOf(accessibilityManager).setTouchExplorationEnabled(true);
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(300 * density);
         int height = Math.round(220 * density);
@@ -566,6 +571,8 @@ public class FeedbackHostLifecycleTest {
         input.setFocusableInTouchMode(true);
         assertTrue(input.requestFocus());
         assertEquals(input, content.findFocus());
+        assertTrue(input.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+        assertTrue(input.isAccessibilityFocused());
         AtomicInteger actionCalls = new AtomicInteger();
         String messageText = "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen";
         FeedbackCenter.show(activity, new FeedbackMessage(
@@ -579,6 +586,7 @@ public class FeedbackHostLifecycleTest {
         layout(content, width, height);
         assertEquals(View.INVISIBLE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
         assertEquals(input, content.findFocus());
+        assertTrue(input.isAccessibilityFocused());
         View toolbar = activity.findViewById(R.id.toolbar);
         Rect toolbarVisible = new Rect();
         assertTrue(toolbar.getGlobalVisibleRect(toolbarVisible));
@@ -619,6 +627,7 @@ public class FeedbackHostLifecycleTest {
         layout(content, narrowWidth, height);
         content.getViewTreeObserver().dispatchOnGlobalLayout();
         assertFalse("Fallback layout should settle after resizing", card.isLayoutRequested());
+        assertTrue(input.isAccessibilityFocused());
         assertTrue(close.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(close), visible);
         assertTrue(action.getGlobalVisibleRect(visible));
