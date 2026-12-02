@@ -389,7 +389,8 @@ final class FeedbackHostView extends FrameLayout {
             action.setPadding(dp(4), 0, dp(4), 0);
             action.setMaxLines(2);
             action.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            header.addView(action, new LinearLayout.LayoutParams(0, dp(48), 1f));
+            header.addView(action, new LinearLayout.LayoutParams(0,
+                reservedSlot ? dp(48) : ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         } else header.addView(new View(activity), new LinearLayout.LayoutParams(0, dp(1), 1f));
         header.addView(dismissButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout fallbackContent = new LinearLayout(activity);

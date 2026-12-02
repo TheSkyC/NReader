@@ -50,6 +50,8 @@ import java.util.concurrent.TimeUnit;
 @Config(sdk = 28)
 public class FeedbackHostLifecycleTest {
     private ActivityController<?> controller;
+    private android.content.res.Resources changedResources;
+    private android.content.res.Configuration originalConfiguration;
 
     @Before
     public void clearFeedback() {
@@ -58,6 +60,11 @@ public class FeedbackHostLifecycleTest {
 
     @After
     public void clearFeedbackAfterTest() {
+        if (changedResources != null) {
+            changedResources.updateConfiguration(originalConfiguration, changedResources.getDisplayMetrics());
+            changedResources = null;
+            originalConfiguration = null;
+        }
         if (controller != null) controller.pause().stop().destroy();
         FeedbackCenter.onProcessBackground();
         controller = null;
@@ -299,6 +306,52 @@ public class FeedbackHostLifecycleTest {
         action.performClick();
         action.performClick();
         assertEquals(1, actionCalls.get());
+    }
+
+    @Test
+    public void compactNonHomeActionFitsLargeText() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        changedResources = activity.getResources();
+        originalConfiguration = new android.content.res.Configuration(changedResources.getConfiguration());
+        android.content.res.Configuration configuration = new android.content.res.Configuration(
+            activity.getResources().getConfiguration());
+        configuration.fontScale = 1.5f;
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        activity.getResources().updateConfiguration(configuration, metrics);
+        FrameLayout content = activity.findViewById(android.R.id.content);
+        View toolbar = new View(activity);
+        toolbar.setId(R.id.toolbar);
+        int width = Math.round(300 * metrics.density);
+        int height = Math.round(220 * metrics.density);
+        ((ViewGroup) content.getChildAt(0)).addView(toolbar, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Math.round(56 * metrics.density)));
+        layout(content, width, height);
+        FeedbackCenter.show(activity, new FeedbackMessage("One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "large-action", 5000,
+            false, "Retry\noperation", ignored -> { }));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        MaterialButton action = findAction(content);
+        assertNotNull(action);
+        assertEquals(2, action.getLayout().getLineCount());
+        assertTrue("Action text must fit its button", action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        Rect visible = new Rect();
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        View close = findDescription(content, activity.getString(R.string.feedback_dismiss));
+        assertNotNull(close);
+        assertTrue(close.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(close), visible);
+        TextView message = findText(content, "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
+        assertNotNull(message);
+        assertTrue(message.getGlobalVisibleRect(visible));
+        assertTrue(visible.height() >= message.getCompoundPaddingTop() + message.getLayout().getLineBottom(0));
     }
 
     @Test
