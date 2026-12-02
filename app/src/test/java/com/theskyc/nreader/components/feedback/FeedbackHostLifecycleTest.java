@@ -759,6 +759,9 @@ public class FeedbackHostLifecycleTest {
         assertTrue(action.getLayout().getLineCount() > 1);
         assertTrue("Action text must fit its button", action.getHeight() >= action.getLayout().getHeight()
             + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        for (int line = 0; line < action.getLayout().getLineCount(); line++) {
+            assertEquals("Action text must not be ellipsized", 0, action.getLayout().getEllipsisCount(line));
+        }
         TextView message = findText(card, messageText);
         assertNotNull(message);
         ScrollView scroll = findScrollView(card);
@@ -788,11 +791,24 @@ public class FeedbackHostLifecycleTest {
         assertEquals(screenBounds(action), visible);
         assertTrue("Action text must fit after resizing", action.getHeight() >= action.getLayout().getHeight()
             + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        for (int line = 0; line < action.getLayout().getLineCount(); line++) {
+            assertEquals("Action text must not be ellipsized after resizing", 0,
+                action.getLayout().getEllipsisCount(line));
+        }
         scroll.fullScroll(View.FOCUS_DOWN);
         assertTrue(message.getGlobalVisibleRect(visible));
         assertTrue("Fallback message should remain scrollable after resizing",
             visible.bottom >= screenBounds(message).bottom);
         scroll.fullScroll(View.FOCUS_UP);
+        for (int pass = 0; pass < 16; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(content, width, height);
+        assertFalse("Fallback layout should settle after expanding", card.isLayoutRequested());
+        assertTrue(input.isAccessibilityFocused());
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
         action.performClick();
         assertEquals(1, actionCalls.get());
         assertEquals(View.GONE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
