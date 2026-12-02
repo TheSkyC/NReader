@@ -50,6 +50,7 @@ public class ApiKeyActivity extends GeneralActivity {
     public static final String EXTRA_ACCOUNT_ID = "account_id";
 
     private TextView statusText;
+    private TextView validationError;
     private LinearLayout inputGroup;
     private EditText apiKeyInput;
     private TextInputLayout apiKeyInputLayout;
@@ -81,6 +82,7 @@ public class ApiKeyActivity extends GeneralActivity {
         getSupportActionBar().setDisplayShowTitleEnabled(true);
 
         statusText = findViewById(R.id.api_key_status_text);
+        validationError = findViewById(R.id.api_key_validation_error);
         inputGroup = findViewById(R.id.api_key_input_group);
         apiKeyInputLayout = findViewById(R.id.api_key_input_layout);
         apiKeyInput = findViewById(R.id.api_key_input);
@@ -89,6 +91,7 @@ public class ApiKeyActivity extends GeneralActivity {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
                 if (!updatingKey) keyEdited = true;
+                if (!updatingKey) validationError.setVisibility(View.GONE);
                 if (apiKeyInputLayout.isErrorEnabled()) {
                     apiKeyInputLayout.setError(null);
                     apiKeyInputLayout.setErrorEnabled(false);
@@ -223,6 +226,7 @@ public class ApiKeyActivity extends GeneralActivity {
     }
 
     private void validateAndSaveApiKey() {
+        validationError.setVisibility(View.GONE);
         String apiKey = apiKeyInput.getText().toString().trim();
         if (apiKey.isEmpty()) {
             apiKeyInputLayout.setError(getString(R.string.login_api_key_empty));
@@ -257,8 +261,7 @@ public class ApiKeyActivity extends GeneralActivity {
                 runOnUiThread(() -> {
                     if (stopped.get() || isFinishing() || isDestroyed()) return;
                     setLoading(false);
-                    showAccountFeedback(getString(R.string.unable_to_connect_to_the_site),
-                        FeedbackMessage.Category.ERROR, "api-key-validation", 4500, false);
+                    showValidationError(R.string.unable_to_connect_to_the_site);
                 });
             }
 
@@ -311,13 +314,22 @@ public class ApiKeyActivity extends GeneralActivity {
                     runOnUiThread(() -> {
                         if (stopped.get() || isFinishing() || isDestroyed()) return;
                         setLoading(false);
-                        showAccountFeedback(getString(errorMessage), errorMessage == R.string.login_api_key_invalid
-                            ? FeedbackMessage.Category.WARNING : FeedbackMessage.Category.ERROR,
-                            "api-key-validation", 4500, false);
+                        showValidationError(errorMessage);
                     });
                 } finally {
                     validationCall.compareAndSet(call, null);
                 }
+            }
+        });
+    }
+
+    private void showValidationError(int message) {
+        validationError.setText(message);
+        validationError.setVisibility(View.VISIBLE);
+        validationError.post(() -> {
+            if (validationError.getVisibility() == View.VISIBLE) {
+                validationError.requestRectangleOnScreen(
+                    new android.graphics.Rect(0, 0, validationError.getWidth(), validationError.getHeight()));
             }
         });
     }

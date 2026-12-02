@@ -94,6 +94,35 @@ public class AccountManagementUiTest {
         }
     }
 
+    @Test public void apiKeyValidationFailureStaysInFormAndClearsOnEdit() throws Exception {
+        Intent intent = new Intent(application, ApiKeyActivity.class)
+            .putExtra(ApiKeyActivity.EXTRA_ADD_ACCOUNT, true);
+        try (ActivityController<ApiKeyActivity> controller = Robolectric.buildActivity(ApiKeyActivity.class, intent).setup()) {
+            ApiKeyActivity activity = controller.get();
+            EditText input = activity.findViewById(R.id.api_key_input);
+            TextView error = activity.findViewById(R.id.api_key_validation_error);
+            View button = activity.findViewById(R.id.validate_api_key);
+            input.setText("fixture");
+            java.lang.reflect.Method showError = ApiKeyActivity.class.getDeclaredMethod("showValidationError", int.class);
+            showError.setAccessible(true);
+            showError.invoke(activity, R.string.unable_to_connect_to_the_site);
+            assertEquals(View.VISIBLE, error.getVisibility());
+            assertEquals(activity.getString(R.string.unable_to_connect_to_the_site), error.getText().toString());
+            assertNull(((TextInputLayout) activity.findViewById(R.id.api_key_input_layout)).getError());
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, error.getAccessibilityLiveRegion());
+            View root = activity.findViewById(android.R.id.content);
+            float density = activity.getResources().getDisplayMetrics().density;
+            root.measure(View.MeasureSpec.makeMeasureSpec(Math.round(300 * density), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(Math.round(220 * density), View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+            assertTrue(error.getTop() >= ((View) input.getParent().getParent()).getBottom());
+            assertTrue(button.getTop() >= error.getBottom());
+            assertTrue(button.isEnabled());
+            input.setText("edited fixture");
+            assertEquals(View.GONE, error.getVisibility());
+        }
+    }
+
     @Test public void automaticRecoveryRequiresOptInAndRejectsStaleAccount() throws Exception {
         repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
         try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
