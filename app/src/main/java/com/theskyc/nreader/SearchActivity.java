@@ -376,6 +376,9 @@ public class SearchActivity extends GeneralActivity {
         }
         if (identityGeneration == onlineTagsIdentityGeneration
             && Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
+        if (onlineTagsIdentityGeneration >= 0 && onlineTagsIdentityGeneration != identityGeneration) {
+            FeedbackCenter.cancel(this, "search-tags-load");
+        }
         onlineTagsLoadingIdentity = requestedIdentity;
         onlineTagsIdentityGeneration = identityGeneration;
         long generation = ++onlineTagsLoadGeneration;
@@ -397,6 +400,9 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private void synchronizeOnlineSearchTags() {
+        if (onlineTagsIdentityGeneration >= 0 && onlineTagsIdentityGeneration != AuthStore.identityGeneration()) {
+            FeedbackCenter.cancel(this, "search-tags-load");
+        }
         if (isFinishing() || isDestroyed() || !groupsPopulated) return;
         removeStaleOnlineTags();
         String identity = Login.currentOnlineTagsIdentity();

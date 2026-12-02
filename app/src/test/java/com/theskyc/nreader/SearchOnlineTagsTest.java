@@ -85,12 +85,17 @@ public class SearchOnlineTagsTest {
                     activity.getString(R.string.online_blacklist_load_error)));
 
                 ReflectionHelpers.setField(activity, "onlineTagsLoadingIdentity", identity);
+                ReflectionHelpers.setField(activity, "onlineTagsIdentityGeneration", AuthStore.identityGeneration());
                 ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
                     ReflectionHelpers.ClassParameter.from(String.class, identity),
                     ReflectionHelpers.ClassParameter.from(long.class, 3L),
                     ReflectionHelpers.ClassParameter.from(long.class, AuthStore.identityGeneration()),
                     ReflectionHelpers.ClassParameter.from(boolean.class, false));
                 assertNotNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
+                    activity.getString(R.string.online_blacklist_load_error)));
+                AuthStore.saveApiKey(app, "another-search-feedback-fixture", true);
+                ReflectionHelpers.callInstanceMethod(activity, "synchronizeOnlineSearchTags");
+                assertNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
                     activity.getString(R.string.online_blacklist_load_error)));
             }
         } finally {
