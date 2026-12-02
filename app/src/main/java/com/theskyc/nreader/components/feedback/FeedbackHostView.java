@@ -321,6 +321,7 @@ final class FeedbackHostView extends FrameLayout {
                     arrangeFallbackContent();
                 }
             }
+            if (compactOverlay && expandClippedAction()) return;
             int cardHeight = compactOverlay ? Math.max(1, Math.min(compactOverlayNaturalHeight,
                 getHeight() - cardTop - dp(8)))
                 : ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -422,18 +423,8 @@ final class FeedbackHostView extends FrameLayout {
         View space = activity.findViewById(R.id.feedback_fallback_space);
         if (space == null || card == null || getHeight() <= 0) return;
         int fallbackWidth = Math.max(1, Math.min(dp(640), getWidth() - dp(32)));
+        if (expandClippedAction()) return;
         View header = cardContent.getChildAt(0);
-        if (!fallbackScrollsEntireCard && actionRow != null && header instanceof ViewGroup) {
-            MaterialButton action = (MaterialButton) ((ViewGroup) header).getChildAt(0);
-            if (action.getLayout() != null && action.getHeight() > 0) {
-                int lastLine = action.getLayout().getLineCount() - 1;
-                boolean truncated = lastLine >= 0 && action.getLayout().getEllipsisCount(lastLine) > 0;
-                if (truncated || action.getLayout().getHeight() + action.getCompoundPaddingTop()
-                    + action.getCompoundPaddingBottom() > action.getHeight()) {
-                    scrollEntireFallback(action);
-                }
-            }
-        }
         android.graphics.Paint.FontMetricsInt fontMetrics = feedbackText.getPaint().getFontMetricsInt();
         int firstLineHeight = feedbackText.getLineHeight() + Math.max(0, fontMetrics.ascent - fontMetrics.top)
             + Math.max(0, fontMetrics.bottom - fontMetrics.descent)
@@ -462,6 +453,19 @@ final class FeedbackHostView extends FrameLayout {
             space.setLayoutParams(spaceParams);
         }
         if (space.getVisibility() != View.INVISIBLE) space.setVisibility(View.INVISIBLE);
+    }
+
+    private boolean expandClippedAction() {
+        View header = cardContent.getChildAt(0);
+        if (fallbackScrollsEntireCard || actionRow == null || !(header instanceof ViewGroup)) return false;
+        MaterialButton action = (MaterialButton) ((ViewGroup) header).getChildAt(0);
+        if (action.getLayout() == null || action.getHeight() <= 0) return false;
+        int lastLine = action.getLayout().getLineCount() - 1;
+        boolean truncated = lastLine >= 0 && action.getLayout().getEllipsisCount(lastLine) > 0;
+        if (!truncated && action.getLayout().getHeight() + action.getCompoundPaddingTop()
+            + action.getCompoundPaddingBottom() <= action.getHeight()) return false;
+        scrollEntireFallback(action);
+        return true;
     }
 
     private void scrollEntireFallback(MaterialButton action) {

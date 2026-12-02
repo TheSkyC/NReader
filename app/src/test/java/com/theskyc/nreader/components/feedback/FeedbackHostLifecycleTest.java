@@ -355,6 +355,50 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void compactNonHomeLongActionRemainsReadable() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        FrameLayout content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        View toolbar = new View(activity);
+        toolbar.setId(R.id.toolbar);
+        ((ViewGroup) content.getChildAt(0)).addView(toolbar, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Math.round(56 * density)));
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        layout(content, width, height);
+        String label = "Retry this operation\nwith a longer translated action\nand a third line";
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "long-compact-action", 5000,
+            false, label, ignored -> actionCalls.incrementAndGet()));
+        for (int pass = 0; pass < 12; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        MaterialButton action = findAction(content);
+        assertNotNull(action);
+        assertTrue(action.getLayout().getLineCount() >= 3);
+        for (int line = 0; line < action.getLayout().getLineCount(); line++)
+            assertEquals(0, action.getLayout().getEllipsisCount(line));
+        assertTrue(action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        assertEquals(label.length(), action.getLayout().getLineEnd(action.getLayout().getLineCount() - 1));
+        ScrollView scroll = (ScrollView) action.getParent().getParent().getParent();
+        scroll.fullScroll(View.FOCUS_DOWN);
+        TextView message = findText(content, "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
+        Rect visible = new Rect();
+        assertTrue(message.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(message).bottom, visible.bottom);
+        scroll.fullScroll(View.FOCUS_UP);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        action.performClick();
+        assertEquals(1, actionCalls.get());
+    }
+
+    @Test
     public void longFeedbackActionFitsWithoutClipping() {
         ActivityController<HomeFeedbackActivity> activityController =
             Robolectric.buildActivity(HomeFeedbackActivity.class);
