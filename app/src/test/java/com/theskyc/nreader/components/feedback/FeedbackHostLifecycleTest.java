@@ -237,6 +237,71 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void shortNonHomeWindowKeepsFeedbackControlsVisible() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        FrameLayout content = activity.findViewById(android.R.id.content);
+        View toolbar = new View(activity);
+        toolbar.setId(R.id.toolbar);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        ((ViewGroup) content.getChildAt(0)).addView(toolbar, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Math.round(56 * density)));
+        layout(content, width, height);
+        String messageText = "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight";
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage(messageText, FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "short-non-home", 5000, false, "Retry",
+            ignored -> actionCalls.incrementAndGet()));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        layout(content, width, height);
+        MaterialButton action = findAction(content);
+        View close = findDescription(content, activity.getString(R.string.feedback_dismiss));
+        assertNotNull(action);
+        assertNotNull(close);
+        Rect visible = new Rect();
+        assertTrue(close.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(close), visible);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        TextView message = findText(content, messageText);
+        assertNotNull(message);
+        assertTrue(message.getGlobalVisibleRect(visible));
+        assertTrue(visible.height() >= message.getCompoundPaddingTop() + message.getLayout().getLineBottom(0));
+        ScrollView messageScroll = findScrollView((View) message.getParent().getParent());
+        assertNotNull(messageScroll);
+        messageScroll.fullScroll(View.FOCUS_DOWN);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        assertTrue(message.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(message).bottom, visible.bottom);
+        int tallerHeight = Math.round(280 * density);
+        for (int pass = 0; pass < 4; pass++) {
+            layout(content, width, tallerHeight);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        View card = (View) messageScroll.getParent().getParent();
+        int expandedHeight = Math.round(800 * density);
+        for (int pass = 0; pass < 4; pass++) {
+            layout(content, width, expandedHeight);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue("Compact feedback should not fill an expanded window",
+            card.getHeight() < expandedHeight / 2);
+        action.performClick();
+        action.performClick();
+        assertEquals(1, actionCalls.get());
+    }
+
+    @Test
     public void longFeedbackActionFitsWithoutClipping() {
         ActivityController<HomeFeedbackActivity> activityController =
             Robolectric.buildActivity(HomeFeedbackActivity.class);

@@ -69,6 +69,8 @@ final class FeedbackHostView extends FrameLayout {
     private boolean compactForControls;
     private int compactWidth;
     private boolean fallbackInLayout;
+    private boolean compactOverlay;
+    private int compactOverlayNaturalHeight;
     private int fallbackNaturalHeight;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
@@ -89,6 +91,7 @@ final class FeedbackHostView extends FrameLayout {
         dismissed = onDismissed;
         actionInvoked = false;
         compactForControls = false;
+        compactOverlay = false;
         compactWidth = 0;
         clearFallback();
         long remaining = scheduled.remainingLifetime(SystemClock.elapsedRealtime());
@@ -308,8 +311,21 @@ final class FeedbackHostView extends FrameLayout {
         }
         if (!reservedSlot) {
             int cardTop = topInset();
-            if (params.topMargin != cardTop) {
+            if (!compactOverlay && card.getChildAt(0) instanceof ScrollView) {
+                ScrollView scroll = (ScrollView) card.getChildAt(0);
+                if (scroll.getHeight() > 0 && cardContent.getHeight() > scroll.getHeight()) {
+                    compactOverlay = true;
+                    compactOverlayNaturalHeight = cardContent.getHeight();
+                    card.setUseCompatPadding(false);
+                    arrangeFallbackContent();
+                }
+            }
+            int cardHeight = compactOverlay ? Math.max(1, Math.min(compactOverlayNaturalHeight,
+                getHeight() - cardTop - dp(8)))
+                : ViewGroup.LayoutParams.WRAP_CONTENT;
+            if (params.topMargin != cardTop || params.height != cardHeight) {
                 params.topMargin = cardTop;
+                params.height = cardHeight;
                 card.setLayoutParams(params);
             }
             return;
