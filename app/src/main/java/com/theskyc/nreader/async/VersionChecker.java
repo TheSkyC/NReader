@@ -12,7 +12,6 @@ import android.os.Build;
 import android.provider.Settings;
 import android.util.JsonReader;
 import android.util.JsonToken;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,6 +24,8 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.update.UpdateState;
 import com.theskyc.nreader.async.update.UpdateStateStore;
 import com.theskyc.nreader.async.update.UpdatePhase;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -337,9 +338,8 @@ public class VersionChecker {
                 metadataStore.clearSelectedRelease();
                 UpdateNotification.clearAvailable(context);
                 saveState(UpdateState.idle(System.currentTimeMillis()));
-                if (!silent && listener == null) {
-                    Toast.makeText(context, R.string.no_updates_found, Toast.LENGTH_SHORT).show();
-                }
+                if (!silent && listener == null) showFeedbackWithoutStateListener(
+                    R.string.no_updates_found, FeedbackMessage.Category.NEUTRAL);
             } else {
                 if (!release.versionCode.equals(metadataStore.getSelectedVersion())) {
                     UpdateNotification.clearAvailable(context);
@@ -384,9 +384,8 @@ public class VersionChecker {
             context.runOnUiThread(() -> UpdateCheckCoordinator.runIfCurrent(checkGeneration, () -> {
                 if (!cancelled) {
                     LogUtility.e("Update metadata request failed: " + exception.getClass().getSimpleName());
-                    if (!silent && listener == null) {
-                        Toast.makeText(context, R.string.error_retrieving, Toast.LENGTH_SHORT).show();
-                    }
+                    if (!silent && listener == null) showFeedbackWithoutStateListener(
+                        R.string.error_retrieving, FeedbackMessage.Category.ERROR);
                 }
             }));
         });
@@ -410,8 +409,13 @@ public class VersionChecker {
         }
     }
 
-    private void showToastWithoutStateListener(int message, int duration) {
-        if (listener == null) Toast.makeText(context, message, duration).show();
+    private void showFeedbackWithoutStateListener(int message, FeedbackMessage.Category category) {
+        if (listener != null) return;
+        FeedbackCenter.show(context, new FeedbackMessage(context.getString(message), category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            "version-check", category == FeedbackMessage.Category.ERROR ? 5000 : 3500,
+            false, null, null));
     }
 
     public void startDownload() {
@@ -777,7 +781,8 @@ public class VersionChecker {
                     try {
                         runIfReadyForInstall(revision, f, () -> {
                             saveState(UpdateState.error(null, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
-                            showToastWithoutStateListener(R.string.download_update_failed, Toast.LENGTH_LONG);
+                            showFeedbackWithoutStateListener(
+                                R.string.download_update_failed, FeedbackMessage.Category.ERROR);
                         });
                     } finally {
                         INSTALL_VALIDATION_ACTIVE.set(false);
@@ -848,8 +853,8 @@ public class VersionChecker {
             else context.startActivityForResult(intent, INSTALL_REQUEST_CODE);
         } catch (IllegalArgumentException | SecurityException | ActivityNotFoundException exception) {
             saveState(UpdateState.error(null, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
-            context.runOnUiThread(() -> showToastWithoutStateListener(
-                R.string.download_update_failed, Toast.LENGTH_LONG));
+            context.runOnUiThread(() -> showFeedbackWithoutStateListener(
+                R.string.download_update_failed, FeedbackMessage.Category.ERROR));
 
         }
     }

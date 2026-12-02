@@ -64,18 +64,18 @@ public class VersionCheckerQuietCheckTest {
     }
 
     @Test
-    public void stateListenerSuppressesRedundantToastFallback() throws Exception {
+    public void stateListenerSuppressesRedundantFeedbackFallback() throws Exception {
         ShadowToast.reset();
         VersionChecker observedChecker = new VersionChecker(controller.get(), false,
             new VersionChecker.Listener() {
                 @Override public void onUpdateState(UpdateState state) {}
                 @Override public void onReleaseAvailable(VersionChecker.GitHubRelease release) {}
             }, false);
-        Method showToast = VersionChecker.class.getDeclaredMethod(
-            "showToastWithoutStateListener", int.class, int.class);
-        showToast.setAccessible(true);
-        showToast.invoke(observedChecker, com.theskyc.nreader.R.string.error_retrieving,
-            android.widget.Toast.LENGTH_SHORT);
+        Method showFeedback = VersionChecker.class.getDeclaredMethod(
+            "showFeedbackWithoutStateListener", int.class, com.theskyc.nreader.components.feedback.FeedbackMessage.Category.class);
+        showFeedback.setAccessible(true);
+        showFeedback.invoke(observedChecker, com.theskyc.nreader.R.string.error_retrieving,
+            com.theskyc.nreader.components.feedback.FeedbackMessage.Category.ERROR);
 
         assertNull(ShadowToast.getLatestToast());
         observedChecker.cancel();
