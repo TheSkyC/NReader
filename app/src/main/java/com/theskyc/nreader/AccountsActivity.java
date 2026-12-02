@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButton;
@@ -36,6 +37,7 @@ public final class AccountsActivity extends GeneralActivity {
     private MaterialButton guest;
     private boolean busy;
     private int operationErrorResource;
+    private AccountOperationViewModel operationModel;
     private final Runnable observer = this::render;
 
     @Override protected int getBlackThemeStyle() {
@@ -62,6 +64,8 @@ public final class AccountsActivity extends GeneralActivity {
         guest = findViewById(R.id.accounts_guest);
         add.setOnClickListener(view -> chooseMethod());
         guest.setOnClickListener(view -> select(null));
+        operationModel = new ViewModelProvider(this).get(AccountOperationViewModel.class);
+        operationModel.state().observe(this, this::showOperationState);
     }
 
     @Override protected void onStart() {
@@ -183,29 +187,27 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private void run(AccountRuntime.Operation operation) {
-        if (busy) return;
-        operationErrorResource = 0;
-        operationError.setVisibility(View.GONE);
-        busy = true;
+        operationModel.run(operation);
+    }
+
+    private void showOperationState(AccountOperationViewModel.State state) {
+        if (state == null || isFinishing() || isDestroyed()) return;
+        busy = state.busy;
+        operationErrorResource = state.error;
+        operationError.setVisibility(state.error == 0 ? View.GONE : View.VISIBLE);
+        if (state.error != 0) {
+            operationError.setText(state.error);
+            ScrollView scroll = findViewById(R.id.accounts_scroll);
+            scroll.post(() -> {
+                if (operationError.getVisibility() == View.VISIBLE && !isFinishing() && !isDestroyed())
+                    scroll.smoothScrollTo(0, operationError.getTop());
+            });
+        }
+        if (state.consumeSuccess()) {
+            Login.updateUser(null);
+            Login.isLogged(this);
+        }
         render();
-        AccountRuntime.execute(operation, error -> {
-            if (isFinishing() || isDestroyed()) return;
-            busy = false;
-            if (error != null) {
-                operationErrorResource = AccountRuntime.errorMessage(error);
-                operationError.setText(operationErrorResource);
-                operationError.setVisibility(View.VISIBLE);
-                ScrollView scroll = findViewById(R.id.accounts_scroll);
-                scroll.post(() -> {
-                    if (operationError.getVisibility() == View.VISIBLE && !isFinishing() && !isDestroyed())
-                        scroll.smoothScrollTo(0, operationError.getTop());
-                });
-            } else {
-                Login.updateUser(null);
-                Login.isLogged(this);
-            }
-            render();
-        });
     }
 
     @Override public boolean onOptionsItemSelected(@NonNull MenuItem item) {
