@@ -546,6 +546,31 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void shortHomePageErrorCanScrollToRetry() {
+        ActivityController<CompactHomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(CompactHomeFeedbackActivity.class);
+        controller = activityController;
+        CompactHomeFeedbackActivity activity = activityController.setup().get();
+        FrameLayout content = activity.findViewById(android.R.id.content);
+        activity.findViewById(R.id.refresher).setVisibility(View.GONE);
+        ViewGroup state = activity.findViewById(R.id.content_state);
+        state.setVisibility(View.VISIBLE);
+        ((TextView) activity.findViewById(R.id.content_state_message)).setText(
+            "Unable to connect to the site");
+        View retry = activity.findViewById(R.id.content_state_action);
+        retry.setVisibility(View.VISIBLE);
+        activity.findViewById(R.id.page_switcher).setVisibility(View.VISIBLE);
+        float density = activity.getResources().getDisplayMetrics().density;
+        layout(content, Math.round(300 * density), Math.round(220 * density));
+        ScrollView scroll = (ScrollView) state.getChildAt(0);
+        assertTrue(scroll.getChildAt(0).getHeight() > scroll.getHeight());
+        scroll.fullScroll(View.FOCUS_DOWN);
+        Rect visible = new Rect();
+        assertTrue(retry.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(retry), visible);
+    }
+
+    @Test
     public void shortHomeFallbackKeepsControlsVisibleAndPreservesAccessibilityFocus() {
         ActivityController<CompactHomeFeedbackActivity> activityController =
             Robolectric.buildActivity(CompactHomeFeedbackActivity.class);
