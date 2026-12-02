@@ -405,7 +405,11 @@ final class FeedbackHostView extends FrameLayout {
         if (space == null || card == null || getHeight() <= 0) return;
         int fallbackWidth = Math.max(1, Math.min(dp(640), getWidth() - dp(32)));
         View header = cardContent.getChildAt(0);
-        int minimumHeight = Math.max(dp(64), header.getMeasuredHeight() + feedbackText.getLineHeight()
+        android.graphics.Paint.FontMetricsInt fontMetrics = feedbackText.getPaint().getFontMetricsInt();
+        int firstLineHeight = feedbackText.getLineHeight() + Math.max(0, fontMetrics.ascent - fontMetrics.top)
+            + Math.max(0, fontMetrics.bottom - fontMetrics.descent)
+            + feedbackText.getCompoundPaddingTop() + feedbackText.getCompoundPaddingBottom();
+        int minimumHeight = Math.max(dp(64), header.getMeasuredHeight() + firstLineHeight
             + card.getPaddingTop() + card.getPaddingBottom());
         int availableHeight = Math.max(1, getHeight() - dp(8));
         int preferredHeight = Math.max(minimumHeight, getHeight() / 3 - dp(16));

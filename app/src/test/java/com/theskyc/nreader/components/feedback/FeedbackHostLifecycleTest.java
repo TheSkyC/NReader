@@ -639,6 +639,8 @@ public class FeedbackHostLifecycleTest {
         assertTrue(message.getGlobalVisibleRect(visible));
         assertTrue("Fallback message should show at least one complete line",
             visible.height() >= message.getLineHeight());
+        assertTrue("Fallback message should show the first line including font padding",
+            visible.height() >= message.getCompoundPaddingTop() + message.getLayout().getLineBottom(0));
         View pageSwitcher = activity.findViewById(R.id.page_switcher);
         assertTrue(pageSwitcher.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(pageSwitcher), visible);
