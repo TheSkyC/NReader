@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.tabs.TabLayout;
@@ -522,7 +523,8 @@ public class FeedbackHostLifecycleTest {
         Rect actionVisible = new Rect();
         assertTrue(action.getGlobalVisibleRect(actionVisible));
         assertEquals(screenBounds(action), actionVisible);
-        ScrollView scroll = (ScrollView) card.getChildAt(0);
+        ScrollView scroll = findScrollView(card);
+        assertNotNull(scroll);
         assertTrue(scroll.getChildAt(0).getHeight() > scroll.getHeight());
         scroll.fullScroll(View.FOCUS_DOWN);
         assertTrue(scroll.getScrollY() > 0);
@@ -565,8 +567,9 @@ public class FeedbackHostLifecycleTest {
         assertTrue(input.requestFocus());
         assertEquals(input, content.findFocus());
         AtomicInteger actionCalls = new AtomicInteger();
+        String messageText = "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen";
         FeedbackCenter.show(activity, new FeedbackMessage(
-            "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen",
+            messageText,
             FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "short-window", 5000,
             false, "Retry this operation\nwith a longer translated label", ignored -> actionCalls.incrementAndGet()));
         for (int pass = 0; pass < 16; pass++) {
@@ -598,6 +601,11 @@ public class FeedbackHostLifecycleTest {
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
         assertTrue(action.getLayout().getLineCount() > 1);
+        TextView message = findText(card, messageText);
+        assertNotNull(message);
+        assertTrue(message.getGlobalVisibleRect(visible));
+        assertTrue("Fallback message should show at least one complete line",
+            visible.height() >= message.getLineHeight());
         View pageSwitcher = activity.findViewById(R.id.page_switcher);
         assertTrue(pageSwitcher.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(pageSwitcher), visible);
@@ -615,6 +623,9 @@ public class FeedbackHostLifecycleTest {
         assertEquals(screenBounds(close), visible);
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
+        assertTrue(message.getGlobalVisibleRect(visible));
+        assertTrue("Fallback message should remain readable after resizing",
+            visible.height() >= message.getLineHeight());
         action.performClick();
         assertEquals(1, actionCalls.get());
         assertEquals(View.GONE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
@@ -985,6 +996,32 @@ public class FeedbackHostLifecycleTest {
             ViewGroup group = (ViewGroup) view;
             for (int index = 0; index < group.getChildCount(); index++) {
                 View found = findDescription(group.getChildAt(index), description);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static TextView findText(View view, CharSequence text) {
+        if (view instanceof TextView && text.equals(((TextView) view).getText())) {
+            return (TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                TextView found = findText(group.getChildAt(index), text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static ScrollView findScrollView(View view) {
+        if (view instanceof ScrollView) return (ScrollView) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                ScrollView found = findScrollView(group.getChildAt(index));
                 if (found != null) return found;
             }
         }

@@ -60,6 +60,7 @@ final class FeedbackHostView extends FrameLayout {
     private LinearLayout actionRow;
     private ImageView categoryIcon;
     private ImageView dismissButton;
+    private TextView feedbackText;
     private Runnable dismissed;
     private long timeoutAt;
     private long remainingTimeout;
@@ -182,6 +183,7 @@ final class FeedbackHostView extends FrameLayout {
         content.addView(icon, iconParams);
 
         TextView text = new TextView(activity);
+        feedbackText = text;
         text.setText(message.text);
         text.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
         text.setTextColor(color(R.attr.colorOnSurface));
@@ -352,23 +354,41 @@ final class FeedbackHostView extends FrameLayout {
     }
 
     private void arrangeFallbackContent() {
-        messageRow.removeView(categoryIcon);
         messageRow.removeView(dismissButton);
-        messageRow.setPadding(dp(12), 0, dp(12), dp(10));
+        messageRow.setPadding(dp(12), 0, dp(12), 0);
+        feedbackText.setMinHeight(0);
+        LinearLayout.LayoutParams iconParams = (LinearLayout.LayoutParams) categoryIcon.getLayoutParams();
+        iconParams.setMargins(0, 0, dp(8), 0);
+        categoryIcon.setLayoutParams(iconParams);
+        ScrollView originalScroll = (ScrollView) card.getChildAt(0);
+        originalScroll.removeView(cardContent);
+        card.removeView(originalScroll);
+        cardContent.removeView(messageRow);
         LinearLayout header = new LinearLayout(activity);
-        header.setGravity(Gravity.TOP);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
-        iconParams.setMargins(dp(12), dp(12), dp(12), 0);
-        header.addView(categoryIcon, iconParams);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         if (actionRow != null) {
-            View action = actionRow.getChildAt(0);
+            MaterialButton action = (MaterialButton) actionRow.getChildAt(0);
             actionRow.removeView(action);
             cardContent.removeView(actionRow);
-            header.addView(action, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            action.setPadding(dp(4), 0, dp(4), 0);
+            action.setMaxLines(2);
+            action.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            header.addView(action, new LinearLayout.LayoutParams(0, dp(48), 1f));
         } else header.addView(new View(activity), new LinearLayout.LayoutParams(0, dp(1), 1f));
         header.addView(dismissButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        cardContent.addView(header, 0);
+        LinearLayout fallbackContent = new LinearLayout(activity);
+        fallbackContent.setOrientation(LinearLayout.VERTICAL);
+        fallbackContent.addView(header, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ScrollView messageScroll = new ScrollView(activity);
+        messageScroll.setFillViewport(true);
+        messageScroll.setScrollbarFadingEnabled(false);
+        messageScroll.addView(messageRow);
+        fallbackContent.addView(messageScroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        cardContent = fallbackContent;
+        card.addView(fallbackContent, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     private void clearCardContentReferences() {
@@ -377,6 +397,7 @@ final class FeedbackHostView extends FrameLayout {
         actionRow = null;
         categoryIcon = null;
         dismissButton = null;
+        feedbackText = null;
     }
 
     private void updateFallback(FrameLayout.LayoutParams params) {
@@ -384,12 +405,12 @@ final class FeedbackHostView extends FrameLayout {
         if (space == null || card == null || getHeight() <= 0) return;
         int fallbackWidth = Math.max(1, Math.min(dp(640), getWidth() - dp(32)));
         View header = cardContent.getChildAt(0);
-        int minimumHeight = Math.max(dp(64), header.getMeasuredHeight()
+        int minimumHeight = Math.max(dp(64), header.getMeasuredHeight() + feedbackText.getLineHeight()
             + card.getPaddingTop() + card.getPaddingBottom());
-        int preferredHeight = Math.max(minimumHeight, getHeight() / 3 - dp(16));
         int availableHeight = Math.max(1, getHeight() - dp(8));
+        int preferredHeight = Math.max(minimumHeight, getHeight() / 3 - dp(16));
         int height = Math.max(1, Math.min(availableHeight,
-            Math.min(Math.max(fallbackNaturalHeight, minimumHeight), preferredHeight)));
+            Math.max(minimumHeight, Math.min(fallbackNaturalHeight, preferredHeight))));
         if (params.width != fallbackWidth) params.width = fallbackWidth;
         int start = (getWidth() - params.width) / 2;
         if (card.getWidth() != params.width || params.height != height || params.gravity != (Gravity.TOP | Gravity.START)
