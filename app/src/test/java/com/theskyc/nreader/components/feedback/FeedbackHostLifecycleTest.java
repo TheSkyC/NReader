@@ -705,13 +705,15 @@ public class FeedbackHostLifecycleTest {
         decor.setPadding(decor.getPaddingLeft(), decor.getPaddingTop(), decor.getPaddingRight(), 0);
         layout(content, width, fullHeight);
         for (int pass = 0; pass < 12; pass++) {
+            layout(content, width, fullHeight);
             content.getViewTreeObserver().dispatchOnGlobalLayout();
         }
         ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
         View card = host.getChildAt(0);
         Rect visible = new Rect();
         assertTrue(findAction(card).getGlobalVisibleRect(visible));
-        assertEquals(screenBounds(findAction(card)), visible);
+        assertEquals("Action must be fully visible after restoring the window height",
+            screenBounds(findAction(card)), visible);
     }
 
     @Test

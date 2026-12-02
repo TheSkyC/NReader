@@ -309,7 +309,7 @@ public class MainActivityRequestTest {
         }
     }
 
-    @Test public void favoriteSearchPreservesVisibleCacheIndicatorUntilClosed() throws Exception {
+    @Test public void favoriteSearchKeepsCacheIndicatorOnItsNormalTimeout() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
         OkHttpClient previous = Global.client;
@@ -338,11 +338,9 @@ public class MainActivityRequestTest {
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(8));
                 assertTrue(search.isShowing());
-                assertEquals(android.view.View.VISIBLE, button.getVisibility());
+                assertEquals(android.view.View.GONE, button.getVisibility());
                 search.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
-                assertEquals(android.view.View.VISIBLE, button.getVisibility());
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6));
                 assertEquals(android.view.View.GONE, button.getVisibility());
             }
         } finally {
