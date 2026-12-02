@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
@@ -27,6 +28,7 @@ import android.util.TypedValue;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
+import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -73,6 +75,14 @@ final class FeedbackHostView extends FrameLayout {
     private boolean compactOverlay;
     private int compactOverlayNaturalHeight;
     private int fallbackNaturalHeight;
+    private NestedScrollView searchPageScroll;
+    private View searchPageSpace;
+    private LinearLayout searchPage;
+    private int searchPageOriginalMinimumHeight;
+    private View searchResultsSpace;
+    private View searchResultsContainer;
+    private NestedScrollView searchResultsScroll;
+    private int searchResultsOriginalMinimumHeight;
 
     FeedbackHostView(@NonNull GeneralActivity activity, boolean reservedSlot, @NonNull Runnable exitFinished) {
         super(activity);
@@ -155,9 +165,57 @@ final class FeedbackHostView extends FrameLayout {
 
     private MaterialCardView createCard(FeedbackMessage message, Runnable action) {
         MaterialCardView cardView = new MaterialCardView(activity) {
+            private final int touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
+            private float downX;
+            private float downY;
+            private float lastY;
+            private boolean scrollingPage;
+            private ScrollView touchedScroll;
+
             @Override
             public boolean dispatchTouchEvent(MotionEvent event) {
+                Rect clip = getClipBounds();
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && clip != null
+                    && !clip.contains((int) event.getX(), (int) event.getY())) return false;
                 handleCardTouch(this, event);
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    downX = event.getRawX();
+                    downY = lastY = event.getRawY();
+                    scrollingPage = false;
+                    touchedScroll = feedbackScrollAt(downX, downY);
+                } else if (scrollingPage && (event.getActionMasked() == MotionEvent.ACTION_UP
+                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
+                    scrollingPage = false;
+                    return true;
+                } else if (scrollingPage && event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
+                    int remaining = event.getActionIndex() == 0 ? 1 : 0;
+                    lastY = event.getRawY() - event.getY() + event.getY(remaining);
+                    return true;
+                } else if (scrollingPage && (event.getPointerCount() > 1 || searchPageScroll == null)) {
+                    lastY = event.getRawY();
+                    return true;
+                } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1
+                    && searchPageScroll != null) {
+                    float currentY = event.getRawY();
+                    int delta = Math.round(lastY - currentY);
+                    int direction = delta > 0 ? 1 : -1;
+                    NestedScrollView pageScroll = currentSearchScroll();
+                    if (!scrollingPage && Math.abs(currentY - downY) > touchSlop
+                        && Math.abs(currentY - downY) > Math.abs(event.getRawX() - downX)
+                        && delta != 0 && pageScroll.canScrollVertically(direction)
+                        && (touchedScroll == null || !touchedScroll.canScrollVertically(direction))) {
+                        MotionEvent cancel = MotionEvent.obtain(event);
+                        cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(cancel);
+                        cancel.recycle();
+                        scrollingPage = true;
+                    }
+                    lastY = currentY;
+                    if (scrollingPage) {
+                        pageScroll.scrollBy(0, delta);
+                        return true;
+                    }
+                }
                 return super.dispatchTouchEvent(event);
             }
         };
@@ -252,6 +310,26 @@ final class FeedbackHostView extends FrameLayout {
         return cardView;
     }
 
+    @Nullable
+    private ScrollView feedbackScrollAt(float x, float y) {
+        if (card == null || card.getChildCount() == 0) return null;
+        View child = card.getChildAt(0);
+        ScrollView scroll = child instanceof ScrollView ? (ScrollView) child
+            : cardContent != null && cardContent.getChildCount() > 1
+                && cardContent.getChildAt(1) instanceof ScrollView
+                ? (ScrollView) cardContent.getChildAt(1) : null;
+        Rect bounds = new Rect();
+        return scroll != null && scroll.getGlobalVisibleRect(bounds) && bounds.contains((int) x, (int) y)
+            ? scroll : null;
+    }
+
+    @NonNull
+    private NestedScrollView currentSearchScroll() {
+        com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
+        return search != null && search.isShowing() && searchResultsScroll != null
+            ? searchResultsScroll : searchPageScroll;
+    }
+
     private boolean handleCardTouch(View touchedCard, MotionEvent event) {
         if (card != touchedCard) return false;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -312,6 +390,7 @@ final class FeedbackHostView extends FrameLayout {
         }
         if (!reservedSlot) {
             int cardTop = topInset();
+            if (updateSearchPageFallback(params, cardTop)) return;
             View bottomControl = activity.findViewById(R.id.shuffle);
             if (bottomControl != null && bottomControl.isShown() && bottomControl.getHeight() > 0
                 && !compactOverlay) {
@@ -513,11 +592,134 @@ final class FeedbackHostView extends FrameLayout {
     }
 
     private void clearFallback() {
+        clearSearchPageFallback();
         View space = activity.findViewById(R.id.feedback_fallback_space);
         if (fallbackInLayout && space != null) space.setVisibility(View.GONE);
         fallbackInLayout = false;
         fallbackScrollsEntireCard = false;
         fallbackNaturalHeight = 0;
+    }
+
+    private boolean updateSearchPageFallback(FrameLayout.LayoutParams params, int cardTop) {
+        View submit = activity.findViewById(R.id.search_submit);
+        View pageView = activity.findViewById(R.id.search_page);
+        if (!(pageView instanceof LinearLayout) || submit == null) return false;
+        if (searchPageScroll == null) {
+            if (!submit.isShown()) return false;
+            if (card.getHeight() <= 0) return false;
+            int[] submitLocation = new int[2];
+            int[] hostLocation = new int[2];
+            submit.getLocationOnScreen(submitLocation);
+            getLocationOnScreen(hostLocation);
+            if (cardTop + card.getHeight() <= submitLocation[1] - hostLocation[1]) return false;
+            LinearLayout page = (LinearLayout) pageView;
+            View space = activity.findViewById(R.id.search_feedback_space);
+            View scroll = activity.findViewById(R.id.search_page_scroll);
+            if (space == null || !(scroll instanceof NestedScrollView)) return false;
+            activateSearchPageFallback(page, (NestedScrollView) scroll, space, cardTop);
+            return true;
+        }
+        if (expandClippedAction()) return true;
+        com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
+        boolean expanded = search != null && search.isShowing();
+        if (expanded && searchResultsScroll != null) {
+            searchPageSpace.setVisibility(View.GONE);
+            searchPage.setMinimumHeight(searchPageOriginalMinimumHeight);
+            int fallbackHeight = Math.max(1, Math.min(compactOverlayNaturalHeight, searchResultsScroll.getHeight()));
+            ViewGroup.LayoutParams spaceParams = searchResultsSpace.getLayoutParams();
+            if (spaceParams.height != fallbackHeight) {
+                spaceParams.height = fallbackHeight;
+                searchResultsSpace.setLayoutParams(spaceParams);
+            }
+            if (searchResultsSpace.getVisibility() != View.INVISIBLE) searchResultsSpace.setVisibility(View.INVISIBLE);
+            int minimumHeight = searchResultsScroll.getHeight() + fallbackHeight;
+            if (searchResultsContainer.getMinimumHeight() != minimumHeight) {
+                searchResultsContainer.setMinimumHeight(minimumHeight);
+            }
+            positionSearchCard(params, searchResultsSpace, searchResultsScroll, fallbackHeight);
+            return true;
+        }
+        if (searchResultsSpace != null) {
+            searchResultsSpace.setVisibility(View.GONE);
+            searchResultsContainer.setMinimumHeight(searchResultsOriginalMinimumHeight);
+        }
+        if (searchPageSpace.getVisibility() != View.INVISIBLE) searchPageSpace.setVisibility(View.INVISIBLE);
+        int pageHeaderHeight = searchPage.getChildAt(0).getHeight() + dp(8);
+        int fallbackHeight = Math.max(1, Math.min(compactOverlayNaturalHeight, getHeight() - pageHeaderHeight));
+        ViewGroup.LayoutParams spaceParams = searchPageSpace.getLayoutParams();
+        if (spaceParams.height != fallbackHeight) {
+            spaceParams.height = fallbackHeight;
+            searchPageSpace.setLayoutParams(spaceParams);
+        }
+        int minimumHeight = getHeight() + fallbackHeight;
+        if (searchPage.getMinimumHeight() != minimumHeight) searchPage.setMinimumHeight(minimumHeight);
+        positionSearchCard(params, searchPageSpace, searchPageScroll, fallbackHeight);
+        return true;
+    }
+
+    private void positionSearchCard(FrameLayout.LayoutParams params, View space, View viewport, int height) {
+        int[] spaceLocation = new int[2];
+        int[] hostLocation = new int[2];
+        space.getLocationOnScreen(spaceLocation);
+        getLocationOnScreen(hostLocation);
+        int top = spaceLocation[1] - hostLocation[1];
+        Rect visible = new Rect();
+        if (viewport.getGlobalVisibleRect(visible)) {
+            int clipTop = Math.max(0, Math.min(height, visible.top - spaceLocation[1]));
+            int clipBottom = Math.max(clipTop, Math.min(height, visible.bottom - spaceLocation[1]));
+            card.setClipBounds(new Rect(0, clipTop, params.width, clipBottom));
+        } else {
+            card.setClipBounds(new Rect());
+        }
+        if (params.topMargin != top || params.height != height) {
+            params.topMargin = top;
+            params.height = height;
+            card.setLayoutParams(params);
+        }
+    }
+
+    private void activateSearchPageFallback(LinearLayout page, NestedScrollView scroll, View space, int cardTop) {
+        if (!compactOverlay && card.getChildAt(0) instanceof ScrollView) {
+            compactOverlay = true;
+            compactOverlayNaturalHeight = cardContent.getHeight();
+            card.setUseCompatPadding(false);
+            arrangeFallbackContent();
+        }
+        int fallbackHeight = Math.max(1, Math.min(compactOverlayNaturalHeight, getHeight() - cardTop));
+        searchPage = page;
+        searchPageOriginalMinimumHeight = page.getMinimumHeight();
+        searchPageScroll = scroll;
+        searchPageSpace = space;
+        searchResultsSpace = activity.findViewById(R.id.search_results_feedback_space);
+        searchResultsContainer = activity.findViewById(R.id.search_results_container);
+        searchResultsScroll = activity.findViewById(R.id.search_results_scroll);
+        if (searchResultsContainer != null) {
+            searchResultsOriginalMinimumHeight = searchResultsContainer.getMinimumHeight();
+        }
+        ViewGroup.LayoutParams spaceParams = space.getLayoutParams();
+        spaceParams.height = fallbackHeight;
+        space.setLayoutParams(spaceParams);
+        space.setVisibility(View.INVISIBLE);
+        page.setMinimumHeight(getHeight() + fallbackHeight);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
+        params.height = fallbackHeight;
+        card.setLayoutParams(params);
+    }
+
+    private void clearSearchPageFallback() {
+        if (searchPageScroll == null) return;
+        searchPageSpace.setVisibility(View.GONE);
+        searchPage.setMinimumHeight(searchPageOriginalMinimumHeight);
+        if (searchResultsSpace != null) {
+            searchResultsSpace.setVisibility(View.GONE);
+            searchResultsContainer.setMinimumHeight(searchResultsOriginalMinimumHeight);
+        }
+        searchPageScroll = null;
+        searchPageSpace = null;
+        searchPage = null;
+        searchResultsSpace = null;
+        searchResultsContainer = null;
+        searchResultsScroll = null;
     }
 
     private boolean updateMovingControl() {

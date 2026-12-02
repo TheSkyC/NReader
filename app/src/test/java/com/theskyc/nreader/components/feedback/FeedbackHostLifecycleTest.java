@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
@@ -306,6 +307,404 @@ public class FeedbackHostLifecycleTest {
         action.performClick();
         action.performClick();
         assertEquals(1, actionCalls.get());
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h220dp")
+    public void cancellingSearchFeedbackRestoresPageSpace() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        View page = activity.findViewById(R.id.search_page);
+        android.view.ViewParent originalParent = page.getParent();
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        layout(content, width, height);
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "cancel-search-error", 5000,
+            false, "Retry", ignored -> { }));
+        for (int pass = 0; pass < 3; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        FeedbackCenter.cancel(activity, "cancel-search-error");
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        layout(content, width, height);
+        content.getViewTreeObserver().dispatchOnPreDraw();
+        assertSame(originalParent, page.getParent());
+        assertEquals(View.GONE, activity.findViewById(R.id.search_feedback_space).getVisibility());
+    }
+
+    @Test
+    @Config(qualifiers = "w240dp-h220dp")
+    public void searchFallbackKeepsLongActionScrollableAndRestoresExpandedPage() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(240 * density);
+        int height = Math.round(220 * density);
+        layout(content, width, height);
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "long-search-error", 5000,
+            false, "Retry\nthe\noperation", ignored -> { }));
+        for (int pass = 0; pass < 16; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+            content.getViewTreeObserver().dispatchOnPreDraw();
+        }
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        ViewGroup card = (ViewGroup) host.getChildAt(0);
+        MaterialButton action = findAction(card);
+        assertNotNull(action);
+        assertEquals(3, action.getLayout().getLineCount());
+        assertEquals(0, action.getLayout().getEllipsisCount(2));
+        assertTrue(card.getChildAt(0) instanceof ScrollView);
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        View page = activity.findViewById(R.id.search_page);
+        assertTrue(page.getParent() instanceof androidx.core.widget.NestedScrollView);
+        View searchContent = activity.findViewById(R.id.search_results_scroll);
+        search.show();
+        View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
+        assertNotNull(close);
+        close.performClick();
+        assertEquals(View.GONE, activity.findViewById(R.id.search_feedback_space).getVisibility());
+        search.hide();
+        assertEquals(page, searchContent.getParent());
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h220dp")
+    public void searchFeedbackAndSubmitRemainAccessibleInShortWindow() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        changedResources = activity.getResources();
+        originalConfiguration = new android.content.res.Configuration(changedResources.getConfiguration());
+        android.content.res.Configuration configuration = new android.content.res.Configuration(originalConfiguration);
+        configuration.fontScale = 1.5f;
+        changedResources.updateConfiguration(configuration, changedResources.getDisplayMetrics());
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        layout(content, width, height);
+        AtomicInteger actionCalls = new AtomicInteger();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        layout(content, width, height);
+        View toolbar = activity.findViewById(R.id.toolbar);
+        toolbar.setFocusableInTouchMode(true);
+        assertTrue(toolbar.requestFocus());
+        AccessibilityManager accessibilityManager = (AccessibilityManager) activity.getSystemService(
+            Context.ACCESSIBILITY_SERVICE);
+        org.robolectric.Shadows.shadowOf(accessibilityManager).setEnabled(true);
+        org.robolectric.Shadows.shadowOf(accessibilityManager).setTouchExplorationEnabled(true);
+        assertTrue(toolbar.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "search-error", 5000,
+            false, "Retry\noperation", ignored -> actionCalls.incrementAndGet()));
+        assertTrue("Showing feedback should retain accessibility focus", toolbar.isAccessibilityFocused());
+        for (int pass = 0; pass < 16; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+            content.getViewTreeObserver().dispatchOnPreDraw();
+        }
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        View submit = activity.findViewById(R.id.search_submit);
+        View page = activity.findViewById(R.id.search_page);
+        assertTrue(page.getParent() instanceof androidx.core.widget.NestedScrollView);
+        assertEquals(View.INVISIBLE, activity.findViewById(R.id.search_feedback_space).getVisibility());
+        assertTrue("Search input should retain focus during fallback", toolbar.hasFocus());
+        assertTrue("Search input should retain accessibility focus during fallback", toolbar.isAccessibilityFocused());
+        androidx.core.widget.NestedScrollView pageScroll = (androidx.core.widget.NestedScrollView) page.getParent();
+        MaterialButton action = findAction(card);
+        View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
+        Rect visible = new Rect();
+        assertNotNull(action);
+        assertNotNull(close);
+        assertTrue(close.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(close), visible);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        assertTrue(action.getLayout().getLineCount() > 1);
+        assertEquals(0, action.getLayout().getEllipsisCount(action.getLayout().getLineCount() - 1));
+        assertTrue("Action height=" + action.getHeight() + " text=" + action.getLayout().getHeight()
+            + " padding=" + action.getCompoundPaddingTop() + "," + action.getCompoundPaddingBottom()
+            + " card=" + screenBounds(card), action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        TextView message = findText(card, "Unable to load tags");
+        assertNotNull(message);
+        assertTrue("Feedback message must be visible", message.getGlobalVisibleRect(visible));
+        for (int pass = 0; pass < 12; pass++) {
+            layout(content, Math.round(240 * density), height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        assertTrue("Action text must fit after narrowing", action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        for (int pass = 0; pass < 12; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        pageScroll.setSmoothScrollingEnabled(false);
+        pageScroll.fullScroll(View.FOCUS_DOWN);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue(submit.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(submit), visible);
+        assertFalse(Rect.intersects(screenBounds(card), screenBounds(submit)));
+        pageScroll.fullScroll(View.FOCUS_UP);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        activity.findViewById(R.id.search_actions).setVisibility(View.GONE);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, Math.round(400 * density));
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        activity.findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        ResultsSearchView expandedSearch = activity.findViewById(R.id.search_view);
+        androidx.core.widget.NestedScrollView searchContent = activity.findViewById(R.id.search_results_scroll);
+        expandedSearch.show();
+        assertTrue(expandedSearch.isShowing());
+        assertTrue(accessiblePath(host));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue("Feedback action should remain visible in expanded search", action.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(action), visible);
+        searchContent.setSmoothScrollingEnabled(false);
+        searchContent.fullScroll(View.FOCUS_DOWN);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue(submit.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(submit), visible);
+        assertFalse("Expanded search submit must not be covered by feedback",
+            Rect.intersects(screenBounds(card), screenBounds(submit)));
+        Rect clip = card.getClipBounds();
+        assertNotNull(clip);
+        assertTrue("Feedback must be clipped at the results viewport",
+            clip.isEmpty() || screenBounds(card).top + clip.top >= screenBounds(searchContent).top);
+        if (clip.top > 0) {
+            android.view.MotionEvent down = android.view.MotionEvent.obtain(0, 0,
+                android.view.MotionEvent.ACTION_DOWN, 1, 0, 0);
+            assertFalse("Clipped feedback must not intercept input", card.dispatchTouchEvent(down));
+            down.recycle();
+        }
+        searchContent.fullScroll(View.FOCUS_UP);
+        expandedSearch.hide();
+        assertEquals(page, searchContent.getParent());
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        action.performClick();
+        assertEquals(1, actionCalls.get());
+        assertSame(pageScroll, page.getParent());
+        assertEquals(View.GONE, activity.findViewById(R.id.search_feedback_space).getVisibility());
+        assertTrue("Search input should retain focus after dismissal", toolbar.hasFocus());
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h220dp")
+    public void searchFallbackActivatesWhenFeedbackAppearsAfterExpansion() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        layout(content, width, height);
+        search.show();
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "expanded-search-error", 5000,
+            false, "Retry operation", ignored -> actionCalls.incrementAndGet()));
+        for (int pass = 0; pass < 16; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        assertNotNull(findAction(card));
+        assertEquals(View.INVISIBLE, activity.findViewById(R.id.search_results_feedback_space).getVisibility());
+        androidx.core.widget.NestedScrollView results = activity.findViewById(R.id.search_results_scroll);
+        results.setSmoothScrollingEnabled(false);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, 10, 20, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 20,
+            android.view.MotionEvent.ACTION_MOVE, 10, -80, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 40,
+            android.view.MotionEvent.ACTION_UP, 10, -80, 0);
+        card.dispatchTouchEvent(down);
+        card.dispatchTouchEvent(move);
+        card.dispatchTouchEvent(up);
+        down.recycle();
+        move.recycle();
+        up.recycle();
+        assertTrue("Dragging the feedback header should scroll search results", results.getScrollY() > 0);
+        assertEquals("Dragging must not invoke the action", 0, actionCalls.get());
+        results.fullScroll(View.FOCUS_DOWN);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        View submit = activity.findViewById(R.id.search_submit);
+        Rect visible = new Rect();
+        assertTrue(submit.getGlobalVisibleRect(visible));
+        assertEquals(screenBounds(submit), visible);
+        assertFalse(Rect.intersects(screenBounds(card), screenBounds(submit)));
+        results.scrollTo(0, 0);
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        MaterialButton action = findAction(card);
+        Rect cardBounds = screenBounds(card);
+        Rect actionBounds = screenBounds(action);
+        Rect actionVisible = new Rect();
+        assertTrue("Action must be visible after returning to the top: card=" + cardBounds
+            + " action=" + actionBounds, action.getGlobalVisibleRect(actionVisible));
+        assertEquals("Action must be fully visible after returning to the top", actionBounds, actionVisible);
+        float tapX = actionBounds.centerX() - cardBounds.left;
+        float tapY = actionBounds.centerY() - cardBounds.top;
+        long tapTime = android.os.SystemClock.uptimeMillis();
+        MotionEvent tapDown = MotionEvent.obtain(tapTime, tapTime, MotionEvent.ACTION_DOWN, tapX, tapY, 0);
+        MotionEvent tapUp = MotionEvent.obtain(tapTime, tapTime + 20, MotionEvent.ACTION_UP, tapX, tapY, 0);
+        card.dispatchTouchEvent(tapDown);
+        assertTrue("Action should receive the touch down", action.isPressed());
+        card.dispatchTouchEvent(tapUp);
+        tapDown.recycle();
+        tapUp.recycle();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("Action should work after a canceled drag", 1, actionCalls.get());
+        assertEquals(View.GONE, activity.findViewById(R.id.search_results_feedback_space).getVisibility());
+        search.hide();
+        assertSame(activity.findViewById(R.id.search_page), results.getParent());
+    }
+
+    @Test
+    @Config(qualifiers = "w300dp-h220dp")
+    public void longSearchFeedbackHandsTheSameDragToThePageAtItsEdge() {
+        ActivityController<SearchLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(SearchLayoutFeedbackActivity.class);
+        controller = activityController;
+        SearchLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        layout(content, width, height);
+        search.show();
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        FeedbackCenter.show(activity, new FeedbackMessage(
+            "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen\nEleven\nTwelve",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "long-search-error", 120000,
+            false, "Retry", ignored -> { }));
+        for (int pass = 0; pass < 16; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        ScrollView messageScroll = findScrollView(card);
+        assertNotNull(messageScroll);
+        assertTrue("Long feedback must have its own scrolling region", messageScroll.canScrollVertically(1));
+        messageScroll.scrollTo(0, Math.max(0, messageScroll.getChildAt(0).getHeight()
+            - messageScroll.getHeight() - Math.round(10 * density)));
+        androidx.core.widget.NestedScrollView results = activity.findViewById(R.id.search_results_scroll);
+        Rect visible = new Rect();
+        assertTrue(messageScroll.getGlobalVisibleRect(visible));
+        Rect cardBounds = screenBounds(card);
+        long now = SystemClock.uptimeMillis();
+        float x = visible.centerX();
+        float y = visible.centerY();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        down.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(down);
+        down.recycle();
+        MotionEvent firstMove = MotionEvent.obtain(now, now + 10, MotionEvent.ACTION_MOVE, x, y - 40 * density, 0);
+        firstMove.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(firstMove);
+        firstMove.recycle();
+        assertFalse("Message must be at its lower edge", messageScroll.canScrollVertically(1));
+        MotionEvent move = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_MOVE, x, y - 80 * density, 0);
+        move.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(move);
+        move.recycle();
+        assertTrue("The same drag should continue scrolling the search results", results.getScrollY() > 0);
+        int pagePosition = results.getScrollY();
+        MotionEvent.PointerProperties first = new MotionEvent.PointerProperties();
+        first.id = 0;
+        first.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerProperties second = new MotionEvent.PointerProperties();
+        second.id = 1;
+        second.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords firstPosition = new MotionEvent.PointerCoords();
+        firstPosition.x = x;
+        firstPosition.y = y - 80 * density;
+        firstPosition.pressure = 1;
+        firstPosition.size = 1;
+        MotionEvent.PointerCoords secondPosition = new MotionEvent.PointerCoords();
+        secondPosition.x = x;
+        secondPosition.y = y - 50 * density;
+        secondPosition.pressure = 1;
+        secondPosition.size = 1;
+        MotionEvent.PointerProperties[] pointers = {first, second};
+        MotionEvent.PointerCoords[] positions = {firstPosition, secondPosition};
+        MotionEvent pointerDown = MotionEvent.obtain(now, now + 30,
+            MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2, pointers, positions, 0, 0, 1, 1, 0, 0, 0, 0);
+        pointerDown.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(pointerDown);
+        pointerDown.recycle();
+        MotionEvent pointerUp = MotionEvent.obtain(now, now + 40, MotionEvent.ACTION_POINTER_UP,
+            2, pointers, positions, 0, 0, 1, 1, 0, 0, 0, 0);
+        pointerUp.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(pointerUp);
+        pointerUp.recycle();
+        MotionEvent stationaryMove = MotionEvent.obtain(now, now + 50, MotionEvent.ACTION_MOVE,
+            x, y - 50 * density, 0);
+        stationaryMove.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(stationaryMove);
+        stationaryMove.recycle();
+        assertEquals("Switching fingers should not jump the page", pagePosition, results.getScrollY());
+        MotionEvent up = MotionEvent.obtain(now, now + 60, MotionEvent.ACTION_UP, x, y - 50 * density, 0);
+        up.offsetLocation(-cardBounds.left, -cardBounds.top);
+        card.dispatchTouchEvent(up);
+        up.recycle();
     }
 
     @Test
@@ -1314,6 +1713,18 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(new FrameLayout(this));
+        }
+    }
+
+    public static class SearchLayoutFeedbackActivity extends GeneralActivity {
+        @Override protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.activity_search);
+            ResultsSearchView search = findViewById(R.id.search_view);
+            search.setupWithSearchBar(findViewById(R.id.toolbar));
+            LiveSearchResults.attach(search, findViewById(R.id.search_results_scroll));
+            findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
         }
     }
 

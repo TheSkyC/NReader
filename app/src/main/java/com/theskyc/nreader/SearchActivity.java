@@ -166,7 +166,7 @@ public class SearchActivity extends GeneralActivity {
         //find IDs
         searchView = findViewById(R.id.search_view);
         searchView.setupWithSearchBar(searchBar);
-        LiveSearchResults.attach((ResultsSearchView) searchView, findViewById(R.id.search_content));
+        LiveSearchResults.attach((ResultsSearchView) searchView, findViewById(R.id.search_results_scroll));
         searchView.getEditText().setHint(getString(R.string.search_keyword_hint));
         searchView.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchView.getEditText().addTextChangedListener(new TextWatcher() {
