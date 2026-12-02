@@ -69,6 +69,7 @@ final class FeedbackHostView extends FrameLayout {
     private boolean compactForControls;
     private int compactWidth;
     private boolean fallbackInLayout;
+    private boolean fallbackScrollsEntireCard;
     private boolean compactOverlay;
     private int compactOverlayNaturalHeight;
     private int fallbackNaturalHeight;
@@ -422,6 +423,17 @@ final class FeedbackHostView extends FrameLayout {
         if (space == null || card == null || getHeight() <= 0) return;
         int fallbackWidth = Math.max(1, Math.min(dp(640), getWidth() - dp(32)));
         View header = cardContent.getChildAt(0);
+        if (!fallbackScrollsEntireCard && actionRow != null && header instanceof ViewGroup) {
+            MaterialButton action = (MaterialButton) ((ViewGroup) header).getChildAt(0);
+            if (action.getLayout() != null && action.getHeight() > 0) {
+                int lastLine = action.getLayout().getLineCount() - 1;
+                boolean truncated = lastLine >= 0 && action.getLayout().getEllipsisCount(lastLine) > 0;
+                if (truncated || action.getLayout().getHeight() + action.getCompoundPaddingTop()
+                    + action.getCompoundPaddingBottom() > action.getHeight()) {
+                    scrollEntireFallback(action);
+                }
+            }
+        }
         android.graphics.Paint.FontMetricsInt fontMetrics = feedbackText.getPaint().getFontMetricsInt();
         int firstLineHeight = feedbackText.getLineHeight() + Math.max(0, fontMetrics.ascent - fontMetrics.top)
             + Math.max(0, fontMetrics.bottom - fontMetrics.descent)
@@ -452,10 +464,31 @@ final class FeedbackHostView extends FrameLayout {
         if (space.getVisibility() != View.INVISIBLE) space.setVisibility(View.INVISIBLE);
     }
 
+    private void scrollEntireFallback(MaterialButton action) {
+        fallbackScrollsEntireCard = true;
+        action.setMaxLines(Integer.MAX_VALUE);
+        action.setEllipsize(null);
+        ViewGroup.LayoutParams actionParams = action.getLayoutParams();
+        actionParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        action.setLayoutParams(actionParams);
+        ScrollView messageScroll = (ScrollView) cardContent.getChildAt(1);
+        messageScroll.removeView(messageRow);
+        cardContent.removeView(messageScroll);
+        cardContent.addView(messageRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.removeView(cardContent);
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.addView(cardContent);
+        card.addView(scroll, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
     private void clearFallback() {
         View space = activity.findViewById(R.id.feedback_fallback_space);
         if (fallbackInLayout && space != null) space.setVisibility(View.GONE);
         fallbackInLayout = false;
+        fallbackScrollsEntireCard = false;
         fallbackNaturalHeight = 0;
     }
 

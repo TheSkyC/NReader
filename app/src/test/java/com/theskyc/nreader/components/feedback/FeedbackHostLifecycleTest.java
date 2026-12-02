@@ -694,6 +694,11 @@ public class FeedbackHostLifecycleTest {
             Robolectric.buildActivity(CompactHomeFeedbackActivity.class);
         controller = activityController;
         CompactHomeFeedbackActivity activity = activityController.setup().get();
+        changedResources = activity.getResources();
+        originalConfiguration = new android.content.res.Configuration(changedResources.getConfiguration());
+        android.content.res.Configuration configuration = new android.content.res.Configuration(originalConfiguration);
+        configuration.fontScale = 1.5f;
+        changedResources.updateConfiguration(configuration, changedResources.getDisplayMetrics());
         FrameLayout content = activity.findViewById(android.R.id.content);
         activity.findViewById(R.id.refresher).setVisibility(View.GONE);
         activity.findViewById(R.id.content_state).setVisibility(View.VISIBLE);
@@ -752,13 +757,17 @@ public class FeedbackHostLifecycleTest {
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
         assertTrue(action.getLayout().getLineCount() > 1);
+        assertTrue("Action text must fit its button", action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
         TextView message = findText(card, messageText);
         assertNotNull(message);
+        ScrollView scroll = findScrollView(card);
+        assertNotNull(scroll);
+        scroll.setSmoothScrollingEnabled(false);
+        scroll.fullScroll(View.FOCUS_DOWN);
         assertTrue(message.getGlobalVisibleRect(visible));
-        assertTrue("Fallback message should show at least one complete line",
-            visible.height() >= message.getLineHeight());
-        assertTrue("Fallback message should show the first line including font padding",
-            visible.height() >= message.getCompoundPaddingTop() + message.getLayout().getLineBottom(0));
+        assertTrue("Fallback message should show its last line", visible.bottom >= screenBounds(message).bottom);
+        scroll.fullScroll(View.FOCUS_UP);
         View pageSwitcher = activity.findViewById(R.id.page_switcher);
         assertTrue(pageSwitcher.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(pageSwitcher), visible);
@@ -777,9 +786,13 @@ public class FeedbackHostLifecycleTest {
         assertEquals(screenBounds(close), visible);
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
+        assertTrue("Action text must fit after resizing", action.getHeight() >= action.getLayout().getHeight()
+            + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
+        scroll.fullScroll(View.FOCUS_DOWN);
         assertTrue(message.getGlobalVisibleRect(visible));
-        assertTrue("Fallback message should remain readable after resizing",
-            visible.height() >= message.getLineHeight());
+        assertTrue("Fallback message should remain scrollable after resizing",
+            visible.bottom >= screenBounds(message).bottom);
+        scroll.fullScroll(View.FOCUS_UP);
         action.performClick();
         assertEquals(1, actionCalls.get());
         assertEquals(View.GONE, activity.findViewById(R.id.feedback_fallback_space).getVisibility());
