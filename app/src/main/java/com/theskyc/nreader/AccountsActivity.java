@@ -6,6 +6,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -17,8 +18,6 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.activities.GeneralActivity;
-import com.theskyc.nreader.components.feedback.FeedbackCenter;
-import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -31,6 +30,7 @@ import java.util.Objects;
 public final class AccountsActivity extends GeneralActivity {
     private LinearLayout list;
     private TextView status;
+    private TextView operationError;
     private MaterialButton add;
     private MaterialButton guest;
     private boolean busy;
@@ -48,6 +48,7 @@ public final class AccountsActivity extends GeneralActivity {
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         list = findViewById(R.id.accounts_list);
         status = findViewById(R.id.accounts_status);
+        operationError = findViewById(R.id.accounts_operation_error);
         add = findViewById(R.id.accounts_add);
         guest = findViewById(R.id.accounts_guest);
         add.setOnClickListener(view -> chooseMethod());
@@ -169,15 +170,20 @@ public final class AccountsActivity extends GeneralActivity {
 
     private void run(AccountRuntime.Operation operation) {
         if (busy) return;
+        operationError.setVisibility(View.GONE);
         busy = true;
         render();
         AccountRuntime.execute(operation, error -> {
             if (isFinishing() || isDestroyed()) return;
             busy = false;
             if (error != null) {
-                FeedbackCenter.show(this, new FeedbackMessage(getString(AccountRuntime.errorMessage(error)),
-                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
-                    "account-operation", 5000, false, null, null));
+                operationError.setText(AccountRuntime.errorMessage(error));
+                operationError.setVisibility(View.VISIBLE);
+                ScrollView scroll = findViewById(R.id.accounts_scroll);
+                scroll.post(() -> {
+                    if (operationError.getVisibility() == View.VISIBLE && !isFinishing() && !isDestroyed())
+                        scroll.smoothScrollTo(0, operationError.getTop());
+                });
             } else {
                 Login.updateUser(null);
                 Login.isLogged(this);

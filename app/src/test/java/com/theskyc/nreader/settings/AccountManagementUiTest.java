@@ -425,6 +425,37 @@ public class AccountManagementUiTest {
         }
     }
 
+    @Test public void accountOperationFailureIsInlineAndClearsOnRetry() throws Exception {
+        try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
+            AccountsActivity activity = controller.get();
+            TextView error = activity.findViewById(R.id.accounts_operation_error);
+            java.lang.reflect.Method run = AccountsActivity.class.getDeclaredMethod("run", AccountRuntime.Operation.class);
+            run.setAccessible(true);
+            run.invoke(activity, (AccountRuntime.Operation) store -> { throw new java.io.IOException("fixture"); });
+            awaitAccountOperations();
+            assertEquals(View.VISIBLE, error.getVisibility());
+            assertEquals(activity.getString(R.string.account_storage_error), error.getText().toString());
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, error.getAccessibilityLiveRegion());
+            assertTrue(activity.findViewById(R.id.accounts_add).isEnabled());
+            CountDownLatch release = new CountDownLatch(1);
+            try {
+                run.invoke(activity, (AccountRuntime.Operation) store -> {
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("timeout");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(exception);
+                    }
+                });
+                assertEquals(View.GONE, error.getVisibility());
+                assertFalse(activity.findViewById(R.id.accounts_add).isEnabled());
+            } finally {
+                release.countDown();
+                awaitAccountOperations();
+            }
+        }
+    }
+
     private void awaitAccountOperations() throws InterruptedException {
         CountDownLatch completed = new CountDownLatch(1);
         AccountRuntime.execute(store -> completed.countDown(), error -> { });
