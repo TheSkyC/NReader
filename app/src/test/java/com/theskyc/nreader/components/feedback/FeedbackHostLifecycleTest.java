@@ -336,6 +336,18 @@ public class FeedbackHostLifecycleTest {
         View card = host.getChildAt(0);
         assertFalse("Feedback covers the shuffle control",
             Rect.intersects(screenBounds(card), screenBounds(activity.findViewById(R.id.shuffle))));
+        int compactHeight = card.getHeight();
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, Math.round(400 * density));
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertTrue("Feedback should expand when more space is available", card.getHeight() > compactHeight);
+        assertFalse(Rect.intersects(screenBounds(card), screenBounds(activity.findViewById(R.id.shuffle))));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        assertFalse(Rect.intersects(screenBounds(card), screenBounds(activity.findViewById(R.id.shuffle))));
         ScrollView scroll = findScrollView(card);
         assertNotNull(scroll);
         scroll.setSmoothScrollingEnabled(false);
