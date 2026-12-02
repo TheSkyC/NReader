@@ -309,6 +309,47 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void randomScreenFeedbackDoesNotCoverShuffleInShortWindow() {
+        ActivityController<RandomLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(RandomLayoutFeedbackActivity.class);
+        controller = activityController;
+        RandomLayoutFeedbackActivity activity = activityController.setup().get();
+        changedResources = activity.getResources();
+        originalConfiguration = new android.content.res.Configuration(changedResources.getConfiguration());
+        android.content.res.Configuration configuration = new android.content.res.Configuration(originalConfiguration);
+        configuration.fontScale = 1.5f;
+        changedResources.updateConfiguration(configuration, changedResources.getDisplayMetrics());
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int width = Math.round(300 * density);
+        int height = Math.round(220 * density);
+        layout(content, width, height);
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load gallery",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "random-error", 5000,
+            false, "Retry", ignored -> actionCalls.incrementAndGet()));
+        for (int pass = 0; pass < 10; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        assertFalse("Feedback covers the shuffle control",
+            Rect.intersects(screenBounds(card), screenBounds(activity.findViewById(R.id.shuffle))));
+        ScrollView scroll = findScrollView(card);
+        assertNotNull(scroll);
+        scroll.setSmoothScrollingEnabled(false);
+        scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
+        MaterialButton action = findAction(card);
+        Rect visible = new Rect();
+        assertNotNull(action);
+        assertTrue(action.getGlobalVisibleRect(visible));
+        assertEquals("card=" + screenBounds(card) + " scroll=" + screenBounds(scroll), screenBounds(action), visible);
+        action.performClick();
+        assertEquals(1, actionCalls.get());
+    }
+
+    @Test
     public void compactNonHomeActionFitsLargeText() {
         ActivityController<TestFeedbackActivity> activityController =
             Robolectric.buildActivity(TestFeedbackActivity.class);
@@ -1261,6 +1302,14 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(new FrameLayout(this));
+        }
+    }
+
+    public static class RandomLayoutFeedbackActivity extends GeneralActivity {
+        @Override protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setTheme(R.style.AppTheme_Material3);
+            setContentView(R.layout.activity_random);
         }
     }
 

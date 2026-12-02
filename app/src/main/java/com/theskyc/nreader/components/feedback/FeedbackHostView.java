@@ -312,6 +312,30 @@ final class FeedbackHostView extends FrameLayout {
         }
         if (!reservedSlot) {
             int cardTop = topInset();
+            View bottomControl = activity.findViewById(R.id.shuffle);
+            if (bottomControl != null && bottomControl.isShown() && bottomControl.getHeight() > 0
+                && !compactOverlay) {
+                int[] hostLocation = new int[2];
+                int[] controlLocation = new int[2];
+                getLocationOnScreen(hostLocation);
+                bottomControl.getLocationOnScreen(controlLocation);
+                int available = controlLocation[1] - hostLocation[1] - cardTop - dp(8);
+                if (available > 0 && available < dp(80)) {
+                    cardTop = Math.max(0, cardTop - dp(8));
+                    available = controlLocation[1] - hostLocation[1] - cardTop;
+                    card.setUseCompatPadding(false);
+                }
+                if (available > 0 && cardContent.getMeasuredHeight() > 0) {
+                    int naturalHeight = cardContent.getMeasuredHeight() + card.getPaddingTop() + card.getPaddingBottom();
+                    int cardHeight = Math.min(naturalHeight, available);
+                    if (params.topMargin != cardTop || params.height != cardHeight) {
+                        params.topMargin = cardTop;
+                        params.height = cardHeight;
+                        card.setLayoutParams(params);
+                    }
+                    return;
+                }
+            }
             if (!compactOverlay && card.getChildAt(0) instanceof ScrollView) {
                 ScrollView scroll = (ScrollView) card.getChildAt(0);
                 if (scroll.getHeight() > 0 && cardContent.getHeight() > scroll.getHeight()) {
