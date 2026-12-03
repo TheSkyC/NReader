@@ -43,7 +43,7 @@
     <string name="summary_online_favorite_page_limit">Limit per account: %1$s. Least recently used pages are removed first.</string>
     <string name="online_favorite_page_limit_default">50 pages</string>
     <string name="title_online_favorite_page_quota">Favorite list cache quota</string>
-    <string name="summary_online_favorite_page_quota">Shared across accounts: %1$s of saved JSON data. Database files may use more space. Older pages are evicted first.</string>
+    <string name="summary_online_favorite_page_quota">Shared data limit: %1$s. Database files may be larger; older pages are removed first.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Cached favorite list pages</string>
     <string name="online_favorite_page_usage_checking">Checking the current account cache…</string>
@@ -66,7 +66,7 @@
     <string name="preference_key_search_page_metrics" translatable="false">search_page_metrics</string>
     <string name="preference_key_search_pages_clear" translatable="false">search_pages_clear</string>
     <string name="title_search_page_quota">Browse page cache quota</string>
-    <string name="summary_search_page_quota">Maximum saved JSON data: %1$s. Database files may use more space. Older pages are evicted first.</string>
+    <string name="summary_search_page_quota">Data limit: %1$s. Database files may be larger; older pages are removed first.</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">Cached browse pages</string>
     <string name="search_page_usage_checking">Checking browse page cache…</string>
@@ -92,9 +92,9 @@
     <string name="preference_key_gallery_detail_clear" translatable="false">gallery_detail_clear</string>
     <string name="settings_gallery_detail_cache">Gallery details cache</string>
     <string name="title_gallery_detail_limit">Detail record limit</string>
-    <string name="summary_gallery_detail_limit">Shared limit for all accounts and sources: %1$s. The least recently viewed details are removed first.</string>
+    <string name="summary_gallery_detail_limit">Shared account and source limit: %1$s. Least recently viewed details are removed first.</string>
     <string name="title_gallery_detail_quota">Detail cache quota</string>
-    <string name="summary_gallery_detail_quota">Up to %1$s of saved detail data, shared across accounts and sources. Database files may use more space.</string>
+    <string name="summary_gallery_detail_quota">Shared account and source data limit: %1$s. Database files may be larger.</string>
     <string name="title_gallery_detail_usage">Cached gallery details</string>
     <string name="gallery_detail_usage_checking">Checking gallery details…</string>
     <string name="gallery_detail_usage_unavailable">Gallery detail cache usage unavailable.</string>
@@ -200,7 +200,7 @@
     <string name="settings_web_data">Web data</string>
     <string name="preference_key_clear_departed_account_cache" translatable="false">clear_departed_account_cache</string>
     <string name="clear_departed_account_cache_title">Clear account cache when switching</string>
-    <string name="clear_departed_account_cache_summary">Clear account-specific favorites, searches and details when leaving an account. Keep shared data and downloads.</string>
+    <string name="clear_departed_account_cache_summary">Clear the previous account cache when switching; keep shared data and downloads.</string>
     <string name="account_cache_clear_before_switch_failed">Could not clear the previous account’s cache. The account was not switched.</string>
     <string name="account_cache_identity_history_full">Too many past API keys. Review duplicate accounts, enable account cache clearing, and switch away before trying again.</string>
 </resources>

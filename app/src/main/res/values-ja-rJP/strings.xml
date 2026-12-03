@@ -431,7 +431,7 @@
     <string name="hide">非表示</string>
     <string name="shuffle_contentDescription">ランダムなギャラリー</string>
     <string name="copy_logs">ログをエクスポート</string>
-    <string name="copy_logs_summary">不具合報告に添付するため、アプリの利用可能なログをファイルに保存します。数日分の記録や個人情報が含まれる場合があります。共有する前に内容を確認してください。</string>
+    <string name="copy_logs_summary">問題の調査用にログを出力します。個人情報が含まれる場合があるため、共有前に確認してください。</string>
     <string name="copy_logs_fail">ログをエクスポートできませんでした。</string>
     <string-array name="scroll_type">
         <item>水平</item>

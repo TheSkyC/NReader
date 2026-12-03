@@ -431,7 +431,7 @@
     <string name="hide">إخفاء</string>
     <string name="shuffle_contentDescription">معرض عشوائي</string>
     <string name="copy_logs">تصدير السجلات</string>
-    <string name="copy_logs_summary">حفظ سجلات التطبيق المتاحة في ملف لإرفاقه ببلاغ عن مشكلة. قد تشمل السجلات عدة أيام ومعلومات شخصية. راجع الملف قبل مشاركته.</string>
+    <string name="copy_logs_summary">صدّر السجلات لتشخيص المشاكل. قد تتضمن معلومات شخصية؛ راجعها قبل مشاركتها.</string>
     <string name="copy_logs_fail">تعذّر تصدير السجلات.</string>
     <string-array name="scroll_type">
         <item>أفقي</item>

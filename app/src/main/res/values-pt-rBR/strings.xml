@@ -431,7 +431,7 @@
     <string name="hide">Esconder</string>
     <string name="shuffle_contentDescription">Galeria aleatória</string>
     <string name="copy_logs">Exportar registros</string>
-    <string name="copy_logs_summary">Salva os registros disponíveis do aplicativo em um arquivo para relatar um problema. Eles podem abranger vários dias e conter informações pessoais. Confira o arquivo antes de compartilhá-lo.</string>
+    <string name="copy_logs_summary">Exporte registros para investigar problemas. Eles podem conter dados pessoais; confira antes de compartilhar.</string>
     <string name="copy_logs_fail">Não foi possível exportar os registros.</string>
     <string-array name="scroll_type">
         <item>Horizontal</item>

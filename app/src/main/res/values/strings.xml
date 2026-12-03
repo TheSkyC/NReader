@@ -46,7 +46,7 @@
     <string name="account_remember_password">Remember password on this device</string>
     <string name="preference_key_auto_reauthenticate" translatable="false">auto_reauthenticate</string>
     <string name="auto_reauthenticate_title">Automatically restore sign-in</string>
-    <string name="auto_reauthenticate_summary">When a saved-password session expires, start verification in the foreground. You may need to complete it.</string>
+    <string name="auto_reauthenticate_summary">Verify expired sessions in the foreground if a password is saved; manual verification may be needed.</string>
     <string name="account_storage_error">Could not save the account. Please try again.</string>
     <string name="account_login_description">Sign in to use online favorites and tags. You can choose whether to remember your password on this device.</string>
     <string name="account_remove_message">Remove this account and its saved credentials from this device?</string>
@@ -588,7 +588,7 @@
     <string name="zoom_one_column">Enable zoom</string>
     <string name="insert_pin">Enter PIN</string>
     <string name="confirm_pin">Confirm PIN</string>
-    <string name="setting_device_credentials">Allow biometrics or the device lock-screen PIN, pattern or password to unlock the app.</string>
+    <string name="setting_device_credentials">Unlock with biometrics or the device screen lock.</string>
     <string name="setting_device_credentials_low_sdk">Requires Android 11 or later</string>
     <string name="use_device_credentials">Use device authentication</string>
     <string name="wrong_pin">Incorrect PIN</string>
@@ -611,7 +611,7 @@
     <string name="notification_permission_denied">Notifications are unavailable. You can enable them in system settings.</string>
     <string name="notification_open_settings">Open settings</string>
     <string name="instant_page_turn">Instant page turning</string>
-    <string name="instant_page_turn_summary">Skip the page-turn animation for buttons and page jumps. Finger swipes are unchanged.</string>
+    <string name="instant_page_turn_summary">Skip button and page-jump animations; swipes are unchanged.</string>
     <string name="copy_settings_to_clipboard">Copy settings to clipboard</string>
     <string name="sort_popular_all_time">All-time popular</string>
     <string name="sort_recent">Newest</string>
@@ -698,7 +698,7 @@
     <string name="summary_beta">Returning to an older stable version may require uninstalling the app. Export your data before switching versions.</string>
     <string name="navigation_settings_per_screen">Navigation settings per screen</string>
     <string name="downloaded_update_at" formatted="true">Downloaded update at %s</string>
-    <string name="summary_offscreen_limit">Controls how many nearby page views stay active; image prefetch is configured separately</string>
+    <string name="summary_offscreen_limit">Nearby page views kept active; image prefetch is separate</string>
     <string name="title_offscreen_limit">Pages to keep offscreen</string>
     <string name="sort_popoular_month">Monthly popular</string>
     <string name="random">Random</string>
@@ -715,7 +715,7 @@
     <string name="hide">Hide</string>
     <string name="shuffle_contentDescription">Random gallery</string>
     <string name="copy_logs">Export logs</string>
-    <string name="copy_logs_summary">Save available app logs to a file for an issue report. Logs may cover several days and contain personal information. Review the file before sharing it.</string>
+    <string name="copy_logs_summary">Export logs for troubleshooting. They may contain personal information; review before sharing.</string>
     <string name="copy_logs_fail">Could not export logs</string>
 
 
@@ -849,7 +849,7 @@
     <string name="tag_translation_rebuild_manage">Manage languages</string>
     <string name="tag_translation_packs_summary">Install, export, or remove offline tag translations.</string>
     <string name="tag_rule_transfer_title">Tag rules</string>
-    <string name="tag_rule_transfer_summary">Export or import local rules for accepted and ignored tags.</string>
+    <string name="tag_rule_transfer_summary">Import or export accepted and ignored tag rules.</string>
     <string name="tag_rule_export">Export rules</string>
     <string name="tag_rule_import">Import rules</string>
     <string name="tag_rule_export_done">Tag rules exported.</string>

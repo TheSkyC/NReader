@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Limite par compte : %1$s. Les pages les moins récemment utilisées sont supprimées en premier.</string>
     <string name="online_favorite_page_limit_default">50 pages</string>
     <string name="title_online_favorite_page_quota">Quota du cache des favoris</string>
-    <string name="summary_online_favorite_page_quota">Partagé entre les comptes : %1$s de données JSON enregistrées. Les fichiers de base de données peuvent occuper plus d’espace. Les pages les plus anciennes sont supprimées en premier.</string>
+    <string name="summary_online_favorite_page_quota">Limite partagée entre les comptes : %1$s. La base peut occuper plus d’espace ; les pages anciennes sont supprimées en premier.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Pages de favoris en cache</string>
     <string name="online_favorite_page_usage_checking">Vérification du cache du compte actuel…</string>
@@ -62,7 +62,7 @@
     </string-array>
     <string name="settings_search_page_cache">Cache des pages de navigation</string>
     <string name="title_search_page_quota">Limite du cache des pages de navigation</string>
-    <string name="summary_search_page_quota">Maximum de données JSON enregistrées : %1$s. Les fichiers de base de données peuvent occuper plus d’espace. Les pages les plus anciennes sont supprimées en premier.</string>
+    <string name="summary_search_page_quota">Limite des données : %1$s. La base peut occuper plus d’espace ; les pages anciennes sont supprimées en premier.</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">Pages de navigation enregistrées</string>
     <string name="search_page_usage_checking">Vérification du cache de navigation…</string>
@@ -90,9 +90,9 @@
     <string name="managed_cache_clear_skipped">Ignoré : lecteur en cours d’utilisation</string>
     <string name="settings_gallery_detail_cache">Cache des détails de galerie</string>
     <string name="title_gallery_detail_limit">Limite des détails</string>
-    <string name="summary_gallery_detail_limit">Limite commune à tous les comptes et toutes les sources : %1$s. Les détails consultés le moins récemment sont supprimés en premier.</string>
+    <string name="summary_gallery_detail_limit">Limite partagée entre comptes et sources : %1$s. Les détails consultés le moins récemment sont supprimés en premier.</string>
     <string name="title_gallery_detail_quota">Quota du cache des détails</string>
-    <string name="summary_gallery_detail_quota">Jusqu’à %1$s de données de détails, partagées entre comptes et sources. Les fichiers de base de données peuvent utiliser plus d’espace.</string>
+    <string name="summary_gallery_detail_quota">Limite des données partagée entre comptes et sources : %1$s. La base peut occuper plus d’espace.</string>
     <string name="title_gallery_detail_usage">Détails de galerie en cache</string>
     <string name="gallery_detail_usage_checking">Vérification des détails de galerie…</string>
     <string name="gallery_detail_usage_unavailable">Utilisation du cache des détails indisponible.</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">Résultats en cache synchronisés le %1$s.</string>
     <string name="settings_web_data">Données web</string>
     <string name="clear_departed_account_cache_title">Vider le cache du compte au changement</string>
-    <string name="clear_departed_account_cache_summary">En quittant un compte, effacer ses favoris, recherches et détails en cache. Les données partagées et les téléchargements sont conservés.</string>
+    <string name="clear_departed_account_cache_summary">Au changement de compte, effacer le cache du compte précédent ; conserver les données partagées et les téléchargements.</string>
     <string name="account_cache_clear_before_switch_failed">Impossible de vider le cache du compte précédent. Le compte reste inchangé.</string>
     <string name="account_cache_identity_history_full">Trop de clés API précédentes. Vérifiez les comptes en double, activez le nettoyage du cache et changez de compte avant de réessayer.</string>
 </resources>

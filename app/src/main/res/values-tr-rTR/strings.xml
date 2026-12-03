@@ -431,7 +431,7 @@
     <string name="hide">Gizle</string>
     <string name="shuffle_contentDescription">Rastgele galeri</string>
     <string name="copy_logs">Günlükleri dışa aktar</string>
-    <string name="copy_logs_summary">Sorun bildirmek için mevcut uygulama günlüklerini bir dosyaya kaydeder. Günlükler birkaç günü kapsayabilir ve kişisel bilgiler içerebilir. Paylaşmadan önce dosyayı inceleyin.</string>
+    <string name="copy_logs_summary">Sorunları incelemek için günlükleri dışa aktar. Kişisel bilgi içerebilir; paylaşmadan önce kontrol et.</string>
     <string name="copy_logs_fail">Günlükler dışa aktarılamadı.</string>
     <string-array name="scroll_type">
         <item>Yatay</item>

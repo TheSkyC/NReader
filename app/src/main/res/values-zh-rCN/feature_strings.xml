@@ -3,7 +3,7 @@
 <resources>
     <string name="comment_feature_unavailable">评论功能不可用</string>
     <string name="instant_page_turn">关闭翻页动画</string>
-    <string name="instant_page_turn_summary">使用按钮翻页或跳转页码时，直接显示目标页。滑动翻页不受影响。</string>
+    <string name="instant_page_turn_summary">按钮翻页和跳转时跳过动画，滑动翻页不受影响。</string>
     <string name="filter_download_state">筛选下载状态</string>
     <string name="filter_all">所有下载状态</string>
     <string name="filter_complete">已完整下载</string>

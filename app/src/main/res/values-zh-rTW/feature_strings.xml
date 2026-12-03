@@ -3,7 +3,7 @@
 <resources>
     <string name="comment_feature_unavailable">留言功能無法使用</string>
     <string name="instant_page_turn">立即翻頁</string>
-    <string name="instant_page_turn_summary">使用按鈕或跳轉頁面時略過翻頁動畫。手指滑動不受影響。</string>
+    <string name="instant_page_turn_summary">按鈕翻頁和跳轉時略過動畫，滑動翻頁不受影響。</string>
     <string name="filter_download_state">篩選下載狀態</string>
     <string name="filter_all">所有下載狀態</string>
     <string name="filter_complete">已完整下載</string>

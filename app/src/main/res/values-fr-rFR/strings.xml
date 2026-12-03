@@ -431,7 +431,7 @@
     <string name="hide">Cacher</string>
     <string name="shuffle_contentDescription">Galerie aléatoire</string>
     <string name="copy_logs">Exporter les journaux</string>
-    <string name="copy_logs_summary">Enregistre les journaux disponibles de l’application dans un fichier pour signaler un problème. Ils peuvent couvrir plusieurs jours et contenir des informations personnelles. Vérifiez le fichier avant de le partager.</string>
+    <string name="copy_logs_summary">Exporter les journaux pour résoudre un problème. Ils peuvent contenir des données personnelles ; les vérifier avant partage.</string>
     <string name="copy_logs_fail">Impossible d’exporter les journaux.</string>
     <string-array name="scroll_type">
         <item>Horizontal</item>

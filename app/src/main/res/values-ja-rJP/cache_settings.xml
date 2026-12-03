@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">アカウントごとの閲覧済みページの上限は %1$s です。使用日時の古いページから削除します。</string>
     <string name="online_favorite_page_limit_default">50 ページ</string>
     <string name="title_online_favorite_page_quota">お気に入り一覧キャッシュ容量</string>
-    <string name="summary_online_favorite_page_quota">全アカウント共通: 保存済みJSONデータ %1$s。データベースファイルの使用量はこれより大きくなる場合があります。古いページから削除されます。</string>
+    <string name="summary_online_favorite_page_quota">全アカウント共通のデータ上限: %1$s。データベースはさらに容量を使う場合があります。古いページから削除します。</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">お気に入り一覧のキャッシュ</string>
     <string name="online_favorite_page_usage_checking">現在のアカウントのキャッシュを確認中…</string>
@@ -62,7 +62,7 @@
     </string-array>
     <string name="settings_search_page_cache">閲覧ページのキャッシュ</string>
     <string name="title_search_page_quota">閲覧ページキャッシュの容量</string>
-    <string name="summary_search_page_quota">保存済みJSONデータの上限: %1$s。データベースファイルの使用量はこれより大きくなる場合があります。古いページから削除されます。</string>
+    <string name="summary_search_page_quota">データ上限: %1$s。データベースはさらに容量を使う場合があります。古いページから削除します。</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">保存済み閲覧ページ</string>
     <string name="search_page_usage_checking">閲覧ページのキャッシュを確認しています…</string>
@@ -90,9 +90,9 @@
     <string name="managed_cache_clear_skipped">リーダー使用中のためスキップ</string>
     <string name="settings_gallery_detail_cache">作品詳細のキャッシュ</string>
     <string name="title_gallery_detail_limit">詳細データの上限</string>
-    <string name="summary_gallery_detail_limit">すべてのアカウントとソースで合計 %1$s まで保存できます。最後に閲覧した日時が古いものから削除します。</string>
+    <string name="summary_gallery_detail_limit">全アカウント・ソース共通の上限: %1$s。最後の閲覧が古い詳細から削除します。</string>
     <string name="title_gallery_detail_quota">詳細キャッシュ容量</string>
-    <string name="summary_gallery_detail_quota">アカウントとソースで共有する詳細データは最大 %1$s です。データベースファイルはさらに容量を使う場合があります。</string>
+    <string name="summary_gallery_detail_quota">全アカウント・ソース共通のデータ上限: %1$s。データベースはさらに容量を使う場合があります。</string>
     <string name="title_gallery_detail_usage">キャッシュ済み作品詳細</string>
     <string name="gallery_detail_usage_checking">作品詳細を確認しています…</string>
     <string name="gallery_detail_usage_unavailable">作品詳細キャッシュの使用量を取得できません。</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">キャッシュ済みの結果を %1$s に同期しました。</string>
     <string name="settings_web_data">ウェブデータ</string>
     <string name="clear_departed_account_cache_title">アカウント切り替え時にキャッシュを消去</string>
-    <string name="clear_departed_account_cache_summary">アカウントを切り替えるとき、そのアカウント専用のお気に入り、検索、詳細のキャッシュを消去します。共有データとダウンロードは保持します。</string>
+    <string name="clear_departed_account_cache_summary">切り替え時に元のアカウント専用キャッシュを消去します。共有データとダウンロードは保持します。</string>
     <string name="account_cache_clear_before_switch_failed">切り替え前のアカウントのキャッシュを消去できませんでした。アカウントは切り替わっていません。</string>
     <string name="account_cache_identity_history_full">過去の API キーが多すぎます。重複するアカウントを確認し、アカウントのキャッシュ消去を有効にして別のアカウントに切り替えてから、再試行してください。</string>
 </resources>

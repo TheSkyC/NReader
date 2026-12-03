@@ -431,7 +431,7 @@
     <string name="hide">Nascondi</string>
     <string name="shuffle_contentDescription">Galleria casuale</string>
     <string name="copy_logs">Esporta registri</string>
-    <string name="copy_logs_summary">Salva i registri disponibili dell’app in un file per segnalare un problema. Possono coprire più giorni e contenere informazioni personali. Controlla il file prima di condividerlo.</string>
+    <string name="copy_logs_summary">Esporta i registri per risolvere problemi. Possono contenere dati personali; controllali prima di condividerli.</string>
     <string name="copy_logs_fail">Impossibile esportare i registri.</string>
     <string-array name="scroll_type">
         <item>Orizzontale</item>

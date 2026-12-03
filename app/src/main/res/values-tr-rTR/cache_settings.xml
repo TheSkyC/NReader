@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Hesap başına sınır: %1$s. Uzun süredir kullanılmayan sayfalar önce kaldırılır.</string>
     <string name="online_favorite_page_limit_default">50 sayfa</string>
     <string name="title_online_favorite_page_quota">Favori listesi önbellek kotası</string>
-    <string name="summary_online_favorite_page_quota">Hesaplar arasında paylaşılır: %1$s kayıtlı JSON verisi. Veritabanı dosyaları daha fazla yer kaplayabilir. En eski sayfalar önce kaldırılır.</string>
+    <string name="summary_online_favorite_page_quota">Hesaplar arası ortak veri sınırı: %1$s. Veritabanı daha büyük olabilir; eski sayfalar önce kaldırılır.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Önbelleğe alınan favori listesi sayfaları</string>
     <string name="online_favorite_page_usage_checking">Mevcut hesabın önbelleği denetleniyor…</string>
@@ -62,7 +62,7 @@
     </string-array>
     <string name="settings_search_page_cache">Gezinti sayfası önbelleği</string>
     <string name="title_search_page_quota">Gezinti sayfası önbellek kotası</string>
-    <string name="summary_search_page_quota">Kaydedilen JSON verileri için üst sınır: %1$s. Veritabanı dosyaları daha fazla yer kaplayabilir. Önce eski sayfalar kaldırılır.</string>
+    <string name="summary_search_page_quota">Veri sınırı: %1$s. Veritabanı daha büyük olabilir; eski sayfalar önce kaldırılır.</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">Önbelleğe alınan gezinti sayfaları</string>
     <string name="search_page_usage_checking">Gezinti sayfası önbelleği denetleniyor…</string>
@@ -90,9 +90,9 @@
     <string name="managed_cache_clear_skipped">Okuyucu kullanımda, atlandı</string>
     <string name="settings_gallery_detail_cache">Galeri ayrıntıları önbelleği</string>
     <string name="title_gallery_detail_limit">Ayrıntı kayıt sınırı</string>
-    <string name="summary_gallery_detail_limit">Tüm hesaplar ve kaynaklar için ortak sınır: %1$s. En uzun süredir görüntülenmeyen ayrıntılar önce kaldırılır.</string>
+    <string name="summary_gallery_detail_limit">Hesaplar ve kaynaklar için ortak sınır: %1$s. En uzun süredir görüntülenmeyen ayrıntılar önce kaldırılır.</string>
     <string name="title_gallery_detail_quota">Ayrıntı önbelleği kotası</string>
-    <string name="summary_gallery_detail_quota">Hesaplar ve kaynaklar arasında paylaşılan en fazla %1$s ayrıntı verisi. Veritabanı dosyaları daha fazla alan kullanabilir.</string>
+    <string name="summary_gallery_detail_quota">Hesaplar ve kaynaklar için ortak veri sınırı: %1$s. Veritabanı daha büyük olabilir.</string>
     <string name="title_gallery_detail_usage">Önbelleğe alınan galeri ayrıntıları</string>
     <string name="gallery_detail_usage_checking">Galeri ayrıntıları denetleniyor…</string>
     <string name="gallery_detail_usage_unavailable">Galeri ayrıntısı önbellek kullanımı alınamıyor.</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">Önbelleğe alınan sonuçların eşitleme zamanı: %1$s.</string>
     <string name="settings_web_data">Web verileri</string>
     <string name="clear_departed_account_cache_title">Hesap değiştirirken önbelleği temizle</string>
-    <string name="clear_departed_account_cache_summary">Hesaptan ayrılırken o hesaba ait favori, arama ve ayrıntı önbelleğini temizler. Paylaşılan veriler ve indirmeler korunur.</string>
+    <string name="clear_departed_account_cache_summary">Hesap değiştirirken önceki hesabın önbelleğini temizle; paylaşılan veriler ve indirmeler korunur.</string>
     <string name="account_cache_clear_before_switch_failed">Önceki hesabın önbelleği temizlenemedi. Hesap değiştirilmedi.</string>
     <string name="account_cache_identity_history_full">Çok fazla eski API anahtarı var. Yinelenen hesapları kontrol edin, hesap önbelleği temizliğini açın ve tekrar denemeden önce hesap değiştirin.</string>
 </resources>

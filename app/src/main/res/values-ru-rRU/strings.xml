@@ -431,7 +431,7 @@
     <string name="hide">Скрыть</string>
     <string name="shuffle_contentDescription">Случайная галерея</string>
     <string name="copy_logs">Экспорт журналов</string>
-    <string name="copy_logs_summary">Сохранить доступные журналы приложения в файл для сообщения об ошибке. Они могут охватывать несколько дней и содержать личные данные. Проверьте файл перед отправкой.</string>
+    <string name="copy_logs_summary">Экспортировать журналы для поиска ошибок. Они могут содержать личные данные; проверьте их перед отправкой.</string>
     <string name="copy_logs_fail">Не удалось экспортировать журналы.</string>
     <string-array name="scroll_type">
         <item>Горизонтально</item>

@@ -431,7 +431,7 @@
     <string name="hide">Verstecken</string>
     <string name="shuffle_contentDescription">Zufällige Galerie</string>
     <string name="copy_logs">Protokolle exportieren</string>
-    <string name="copy_logs_summary">Verfügbare App-Protokolle für einen Fehlerbericht in einer Datei speichern. Sie können mehrere Tage und persönliche Informationen enthalten. Prüfe die Datei vor dem Teilen.</string>
+    <string name="copy_logs_summary">Protokolle zur Fehlerbehebung exportieren. Sie können persönliche Daten enthalten; vor dem Teilen prüfen.</string>
     <string name="copy_logs_fail">Protokolle konnten nicht exportiert werden.</string>
     <string-array name="scroll_type">
         <item>Horizontal</item>

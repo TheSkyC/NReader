@@ -43,7 +43,7 @@
     <string name="search_range_relative_time">距上傳的時間</string>
     <string name="search_upload_range_conflict">最短距上傳時間不能超過最長時間，請調整或清除其中一項。</string>
     <string name="auto_reauthenticate_title">自動恢復登入</string>
-    <string name="auto_reauthenticate_summary">已儲存密碼的登入工作階段過期時，在前景自動開始驗證。你可能需要手動完成驗證。</string>
+    <string name="auto_reauthenticate_summary">已儲存密碼時在前景驗證過期工作階段，可能需要手動完成驗證。</string>
     <string name="comment_choose_account">登入後發表留言</string>
     <string name="comment_as">留言帳號：%1$s</string>
     <string name="comment_input_hint">寫下留言</string>
@@ -432,7 +432,7 @@
     <string name="zoom_one_column">啟用縮放</string>
     <string name="insert_pin">輸入 PIN 碼</string>
     <string name="confirm_pin">確認 PIN 碼</string>
-    <string name="setting_device_credentials">允許透過生物辨識或裝置鎖定畫面的 PIN、圖案或密碼解鎖應用程式</string>
+    <string name="setting_device_credentials">使用生物辨識或裝置螢幕鎖定解鎖應用程式</string>
     <string name="setting_device_credentials_low_sdk">需要 Android 11 或更新版本</string>
     <string name="use_device_credentials">使用裝置驗證解鎖</string>
     <string name="wrong_pin">PIN 碼錯誤</string>
@@ -540,7 +540,7 @@
     <string name="summary_beta">回復較舊的穩定版可能需要解除安裝應用程式。切換版本前請先匯出資料。</string>
     <string name="navigation_settings_per_screen">各畫面瀏覽設定</string>
     <string name="downloaded_update_at" formatted="true">更新檔案已下載至 %s</string>
-    <string name="summary_offscreen_limit">設定保持啟用的鄰近頁面檢視數量；圖片預載可另外設定</string>
+    <string name="summary_offscreen_limit">保持啟用的鄰近頁面數；圖片預載另行設定</string>
     <string name="title_offscreen_limit">離屏保留頁面數</string>
     <string name="sort_popoular_month">月榜</string>
     <string name="random">隨機</string>
@@ -557,7 +557,7 @@
     <string name="hide">隱藏</string>
     <string name="shuffle_contentDescription">隨機圖庫</string>
     <string name="copy_logs">匯出日誌</string>
-    <string name="copy_logs_summary">將應用程式的可用日誌儲存為檔案，可附加至問題回報。日誌可能包含多日記錄和個人資訊，分享前請先檢查。</string>
+    <string name="copy_logs_summary">匯出日誌以排查問題。日誌可能包含個人資訊，分享前請檢查。</string>
     <string name="copy_logs_fail">無法匯出日誌。</string>
     <string-array name="scroll_type">
         <item>水平</item>
@@ -644,7 +644,7 @@
     <string name="tag_translation_rebuild_manage">管理語言</string>
     <string name="tag_translation_packs_summary">安裝、匯出或移除離線標籤翻譯。</string>
     <string name="tag_rule_transfer_title">標籤規則</string>
-    <string name="tag_rule_transfer_summary">匯出或匯入本機標籤規則，包括接受和忽略的標籤。</string>
+    <string name="tag_rule_transfer_summary">匯入或匯出接受、忽略的標籤規則。</string>
     <string name="tag_rule_export">匯出規則</string>
     <string name="tag_rule_import">匯入規則</string>
     <string name="tag_rule_export_done">標籤規則已匯出。</string>
