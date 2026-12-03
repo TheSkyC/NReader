@@ -805,12 +805,15 @@ final class FeedbackHostView extends FrameLayout {
     private void collectControlBounds(View control, int[] hostLocation, int visibleTop, int visibleBottom,
                                       List<Rect> controls) {
         if (control == null || !control.isShown() || control.getHeight() <= 0) return;
-        int[] location = new int[2];
-        control.getLocationOnScreen(location);
-        int top = Math.max(visibleTop, location[1]);
-        int bottom = Math.min(visibleBottom, location[1] + control.getHeight());
-        if (top < bottom) controls.add(new Rect(location[0] - hostLocation[0], top - hostLocation[1],
-            location[0] + control.getWidth() - hostLocation[0], bottom - hostLocation[1]));
+        Rect visible = new Rect();
+        if (!control.getGlobalVisibleRect(visible)) return;
+        int[] rootLocation = new int[2];
+        control.getRootView().getLocationOnScreen(rootLocation);
+        visible.offset(rootLocation[0], rootLocation[1]);
+        int top = Math.max(visibleTop, visible.top);
+        int bottom = Math.min(visibleBottom, visible.bottom);
+        if (top < bottom) controls.add(new Rect(visible.left - hostLocation[0], top - hostLocation[1],
+            visible.right - hostLocation[0], bottom - hostLocation[1]));
     }
 
     @Nullable

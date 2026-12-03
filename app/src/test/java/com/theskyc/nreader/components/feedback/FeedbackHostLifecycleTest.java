@@ -910,6 +910,50 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void nonHomeFeedbackIgnoresAnActionClippedOutsideItsContainer() {
+        ActivityController<RandomLayoutFeedbackActivity> activityController =
+            Robolectric.buildActivity(RandomLayoutFeedbackActivity.class);
+        controller = activityController;
+        RandomLayoutFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        androidx.constraintlayout.widget.ConstraintLayout page =
+            (androidx.constraintlayout.widget.ConstraintLayout) content.getChildAt(0);
+        float density = activity.getResources().getDisplayMetrics().density;
+        FrameLayout viewport = new FrameLayout(activity);
+        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams viewportParams =
+            new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+                Math.round(300 * density), Math.round(8 * density));
+        viewportParams.leftToLeft = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        viewportParams.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        viewportParams.topMargin = Math.round(72 * density);
+        page.addView(viewport, viewportParams);
+        View control = new View(activity);
+        control.setId(R.id.content_state_action);
+        FrameLayout.LayoutParams controlParams = new FrameLayout.LayoutParams(
+            Math.round(300 * density), Math.round(180 * density));
+        controlParams.topMargin = Math.round(8 * density);
+        viewport.addView(control, controlParams);
+        int width = Math.round(400 * density);
+        int height = Math.round(800 * density);
+        layout(content, width, height);
+        assertFalse(control.getGlobalVisibleRect(new Rect()));
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Unable to load gallery",
+            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "clipped-control", 5000,
+            false, "Retry", ignored -> { }));
+        for (int pass = 0; pass < 8; pass++) {
+            layout(content, width, height);
+            content.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        int toolbarBottom = screenBounds(activity.findViewById(R.id.toolbar)).bottom;
+        assertTrue("Invisible control must not push feedback down",
+            screenBounds(card).top <= toolbarBottom + Math.round(24 * density));
+    }
+
+    @Test
     public void compactNonHomeActionFitsLargeText() {
         ActivityController<TestFeedbackActivity> activityController =
             Robolectric.buildActivity(TestFeedbackActivity.class);
