@@ -2,9 +2,9 @@
 
 English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
-NReader is an Android client for nhentai. Browse and collect galleries, then
-read online or offline with a customizable reader. An offline tag directory and
-optional translation packs help you explore your collection.
+NReader is an Android reader that currently supports nhentai. Browse and collect
+galleries, then read online or offline with a customizable reader. An offline
+tag directory and optional translation packs help you explore your collection.
 
 ## What you can do
 

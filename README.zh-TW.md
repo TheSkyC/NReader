@@ -2,8 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | 繁體中文
 
-NReader 是一款 nhentai Android 用戶端。你可以瀏覽和收藏畫廊，使用可自訂的閱讀器
-線上或離線閱讀，並藉助離線標籤目錄和選用的翻譯包探索內容。
+NReader 是一款 Android 閱讀器，目前支援 nhentai。你可以瀏覽和收藏畫廊，
+使用可自訂的閱讀器線上或離線閱讀，並藉助離線標籤目錄和選用的翻譯包探索內容。
 
 ## 功能
 
