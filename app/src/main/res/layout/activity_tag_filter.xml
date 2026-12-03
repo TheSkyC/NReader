@@ -15,7 +15,7 @@
         app:elevation="0dp"
         android:paddingTop="@dimen/appbar_padding_top">
 
-        <com.google.android.material.search.SearchBar
+        <com.theskyc.nreader.components.widgets.InlineSearchBar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
@@ -24,7 +24,7 @@
             app:layout_scrollFlags="scroll|enterAlways"
             android:hint="@string/search">
 
-        </com.google.android.material.search.SearchBar>
+        </com.theskyc.nreader.components.widgets.InlineSearchBar>
 
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -50,11 +50,5 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
     </com.theskyc.nreader.components.widgets.TagSearchResultsLayout>
-
-    <com.theskyc.nreader.components.widgets.ResultsSearchView
-        android:id="@+id/search_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_anchor="@id/toolbar" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

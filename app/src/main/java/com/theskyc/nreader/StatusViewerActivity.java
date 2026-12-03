@@ -11,18 +11,18 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.status.StatusManager;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.ui.main.PlaceholderFragment;
 import com.theskyc.nreader.ui.main.SectionsPagerAdapter;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
@@ -46,8 +46,8 @@ public class StatusViewerActivity extends GeneralActivity {
     private ViewPager2 viewPager;
     private SectionsPagerAdapter sectionsPagerAdapter;
     private List<String> displayedStatuses;
-    private SearchBar searchBar;
-    private SearchView searchView;
+    private InlineSearchBar searchBar;
+    private boolean restoreSearchExpanded;
     private final ExecutorService countLoader = Executors.newSingleThreadExecutor();
 
     @Override
@@ -59,18 +59,15 @@ public class StatusViewerActivity extends GeneralActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
-        searchView = findViewById(R.id.search_view);
-        searchView.setupWithSearchBar(searchBar);
-        searchView.getEditText().setHint(getString(R.string.search));
-        searchView.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        boolean restoreSearchExpanded = false;
+        searchBar.getEditText().setHint(getString(R.string.search));
+        searchBar.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         if (savedInstanceState != null) {
             query = savedInstanceState.getString(STATE_QUERY);
             sortByTitle = savedInstanceState.getBoolean(STATE_SORT_BY_TITLE, false);
             restoreSearchExpanded = savedInstanceState.getBoolean(STATE_SEARCH_EXPANDED, false);
             if (query != null) setSearchText(query);
         }
-        searchView.getEditText().addTextChangedListener(new TextWatcher() {
+        searchBar.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -78,7 +75,6 @@ public class StatusViewerActivity extends GeneralActivity {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 query = s.toString();
-                searchBar.setText(query);
                 PlaceholderFragment fragment = getActualFragment();
                 if (fragment != null) fragment.changeQuery(query);
             }
@@ -110,7 +106,16 @@ public class StatusViewerActivity extends GeneralActivity {
             startActivity(new Intent(this, StatusManagerActivity.class)));
         new TabLayoutMediator(tabs, viewPager, true, (tab, position) -> tab.setText(sectionsPagerAdapter.getPageTitle(position))).attach();
         loadStatusCounts();
-        if (restoreSearchExpanded) searchView.show();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (searchBar.isEditing()) searchBar.hide();
+                else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
+            }
+        });
     }
 
     @Override
@@ -123,6 +128,10 @@ public class StatusViewerActivity extends GeneralActivity {
         loadStatusCounts();
         PlaceholderFragment fragment = getActualFragment();
         if (fragment != null) fragment.reload(query, sortByTitle);
+        if (restoreSearchExpanded) {
+            searchBar.show();
+            restoreSearchExpanded = false;
+        }
     }
 
     private void loadStatusCounts() {
@@ -149,15 +158,14 @@ public class StatusViewerActivity extends GeneralActivity {
     }
 
     private void setSearchText(String query) {
-        searchBar.setText(query);
-        searchView.setText(query);
+        searchBar.setQuery(query);
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putString(STATE_QUERY, searchView.getEditText().getText().toString());
-        outState.putBoolean(STATE_SEARCH_EXPANDED, searchView.isShowing());
+        outState.putString(STATE_QUERY, searchBar.getQuery().toString());
+        outState.putBoolean(STATE_SEARCH_EXPANDED, searchBar.isEditing() || restoreSearchExpanded);
         outState.putBoolean(STATE_SORT_BY_TITLE, sortByTitle);
     }
 

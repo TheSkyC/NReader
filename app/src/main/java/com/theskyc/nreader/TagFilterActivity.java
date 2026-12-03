@@ -14,6 +14,7 @@ import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
@@ -26,6 +27,7 @@ import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.components.widgets.TagTypePage;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.Global;
@@ -36,8 +38,6 @@ import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.async.database.TagViewStore;
 import com.theskyc.nreader.utility.LogUtility;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.android.material.textfield.TextInputLayout;
@@ -58,8 +58,7 @@ public class TagFilterActivity extends GeneralActivity {
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true);
     }
 
-    private SearchView searchView;
-    private SearchBar searchBar;
+    private InlineSearchBar searchBar;
     private ViewPager2 mViewPager;
     private String query = "";
     private boolean restoreSearchExpanded;
@@ -88,11 +87,9 @@ public class TagFilterActivity extends GeneralActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
-        searchView = findViewById(R.id.search_view);
-        searchView.setupWithSearchBar(searchBar);
         configureSearchBar();
-        searchView.getEditText().setHint(getString(R.string.search));
-        searchView.getEditText().addTextChangedListener(new TextWatcher() {
+        searchBar.getEditText().setHint(getString(R.string.search));
+        searchBar.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -156,6 +153,25 @@ public class TagFilterActivity extends GeneralActivity {
             tab.setText(id);
         }).attach();
         mViewPager.setCurrentItem(getPage());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (searchBar.isEditing()) searchBar.hide();
+                else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (restoreSearchExpanded) {
+            searchBar.show();
+            restoreSearchExpanded = false;
+        }
     }
 
     private void configureSearchBar() {
@@ -174,17 +190,15 @@ public class TagFilterActivity extends GeneralActivity {
 
     private void setSearchQuery(String value) {
         String newQuery = value == null ? "" : value;
-        searchBar.setText(newQuery);
-        if (newQuery.equals(searchView.getEditText().getText().toString())) {
+        if (newQuery.equals(searchBar.getQuery().toString())) {
             applySearchQuery(newQuery);
         } else {
-            searchView.setText(newQuery);
+            searchBar.setQuery(newQuery);
         }
     }
 
     private void applySearchQuery(String value) {
         query = value;
-        searchBar.setText(query);
         TagTypePage page = getActualFragment();
         if (page != null) page.refilter(query);
         updateBulkEditItem();
@@ -195,7 +209,8 @@ public class TagFilterActivity extends GeneralActivity {
     protected void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("tag_query", query);
-        state.putBoolean(STATE_SEARCH_EXPANDED, searchView != null && searchView.isShowing());
+        state.putBoolean(STATE_SEARCH_EXPANDED,
+            restoreSearchExpanded || (searchBar != null && searchBar.isEditing()));
     }
 
     @Nullable
@@ -257,10 +272,6 @@ public class TagFilterActivity extends GeneralActivity {
         savedTagViewsItem = menu.findItem(R.id.saved_tag_views);
         updateTagViewItems();
         setSearchQuery(query);
-        if (restoreSearchExpanded) {
-            searchView.show();
-            restoreSearchExpanded = false;
-        }
         return true;
     }
 
@@ -396,7 +407,7 @@ public class TagFilterActivity extends GeneralActivity {
                 TagV2.RecentTag selected = recent.get(which);
                 Integer page = pageForType(selected.type);
                 if (page != null) mViewPager.setCurrentItem(page, false);
-                if (searchView != null) setSearchQuery(selected.name);
+                if (searchBar != null) setSearchQuery(selected.name);
                 dialog.dismiss();
             })
             .setNeutralButton(R.string.clear_recent_tags, (dialog, which) -> {
@@ -687,7 +698,7 @@ public class TagFilterActivity extends GeneralActivity {
         query = view.getAsString("query");
         if (query == null) query = "";
         mViewPager.setCurrentItem(page, false);
-        if (searchView != null) setSearchQuery(query);
+        if (searchBar != null) setSearchQuery(query);
         updateSortItem(sortFilterItem);
         updateMinCountItem(minCountFilterItem);
         updateStatusFilterItem(statusFilterItem);

@@ -31,6 +31,7 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
 import com.theskyc.nreader.components.widgets.ResultsSearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 
 import org.junit.After;
 import org.junit.Before;
@@ -210,7 +211,7 @@ public class FeedbackHostLifecycleTest {
             Robolectric.buildActivity(TagSearchFeedbackActivity.class);
         controller = activityController;
         TagSearchFeedbackActivity activity = activityController.setup().get();
-        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        InlineSearchBar search = activity.findViewById(R.id.toolbar);
         ViewGroup content = activity.findViewById(android.R.id.content);
         search.show();
         layout(content, 1080, 1920);
@@ -227,8 +228,8 @@ public class FeedbackHostLifecycleTest {
             }
         }
         assertNotNull(host);
-        assertTrue(search.isShowing());
-        assertSame(activity.findViewById(R.id.toolbar), search.getEditText().getParent());
+        assertTrue(search.isEditing());
+        assertSame(search, search.getEditText().getParent().getParent());
         int[] toolbarPosition = new int[2];
         int[] cardPosition = new int[2];
         View toolbar = activity.findViewById(R.id.toolbar);
@@ -2051,9 +2052,7 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(R.layout.activity_tag_filter);
-            ResultsSearchView search = findViewById(R.id.search_view);
-            search.setupWithSearchBar(findViewById(R.id.toolbar));
-            View toolbar = search.getToolbar();
+            View toolbar = findViewById(R.id.toolbar);
             int height = getResources().getDimensionPixelSize(R.dimen.tag_search_toolbar_height);
             toolbar.setMinimumHeight(height);
             toolbar.getLayoutParams().height = height;

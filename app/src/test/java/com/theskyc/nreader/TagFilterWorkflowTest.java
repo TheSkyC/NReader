@@ -36,7 +36,7 @@ import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.TagV2;
 import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -72,25 +72,25 @@ public class TagFilterWorkflowTest {
                      Robolectric.buildActivity(TagFilterActivity.class, launch).setup()) {
                 TagFilterActivity activity = controller.get();
                 SearchBar searchBar = activity.findViewById(R.id.toolbar);
-                SearchView searchView = activity.findViewById(R.id.search_view);
-                assertFalse(searchView.isShowing());
+                InlineSearchBar searchView = activity.findViewById(R.id.toolbar);
+                assertFalse(searchView.isEditing());
 
                 searchBar.performClick();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertTrue(searchView.isShowing());
-                assertSame(searchBar, searchView.getEditText().getParent());
+                assertTrue(searchView.isEditing());
+                assertSame(searchBar, searchView.getEditText().getParent().getParent());
                 assertFalse(isInside(activity.findViewById(R.id.tabs), searchView));
                 assertFalse(isInside(activity.findViewById(R.id.container), searchView));
-                searchView.setText("fixture");
+                searchView.setQuery("fixture");
                 assertEquals("fixture", searchView.getEditText().getText().toString());
 
                 controller.recreate();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 TagFilterActivity restored = controller.get();
                 SearchBar restoredBar = restored.findViewById(R.id.toolbar);
-                SearchView restoredView = restored.findViewById(R.id.search_view);
-                assertTrue(restoredView.isShowing());
-                assertSame(restoredBar, restoredView.getEditText().getParent());
+                InlineSearchBar restoredView = restored.findViewById(R.id.toolbar);
+                assertTrue(restoredView.isEditing());
+                assertSame(restoredBar, restoredView.getEditText().getParent().getParent());
                 assertFalse(isInside(restored.findViewById(R.id.container), restoredView));
                 assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
                     restored.findViewById(R.id.search_results).getImportantForAccessibility());
@@ -99,11 +99,11 @@ public class TagFilterWorkflowTest {
 
                 restoredView.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertFalse(restoredView.isShowing());
-                assertSame(restoredBar, restoredView.getEditText().getParent());
+                assertFalse(restoredView.isEditing());
+                assertSame(restoredBar, restoredView.getEditText().getParent().getParent());
                 assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
                     restored.findViewById(R.id.search_results).getImportantForAccessibility());
-                assertEquals("fixture", restoredBar.getText().toString());
+                assertEquals("fixture", restoredView.getQuery().toString());
             }
         } finally {
             Queries.setDb(null);
@@ -211,10 +211,10 @@ public class TagFilterWorkflowTest {
                 assertEquals("Minimum gallery count per tag (25)",
                     toolbar.getMenu().findItem(R.id.set_min_count).getTitle().toString());
                 await(activity, () -> count(activity, 1) == 2);
-                SearchView search = activity.findViewById(R.id.search_view);
+                InlineSearchBar search = activity.findViewById(R.id.toolbar);
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                search.setText("lookup phrase");
+                search.setQuery("lookup phrase");
                 await(activity, () -> count(activity, 1) == 1 && firstRow(activity, 1) != null);
                 TabLayout tabs = activity.findViewById(R.id.tabs);
                 tabs.getTabAt(2).select();
@@ -277,8 +277,8 @@ public class TagFilterWorkflowTest {
                 pager.setCurrentItem(1, false);
                 await(activity, () -> count(activity, 1) == 2);
                 Toolbar toolbar = activity.findViewById(R.id.toolbar);
-                SearchView search = activity.findViewById(R.id.search_view);
-                search.setText("bulk fixture");
+                InlineSearchBar search = activity.findViewById(R.id.toolbar);
+                search.setQuery("bulk fixture");
                 await(activity, () -> toolbar.getMenu().findItem(R.id.bulk_edit_rules).isVisible());
 
                 activity.onOptionsItemSelected(toolbar.getMenu().findItem(R.id.bulk_edit_rules));
@@ -318,8 +318,8 @@ public class TagFilterWorkflowTest {
                 pager.setCurrentItem(1, false);
                 await(activity, () -> count(activity, 1) == 1);
                 Toolbar toolbar = activity.findViewById(R.id.toolbar);
-                SearchView search = activity.findViewById(R.id.search_view);
-                search.setText("saved view");
+                InlineSearchBar search = activity.findViewById(R.id.toolbar);
+                search.setQuery("saved view");
                 TagV2.updateMinCount(app, 77);
                 TagV2.setSortByName(app, true);
                 TagV2.updateStatusFilter(app, TagStatus.ACCEPTED);
@@ -340,7 +340,7 @@ public class TagFilterWorkflowTest {
                 assertTrue(save.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 await(activity, () -> TagViewStore.list().size() == 1);
 
-                search.setText("changed");
+                search.setQuery("changed");
                 TagV2.updateMinCount(app, 25);
                 TagV2.setSortByName(app, false);
                 TagV2.updateStatusFilter(app, null);
