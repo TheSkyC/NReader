@@ -486,7 +486,7 @@ public class GalleryOpeningTest {
                 assertEquals("Test", activity.getTitle().toString());
                 assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
-                assertEquals(View.INVISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_error).getVisibility());
                 assertTrue(((CircularProgressIndicator) activity.findViewById(R.id.gallery_read_progress)).isIndeterminate());
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());

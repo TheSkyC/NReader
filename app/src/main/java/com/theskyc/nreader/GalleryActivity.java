@@ -871,7 +871,7 @@ public class GalleryActivity extends BaseActivity {
         boolean showLoading = (!detailReady && loading) || (detailReady && !positionReady);
         boolean showPrimaryRetry = !detailReady && loadFailed && !loading;
         View error = header.findViewById(R.id.gallery_load_error);
-        error.setVisibility(loadFailed ? View.VISIBLE : !detailReady && loading ? View.INVISIBLE : View.GONE);
+        error.setVisibility(loadFailed ? View.VISIBLE : View.GONE);
         View retry = header.findViewById(R.id.gallery_load_retry);
         retry.setVisibility(detailReady && loadFailed ? View.VISIBLE : View.GONE);
         retry.setOnClickListener(v -> retryDetailLoading());
