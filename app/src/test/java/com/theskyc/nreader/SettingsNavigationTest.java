@@ -28,6 +28,7 @@ import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.settings.Global;
 import com.google.android.material.textfield.TextInputLayout;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -47,6 +48,11 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SettingsNavigationTest {
+    @After
+    public void finishSettingsDatabaseWork() throws Exception {
+        SettingsTestSupport.awaitDatabaseWork();
+    }
+
     @Test
     public void readerWaitAppearsWithoutPrefetchActivity() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
