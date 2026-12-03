@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.core.widget.NestedScrollView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -32,6 +33,63 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class FeedbackSearchDeviceTest {
+    @Test public void draggingFeedbackScrollsCompactSearchPage() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            instrumentation.runOnMainSync(() -> {
+                activity.getWindow().setLayout(800, 600);
+                activity.findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
+                ((InlineSearchBar) activity.findViewById(R.id.toolbar)).show();
+                FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "device-scroll-error",
+                    30000, false, "Retry fixture", ignored -> { }));
+            });
+            SystemClock.sleep(2000);
+            instrumentation.waitForIdleSync();
+            NestedScrollView page = activity.findViewById(R.id.search_page_scroll);
+            AtomicReference<Rect> target = new AtomicReference<>();
+            instrumentation.runOnMainSync(() -> {
+                View text = findText(activity.findViewById(android.R.id.content), "Unable to load tags");
+                assertNotNull(text);
+                assertEquals(View.INVISIBLE, activity.findViewById(R.id.search_feedback_space).getVisibility());
+                assertTrue("Search page must be scrollable", page.canScrollVertically(1));
+                Rect bounds = new Rect();
+                assertTrue(text.getGlobalVisibleRect(bounds));
+                int[] root = new int[2];
+                text.getRootView().getLocationOnScreen(root);
+                bounds.offset(root[0], root[1]);
+                target.set(bounds);
+            });
+            Rect bounds = target.get();
+            float x = bounds.centerX();
+            float startY = bounds.centerY();
+            long now = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, startY, 0);
+            MotionEvent move = MotionEvent.obtain(now, now + 100, MotionEvent.ACTION_MOVE, x, startY - 100, 0);
+            MotionEvent up = MotionEvent.obtain(now, now + 150, MotionEvent.ACTION_UP, x, startY - 100, 0);
+            try {
+                instrumentation.sendPointerSync(down);
+                instrumentation.sendPointerSync(move);
+                instrumentation.sendPointerSync(up);
+            } finally {
+                down.recycle();
+                move.recycle();
+                up.recycle();
+            }
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> assertTrue("Dragging the feedback should scroll the page",
+                page.getScrollY() > 0));
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void actionIsTouchableInCompactSearchWindow() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
