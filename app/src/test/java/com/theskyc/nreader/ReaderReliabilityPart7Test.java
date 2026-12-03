@@ -181,6 +181,8 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
                 tick.run();
                 assertEquals(targetTop, target.getTop());
                 assertEquals(0.4f, navigation.currentPosition().offset, 0.001f);
+                // Layout helpers run queued tasks, including future auto-scroll frames.
+                ReflectionHelpers.callInstanceMethod(activity, "stopAutoScroll");
                 layoutActivity(activity);
                 recycler.getViewTreeObserver().dispatchOnGlobalLayout();
                 layoutActivity(activity);
@@ -190,6 +192,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
                 assertNotNull(target);
                 int restoredTop = target.getTop();
                 assertEquals(0.4f, (recycler.getPaddingTop() - restoredTop) / (float) target.getHeight(), 0.02f);
+                ReflectionHelpers.setField(activity, "autoScrolling", true);
                 ReflectionHelpers.setField(activity, "autoScrollLastFrame", android.os.SystemClock.uptimeMillis() - 100);
                 tick.run();
                 assertTrue(target.getTop() < restoredTop);
