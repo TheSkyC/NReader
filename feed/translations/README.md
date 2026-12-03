@@ -39,10 +39,8 @@ authenticate a publisher or protect a first-time installation from replay. See
 the [distribution contract](../../docs/tag-translation-distribution.md) for
 the beta feed's limitations.
 
-## Report a translation problem
+## Contribute translations
 
-Use the [tag translation correction form](https://github.com/TheSkyC/NReader/issues/new?template=tag_translation.yaml)
-to report an incorrect or missing translation. Include the original tag name,
-type, language, and pack revision. A suggested correction is optional; if it
-comes from another source, include its origin and reuse permission. Reports are
-public, so do not include account details, personal data, or logs.
+Use the [tag translation guide](../../docs/tag-translation-contributions.md) to
+add or correct translations by editing a language table. The guide also links
+to the form for reporting an incorrect or missing translation.

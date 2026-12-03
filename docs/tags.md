@@ -146,9 +146,8 @@ The builder normalizes text, sorts entries by ID, checks limits and duplicate
 identities, and writes the deterministic v2 envelope. Empty packs are rejected;
 removal uses the locale-scoped database operation.
 
-For contributions, use the [local proposal and review workflow](tag-translation-contributions.md)
-to compare a change with its canonical tag and the current translation before
-producing a candidate pack.
+To add or correct translations, see
+[contributing tag translations](tag-translation-contributions.md).
 The [translation distribution contract](tag-translation-distribution.md)
 defines how to stage these packs and a separate manifest for a release.
 

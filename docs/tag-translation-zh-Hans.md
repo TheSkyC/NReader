@@ -102,3 +102,6 @@ revision 2 entries. It contains 39,063 translations and 319 aliases for the
 To reproduce it, use the source database at the commit identified above, add
 `--supplement scripts/zh_hans_supplement.json` to the source-builder command,
 and pass `--revision 3` to the pack builder.
+
+Revision 3 is the fixed base for the
+[community translation table](tag-translation-contributions.md#submit-translations).

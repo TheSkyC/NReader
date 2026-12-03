@@ -140,6 +140,9 @@ Crowdin project.
 See [localization conventions](docs/localization.md) for the complete resource
 catalogs, quantity handling and terminology.
 
+Help translate tags by editing a language table in GitHub and opening a pull
+request. See the [tag translation guide](docs/tag-translation-contributions.md).
+
 ## Features
 
 - Browse and search galleries by query or tags.

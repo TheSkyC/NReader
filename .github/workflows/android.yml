@@ -37,6 +37,9 @@ jobs:
             -   name: Test tag feed tools
                 run: python -m unittest discover -s scripts/tests
 
+            -   name: Validate community tag translations
+                run: python -m scripts.build_tag_translation_contributions
+
             -   name: Verify the bundled catalog can be staged
                 run: |
                     python -m scripts.build_tag_catalog --catalog data/tags.json --revision 1 --output "${RUNNER_TEMP}/tag-catalog-feed"
