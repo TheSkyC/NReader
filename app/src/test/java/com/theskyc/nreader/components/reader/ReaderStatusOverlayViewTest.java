@@ -33,6 +33,50 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 32, application = Application.class)
 public class ReaderStatusOverlayViewTest {
     @Test
+    public void unchangedWidthDoesNotRequestAnotherLayout() {
+        Activity activity = themedActivity();
+        CountingFrameLayout parent = new CountingFrameLayout(activity);
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        parent.addView(view, new FrameLayout.LayoutParams(1080, 1920));
+        activity.setContentView(parent);
+        layout(parent, 1080, 1920);
+        parent.layoutRequests = 0;
+
+        view.layout(0, 1, 1080, 1921);
+
+        assertEquals(0, parent.layoutRequests);
+    }
+
+    @Test
+    public void widthConstraintsFollowSizeAndSafeInsets() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        layout(view, 1080, 1920);
+        TextView time = (TextView) ((LinearLayout) view.getChildAt(0)).getChildAt(0);
+        int edge = dp(activity, 10);
+        assertEquals(1080 - 2 * edge, time.getMaxWidth());
+
+        view.setSafeInsets(Insets.of(50, 0, 30, 0));
+        layout(view, 800, 1920);
+        assertEquals(800 - 80 - 2 * edge, time.getMaxWidth());
+    }
+
+    private static class CountingFrameLayout extends FrameLayout {
+        int layoutRequests;
+
+        CountingFrameLayout(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void requestLayout() {
+            layoutRequests++;
+            super.requestLayout();
+        }
+    }
+
+    @Test
     public void statusItemsHaveMatchingAdaptiveHeightsAcrossFormatsAndFontScales() {
         Activity activity = themedActivity();
         SharedPreferences preferences = activity.getSharedPreferences("Settings", 0);
