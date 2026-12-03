@@ -1135,6 +1135,13 @@ public class MainActivity extends BaseActivity
                 startActivity(new Intent(this, UpdateCenterActivity.class));
             });
             dialog.show();
+            if (dialog.getWindow() != null) {
+                android.graphics.Rect visibleFrame = new android.graphics.Rect();
+                getWindow().getDecorView().getWindowVisibleDisplayFrame(visibleFrame);
+                int height = (int) (visibleFrame.height() * 0.7f);
+                dialog.getWindow().setLayout(
+                    dialog.getWindow().getAttributes().width, height);
+            }
             visibleUpdatePrompt = version;
         };
         if (version.equals(restoringUpdatePrompt)
