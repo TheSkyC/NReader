@@ -40,7 +40,7 @@ public class InlineSearchBar extends SearchBar {
         editor.setTextSize(TypedValue.COMPLEX_UNIT_PX, label.getTextSize());
         editor.setTypeface(label.getTypeface());
         editor.setHint(getHint());
-        editor.setFocusableInTouchMode(false);
+        editor.setFocusable(false);
         editor.setOnClickListener(view -> show());
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -79,7 +79,6 @@ public class InlineSearchBar extends SearchBar {
     public void hide() {
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null && editor.getWindowToken() != null) imm.hideSoftInputFromWindow(editor.getWindowToken(), 0);
-        editor.clearFocus();
-        editor.setFocusableInTouchMode(false);
+        editor.setFocusable(false);
     }
 }

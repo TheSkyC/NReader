@@ -97,26 +97,26 @@ public class SearchTagEntryTest {
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
                 SearchActivity activity = controller.get();
                 View content = activity.findViewById(R.id.search_content);
-                SearchView search = activity.findViewById(R.id.search_view);
+                com.theskyc.nreader.components.widgets.InlineSearchBar search = activity.findViewById(R.id.toolbar);
                 assertTrue(activity.findViewById(R.id.toolbar).performClick());
-                assertTrue(search.isShowing());
+                assertTrue(search.isEditing());
                 assertEquals(1f, ((View) content.getParent()).getAlpha(), 0f);
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.recycler).getVisibility());
                 activity.setQuery("fixture", false);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals("fixture", search.getText().toString());
+                assertEquals("fixture", search.getQuery().toString());
                 controller.recreate();
                 activity = controller.get();
-                search = activity.findViewById(R.id.search_view);
+                search = activity.findViewById(R.id.toolbar);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertTrue(search.isShowing());
-                assertEquals("fixture", search.getText().toString());
+                assertTrue(search.isEditing());
+                assertEquals("fixture", search.getQuery().toString());
                 android.widget.PopupMenu popup = new android.widget.PopupMenu(activity, activity.findViewById(R.id.toolbar));
                 activity.onCreateOptionsMenu(popup.getMenu());
                 activity.onOptionsItemSelected(popup.getMenu().findItem(R.id.view_groups));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.groups).getVisibility());
-                assertEquals("fixture", ((SearchView) activity.findViewById(R.id.search_view)).getText().toString());
+                assertEquals("fixture", ((com.theskyc.nreader.components.widgets.InlineSearchBar) activity.findViewById(R.id.toolbar)).getQuery().toString());
             }
         } finally {
             Queries.setDb(null);
@@ -152,7 +152,7 @@ public class SearchTagEntryTest {
                 await(() -> restoredGroup.getChildCount() > 0);
                 assertEquals(View.VISIBLE, restored.findViewById(R.id.groups).getVisibility());
                 assertEquals(View.VISIBLE, restoredGroup.getVisibility());
-                assertEquals("keywords", ((SearchView) restored.findViewById(R.id.search_view)).getText().toString());
+                assertEquals("keywords", ((com.theskyc.nreader.components.widgets.InlineSearchBar) restored.findViewById(R.id.toolbar)).getQuery().toString());
                 assertEquals(TagStatus.AVOIDED, ((ChipTag) restoredGroup.getChildAt(0)).getTag().getStatus());
                 Ranges restoredRanges = ReflectionHelpers.getField(restored, "ranges");
                 assertEquals("pages:>=20 uploaded:<=2w", restoredRanges.toQuery());
@@ -921,7 +921,7 @@ public class SearchTagEntryTest {
     }
 
     private static void setSearchQuery(SearchActivity activity, String query, boolean submit) {
-        SearchView search = activity.findViewById(R.id.search_view);
+        com.theskyc.nreader.components.widgets.InlineSearchBar search = activity.findViewById(R.id.toolbar);
         search.getEditText().setText(query);
         if (submit) search.getEditText().onEditorAction(EditorInfo.IME_ACTION_SEARCH);
     }

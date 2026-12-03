@@ -307,13 +307,12 @@ public class AdvancedSearchAccountTagsTest {
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
             awaitBlacklist(activity);
-            SearchBar searchBar = activity.findViewById(R.id.toolbar);
-            SearchView searchView = activity.findViewById(R.id.search_view);
-            assertEquals(SearchView.TransitionState.HIDDEN, searchView.getCurrentTransitionState());
+            com.theskyc.nreader.components.widgets.InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
+            assertFalse(searchBar.isEditing());
 
             searchBar.performClick();
 
-            assertTrue(searchView.isShowing());
+            assertTrue(searchBar.isEditing());
             controller.saveInstanceState(state);
             assertTrue(state.getBoolean("search.viewExpanded"));
             assertNotNull(state.getBooleanArray("search.expandedGroups"));
@@ -321,7 +320,7 @@ public class AdvancedSearchAccountTagsTest {
 
         try (ActivityController<SearchActivity> controller =
                  Robolectric.buildActivity(SearchActivity.class).setup(parcelState(state))) {
-            assertTrue(((SearchView) controller.get().findViewById(R.id.search_view)).isShowing());
+            assertTrue(((com.theskyc.nreader.components.widgets.InlineSearchBar) controller.get().findViewById(R.id.toolbar)).isEditing());
         }
     }
 
@@ -329,8 +328,8 @@ public class AdvancedSearchAccountTagsTest {
         settings.edit().putBoolean(setting, false).commit();
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
-            SearchView searchView = activity.findViewById(R.id.search_view);
-            searchView.setText(" fixture ");
+            com.theskyc.nreader.components.widgets.InlineSearchBar searchView = activity.findViewById(R.id.toolbar);
+            searchView.setQuery(" fixture ");
 
             searchView.getEditText().onEditorAction(EditorInfo.IME_ACTION_SEARCH);
 
@@ -380,8 +379,8 @@ public class AdvancedSearchAccountTagsTest {
     private Intent submitEmptySearch() throws InterruptedException {
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
-            assertEquals(SearchView.TransitionState.HIDDEN,
-                ((SearchView) activity.findViewById(R.id.search_view)).getCurrentTransitionState());
+            assertFalse(((com.theskyc.nreader.components.widgets.InlineSearchBar)
+                activity.findViewById(R.id.toolbar)).isEditing());
             awaitBlacklist(activity);
             ViewGroup group = activity.findViewById(R.id.tag_group);
             SearchUiTestSupport.selectStatus(chip(group, MANUAL_ID), 0);
@@ -442,10 +441,8 @@ public class AdvancedSearchAccountTagsTest {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             awaitBlacklist(activity);
-            assertEquals("fixture", ((com.google.android.material.search.SearchBar)
-                activity.findViewById(R.id.toolbar)).getText().toString());
-            assertEquals("fixture", ((com.google.android.material.search.SearchView)
-                activity.findViewById(R.id.search_view)).getEditText().getText().toString());
+            assertEquals("fixture", ((com.theskyc.nreader.components.widgets.InlineSearchBar)
+                activity.findViewById(R.id.toolbar)).getQuery().toString());
             assertTrue(((com.theskyc.nreader.api.components.Ranges)
                 ReflectionHelpers.getField(activity, "ranges")).isDefault());
             assertEquals(TagStatus.AVOIDED, chip(group, MANUAL_ID).getTag().getStatus());

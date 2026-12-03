@@ -80,22 +80,22 @@ public class FeedbackHostLifecycleTest {
         SearchLayoutFeedbackActivity activity = activityController.setup().get();
         ViewGroup content = activity.findViewById(android.R.id.content);
         layout(content);
-        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        InlineSearchBar search = activity.findViewById(R.id.toolbar);
         View searchBar = activity.findViewById(R.id.toolbar);
         EditText input = search.getEditText();
         input.setText("same input");
 
-        assertSame(searchBar, input.getParent());
-        assertEquals(View.GONE, search.getVisibility());
+        assertSame(searchBar, ((View) input.getParent()).getParent());
+        assertFalse(search.isEditing());
         search.show();
-        assertTrue(search.isShowing());
-        assertSame(searchBar, input.getParent());
+        assertTrue(search.isEditing());
+        assertSame(searchBar, ((View) input.getParent()).getParent());
         assertEquals("same input", input.getText().toString());
 
         search.hide();
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertFalse(search.isShowing());
-        assertSame(searchBar, input.getParent());
+        assertFalse(search.isEditing());
+        assertSame(searchBar, ((View) input.getParent()).getParent());
         assertEquals("same input", input.getText().toString());
     }
 
@@ -397,7 +397,7 @@ public class FeedbackHostLifecycleTest {
         assertEquals(3, action.getLayout().getLineCount());
         assertEquals(0, action.getLayout().getEllipsisCount(2));
         assertTrue(card.getChildAt(0) instanceof ScrollView);
-        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        InlineSearchBar search = activity.findViewById(R.id.toolbar);
         View page = activity.findViewById(R.id.search_page);
         assertTrue(page.getParent() instanceof androidx.core.widget.NestedScrollView);
         View searchContent = activity.findViewById(R.id.search_results_scroll);
@@ -512,10 +512,10 @@ public class FeedbackHostLifecycleTest {
         }
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
-        ResultsSearchView expandedSearch = activity.findViewById(R.id.search_view);
+        InlineSearchBar expandedSearch = activity.findViewById(R.id.toolbar);
         androidx.core.widget.NestedScrollView searchContent = activity.findViewById(R.id.search_results_scroll);
         expandedSearch.show();
-        assertTrue(expandedSearch.isShowing());
+        assertTrue(expandedSearch.isEditing());
         assertTrue(accessiblePath(host));
         for (int pass = 0; pass < 8; pass++) {
             layout(content, width, height);
@@ -588,7 +588,7 @@ public class FeedbackHostLifecycleTest {
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(300 * density);
         int height = Math.round(220 * density);
-        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        InlineSearchBar search = activity.findViewById(R.id.toolbar);
         layout(content, width, height);
         search.show();
         for (int pass = 0; pass < 8; pass++) {
@@ -678,7 +678,7 @@ public class FeedbackHostLifecycleTest {
         int fullHeight = Math.round(220 * density);
         int resizedHeight = Math.round(140 * density);
         layout(content, width, fullHeight);
-        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        InlineSearchBar search = activity.findViewById(R.id.toolbar);
         search.show();
         EditText input = search.getEditText();
         input.requestFocus();
@@ -728,7 +728,7 @@ public class FeedbackHostLifecycleTest {
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(300 * density);
         int height = Math.round(220 * density);
-        ResultsSearchView search = activity.findViewById(R.id.search_view);
+        InlineSearchBar search = activity.findViewById(R.id.toolbar);
         layout(content, width, height);
         search.show();
         for (int pass = 0; pass < 8; pass++) {
@@ -1947,8 +1947,6 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(R.layout.activity_search);
-            ResultsSearchView search = findViewById(R.id.search_view);
-            search.setupWithSearchBar(findViewById(R.id.toolbar));
             findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
         }
     }

@@ -24,6 +24,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 import androidx.core.graphics.ColorUtils;
@@ -50,6 +51,7 @@ import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.widgets.ChipTag;
 import com.theskyc.nreader.components.widgets.CustomLinearLayoutManager;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.AuthStore;
@@ -64,8 +66,6 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
@@ -103,8 +103,8 @@ public class SearchActivity extends GeneralActivity {
     private final Runnable authObserver = () -> runOnUiThread(this::synchronizeOnlineSearchTags);
     private ChipGroup[] groups;
     private TextView[] groupHeaders;
-    private SearchBar searchBar;
-    private SearchView searchView;
+    private InlineSearchBar searchBar;
+    private boolean restoreSearchExpanded;
     private HistoryAdapter adapter;
     private boolean advanced = false;
     private Ranges.TimeUnit temporaryUnit;
@@ -125,10 +125,8 @@ public class SearchActivity extends GeneralActivity {
             if (submit) {
                 submitSearchFromQuery(str);
             } else {
-                if (!searchView.isShowing()) searchBar.performClick();
-                searchView.getEditText().requestFocus();
-                searchView.getEditText().setSelection(searchView.getEditText().length());
-                inputMethodManager.showSoftInput(searchView.getEditText(), InputMethodManager.SHOW_IMPLICIT);
+                searchBar.show();
+                searchBar.getEditText().setSelection(searchBar.getEditText().length());
             }
         });
     }
@@ -138,7 +136,7 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
-        boolean restoreSearchExpanded = savedInstanceState != null
+        restoreSearchExpanded = savedInstanceState != null
             && savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false);
         if (savedInstanceState != null) {
             Ranges savedRanges = savedInstanceState.getParcelable("search.ranges");
@@ -162,16 +160,16 @@ public class SearchActivity extends GeneralActivity {
         inputMethodManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
 
         //find IDs
-        searchView = findViewById(R.id.search_view);
-        searchView.setupWithSearchBar(searchBar);
-        searchView.getEditText().setHint(getString(R.string.search_keyword_hint));
-        searchView.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        searchView.getEditText().addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
-                searchBar.setText(text);
+        searchBar.getEditText().setHint(getString(R.string.search_keyword_hint));
+        searchBar.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (searchBar.isEditing()) searchBar.hide();
+                else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
             }
-            @Override public void afterTextChanged(Editable text) { }
         });
         if (savedInstanceState != null)
             setSearchText(savedInstanceState.getString("search.query", ""));
@@ -180,7 +178,7 @@ public class SearchActivity extends GeneralActivity {
         findViewById(R.id.search_clear_filters).setEnabled(false);
         findViewById(R.id.search_submit).setOnClickListener(view -> {
             advanced = true;
-            submitSearch(searchView.getText().toString().trim(), false);
+            submitSearch(searchBar.getQuery().toString().trim(), false);
         });
         findViewById(R.id.search_selected_more).setOnClickListener(view -> {
             showAllSelected = !showAllSelected;
@@ -235,7 +233,7 @@ public class SearchActivity extends GeneralActivity {
         recyclerView.addItemDecoration(new DividerItemDecoration(this, DividerItemDecoration.VERTICAL));
 
 
-        searchView.getEditText().setOnEditorActionListener((textView, actionId, event) -> {
+        searchBar.getEditText().setOnEditorActionListener((textView, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                 submitSearchFromQuery(textView.getText());
                 return true;
@@ -252,12 +250,19 @@ public class SearchActivity extends GeneralActivity {
         Login.observeOnlineTags(authObserver);
         synchronizeOnlineSearchTags();
         if (Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) loadOnlineSearchTags();
-        if (restoreSearchExpanded) searchView.show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (restoreSearchExpanded) {
+            searchBar.show();
+            restoreSearchExpanded = false;
+        }
     }
 
     private void setSearchText(String query) {
-        searchBar.setText(query);
-        searchView.setText(query);
+        searchBar.setQuery(query);
     }
 
     private void submitSearchFromQuery(CharSequence query) {
@@ -273,9 +278,9 @@ public class SearchActivity extends GeneralActivity {
         outState.putParcelable("search.ranges", ranges);
         outState.putBoolean("search.advanced", advanced);
         outState.putBoolean("search.filtersVisible", filtersVisible);
-        outState.putBoolean(STATE_SEARCH_VIEW_EXPANDED, searchView.isShowing());
+        outState.putBoolean(STATE_SEARCH_VIEW_EXPANDED, restoreSearchExpanded || searchBar.isEditing());
         outState.putBoolean("search.showAllSelected", showAllSelected);
-        outState.putString("search.query", searchView.getEditText().getText().toString());
+        outState.putString("search.query", searchBar.getQuery().toString());
         int[] manualIds = new int[manualTagDecisions.size()];
         int index = 0;
         for (int id : manualTagDecisions) manualIds[index++] = id;
@@ -1227,9 +1232,7 @@ public class SearchActivity extends GeneralActivity {
         updateFilterSummary();
         invalidateOptionsMenu();
         if (visible) {
-            searchView.getEditText().clearFocus();
-            inputMethodManager.hideSoftInputFromWindow(searchView.getEditText().getWindowToken(), 0);
-            searchView.hide();
+            searchBar.hide();
         }
     }
 

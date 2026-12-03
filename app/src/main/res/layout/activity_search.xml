@@ -24,7 +24,7 @@
                 android:background="?attr/colorSurface"
                 app:elevation="0dp">
 
-                <com.google.android.material.search.SearchBar
+                <com.theskyc.nreader.components.widgets.InlineSearchBar
                     android:id="@+id/toolbar"
                     android:layout_width="match_parent"
                     android:layout_height="?attr/actionBarSize"
@@ -124,9 +124,4 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <com.theskyc.nreader.components.widgets.ResultsSearchView
-        android:id="@+id/search_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_anchor="@id/toolbar" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
