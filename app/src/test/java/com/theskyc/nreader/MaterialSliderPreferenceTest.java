@@ -21,6 +21,7 @@ import com.google.android.material.slider.Slider;
 import com.theskyc.nreader.components.views.MaterialSliderPreference;
 import com.theskyc.nreader.settings.Global;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -35,6 +36,11 @@ import java.text.NumberFormat;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class, qualifiers = "w320dp-h640dp")
 public class MaterialSliderPreferenceTest {
+    @After
+    public void finishSettingsDatabaseWork() throws Exception {
+        SettingsTestSupport.awaitDatabaseWork();
+    }
+
     @Test
     public void readerZoomSliderPreservesRangeAndPersistsTouchChanges() {
         Application application = RuntimeEnvironment.getApplication();
