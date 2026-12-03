@@ -6,6 +6,8 @@ import android.view.View;
 import android.widget.TextView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 
@@ -18,6 +20,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
@@ -32,6 +35,7 @@ import okhttp3.ResponseBody;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -138,6 +142,56 @@ public class RandomActivityLoadingTest {
                 assertTrue(activity.findViewById(R.id.favorite).isEnabled());
             }
         } finally {
+            Global.client = previous;
+            RandomActivity.loadedGallery = null;
+        }
+    }
+
+    @Test
+    public void newRandomRequestClearsStaleFailureAndRecovers() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        String body = "{\"id\":117,\"media_id\":1,\"num_pages\":1,"
+            + "\"title\":{\"pretty\":\"Recovered gallery\"},\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}";
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            started.countDown();
+            try {
+                if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("fixture timeout");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new IOException(error);
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(ResponseBody.create(body, null)).build();
+        }).build();
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            RandomActivity.loadedGallery = new Gallery(app, body.replace("Recovered gallery", "Previous gallery"), null, false);
+            try (ActivityController<RandomActivity> controller = Robolectric.buildActivity(RandomActivity.class).setup()) {
+                RandomActivity activity = controller.get();
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                activity.showRandomLoadFailure();
+                assertNotNull(ReflectionHelpers.getStaticField(FeedbackCenter.class, "activeMessage"));
+                activity.findViewById(R.id.shuffle).performClick();
+                assertNull(ReflectionHelpers.getStaticField(FeedbackCenter.class, "activeMessage"));
+                release.countDown();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                TextView title = activity.findViewById(R.id.title);
+                while (!"Recovered gallery".contentEquals(title.getText()) && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                assertEquals("Recovered gallery", title.getText().toString());
+                assertTrue(activity.findViewById(R.id.shuffle).isEnabled());
+                assertNull(ReflectionHelpers.getStaticField(FeedbackCenter.class, "activeMessage"));
+            }
+        } finally {
+            release.countDown();
             Global.client = previous;
             RandomActivity.loadedGallery = null;
         }

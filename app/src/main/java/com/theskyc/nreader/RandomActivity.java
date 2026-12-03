@@ -27,6 +27,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import java.util.Objects;
 
 public class RandomActivity extends GeneralActivity {
+    private static final String RANDOM_LOAD_ERROR_KEY = "random-gallery-load";
     @Override
     protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
@@ -126,6 +127,7 @@ public class RandomActivity extends GeneralActivity {
 
     public void loadGallery(Gallery gallery) {
         if (Global.isDestroyed(this)) return;
+        FeedbackCenter.cancel(this, RANDOM_LOAD_ERROR_KEY);
         loadedGallery = gallery;
         randomState.setVisibility(View.GONE);
         shuffle.setEnabled(true);
@@ -141,6 +143,7 @@ public class RandomActivity extends GeneralActivity {
     }
 
     public void showRandomLoading() {
+        FeedbackCenter.cancel(this, RANDOM_LOAD_ERROR_KEY);
         shuffle.setEnabled(false);
         if (loadedGallery == null) {
             randomState.setText(R.string.random_gallery_loading);
@@ -156,7 +159,7 @@ public class RandomActivity extends GeneralActivity {
         } else {
             FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.random_gallery_retry),
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
-                "random-gallery-load", 6000, false, getString(R.string.retry),
+                RANDOM_LOAD_ERROR_KEY, 6000, false, getString(R.string.retry),
                 activity -> ((RandomActivity) activity).retryGallery()));
         }
     }
