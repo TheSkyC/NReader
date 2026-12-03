@@ -10,6 +10,8 @@
     <dimen name="tag_min_column_width">176dp</dimen>
     <dimen name="tag_search_toolbar_height">72dp</dimen>
     <dimen name="tag_search_compact_height">96dp</dimen>
+    <!-- Keep the fast-scroll edge gesture separate from adjacent row actions. -->
+    <dimen name="afs_min_touch_target_size">24dp</dimen>
     <dimen name="fast_scroller_popup_margin_end">12dp</dimen>
     <dimen name="fast_scroller_popup_min_width">48dp</dimen>
     <dimen name="fast_scroller_popup_min_height">48dp</dimen>
