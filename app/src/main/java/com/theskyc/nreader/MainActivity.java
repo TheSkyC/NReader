@@ -1623,6 +1623,9 @@ public class MainActivity extends BaseActivity
             updateLanguageAndIcon(item);
         } else if (item.getItemId() == R.id.search) {
             i = new Intent(this, SearchActivity.class);
+            i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
+            if (modeType == ModeType.SEARCH && inspector != null)
+                i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, inspector.getSearchQuery());
             startActivity(i);
             return true;
         } else if (item.getItemId() == R.id.open_browser) {

@@ -60,6 +60,32 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class, qualifiers = "en-rUS")
 @LooperMode(LooperMode.Mode.PAUSED)
 public class SearchTagEntryTest {
+    @Test public void openingFromResultsPrefillsAndFocusesWithoutOverwritingRestoredDraft() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Intent launch = new Intent(app, SearchActivity.class)
+                .putExtra(app.getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, "artist:test + 猫")
+                .putExtra(app.getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, launch).setup()) {
+                SearchActivity activity = controller.get();
+                com.theskyc.nreader.components.widgets.InlineSearchBar bar = activity.findViewById(R.id.toolbar);
+                assertEquals("artist:test + 猫", bar.getQuery().toString());
+                assertTrue(bar.getEditText().hasFocus());
+                assertEquals(bar.getQuery().length(), bar.getEditText().getSelectionStart());
+                bar.setQuery("unfinished draft");
+                bar.hide();
+                controller.recreate();
+                bar = controller.get().findViewById(R.id.toolbar);
+                assertEquals("unfinished draft", bar.getQuery().toString());
+                assertFalse(bar.getEditText().hasFocus());
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
     @Test public void filterSearchActionStaysWithinTheViewport() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);

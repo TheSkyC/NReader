@@ -37,6 +37,38 @@ import static org.junit.Assert.*;
 public class MainActivityRequestTest {
     @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
 
+    @Test public void searchActionPassesCurrentSearchQueryToEditor() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("fixture").body(ResponseBody.create("{}", null)).build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent launch = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".SEARCHMODE", true)
+                .putExtra(app.getPackageName() + ".QUERY", "artist:test + 猫");
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, launch).setup()) {
+                MainActivity activity = controller.get();
+                android.view.Menu menu = new androidx.appcompat.view.menu.MenuBuilder(activity);
+                activity.onOptionsItemSelected(menu.add(0, R.id.search, 0, "Search"));
+                android.content.Intent opened = Shadows.shadowOf(activity).getNextStartedActivity();
+                assertEquals(SearchActivity.class.getName(), opened.getComponent().getClassName());
+                assertEquals("artist:test + 猫", opened.getStringExtra(app.getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA));
+                assertTrue(opened.getBooleanExtra(app.getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, false));
+            }
+        } finally {
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+        }
+    }
+
     @Test public void imageRecoveryFollowsPolicyAndActivityLifecycle() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);

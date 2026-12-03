@@ -88,6 +88,8 @@ public class SearchActivity extends GeneralActivity {
     static final String SEARCH_SUBMITTED_EXTRA = ".SEARCH_SUBMITTED";
     static final String ACCOUNT_TAGS_EXTRA = ".SEARCH_ACCOUNT_TAGS";
     static final String ACCOUNT_TAGS_EXPECTED_EXTRA = ".SEARCH_ACCOUNT_TAGS_EXPECTED";
+    static final String INITIAL_QUERY_EXTRA = ".SEARCH_INITIAL_QUERY";
+    static final String FOCUS_SEARCH_EXTRA = ".SEARCH_FOCUS";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
     private Ranges ranges = new Ranges();
@@ -137,7 +139,8 @@ public class SearchActivity extends GeneralActivity {
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
         restoreSearchExpanded = savedInstanceState != null
-            && savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false);
+            ? savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false)
+            : getIntent().getBooleanExtra(getPackageName() + FOCUS_SEARCH_EXTRA, false);
         if (savedInstanceState != null) {
             Ranges savedRanges = savedInstanceState.getParcelable("search.ranges");
             if (savedRanges != null) ranges = savedRanges;
@@ -173,6 +176,13 @@ public class SearchActivity extends GeneralActivity {
         });
         if (savedInstanceState != null)
             setSearchText(savedInstanceState.getString("search.query", ""));
+        else {
+            String initialQuery = getIntent().getStringExtra(getPackageName() + INITIAL_QUERY_EXTRA);
+            if (initialQuery != null) {
+                setSearchText(initialQuery);
+                searchBar.getEditText().setSelection(searchBar.getEditText().length());
+            }
+        }
         RecyclerView recyclerView = findViewById(R.id.recycler);
         findViewById(R.id.search_submit).setEnabled(false);
         findViewById(R.id.search_clear_filters).setEnabled(false);

@@ -454,6 +454,10 @@ public class InspectorV3 extends Thread implements Parcelable {
         dest.writeParcelable(ranges, flags);
     }
 
+    public String getSearchQuery() {
+        return query;
+    }
+
     public String getSearchTitle() {
         //triggered only when in searchMode
         if (!query.isEmpty()) return query;
