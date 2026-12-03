@@ -2,6 +2,7 @@ package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -54,7 +55,7 @@ public class FeedbackSearchDeviceTest {
         try {
             instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(
                 "Unable to load tags", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
-                "device-cancel-action", 10000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
+                "device-cancel-action", 3000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
             SystemClock.sleep(1500);
             Rect bounds = new Rect();
             int[] root = new int[2];
@@ -73,18 +74,27 @@ public class FeedbackSearchDeviceTest {
             float y = bounds.centerY() + root[1];
             long now = SystemClock.uptimeMillis();
             MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
-            MotionEvent cancel = MotionEvent.obtain(now, now + 100, MotionEvent.ACTION_CANCEL, x, y, 0);
             try {
                 instrumentation.sendPointerSync(down);
-                instrumentation.sendPointerSync(cancel);
+                SystemClock.sleep(3500);
+                instrumentation.runOnMainSync(() -> assertNotNull("Pressed feedback must remain visible",
+                    findText(activity.findViewById(android.R.id.content), "Unable to load tags")));
+                MotionEvent cancel = MotionEvent.obtain(now, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, y, 0);
+                try {
+                    instrumentation.sendPointerSync(cancel);
+                } finally {
+                    cancel.recycle();
+                }
             } finally {
                 down.recycle();
-                cancel.recycle();
             }
             instrumentation.waitForIdleSync();
             assertEquals("Action must receive the press", 1, downs.get());
             assertEquals("Action must receive cancellation", 1, cancels.get());
             assertEquals("Cancelled action must not run", 0, calls.get());
+            SystemClock.sleep(3500);
+            instrumentation.runOnMainSync(() -> assertNull("Feedback should expire after cancellation",
+                findText(activity.findViewById(android.R.id.content), "Unable to load tags")));
         } finally {
             instrumentation.runOnMainSync(activity::finishAndRemoveTask);
         }
