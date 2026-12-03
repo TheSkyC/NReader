@@ -246,3 +246,14 @@ jobs:
                         app/build/test-results/
                     if-no-files-found: warn
                     retention-days: 14
+
+            -   name: Upload JVM crash logs
+                if: failure()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: JVM crash logs ${{ matrix.flavor }}
+                    path: |
+                        hs_err_pid*.log
+                        app/hs_err_pid*.log
+                    if-no-files-found: ignore
+                    retention-days: 14
