@@ -16,8 +16,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.NestedScrollView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -37,6 +40,73 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class FeedbackSearchDeviceTest {
+    @Test public void feedbackActionRemainsUsableWithKeyboardVisible() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicInteger calls = new AtomicInteger();
+        try {
+            instrumentation.runOnMainSync(() -> {
+                InlineSearchBar search = activity.findViewById(R.id.toolbar);
+                search.show();
+                View input = search.getEditText();
+                input.requestFocus();
+                input.post(() -> ((InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE))
+                    .showSoftInput(input, InputMethodManager.SHOW_IMPLICIT));
+            });
+            long deadline = SystemClock.elapsedRealtime() + 10000;
+            AtomicReference<Boolean> keyboardVisible = new AtomicReference<>(false);
+            do {
+                instrumentation.runOnMainSync(() -> {
+                    WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(activity.findViewById(android.R.id.content));
+                    keyboardVisible.set(insets != null && insets.isVisible(WindowInsetsCompat.Type.ime()));
+                });
+                if (keyboardVisible.get()) break;
+                SystemClock.sleep(100);
+            } while (SystemClock.elapsedRealtime() < deadline);
+            assertTrue("Keyboard must actually be visible", keyboardVisible.get());
+            instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(
+                "Unable to load tags", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "device-ime-error", 30000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
+            SystemClock.sleep(1500);
+            instrumentation.waitForIdleSync();
+            Rect bounds = new Rect();
+            int[] root = new int[2];
+            instrumentation.runOnMainSync(() -> {
+                View input = ((InlineSearchBar) activity.findViewById(R.id.toolbar)).getEditText();
+                assertTrue("Search input should retain focus", input.hasFocus());
+                WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(activity.findViewById(android.R.id.content));
+                assertTrue("Keyboard should remain visible", insets != null && insets.isVisible(WindowInsetsCompat.Type.ime()));
+                View action = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(action);
+                assertTrue("Feedback action must be visible", action.getGlobalVisibleRect(bounds));
+                assertEquals("Feedback action must not be clipped horizontally", action.getWidth(), bounds.width());
+                assertEquals("Feedback action must not be clipped vertically", action.getHeight(), bounds.height());
+                action.getRootView().getLocationOnScreen(root);
+            });
+            float x = bounds.centerX() + root[0];
+            float y = bounds.centerY() + root[1];
+            long now = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+            MotionEvent up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, x, y, 0);
+            try {
+                instrumentation.sendPointerSync(down);
+                instrumentation.sendPointerSync(up);
+            } finally {
+                down.recycle();
+                up.recycle();
+            }
+            instrumentation.waitForIdleSync();
+            assertEquals(1, calls.get());
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void feedbackPreservesAccessibilityFocusInCompactSearch() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
