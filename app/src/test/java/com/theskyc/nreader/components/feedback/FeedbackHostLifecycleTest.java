@@ -1130,6 +1130,38 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void cancelledCardPressResumesTimeoutWithoutInvokingAction() {
+        ActivityController<SlotFeedbackActivity> activityController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = activityController;
+        SlotFeedbackActivity activity = activityController.setup().get();
+        AtomicInteger actionCalls = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Unavailable", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.NORMAL, "retry", 1000, false, "Retry",
+            ignored -> actionCalls.incrementAndGet()));
+        View root = activity.findViewById(android.R.id.content);
+        layout(root);
+        ViewGroup slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup host = (ViewGroup) slot.getChildAt(0);
+        View card = host.getChildAt(0);
+        assertNotNull(findAction(card));
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(500, TimeUnit.MILLISECONDS);
+        long downTime = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, 1, 1, 0);
+        assertTrue(card.dispatchTouchEvent(down));
+        down.recycle();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS);
+        assertEquals(View.VISIBLE, slot.getVisibility());
+        MotionEvent cancel = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 1, 1, 0);
+        card.dispatchTouchEvent(cancel);
+        cancel.recycle();
+        assertEquals(0, actionCalls.get());
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+        assertEquals(View.GONE, slot.getVisibility());
+        assertEquals(0, actionCalls.get());
+    }
+
+    @Test
     public void touchFromReplacedCardDoesNotPauseReplacementTimeout() {
         ActivityController<SlotFeedbackActivity> activityController =
             Robolectric.buildActivity(SlotFeedbackActivity.class);
