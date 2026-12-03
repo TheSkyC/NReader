@@ -215,13 +215,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
 
     private void loadHeaderCover(ViewHolder holder) {
         ImageView cover = holder.master.findViewById(R.id.gallery_cover);
-        ViewGroup.LayoutParams coverParams = cover.getLayoutParams();
-        boolean shell = gallery instanceof SimpleGallery;
-        coverParams.width = context.getResources().getDimensionPixelSize(
-            shell ? R.dimen.gallery_shell_cover_width : R.dimen.gallery_detail_cover_width);
-        coverParams.height = context.getResources().getDimensionPixelSize(
-            shell ? R.dimen.gallery_shell_cover_height : R.dimen.gallery_detail_cover_height);
-        cover.setLayoutParams(coverParams);
         if (initialCover != null) {
             ImageDownloadUtility.transferDetailCover(initialCover, cover);
             initialCover = null;

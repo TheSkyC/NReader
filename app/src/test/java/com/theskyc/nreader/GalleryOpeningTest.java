@@ -472,7 +472,9 @@ public class GalleryOpeningTest {
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(200).message("OK").body(ResponseBody.create(DETAIL, null)).build();
             }).build();
-            Gallery full = new Gallery(application, DETAIL, null, false);
+            String listTitle = "A long gallery title that wraps onto several lines before details load";
+            Gallery full = new Gallery(application,
+                DETAIL.replace("\"pretty\":\"Test\"", "\"pretty\":\"" + listTitle + "\""), null, false);
             String withLanguage = DETAIL.replace("\"num_pages\":1,",
                 "\"num_pages\":1,\"tags\":[{\"id\":12227,\"count\":1,\"name\":\"english\",\"type\":\"language\"}],");
             Gallery english = new Gallery(application, withLanguage, null, false);
@@ -483,13 +485,20 @@ public class GalleryOpeningTest {
                 GalleryActivity activity = controller.get();
                 assertTrue(entered.await(5, TimeUnit.SECONDS));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals("Test", activity.getTitle().toString());
+                assertEquals(listTitle, activity.getTitle().toString());
                 assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_error).getVisibility());
                 View shellCover = activity.findViewById(R.id.gallery_cover);
-                assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_shell_cover_height),
+                assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height),
                     shellCover.getLayoutParams().height);
+                int shellCoverWidth = shellCover.getLayoutParams().width;
+                View header = (View) shellCover.getParent().getParent();
+                int headerWidth = Math.round(320 * activity.getResources().getDisplayMetrics().density);
+                header.measure(View.MeasureSpec.makeMeasureSpec(headerWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                header.layout(0, 0, headerWidth, header.getMeasuredHeight());
+                int loadingButtonTop = ((View) activity.findViewById(R.id.gallery_read).getParent()).getTop();
                 assertTrue(((CircularProgressIndicator) activity.findViewById(R.id.gallery_read_progress)).isIndeterminate());
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());
@@ -520,6 +529,12 @@ public class GalleryOpeningTest {
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
                 assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height),
                     activity.findViewById(R.id.gallery_cover).getLayoutParams().height);
+                assertEquals(shellCoverWidth, activity.findViewById(R.id.gallery_cover).getLayoutParams().width);
+                View loadedHeader = (View) activity.findViewById(R.id.gallery_cover).getParent().getParent();
+                loadedHeader.measure(View.MeasureSpec.makeMeasureSpec(headerWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                loadedHeader.layout(0, 0, headerWidth, loadedHeader.getMeasuredHeight());
+                assertEquals(loadingButtonTop, ((View) activity.findViewById(R.id.gallery_read).getParent()).getTop());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_shell_language).getVisibility());
                 assertEquals("ID 117", ((android.widget.TextView) activity.findViewById(R.id.id_num)).getText().toString());
                 activity.findViewById(R.id.id_num).performClick();
