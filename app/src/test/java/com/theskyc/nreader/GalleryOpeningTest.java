@@ -487,6 +487,9 @@ public class GalleryOpeningTest {
                 assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                View shellCover = activity.findViewById(R.id.gallery_cover);
+                assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_shell_cover_height),
+                    shellCover.getLayoutParams().height);
                 assertTrue(((CircularProgressIndicator) activity.findViewById(R.id.gallery_read_progress)).isIndeterminate());
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());
@@ -515,6 +518,8 @@ public class GalleryOpeningTest {
                     Thread.sleep(10);
                 }
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
+                assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height),
+                    activity.findViewById(R.id.gallery_cover).getLayoutParams().height);
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_shell_language).getVisibility());
                 assertEquals("ID 117", ((android.widget.TextView) activity.findViewById(R.id.id_num)).getText().toString());
                 activity.findViewById(R.id.id_num).performClick();
