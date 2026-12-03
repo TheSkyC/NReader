@@ -162,7 +162,7 @@ public final class FeedbackCenter {
     }
 
     private static void refreshSearchAccessibility(GeneralActivity activity, boolean clear) {
-        int[] ids = {R.id.search_view, R.id.favorite_search_view};
+        int[] ids = {R.id.search_view};
         for (int id : ids) {
             View view = activity.findViewById(id);
             if (view instanceof ResultsSearchView) {

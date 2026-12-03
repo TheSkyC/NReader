@@ -11,7 +11,7 @@ import android.os.Looper;
 import android.view.inputmethod.EditorInfo;
 
 import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
@@ -54,7 +54,7 @@ public class MainFavoriteSearchMaterial3Test {
             try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
                 MainActivity activity = controller.get();
                 SearchBar bar = activity.findViewById(R.id.favorite_search_bar);
-                SearchView search = activity.findViewById(R.id.favorite_search_view);
+                InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
                 assertTrue(bar.isShown());
                 assertFalse(bar.getMenu().findItem(R.id.search).isVisible());
                 assertFalse(bar.getMenu().findItem(R.id.save_search_plan).isVisible());
@@ -73,10 +73,10 @@ public class MainFavoriteSearchMaterial3Test {
             try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, intent)
                 .create(state).start().resume().visible()) {
                 MainActivity restored = controller.get();
-                SearchView search = restored.findViewById(R.id.favorite_search_view);
+                InlineSearchBar search = restored.findViewById(R.id.favorite_search_bar);
                 InspectorV3 inspector = ReflectionHelpers.getField(restored, "inspector");
                 assertTrue(inspector.getUrl().contains("q=submitted"));
-                assertTrue(search.isShowing());
+                assertTrue(search.isEditing());
                 assertEquals("unfinished draft", search.getEditText().getText().toString());
                 restored.getOnBackPressedDispatcher().onBackPressed();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();

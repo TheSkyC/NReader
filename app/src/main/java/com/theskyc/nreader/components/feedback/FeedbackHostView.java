@@ -679,6 +679,8 @@ final class FeedbackHostView extends FrameLayout {
         if (searchImeDismissRequested) return false;
         com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
         View toolbar = activity.findViewById(R.id.toolbar);
+        if (!(toolbar instanceof com.theskyc.nreader.components.widgets.InlineSearchBar))
+            toolbar = activity.findViewById(R.id.favorite_search_bar);
         View editor = search != null && search.isShowing() ? search.getEditText()
             : toolbar instanceof com.theskyc.nreader.components.widgets.InlineSearchBar
                 ? ((com.theskyc.nreader.components.widgets.InlineSearchBar) toolbar).getEditText() : null;
@@ -790,9 +792,11 @@ final class FeedbackHostView extends FrameLayout {
     @Nullable
     private Point nonHomeCardPosition(int cardWidth, int safeTop) {
         if (card == null || card.getHeight() <= 0 || getHeight() <= 0) return null;
+        View favoriteSearch = activity.findViewById(R.id.favorite_search_bar);
         if (activity.findViewById(R.id.search_view) != null
-            || activity.findViewById(R.id.favorite_search_view) != null
-            || activity.findViewById(R.id.toolbar) instanceof com.theskyc.nreader.components.widgets.InlineSearchBar)
+            || activity.findViewById(R.id.toolbar) instanceof com.theskyc.nreader.components.widgets.InlineSearchBar
+            || (favoriteSearch instanceof com.theskyc.nreader.components.widgets.InlineSearchBar
+                && favoriteSearch.isShown()))
             return null;
         int[] hostLocation = new int[2];
         getLocationOnScreen(hostLocation);

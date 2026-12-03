@@ -246,7 +246,7 @@ public class FeedbackHostLifecycleTest {
             Robolectric.buildActivity(FavoriteLayoutFeedbackActivity.class);
         controller = activityController;
         FavoriteLayoutFeedbackActivity activity = activityController.setup().get();
-        ResultsSearchView search = activity.findViewById(R.id.favorite_search_view);
+        InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
         View results = activity.findViewById(R.id.master_layout);
         ViewGroup originalParent = (ViewGroup) results.getParent();
         View page = activity.findViewById(R.id.refresher);
@@ -258,7 +258,7 @@ public class FeedbackHostLifecycleTest {
         search.show();
         org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertSame(originalParent, results.getParent());
-        assertSame(activity.findViewById(R.id.favorite_search_bar), search.getEditText().getParent());
+        assertSame(activity.findViewById(R.id.favorite_search_bar), search.getEditText().getParent().getParent());
         assertTrue(accessiblePath(host));
         assertTrue(accessiblePath(page));
         assertTrue(accessiblePath(activity.findViewById(R.id.toolbar)));
@@ -2041,8 +2041,7 @@ public class FeedbackHostLifecycleTest {
             super.onCreate(savedInstanceState);
             setTheme(R.style.AppTheme_Material3);
             setContentView(R.layout.app_bar_favorites);
-            ResultsSearchView search = findViewById(R.id.favorite_search_view);
-            search.setupWithSearchBar(findViewById(R.id.favorite_search_bar));
+            findViewById(R.id.favorite_search_bar).setVisibility(View.VISIBLE);
         }
     }
 

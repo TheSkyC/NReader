@@ -14,7 +14,7 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.Test;
@@ -42,7 +42,7 @@ public class FavoriteSearchTest {
                 FavoriteActivity activity = controller.get();
                 awaitCount(activity, 0);
                 View root = activity.findViewById(android.R.id.content);
-                SearchView search = activity.findViewById(R.id.favorite_search_view);
+                InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
                 search.show();
                 search.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -76,7 +76,7 @@ public class FavoriteSearchTest {
                 assertEquals(activity.getString(R.string.favorites_empty), message.getText().toString());
                 assertEquals(View.GONE, retry.getVisibility());
 
-                SearchView search = activity.findViewById(R.id.favorite_search_view);
+                InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
                 search.getEditText().setText("no match");
                 assertEquals(View.GONE, state.getVisibility());
                 awaitCount(activity, 0);
@@ -134,10 +134,10 @@ public class FavoriteSearchTest {
                 assertTrue(browser.isVisible());
                 assertFalse(((androidx.appcompat.view.menu.MenuItemImpl) browser).requestsActionButton());
                 assertFalse(((androidx.appcompat.view.menu.MenuItemImpl) browser).requiresActionButton());
-                SearchView search = activity.findViewById(R.id.favorite_search_view);
+                InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertSame(searchBar, search.getEditText().getParent());
+                assertTrue(isInside(search.getEditText(), searchBar));
                 assertFalse(isInside(activity.findViewById(R.id.recycler), search));
                 search.getEditText().setText("Synthetic");
                 awaitCount(activity, 1);
@@ -149,7 +149,7 @@ public class FavoriteSearchTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertFalse(activity.isFinishing());
                 assertFalse(isInside(activity.findViewById(R.id.recycler), search));
-                assertSame(searchBar, search.getEditText().getParent());
+                assertTrue(isInside(search.getEditText(), searchBar));
                 activity.onSaveInstanceState(state);
                 assertEquals("Synthetic", state.getString("favorite_query"));
                 assertFalse(state.getBoolean("favorite_search_expanded"));
@@ -159,11 +159,11 @@ public class FavoriteSearchTest {
                 SearchBar searchBar = activity.findViewById(R.id.favorite_search_bar);
                 Menu menu = searchBar.getMenu();
                 activity.onCreateOptionsMenu(menu);
-                SearchView search = activity.findViewById(R.id.favorite_search_view);
-                assertFalse(search.isShowing());
+                InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
+                assertFalse(search.isEditing());
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertSame(searchBar, search.getEditText().getParent());
+                assertTrue(isInside(search.getEditText(), searchBar));
                 assertEquals("Synthetic", search.getEditText().getText().toString());
                 search.getEditText().setText("");
                 Bundle cleared = new Bundle();
@@ -198,7 +198,7 @@ public class FavoriteSearchTest {
                 assertEquals(2, activity.getActualPage());
                 androidx.recyclerview.widget.RecyclerView recycler = activity.findViewById(R.id.recycler);
                 assertEquals(1024, recycler.getAdapter().getItemId(0));
-                assertTrue(((SearchView) activity.findViewById(R.id.favorite_search_view)).isShowing());
+                assertTrue(((InlineSearchBar) activity.findViewById(R.id.favorite_search_bar)).isEditing());
             }
             Thread.sleep(100);
             Shadows.shadowOf(Looper.getMainLooper()).idle();

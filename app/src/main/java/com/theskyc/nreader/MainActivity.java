@@ -56,8 +56,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.button.MaterialButton;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.navigation.NavigationView;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
@@ -198,8 +197,7 @@ public class MainActivity extends BaseActivity
     @Nullable private CachedContentStatus cachedContentStatus;
     private InspectorV3 inspector = null;
     private NavigationView navigationView;
-    private SearchBar favoriteSearchBar;
-    private SearchView favoriteSearchView;
+    private InlineSearchBar favoriteSearchBar;
     private String favoriteQuery = "";
     @Nullable private String activeFavoriteQuery;
     private boolean favoriteSearchExpanded;
@@ -344,7 +342,7 @@ public class MainActivity extends BaseActivity
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (modeType == ModeType.FAVORITE && favoriteSearchView.isShowing())
+                if (modeType == ModeType.FAVORITE && favoriteSearchBar.isEditing())
                     hideFavoriteSearch();
                 else if (drawerLayout.isDrawerOpen(GravityCompat.START))
                     drawerLayout.closeDrawer(GravityCompat.START);
@@ -362,7 +360,7 @@ public class MainActivity extends BaseActivity
         super.onSaveInstanceState(outState);
         outState.putString(FAVORITE_SEARCH_QUERY_STATE, favoriteQuery);
         outState.putBoolean(FAVORITE_SEARCH_EXPANDED_STATE,
-            favoriteSearchView != null && favoriteSearchView.isShowing());
+            favoriteSearchExpanded || (favoriteSearchBar != null && favoriteSearchBar.isEditing()));
         if (modeType == ModeType.FAVORITE && inspector != null) {
             outState.putString(FAVORITE_SEARCH_ACTIVE_STATE, activeFavoriteQuery);
             outState.putInt(FAVORITE_SEARCH_PAGE_STATE, inspector.getPage());
@@ -764,18 +762,16 @@ public class MainActivity extends BaseActivity
             favoriteSearchBar.setVisibility(View.VISIBLE);
             favoriteSearchBar.setHint(R.string.favorite_online_manga);
             setSupportActionBar(favoriteSearchBar);
-            favoriteSearchView.setupWithSearchBar(favoriteSearchBar);
-            favoriteSearchView.getEditText().setHint(R.string.search);
-            favoriteSearchView.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-            favoriteSearchView.getEditText().addTextChangedListener(new TextWatcher() {
+            favoriteSearchBar.getEditText().setHint(R.string.search);
+            favoriteSearchBar.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+            favoriteSearchBar.getEditText().addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                     favoriteQuery = s.toString();
-                    favoriteSearchBar.setText(favoriteQuery);
                 }
                 @Override public void afterTextChanged(Editable s) { }
             });
-            favoriteSearchView.getEditText().setOnEditorActionListener((view, actionId, event) -> {
+            favoriteSearchBar.getEditText().setOnEditorActionListener((view, actionId, event) -> {
                 if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
                 submitFavoriteSearch();
                 return true;
@@ -788,11 +784,8 @@ public class MainActivity extends BaseActivity
                 activeFavoriteQuery = Uri.parse(inspector.getUrl()).getQueryParameter("q");
                 favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
             }
-            favoriteSearchView.setText(favoriteQuery);
-            favoriteSearchBar.setText(favoriteQuery);
-            if (favoriteSearchExpanded) favoriteSearchView.show();
+            favoriteSearchBar.setQuery(favoriteQuery);
         } else {
-            favoriteSearchView.setVisibility(View.GONE);
             favoriteSearchBar.setVisibility(View.GONE);
             toolbar.setVisibility(View.VISIBLE);
             setSupportActionBar(toolbar);
@@ -809,15 +802,13 @@ public class MainActivity extends BaseActivity
         activeFavoriteQuery = normalizedQuery;
         inspector = InspectorV3.favoriteInspector(this, normalizedQuery, 1, resetDataset);
         startInspector();
-        favoriteSearchBar.setText(favoriteQuery);
         hideFavoriteSearch();
     }
 
     private void hideFavoriteSearch() {
-        favoriteSearchView.hide();
+        favoriteSearchBar.hide();
         favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
-        favoriteSearchView.setText(favoriteQuery);
-        favoriteSearchBar.setText(favoriteQuery);
+        favoriteSearchBar.setQuery(favoriteQuery);
     }
 
     @Override
@@ -949,7 +940,6 @@ public class MainActivity extends BaseActivity
         masterLayout = findViewById(R.id.master_layout);
         toolbar = findViewById(R.id.toolbar);
         favoriteSearchBar = findViewById(R.id.favorite_search_bar);
-        favoriteSearchView = findViewById(R.id.favorite_search_view);
         navigationView = findViewById(R.id.nav_view);
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
@@ -1415,6 +1405,10 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onResume() {
         super.onResume();
+        if (modeType == ModeType.FAVORITE && favoriteSearchExpanded) {
+            favoriteSearchBar.show();
+            favoriteSearchExpanded = false;
+        }
         startupUpdateHandler.post(refreshStartupUpdate);
         Login.initLogin(this);
         refreshAccountHeader();

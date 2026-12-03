@@ -333,11 +333,11 @@ public class MainActivityRequestTest {
                 com.theskyc.nreader.components.views.CacheStatusIndicator indicator =
                     activity.findViewById(R.id.cached_content_indicator);
                 android.view.View button = activity.findViewById(R.id.cached_content_indicator_button);
-                com.google.android.material.search.SearchView search = activity.findViewById(R.id.favorite_search_view);
+                com.theskyc.nreader.components.widgets.InlineSearchBar search = activity.findViewById(R.id.favorite_search_bar);
                 indicator.showStatus(false, "Cached content");
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(8));
-                assertTrue(search.isShowing());
+                assertTrue(search.isEditing());
                 assertEquals(android.view.View.GONE, button.getVisibility());
                 search.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));

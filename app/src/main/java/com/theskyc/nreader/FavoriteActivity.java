@@ -26,12 +26,10 @@ import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.PageSwitcher;
-import com.theskyc.nreader.components.widgets.ResultsSearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
 
 import java.util.Objects;
 
@@ -45,8 +43,7 @@ public class FavoriteActivity extends BaseActivity {
     private FavoriteAdapter adapter = null;
     private boolean sortByTitle = false;
     private PageSwitcher pageSwitcher;
-    private SearchBar searchBar;
-    private SearchView searchView;
+    private InlineSearchBar searchBar;
     private String query = "";
     private boolean searchExpanded;
     private boolean applyingPages;
@@ -79,9 +76,7 @@ public class FavoriteActivity extends BaseActivity {
         actionBar.setTitle(R.string.favorite_manga);
         searchBar.setNavigationIcon(R.drawable.ic_arrow_back);
         searchBar.setNavigationOnClickListener(view -> finish());
-        searchView = findViewById(R.id.favorite_search_view);
-        searchView.setupWithSearchBar(searchBar);
-        searchView.getEditText().setHint(R.string.search);
+        searchBar.getEditText().setHint(R.string.search);
         pageSwitcher = findViewById(R.id.page_switcher);
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
@@ -100,13 +95,12 @@ public class FavoriteActivity extends BaseActivity {
                 if (adapter != null && !applyingPages) adapter.changePage();
             }
         });
-        searchView.getEditText().addTextChangedListener(new TextWatcher() {
+        searchBar.getEditText().addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 String newQuery = s.toString();
                 if (query.equals(newQuery)) return;
                 query = newQuery;
-                searchBar.setText(query);
                 if (restoringQuery) return;
                 applyingPages = true;
                 pageSwitcher.setActualPage(1);
@@ -117,14 +111,12 @@ public class FavoriteActivity extends BaseActivity {
         });
         if (!query.isEmpty()) {
             restoringQuery = true;
-            searchView.setText(query);
-            searchBar.setText(query);
+            searchBar.setQuery(query);
             restoringQuery = false;
         }
-        if (searchExpanded) searchView.show();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (searchView.isShowing()) searchView.hide();
+                if (searchBar.isEditing()) searchBar.hide();
                 else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
@@ -195,13 +187,17 @@ public class FavoriteActivity extends BaseActivity {
         refresher.setRefreshing(true);
         adapter.filter(query);
         super.onResume();
+        if (searchExpanded) {
+            searchBar.show();
+            searchExpanded = false;
+        }
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("favorite_query", query);
-        state.putBoolean("favorite_search_expanded", searchView != null && searchView.isShowing());
+        state.putBoolean("favorite_search_expanded", searchExpanded || (searchBar != null && searchBar.isEditing()));
         state.putBoolean("favorite_sort_title", sortByTitle);
         state.putInt("favorite_page", getActualPage());
     }
