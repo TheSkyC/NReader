@@ -1,7 +1,8 @@
 # Tag translation feed
 
-This directory contains an unsigned beta feed. The manifest references immutable
-translation payloads; the Android client does not include the attribution files
+This directory contains translation feed manifests and immutable payloads.
+`manifest-v2.json` is signed; `manifest.json` is the unsigned v1 manifest.
+The Android client does not include the attribution files
 when downloading a payload. Keep this notice and the applicable license with a
 copy of the translation when sharing it separately.
 
@@ -36,8 +37,9 @@ code and other components have their own licenses; see the repository's
 
 The v1 manifest provides a digest for detecting byte mismatches, but does not
 authenticate a publisher or protect a first-time installation from replay. See
-the [distribution contract](../../docs/tag-translation-distribution.md) for
-the beta feed's limitations.
+the [distribution contract](../../docs/tag-translation-distribution.md) and
+[signed feed contract](../../docs/tag-feed-signatures.md) for the respective
+formats and limitations.
 
 ## Contribute translations
 

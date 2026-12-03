@@ -5,14 +5,14 @@ body:
   - type: checkboxes
     attributes:
       label: Checklist
-      description: Please confirm that you have done following steps.
+      description: Please search for an existing report before submitting.
       options:
-        - label: I have looked at the common issues and ways to fix them in the [NReader wiki](https://github.com/TheSkyC/NReader/wiki)
-          required: true
         - label: I have searched the existing issues for the same bug
           required: true
-        - label: I have attached the log file as an attachment to this issue
-          required: true
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Remove credentials, tokens, personal data, and sensitive content from any logs or screenshots. Report security vulnerabilities privately as described in the security policy.
   - type: textarea
     attributes:
       label: Describe the bug
