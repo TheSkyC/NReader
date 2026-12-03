@@ -16,7 +16,7 @@ import android.widget.ImageButton;
 import androidx.appcompat.widget.ActionMenuView;
 
 import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.Test;
@@ -66,46 +66,46 @@ public class LocalSearchMaterial3Test {
         try (ActivityController<LocalActivity> controller =
                  Robolectric.buildActivity(LocalActivity.class).setup()) {
             LocalActivity activity = controller.get();
-            SearchBar searchBar = activity.findViewById(R.id.toolbar);
-            SearchView searchView = activity.findViewById(R.id.search_view);
+            InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
+            InlineSearchBar searchView = searchBar;
             EditText input = searchView.getEditText();
-            assertFalse(searchView.isShowing());
-            assertSame(searchBar, input.getParent());
+            assertFalse(searchView.isEditing());
+            assertTrue(isInside(input, searchBar));
             assertEquals(null, input.getBackground());
             assertEquals(searchBar.getTextView().getTextSize(), input.getTextSize(), 0f);
             int textColor = input.getCurrentTextColor();
             int hintColor = input.getHintTextColors().getDefaultColor();
 
             searchBar.performClick();
-            assertTrue(searchView.isShowing());
+            assertTrue(searchView.isEditing());
             View content = activity.findViewById(R.id.master_layout);
             assertSame(input, searchView.getEditText());
-            assertSame(searchBar, input.getParent());
+            assertTrue(isInside(input, searchBar));
             assertEquals(null, input.getBackground());
             assertEquals(textColor, input.getCurrentTextColor());
             assertEquals(hintColor, input.getHintTextColors().getDefaultColor());
             assertEquals(searchBar.getTextView().getTextSize(), input.getTextSize(), 0f);
             assertEquals(1f, ((View) content.getParent()).getAlpha(), 0f);
             Shadows.shadowOf(Looper.getMainLooper()).idle();
-            assertTrue(searchView.isShowing());
+            assertTrue(searchView.isEditing());
             assertSame(input, searchView.getEditText());
-            assertSame(searchBar, input.getParent());
-            searchView.setText("local fixture");
+            assertTrue(isInside(input, searchBar));
+            searchView.setQuery("local fixture");
 
             controller.recreate();
             LocalActivity restored = controller.get();
-            SearchBar restoredBar = restored.findViewById(R.id.toolbar);
-            SearchView restoredView = restored.findViewById(R.id.search_view);
-            assertTrue(restoredView.isShowing());
-            assertSame(restoredBar, restoredView.getEditText().getParent());
+            InlineSearchBar restoredBar = restored.findViewById(R.id.toolbar);
+            InlineSearchBar restoredView = restoredBar;
+            assertTrue(restoredView.isEditing());
+            assertTrue(isInside(restoredView.getEditText(), restoredBar));
             assertEquals("local fixture", restored.getQuery());
             assertEquals("local fixture", restoredView.getEditText().getText().toString());
 
             restored.getOnBackPressedDispatcher().onBackPressed();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
-            assertFalse(restoredView.isShowing());
+            assertFalse(restoredView.isEditing());
             assertFalse(restored.isFinishing());
-            assertSame(restoredBar, restoredView.getEditText().getParent());
+            assertTrue(isInside(restoredView.getEditText(), restoredBar));
             assertEquals("local fixture", restoredView.getEditText().getText().toString());
             View root = restored.findViewById(android.R.id.content);
             View results = restored.findViewById(R.id.master_layout);
@@ -118,9 +118,9 @@ public class LocalSearchMaterial3Test {
                 assertTrue("download results extend below the viewport: " + bottom, bottom <= root.getHeight());
             }
             restoredBar.performClick();
-            assertSame(restoredBar, restoredView.getEditText().getParent());
+            assertTrue(isInside(restoredView.getEditText(), restoredBar));
             assertEquals(1f, ((View) restored.findViewById(R.id.master_layout).getParent()).getAlpha(), 0f);
-            assertEquals("local fixture", restoredView.getText().toString());
+            assertEquals("local fixture", restoredView.getQuery().toString());
         }
     }
 

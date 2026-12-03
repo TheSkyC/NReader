@@ -678,7 +678,11 @@ final class FeedbackHostView extends FrameLayout {
     private boolean hideSearchImeWhenFallbackCannotFit(int cardTop) {
         if (searchImeDismissRequested) return false;
         com.theskyc.nreader.components.widgets.ResultsSearchView search = activity.findViewById(R.id.search_view);
-        if (search == null || !search.isShowing() || !search.getEditText().hasFocus()) return false;
+        View toolbar = activity.findViewById(R.id.toolbar);
+        View editor = search != null && search.isShowing() ? search.getEditText()
+            : toolbar instanceof com.theskyc.nreader.components.widgets.InlineSearchBar
+                ? ((com.theskyc.nreader.components.widgets.InlineSearchBar) toolbar).getEditText() : null;
+        if (editor == null || !editor.hasFocus()) return false;
         View root = activity.getWindow().getDecorView().getRootView();
         if (root.getPaddingBottom() < dp(64)) return false;
         int availableHeight = Math.max(0, getHeight() - cardTop);
@@ -691,7 +695,7 @@ final class FeedbackHostView extends FrameLayout {
         InputMethodManager inputMethodManager = (InputMethodManager) activity.getSystemService(
             Context.INPUT_METHOD_SERVICE);
         if (inputMethodManager != null) {
-            inputMethodManager.hideSoftInputFromWindow(search.getEditText().getWindowToken(), 0);
+            inputMethodManager.hideSoftInputFromWindow(editor.getWindowToken(), 0);
         }
         return true;
     }
@@ -787,7 +791,9 @@ final class FeedbackHostView extends FrameLayout {
     private Point nonHomeCardPosition(int cardWidth, int safeTop) {
         if (card == null || card.getHeight() <= 0 || getHeight() <= 0) return null;
         if (activity.findViewById(R.id.search_view) != null
-            || activity.findViewById(R.id.favorite_search_view) != null) return null;
+            || activity.findViewById(R.id.favorite_search_view) != null
+            || activity.findViewById(R.id.toolbar) instanceof com.theskyc.nreader.components.widgets.InlineSearchBar)
+            return null;
         int[] hostLocation = new int[2];
         getLocationOnScreen(hostLocation);
         int visibleTop = hostLocation[1];

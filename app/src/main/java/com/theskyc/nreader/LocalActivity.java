@@ -24,13 +24,12 @@ import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.classes.MultichoiceAdapter;
 import com.theskyc.nreader.components.widgets.GalleryListGrid;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.appbar.AppBarLayout;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -57,12 +56,11 @@ public class LocalActivity extends BaseActivity {
 
         @Override
         public void firstChoice() {
-            if (searchView.isShowing()) searchView.hide();
+            if (searchBar.isEditing()) searchBar.hide();
             ((AppBarLayout) findViewById(R.id.local_app_bar)).setExpanded(true, true);
         }
     };
-    private SearchBar searchBar;
-    private SearchView searchView;
+    private InlineSearchBar searchBar;
     private GalleryListGrid listGrid;
     private int idGalleryPosition = -1;
     private File folder = Global.MAINFOLDER;
@@ -83,10 +81,8 @@ public class LocalActivity extends BaseActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
-        searchView = findViewById(R.id.search_view);
-        searchView.setupWithSearchBar(searchBar);
-        searchView.getEditText().setHint(R.string.search);
-        searchView.getEditText().addTextChangedListener(new TextWatcher() {
+        searchBar.getEditText().setHint(R.string.search);
+        searchBar.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -101,10 +97,6 @@ public class LocalActivity extends BaseActivity {
             }
         });
         setSearchQuery(query);
-        if (restoreSearchExpanded) {
-            searchView.show();
-            restoreSearchExpanded = false;
-        }
         findViewById(R.id.page_switcher).setVisibility(View.GONE);
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
@@ -114,8 +106,8 @@ public class LocalActivity extends BaseActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (searchView.isShowing())
-                    searchView.hide();
+                if (searchBar.isEditing())
+                    searchBar.hide();
                 else if (adapter != null && adapter.getMode() == MultichoiceAdapter.Mode.SELECTING)
                     adapter.deselectAll();
                 else {
@@ -158,9 +150,9 @@ public class LocalActivity extends BaseActivity {
         if (menu == null) return;
         MultichoiceAdapter.Mode mode = adapter == null ? MultichoiceAdapter.Mode.NORMAL : adapter.getMode();
         boolean normalMode = mode == MultichoiceAdapter.Mode.NORMAL;
+        if (!normalMode && searchBar.isEditing()) searchBar.hide();
         searchBar.setEnabled(normalMode);
-        searchView.getEditText().setEnabled(normalMode);
-        if (!normalMode && searchView.isShowing()) searchView.hide();
+        searchBar.getEditText().setEnabled(normalMode);
         boolean hasGallery = false;
         boolean hasDownloads = false;
         if (mode == MultichoiceAdapter.Mode.SELECTING) {
@@ -194,7 +186,8 @@ public class LocalActivity extends BaseActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString(STATE_SEARCH_QUERY, query);
-        state.putBoolean(STATE_SEARCH_EXPANDED, searchView != null && searchView.isShowing());
+        state.putBoolean(STATE_SEARCH_EXPANDED,
+            restoreSearchExpanded || (searchBar != null && searchBar.isEditing()));
     }
 
     @Override
@@ -205,24 +198,33 @@ public class LocalActivity extends BaseActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (event.getAction() == MotionEvent.ACTION_DOWN && searchView != null
-            && searchView.getEditText().hasFocus()) {
+        if (event.getAction() == MotionEvent.ACTION_DOWN && searchBar != null
+            && searchBar.isEditing()) {
             Rect bounds = new Rect();
-            if (searchView.getEditText().getGlobalVisibleRect(bounds)
-                && !bounds.contains((int) event.getRawX(), (int) event.getRawY())) searchView.clearFocus();
+            if (searchBar.getEditText().getGlobalVisibleRect(bounds)) {
+                int[] rootLocation = new int[2];
+                searchBar.getRootView().getLocationOnScreen(rootLocation);
+                bounds.offset(rootLocation[0], rootLocation[1]);
+                if (!bounds.contains((int) event.getRawX(), (int) event.getRawY())) searchBar.hide();
+            }
         }
         return super.dispatchTouchEvent(event);
     }
 
     @Override
     protected void onPause() {
-        if (searchView != null) searchView.getEditText().clearFocus();
+        if (searchBar != null) {
+            restoreSearchExpanded = searchBar.isEditing();
+            searchBar.hide();
+        }
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (restoreSearchExpanded && searchBar != null) searchBar.show();
+        restoreSearchExpanded = false;
         if (listGrid != null) listGrid.refresh();
         if (idGalleryPosition != -1 && adapter != null) {
             adapter.updateColor(idGalleryPosition);
@@ -365,17 +367,15 @@ public class LocalActivity extends BaseActivity {
 
     private void setSearchQuery(String value) {
         String newQuery = value == null ? "" : value;
-        searchBar.setText(newQuery);
-        if (newQuery.equals(searchView.getEditText().getText().toString())) {
+        if (newQuery.equals(searchBar.getQuery().toString())) {
             applySearchQuery(newQuery);
         } else {
-            searchView.setText(newQuery);
+            searchBar.setQuery(newQuery);
         }
     }
 
     private void applySearchQuery(String value) {
         query = value;
-        searchBar.setText(query);
         if (adapter != null) adapter.filterQuery(query);
     }
 }
