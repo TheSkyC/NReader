@@ -33,6 +33,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 @RunWith(AndroidJUnit4.class)
 public class RandomFeedbackDeviceTest {
     @Test public void feedbackKeepsRandomControlsClearAndShuffleTouchable() {
+        verifyRandomControls(false);
+    }
+
+    @Test public void compactWindowKeepsRandomControlsClearAndShuffleTouchable() {
+        verifyRandomControls(true);
+    }
+
+    private void verifyRandomControls(boolean compact) {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
@@ -43,6 +51,7 @@ public class RandomFeedbackDeviceTest {
         AtomicInteger clicks = new AtomicInteger();
         try {
             instrumentation.runOnMainSync(() -> {
+                if (compact) activity.getWindow().setLayout(800, 600);
                 activity.findViewById(R.id.shuffle).setEnabled(true);
                 activity.findViewById(R.id.shuffle).setOnClickListener(view -> clicks.incrementAndGet());
                 FeedbackCenter.show(activity, new FeedbackMessage("Unable to load gallery",
@@ -53,6 +62,10 @@ public class RandomFeedbackDeviceTest {
             Rect shuffleBounds = new Rect();
             int[] root = new int[2];
             instrumentation.runOnMainSync(() -> {
+                if (compact) {
+                    assertEquals(800, activity.getWindow().getDecorView().getWidth());
+                    assertEquals(600, activity.getWindow().getDecorView().getHeight());
+                }
                 View text = findText(activity.findViewById(android.R.id.content), "Unable to load gallery");
                 assertNotNull(text);
                 View card = text;
