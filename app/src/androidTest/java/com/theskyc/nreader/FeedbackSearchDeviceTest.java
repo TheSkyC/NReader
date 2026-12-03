@@ -40,6 +40,56 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class FeedbackSearchDeviceTest {
+    @Test public void cancelledFeedbackActionPressDoesNotInvokeAction() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicInteger calls = new AtomicInteger();
+        AtomicInteger downs = new AtomicInteger();
+        AtomicInteger cancels = new AtomicInteger();
+        try {
+            instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(
+                "Unable to load tags", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "device-cancel-action", 10000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
+            SystemClock.sleep(1500);
+            Rect bounds = new Rect();
+            int[] root = new int[2];
+            instrumentation.runOnMainSync(() -> {
+                View action = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(action);
+                assertTrue(action.getGlobalVisibleRect(bounds));
+                action.getRootView().getLocationOnScreen(root);
+                action.setOnTouchListener((view, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) downs.incrementAndGet();
+                    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) cancels.incrementAndGet();
+                    return false;
+                });
+            });
+            float x = bounds.centerX() + root[0];
+            float y = bounds.centerY() + root[1];
+            long now = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+            MotionEvent cancel = MotionEvent.obtain(now, now + 100, MotionEvent.ACTION_CANCEL, x, y, 0);
+            try {
+                instrumentation.sendPointerSync(down);
+                instrumentation.sendPointerSync(cancel);
+            } finally {
+                down.recycle();
+                cancel.recycle();
+            }
+            instrumentation.waitForIdleSync();
+            assertEquals("Action must receive the press", 1, downs.get());
+            assertEquals("Action must receive cancellation", 1, cancels.get());
+            assertEquals("Cancelled action must not run", 0, calls.get());
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void talkBackFocusedFeedbackActionSupportsAccessibilityClick() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
