@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## 1.0.0-beta.7 — 2026-12-03
+
+- Expand cache management for gallery details, browse and favorite pages, and
+  reader images. Add configurable limits, usage statistics, and cleanup controls.
+- Improve offline reading and recovery of cached covers, pages, and gallery
+  details. Add reader prefetch controls and page loading statistics.
+- Improve error messages and retry actions throughout the app, including compact
+  screens, accessibility focus, account operations, and downloads.
+- Keep gallery details stable while loading, and edit search queries inline
+  across downloads, favorites, tags, and search screens.
+- Publish Simplified Chinese tag translation revision 3 with 1,028 additional
+  translations, and support community contributions to tag translations.
+- Refine translations across supported interface languages and improve update
+  controls for accessibility.
+
+## 1.0.0-beta.6 — 2026-11-29
+
+- Complete the Material 3 migration across the main screens, settings, search,
+  gallery details, reader, downloads, and dialogs. Refine semantic color roles,
+  support dynamic colors, and retain light, dark, and pure-black themes.
+- Add a configurable reader status overlay for time, battery, and page progress,
+  with edge placement and expanded idle-delay choices.
+- Improve reader controls and transitions, download task sorting, and search,
+  account, and settings usability across compact screens, landscape, and larger
+  text sizes.
+
 ## 1.0.0-beta.5 — 2026-11-25
 
 - Prefer a static update feed and fall back to the GitHub Releases API when the
