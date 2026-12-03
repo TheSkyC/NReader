@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
@@ -50,6 +51,15 @@ public class FeedbackSearchDeviceTest {
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
         AccessibilityManager accessibility = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
         assertTrue("TalkBack touch exploration must be enabled", accessibility.isTouchExplorationEnabled());
+        boolean talkBackEnabled = false;
+        for (AccessibilityServiceInfo service : accessibility.getEnabledAccessibilityServiceList(
+            AccessibilityServiceInfo.FEEDBACK_SPOKEN)) {
+            if ("com.google.android.marvin.talkback".equals(service.getResolveInfo().serviceInfo.packageName)) {
+                talkBackEnabled = true;
+                break;
+            }
+        }
+        assertTrue("TalkBack must be enabled", talkBackEnabled);
         Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
         Global.initFromShared(context);
         instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
