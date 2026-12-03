@@ -12,6 +12,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,6 +42,50 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class FeedbackSearchDeviceTest {
+    @Test public void talkBackHardwareGestureActivatesFeedbackAction() {
+        String session = InstrumentationRegistry.getArguments().getString("feedbackGestureSession");
+        assumeTrue("Run through the emulator gesture script", session != null && session.matches("[a-f0-9]{16}"));
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        AccessibilityManager accessibility = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        assertTrue("TalkBack touch exploration must be enabled", accessibility.isTouchExplorationEnabled());
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicInteger calls = new AtomicInteger();
+        try {
+            instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(
+                "Unable to load tags", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "hardware-gesture", 120000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
+            SystemClock.sleep(2000);
+            instrumentation.runOnMainSync(() -> {
+                View action = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(action);
+                Rect bounds = new Rect();
+                assertTrue(action.getGlobalVisibleRect(bounds));
+                int[] root = new int[2];
+                action.getRootView().getLocationOnScreen(root);
+                Log.i("FeedbackGestureTest", session + " EXPLORE "
+                    + (bounds.centerX() + root[0]) + " " + (bounds.centerY() + root[1]));
+            });
+            SystemClock.sleep(10000);
+            assertEquals("Exploration must not activate the action", 0, calls.get());
+            instrumentation.runOnMainSync(() -> {
+                View action = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(action);
+                assertTrue("Exploration should focus the action", action.isAccessibilityFocused());
+            });
+            Log.i("FeedbackGestureTest", session + " DOUBLE");
+            SystemClock.sleep(10000);
+            assertEquals("Double tap should activate the action once", 1, calls.get());
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void cancelledFeedbackActionPressDoesNotInvokeAction() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
