@@ -1,8 +1,12 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 from scripts.build_zh_hans_translation_source import (
-    build_rows, clean_name, curate_name, expand_alternates, split_table_row, split_top_level_pipes,
+    build_rows, clean_name, curate_name, expand_alternates, load_supplement, split_table_row,
+    split_top_level_pipes,
 )
 
 
@@ -81,6 +85,51 @@ class ZhHansTranslationSourceTest(unittest.TestCase):
 
         self.assertEqual(by_id[7019], {"id": 7019, "name": "公牛", "aliases": []})
         self.assertEqual(by_id[3350], {"id": 3350, "name": "迷糊餐厅", "aliases": []})
+
+    def test_build_rows_fills_missing_entry_from_supplement(self):
+        catalog = {
+            30035: SimpleNamespace(title="gender bender", category=3),
+            6999: SimpleNamespace(title="toaru kagaku no railgun", category=1),
+        }
+        supplement = {
+            30035: {"name": "性转换", "aliases": ["变性"]},
+            6999: {"name": "某科学的超电磁炮", "aliases": []},
+        }
+
+        rows, missing, _, _ = build_rows(catalog, {}, supplement)
+        by_id = {row["id"]: row for row in rows}
+
+        self.assertEqual(by_id[30035], {"id": 30035, "name": "性转换", "aliases": ["变性"]})
+        self.assertEqual(by_id[6999], {"id": 6999, "name": "某科学的超电磁炮", "aliases": []})
+        self.assertEqual(missing, [])
+
+    def test_build_rows_prefers_source_translation_over_supplement(self):
+        catalog = {1: SimpleNamespace(title="foo", category=3)}
+        supplement = {1: {"name": "补充名", "aliases": []}}
+
+        rows, _, _, _ = build_rows(catalog, {(3, "foo"): ["来源名"]}, supplement)
+
+        self.assertEqual(rows, [{"id": 1, "name": "来源名", "aliases": []}])
+
+    def test_load_supplement_rejects_unknown_tag_id(self):
+        catalog = {1: SimpleNamespace(title="foo", category=3)}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "supplement.json"
+            path.write_text(json.dumps([{"id": 2, "name": "名", "aliases": []}]), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "unknown tag ID 2"):
+                load_supplement(path, catalog)
+
+    def test_load_supplement_rejects_duplicate_tag_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "supplement.json"
+            path.write_text(json.dumps([
+                {"id": 1, "name": "甲", "aliases": []},
+                {"id": 1, "name": "乙", "aliases": []},
+            ]), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "Duplicate supplement tag ID"):
+                load_supplement(path)
 
 
 if __name__ == "__main__":

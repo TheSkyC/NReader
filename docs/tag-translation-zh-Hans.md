@@ -88,3 +88,17 @@ python -m scripts.build_tag_translation_release `
 ```
 
 The generated report records every unmatched canonical tag and each conflict so that later corrections can be reviewed without changing canonical IDs or types.
+
+## Revision 3
+
+Revision 3 uses the same upstream database commit as
+revision 2 and adds entries from `scripts/zh_hans_supplement.json` when the
+source database has no matching translation. Existing source translations take
+precedence. The pack adds 1,028 entries and changes or removes none of the
+revision 2 entries. It contains 39,063 translations and 319 aliases for the
+86,030 catalog entries. The 1,926,767-byte pack has SHA-256
+`db521f98cc883d56a144127beb7277fcf7979bde8480e6c0e2032a9e95e490d1`.
+
+To reproduce it, use the source database at the commit identified above, add
+`--supplement scripts/zh_hans_supplement.json` to the source-builder command,
+and pass `--revision 3` to the pack builder.

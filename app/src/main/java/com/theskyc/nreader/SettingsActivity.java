@@ -89,6 +89,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     private static final String[] ZH_HANS_PUBLISHED_SHA256 = {
         "49df957e214c4431f37b14444a52dc924777423f89bd2403005e2e2f4c8c1d64",
         "26e1672781f481fc135dad920766441b7efd53c75295088991c403d3cb9df40f",
+        "db521f98cc883d56a144127beb7277fcf7979bde8480e6c0e2032a9e95e490d1",
     };
     private static final String[] TRANSLATION_PACK_MIME_TYPES = {
         "application/json", "application/octet-stream", "text/*"

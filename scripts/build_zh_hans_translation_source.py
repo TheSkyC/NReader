@@ -7,8 +7,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from scripts.build_tag_translation_pack import search_key, validate_text
-from scripts.tag_catalog import MAX_BYTES, atomic_write, parse_catalog, read_bounded
+from scripts.build_tag_translation_pack import normalize_translation, search_key, validate_text
+from scripts.tag_catalog import MAX_BYTES, MAX_INTEGER, atomic_write, decode_json, parse_catalog, read_bounded
 
 
 NAMESPACE_FILES = {
@@ -229,7 +229,42 @@ def expand_alternates(value):
     return parts if len(parts) > 1 else [value]
 
 
-def build_rows(catalog, translations):
+def load_supplement(path, catalog=None):
+    """Read reviewed rows that fill catalog tags absent from the source database."""
+    document = decode_json(read_bounded(path, MAX_BYTES))
+    if not isinstance(document, list):
+        raise ValueError("Supplement must be a JSON array")
+    supplement = {}
+    for row in document:
+        if (not isinstance(row, dict) or row.keys() - {"id", "name", "aliases"}
+                or "id" not in row or "name" not in row):
+            raise ValueError("Invalid supplement entry fields")
+        tag_id = row["id"]
+        if type(tag_id) is not int or not 1 <= tag_id <= MAX_INTEGER:
+            raise ValueError("Invalid supplement tag ID")
+        if tag_id in supplement:
+            raise ValueError("Duplicate supplement tag ID")
+        if catalog is not None and tag_id not in catalog:
+            raise ValueError(f"Supplement references unknown tag ID {tag_id}")
+        supplement[tag_id] = normalize_translation(
+            {key: value for key, value in row.items() if key != "id"})
+    return supplement
+
+
+def supplement_row(tag_id, tag_type, entry):
+    name = validate_text(curate_name(tag_type, entry["name"]))
+    name_key = search_key(name)
+    aliases = []
+    for alias in entry["aliases"]:
+        alias = validate_text(curate_name(tag_type, alias))
+        alias_key = search_key(alias)
+        if alias_key != name_key and alias_key not in {search_key(value) for value in aliases}:
+            aliases.append(alias)
+    return {"id": tag_id, "name": name, "aliases": aliases}
+
+
+def build_rows(catalog, translations, supplement=None):
+    supplement = supplement or {}
     rows = []
     missing = []
     conflicts = []
@@ -242,7 +277,16 @@ def build_rows(catalog, translations):
         if candidates is None:
             candidates = translations.get((tag_type, canonical.casefold()))
         if not candidates:
-            missing.append({"id": tag_id, "canonicalName": canonical, "type": tag_type})
+            entry = supplement.get(tag_id)
+            if entry is None:
+                missing.append({"id": tag_id, "canonicalName": canonical, "type": tag_type})
+                continue
+            try:
+                rows.append(supplement_row(tag_id, tag_type, entry))
+            except ValueError as error:
+                invalid.append({"id": tag_id, "canonicalName": canonical,
+                                "value": entry["name"], "reason": str(error)})
+                missing.append({"id": tag_id, "canonicalName": canonical, "type": tag_type})
             continue
 
         valid = []
@@ -292,12 +336,16 @@ def main(argv=None):
     parser.add_argument("--catalog", type=Path, default=Path(__file__).resolve().parents[1] / "data" / "tags.json")
     parser.add_argument("--output", type=Path, required=True, help="JSON source rows for the pack builder")
     parser.add_argument("--report", type=Path, required=True, help="Matching and conflict report")
+    parser.add_argument("--supplement", type=Path,
+                        help="Reviewed rows that fill tags absent from the source database")
     args = parser.parse_args(argv)
 
     catalog = parse_catalog(read_bounded(args.catalog, MAX_BYTES))
     translations, source_rows = collect_translations(args.source)
-    rows, missing, conflicts, invalid = build_rows(catalog, translations)
+    supplement = load_supplement(args.supplement, catalog) if args.supplement else {}
+    rows, missing, conflicts, invalid = build_rows(catalog, translations, supplement)
     document = {"entries": rows}
+    row_ids = {row["id"] for row in rows}
     report = {
         "catalogEntries": len(catalog),
         "sourceRows": source_rows,
@@ -308,6 +356,9 @@ def main(argv=None):
         "invalidSourceRows": invalid,
         "manualEntries": [tag_id for tag_id, tag in catalog.items()
                           if (tag.category, tag.title.casefold()) in MANUAL_TRANSLATIONS],
+        "supplementEntries": len(supplement),
+        "supplementApplied": len(row_ids & set(supplement)),
+        "supplementSkipped": len(set(supplement) - row_ids),
         "missing": missing,
     }
 
