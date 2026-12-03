@@ -53,6 +53,8 @@ public class LocalizationTest {
     public void arabicPageCountsSelectZeroOneTwoFewManyAndOther() {
         Resources resources = resources("ar-SA");
         Locale locale = Locale.forLanguageTag("ar-SA");
+        assertEquals(String.format(locale, "%d / %d", 1, 20),
+            resources.getString(R.string.browse_page_position, 1, 20));
         assertEquals("لا صفحات", resources.getQuantityString(R.plurals.page_count_format, 0, 0));
         assertEquals("صفحة واحدة", resources.getQuantityString(R.plurals.page_count_format, 1, 1));
         assertEquals("صفحتان", resources.getQuantityString(R.plurals.page_count_format, 2, 2));
@@ -69,6 +71,16 @@ public class LocalizationTest {
         assertEquals("1 页", resources("zh-CN").getQuantityString(R.plurals.page_count_format, 1, 1));
         assertEquals("2 頁", resources("zh-TW").getQuantityString(R.plurals.page_count_format, 2, 2));
         assertEquals("1ページ", resources("ja-JP").getQuantityString(R.plurals.page_count_format, 1, 1));
+    }
+
+    @Test
+    public void displayedIntegersUseTheResourceLocale() {
+        assertEquals("12", resources("en-US").getString(R.string.display_integer, 12));
+        Resources arabic = resources("ar-SA");
+        assertEquals("١٢", arabic.getString(R.string.display_integer, 12));
+        assertEquals("قيد القراءة - ١٢", arabic.getString(R.string.status_tab_count, "قيد القراءة", 12));
+        assertArrayEquals(new String[]{"٢٥٠ سجلًا", "٥٠٠ سجل", "١٬٠٠٠ سجل"},
+            arabic.getStringArray(R.array.gallery_detail_limit_entries));
     }
 
     @Test
@@ -94,6 +106,27 @@ public class LocalizationTest {
     }
 
     @Test
+    public void newFeedbackAndReaderStatsResolveWithoutEnglishFallback() {
+        String[] locales = {"ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        int[] messages = {R.string.random_gallery_load_failed, R.string.random_gallery_retry,
+            R.string.bookmarks_empty, R.string.history_empty, R.string.tag_rules_empty,
+            R.string.title_reader_wait_metrics, R.string.update_release_notes_title};
+        Resources english = resources("en-US");
+        for (String languageTag : locales) {
+            Resources localized = resources(languageTag);
+            for (int message : messages) {
+                assertFalse(languageTag, english.getString(message).equals(localized.getString(message)));
+            }
+            String statusDelete = localized.getString(R.string.status_delete_message, "SAMPLE_STATUS");
+            assertTrue(languageTag, statusDelete.contains("SAMPLE_STATUS"));
+            String waitSummary = localized.getString(R.string.summary_reader_wait_metrics, "1.25", "4321");
+            assertTrue(languageTag, waitSummary.contains("1.25") && waitSummary.contains("4321"));
+            assertFalse(languageTag, waitSummary.contains("%"));
+        }
+    }
+
+    @Test
     public void readerPrefetchSettingsAreLocalizedAcrossSupportedLocales() {
         String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
             "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
@@ -111,8 +144,8 @@ public class LocalizationTest {
             assertEquals(languageTag, values.length, resources.getStringArray(R.array.reader_prefetch_entries).length);
             assertArrayEquals(languageTag, byteBudgetValues,
                 resources.getStringArray(R.array.reader_prefetch_byte_budget_values));
-            assertEquals(languageTag, byteBudgetValues.length,
-                resources.getStringArray(R.array.reader_prefetch_byte_budget_entries).length);
+            assertArrayEquals(languageTag, new String[]{"8 MiB", "16 MiB", "32 MiB"},
+                resources.getStringArray(R.array.reader_prefetch_byte_budget_entries));
         }
     }
 
@@ -201,7 +234,8 @@ public class LocalizationTest {
             Resources resources = resources(languageTag);
             assertArrayEquals(languageTag, new String[]{"250", "500", "1000"},
                 resources.getStringArray(R.array.gallery_detail_limit_values));
-            assertEquals(languageTag, 3, resources.getStringArray(R.array.gallery_detail_limit_entries).length);
+            String[] detailLimits = resources.getStringArray(R.array.gallery_detail_limit_entries);
+            assertEquals(languageTag, 3, detailLimits.length);
             assertArrayEquals(languageTag, new String[]{"16", "32", "64"},
                 resources.getStringArray(R.array.gallery_detail_quota_values));
             assertFalse(languageTag, resources.getString(R.string.settings_gallery_detail_cache).isEmpty());
@@ -217,7 +251,9 @@ public class LocalizationTest {
                 || metrics.contains("%5$") || metrics.contains("%6$"));
             assertFalse(languageTag, emptyMetrics.contains("%1$") || emptyMetrics.contains("%2$")
                 || emptyMetrics.contains("%3$"));
-            assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_limit, "250").contains("%1$"));
+            for (String limit : detailLimits) {
+                assertTrue(languageTag, resources.getString(R.string.summary_gallery_detail_limit, limit).contains(limit));
+            }
             assertFalse(languageTag, resources.getString(R.string.summary_gallery_detail_quota, "32 MiB").contains("%1$"));
         }
     }

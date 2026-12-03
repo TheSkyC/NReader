@@ -421,7 +421,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         holder.master.setOnClickListener(v -> startGallery(holder.getBindingAdapterPosition()));
         holder.master.setOnLongClickListener(null);
 
-        holder.pageNumber.setText(String.format(Locale.US, "%d", pos));
+        holder.pageNumber.setText(holder.itemView.getContext().getString(R.string.display_integer, pos));
 
         if (policy == Policy.FULL) {
             PhotoView photoView = (PhotoView) imgView;

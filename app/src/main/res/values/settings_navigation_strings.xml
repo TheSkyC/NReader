@@ -37,5 +37,5 @@
     <string name="settings_tag_language_packs">Tag language packs</string>
     <string name="settings_clear_web_cookies">Clear web cookies</string>
     <string name="settings_clear_web_cookies_summary">Clears cookies stored by the embedded web browser. Website verification may be required again.</string>
-    <string name="settings_account_tags_unavailable">Sign in with an account session to use account tag preferences.</string>
+    <string name="settings_account_tags_unavailable">Sign in or add an API key to use your account’s tag preferences.</string>
 </resources>

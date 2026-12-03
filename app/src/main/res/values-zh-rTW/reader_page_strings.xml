@@ -16,20 +16,17 @@
     <string-array name="reader_prefetch_entries">
         <item>關閉</item><item>2 頁</item><item>4 頁</item><item>8 頁</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">預載統計</string>
     <string name="summary_reader_prefetch_metrics_checking">正在載入預載統計…</string>
     <string name="summary_reader_prefetch_metrics_empty">尚無預載資料或已取消要求的記錄。</string>
     <string name="summary_reader_prefetch_metrics_unavailable">預載統計暫時無法使用。</string>
     <string name="summary_reader_prefetch_metrics">接收回應資料：%1$s。已取消的進行中要求：%2$s。</string>
-    <string name="title_reader_wait_metrics">頁面等待</string>
-    <string name="summary_reader_wait_metrics_checking">正在載入頁面等待統計…</string>
-    <string name="summary_reader_wait_metrics_empty">尚無已完成的頁面等待紀錄。</string>
-    <string name="summary_reader_wait_metrics_unavailable">頁面等待統計暫時無法使用。</string>
-    <string name="summary_reader_wait_metrics">%2$s 次完成的頁面瀏覽，平均等待 %1$s 秒。已載入的頁面以零秒計算，失敗或中斷的載入不計入。</string>
+    <string name="title_reader_wait_metrics">頁面顯示時間</string>
+    <string name="summary_reader_wait_metrics_checking">正在載入頁面等待時間統計…</string>
+    <string name="summary_reader_wait_metrics_empty">尚無頁面等待時間紀錄。</string>
+    <string name="summary_reader_wait_metrics_unavailable">頁面等待時間統計暫時無法使用。</string>
+    <string name="summary_reader_wait_metrics">已完成 %2$s 次頁面顯示，平均等待 %1$s 秒。已載入的頁面以 0 秒計算，載入失敗或中斷的頁面不計入。</string>
     <string name="reader_cache_status_title">圖片快取來源</string>
     <string name="reader_cache_status_memory">此頁圖片來自記憶體快取。</string>
-    <string name="reader_cache_status_disk">此頁圖片從裝置圖片磁碟快取讀取。</string>
+    <string name="reader_cache_status_disk">這一頁的圖片來自裝置上的磁碟快取。</string>
 </resources>

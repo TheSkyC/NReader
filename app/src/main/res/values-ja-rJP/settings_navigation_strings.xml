@@ -9,7 +9,7 @@
     <string name="settings_galleries_summary">タイトル、表示形式、お気に入り、履歴</string>
     <string name="settings_gallery_display">ギャラリー表示</string>
     <string name="settings_list_layout">一覧の表示形式とスクロール</string>
-    <string name="settings_history_status">閲覧履歴とステータス</string>
+    <string name="settings_history_status">読書履歴とステータス</string>
     <string name="settings_search">検索・タグ・フィルター</string>
     <string name="settings_search_summary">検索動作、タグの言語、コンテンツのフィルター</string>
     <string name="settings_content_filter">コンテンツフィルター</string>
@@ -37,5 +37,5 @@
     <string name="settings_tag_language_packs">タグ言語パック</string>
     <string name="settings_clear_web_cookies">Web Cookieを削除</string>
     <string name="settings_clear_web_cookies_summary">内蔵ブラウザーに保存されたCookieを削除します。サイトの認証が再び必要になる場合があります。</string>
-    <string name="settings_account_tags_unavailable">アカウントのタグ設定を使うには、アカウントセッションでログインしてください。</string>
+    <string name="settings_account_tags_unavailable">アカウントのタグ設定を使うには、ログインするか API キーを追加してください。</string>
 </resources>

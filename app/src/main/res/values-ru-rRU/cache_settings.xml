@@ -30,7 +30,7 @@
         <item>10 240 состояний</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Состояния избранного в кэше</string>
-    <string name="summary_online_favorite_state_usage">В памяти: %1$d состояний\nСохранено для этого аккаунта: %2$d состояний (данные JSON: %3$s)</string>
+    <string name="summary_online_favorite_state_usage">Записей в памяти: %1$d\nСохранено для этого аккаунта: %2$d (данные JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Войдите, чтобы посмотреть использование кэша избранного.</string>
     <string name="online_favorite_state_usage_unavailable">Не удалось измерить использование кэша избранного.</string>
     <string name="online_favorite_cache_showing">Во время обновления показаны избранные, сохранённые %1$s</string>
@@ -60,9 +60,6 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 страниц</item><item>35 страниц</item><item>50 страниц</item><item>100 страниц</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">Кэш страниц просмотра</string>
     <string name="title_search_page_quota">Лимит кэша страниц просмотра</string>
     <string name="summary_search_page_quota">Максимум сохранённых JSON-данных: %1$s. Файлы базы данных могут занимать больше места. Сначала удаляются старые страницы.</string>
@@ -91,9 +88,9 @@
     <string name="managed_cache_clear_cleared">Очищено</string>
     <string name="managed_cache_clear_failed">Не удалось очистить</string>
     <string name="managed_cache_clear_skipped">Пропущено: ридер активен</string>
-    <string name="settings_gallery_detail_cache">Недавно просмотренные сведения о галереях</string>
+    <string name="settings_gallery_detail_cache">Кэш сведений о галереях</string>
     <string name="title_gallery_detail_limit">Лимит записей сведений</string>
-    <string name="summary_gallery_detail_limit">Общий для аккаунтов и источников лимит: %1$s записей. Сначала удаляются давно не использовавшиеся сведения.</string>
+    <string name="summary_gallery_detail_limit">Общий лимит для всех аккаунтов и источников: %1$s. Сначала удаляются сведения, которые дольше всего не просматривались.</string>
     <string name="title_gallery_detail_quota">Объём кэша сведений</string>
     <string name="summary_gallery_detail_quota">До %1$s данных сведений на все аккаунты и источники. Файлы базы данных могут занимать больше места.</string>
     <string name="title_gallery_detail_usage">Сохранённые сведения о галереях</string>
@@ -107,7 +104,7 @@
     <string name="summary_gallery_detail_metrics">Попадания %1$d, промахи %2$d (%3$s); обновления успешные/неудачные %4$d/%5$d; удалено %6$d.</string>
     <string name="summary_gallery_detail_metrics_empty">Обращений нет; обновления успешные/неудачные %1$d/%2$d; удалено %3$d.</string>
     <string name="clear_gallery_details">Очистить сведения о галереях</string>
-    <string name="message_clear_gallery_details">Удалить недавно просмотренные сведения для всех аккаунтов и источников? Загрузки, прогресс чтения, закладки и избранное сохранятся.</string>
+    <string name="message_clear_gallery_details">Очистить кэш сведений о галереях для всех аккаунтов и источников? Загрузки, прогресс чтения, закладки и избранное сохранятся.</string>
     <string name="gallery_details_cleared">Сведения о галереях очищены</string>
     <string name="gallery_details_clear_failed">Не удалось очистить сведения о галереях</string>
     <string-array name="gallery_detail_limit_entries"><item>250 записей</item><item>500 записей</item><item>1 000 записей</item></string-array>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">Кэш избранного онлайн</string>
     <string name="summary_online_favorite_cache_management">Управляйте состояниями аккаунта и сохранёнными страницами избранного.</string>
     <string name="summary_search_page_cache_management">Управляйте сохранёнными главными страницами, тегами и результатами поиска.</string>
-    <string name="summary_gallery_detail_cache_management">Управляйте недавно просмотренными сведениями о галереях.</string>
+    <string name="summary_gallery_detail_cache_management">Управление кэшем сведений о недавно просмотренных галереях.</string>
     <string name="cached_content_status_title">Кэшированное содержимое</string>
     <string name="cached_content_status_refreshing">Обновление кэшированного содержимого</string>
     <string name="cached_content_status_failed">Не удалось обновить кэшированное содержимое</string>

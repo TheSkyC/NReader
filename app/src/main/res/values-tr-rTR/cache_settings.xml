@@ -60,9 +60,6 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 sayfa</item><item>35 sayfa</item><item>50 sayfa</item><item>100 sayfa</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">Gezinti sayfası önbelleği</string>
     <string name="title_search_page_quota">Gezinti sayfası önbellek kotası</string>
     <string name="summary_search_page_quota">Kaydedilen JSON verileri için üst sınır: %1$s. Veritabanı dosyaları daha fazla yer kaplayabilir. Önce eski sayfalar kaldırılır.</string>
@@ -91,9 +88,9 @@
     <string name="managed_cache_clear_cleared">Temizlendi</string>
     <string name="managed_cache_clear_failed">Temizlenemedi</string>
     <string name="managed_cache_clear_skipped">Okuyucu kullanımda, atlandı</string>
-    <string name="settings_gallery_detail_cache">Son görüntülenen galeri ayrıntıları</string>
+    <string name="settings_gallery_detail_cache">Galeri ayrıntıları önbelleği</string>
     <string name="title_gallery_detail_limit">Ayrıntı kayıt sınırı</string>
-    <string name="summary_gallery_detail_limit">Hesaplar ve kaynaklar arasında ortak: %1$s kayıt. En uzun süredir kullanılmayan ayrıntılar önce kaldırılır.</string>
+    <string name="summary_gallery_detail_limit">Tüm hesaplar ve kaynaklar için ortak sınır: %1$s. En uzun süredir görüntülenmeyen ayrıntılar önce kaldırılır.</string>
     <string name="title_gallery_detail_quota">Ayrıntı önbelleği kotası</string>
     <string name="summary_gallery_detail_quota">Hesaplar ve kaynaklar arasında paylaşılan en fazla %1$s ayrıntı verisi. Veritabanı dosyaları daha fazla alan kullanabilir.</string>
     <string name="title_gallery_detail_usage">Önbelleğe alınan galeri ayrıntıları</string>
@@ -107,7 +104,7 @@
     <string name="summary_gallery_detail_metrics">İsabet %1$d, kaçırma %2$d (%3$s); yenileme başarılı/başarısız %4$d/%5$d; kaldırılan %6$d.</string>
     <string name="summary_gallery_detail_metrics_empty">Okuma yok; yenileme başarılı/başarısız %1$d/%2$d; kaldırılan %3$d.</string>
     <string name="clear_gallery_details">Önbellekteki galeri ayrıntılarını temizle</string>
-    <string name="message_clear_gallery_details">Tüm hesap ve kaynaklardaki son galeri ayrıntıları kaldırılsın mı? İndirilenler, okuma ilerlemesi, yer imleri ve favori verileri korunur.</string>
+    <string name="message_clear_gallery_details">Tüm hesap ve kaynakların galeri ayrıntıları önbelleği temizlensin mi? İndirilenler, okuma ilerlemesi, yer imleri ve favoriler korunur.</string>
     <string name="gallery_details_cleared">Galeri ayrıntıları temizlendi</string>
     <string name="gallery_details_clear_failed">Galeri ayrıntıları temizlenemedi</string>
     <string-array name="gallery_detail_limit_entries"><item>250 kayıt</item><item>500 kayıt</item><item>1.000 kayıt</item></string-array>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">Çevrimiçi favori önbelleği</string>
     <string name="summary_online_favorite_cache_management">Hesap durumlarını ve kayıtlı favori sayfalarını yönetin.</string>
     <string name="summary_search_page_cache_management">Kayıtlı ana sayfa, etiket ve arama sonucu sayfalarını yönetin.</string>
-    <string name="summary_gallery_detail_cache_management">Yakın zamanda görüntülenen galeri ayrıntılarını yönetin.</string>
+    <string name="summary_gallery_detail_cache_management">Son görüntülenen galerilerin ayrıntı önbelleğini yönetin.</string>
     <string name="cached_content_status_title">Önbelleğe alınan içerik</string>
     <string name="cached_content_status_refreshing">Önbelleğe alınan içerik yenileniyor</string>
     <string name="cached_content_status_failed">Önbelleğe alınan içerik yenilenemedi</string>

@@ -196,10 +196,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             .toString());
     }
 
-    private void fillRoba() {
-        LocaleListCompat setLocaleList = AppCompatDelegate.getApplicationLocales();
-        Locale actualLocale = setLocaleList.isEmpty() ? Locale.ENGLISH : Objects.requireNonNull(setLocaleList.get(0));
-
+    private void populateLanguageOptions() {
+        Locale displayLocale = getResources().getConfiguration().getLocales().get(0);
         ListPreference preference = Objects.requireNonNull(findPreference(getString(R.string.preference_key_language)));
         LocaleListCompat localeList = getLocaleListFromXml();
 
@@ -207,14 +205,13 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         String[] languagesNames = new String[localeList.size() + 1];
         // System language
         languagesEntry[0] = getString(R.string.key_default_value);
-        languagesNames[0] = Character.toUpperCase(getString(R.string.system_default).charAt(0))
-            + getString(R.string.system_default).substring(1);
+        languagesNames[0] = getString(R.string.system_default);
         // Other languages
         for (int i = 0; i < localeList.size(); i++) {
             Locale locale = Objects.requireNonNull(localeList.get(i));
             languagesEntry[i + 1] = locale.toLanguageTag();
-            languagesNames[i + 1] = Character.toUpperCase(locale.getDisplayName(actualLocale).charAt(0))
-                + locale.getDisplayName(actualLocale).substring(1);
+            String name = locale.getDisplayName(displayLocale);
+            languagesNames[i + 1] = name.substring(0, 1).toUpperCase(displayLocale) + name.substring(1);
         }
 
         preference.setEntryValues(languagesEntry);
@@ -257,7 +254,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         Preference updateSettings = Objects.requireNonNull(findPreference(getString(R.string.preference_key_update_settings)));
         updateSettings.setVisible(!BuildConfig.UPDATE_REPOSITORY.isEmpty() || !BuildConfig.UPDATE_ENDPOINT.isEmpty());
 
-        fillRoba();
+        populateLanguageOptions();
 
         Preference accountLogin = Objects.requireNonNull(findPreference(getString(R.string.preference_key_account_login)));
         accountLogin.setOnPreferenceClickListener(preference -> {
@@ -561,8 +558,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             ListPreference detailLimit = Objects.requireNonNull(
                 findPreference(getString(R.string.preference_key_gallery_detail_limit)));
             detailLimit.setSummaryProvider(preference -> {
-                String value = ((ListPreference) preference).getValue();
-                return getString(R.string.summary_gallery_detail_limit, value == null ? "250" : value);
+                CharSequence entry = detailLimit.getEntry();
+                return getString(R.string.summary_gallery_detail_limit,
+                    entry == null ? detailLimit.getEntries()[0] : entry);
             });
             detailLimit.setOnPreferenceChangeListener((preference, newValue) -> {
                 scheduleGalleryDetailCacheTrim();
@@ -855,6 +853,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || !isResumed() || getActivity() != activity || activity.isFinishing()
                     || readerPrefetchMetricsGeneration.get() != generation) return;
+                Locale locale = getResources().getConfiguration().getLocales().get(0);
+                NumberFormat integerFormat = NumberFormat.getIntegerInstance(locale);
                 if (error != null || result == null) {
                     metrics.setSummary(R.string.summary_reader_prefetch_metrics_unavailable);
                     waits.setSummary(R.string.summary_reader_wait_metrics_unavailable);
@@ -863,17 +863,16 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 } else {
                     metrics.setSummary(getString(R.string.summary_reader_prefetch_metrics,
                         Formatter.formatFileSize(activity, result.responseBodyBytes),
-                        String.valueOf(result.cancelledRequests)));
+                        integerFormat.format(result.cancelledRequests)));
                 }
                 if (error == null && result != null) {
                     if (result.visibleWaitSamples == 0) {
                         waits.setSummary(R.string.summary_reader_wait_metrics_empty);
                     } else {
-                        NumberFormat format = NumberFormat.getNumberInstance(getResources().getConfiguration().getLocales().get(0));
+                        NumberFormat format = NumberFormat.getNumberInstance(locale);
                         format.setMaximumFractionDigits(2);
                         String seconds = format.format((double) result.visibleWaitMillis / result.visibleWaitSamples / 1000.0);
-                        String samples = NumberFormat.getIntegerInstance(getResources().getConfiguration().getLocales().get(0))
-                            .format(result.visibleWaitSamples);
+                        String samples = integerFormat.format(result.visibleWaitSamples);
                         waits.setSummary(getString(R.string.summary_reader_wait_metrics, seconds, samples));
                     }
                 }

@@ -81,10 +81,13 @@ jobs:
                     distribution: 'temurin'
                     cache: gradle
 
-            -   name: Set up Python for Unicode comparison
+            -   name: Set up Python
                 uses: actions/setup-python@v7
                 with:
                     python-version: '3.14'
+
+            -   name: Check localization catalogs
+                run: python scripts/check_localization.py
 
             -   name: Grant execute permission for gradlew
                 run: chmod +x gradlew

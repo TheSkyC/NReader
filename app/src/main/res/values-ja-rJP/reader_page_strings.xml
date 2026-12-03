@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>オフ</item><item>2ページ</item><item>4ページ</item><item>8ページ</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">先読み状況</string>
     <string name="summary_reader_prefetch_metrics_checking">先読み状況を読み込み中…</string>
     <string name="summary_reader_prefetch_metrics_empty">先読みデータやキャンセルされたリクエストはまだ記録されていません。</string>
@@ -27,4 +24,9 @@
     <string name="reader_cache_status_title">画像キャッシュの読み込み元</string>
     <string name="reader_cache_status_memory">このページの画像はメモリキャッシュから読み込まれました。</string>
     <string name="reader_cache_status_disk">このページの画像は端末の画像キャッシュから読み込まれました。</string>
+    <string name="title_reader_wait_metrics">ページの表示待ち時間</string>
+    <string name="summary_reader_wait_metrics_checking">表示待ち時間の統計を読み込み中…</string>
+    <string name="summary_reader_wait_metrics_empty">表示が完了したページの待ち時間はまだ記録されていません。</string>
+    <string name="summary_reader_wait_metrics_unavailable">表示待ち時間の統計を取得できません。</string>
+    <string name="summary_reader_wait_metrics">%2$s回のページ表示で、平均待ち時間は%1$s秒です。読み込み済みのページは0秒とし、読み込みに失敗した場合や中断した場合は集計から除外します。</string>
 </resources>

@@ -5,3 +5,9 @@ files:
   - source: /app/src/main/res/values/*_strings.xml
     translation: /app/src/main/res/values-%android_code%/%original_file_name%
     translate_attributes: 0
+  - source: /app/src/main/res/values/cache_settings.xml
+    translation: /app/src/main/res/values-%android_code%/%original_file_name%
+    translate_attributes: 0
+  - source: /app/src/main/res/values/language_flags.xml
+    translation: /app/src/main/res/values-%android_code%/%original_file_name%
+    translate_attributes: 0

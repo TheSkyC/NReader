@@ -8,14 +8,20 @@ should read naturally rather than follow English word order.
 
 - Keep resource names, preference values, array order, format argument positions
   and argument types stable. Translate display text, not stored identifiers.
-- `strings.xml` contains the main catalog. The `*_strings.xml` files contain
-  feature catalogs and quantity resources. `crowdin.yml` maps both groups.
+- `strings.xml` contains the main catalog. Feature catalogs, quantity resources,
+  cache settings and gallery language names also have their own files.
+  `crowdin.yml` maps each of these catalogs.
+- Quota choices that consist only of a number and the fixed unit symbols MiB
+  or GiB are shared resources. Localize labels that contain words, such as a
+  page count or an option to turn prefetch off.
 - Page counts, favorite counts, tag limits, minimum comment lengths and snapshot
   ages use Android `plurals`. Their existing resource names are retained, and
   callers must use `getQuantityString` with the displayed count as the selector.
 - Provide every quantity required by a supported locale, including Arabic zero,
   one, two, few and many, and Russian/Ukrainian one, few and many. Every plural
   must include `other`. Chinese and Japanese use `other` only.
+- In summaries with several counts, putting each number after its label can
+  avoid using the same inflected noun for every quantity.
 - Keep deliberate `\n` escapes in multiline messages. Do not put literal line
   breaks inside strings to approximate Android runtime line breaks.
 - New or revised upstream-derived resource files retain a modification notice.
@@ -47,6 +53,12 @@ should read naturally rather than follow English word order.
   線上收藏, 封鎖清單, 圖庫, 繪師, 社團, 圖片 and 剪貼簿 consistently.
 - Keep API, PIN, PDF, ZIP, GitHub and NReader casing. Translate surrounding prose,
   including accessibility descriptions, errors and permission explanations.
+- Display language names in the current interface language, including when the
+  interface follows the system setting.
+- Distinguish the reader status overlay from a gallery's reading status and saved
+  reading position. Describe the background choices by what they show.
+- Format displayed counts with the locale of the resource context. Preserve
+  invariant digits in filenames, identifiers, and search syntax.
 
 ## Validation
 
@@ -56,9 +68,15 @@ and formatted values across the existing locales. Review locale resources as a
 whole, including the smaller feature catalogs, for missing or duplicate keys,
 array shape and formatter compatibility.
 
-Run `python scripts/check_localization.py` for the SDK-independent catalog checks
-and `./gradlew.bat :app:testMinApi28DebugUnitTest --tests '*LocalizationTest'` for
-Android resource selection and formatting tests on API 26 and API 28.
+Run the catalog check and the resource tests for both compatibility flavors:
+
+```powershell
+python scripts/check_localization.py
+.\gradlew.bat :app:testMinApi26DebugUnitTest --tests '*LocalizationTest' :app:testMinApi28DebugUnitTest --tests '*LocalizationTest'
+```
+
+The resource tests run with Robolectric on API 28. The Android build workflow
+also runs the catalog check before packaging.
 
 Compilation and resource tests do not establish native-language editorial
 quality or visual fit. Check representative screens with long translations,

@@ -37,5 +37,5 @@
     <string name="settings_tag_language_packs">標籤語言包</string>
     <string name="settings_clear_web_cookies">清除網頁 Cookie</string>
     <string name="settings_clear_web_cookies_summary">清除內建瀏覽器儲存的 Cookie，之後可能需要重新完成網站驗證。</string>
-    <string name="settings_account_tags_unavailable">登入帳號工作階段後才能使用帳號標籤偏好。</string>
+    <string name="settings_account_tags_unavailable">登入帳號或新增 API 金鑰後，即可使用帳號的標籤偏好。</string>
 </resources>

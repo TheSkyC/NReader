@@ -18,14 +18,14 @@
     <string name="summary_reader_prefetch_metrics_empty">No prefetch data or canceled requests recorded yet.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">Prefetch activity is unavailable.</string>
     <string name="summary_reader_prefetch_metrics">Response data: %1$s. Active requests canceled: %2$s.</string>
-    <string name="title_reader_wait_metrics">Page wait</string>
+    <string name="title_reader_wait_metrics">Page display wait time</string>
     <string name="summary_reader_wait_metrics_checking">Loading page wait statistics…</string>
-    <string name="summary_reader_wait_metrics_empty">No completed page waits recorded yet.</string>
+    <string name="summary_reader_wait_metrics_empty">No page waits have been recorded yet.</string>
     <string name="summary_reader_wait_metrics_unavailable">Page wait statistics are unavailable.</string>
-    <string name="summary_reader_wait_metrics">Average: %1$s seconds across %2$s completed views. Pages already loaded count as zero; failed or interrupted loads are excluded.</string>
+    <string name="summary_reader_wait_metrics">Average wait (seconds): %1$s · Completed page views: %2$s. Pages already loaded count as zero seconds. Failed or interrupted loads are excluded.</string>
     <string name="reader_cache_status_title">Image cache source</string>
     <string name="reader_cache_status_memory">This page image was served from memory cache.</string>
-    <string name="reader_cache_status_disk">This page image was read from the on-device image cache.</string>
+    <string name="reader_cache_status_disk">This page image was loaded from the image cache on this device.</string>
     <string-array name="reader_prefetch_entries">
         <item>Off</item>
         <item>2 pages</item>
@@ -38,7 +38,7 @@
         <item>4</item>
         <item>8</item>
     </string-array>
-    <string-array name="reader_prefetch_byte_budget_entries">
+    <string-array name="reader_prefetch_byte_budget_entries" translatable="false">
         <item>8 MiB</item>
         <item>16 MiB</item>
         <item>32 MiB</item>

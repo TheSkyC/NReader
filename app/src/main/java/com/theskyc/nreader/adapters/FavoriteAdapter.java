@@ -89,7 +89,7 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
         final Gallery ent = galleryFromPosition(position);
         if (ent == null) return;
         ImageDownloadUtility.loadImage(activity, ent.getThumbnail(), holder.imgView);
-        holder.pages.setText(String.format(Locale.US, "%d", ent.getPageCount()));
+        holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
         holder.title.setText(ent.getTitle());
         LanguageFlag.bind(holder.flag, ent.getLanguage());
         holder.title.setOnClickListener(v -> {

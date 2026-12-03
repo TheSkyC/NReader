@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>Kapalı</item><item>2 sayfa</item><item>4 sayfa</item><item>8 sayfa</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">Ön yükleme etkinliği</string>
     <string name="summary_reader_prefetch_metrics_checking">Ön yükleme etkinliği yükleniyor…</string>
     <string name="summary_reader_prefetch_metrics_empty">Henüz ön yükleme verisi veya iptal edilen istek kaydedilmedi.</string>
@@ -26,5 +23,10 @@
     <string name="summary_reader_prefetch_metrics">Alınan veri: %1$s. İptal edilen etkin istek: %2$s.</string>
     <string name="reader_cache_status_title">Görsel önbelleği kaynağı</string>
     <string name="reader_cache_status_memory">Bu sayfa görseli bellek önbelleğinden yüklendi.</string>
-    <string name="reader_cache_status_disk">Bu sayfa görseli cihazdaki görsel önbelleğinden okundu.</string>
+    <string name="reader_cache_status_disk">Bu sayfanın görseli cihazdaki görsel önbelleğinden yüklendi.</string>
+    <string name="title_reader_wait_metrics">Sayfanın görüntülenmesi için bekleme</string>
+    <string name="summary_reader_wait_metrics_checking">Sayfa bekleme istatistikleri yükleniyor…</string>
+    <string name="summary_reader_wait_metrics_empty">Yüklemesi tamamlanan sayfalar için henüz bekleme süresi kaydedilmedi.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Sayfa bekleme istatistikleri kullanılamıyor.</string>
+    <string name="summary_reader_wait_metrics">Ortalama bekleme (saniye): %1$s · Tamamlanan görüntüleme: %2$s. Önceden yüklenmiş sayfalar sıfır saniye olarak sayılır. Başarısız veya kesintiye uğrayan yüklemeler hesaba katılmaz.</string>
 </resources>

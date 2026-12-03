@@ -16,20 +16,17 @@
     <string-array name="reader_prefetch_entries">
         <item>关闭</item><item>2 页</item><item>4 页</item><item>8 页</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">预加载统计</string>
     <string name="summary_reader_prefetch_metrics_checking">正在加载预加载统计…</string>
     <string name="summary_reader_prefetch_metrics_empty">尚无预加载数据或已取消请求的记录。</string>
     <string name="summary_reader_prefetch_metrics_unavailable">预加载统计暂不可用。</string>
     <string name="summary_reader_prefetch_metrics">接收响应数据：%1$s。已取消的活动请求：%2$s。</string>
-    <string name="title_reader_wait_metrics">页面等待</string>
-    <string name="summary_reader_wait_metrics_checking">正在加载页面等待统计…</string>
-    <string name="summary_reader_wait_metrics_empty">尚无已完成的页面等待记录。</string>
-    <string name="summary_reader_wait_metrics_unavailable">页面等待统计暂不可用。</string>
-    <string name="summary_reader_wait_metrics">%2$s 次完成的页面浏览，平均等待 %1$s 秒。已加载的页面按零秒计算，失败或中断的加载不计入。</string>
+    <string name="title_reader_wait_metrics">页面显示耗时</string>
+    <string name="summary_reader_wait_metrics_checking">正在加载页面耗时统计…</string>
+    <string name="summary_reader_wait_metrics_empty">暂无页面显示耗时记录。</string>
+    <string name="summary_reader_wait_metrics_unavailable">页面耗时统计暂不可用。</string>
+    <string name="summary_reader_wait_metrics">已完成 %2$s 次页面显示，平均等待 %1$s 秒。已加载的页面按 0 秒计算，加载失败或中断的页面不计入。</string>
     <string name="reader_cache_status_title">图片缓存来源</string>
     <string name="reader_cache_status_memory">此页面图片来自内存缓存。</string>
-    <string name="reader_cache_status_disk">此页面图片从设备图片磁盘缓存读取。</string>
+    <string name="reader_cache_status_disk">本页图片来自设备上的磁盘缓存。</string>
 </resources>

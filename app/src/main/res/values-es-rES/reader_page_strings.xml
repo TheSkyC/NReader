@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>Desactivada</item><item>2 páginas</item><item>4 páginas</item><item>8 páginas</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">Actividad de precarga</string>
     <string name="summary_reader_prefetch_metrics_checking">Cargando actividad de precarga…</string>
     <string name="summary_reader_prefetch_metrics_empty">Aún no hay datos de precarga ni solicitudes canceladas registrados.</string>
@@ -26,5 +23,10 @@
     <string name="summary_reader_prefetch_metrics">Datos recibidos: %1$s. Solicitudes activas canceladas: %2$s.</string>
     <string name="reader_cache_status_title">Origen de caché de imagen</string>
     <string name="reader_cache_status_memory">Esta imagen se cargó desde la caché de memoria.</string>
-    <string name="reader_cache_status_disk">Esta imagen se leyó desde la caché de imágenes del dispositivo.</string>
+    <string name="reader_cache_status_disk">La imagen de esta página se ha cargado desde la caché de imágenes del dispositivo.</string>
+    <string name="title_reader_wait_metrics">Espera al mostrar una página</string>
+    <string name="summary_reader_wait_metrics_checking">Cargando las estadísticas de espera…</string>
+    <string name="summary_reader_wait_metrics_empty">Aún no se ha registrado el tiempo de espera de ninguna página que haya terminado de cargar.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Las estadísticas de espera no están disponibles.</string>
+    <string name="summary_reader_wait_metrics">Espera media en segundos: %1$s · Vistas completadas: %2$s. Las páginas ya cargadas cuentan como cero segundos. Se excluyen las cargas fallidas o interrumpidas.</string>
 </resources>

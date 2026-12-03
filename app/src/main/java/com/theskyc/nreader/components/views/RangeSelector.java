@@ -66,7 +66,7 @@ public class RangeSelector extends MaterialAlertDialogBuilder {
         slider.setEnabled(maxProgress > 0);
         slider.setContentDescription(getContext().getString(
             start ? R.string.start_page : R.string.end_page));
-        slider.setLabelFormatter(value -> Integer.toString(Math.round(value) + 1));
+        slider.setLabelFormatter(value -> getContext().getString(R.string.display_integer, Math.round(value) + 1));
         slider.addOnChangeListener(getSliderListener(pages));
         prev.setOnClickListener(getPrevListener(slider));
         next.setOnClickListener(getNextListener(slider));

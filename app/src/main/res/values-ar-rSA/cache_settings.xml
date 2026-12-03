@@ -21,7 +21,7 @@
     <string name="image_cache_cleared">تم مسح ذاكرة الصور المؤقتة</string>
     <string name="image_cache_clear_failed">تعذر مسح ذاكرة الصور المؤقتة</string>
     <string name="title_online_favorite_state_usage">حالات المفضلة المخزنة</string>
-    <string name="summary_online_favorite_state_usage">في الذاكرة: %1$d حالة\nالمحفوظ لهذا الحساب: %2$d حالة (بيانات JSON: %3$s)</string>
+    <string name="summary_online_favorite_state_usage">الحالات في الذاكرة: %1$d\nالمحفوظة لهذا الحساب: %2$d (بيانات JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">سجّل الدخول لعرض استخدام ذاكرة حالات المفضلة.</string>
     <string name="online_favorite_state_usage_unavailable">تعذر قياس استخدام ذاكرة حالات المفضلة.</string>
     <string name="online_favorite_cache_showing">عرض المفضلة المحفوظة من %1$s أثناء التحديث</string>
@@ -29,16 +29,16 @@
     <string name="online_favorite_cache_refresh_failed">تعذر تحديث المفضلة. يتم عرض النتائج المحفوظة.</string>
     <string name="title_online_favorite_state_limit">حد حالات المفضلة عبر الإنترنت</string>
     <string name="summary_online_favorite_state_limit">الحد الأقصى للحالات المؤكدة لهذا الحساب هو %1$s. تُزال الحالات الأقل استخدامًا مؤخرًا أولاً.</string>
-    <string name="online_favorite_state_limit_default">512 حالة</string>
+    <string name="online_favorite_state_limit_default">٥١٢ حالة</string>
     <string-array name="online_favorite_state_limit_entries">
-        <item>512 حالة</item>
-        <item>2,048 حالة</item>
-        <item>5,120 حالة</item>
-        <item>10,240 حالة</item>
+        <item>٥١٢ حالة</item>
+        <item>٢٬٠٤٨ حالة</item>
+        <item>٥٬١٢٠ حالة</item>
+        <item>١٠٬٢٤٠ حالة</item>
     </string-array>
     <string name="title_online_favorite_page_limit">صفحات قائمة المفضلة لكل حساب</string>
     <string name="summary_online_favorite_page_limit">الحد الأقصى للصفحات المحفوظة لكل حساب هو %1$s. تُحذف الصفحات الأقل استخدامًا مؤخرًا أولاً.</string>
-    <string name="online_favorite_page_limit_default">50 صفحة</string>
+    <string name="online_favorite_page_limit_default">٥٠ صفحة</string>
     <string name="title_online_favorite_page_quota">حصة ذاكرة صفحات المفضلة</string>
     <string name="summary_online_favorite_page_quota">مشتركة بين الحسابات: %1$s من بيانات JSON المحفوظة. قد تشغل ملفات قاعدة البيانات مساحة أكبر. تُحذف الصفحات الأقدم أولاً.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
@@ -58,10 +58,7 @@
     <string name="online_favorite_pages_cleared">تم مسح صفحات المفضلة</string>
     <string name="online_favorite_pages_clear_failed">تعذر مسح صفحات المفضلة</string>
     <string-array name="online_favorite_page_limit_entries">
-        <item>20 صفحة</item><item>35 صفحة</item><item>50 صفحة</item><item>100 صفحة</item>
-    </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
+        <item>٢٠ صفحة</item><item>٣٥ صفحة</item><item>٥٠ صفحة</item><item>١٠٠ صفحة</item>
     </string-array>
     <string name="settings_search_page_cache">ذاكرة صفحات التصفح</string>
     <string name="title_search_page_quota">حد ذاكرة صفحات التصفح</string>
@@ -91,9 +88,9 @@
     <string name="managed_cache_clear_cleared">تم المسح</string>
     <string name="managed_cache_clear_failed">تعذر المسح</string>
     <string name="managed_cache_clear_skipped">تم التخطي: القارئ نشط</string>
-    <string name="settings_gallery_detail_cache">تفاصيل المعارض الأخيرة</string>
+    <string name="settings_gallery_detail_cache">ذاكرة التخزين المؤقت لتفاصيل المعارض</string>
     <string name="title_gallery_detail_limit">حد سجلات التفاصيل</string>
-    <string name="summary_gallery_detail_limit">مشترك بين الحسابات والمصادر: %1$s سجل. تُحذف التفاصيل الأقل استخدامًا مؤخرًا أولًا.</string>
+    <string name="summary_gallery_detail_limit">الحد المشترك لكل الحسابات والمصادر: %1$s. تُحذف أولًا التفاصيل التي مضى أطول وقت على فتحها.</string>
     <string name="title_gallery_detail_quota">حصة ذاكرة تفاصيل المعارض</string>
     <string name="summary_gallery_detail_quota">حتى %1$s من بيانات التفاصيل، مشتركة بين الحسابات والمصادر. قد تشغل ملفات قاعدة البيانات مساحة أكبر.</string>
     <string name="title_gallery_detail_usage">تفاصيل المعارض المخزنة</string>
@@ -107,10 +104,10 @@
     <string name="summary_gallery_detail_metrics">إصابات %1$d، عدم إصابة %2$d (%3$s)؛ تحديثات ناجحة/فاشلة %4$d/%5$d؛ محذوف %6$d.</string>
     <string name="summary_gallery_detail_metrics_empty">لا قراءات؛ تحديثات ناجحة/فاشلة %1$d/%2$d؛ محذوف %3$d.</string>
     <string name="clear_gallery_details">مسح تفاصيل المعارض المخزنة</string>
-    <string name="message_clear_gallery_details">هل تريد إزالة تفاصيل المعارض الأخيرة لجميع الحسابات والمصادر؟ ستبقى التنزيلات وسجل القراءة والعلامات المرجعية وبيانات المفضلة.</string>
+    <string name="message_clear_gallery_details">هل تريد مسح تفاصيل المعارض المخزنة مؤقتًا لجميع الحسابات والمصادر؟ ستبقى التنزيلات وتقدم القراءة والإشارات المرجعية والمفضلة محفوظة.</string>
     <string name="gallery_details_cleared">تم مسح تفاصيل المعارض</string>
     <string name="gallery_details_clear_failed">تعذر مسح تفاصيل المعارض</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 سجلًا</item><item>500 سجل</item><item>1000 سجل</item></string-array>
+    <string-array name="gallery_detail_limit_entries"><item>٢٥٠ سجلًا</item><item>٥٠٠ سجل</item><item>١٬٠٠٠ سجل</item></string-array>
     <string name="settings_cache_management">إدارة ذاكرة التخزين المؤقت</string>
     <string name="summary_cache_management">اضبط الحدود وراجع الاستخدام وأدر المحتوى المحفوظ حسب الفئة.</string>
     <string name="settings_image_cache">ذاكرة الصور المؤقتة</string>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">ذاكرة المفضلة عبر الإنترنت</string>
     <string name="summary_online_favorite_cache_management">أدر حالات الحساب وصفحات المفضلة المحفوظة.</string>
     <string name="summary_search_page_cache_management">أدر صفحات الرئيسية والوسوم ونتائج البحث المحفوظة.</string>
-    <string name="summary_gallery_detail_cache_management">أدر تفاصيل المعارض التي عُرضت مؤخرًا.</string>
+    <string name="summary_gallery_detail_cache_management">إدارة تفاصيل المعارض التي عُرضت مؤخرًا والمحفوظة مؤقتًا.</string>
     <string name="cached_content_status_title">المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_refreshing">جارٍ تحديث المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_failed">تعذر تحديث المحتوى المخزن مؤقتًا</string>

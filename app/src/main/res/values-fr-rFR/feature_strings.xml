@@ -50,7 +50,7 @@
     <string name="filter_loaded_results">Filtrer les résultats chargés</string>
     <string name="filter_downloaded_only">Téléchargé localement</string>
     <string name="backup_restore_preview">Restaurer une sauvegarde</string>
-    <string name="backup_restore_preview_message">Enregistrements de la base de données : %1$d. %2$s.\n\nLa restauration remplace la base de données actuelle, y compris les favoris, l’historique et les marque-pages, et importe les paramètres de cette sauvegarde. Les images téléchargées restent inchangées.\n\nRestaurer cette sauvegarde ?</string>
+    <string name="backup_restore_preview_message">Enregistrements de la base de données : %1$d. %2$s.\n\nLa restauration remplace la base de données actuelle, y compris les favoris, l’historique et les signets, et importe les paramètres de cette sauvegarde. Les images téléchargées restent inchangées.\n\nRestaurer cette sauvegarde ?</string>
     <string name="backup_integrity_verified">Intégrité vérifiée</string>
     <string name="backup_legacy_format">Ancienne sauvegarde sans informations d’intégrité</string>
     <string name="restore_snapshot">Restaurer l’instantané précédant l’importation</string>

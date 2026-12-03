@@ -75,9 +75,8 @@ local file state and download lifecycle behavior. CI runs both debug unit-test
 variants and separately checks the catalog-source dialog with a configured test
 URL. It builds the instrumentation APKs and publishes test and lint reports.
 Lint fails on errors outside the existing [baseline](app/lint-baseline.xml).
-The baseline records known errors, including missing translations and API 26
-compatibility findings; a successful task does not mean they are fixed. Review
-the lint report for warnings as well. Instrumentation tests require a device;
+The baseline records API 26 compatibility findings. Review the lint report
+for warnings as well. Instrumentation tests require a device;
 process-death scenarios also require the host scripts in `scripts/` and are not
 run by CI.
 

@@ -60,9 +60,6 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 ページ</item><item>35 ページ</item><item>50 ページ</item><item>100 ページ</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">閲覧ページのキャッシュ</string>
     <string name="title_search_page_quota">閲覧ページキャッシュの容量</string>
     <string name="summary_search_page_quota">保存済みJSONデータの上限: %1$s。データベースファイルの使用量はこれより大きくなる場合があります。古いページから削除されます。</string>
@@ -91,9 +88,9 @@
     <string name="managed_cache_clear_cleared">消去済み</string>
     <string name="managed_cache_clear_failed">消去できませんでした</string>
     <string name="managed_cache_clear_skipped">リーダー使用中のためスキップ</string>
-    <string name="settings_gallery_detail_cache">最近表示した作品の詳細</string>
+    <string name="settings_gallery_detail_cache">作品詳細のキャッシュ</string>
     <string name="title_gallery_detail_limit">詳細データの上限</string>
-    <string name="summary_gallery_detail_limit">アカウントとソースで共有: %1$s 件。最後に使用された詳細から削除します。</string>
+    <string name="summary_gallery_detail_limit">すべてのアカウントとソースで合計 %1$s まで保存できます。最後に閲覧した日時が古いものから削除します。</string>
     <string name="title_gallery_detail_quota">詳細キャッシュ容量</string>
     <string name="summary_gallery_detail_quota">アカウントとソースで共有する詳細データは最大 %1$s です。データベースファイルはさらに容量を使う場合があります。</string>
     <string name="title_gallery_detail_usage">キャッシュ済み作品詳細</string>
@@ -107,7 +104,7 @@
     <string name="summary_gallery_detail_metrics">ヒット %1$d、ミス %2$d（%3$s）、更新成功/失敗 %4$d/%5$d、削除 %6$d。</string>
     <string name="summary_gallery_detail_metrics_empty">読み込みなし。更新成功/失敗 %1$d/%2$d、削除 %3$d。</string>
     <string name="clear_gallery_details">キャッシュ済み作品詳細を消去</string>
-    <string name="message_clear_gallery_details">すべてのアカウントとソースの最近の作品詳細を削除しますか？ダウンロード、読書位置、ブックマーク、お気に入りデータは保持されます。</string>
+    <string name="message_clear_gallery_details">すべてのアカウントとソースの作品詳細キャッシュを消去しますか？ダウンロード、読書位置、ブックマーク、お気に入りは保持されます。</string>
     <string name="gallery_details_cleared">作品詳細を消去しました</string>
     <string name="gallery_details_clear_failed">作品詳細を消去できませんでした</string>
     <string-array name="gallery_detail_limit_entries"><item>250 件</item><item>500 件</item><item>1,000 件</item></string-array>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">オンラインお気に入りキャッシュ</string>
     <string name="summary_online_favorite_cache_management">アカウントの状態と保存済みお気に入りページを管理します。</string>
     <string name="summary_search_page_cache_management">保存済みのホーム、タグ、検索結果ページを管理します。</string>
-    <string name="summary_gallery_detail_cache_management">最近表示したギャラリーの詳細を管理します。</string>
+    <string name="summary_gallery_detail_cache_management">最近閲覧した作品の詳細キャッシュを管理します。</string>
     <string name="cached_content_status_title">キャッシュ済みコンテンツ</string>
     <string name="cached_content_status_refreshing">キャッシュ済みコンテンツを更新中</string>
     <string name="cached_content_status_failed">キャッシュ済みコンテンツの更新に失敗</string>

@@ -18,7 +18,7 @@
     <string name="search_filters_title">Advanced search</string>
     <string name="search_filters_none">No tag filters selected</string>
     <string name="search_filters_summary">Included: %1$d · Excluded: %2$d</string>
-    <string name="search_filter_section_count">%1$s · %2$d selected</string>
+    <string name="search_filter_section_count">%1$s · Selected: %2$d</string>
     <string name="search_filter_expanded">Expanded</string>
     <string name="search_filter_collapsed">Collapsed</string>
     <string name="search_tag_hint">Tap a tag to cycle through its available states. Long-press for direct options.</string>
@@ -80,8 +80,8 @@
     <string name="account_sign_in">Sign in</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_message">Sign out of this account on this device? Local downloads, favorites and reading history will remain.</string>
-    <string name="account_signed_out">No account session is saved.</string>
-    <string name="account_session_saved">An account session is saved on this device.</string>
+    <string name="account_signed_out">No sign-in session is saved.</string>
+    <string name="account_session_saved">Your sign-in session is saved on this device.</string>
     <string name="account_session_expired">Your sign-in has expired. Sign in again or choose another account from Accounts.</string>
     <string name="account_enter_username">Enter your username or email.</string>
     <string name="account_enter_password">Enter your password.</string>
@@ -218,9 +218,9 @@
     <string name="reader_status_battery_charging_description">Charging, battery %1$d percent</string>
     <string name="reader_status_progress_count_description">Page %1$d of %2$d</string>
     <string name="reader_status_progress_percent_description">Reading progress %1$d percent</string>
-    <string name="reader_status_title">Reading status</string>
+    <string name="reader_status_title">Reader status overlay</string>
     <string name="reader_status_summary">Time, battery and progress</string>
-    <string name="reader_status_show">Show status overlay</string>
+    <string name="reader_status_show">Show reader status overlay</string>
     <string name="reader_status_items">Items</string>
     <string name="reader_status_time">Time</string>
     <string name="reader_status_battery">Battery</string>
@@ -244,15 +244,15 @@
     <string name="reader_status_delay_10">10 s</string>
     <string name="reader_status_appearance">Appearance</string>
     <string name="reader_status_style">Background</string>
-    <string name="reader_status_style_backed">Backed</string>
-    <string name="reader_status_style_minimal">Minimal</string>
+    <string name="reader_status_style_backed">With background</string>
+    <string name="reader_status_style_minimal">No background</string>
     <string name="reader_status_text_size">Text size</string>
     <string name="reader_status_text_size_value">Text size: %1$d sp</string>
     <string name="reader_status_opacity">Background opacity</string>
     <string name="reader_status_opacity_value">Background opacity: %1$d%%</string>
     <string name="reader_status_positions">Adjust positions</string>
     <string name="reader_status_near_edges">Place near screen edges</string>
-    <string name="reader_status_reset">Reset reading status</string>
+    <string name="reader_status_reset">Reset overlay settings</string>
     <string name="reader_status_position_title">Place status items</string>
     <string name="reader_status_position_back">Back</string>
     <string name="reader_status_position_horizontal">Horizontal position</string>
@@ -368,7 +368,7 @@
     <string name="tag_preference">Tag preference</string>
     <string name="tag_rule_unset">Not configured</string>
     <string name="tag_rule_accepted">Accepted</string>
-    <string name="tag_rule_avoided">Avoided</string>
+    <string name="tag_rule_avoided">Ignored</string>
     <string name="tag_rule_online_blocked">On online blocklist</string>
     <string name="manage_tags">Manage tags</string>
     <string name="applied_filters">Applied filters</string>
@@ -418,19 +418,19 @@
     <string name="filter_status_all">All tags</string>
     <string name="filter_status_default">Not configured</string>
     <string name="filter_status_accepted">Accepted only</string>
-    <string name="filter_status_avoided">Avoided only</string>
+    <string name="filter_status_avoided">Ignored tags only</string>
     <string name="bulk_edit_rules">Bulk edit matching tags</string>
-    <string name="bulk_edit_count_format">This will affect %1$d tags (maximum %2$d). Choose the new rule status.</string>
+    <string name="bulk_edit_count_format">Matching tags: %1$d (limit: %2$d). Choose the new rule status.</string>
     <string name="bulk_set_accepted">Accept</string>
-    <string name="bulk_set_avoided">Avoid</string>
+    <string name="bulk_set_avoided">Ignore</string>
     <string name="bulk_clear_rules">Clear rules</string>
-    <string name="bulk_edit_saved_format">Updated %1$d tags.</string>
+    <string name="bulk_edit_saved_format">Tags updated: %1$d.</string>
     <string name="bulk_edit_no_matches">No matching tags.</string>
     <string name="tag_rules_empty">No tag rules yet. Choose a tag in another tab to set a rule.</string>
     <string name="tag_rules_no_matches">No matching tag rules.</string>
-    <string name="bulk_edit_too_many">More than %1$d tags match. Narrow the search first.</string>
+    <string name="bulk_edit_too_many">Too many matching tags. Narrow the search. Limit: %1$d.</string>
     <string name="undo_bulk_edit">Undo last bulk edit</string>
-    <string name="bulk_undo_saved_format">Restored %1$d tags.</string>
+    <string name="bulk_undo_saved_format">Tags restored: %1$d.</string>
     <string name="bulk_undo_stale">The matching tags changed, so nothing was undone.</string>
     <string name="bulk_undo_unavailable">There is no bulk edit to undo.</string>
     <string name="filter_translated_all">All translation coverage</string>
@@ -572,6 +572,9 @@
     <string name="history_size">Reading history limit</string>
     <string name="history_size_summary">Maximum number of reading history entries to keep</string>
     <string name="view_history">Reading history</string>
+    <string name="browse_page_position" translatable="false">%1$d / %2$d</string>
+    <string name="display_integer" translatable="false">%1$d</string>
+    <string name="status_tab_count" translatable="false">%1$s - %2$d</string>
     <string name="history">Reading history</string>
     <string name="history_empty">No reading history yet.</string>
     <string name="clear_history">Clear reading history</string>
@@ -672,7 +675,7 @@
     <string name="group">Group</string>
     <string name="descending_order">Descending order</string>
     <string name="download_tasks_first">Show download tasks first</string>
-    <string name="change_scroll_type">Change scroll type</string>
+    <string name="change_scroll_type">Scrolling direction</string>
     <string name="export_data">Export data</string>
     <string name="import_data">Import data</string>
     <string name="default_status_1">Reading</string>
@@ -681,8 +684,8 @@
     <string name="default_status_4">Dropped</string>
     <string name="default_status_5">Plan to read</string>
     <string name="title_site_mirror">Change site mirror</string>
-    <string name="disguise_app_in_drawer">Disguise app in drawer</string>
-    <string name="summary_disguise_app">The app will be disguised as a calculator (experimental)</string>
+    <string name="disguise_app_in_drawer">Calculator disguise</string>
+    <string name="summary_disguise_app">Show NReader as a calculator in the launcher (experimental).</string>
     <string name="app_name_fake_calculator">Calculator</string>
     <string name="delete_galleries">Delete galleries</string>
     <string name="delete">Delete</string>
@@ -846,16 +849,16 @@
     <string name="tag_translation_rebuild_manage">Manage languages</string>
     <string name="tag_translation_packs_summary">Install, export, or remove offline tag translations.</string>
     <string name="tag_rule_transfer_title">Tag rules</string>
-    <string name="tag_rule_transfer_summary">Export or import local accepted and avoided tags.</string>
+    <string name="tag_rule_transfer_summary">Export or import local rules for accepted and ignored tags.</string>
     <string name="tag_rule_export">Export rules</string>
     <string name="tag_rule_import">Import rules</string>
     <string name="tag_rule_export_done">Tag rules exported.</string>
     <string name="tag_rule_transfer_failed">Could not transfer tag rules.</string>
-    <string name="tag_rule_import_preview" formatted="true">%1$d rules: %2$d additions, %3$d updates, %4$d unchanged, %5$d conflicts.</string>
+    <string name="tag_rule_import_preview" formatted="true">Rules: %1$d · Added: %2$d · Updated: %3$d · Unchanged: %4$d · Conflicts: %5$d.</string>
     <string name="tag_rule_import_merge">Merge</string>
     <string name="tag_rule_import_replace">Replace all</string>
     <string name="tag_rule_import_conflict">Resolve type conflicts before importing.</string>
-    <string name="tag_rule_import_done" formatted="true">Imported %1$d tag rules.</string>
+    <string name="tag_rule_import_done" formatted="true">Tag rules imported: %1$d.</string>
     <string name="tag_translation_packs_empty">No tag languages are installed.</string>
     <string name="tag_translation_pack_item">%1$s (revision %2$d)</string>
     <string name="tag_translation_install">Install or update</string>

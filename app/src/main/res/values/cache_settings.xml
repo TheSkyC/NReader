@@ -28,7 +28,7 @@
     <string name="summary_online_favorite_state_limit">Limit for this account: %1$s. Least recently used states are evicted first.</string>
     <string name="online_favorite_state_limit_default">512 states</string>
     <string name="title_online_favorite_state_usage">Cached favorite states</string>
-    <string name="summary_online_favorite_state_usage">Memory: %1$d states\nSaved for this account: %2$d states (%3$s JSON payload)</string>
+    <string name="summary_online_favorite_state_usage">States in memory: %1$d\nSaved for this account: %2$d (JSON data: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Log in to view favorite status cache usage.</string>
     <string name="online_favorite_state_usage_unavailable">Favorite status cache usage unavailable.</string>
     <string name="online_favorite_cache_showing">Showing cached favorites from %1$s while refreshing</string>
@@ -90,9 +90,9 @@
     <string name="preference_key_gallery_detail_usage" translatable="false">gallery_detail_usage</string>
     <string name="preference_key_gallery_detail_metrics" translatable="false">gallery_detail_metrics</string>
     <string name="preference_key_gallery_detail_clear" translatable="false">gallery_detail_clear</string>
-    <string name="settings_gallery_detail_cache">Recent gallery details</string>
+    <string name="settings_gallery_detail_cache">Gallery details cache</string>
     <string name="title_gallery_detail_limit">Detail record limit</string>
-    <string name="summary_gallery_detail_limit">Across accounts and sources: %1$s records. Least recently used details are removed first.</string>
+    <string name="summary_gallery_detail_limit">Shared limit for all accounts and sources: %1$s. The least recently viewed details are removed first.</string>
     <string name="title_gallery_detail_quota">Detail cache quota</string>
     <string name="summary_gallery_detail_quota">Up to %1$s of saved detail data, shared across accounts and sources. Database files may use more space.</string>
     <string name="title_gallery_detail_usage">Cached gallery details</string>
@@ -106,7 +106,7 @@
     <string name="summary_gallery_detail_metrics">Hits %1$d, misses %2$d (%3$s); successful refreshes %4$d, failed refreshes %5$d; evicted entries %6$d.</string>
     <string name="summary_gallery_detail_metrics_empty">No reads; successful refreshes %1$d, failed refreshes %2$d; evicted entries %3$d.</string>
     <string name="clear_gallery_details">Clear cached gallery details</string>
-    <string name="message_clear_gallery_details">Remove recent gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorite data are kept.</string>
+    <string name="message_clear_gallery_details">Clear cached gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorites are kept.</string>
     <string name="gallery_details_cleared">Gallery details cleared</string>
     <string name="gallery_details_clear_failed">Could not clear gallery details</string>
     <string-array name="gallery_detail_limit_entries">
@@ -121,7 +121,7 @@
     <string-array name="gallery_detail_quota_values" translatable="false">
         <item>16</item><item>32</item><item>64</item>
     </string-array>
-    <string-array name="image_cache_quota_entries">
+    <string-array name="image_cache_quota_entries" translatable="false">
         <item>250 MiB</item>
         <item>512 MiB</item>
         <item>1 GiB</item>
@@ -155,7 +155,7 @@
         <item>50</item>
         <item>100</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
+    <string-array name="online_favorite_page_quota_entries" translatable="false">
         <item>8 MiB</item>
         <item>16 MiB</item>
         <item>32 MiB</item>
@@ -167,7 +167,7 @@
         <item>32</item>
         <item>64</item>
     </string-array>
-    <string-array name="search_page_quota_entries">
+    <string-array name="search_page_quota_entries" translatable="false">
         <item>32 MiB</item>
         <item>64 MiB</item>
         <item>128 MiB</item>
@@ -192,7 +192,7 @@
     <string name="settings_online_favorite_cache">Online favorite cache</string>
     <string name="summary_online_favorite_cache_management">Manage account states and saved favorite pages.</string>
     <string name="summary_search_page_cache_management">Manage saved home, tag, and search result pages.</string>
-    <string name="summary_gallery_detail_cache_management">Manage recently viewed gallery details.</string>
+    <string name="summary_gallery_detail_cache_management">Manage cached details for recently viewed galleries.</string>
     <string name="cached_content_status_title">Cached content</string>
     <string name="cached_content_status_refreshing">Cached content is being refreshed</string>
     <string name="cached_content_status_failed">Cached content refresh failed</string>

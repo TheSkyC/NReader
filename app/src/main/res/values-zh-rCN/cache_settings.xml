@@ -60,9 +60,6 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 页</item><item>35 页</item><item>50 页</item><item>100 页</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">浏览列表页面缓存</string>
     <string name="title_search_page_quota">浏览列表页面缓存配额</string>
     <string name="summary_search_page_quota">已保存 JSON 数据上限：%1$s。数据库文件实际占用可能更大，优先淘汰较旧页面。</string>
@@ -91,15 +88,15 @@
     <string name="managed_cache_clear_cleared">已清除</string>
     <string name="managed_cache_clear_failed">清除失败</string>
     <string name="managed_cache_clear_skipped">阅读器正在使用，已跳过</string>
-    <string name="settings_gallery_detail_cache">近期作品详情</string>
+    <string name="settings_gallery_detail_cache">画廊详情缓存</string>
     <string-array name="gallery_detail_limit_entries"><item>250 条</item><item>500 条</item><item>1,000 条</item></string-array>
     <string name="title_gallery_detail_limit">详情缓存条目上限</string>
-    <string name="summary_gallery_detail_limit">所有账号和来源共用：%1$s 条。优先淘汰最久未访问的详情。</string>
+    <string name="summary_gallery_detail_limit">所有账号和来源共用上限：%1$s。优先清理最久未查看的画廊详情。</string>
     <string name="title_gallery_detail_quota">详情缓存容量</string>
     <string name="summary_gallery_detail_quota">所有账号和来源共用最多 %1$s 的详情数据。数据库文件可能占用更多空间。</string>
-    <string name="title_gallery_detail_usage">已缓存作品详情</string>
-    <string name="gallery_detail_usage_checking">正在检查作品详情缓存…</string>
-    <string name="gallery_detail_usage_unavailable">无法获取作品详情缓存占用。</string>
+    <string name="title_gallery_detail_usage">已缓存的画廊详情</string>
+    <string name="gallery_detail_usage_checking">正在检查画廊详情缓存…</string>
+    <string name="gallery_detail_usage_unavailable">无法获取画廊详情缓存用量。</string>
     <string name="gallery_detail_never_accessed">从未访问</string>
     <string name="summary_gallery_detail_usage">详情：%1$d 条（%2$s）。最近访问：%3$s。</string>
     <string name="title_gallery_detail_metrics">详情缓存活动</string>
@@ -107,10 +104,10 @@
     <string name="gallery_detail_metrics_unavailable">详情缓存活动不可用。</string>
     <string name="summary_gallery_detail_metrics">命中 %1$d、未命中 %2$d（%3$s）；刷新成功/失败 %4$d/%5$d；淘汰 %6$d。</string>
     <string name="summary_gallery_detail_metrics_empty">尚无读取；刷新成功/失败 %1$d/%2$d；淘汰 %3$d。</string>
-    <string name="clear_gallery_details">清除作品详情缓存</string>
-    <string name="message_clear_gallery_details">清除所有账号和来源的近期作品详情？已下载作品、阅读进度、书签和收藏数据会保留。</string>
-    <string name="gallery_details_cleared">作品详情缓存已清除</string>
-    <string name="gallery_details_clear_failed">无法清除作品详情缓存</string>
+    <string name="clear_gallery_details">清除画廊详情缓存</string>
+    <string name="message_clear_gallery_details">清除所有账号和来源的画廊详情缓存？下载、阅读进度、书签和收藏会保留。</string>
+    <string name="gallery_details_cleared">画廊详情缓存已清除</string>
+    <string name="gallery_details_clear_failed">无法清除画廊详情缓存</string>
     <string name="settings_cache_management">缓存管理</string>
     <string name="summary_cache_management">按类别设置配额、查看使用量并管理已缓存内容。</string>
     <string name="settings_image_cache">图片缓存</string>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">在线收藏缓存</string>
     <string name="summary_online_favorite_cache_management">管理账号收藏状态和已缓存的收藏列表页。</string>
     <string name="summary_search_page_cache_management">管理已缓存的主页、标签和搜索结果页。</string>
-    <string name="summary_gallery_detail_cache_management">管理近期浏览过的作品详情。</string>
+    <string name="summary_gallery_detail_cache_management">管理近期浏览过的画廊详情缓存。</string>
     <string name="cached_content_status_title">缓存内容</string>
     <string name="cached_content_status_refreshing">正在刷新缓存内容</string>
     <string name="cached_content_status_failed">缓存内容刷新失败</string>

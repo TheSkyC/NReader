@@ -439,7 +439,7 @@ public class ZoomActivity extends GeneralActivity {
         settingsButton.setOnClickListener(v -> showReaderSettings());
         pageSlider.setValueTo(Math.max(1, gallery.getPageCount() - 1));
         pageSlider.setEnabled(gallery.getPageCount() > 1);
-        pageSlider.setLabelFormatter(value -> Integer.toString(Math.round(value) + 1));
+        pageSlider.setLabelFormatter(value -> getString(R.string.display_integer, Math.round(value) + 1));
         if (Global.useRtl()) {
             pageSlider.setRotationY(180);
             mViewPager.setLayoutDirection(ViewPager2.LAYOUT_DIRECTION_RTL);
@@ -1186,7 +1186,7 @@ public class ZoomActivity extends GeneralActivity {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this);
         int scrollType = mViewPager.getOrientation();
         tmpScrollType = mViewPager.getOrientation();
-        builder.setTitle(getString(R.string.change_scroll_type) + ":");
+        builder.setTitle(R.string.change_scroll_type);
         builder.setSingleChoiceItems(R.array.scroll_type, scrollType, (dialog, which) -> tmpScrollType = which);
         builder.setPositiveButton(R.string.ok, (dialog, which) -> {
             if (continuousMode || tmpScrollType != scrollType) {
@@ -2010,7 +2010,7 @@ public class ZoomActivity extends GeneralActivity {
         int safeValue = ReaderImageFilter.sanitizeAdjustment(value);
         slider.setValueTo(200f);
         slider.setValue(safeValue + 100);
-        slider.setLabelFormatter(progress -> Integer.toString(Math.round(progress) - 100));
+        slider.setLabelFormatter(progress -> getString(R.string.display_integer, Math.round(progress) - 100));
         updateAdjustmentLabel(valueView, safeValue);
         slider.addOnChangeListener((changedSlider, progress, fromUser) -> {
             int current = ReaderImageFilter.sanitizeAdjustment(Math.round(progress) - 100);

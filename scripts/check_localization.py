@@ -55,6 +55,20 @@ def signature(value):
     return Counter(arguments)
 
 
+def numbers(value):
+    # Allow different grouping separators and decimal digit scripts in choice labels.
+    return [int(match) for match in re.findall(r"\d+", re.sub(r"(?<=\d)[.,،٬ \u00a0\u202f](?=\d{3}\b)", "", value))]
+
+
+def validate_text(value, original, location, errors):
+    if not value.strip():
+        errors.append(f"{location}: empty translation")
+    if re.search(r"\\[ \t]+n", value):
+        errors.append(f"{location}: malformed newline escape")
+    if value.count("\\n") != original.count("\\n"):
+        errors.append(f"{location}: newline escapes differ from English")
+
+
 def collect(folder, errors):
     entries = {}
     for path in sorted(folder.glob("*.xml")):
@@ -92,20 +106,17 @@ def validate():
                 errors.append(f"{folder.name}: missing {key}")
             for key in sorted(entries.keys() - base.keys()):
                 errors.append(f"{folder.name}: unknown {key}")
+            for key in sorted(entries.keys() & (base.keys() - expected.keys())):
+                errors.append(f"{folder.name}: overrides non-translatable {key}")
         for key, (node, path) in entries.items():
             if key not in expected:
                 continue
             original = expected[key][0]
             location = f"{path.relative_to(RESOURCE_ROOT)}:{key[1]}"
-            if re.search(r"\\[ \t]+n", text(node)):
-                errors.append(f"{location}: malformed newline escape")
             if key[0] == "string":
-                if not text(node).strip():
-                    errors.append(f"{location}: empty translation")
+                validate_text(text(node), text(original), location, errors)
                 if signature(text(node)) != signature(text(original)):
                     errors.append(f"{location}: formatter arguments differ from English")
-                if text(node).count("\\n") != text(original).count("\\n"):
-                    errors.append(f"{location}: newline escapes differ from English")
                 words = re.findall(r"[A-Za-z]{2,}", FORMAT.sub("", text(original)))
                 if folder.name != "values" and len(words) > 1 and text(node) == text(original):
                     errors.append(f"{location}: untranslated English sentence or label")
@@ -113,10 +124,16 @@ def validate():
                 if len(node) != len(original):
                     errors.append(f"{location}: array length differs from English")
                 for index, (item, source_item) in enumerate(zip(node, original)):
-                    if not text(item).strip():
-                        errors.append(f"{location}[{index}]: empty translation")
-                    if signature(text(item)) != signature(text(source_item)):
+                    value, source_value = text(item), text(source_item)
+                    validate_text(value, source_value, f"{location}[{index}]", errors)
+                    if signature(value) != signature(source_value):
                         errors.append(f"{location}[{index}]: formatter arguments differ")
+                    if source_value.startswith("@string/") and value != source_value:
+                        errors.append(f"{location}[{index}]: resource reference differs from English")
+                    # Some phrases spell out the quantity (for example, the Arabic dual).
+                    actual_numbers, source_numbers = numbers(value), numbers(source_value)
+                    if actual_numbers and source_numbers and actual_numbers != source_numbers:
+                        errors.append(f"{location}[{index}]: choice number differs from English")
             else:
                 quantities = [item.get("quantity") for item in node]
                 if len(quantities) != len(set(quantities)):
@@ -124,12 +141,17 @@ def validate():
                 required = REQUIRED_QUANTITIES.get(language, {"one", "other"})
                 if not required.issubset(quantities):
                     errors.append(f"{location}: missing quantities {sorted(required - set(quantities))}")
-                source_signature = signature(text(original.find("item[@quantity='other']")))
+                source_items = {item.get("quantity"): item for item in original}
+                source_other = source_items.get("other")
+                if source_other is None:
+                    continue
                 for item in node:
-                    if not text(item).strip():
-                        errors.append(f"{location}[{item.get('quantity')}]: empty translation")
+                    quantity = item.get("quantity")
+                    source_value = text(source_items.get(quantity, source_other))
+                    validate_text(text(item), source_value, f"{location}[{quantity}]", errors)
+                    source_signature = signature(source_value)
                     actual = signature(text(item))
-                    fixed_arabic = language == "ar" and item.get("quantity") in {"zero", "one", "two"} and not actual
+                    fixed_arabic = language == "ar" and quantity in {"zero", "one", "two"} and not actual
                     if actual != source_signature and not fixed_arabic:
                         errors.append(f"{location}[{item.get('quantity')}]: formatter arguments differ")
     if errors:

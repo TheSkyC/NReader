@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>Выкл.</item><item>2 страницы</item><item>4 страницы</item><item>8 страниц</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">Статистика предзагрузки</string>
     <string name="summary_reader_prefetch_metrics_checking">Загрузка статистики предзагрузки…</string>
     <string name="summary_reader_prefetch_metrics_empty">Данные предзагрузки и отменённые запросы пока не зарегистрированы.</string>
@@ -26,5 +23,10 @@
     <string name="summary_reader_prefetch_metrics">Получено данных: %1$s. Отменено активных запросов: %2$s.</string>
     <string name="reader_cache_status_title">Источник кэша изображений</string>
     <string name="reader_cache_status_memory">Изображение страницы загружено из кэша в памяти.</string>
-    <string name="reader_cache_status_disk">Изображение страницы прочитано из дискового кэша устройства.</string>
+    <string name="reader_cache_status_disk">Изображение страницы загружено из кэша на устройстве.</string>
+    <string name="title_reader_wait_metrics">Ожидание показа страницы</string>
+    <string name="summary_reader_wait_metrics_checking">Загрузка статистики ожидания…</string>
+    <string name="summary_reader_wait_metrics_empty">Время ожидания полностью загруженных страниц ещё не записано.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Статистика ожидания недоступна.</string>
+    <string name="summary_reader_wait_metrics">Среднее время ожидания в секундах: %1$s · Завершённых просмотров: %2$s. Для уже загруженных страниц время ожидания равно нулю. Прерванные и неудачные загрузки не учитываются.</string>
 </resources>

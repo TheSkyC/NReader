@@ -30,7 +30,7 @@
         <item>10.240 Status</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Gespeicherte Favoritenstatus</string>
-    <string name="summary_online_favorite_state_usage">Im Speicher: %1$d Status\nFür dieses Konto gespeichert: %2$d Status (%3$s JSON-Daten)</string>
+    <string name="summary_online_favorite_state_usage">Statuseinträge im Speicher: %1$d\nFür dieses Konto gespeichert: %2$d (JSON-Daten: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Melde dich an, um die Nutzung des Favoritenstatus-Caches zu sehen.</string>
     <string name="online_favorite_state_usage_unavailable">Die Nutzung des Favoritenstatus-Caches ist nicht verfügbar.</string>
     <string name="online_favorite_cache_showing">Gespeicherte Favoriten vom %1$s werden während der Aktualisierung angezeigt</string>
@@ -60,9 +60,6 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 Seiten</item><item>35 Seiten</item><item>50 Seiten</item><item>100 Seiten</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">Übersichtsseiten-Cache</string>
     <string name="title_search_page_quota">Kontingent für Übersichtsseiten-Cache</string>
     <string name="summary_search_page_quota">Maximum gespeicherter JSON-Daten: %1$s. Datenbankdateien können mehr Speicher belegen. Ältere Seiten werden zuerst entfernt.</string>
@@ -91,9 +88,9 @@
     <string name="managed_cache_clear_cleared">Geleert</string>
     <string name="managed_cache_clear_failed">Konnte nicht geleert werden</string>
     <string name="managed_cache_clear_skipped">Übersprungen, Reader ist aktiv</string>
-    <string name="settings_gallery_detail_cache">Zuletzt verwendete Galeriedetails</string>
+    <string name="settings_gallery_detail_cache">Cache für Galeriedetails</string>
     <string name="title_gallery_detail_limit">Limit für Detaildatensätze</string>
-    <string name="summary_gallery_detail_limit">Für alle Konten und Quellen: %1$s Datensätze. Am längsten nicht verwendete Details werden zuerst entfernt.</string>
+    <string name="summary_gallery_detail_limit">Gemeinsames Limit für alle Konten und Quellen: %1$s. Am längsten nicht angezeigte Galeriedetails werden zuerst entfernt.</string>
     <string name="title_gallery_detail_quota">Speicherlimit für Details</string>
     <string name="summary_gallery_detail_quota">Bis zu %1$s Detaildaten, gemeinsam für alle Konten und Quellen. Datenbankdateien können mehr Speicher belegen.</string>
     <string name="title_gallery_detail_usage">Gespeicherte Galeriedetails</string>
@@ -107,7 +104,7 @@
     <string name="summary_gallery_detail_metrics">Treffer %1$d, Fehlversuche %2$d (%3$s); Updates ok/fehlgeschlagen %4$d/%5$d; entfernt %6$d.</string>
     <string name="summary_gallery_detail_metrics_empty">Keine Abrufe; Updates ok/fehlgeschlagen %1$d/%2$d; entfernt %3$d.</string>
     <string name="clear_gallery_details">Gespeicherte Galeriedetails löschen</string>
-    <string name="message_clear_gallery_details">Zuletzt verwendete Galeriedetails für alle Konten und Quellen entfernen? Downloads, Lesefortschritt, Lesezeichen und Favoritendaten bleiben erhalten.</string>
+    <string name="message_clear_gallery_details">Den Cache für Galeriedetails aller Konten und Quellen leeren? Downloads, Lesefortschritt, Lesezeichen und Favoriten bleiben erhalten.</string>
     <string name="gallery_details_cleared">Galeriedetails gelöscht</string>
     <string name="gallery_details_clear_failed">Galeriedetails konnten nicht gelöscht werden</string>
     <string-array name="gallery_detail_limit_entries"><item>250 Datensätze</item><item>500 Datensätze</item><item>1.000 Datensätze</item></string-array>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">Online-Favoriten-Cache</string>
     <string name="summary_online_favorite_cache_management">Kontostatus und gespeicherte Favoritenseiten verwalten.</string>
     <string name="summary_search_page_cache_management">Gespeicherte Start-, Tag- und Suchergebnisseiten verwalten.</string>
-    <string name="summary_gallery_detail_cache_management">Zuletzt angezeigte Galerie-Details verwalten.</string>
+    <string name="summary_gallery_detail_cache_management">Gespeicherte Details zuletzt angesehener Galerien verwalten.</string>
     <string name="cached_content_status_title">Gespeicherte Inhalte</string>
     <string name="cached_content_status_refreshing">Gespeicherte Inhalte werden aktualisiert</string>
     <string name="cached_content_status_failed">Aktualisierung gespeicherter Inhalte fehlgeschlagen</string>

@@ -37,5 +37,5 @@
     <string name="settings_tag_language_packs">标签语言包</string>
     <string name="settings_clear_web_cookies">清除网页 Cookie</string>
     <string name="settings_clear_web_cookies_summary">清除内置浏览器保存的 Cookie，之后可能需要重新完成网站验证。</string>
-    <string name="settings_account_tags_unavailable">登录账号会话后才能使用账号标签偏好。</string>
+    <string name="settings_account_tags_unavailable">登录账号或添加 API 密钥后，即可使用账号的标签偏好。</string>
 </resources>

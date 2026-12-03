@@ -457,7 +457,7 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
         if (holder.flag != null) holder.flag.setVisibility(View.GONE);
         ImageDownloadUtility.loadImage(context, ent.getPage(ent.getMin()), holder.imgView);
         holder.title.setText(ent.getTitle());
-        holder.pages.setText(String.format(Locale.US, "%d", ent.getPageCount()));
+        holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
 
         holder.title.setOnClickListener(v -> {
             Layout layout = holder.title.getLayout();

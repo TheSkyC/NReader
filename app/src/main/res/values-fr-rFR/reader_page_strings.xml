@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>Désactivé</item><item>2 pages</item><item>4 pages</item><item>8 pages</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">Activité de préchargement</string>
     <string name="summary_reader_prefetch_metrics_checking">Chargement de l’activité de préchargement…</string>
     <string name="summary_reader_prefetch_metrics_empty">Aucune donnée préchargée ni requête annulée enregistrée pour le moment.</string>
@@ -26,5 +23,10 @@
     <string name="summary_reader_prefetch_metrics">Données reçues : %1$s. Requêtes actives annulées : %2$s.</string>
     <string name="reader_cache_status_title">Source du cache d’image</string>
     <string name="reader_cache_status_memory">Cette page a été chargée depuis le cache mémoire.</string>
-    <string name="reader_cache_status_disk">Cette page a été lue depuis le cache d’images de l’appareil.</string>
+    <string name="reader_cache_status_disk">L’image de cette page a été chargée depuis le cache d’images de l’appareil.</string>
+    <string name="title_reader_wait_metrics">Délai d’affichage des pages</string>
+    <string name="summary_reader_wait_metrics_checking">Chargement des statistiques d’attente…</string>
+    <string name="summary_reader_wait_metrics_empty">Aucun temps d’attente enregistré pour une page dont le chargement est terminé.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Les statistiques d’attente sont indisponibles.</string>
+    <string name="summary_reader_wait_metrics">Attente moyenne en secondes : %1$s · Affichages terminés : %2$s. Une page déjà chargée compte pour zéro seconde. Les chargements interrompus ou en échec sont exclus.</string>
 </resources>

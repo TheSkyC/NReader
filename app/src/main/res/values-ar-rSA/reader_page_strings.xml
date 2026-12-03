@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>إيقاف</item><item>صفحتان</item><item>4 صفحات</item><item>8 صفحات</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">نشاط التحميل المسبق</string>
     <string name="summary_reader_prefetch_metrics_checking">جارٍ تحميل نشاط التحميل المسبق…</string>
     <string name="summary_reader_prefetch_metrics_empty">لم تُسجّل بيانات تحميل مسبق أو طلبات ملغاة بعد.</string>
@@ -26,5 +23,10 @@
     <string name="summary_reader_prefetch_metrics">بيانات الاستجابة: %1$s. الطلبات النشطة الملغاة: %2$s.</string>
     <string name="reader_cache_status_title">مصدر ذاكرة الصور المؤقتة</string>
     <string name="reader_cache_status_memory">تم تحميل صورة هذه الصفحة من ذاكرة التخزين المؤقت في الذاكرة.</string>
-    <string name="reader_cache_status_disk">تمت قراءة صورة هذه الصفحة من ذاكرة الصور المؤقتة على الجهاز.</string>
+    <string name="reader_cache_status_disk">تم تحميل صورة هذه الصفحة من ذاكرة الصور المؤقتة على الجهاز.</string>
+    <string name="title_reader_wait_metrics">وقت انتظار عرض الصفحة</string>
+    <string name="summary_reader_wait_metrics_checking">جارٍ تحميل إحصاءات انتظار الصفحات…</string>
+    <string name="summary_reader_wait_metrics_empty">لم يُسجَّل بعد وقت انتظار لأي صفحة اكتمل تحميلها.</string>
+    <string name="summary_reader_wait_metrics_unavailable">إحصاءات انتظار الصفحات غير متاحة.</string>
+    <string name="summary_reader_wait_metrics">متوسط الانتظار بالثواني: %1$s · عدد المشاهدات المكتملة: %2$s. تُحسب الصفحات المحمّلة مسبقًا بصفر ثانية، ولا يُحتسب التحميل الفاشل أو المتوقف.</string>
 </resources>

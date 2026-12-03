@@ -30,7 +30,7 @@
         <item>10 240 états</item>
     </string-array>
     <string name="title_online_favorite_state_usage">États de favoris en cache</string>
-    <string name="summary_online_favorite_state_usage">En mémoire : %1$d états\nEnregistrés pour ce compte : %2$d états (données JSON : %3$s)</string>
+    <string name="summary_online_favorite_state_usage">États en mémoire : %1$d\nEnregistrés pour ce compte : %2$d (données JSON : %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Connectez-vous pour consulter l’utilisation du cache des favoris.</string>
     <string name="online_favorite_state_usage_unavailable">Utilisation du cache des favoris indisponible.</string>
     <string name="online_favorite_cache_showing">Favoris enregistrés le %1$s affichés pendant l’actualisation</string>
@@ -60,9 +60,6 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 pages</item><item>35 pages</item><item>50 pages</item><item>100 pages</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">Cache des pages de navigation</string>
     <string name="title_search_page_quota">Limite du cache des pages de navigation</string>
     <string name="summary_search_page_quota">Maximum de données JSON enregistrées : %1$s. Les fichiers de base de données peuvent occuper plus d’espace. Les pages les plus anciennes sont supprimées en premier.</string>
@@ -85,15 +82,15 @@
     <string name="search_page_cache_showing_stale">Affichage d’anciens résultats de navigation enregistrés du %1$s pendant l’actualisation</string>
     <string name="search_page_cache_refresh_failed">Impossible d’actualiser les résultats. Les résultats enregistrés sont affichés.</string>
     <string name="clear_managed_caches">Effacer les caches gérés</string>
-    <string name="message_clear_managed_caches">Effacer les caches gérés des images, des pages de favoris, des pages de navigation et des instantanés du lecteur sur cet appareil ? Les instantanés du lecteur en cours d’utilisation peuvent être ignorés. Les galeries téléchargées, les données de compte, les états des favoris, les instantanés de restauration, la progression de lecture et les marque-pages sont conservés. Le cache des détails des galeries sera également effacé.</string>
+    <string name="message_clear_managed_caches">Effacer les caches gérés des images, des pages de favoris, des pages de navigation et des instantanés du lecteur sur cet appareil ? Les instantanés du lecteur en cours d’utilisation peuvent être ignorés. Les galeries téléchargées, les données de compte, les états des favoris, les instantanés de restauration, la progression de lecture et les signets sont conservés. Le cache des détails des galeries sera également effacé.</string>
     <string name="title_managed_cache_clear_result">Résultat du nettoyage du cache</string>
     <string name="managed_cache_clear_result">Images : %1$s\nPages de favoris : %2$s\nPages de navigation : %3$s\nInstantanés du lecteur : %4$s\nDétails des galeries: %5$s</string>
     <string name="managed_cache_clear_cleared">Effacé</string>
     <string name="managed_cache_clear_failed">Échec de l’effacement</string>
     <string name="managed_cache_clear_skipped">Ignoré : lecteur en cours d’utilisation</string>
-    <string name="settings_gallery_detail_cache">Détails récents des galeries</string>
+    <string name="settings_gallery_detail_cache">Cache des détails de galerie</string>
     <string name="title_gallery_detail_limit">Limite des détails</string>
-    <string name="summary_gallery_detail_limit">Partagée entre comptes et sources : %1$s entrées. Les détails les moins récemment utilisés sont supprimés en premier.</string>
+    <string name="summary_gallery_detail_limit">Limite commune à tous les comptes et toutes les sources : %1$s. Les détails consultés le moins récemment sont supprimés en premier.</string>
     <string name="title_gallery_detail_quota">Quota du cache des détails</string>
     <string name="summary_gallery_detail_quota">Jusqu’à %1$s de données de détails, partagées entre comptes et sources. Les fichiers de base de données peuvent utiliser plus d’espace.</string>
     <string name="title_gallery_detail_usage">Détails de galerie en cache</string>
@@ -107,7 +104,7 @@
     <string name="summary_gallery_detail_metrics">Succès %1$d, échecs %2$d (%3$s) ; actualisations ok/échec %4$d/%5$d ; supprimés %6$d.</string>
     <string name="summary_gallery_detail_metrics_empty">Aucune lecture ; actualisations ok/échec %1$d/%2$d ; supprimés %3$d.</string>
     <string name="clear_gallery_details">Effacer les détails de galerie en cache</string>
-    <string name="message_clear_gallery_details">Supprimer les détails récents de tous les comptes et toutes les sources ? Les téléchargements, la progression, les favoris et les marque-pages seront conservés.</string>
+    <string name="message_clear_gallery_details">Effacer les détails de galerie en cache pour tous les comptes et toutes les sources ? Les téléchargements, la progression de lecture, les signets et les favoris seront conservés.</string>
     <string name="gallery_details_cleared">Détails de galerie effacés</string>
     <string name="gallery_details_clear_failed">Impossible d’effacer les détails de galerie</string>
     <string-array name="gallery_detail_limit_entries"><item>250 entrées</item><item>500 entrées</item><item>1 000 entrées</item></string-array>
@@ -118,7 +115,7 @@
     <string name="settings_online_favorite_cache">Cache des favoris en ligne</string>
     <string name="summary_online_favorite_cache_management">Gérez les états du compte et les pages de favoris enregistrées.</string>
     <string name="summary_search_page_cache_management">Gérez les pages d’accueil, de tags et de recherche enregistrées.</string>
-    <string name="summary_gallery_detail_cache_management">Gérez les détails des galeries consultées récemment.</string>
+    <string name="summary_gallery_detail_cache_management">Gérez le cache des galeries consultées récemment.</string>
     <string name="cached_content_status_title">Contenu en cache</string>
     <string name="cached_content_status_refreshing">Actualisation du contenu en cache</string>
     <string name="cached_content_status_failed">Échec de l’actualisation du contenu en cache</string>

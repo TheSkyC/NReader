@@ -16,9 +16,6 @@
     <string-array name="reader_prefetch_entries">
         <item>Вимкнено</item><item>2 сторінки</item><item>4 сторінки</item><item>8 сторінок</item>
     </string-array>
-    <string-array name="reader_prefetch_values" translatable="false">
-        <item>0</item><item>2</item><item>4</item><item>8</item>
-    </string-array>
     <string name="title_reader_prefetch_metrics">Статистика передзавантаження</string>
     <string name="summary_reader_prefetch_metrics_checking">Завантаження статистики попереднього завантаження…</string>
     <string name="summary_reader_prefetch_metrics_empty">Дані попереднього завантаження та скасовані запити ще не зафіксовано.</string>
@@ -26,5 +23,10 @@
     <string name="summary_reader_prefetch_metrics">Отримано даних: %1$s. Скасовано активних запитів: %2$s.</string>
     <string name="reader_cache_status_title">Джерело кешу зображення</string>
     <string name="reader_cache_status_memory">Зображення сторінки завантажено з кешу в пам’яті.</string>
-    <string name="reader_cache_status_disk">Зображення сторінки прочитано з кешу зображень пристрою.</string>
+    <string name="reader_cache_status_disk">Зображення сторінки завантажено з кешу на пристрої.</string>
+    <string name="title_reader_wait_metrics">Очікування показу сторінки</string>
+    <string name="summary_reader_wait_metrics_checking">Завантаження статистики очікування…</string>
+    <string name="summary_reader_wait_metrics_empty">Час очікування для повністю завантажених сторінок ще не зафіксовано.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Статистика очікування недоступна.</string>
+    <string name="summary_reader_wait_metrics">Середній час очікування в секундах: %1$s · Завершених переглядів: %2$s. Для вже завантажених сторінок час очікування дорівнює нулю. Перервані й невдалі завантаження не враховуються.</string>
 </resources>

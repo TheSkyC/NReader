@@ -37,5 +37,5 @@
     <string name="settings_tag_language_packs">Etiket dil paketleri</string>
     <string name="settings_clear_web_cookies">Web çerezlerini temizle</string>
     <string name="settings_clear_web_cookies_summary">Yerleşik tarayıcının çerezlerini temizler. Site doğrulaması yeniden gerekebilir.</string>
-    <string name="settings_account_tags_unavailable">Hesap etiket tercihlerini kullanmak için hesap oturumuyla giriş yapın.</string>
+    <string name="settings_account_tags_unavailable">Hesabınızın etiket tercihlerini kullanmak için giriş yapın veya bir API anahtarı ekleyin.</string>
 </resources>

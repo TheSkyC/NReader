@@ -202,7 +202,7 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         final Tag ent = row.tag;
         String canonical = ent.getName().isEmpty() ? Integer.toString(ent.getId()) : ent.getName();
         holder.title.setText(TagLabel.format(holder.title, canonical, row.displayName));
-        holder.count.setText(String.format(Locale.US, "%d", ent.getCount()));
+        holder.count.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getCount()));
         holder.master.setOnClickListener(v -> {
             switch (tagMode) {
                 case OFFLINE:

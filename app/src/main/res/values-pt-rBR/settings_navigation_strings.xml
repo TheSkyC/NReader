@@ -37,5 +37,5 @@
     <string name="settings_tag_language_packs">Pacotes de idioma das tags</string>
     <string name="settings_clear_web_cookies">Limpar cookies da web</string>
     <string name="settings_clear_web_cookies_summary">Limpa os cookies do navegador integrado. Talvez seja necessário verificar o site novamente.</string>
-    <string name="settings_account_tags_unavailable">Entre com uma sessão de conta para usar as preferências de tags da conta.</string>
+    <string name="settings_account_tags_unavailable">Entre na sua conta ou adicione uma chave de API para usar as preferências de tags da conta.</string>
 </resources>
