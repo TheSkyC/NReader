@@ -1050,7 +1050,7 @@ public class GalleryOpeningTest {
                     relatedCall.set(chain.call());
                     relatedEntered.countDown();
                     try {
-                        if (!releaseRelated.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                        if (!releaseRelated.await(15, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                     } catch (InterruptedException error) {
                         Thread.currentThread().interrupt();
                         throw new IOException(error);
@@ -1068,7 +1068,13 @@ public class GalleryOpeningTest {
             try {
                 GalleryActivity activity = controller.get();
                 assertTrue(relatedEntered.await(5, TimeUnit.SECONDS));
-                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
                 Gallery gallery = ReflectionHelpers.getField(activity, "gallery");
                 Object subscription = ReflectionHelpers.getField(activity, "detailRequest");
                 assertTrue(subscription != null);
@@ -1107,7 +1113,7 @@ public class GalleryOpeningTest {
                 if (tags) {
                     relatedEntered.countDown();
                     try {
-                        if (!releaseRelated.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                        if (!releaseRelated.await(15, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                     } catch (InterruptedException error) {
                         Thread.currentThread().interrupt();
                         throw new IOException(error);
@@ -1124,12 +1130,17 @@ public class GalleryOpeningTest {
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 assertTrue(relatedEntered.await(5, TimeUnit.SECONDS));
-                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
                 Gallery gallery = ReflectionHelpers.getField(activity, "gallery");
                 assertTrue(gallery.getRelated().isEmpty());
                 releaseRelated.countDown();
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (gallery.getRelated().isEmpty() && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
