@@ -1257,6 +1257,29 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void visibleBoundsIncludeWindowOffsetForScreenCoordinates() {
+        Context context = RuntimeEnvironment.getApplication();
+        View root = new View(context) {
+            @Override public void getLocationOnScreen(int[] location) {
+                location[0] = 30;
+                location[1] = 90;
+            }
+        };
+        View viewport = new View(context) {
+            @Override public View getRootView() { return root; }
+            @Override public boolean getGlobalVisibleRect(Rect bounds, Point offset) {
+                bounds.set(10, 20, 210, 220);
+                return true;
+            }
+        };
+        Rect bounds = new Rect();
+        assertTrue(FeedbackHostView.visibleBoundsOnScreen(viewport, bounds));
+        assertEquals(new Rect(40, 110, 240, 310), bounds);
+        assertTrue(bounds.contains(50, 300));
+        assertFalse(bounds.contains(50, 100));
+    }
+
+    @Test
     public void homeFeedbackMovesBelowVisibleGalleryControls() {
         assertEquals(new Point(50, 8), FeedbackHostView.findAvailablePosition(400, 800, 300, 120, 16, 8,
             Collections.singletonList(new Rect(0, 300, 400, 348)), false));

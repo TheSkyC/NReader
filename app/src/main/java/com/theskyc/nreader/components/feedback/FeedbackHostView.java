@@ -322,7 +322,7 @@ final class FeedbackHostView extends FrameLayout {
                 && cardContent.getChildAt(1) instanceof ScrollView
                 ? (ScrollView) cardContent.getChildAt(1) : null;
         Rect bounds = new Rect();
-        return scroll != null && scroll.getGlobalVisibleRect(bounds) && bounds.contains((int) x, (int) y)
+        return scroll != null && visibleBoundsOnScreen(scroll, bounds) && bounds.contains((int) x, (int) y)
             ? scroll : null;
     }
 
@@ -660,7 +660,7 @@ final class FeedbackHostView extends FrameLayout {
         getLocationOnScreen(hostLocation);
         int top = spaceLocation[1] - hostLocation[1];
         Rect visible = new Rect();
-        if (viewport.getGlobalVisibleRect(visible)) {
+        if (visibleBoundsOnScreen(viewport, visible)) {
             int cardTopOnScreen = spaceLocation[1] + Math.round(card.getTranslationY());
             int clipTop = Math.max(0, Math.min(height, visible.top - cardTopOnScreen));
             int clipBottom = Math.max(clipTop, Math.min(height, visible.bottom - cardTopOnScreen));
@@ -813,14 +813,19 @@ final class FeedbackHostView extends FrameLayout {
                                       List<Rect> controls) {
         if (control == null || !control.isShown() || control.getHeight() <= 0) return;
         Rect visible = new Rect();
-        if (!control.getGlobalVisibleRect(visible)) return;
-        int[] rootLocation = new int[2];
-        control.getRootView().getLocationOnScreen(rootLocation);
-        visible.offset(rootLocation[0], rootLocation[1]);
+        if (!visibleBoundsOnScreen(control, visible)) return;
         int top = Math.max(visibleTop, visible.top);
         int bottom = Math.min(visibleBottom, visible.bottom);
         if (top < bottom) controls.add(new Rect(visible.left - hostLocation[0], top - hostLocation[1],
             visible.right - hostLocation[0], bottom - hostLocation[1]));
+    }
+
+    static boolean visibleBoundsOnScreen(View view, Rect bounds) {
+        if (!view.getGlobalVisibleRect(bounds)) return false;
+        int[] rootLocation = new int[2];
+        view.getRootView().getLocationOnScreen(rootLocation);
+        bounds.offset(rootLocation[0], rootLocation[1]);
+        return true;
     }
 
     @Nullable
