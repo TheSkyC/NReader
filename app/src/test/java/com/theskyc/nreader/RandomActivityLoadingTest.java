@@ -23,6 +23,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -149,6 +150,15 @@ public class RandomActivityLoadingTest {
 
     @Test
     public void newRandomRequestClearsStaleFailureAndRecovers() throws Exception {
+        verifyRandomRequestRecovers(false);
+    }
+
+    @Test
+    public void feedbackRetryStartsNewRandomRequestAndRecovers() throws Exception {
+        verifyRandomRequestRecovers(true);
+    }
+
+    private void verifyRandomRequestRecovers(boolean useFeedbackAction) throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
         OkHttpClient previous = Global.client;
@@ -177,7 +187,15 @@ public class RandomActivityLoadingTest {
                 assertTrue(started.await(5, TimeUnit.SECONDS));
                 activity.showRandomLoadFailure();
                 assertNotNull(ReflectionHelpers.getStaticField(FeedbackCenter.class, "activeMessage"));
-                activity.findViewById(R.id.shuffle).performClick();
+                if (useFeedbackAction) {
+                    ArrayList<View> actions = new ArrayList<>();
+                    activity.findViewById(android.R.id.content).findViewsWithText(actions,
+                        activity.getString(R.string.retry), View.FIND_VIEWS_WITH_TEXT);
+                    assertEquals(1, actions.size());
+                    assertTrue(actions.get(0).performClick());
+                } else {
+                    activity.findViewById(R.id.shuffle).performClick();
+                }
                 assertNull(ReflectionHelpers.getStaticField(FeedbackCenter.class, "activeMessage"));
                 release.countDown();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
