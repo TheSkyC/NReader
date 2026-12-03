@@ -40,6 +40,39 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class FeedbackSearchDeviceTest {
+    @Test public void talkBackFocusedFeedbackActionSupportsAccessibilityClick() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        AccessibilityManager accessibility = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        assumeTrue("Touch exploration must be enabled for this test", accessibility.isTouchExplorationEnabled());
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicInteger calls = new AtomicInteger();
+        try {
+            instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(
+                "Unable to load tags", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "device-talkback-action", 30000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
+            SystemClock.sleep(1500);
+            instrumentation.runOnMainSync(() -> {
+                View action = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(action);
+                assertTrue(action.getGlobalVisibleRect(new Rect()));
+                assertTrue(action.isAccessibilityFocused()
+                    || action.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+                assertTrue(action.isAccessibilityFocused());
+                assertTrue(action.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+            });
+            instrumentation.waitForIdleSync();
+            assertEquals("Accessibility click should invoke the action once", 1, calls.get());
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void feedbackActionRemainsUsableWithKeyboardVisible() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
