@@ -59,18 +59,18 @@ import static org.junit.Assert.*;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ImageDownloadUtilityTest {
     @Test
-    public void loadingLogoHasClearanceAroundItsArtworkInBothThemes() {
+    public void imagePlaceholderHasClearanceAroundItsArtworkInBothThemes() {
         Application application = RuntimeEnvironment.getApplication();
         for (int mode : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
             Configuration configuration = new Configuration(application.getResources().getConfiguration());
             configuration.uiMode = (configuration.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | mode;
-            Drawable logo = Global.getLogo(application.createConfigurationContext(configuration).getResources());
-            assertNotNull(logo);
+            Drawable placeholder = Global.getImagePlaceholder(application.createConfigurationContext(configuration).getResources());
+            assertNotNull(placeholder);
             int width = 515;
-            int height = Math.round(width * (float) logo.getIntrinsicHeight() / logo.getIntrinsicWidth());
+            int height = Math.round(width * (float) placeholder.getIntrinsicHeight() / placeholder.getIntrinsicWidth());
             Bitmap rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            logo.setBounds(0, 0, width, height);
-            logo.draw(new Canvas(rendered));
+            placeholder.setBounds(0, 0, width, height);
+            placeholder.draw(new Canvas(rendered));
             Rect artwork = new Rect(width, height, 0, 0);
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
@@ -103,9 +103,9 @@ public class ImageDownloadUtilityTest {
             Drawable placeholder = ImageDownloadUtility.placeholder(image);
             DrawableImageViewTarget target = DebugImageMask.target(image);
             target.onLoadStarted(placeholder);
-            assertCenteredLogo(image, width, height, density);
+            assertCenteredPlaceholder(image, width, height, density);
             target.onLoadFailed(placeholder);
-            assertCenteredLogo(image, width, height, density);
+            assertCenteredPlaceholder(image, width, height, density);
             assertEquals(ImageView.ScaleType.CENTER_CROP, image.getScaleType());
         }
     }
@@ -128,7 +128,7 @@ public class ImageDownloadUtilityTest {
         }
     }
 
-    private void assertCenteredLogo(ImageView image, int width, int height, float density) {
+    private void assertCenteredPlaceholder(ImageView image, int width, int height, float density) {
         Bitmap rendered = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         image.draw(new Canvas(rendered));
         LayerDrawable placeholder = (LayerDrawable) image.getDrawable();
@@ -136,7 +136,7 @@ public class ImageDownloadUtilityTest {
         assertEquals(72 * density, logo.width(), 1);
         assertEquals(width / 2f, logo.exactCenterX(), 1);
         assertEquals(height / 2f, logo.exactCenterY(), 1);
-        assertTrue(logo.width() > logo.height() * 2);
+        assertEquals(logo.width(), logo.height());
         assertTrue(logo.left > 0 && logo.right < width);
         assertEquals(Color.TRANSPARENT, rendered.getPixel(width / 2, height / 4));
         assertEquals(Color.TRANSPARENT, rendered.getPixel(width / 2, height * 3 / 4));
@@ -180,12 +180,12 @@ public class ImageDownloadUtilityTest {
         ImageView image = new ImageView(RuntimeEnvironment.getApplication());
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         Drawable placeholder = ImageDownloadUtility.placeholder(image);
-        assertTrue(placeholder.getIntrinsicWidth() > placeholder.getIntrinsicHeight() * 2);
+        assertEquals(placeholder.getIntrinsicWidth(), placeholder.getIntrinsicHeight());
         assertFalse(placeholder instanceof LayerDrawable);
     }
 
     @Test
-    public void pageLayoutsUseTheLoadingLogoBeforeRequestsStart() {
+    public void pageLayoutsUseTheImagePlaceholderBeforeRequestsStart() {
         try (ActivityController<AppCompatActivity> controller = Robolectric.buildActivity(AppCompatActivity.class)) {
             AppCompatActivity activity = controller.get();
             activity.setTheme(R.style.AppTheme_Material3);
@@ -196,7 +196,7 @@ public class ImageDownloadUtilityTest {
                 assertNotNull(image.getDrawable());
                 assertEquals(placeholder.getIntrinsicWidth(), image.getDrawable().getIntrinsicWidth());
                 assertEquals(placeholder.getIntrinsicHeight(), image.getDrawable().getIntrinsicHeight());
-                assertTrue(image.getDrawable().getIntrinsicWidth() > image.getDrawable().getIntrinsicHeight() * 2);
+                assertEquals(image.getDrawable().getIntrinsicWidth(), image.getDrawable().getIntrinsicHeight());
             }
         }
     }
@@ -478,13 +478,13 @@ public class ImageDownloadUtilityTest {
             ImageView image = imageView(activity);
             ImageDownloadUtility.loadImagePreservingCurrent(activity, Uri.parse("https://cache-test.invalid/old.png"), image);
             assertNotNull(image.getTag());
-            ImageDownloadUtility.loadImage(R.drawable.ic_logo, image);
+            ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, image);
             assertNull("An older remote cover must no longer own the view", image.getTag());
 
             ImageDownloadUtility.loadImage(activity, Uri.parse("https://cache-test.invalid/other.png"), image);
             Request previous = DebugImageMask.target(image).getRequest();
             assertNotNull(previous);
-            ImageDownloadUtility.loadImage(R.drawable.ic_logo, image);
+            ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, image);
             assertTrue("A previous Glide request must not replace the resource", previous.isCleared());
         }
     }

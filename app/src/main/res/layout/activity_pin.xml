@@ -16,8 +16,10 @@
             android:id="@+id/imageView"
             android:layout_width="96dp"
             android:layout_height="96dp"
+            android:background="@drawable/bg_nreader_mark"
             android:contentDescription="@null"
-            app:srcCompat="@drawable/ic_logo" />
+            android:padding="0dp"
+            app:srcCompat="@drawable/ic_nreader_mark" />
 
         <TextView
             android:layout_width="match_parent"

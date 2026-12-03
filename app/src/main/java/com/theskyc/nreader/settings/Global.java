@@ -463,8 +463,8 @@ public class Global {
             && context.getSharedPreferences("Settings", 0).getBoolean(context.getString(R.string.preference_key_check_update), true);
     }
 
-    public static Drawable getLogo(Resources resources) {
-        return ResourcesCompat.getDrawable(resources, R.drawable.ic_logo, null);
+    public static Drawable getImagePlaceholder(Resources resources) {
+        return ResourcesCompat.getDrawable(resources, R.drawable.ic_image_placeholder, null);
     }
 
     public static float getDefaultZoom() {

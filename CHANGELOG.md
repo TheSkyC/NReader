@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Refresh the NReader launcher and lock-screen branding, and use a neutral
+  placeholder for missing gallery and reader images. The calculator disguise
+  keeps its separate icon and label.
+
 ## 1.0.0-beta.7 — 2026-12-03
 
 - Expand cache management for gallery details, browse and favorite pages, and

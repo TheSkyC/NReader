@@ -227,7 +227,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         } else if (gallery instanceof SimpleGallery) {
             ImageDownloadUtility.loadImagePreservingCurrent(context, ((SimpleGallery) gallery).getThumbnail(), cover);
         } else {
-            ImageDownloadUtility.loadImage(R.drawable.ic_logo, cover);
+            ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, cover);
         }
     }
 
@@ -512,14 +512,14 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             else if (!gallery.isLocal()) {
                 Gallery ent = (Gallery) gallery;
                 ImageDownloadUtility.loadImageOp(context, imgView, ent, pos - 1, angle);
-            } else ImageDownloadUtility.loadImage(R.drawable.ic_logo, imgView);
+            } else ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, imgView);
         } else {
             if (file != null && file.exists())
                 ImageDownloadUtility.loadImage(context, file, imgView);
             else if (!gallery.isLocal()) {
                 Gallery ent = (Gallery) gallery;
                 ImageDownloadUtility.downloadPage(context, imgView, ent, pos - 1, false);
-            } else ImageDownloadUtility.loadImage(R.drawable.ic_logo, imgView);
+            } else ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, imgView);
         }
     }
 

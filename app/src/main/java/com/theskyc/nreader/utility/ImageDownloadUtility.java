@@ -68,18 +68,18 @@ public class ImageDownloadUtility {
     private static void loadImageOp(Context context, ImageView view, @Nullable Gallery gallery, Uri url, int angle,
                                     int placeholderWidthDp) {
         if (context instanceof Activity && (((Activity) context).isDestroyed() || ((Activity) context).isFinishing())) {
-            loadLogo(view, placeholderWidthDp);
+            loadPlaceholder(view, placeholderWidthDp);
             return;
         }
         RequestManager glide = GlideX.with(context);
         if (glide == null) {
-            loadLogo(view, placeholderWidthDp);
+            loadPlaceholder(view, placeholderWidthDp);
             return;
         }
         releaseDetailCover(view, false);
         // Clear the previous binding even when network loading has been disabled.
         glide.clear(view);
-        loadLogo(view, placeholderWidthDp);
+        loadPlaceholder(view, placeholderWidthDp);
         Drawable logo = placeholder(view, placeholderWidthDp);
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
@@ -109,7 +109,7 @@ public class ImageDownloadUtility {
         Drawable current = DebugImageMask.target(view).getRequest() == null ? view.getDrawable() : null;
         DetailCoverTarget previous = releaseDetailCover(view, true);
         glide.clear(view);
-        if (current == null) loadLogo(view);
+        if (current == null) loadPlaceholder(view);
         else view.setImageDrawable(current);
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
@@ -190,11 +190,11 @@ public class ImageDownloadUtility {
         return shouldFull ? gallery.getPageUrl(page) : gallery.getLowPage(page);
     }
 
-    private static void loadLogo(ImageView imageView) {
+    private static void loadPlaceholder(ImageView imageView) {
         imageView.setImageDrawable(placeholder(imageView));
     }
 
-    private static void loadLogo(ImageView imageView, int placeholderWidthDp) {
+    private static void loadPlaceholder(ImageView imageView, int placeholderWidthDp) {
         imageView.setImageDrawable(placeholder(imageView, placeholderWidthDp));
     }
 
@@ -203,20 +203,20 @@ public class ImageDownloadUtility {
     }
 
     private static Drawable placeholder(ImageView imageView, int placeholderWidthDp) {
-        Drawable logo = Global.getLogo(imageView.getResources());
-        if (logo == null) return null;
-        if (placeholderWidthDp <= 0 && imageView.getScaleType() != ImageView.ScaleType.CENTER_CROP) return logo;
+        Drawable placeholder = Global.getImagePlaceholder(imageView.getResources());
+        if (placeholder == null) return null;
+        if (placeholderWidthDp <= 0 && imageView.getScaleType() != ImageView.ScaleType.CENTER_CROP) return placeholder;
         int width = Math.round((placeholderWidthDp > 0 ? placeholderWidthDp : 72)
             * imageView.getResources().getDisplayMetrics().density);
-        int height = Math.round(width * (float) logo.getIntrinsicHeight() / logo.getIntrinsicWidth());
+        int height = Math.round(width * (float) placeholder.getIntrinsicHeight() / placeholder.getIntrinsicWidth());
         // Unspecified intrinsic dimensions keep ImageView from cropping the placeholder.
-        LayerDrawable placeholder = new LayerDrawable(new Drawable[]{logo}) {
+        LayerDrawable centeredPlaceholder = new LayerDrawable(new Drawable[]{placeholder}) {
             @Override public int getIntrinsicWidth() { return -1; }
             @Override public int getIntrinsicHeight() { return -1; }
         };
-        placeholder.setLayerSize(0, width, height);
-        placeholder.setLayerGravity(0, Gravity.CENTER);
-        return placeholder;
+        centeredPlaceholder.setLayerSize(0, width, height);
+        centeredPlaceholder.setLayerGravity(0, Gravity.CENTER);
+        return centeredPlaceholder;
     }
 
     public static void loadImage(Activity activity, Uri url, ImageView imageView) {
