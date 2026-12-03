@@ -458,12 +458,6 @@ public class InspectorV3 extends Thread implements Parcelable {
         return query;
     }
 
-    public String getSearchTitle() {
-        //triggered only when in searchMode
-        if (!query.isEmpty()) return query;
-        return withoutAccountTags().url.replace(Utility.getBaseUrl() + "api/v2/search?query=", "").replace('+', ' ');
-    }
-
     public void initialize(Context context, InspectorResponse response) {
         this.response = response;
         this.deliveryResponse = response;

@@ -742,7 +742,9 @@ public class MainActivity extends BaseActivity
                 actionBar.setTitle(R.string.favorite_online_manga);
                 break;
             case SEARCH:
-                actionBar.setTitle(inspector.getSearchTitle());
+                String query = inspector.getSearchQuery();
+                if (query.isEmpty()) actionBar.setTitle(R.string.search_filters_title);
+                else actionBar.setTitle(query);
                 break;
             case TAG:
                 if (browsedTag != null) actionBar.setTitle(browsedTag.getName());
