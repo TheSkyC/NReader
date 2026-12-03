@@ -1779,8 +1779,34 @@ public class FeedbackHostLifecycleTest {
             assertEquals(0, completed.get());
             assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
                 next.findViewById(android.R.id.content), "Copied"));
+            FeedbackCenter.detach(first);
+            assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                next.findViewById(android.R.id.content), "Copied"));
             FeedbackCenter.cancel(next, "copy");
             org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, completed.get());
+        }
+    }
+
+    @Test
+    public void overlappingHostTransferDoesNotRefreshPortableFeedbackLifetime() {
+        ActivityController<SlotFeedbackActivity> firstController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = firstController;
+        SlotFeedbackActivity first = firstController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(first, new FeedbackMessage("Copied", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "copy", 2000, true, null, null, completed::incrementAndGet));
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+
+        try (ActivityController<SlotFeedbackActivity> nextController =
+                 Robolectric.buildActivity(SlotFeedbackActivity.class)) {
+            SlotFeedbackActivity next = nextController.setup().get();
+            assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                next.findViewById(android.R.id.content), "Copied"));
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(1100, TimeUnit.MILLISECONDS);
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                next.findViewById(android.R.id.content), "Copied"));
             assertEquals(1, completed.get());
         }
     }
