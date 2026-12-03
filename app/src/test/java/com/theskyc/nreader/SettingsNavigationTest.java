@@ -627,7 +627,7 @@ public class SettingsNavigationTest {
             choices.performItemClick(choices.getChildAt(1), 1, choices.getItemIdAtPosition(1));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertEquals("500", application.getSharedPreferences("Settings", 0).getString(limitKey, null));
-            assertEquals(activity.getString(R.string.summary_gallery_detail_limit, "500"),
+            assertEquals(activity.getString(R.string.summary_gallery_detail_limit, "500 records"),
                 limit.getSummary().toString());
             Preference clear = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_clear));
             Preference usage = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_usage));
