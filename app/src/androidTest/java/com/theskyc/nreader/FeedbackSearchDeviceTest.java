@@ -3,8 +3,10 @@ package com.theskyc.nreader;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
@@ -12,6 +14,8 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
 import androidx.core.widget.NestedScrollView;
@@ -33,6 +37,47 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class FeedbackSearchDeviceTest {
+    @Test public void feedbackPreservesAccessibilityFocusInCompactSearch() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        AccessibilityManager accessibility = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        assumeTrue("Touch exploration must be enabled for this test", accessibility.isTouchExplorationEnabled());
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            instrumentation.runOnMainSync(() -> {
+                activity.getWindow().setLayout(800, 600);
+                activity.findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
+                ((InlineSearchBar) activity.findViewById(R.id.toolbar)).show();
+            });
+            SystemClock.sleep(1500);
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                View input = ((InlineSearchBar) activity.findViewById(R.id.toolbar)).getEditText();
+                assertTrue("Accessibility focus must be available",
+                    input.isAccessibilityFocused()
+                        || input.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+                assertTrue(input.isAccessibilityFocused());
+                FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "device-accessibility-error",
+                    30000, false, "Retry fixture", ignored -> { }));
+            });
+            SystemClock.sleep(1500);
+            instrumentation.runOnMainSync(() -> {
+                View input = ((InlineSearchBar) activity.findViewById(R.id.toolbar)).getEditText();
+                assertEquals("The compact fallback must be active", View.INVISIBLE,
+                    activity.findViewById(R.id.search_feedback_space).getVisibility());
+                assertTrue("Feedback must preserve accessibility focus", input.isAccessibilityFocused());
+            });
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void draggingFeedbackScrollsCompactSearchPage() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
