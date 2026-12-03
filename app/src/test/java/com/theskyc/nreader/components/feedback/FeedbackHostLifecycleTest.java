@@ -1697,6 +1697,32 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void portableFeedbackExpiresBeforeTheNextActivityResumes() {
+        ActivityController<SlotFeedbackActivity> firstController =
+            Robolectric.buildActivity(SlotFeedbackActivity.class);
+        controller = firstController;
+        SlotFeedbackActivity first = firstController.setup().get();
+        AtomicInteger completed = new AtomicInteger();
+        FeedbackCenter.show(first, new FeedbackMessage("Copied", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "copy", 1000, true, null, null, completed::incrementAndGet));
+        FeedbackCenter.detach(first);
+
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS);
+        assertEquals(1, completed.get());
+
+        try (ActivityController<SlotFeedbackActivity> nextController =
+                 Robolectric.buildActivity(SlotFeedbackActivity.class)) {
+            SlotFeedbackActivity next = nextController.setup().get();
+            assertEquals(View.GONE, next.findViewById(R.id.feedback_host_slot).getVisibility());
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                next.findViewById(android.R.id.content), "Copied"));
+            FeedbackCenter.onProcessBackground();
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, completed.get());
+        }
+    }
+
+    @Test
     public void queuedFeedbackExpiresEvenWhileAnotherCardRemainsVisible() {
         ActivityController<SlotFeedbackActivity> activityController =
             Robolectric.buildActivity(SlotFeedbackActivity.class);
