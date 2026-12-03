@@ -49,6 +49,7 @@ public class RandomFeedbackDeviceTest {
         RandomActivity activity = (RandomActivity) instrumentation.startActivitySync(
             new Intent(context, RandomActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AtomicInteger clicks = new AtomicInteger();
+        AtomicInteger retries = new AtomicInteger();
         try {
             instrumentation.runOnMainSync(() -> {
                 if (compact) activity.getWindow().setLayout(800, 600);
@@ -56,7 +57,7 @@ public class RandomFeedbackDeviceTest {
                 activity.findViewById(R.id.shuffle).setOnClickListener(view -> clicks.incrementAndGet());
                 FeedbackCenter.show(activity, new FeedbackMessage("Unable to load gallery",
                     FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
-                    "device-random-error", 30000, false, "Retry fixture", ignored -> { }));
+                    "device-random-error", 30000, false, "Retry fixture", ignored -> retries.incrementAndGet()));
             });
             SystemClock.sleep(1500);
             Rect shuffleBounds = new Rect();
@@ -96,8 +97,31 @@ public class RandomFeedbackDeviceTest {
                 down.recycle();
                 up.recycle();
             }
-            instrumentation.waitForIdleSync();
+            SystemClock.sleep(300);
             assertEquals(1, clicks.get());
+            Rect retryBounds = new Rect();
+            instrumentation.runOnMainSync(() -> {
+                View retry = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(retry);
+                assertTrue(retry.getGlobalVisibleRect(retryBounds));
+                assertEquals("Retry must not be clipped horizontally", retry.getWidth(), retryBounds.width());
+                assertEquals("Retry must not be clipped vertically", retry.getHeight(), retryBounds.height());
+                retry.getRootView().getLocationOnScreen(root);
+            });
+            x = retryBounds.centerX() + root[0];
+            y = retryBounds.centerY() + root[1];
+            now = SystemClock.uptimeMillis();
+            down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+            up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, x, y, 0);
+            try {
+                instrumentation.sendPointerSync(down);
+                instrumentation.sendPointerSync(up);
+            } finally {
+                down.recycle();
+                up.recycle();
+            }
+            SystemClock.sleep(300);
+            assertEquals(1, retries.get());
         } finally {
             instrumentation.runOnMainSync(activity::finishAndRemoveTask);
         }

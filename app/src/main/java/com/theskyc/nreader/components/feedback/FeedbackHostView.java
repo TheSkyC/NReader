@@ -393,7 +393,7 @@ final class FeedbackHostView extends FrameLayout {
             int cardTop = topInset();
             if (hideSearchImeWhenFallbackCannotFit(cardTop)) return;
             if (updateSearchPageFallback(params, cardTop)) return;
-            Point controlSafePosition = nonHomeCardPosition(cardWidth, cardTop);
+            Point controlSafePosition = compactOverlay ? null : nonHomeCardPosition(cardWidth, cardTop);
             if (controlSafePosition != null) {
                 int gravity = Gravity.TOP | Gravity.START;
                 int start = ViewCompat.getLayoutDirection(this) == ViewCompat.LAYOUT_DIRECTION_RTL
@@ -411,8 +411,7 @@ final class FeedbackHostView extends FrameLayout {
                 return;
             }
             View bottomControl = activity.findViewById(R.id.shuffle);
-            if (bottomControl != null && bottomControl.isShown() && bottomControl.getHeight() > 0
-                && !compactOverlay) {
+            if (bottomControl != null && bottomControl.isShown() && bottomControl.getHeight() > 0) {
                 int[] hostLocation = new int[2];
                 int[] controlLocation = new int[2];
                 getLocationOnScreen(hostLocation);
@@ -424,7 +423,15 @@ final class FeedbackHostView extends FrameLayout {
                     card.setUseCompatPadding(false);
                 }
                 if (available > 0 && cardContent.getMeasuredHeight() > 0) {
-                    int naturalHeight = cardContent.getMeasuredHeight() + card.getPaddingTop() + card.getPaddingBottom();
+                    int naturalHeight = compactOverlay ? compactOverlayNaturalHeight
+                        : cardContent.getMeasuredHeight() + card.getPaddingTop() + card.getPaddingBottom();
+                    if (!compactOverlay && naturalHeight > available) {
+                        compactOverlay = true;
+                        compactOverlayNaturalHeight = naturalHeight;
+                        card.setUseCompatPadding(false);
+                        arrangeFallbackContent();
+                    }
+                    if (compactOverlay && expandClippedAction()) return;
                     int cardHeight = Math.min(naturalHeight, available);
                     if (params.topMargin != cardTop || params.height != cardHeight) {
                         params.topMargin = cardTop;
