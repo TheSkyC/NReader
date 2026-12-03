@@ -3,29 +3,29 @@
   "stable": null,
   "beta": {
     "schemaVersion": 1,
-    "versionName": "1.0.0-beta.6",
-    "versionCode": 1000206,
+    "versionName": "1.0.0-beta.7",
+    "versionCode": 1000207,
     "channel": "beta",
-    "notes": "\n- Complete the Material 3 migration across the main screens, settings, search,\n  gallery details, reader, downloads, and dialogs. Refine semantic color roles,\n  support dynamic colors, and retain light, dark, and pure-black themes.\n- Add a configurable reader status overlay for time, battery, and page progress,\n  with edge placement and expanded idle-delay choices.\n- Improve reader controls and transitions, download task sorting, and search,\n  account, and settings usability across compact screens, landscape, and larger\n  text sizes.",
-    "publishedAt": "2026-11-28T17:39:33.277503Z",
+    "notes": "\n- Expand cache management for gallery details, browse and favorite pages, and\n  reader images. Add configurable limits, usage statistics, and cleanup controls.\n- Improve offline reading and recovery of cached covers, pages, and gallery\n  details. Add reader prefetch controls and page loading statistics.\n- Improve error messages and retry actions throughout the app, including compact\n  screens, accessibility focus, account operations, and downloads.\n- Keep gallery details stable while loading, and edit search queries inline\n  across downloads, favorites, tags, and search screens.\n- Publish Simplified Chinese tag translation revision 3 with 1,028 additional\n  translations, and support community contributions to tag translations.\n- Refine translations across supported interface languages and improve update\n  controls for accessibility.",
+    "publishedAt": "2026-12-03T14:46:01.646942Z",
     "assets": [
       {
         "id": "minApi26",
         "flavor": "minApi26",
         "packageName": "com.theskyc.nreader",
         "minSdk": 26,
-        "sizeBytes": 10401494,
-        "sha256": "02a2cfe75cf97b6e02aa25fc7a03bcb368fcf191eafb163daf918aa17584918d",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.6/NReader-1.0.0-beta.6-minApi26-release.apk"
+        "sizeBytes": 10774167,
+        "sha256": "e5dd73d21a975a0083ffd03631bf9d941b08863aab1ab7636f2a45d95c20bd2a",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.7/NReader-1.0.0-beta.7-minApi26-release.apk"
       },
       {
         "id": "minApi28",
         "flavor": "minApi28",
         "packageName": "com.theskyc.nreader",
         "minSdk": 28,
-        "sizeBytes": 20122021,
-        "sha256": "483e3bfc47c6abf0431076ddd01d2d3a48d7fb71b9d856344c67c6531153f3e6",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.6/NReader-1.0.0-beta.6-minApi28-release.apk"
+        "sizeBytes": 20636206,
+        "sha256": "70d8f5888dddf32c070b3e5392e0ab7cc7a9f73a88fbf427e43bf6b605a54626",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.7/NReader-1.0.0-beta.7-minApi28-release.apk"
       }
     ]
   }
