@@ -81,7 +81,7 @@ public final class FeedbackCenter {
         if (previous != null && previous != activity) QUEUE.removeNavigationBoundMessages();
         lastActivity = new WeakReference<>(activity);
         if (activeActivity == activity) return;
-        detachActiveHost();
+        if (activeActivity != null) detach(activeActivity);
         if (!enabled || activity.isFinishing() || activity.isDestroyed()) return;
         FrameLayout content = activity.findViewById(android.R.id.content);
         if (content == null) return;
