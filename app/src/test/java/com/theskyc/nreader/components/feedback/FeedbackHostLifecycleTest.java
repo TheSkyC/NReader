@@ -1504,6 +1504,7 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    @Config(qualifiers = "w900dp-h260dp")
     public void homeFeedbackFindsAnIntermediateWidthBesideAControl() {
         ActivityController<HomeFeedbackActivity> activityController =
             Robolectric.buildActivity(HomeFeedbackActivity.class);
@@ -1515,18 +1516,18 @@ public class FeedbackHostLifecycleTest {
         View control = activity.findViewById(R.id.content_state_action);
         control.setVisibility(View.VISIBLE);
         float density = activity.getResources().getDisplayMetrics().density;
-        ViewGroup.LayoutParams controlParams = control.getLayoutParams();
-        controlParams.width = Math.round(100 * density);
-        controlParams.height = Math.round(48 * density);
-        control.setLayoutParams(controlParams);
+        ((ViewGroup) control.getParent()).removeView(control);
+        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams controlParams =
+            new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+                Math.round(100 * density), Math.round(48 * density));
+        controlParams.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        controlParams.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        controlParams.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+        controlParams.topMargin = Math.round(100 * density);
+        ((ViewGroup) root).addView(control, controlParams);
         int width = Math.round(900 * density);
         int height = Math.round(260 * density);
         layout(root, width, height);
-        int[] controlLocation = new int[2];
-        int[] rootLocation = new int[2];
-        control.getLocationOnScreen(controlLocation);
-        root.getLocationOnScreen(rootLocation);
-        control.setTranslationY(rootLocation[1] + Math.round(100 * density) - controlLocation[1]);
         FeedbackCenter.show(activity, new FeedbackMessage("One\nTwo\nThree\nFour",
             FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "error", 5000,
             false, "Retry", ignored -> { }));
@@ -1543,6 +1544,11 @@ public class FeedbackHostLifecycleTest {
             }
         }
         layout(root, width, height);
+        Rect visibleControl = new Rect();
+        assertTrue("The fixture control must be visible: " + screenBounds(control),
+            control.getGlobalVisibleRect(visibleControl));
+        assertEquals(control.getWidth(), visibleControl.width());
+        assertEquals(control.getHeight(), visibleControl.height());
         assertTrue("The width search should request a new layout", deferredDraw);
         assertTrue("The widest clear position should be tried before 320dp", card.getWidth() > 320 * density);
         assertTrue("The initial 640dp card cannot fit beside the control", card.getWidth() < 640 * density);
