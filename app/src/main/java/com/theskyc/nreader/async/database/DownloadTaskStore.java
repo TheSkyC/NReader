@@ -112,6 +112,7 @@ public final class DownloadTaskStore {
             values.put("archive_state", "REQUESTING");
             values.put("archive_attempt_id", attemptId);
             values.put("archive_binding", binding);
+            values.put("archive_phase", "REQUESTING_ARCHIVE");
             return Database.getDatabase().update(TABLE_NAME, values,
                 "id_gallery=? AND task_id=? AND archive_state='NONE' AND archive_attempt_id IS NULL"
                     + " AND (archive_binding IS NULL OR archive_binding=?)",
@@ -125,6 +126,7 @@ public final class DownloadTaskStore {
             if (epoch != generation.get()) return false;
             ContentValues values = new ContentValues();
             values.put("archive_state", "UNKNOWN");
+            values.put("archive_phase", "REQUEST_OUTCOME_UNKNOWN");
             return Database.getDatabase().update(TABLE_NAME, values,
                 "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='REQUESTING'",
                 new String[]{Integer.toString(id), taskId, attemptId}) == 1;
@@ -158,6 +160,7 @@ public final class DownloadTaskStore {
             ContentValues values = new ContentValues();
             values.put("archive_state", "REQUESTING");
             values.put("archive_attempt_id", attemptId);
+            values.put("archive_phase", "REQUESTING_ARCHIVE");
             return Database.getDatabase().update(TABLE_NAME, values,
                 "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN' AND archive_binding=?",
                 new String[]{Integer.toString(id), taskId, previousAttemptId, binding}) == 1 ? attemptId : null;
@@ -173,6 +176,43 @@ public final class DownloadTaskStore {
     private static void requireArchiveBinding(String binding) {
         if (binding == null || !binding.matches("[0-9a-f]{32}"))
             throw new IllegalArgumentException("Invalid archive account binding");
+    }
+
+    public static boolean updateArchivePhase(long epoch, int id, String taskId, String attemptId,
+                                             String binding, String phase, int verifiedPages, int totalPages,
+                                             String staging) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        requireArchiveBinding(binding);
+        if (phase == null || !phase.matches("[A-Z_]+") || verifiedPages < 0 || totalPages < 0
+            || verifiedPages > totalPages || staging == null || !staging.matches("[0-9a-f]{32}")) return false;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("archive_phase", phase);
+            values.put("archive_verified_pages", verifiedPages);
+            values.put("archive_total_pages", totalPages);
+            values.put("archive_staging", staging);
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_binding=? AND archive_state='REQUESTING'",
+                new String[]{Integer.toString(id), taskId, attemptId, binding}) == 1;
+        }
+    }
+
+    public static boolean completeArchiveAttempt(long epoch, int id, String taskId, String attemptId,
+                                                 String binding) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        requireArchiveBinding(binding);
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("archive_state", "NONE");
+            values.putNull("archive_attempt_id");
+            values.putNull("archive_binding");
+            values.put("archive_phase", "FINISHED");
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_binding=? AND archive_state='REQUESTING'",
+                new String[]{Integer.toString(id), taskId, attemptId, binding}) == 1;
+        }
     }
 
     public static void remove(long epoch, int id, String taskId) {
