@@ -346,6 +346,13 @@
         app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:key="@string/preference_key_secure_window"
+            android:title="@string/secure_window_title"
+            android:summary="@string/secure_window_summary"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
             android:key="@string/preference_key_clear_departed_account_cache"
             android:title="@string/clear_departed_account_cache_title"
             android:summary="@string/clear_departed_account_cache_summary"

@@ -193,6 +193,7 @@
     <string name="preference_key_data_screen" translatable="false">data_screen</string>
     <string name="preference_key_fetch_metadata" translatable="false">fetch_metadata</string>
     <string name="preference_key_has_credentials" translatable="false">has_credentials</string>
+    <string name="preference_key_secure_window" translatable="false">secure_window</string>
     <string name="preference_key_version" translatable="false">version</string>
     <string name="preference_key_bug" translatable="false">bug</string>
     <string name="preference_key_copy_settings" translatable="false">copy_settings</string>

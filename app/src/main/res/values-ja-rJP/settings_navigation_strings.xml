@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Web Cookieを削除</string>
     <string name="settings_clear_web_cookies_summary">内蔵ブラウザーに保存されたCookieを削除します。サイトの認証が再び必要になる場合があります。</string>
     <string name="settings_account_tags_unavailable">アカウントのタグ設定を使うには、ログインするか API キーを追加してください。</string>
+    <string name="secure_window_title">画面のキャプチャを禁止</string>
+    <string name="secure_window_summary">スクリーンショットと画面録画を防ぎ、最近使ったアプリの一覧で内容を非表示にします。</string>
 </resources>

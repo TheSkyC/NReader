@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">مسح ملفات تعريف ارتباط الويب</string>
     <string name="settings_clear_web_cookies_summary">يمسح ملفات تعريف الارتباط في المتصفح المدمج. قد يلزم التحقق من الموقع مجدداً.</string>
     <string name="settings_account_tags_unavailable">سجّل الدخول أو أضف مفتاح API لاستخدام تفضيلات الوسوم في حسابك.</string>
+    <string name="secure_window_title">حظر التقاط الشاشة</string>
+    <string name="secure_window_summary">يمنع لقطات الشاشة وتسجيلها ويخفي المحتوى في التطبيقات الأخيرة.</string>
 </resources>

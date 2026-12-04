@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Web-Cookies löschen</string>
     <string name="settings_clear_web_cookies_summary">Löscht Cookies des integrierten Browsers. Eine erneute Website-Verifizierung kann erforderlich sein.</string>
     <string name="settings_account_tags_unavailable">Melde dich an oder füge einen API-Schlüssel hinzu, um die Tag-Einstellungen deines Kontos zu nutzen.</string>
+    <string name="secure_window_title">Bildschirmaufnahme blockieren</string>
+    <string name="secure_window_summary">Verhindert Screenshots und Bildschirmaufnahmen und verbirgt Inhalte in den zuletzt verwendeten Apps.</string>
 </resources>

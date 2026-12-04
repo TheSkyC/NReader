@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add an optional screen capture protection setting, disabled by default.
 - Refresh the NReader launcher and lock-screen branding, and use a neutral
   placeholder for missing gallery and reader images. The calculator disguise
   keeps its separate icon and label.

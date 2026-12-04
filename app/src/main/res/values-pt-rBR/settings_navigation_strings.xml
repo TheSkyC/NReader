@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Limpar cookies da web</string>
     <string name="settings_clear_web_cookies_summary">Limpa os cookies do navegador integrado. Talvez seja necessário verificar o site novamente.</string>
     <string name="settings_account_tags_unavailable">Entre na sua conta ou adicione uma chave de API para usar as preferências de tags da conta.</string>
+    <string name="secure_window_title">Bloquear captura de tela</string>
+    <string name="secure_window_summary">Impede capturas e gravações de tela e oculta o conteúdo nos aplicativos recentes.</string>
 </resources>

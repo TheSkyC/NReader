@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Effacer les cookies web</string>
     <string name="settings_clear_web_cookies_summary">Efface les cookies du navigateur intégré. Une nouvelle vérification du site peut être nécessaire.</string>
     <string name="settings_account_tags_unavailable">Connectez-vous ou ajoutez une clé API pour utiliser les préférences de tags de votre compte.</string>
+    <string name="secure_window_title">Bloquer les captures d’écran</string>
+    <string name="secure_window_summary">Empêche les captures et les enregistrements d’écran et masque le contenu dans les applications récentes.</string>
 </resources>

@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -26,6 +27,11 @@ public abstract class GeneralActivity extends AppCompatActivity {
     private CFTokenView tokenView = null;
     private boolean imagesMasked;
     private boolean blackTheme;
+    private final SharedPreferences.OnSharedPreferenceChangeListener secureWindowListener = (preferences, key) -> {
+        if (getString(R.string.preference_key_secure_window).equals(key)) {
+            runOnUiThread(this::applySecureWindowPreference);
+        }
+    };
 
     public static @Nullable
     CFTokenView getLastCFView() {
@@ -63,8 +69,25 @@ public abstract class GeneralActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         imagesMasked = DebugImageMask.isEnabled(this);
         blackTheme = isBlackThemeSelected();
-        // FLAG_SECURE (防截屏/防录屏/隐藏多任务预览) 已移除，允许正常截屏录屏
+        getSharedPreferences("Settings", 0).registerOnSharedPreferenceChangeListener(secureWindowListener);
+        applySecureWindowPreference();
         Global.initActivity(this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        getSharedPreferences("Settings", 0).unregisterOnSharedPreferenceChangeListener(secureWindowListener);
+        super.onDestroy();
+    }
+
+    private void applySecureWindowPreference() {
+        boolean secure = getSharedPreferences("Settings", 0)
+            .getBoolean(getString(R.string.preference_key_secure_window), false);
+        if (secure) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     @Override

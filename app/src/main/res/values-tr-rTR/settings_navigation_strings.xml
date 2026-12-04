@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Web çerezlerini temizle</string>
     <string name="settings_clear_web_cookies_summary">Yerleşik tarayıcının çerezlerini temizler. Site doğrulaması yeniden gerekebilir.</string>
     <string name="settings_account_tags_unavailable">Hesabınızın etiket tercihlerini kullanmak için giriş yapın veya bir API anahtarı ekleyin.</string>
+    <string name="secure_window_title">Ekran görüntüsü almayı engelle</string>
+    <string name="secure_window_summary">Ekran görüntülerini ve ekran kayıtlarını engeller, son uygulamalarda içeriği gizler.</string>
 </resources>

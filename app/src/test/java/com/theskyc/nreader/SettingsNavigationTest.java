@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.webkit.CookieManager;
@@ -51,6 +52,32 @@ public class SettingsNavigationTest {
     @After
     public void finishSettingsDatabaseWork() throws Exception {
         SettingsTestSupport.awaitDatabaseWork();
+    }
+
+    @Test
+    public void screenCaptureProtectionDefaultsOffAndUpdatesOpenWindows() {
+        Application application = RuntimeEnvironment.getApplication();
+        application.getSharedPreferences("Settings", 0).edit().remove("secure_window").commit();
+        Global.initFromShared(application);
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_privacy");
+        try (ActivityController<SettingsActivity> first = Robolectric.buildActivity(SettingsActivity.class, intent).setup();
+             ActivityController<SettingsActivity> second = Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            SwitchPreferenceCompat preference = first.get().fragment.findPreference(
+                first.get().getString(R.string.preference_key_secure_window));
+            assertNotNull(preference);
+            assertFalse(preference.isChecked());
+            assertEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            preference.setChecked(true);
+            assertNotEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            assertNotEquals(0, second.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            first.recreate();
+            assertNotEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            first.get().fragment.<SwitchPreferenceCompat>findPreference(
+                first.get().getString(R.string.preference_key_secure_window)).setChecked(false);
+            assertEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            assertEquals(0, second.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     @Test

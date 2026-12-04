@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Очистить веб-cookie</string>
     <string name="settings_clear_web_cookies_summary">Удаляет cookie встроенного браузера. Может потребоваться повторная проверка на сайте.</string>
     <string name="settings_account_tags_unavailable">Чтобы использовать настройки тегов аккаунта, войдите или добавьте ключ API.</string>
+    <string name="secure_window_title">Запретить захват экрана</string>
+    <string name="secure_window_summary">Запрещает снимки и запись экрана и скрывает содержимое в списке недавних приложений.</string>
 </resources>

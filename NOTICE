@@ -18,6 +18,7 @@ Modifications by TheSkyC in 2026:
 - Allow screenshots and screen recording; remove the multitasking privacy toggle
   (original local commit 5084b77d0d9e11c85147220880477201a22e905f,
   replayed after NReader initialization).
+- Add optional screen capture protection, disabled by default.
 - Rename the project, application labels, APKs, storage directory, and user agent
   to NReader; give the installed application its own application ID.
 - Start the independent NReader version sequence at 1.0.0.

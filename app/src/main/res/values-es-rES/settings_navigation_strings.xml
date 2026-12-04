@@ -38,4 +38,6 @@
     <string name="settings_clear_web_cookies">Borrar cookies web</string>
     <string name="settings_clear_web_cookies_summary">Borra las cookies del navegador integrado. Es posible que debas verificarte de nuevo en el sitio.</string>
     <string name="settings_account_tags_unavailable">Inicia sesión o añade una clave de API para usar las preferencias de etiquetas de tu cuenta.</string>
+    <string name="secure_window_title">Bloquear capturas de pantalla</string>
+    <string name="secure_window_summary">Impide las capturas y grabaciones de pantalla y oculta el contenido en las aplicaciones recientes.</string>
 </resources>
