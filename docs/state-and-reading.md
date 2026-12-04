@@ -72,7 +72,9 @@ attempt limit is unchanged. Automatic backoff includes bounded random jitter;
 a valid server retry hint or a rate-limit delay returned by the API request
 layer remains a minimum wait. This deadline is retained even when the attempt
 limit is reached; a manual retry before it remains
-queued until it expires. Paused and canceled tasks do not resume from a stale
+queued until it expires. A metadata attempt blocked by the local limiter before
+any network exchange does not consume the task's retry budget; a previous
+exchange in the same call keeps the attempt charged. Paused and canceled tasks do not resume from a stale
 wake-up. A retry hint observed as a request finishes while its task is being
 paused or stopped by the system is retained before that task can resume. If a
 retry deadline cannot be represented, the task fails without

@@ -469,6 +469,7 @@ public class GalleryDownloaderV2 {
             }
             if (!persistNow()) return false;
             InspectorV3 inspector = InspectorV3.galleryInspector(context, id, null);
+            inspector.trackNetworkExchanges();
             retryAfter = null;
             retryAfterMillis = 0;
             synchronized (lifecycleLock) {
@@ -493,7 +494,14 @@ public class GalleryDownloaderV2 {
             } catch (IOException exception) {
                 if (exception instanceof ApiRateLimitException) {
                     failure = DownloadFailure.RATE_LIMIT;
-                    retryAfterMillis = Math.max(0, ((ApiRateLimitException) exception).getRetryAfterMillis());
+                    ApiRateLimitException limited = (ApiRateLimitException) exception;
+                    retryAfterMillis = Math.max(0, limited.getRetryAfterMillis());
+                    if (limited.isLocal() && !inspector.hasStartedNetworkExchange()) {
+                        synchronized (lifecycleLock) {
+                            if (metadataAttemptInFlight && metadataAttempts > 0) metadataAttempts--;
+                            metadataAttemptInFlight = false;
+                        }
+                    }
                 } else {
                     failure = inspector.getResponseCode() == 429 ? DownloadFailure.RATE_LIMIT : DownloadFailure.NETWORK;
                     if (inspector.getResponseCode() == 429) retryAfter = inspector.getRetryAfter();

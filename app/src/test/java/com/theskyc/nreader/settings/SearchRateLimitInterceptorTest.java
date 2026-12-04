@@ -131,12 +131,14 @@ public class SearchRateLimitInterceptorTest {
                 fail("Expected server rate limit");
             } catch (ApiRateLimitException exception) {
                 assertEquals(120000, exception.getRetryAfterMillis());
+                assertEquals(false, exception.isLocal());
             }
             try {
                 send(client, server, "/api/v2/search", false).close();
                 fail("Expected local rate limit");
             } catch (ApiRateLimitException exception) {
                 assertEquals(120000, exception.getRetryAfterMillis());
+                assertEquals(true, exception.isLocal());
             }
             server.rateLimited = false;
             try (Response response = send(client, server, "/api/v2/galleries", false)) {

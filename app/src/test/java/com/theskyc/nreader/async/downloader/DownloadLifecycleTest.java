@@ -319,6 +319,72 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void localLimiterWithoutNetworkExchangeReturnsReservedAttempt() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            throw new com.theskyc.nreader.api.ApiRateLimitException(60000, true);
+        }).build();
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "metadataAttempts", 3);
+        downloader.enablePersistence();
+        assertTrue(downloader.persistNow());
+        downloader.runDownload();
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
+        assertEquals(3, downloader.snapshot().getAsInteger("metadata_attempts").intValue());
+        assertTrue(downloader.isWaitingForRetry());
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(3, restored.snapshot().getAsInteger("metadata_attempts").intValue());
+    }
+
+    @Test
+    public void localLimiterAfterRedirectKeepsAttemptCharged() throws Exception {
+        try (java.net.ServerSocket server = new java.net.ServerSocket(0, 1,
+                java.net.InetAddress.getByName("127.0.0.1"))) {
+            Thread responder = new Thread(() -> {
+                try (java.net.Socket socket = server.accept()) {
+                    socket.setSoTimeout(5000);
+                    java.io.BufferedReader input = new java.io.BufferedReader(new java.io.InputStreamReader(
+                        socket.getInputStream(), java.nio.charset.StandardCharsets.US_ASCII));
+                    while (true) {
+                        String line = input.readLine();
+                        if (line == null || line.isEmpty()) break;
+                    }
+                    socket.getOutputStream().write(("HTTP/1.1 302 Found\r\nLocation: /next\r\n"
+                        + "Content-Length: 0\r\nConnection: close\r\n\r\n")
+                        .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                    socket.getOutputStream().flush();
+                } catch (java.io.IOException error) {
+                    throw new RuntimeException(error);
+                }
+            });
+            responder.start();
+            AtomicInteger exchanges = new AtomicInteger();
+            String fixture = "http://127.0.0.1:" + server.getLocalPort() + "/first";
+            Global.client = new OkHttpClient.Builder()
+                .addInterceptor(chain -> chain.proceed(chain.request().newBuilder().url(fixture).build()))
+                .addNetworkInterceptor(chain -> {
+                    if (exchanges.incrementAndGet() == 2)
+                        throw new com.theskyc.nreader.api.ApiRateLimitException(60000, true);
+                    return chain.proceed(chain.request());
+                }).build();
+            GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+            org.robolectric.util.ReflectionHelpers.setField(downloader, "metadataAttempts", 3);
+            try {
+                downloader.runDownload();
+                assertEquals(2, exchanges.get());
+                assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+                assertEquals(4, downloader.snapshot().getAsInteger("metadata_attempts").intValue());
+                assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
+            } finally {
+                responder.join(5000);
+            }
+            assertFalse(responder.isAlive());
+        }
+    }
+
+    @Test
     public void rateLimitAtAttemptLimitStillRetainsServerDeadline() {
         Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
             new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)

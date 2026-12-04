@@ -89,6 +89,16 @@ public class InspectorV3 extends Thread implements Parcelable {
     private int responseCode;
     private String retryAfter;
     private volatile okhttp3.Call activeCall;
+    private final java.util.concurrent.atomic.AtomicBoolean networkExchangeStarted = new java.util.concurrent.atomic.AtomicBoolean();
+    private boolean trackNetworkExchanges;
+
+    public void trackNetworkExchanges() {
+        trackNetworkExchanges = true;
+    }
+
+    public boolean hasStartedNetworkExchange() {
+        return networkExchangeStarted.get();
+    }
     @Nullable private volatile ListRequestCoalescer.Lease listRequestLease;
     @Nullable private volatile Runnable listRequestJoinedCallback;
     private volatile boolean canceled;
@@ -595,7 +605,14 @@ public class InspectorV3 extends Thread implements Parcelable {
             }
         }
 
-        okhttp3.Call call = Global.getClient(requestContext).newCall(builder.build());
+        okhttp3.OkHttpClient client = Global.getClient(requestContext);
+        if (trackNetworkExchanges) {
+            client = client.newBuilder().addNetworkInterceptor(chain -> {
+                networkExchangeStarted.set(true);
+                return chain.proceed(chain.request());
+            }).build();
+        }
+        okhttp3.Call call = client.newCall(builder.build());
         activeCall = call;
         if (canceled) call.cancel();
         try (Response response = call.execute()) {

@@ -20,10 +20,12 @@ import okhttp3.Response;
 
 /** Applies the documented search quota after authentication has selected the credentials. */
 public final class SearchRateLimitInterceptor implements Interceptor {
-    private static final ApiRateLimiter LIMITER = new ApiRateLimiter(new ApiRateLimiter.Clock() {
-        @Override public long elapsedMillis() { return SystemClock.elapsedRealtime(); }
-        @Override public long wallMillis() { return System.currentTimeMillis(); }
-    }, true);
+    private static final class LimiterHolder {
+        static final ApiRateLimiter LIMITER = new ApiRateLimiter(new ApiRateLimiter.Clock() {
+            @Override public long elapsedMillis() { return SystemClock.elapsedRealtime(); }
+            @Override public long wallMillis() { return System.currentTimeMillis(); }
+        }, true);
+    }
 
     private final ApiRateLimiter limiter;
     private final java.util.function.Predicate<Request> eligible;
@@ -34,7 +36,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     }
 
     public SearchRateLimitInterceptor(Context context) {
-        this(LIMITER, SearchRateLimitInterceptor::isEligible, new PolicyProvider() {
+        this(LimiterHolder.LIMITER, SearchRateLimitInterceptor::isEligible, new PolicyProvider() {
             private SearchRatePolicy policy;
 
             @Override public synchronized SearchRatePolicy get() throws IOException {
@@ -73,7 +75,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         List<ApiRateLimiter.Rule> rules = Collections.singletonList(
             new ApiRateLimiter.Rule("search-ip", limit, policy.windowMillis));
         long wait = limiter.tryAcquire(rules);
-        if (wait > 0) throw new ApiRateLimitException(wait);
+        if (wait > 0) throw new ApiRateLimitException(wait, true);
         Response response = chain.proceed(request);
         if (response.code() == 429) {
             long retryAfter = limiter.onRateLimited(rules, response.header("Retry-After"));
