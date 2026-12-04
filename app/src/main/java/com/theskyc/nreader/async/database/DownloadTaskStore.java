@@ -37,6 +37,7 @@ public final class DownloadTaskStore {
         + "attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2),"
         + "archive_state TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_state IN ('NONE','REQUESTING','UNKNOWN')),"
         + "archive_attempt_id TEXT CHECK(archive_attempt_id IS NULL OR length(archive_attempt_id)=32),"
+        + "archive_binding TEXT CHECK(archive_binding IS NULL OR length(archive_binding)=32),"
         + "retry_at INTEGER NOT NULL DEFAULT 0 CHECK(retry_at >= 0),"
         + "retry_duration INTEGER NOT NULL DEFAULT 0 CHECK(retry_duration >= 0),"
         + "retry_elapsed_start INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_start >= 0),"
@@ -76,11 +77,13 @@ public final class DownloadTaskStore {
             if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
             requireIdentity(values);
             String[] identity = {values.getAsString("id_gallery"), values.getAsString("task_id")};
-            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"revision"}, "id_gallery=? AND task_id=?", identity, null, null, null)) {
+            String selection = "id_gallery=? AND task_id=? AND archive_state='NONE'"
+                + " AND archive_attempt_id IS NULL AND archive_binding IS NULL";
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"revision"}, selection, identity, null, null, null)) {
                 if (!cursor.moveToFirst()) return false;
                 if (cursor.getLong(0) > values.getAsLong("revision")) return true;
             }
-            return db.update(TABLE_NAME, values, "id_gallery=? AND task_id=?", identity) == 1;
+            return db.update(TABLE_NAME, values, selection, identity) == 1;
         }
     }
 
@@ -88,22 +91,26 @@ public final class DownloadTaskStore {
         String taskId = values.getAsString("task_id");
         if (values.getAsLong("id_gallery") == null || values.getAsLong("revision") == null
             || taskId == null || !taskId.matches("[0-9a-f]{32}")
-            || values.containsKey("archive_state") || values.containsKey("archive_attempt_id"))
+            || values.containsKey("archive_state") || values.containsKey("archive_attempt_id")
+            || values.containsKey("archive_binding"))
             throw new IllegalArgumentException("Invalid download task identity");
     }
 
     @Nullable
-    public static String beginArchiveAttempt(long epoch, int id, String taskId) {
+    public static String beginArchiveAttempt(long epoch, int id, String taskId, String binding) {
         String attemptId = java.util.UUID.randomUUID().toString().replace("-", "");
         requireArchiveIdentity(id, taskId, attemptId);
+        requireArchiveBinding(binding);
         synchronized (storageLock) {
             if (epoch != generation.get()) return null;
             ContentValues values = new ContentValues();
             values.put("archive_state", "REQUESTING");
             values.put("archive_attempt_id", attemptId);
+            values.put("archive_binding", binding);
             return Database.getDatabase().update(TABLE_NAME, values,
-                "id_gallery=? AND task_id=? AND archive_state='NONE' AND archive_attempt_id IS NULL",
-                new String[]{Integer.toString(id), taskId}) == 1 ? attemptId : null;
+                "id_gallery=? AND task_id=? AND archive_state='NONE' AND archive_attempt_id IS NULL"
+                    + " AND (archive_binding IS NULL OR archive_binding=?)",
+                new String[]{Integer.toString(id), taskId, binding}) == 1 ? attemptId : null;
         }
     }
 
@@ -120,8 +127,10 @@ public final class DownloadTaskStore {
     }
 
     @Nullable
-    public static String beginExplicitArchiveRetry(long epoch, int id, String taskId, String previousAttemptId) {
+    public static String beginExplicitArchiveRetry(long epoch, int id, String taskId, String previousAttemptId,
+                                                    String binding) {
         requireArchiveIdentity(id, taskId, previousAttemptId);
+        requireArchiveBinding(binding);
         String attemptId = java.util.UUID.randomUUID().toString().replace("-", "");
         synchronized (storageLock) {
             if (epoch != generation.get()) return null;
@@ -129,8 +138,8 @@ public final class DownloadTaskStore {
             values.put("archive_state", "REQUESTING");
             values.put("archive_attempt_id", attemptId);
             return Database.getDatabase().update(TABLE_NAME, values,
-                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN'",
-                new String[]{Integer.toString(id), taskId, previousAttemptId}) == 1 ? attemptId : null;
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN' AND archive_binding=?",
+                new String[]{Integer.toString(id), taskId, previousAttemptId, binding}) == 1 ? attemptId : null;
         }
     }
 
@@ -138,6 +147,11 @@ public final class DownloadTaskStore {
         if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")
             || attemptId == null || !attemptId.matches("[0-9a-f]{32}"))
             throw new IllegalArgumentException("Invalid archive attempt identity");
+    }
+
+    private static void requireArchiveBinding(String binding) {
+        if (binding == null || !binding.matches("[0-9a-f]{32}"))
+            throw new IllegalArgumentException("Invalid archive account binding");
     }
 
     public static void remove(long epoch, int id, String taskId) {
@@ -152,7 +166,7 @@ public final class DownloadTaskStore {
                 db.beginTransaction();
                 try {
                     int removed = db.delete(TABLE_NAME, "id_gallery=? AND task_id=?"
-                            + " AND archive_state='NONE' AND archive_attempt_id IS NULL",
+                            + " AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL",
                         new String[]{Integer.toString(id), taskId});
                     if (removed != 1) return false;
                     Queries.DownloadTable.removeGallery(id);
@@ -199,7 +213,8 @@ public final class DownloadTaskStore {
             while (cursor.moveToNext()) {
                 try {
                     if (!"NONE".equals(cursor.getString(cursor.getColumnIndexOrThrow("archive_state")))
-                        || !cursor.isNull(cursor.getColumnIndexOrThrow("archive_attempt_id"))) {
+                        || !cursor.isNull(cursor.getColumnIndexOrThrow("archive_attempt_id"))
+                        || !cursor.isNull(cursor.getColumnIndexOrThrow("archive_binding"))) {
                         LogUtility.w("Archive task requires recovery before queue loading");
                         continue;
                     }
@@ -255,6 +270,11 @@ public final class DownloadTaskStore {
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_state TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_state IN ('NONE','REQUESTING','UNKNOWN'))");
         if (!hasColumn(db, TABLE_NAME, "archive_attempt_id"))
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_attempt_id TEXT CHECK(archive_attempt_id IS NULL OR length(archive_attempt_id)=32)");
+    }
+
+    public static void addArchiveBindingColumn(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "archive_binding"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_binding TEXT CHECK(archive_binding IS NULL OR length(archive_binding)=32)");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {

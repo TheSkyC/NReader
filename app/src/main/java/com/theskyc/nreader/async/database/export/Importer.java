@@ -121,7 +121,7 @@ public class Importer {
             throw new IOException("Can't import Database, don't have database connection yet");
         db.beginTransaction();
         try (JsonReader reader = JsonStringGuard.open(stream, BackupArchive.MAX_DATABASE_BYTES)) {
-            try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE archive_state!='NONE' OR archive_attempt_id IS NOT NULL LIMIT 1", null)) {
+            try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE archive_state!='NONE' OR archive_attempt_id IS NOT NULL OR archive_binding IS NOT NULL LIMIT 1", null)) {
                 if (pending.moveToFirst()) throw new IOException("Archive tasks cannot be replaced yet");
             }
             reader.beginObject();
@@ -171,7 +171,8 @@ public class Importer {
                     if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME)) validateReadingPosition(values);
                     if (tableName.equals(Queries.ReaderBookmarkTable.TABLE_NAME)) validateReaderBookmark(values);
                     if (tableName.equals(DownloadTaskStore.TABLE_NAME)) {
-                        if (values.containsKey("archive_state") || values.containsKey("archive_attempt_id"))
+                        if (values.containsKey("archive_state") || values.containsKey("archive_attempt_id")
+                            || values.containsKey("archive_binding"))
                             throw new IOException("Unsupported archive task in backup");
                         values.remove("task_id");
                         values.remove("retry_duration");

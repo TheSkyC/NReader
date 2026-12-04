@@ -818,6 +818,21 @@ public class ImporterTest {
     }
 
     @Test
+    public void restoringOlderSnapshotCannotDiscardArchiveBinding() throws Exception {
+        createRestoreSnapshot();
+        insertPendingArchiveAttempt("UNKNOWN");
+        database.execSQL("UPDATE DownloadTasks SET archive_state='NONE', archive_attempt_id=NULL,"
+            + " archive_binding='0123456789abcdef0123456789abcdef' WHERE id_gallery=125");
+        assertThrows(IOException.class, () -> Importer.restoreLastSnapshot(RuntimeEnvironment.getApplication()));
+        try (android.database.Cursor cursor = database.rawQuery(
+                "SELECT archive_binding FROM DownloadTasks WHERE id_gallery=125", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("0123456789abcdef0123456789abcdef", cursor.getString(0));
+        }
+        assertTrue(Importer.hasUsableSnapshot(RuntimeEnvironment.getApplication()));
+    }
+
+    @Test
     public void rejectedArchiveExportPreservesExistingDestination() throws Exception {
         File backup = new File(RuntimeEnvironment.getApplication().getCacheDir(), "existing-archive-backup.zip");
         byte[] original = "existing backup".getBytes(StandardCharsets.UTF_8);
@@ -842,6 +857,13 @@ public class ImporterTest {
             assertEquals(7, Queries.ResumeTable.pageFromId(123));
             assertEquals(9, Queries.ReadingProgressTable.fromId(123).page);
         }
+    }
+
+    @Test
+    public void archiveBindingInBackupIsRejected() {
+        assertThrows(IOException.class, () -> restore("{\"DownloadTasks\":[{\"id_gallery\":123,"
+            + "\"archive_binding\":\"0123456789abcdef0123456789abcdef\"}]}"));
+        assertEquals(7, Queries.ResumeTable.pageFromId(123));
     }
 
     @Test

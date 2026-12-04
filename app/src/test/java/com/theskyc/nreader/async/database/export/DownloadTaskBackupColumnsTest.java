@@ -30,6 +30,17 @@ public class DownloadTaskBackupColumnsTest {
     }
 
     @Test
+    public void exportRejectsArchiveBindingWithoutAttempt() {
+        try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
+            database.execSQL(DownloadTaskStore.CREATE_TABLE);
+            database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
+                + " queue_order, archive_binding) VALUES"
+                + " (125, -1, -1, 'Task', 'PAUSED', 'NONE', 1, '0123456789abcdef0123456789abcdef')");
+            assertThrows(IOException.class, () -> BackupTags.exportRows(database, DownloadTaskStore.TABLE_NAME));
+        }
+    }
+
+    @Test
     public void exportRetainsPortableTaskFieldsWithoutLocalClockIdentity() throws Exception {
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
             database.execSQL(DownloadTaskStore.CREATE_TABLE);

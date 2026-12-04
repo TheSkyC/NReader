@@ -326,6 +326,12 @@ account, and discarded when that account is removed. This binding is not a
 credential, is not a server identity, and is not part of portable backups.
 Requests must still verify the active identity and its generation at dispatch and
 delivery, and confirm the current server-side download permission.
+An archive attempt records that random local account binding with the attempt
+marker. An explicit retry must match the recorded binding; a missing binding on
+an older unresolved attempt is not silently assigned to the current account.
+Page-download snapshots cannot update a task with an archive marker or binding.
+Portable backup, normal task deletion and page-queue recovery must not discard
+or reinterpret a row containing an archive binding.
 
 Reader image requests are submitted independently to Glide, which owns request
 cancellation and activity cleanup. A failed or canceled first image must never
