@@ -1,0 +1,109 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.async.downloader;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.enums.TitleType;
+import com.theskyc.nreader.settings.Global;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class ArchivePublisherTest {
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private TitleType previousTitleType;
+
+    private static final byte[] PNG = Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p3sAAAAASUVORK5CYII=");
+
+    @Before
+    public void setUp() throws IOException {
+        previousTitleType = ReflectionHelpers.getStaticField(Global.class, "titleType");
+        ReflectionHelpers.setStaticField(Global.class, "titleType", TitleType.PRETTY);
+        Global.DOWNLOADFOLDER = folder.newFolder("downloads");
+    }
+
+    @After
+    public void tearDown() {
+        ReflectionHelpers.setStaticField(Global.class, "titleType", previousTitleType);
+        Global.DOWNLOADFOLDER = null;
+    }
+
+    @Test
+    public void publishesValidatedPagesAndGalleryMarkers() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 401);
+        File staging = folder.newFolder("staging");
+        File page = page(staging, "1.png");
+
+        File published = ArchivePublisher.publish(gallery, Collections.singletonList(page), 401);
+
+        assertTrue(published.isDirectory());
+        assertTrue(new File(published, "1.png").isFile());
+        assertTrue(new File(published, ".401").isFile());
+        assertTrue(new File(published, ".nomedia").isFile());
+        assertFalse(page.exists());
+    }
+
+    @Test
+    public void cancellationBeforeMetadataDoesNotMarkArchiveComplete() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 402);
+        File staging = folder.newFolder("cancel-staging");
+        File first = page(staging, "1.png");
+        File second = page(staging, "2.png");
+        AtomicInteger checks = new AtomicInteger();
+
+        assertThrows(IOException.class, () -> ArchivePublisher.publish(gallery,
+            java.util.Arrays.asList(first, second), 402, () -> checks.incrementAndGet() < 3));
+
+        File[] children = Global.DOWNLOADFOLDER.listFiles();
+        assertNotNull(children);
+        assertEquals(1, children.length);
+        File partial = children[0];
+        assertTrue(partial.isDirectory());
+        assertTrue(new File(partial, "1.png").isFile());
+        assertTrue(second.isFile());
+        assertFalse(new File(partial, ".402").exists());
+        assertFalse(new File(partial, ".nomedia").exists());
+    }
+
+    private static File page(File directory, String name) throws IOException {
+        File page = new File(directory, name);
+        try (FileOutputStream output = new FileOutputStream(page)) {
+            output.write(PNG);
+        }
+        return page;
+    }
+
+    private static Gallery gallery(Application application, int id) throws IOException {
+        return new Gallery(application, "{\"id\":" + id + ",\"num_pages\":2,"
+            + "\"title\":{\"pretty\":\"Archive publisher test\"},"
+            + "\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1},"
+            + "{\"path\":\"galleries/1/2.png\",\"width\":1,\"height\":1}]}", null, false);
+    }
+}
