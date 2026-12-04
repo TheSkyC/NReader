@@ -55,6 +55,34 @@ public class ApiRateLimiterTest {
         assertEquals(0, limiter.tryAcquire(Collections.singletonList(rule("search-ip", 2, 60000))));
     }
 
+    @Test public void startupBudgetExpiresWithoutDiscardingSentRequests() {
+        FakeClock clock = new FakeClock();
+        ApiRateLimiter limiter = new ApiRateLimiter(clock, true);
+        List<ApiRateLimiter.Rule> rules = Collections.singletonList(rule("search", 4, 60000));
+        clock.elapsed += 10000;
+        assertEquals(0, limiter.tryAcquire(rules));
+        assertEquals(0, limiter.tryAcquire(rules));
+        assertEquals(50000, limiter.tryAcquire(rules));
+        clock.elapsed += 50000;
+        assertEquals(0, limiter.tryAcquire(rules));
+        assertEquals(0, limiter.tryAcquire(rules));
+        assertEquals(10000, limiter.tryAcquire(rules));
+        clock.elapsed += 10000;
+        assertEquals(0, limiter.tryAcquire(rules));
+    }
+
+    @Test public void startupBudgetSharesHistoryAcrossCredentialChanges() {
+        FakeClock clock = new FakeClock();
+        ApiRateLimiter limiter = new ApiRateLimiter(clock, true);
+        List<ApiRateLimiter.Rule> anonymous = Collections.singletonList(rule("search", 3, 60000));
+        List<ApiRateLimiter.Rule> authenticated = Collections.singletonList(rule("search", 6, 60000));
+        assertEquals(0, limiter.tryAcquire(authenticated));
+        assertEquals(60000, limiter.tryAcquire(anonymous));
+        assertEquals(0, limiter.tryAcquire(authenticated));
+        assertEquals(0, limiter.tryAcquire(authenticated));
+        assertEquals(60000, limiter.tryAcquire(authenticated));
+    }
+
     @Test public void serverWaitIsNeverShortened() {
         FakeClock clock = new FakeClock();
         ApiRateLimiter limiter = new ApiRateLimiter(clock);

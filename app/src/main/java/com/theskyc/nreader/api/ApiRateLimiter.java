@@ -39,10 +39,18 @@ public final class ApiRateLimiter {
     }
 
     private final Clock clock;
+    private final boolean conservativeStartup;
+    private final long startedAt;
     private final Map<String, Bucket> buckets = new HashMap<>();
 
     public ApiRateLimiter(Clock clock) {
+        this(clock, false);
+    }
+
+    public ApiRateLimiter(Clock clock, boolean conservativeStartup) {
         this.clock = Objects.requireNonNull(clock);
+        this.conservativeStartup = conservativeStartup;
+        this.startedAt = clock.elapsedMillis();
     }
 
     /** Returns zero after reserving every rule, or the delay until another attempt. */
@@ -61,17 +69,23 @@ public final class ApiRateLimiter {
             Bucket bucket = bucket(rule);
             prune(bucket, now);
             wait = Math.max(wait, remaining(bucket.blockedUntil, now));
-            if (bucket.sent.size() >= rule.limit) {
-                int index = bucket.sent.size() - rule.limit;
-                for (long sent : bucket.sent) {
-                    if (index-- == 0) {
-                        wait = Math.max(wait, remaining(saturatedAdd(sent, rule.windowMillis), now));
-                        break;
-                    }
-                }
+            wait = Math.max(wait, windowWait(bucket, rule.limit, now));
+            if (conservativeStartup) {
+                long startupRemaining = remaining(saturatedAdd(startedAt, rule.windowMillis), now);
+                int startupLimit = Math.max(1, rule.limit / 2);
+                wait = Math.max(wait, Math.min(startupRemaining, windowWait(bucket, startupLimit, now)));
             }
         }
         return wait;
+    }
+
+    private static long windowWait(Bucket bucket, int limit, long now) {
+        if (bucket.sent.size() < limit) return 0;
+        int index = bucket.sent.size() - limit;
+        for (long sent : bucket.sent) {
+            if (index-- == 0) return remaining(saturatedAdd(sent, bucket.windowMillis), now);
+        }
+        throw new IllegalStateException("Invalid rate limit history");
     }
 
     /** Applies the server's wait to every possible scope without shortening an existing wait. */

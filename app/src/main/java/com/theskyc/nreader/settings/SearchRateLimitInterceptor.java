@@ -23,7 +23,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     private static final ApiRateLimiter LIMITER = new ApiRateLimiter(new ApiRateLimiter.Clock() {
         @Override public long elapsedMillis() { return SystemClock.elapsedRealtime(); }
         @Override public long wallMillis() { return System.currentTimeMillis(); }
-    });
+    }, true);
 
     private final ApiRateLimiter limiter;
     private final java.util.function.Predicate<Request> eligible;

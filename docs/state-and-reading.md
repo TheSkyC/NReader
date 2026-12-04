@@ -11,6 +11,12 @@ list requests remain coalesced before reaching the limiter. When the local
 window is full or the server returns HTTP 429, search returns a rate-limit
 state rather than waiting on a network thread. A valid server `Retry-After`
 is a minimum wait; invalid or absent hints use a conservative fallback.
+For the first policy window after the process initializes the search limiter,
+search also limits requests
+to half of the applicable quota, rounded down with a minimum of one. The reduced
+budget expires at the end of that startup window; requests already sent remain
+in the normal sliding-window history. This reduces a restart burst but cannot
+reconstruct previous traffic or a server deadline.
 
 The reviewed search limits and their OpenAPI baseline are packaged from
 `app/src/main/assets/api-rate-policy.json`. The app validates that policy before
