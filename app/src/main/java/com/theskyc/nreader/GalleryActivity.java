@@ -148,6 +148,7 @@ public class GalleryActivity extends BaseActivity {
     private long detailRequestGeneration;
     private boolean detailReady;
     private boolean detailRefreshFailed;
+    private String detailFailureMessage;
     private long shellStartedAt = -1;
     private boolean activityResumed;
     @Nullable private Gallery pendingDetailRefresh;
@@ -439,6 +440,7 @@ public class GalleryActivity extends BaseActivity {
         if (detailRequest != null) detailRequest.cancelRequest();
         pendingDetailRefresh = null;
         detailRefreshFailed = false;
+        detailFailureMessage = getString(R.string.unable_to_connect_to_the_site);
         final long requestGeneration = ++detailRequestGeneration;
         final int requestedId = gallery.getId();
         final long requestIdentity = AuthStore.identityGeneration();
@@ -511,6 +513,15 @@ public class GalleryActivity extends BaseActivity {
                 runOnUiThread(() -> {
                     if (requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()) return;
                     boolean sourceChanged = !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration);
+                    if (!sourceChanged && error instanceof com.theskyc.nreader.api.ApiRateLimitException) {
+                        long wait = ((com.theskyc.nreader.api.ApiRateLimitException) error).getRetryAfterMillis();
+                        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                            String time = android.text.format.DateUtils.formatDateTime(GalleryActivity.this,
+                                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                            detailFailureMessage = getString(R.string.api_rate_limited_until, time);
+                        } else detailFailureMessage = getString(R.string.api_rate_limited);
+                    }
                     if (!sourceChanged) LogUtility.w("Unable to load gallery details", error);
                     LogUtility.d("Gallery detail request failed in "
                         + (SystemClock.elapsedRealtime() - requestStartedAt) + " ms");
@@ -681,7 +692,7 @@ public class GalleryActivity extends BaseActivity {
         findViewById(R.id.gallery_jump_page).setVisibility(detailReady ? View.VISIBLE : View.GONE);
         findViewById(R.id.gallery_pages_loading).setVisibility(loading ? View.VISIBLE : View.GONE);
         TextView message = findViewById(R.id.gallery_pages_message);
-        message.setText(loading ? R.string.gallery_loading_details : R.string.unable_to_connect_to_the_site);
+        message.setText(loading ? getString(R.string.gallery_loading_details) : detailFailureMessage);
         View retry = findViewById(R.id.gallery_pages_retry);
         retry.setVisibility(!detailReady && !loading ? View.VISIBLE : View.GONE);
         retry.setOnClickListener(view -> retryDetailLoading());
@@ -875,6 +886,7 @@ public class GalleryActivity extends BaseActivity {
         boolean showLoading = (!detailReady && loading) || (detailReady && !positionReady);
         boolean showPrimaryRetry = !detailReady && loadFailed && !loading;
         View error = header.findViewById(R.id.gallery_load_error);
+        ((TextView) header.findViewById(R.id.gallery_load_error_message)).setText(detailFailureMessage);
         error.setVisibility(loadFailed ? View.VISIBLE : View.GONE);
         View retry = header.findViewById(R.id.gallery_load_retry);
         retry.setVisibility(detailReady && loadFailed ? View.VISIBLE : View.GONE);

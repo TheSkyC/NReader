@@ -18,7 +18,7 @@ import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
 
-/** Applies the documented search quota after authentication has selected the credentials. */
+/** Applies reviewed API quotas after authentication has selected the credentials. */
 public final class SearchRateLimitInterceptor implements Interceptor {
     private static final class LimiterHolder {
         static final ApiRateLimiter LIMITER = new ApiRateLimiter(new ApiRateLimiter.Clock() {
@@ -59,21 +59,34 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     }
 
     private static boolean isEligible(Request request) {
-        return "GET".equals(request.method()) && "/api/v2/search".equals(request.url().encodedPath())
+        return "GET".equals(request.method()) && operation(request) != null
             && (ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.ORIGINAL_URL)
                 || ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.getHost()));
+    }
+
+    private static String operation(Request request) {
+        String path = request.url().encodedPath();
+        if ("/api/v2/search".equals(path)) return "search";
+        if (path.matches("/api/v2/galleries/[0-9]+")) return "detail";
+        return null;
     }
 
     @NonNull
     @Override public Response intercept(@NonNull Chain chain) throws IOException {
         Request request = chain.request();
         if (!eligible.test(request)) return chain.proceed(request);
+        String operation = operation(request);
+        if (operation == null || !"GET".equals(request.method())) return chain.proceed(request);
 
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
-        int limit = request.header("Authorization") == null ? policy.anonymousLimit : policy.authenticatedLimit;
+        boolean anonymous = request.header("Authorization") == null;
+        int limit = "search".equals(operation)
+            ? (anonymous ? policy.anonymousLimit : policy.authenticatedLimit)
+            : (anonymous ? policy.detailAnonymousLimit : policy.detailAuthenticatedLimit);
+        long window = "search".equals(operation) ? policy.windowMillis : policy.detailWindowMillis;
         List<ApiRateLimiter.Rule> rules = Collections.singletonList(
-            new ApiRateLimiter.Rule("search-ip", limit, policy.windowMillis));
+            new ApiRateLimiter.Rule(operation + "-ip", limit, window));
         long wait = limiter.tryAcquire(rules);
         if (wait > 0) throw new ApiRateLimitException(wait, true);
         Response response = chain.proceed(request);

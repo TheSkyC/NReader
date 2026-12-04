@@ -18,11 +18,13 @@ import java.nio.charset.StandardCharsets;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class SearchRatePolicyTest {
-    private static final String VALID = "{\"schema\":1,\"policy_version\":1,"
+    private static final String VALID = "{\"schema\":2,\"policy_version\":2,"
         + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
         + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\","
         + "\"operation\":{\"method\":\"GET\",\"path\":\"/api/v2/search\",\"scope\":\"ip\","
-        + "\"window_seconds\":60,\"anonymous_limit\":10,\"authenticated_limit\":20}}";
+        + "\"window_seconds\":60,\"anonymous_limit\":10,\"authenticated_limit\":20},"
+        + "\"detail_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/galleries/{gallery_id}\",\"scope\":\"ip\","
+        + "\"window_seconds\":60,\"anonymous_limit\":20,\"authenticated_limit\":45}}";
 
     private static SearchRatePolicy parse(String json) throws IOException {
         return SearchRatePolicy.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
@@ -43,16 +45,20 @@ public class SearchRatePolicyTest {
             assertEquals(10, policy.anonymousLimit);
             assertEquals(20, policy.authenticatedLimit);
             assertEquals(60000, policy.windowMillis);
+            assertEquals(20, policy.detailAnonymousLimit);
+            assertEquals(45, policy.detailAuthenticatedLimit);
+            assertEquals(60000, policy.detailWindowMillis);
         }
     }
 
     @Test public void rejectsAmbiguousOrUnsupportedPolicies() throws Exception {
-        rejects(VALID.replace("\"schema\":1", "\"schema\":1,\"schema\":1"));
+        rejects(VALID.replace("\"schema\":2", "\"schema\":2,\"schema\":2"));
         rejects(VALID.replace("\"scope\":\"ip\"", "\"scope\":\"user\""));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":0"));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":1e1"));
         rejects(VALID.replace("\"reviewed_at\":\"2026-12-04\"", "\"reviewed_at\":\"2026-02-30\""));
-        rejects(VALID.replace("\"schema\":1", "\"schema\":2"));
+        rejects(VALID.replace("\"schema\":2", "\"schema\":1"));
+        rejects(VALID.replace("/api/v2/galleries/{gallery_id}", "/api/v2/galleries/random"));
         rejects(VALID.replace("\"method\":\"GET\"", "\"method\":\"GET\",\"unknown\":1"));
         rejects(VALID + "{}");
         rejects(" ".repeat(8193) + VALID);

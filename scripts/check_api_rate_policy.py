@@ -1,4 +1,4 @@
-"""Compare the reviewed search policy with the official OpenAPI description."""
+"""Compare reviewed API policies with the official OpenAPI descriptions."""
 
 import argparse
 from datetime import date
@@ -37,10 +37,10 @@ def parse_json(data, limit):
 
 def validate_policy(policy):
     if not isinstance(policy, dict) or set(policy) != {
-        "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation"
+        "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation"
     }:
         raise ValueError("Unexpected policy fields")
-    if type(policy["schema"]) is not int or policy["schema"] != 1:
+    if type(policy["schema"]) is not int or policy["schema"] != 2:
         raise ValueError("Unsupported policy schema")
     if type(policy["policy_version"]) is not int or not 1 <= policy["policy_version"] <= 2147483647:
         raise ValueError("Invalid policy version")
@@ -57,28 +57,36 @@ def validate_policy(policy):
             raise ValueError("Invalid review date")
     except ValueError as error:
         raise ValueError("Invalid review date") from error
-    op = policy["operation"]
+    validate_operation(policy["operation"], "/api/v2/search")
+    validate_operation(policy["detail_operation"], "/api/v2/galleries/{gallery_id}")
+    return policy
+
+
+def validate_operation(op, path):
     if not isinstance(op, dict) or set(op) != {
         "method", "path", "scope", "window_seconds", "anonymous_limit", "authenticated_limit"
     }:
         raise ValueError("Unexpected operation fields")
-    if (op["method"], op["path"], op["scope"]) != ("GET", "/api/v2/search", "ip"):
+    if (op["method"], op["path"], op["scope"]) != ("GET", path, "ip"):
         raise ValueError("Unsupported operation")
     for key, maximum in (("window_seconds", 86400), ("anonymous_limit", 10000),
                          ("authenticated_limit", 10000)):
         if type(op[key]) is not int or not 1 <= op[key] <= maximum:
             raise ValueError(f"Invalid {key}")
-    return policy
 
 
 def extract_search(spec):
+    return extract_operation(spec, "/api/v2/search")
+
+
+def extract_operation(spec, path):
     if not isinstance(spec, dict) or not isinstance(spec.get("openapi"), str) or not re.fullmatch(
         r"3\.1\.\d+", spec["openapi"]
     ):
         raise ValueError("Missing or unsupported OpenAPI declaration")
     try:
         version = spec["info"]["version"]
-        description = spec["paths"]["/api/v2/search"]["get"]["description"]
+        description = spec["paths"][path]["get"]["description"]
     except (KeyError, TypeError) as error:
         raise ValueError("Missing search operation or version") from error
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
@@ -98,7 +106,7 @@ def extract_search(spec):
         raise ValueError("Search variants have different windows")
     candidate = {
         "method": "GET",
-        "path": "/api/v2/search",
+        "path": path,
         "scope": "ip",
         "window_seconds": anon_minutes * 60,
         "anonymous_limit": anonymous,
@@ -123,6 +131,7 @@ def compare_spec(policy, spec):
         "source": SOURCE,
         "reviewed_version": policy["openapi_version"],
         "reviewed_operation": policy["operation"],
+        "reviewed_detail_operation": policy["detail_operation"],
     }
     if not isinstance(spec, dict) or not isinstance(spec.get("openapi"), str) or not re.fullmatch(
         r"3\.1\.\d+", spec["openapi"]
@@ -131,21 +140,26 @@ def compare_spec(policy, spec):
     try:
         version = spec["info"]["version"]
         description = spec["paths"]["/api/v2/search"]["get"]["description"]
+        detail_description = spec["paths"]["/api/v2/galleries/{gallery_id}"]["get"]["description"]
     except (KeyError, TypeError):
         return dict(result, status="invalid_spec", error="Missing search operation or version")
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
         return dict(result, status="invalid_spec", error="Invalid OpenAPI version")
-    if not isinstance(description, str):
-        return dict(result, status="invalid_spec", error="Missing search operation description")
+    if not isinstance(description, str) or not isinstance(detail_description, str):
+        return dict(result, status="invalid_spec", error="Missing operation description")
     result.update(candidate_version=version, description=description[:8192],
-                  description_truncated=len(description) > 8192)
+                  description_truncated=len(description) > 8192,
+                  detail_description=detail_description[:8192],
+                  detail_description_truncated=len(detail_description) > 8192)
     try:
         _, operation, _ = extract_search(spec)
-        validate_policy(dict(policy, openapi_version=version, operation=operation))
+        _, detail, _ = extract_operation(spec, "/api/v2/galleries/{gallery_id}")
+        validate_policy(dict(policy, openapi_version=version, operation=operation, detail_operation=detail))
     except (ValueError, TypeError) as error:
         return dict(result, status="unrecognized_rules", error=str(error))
     result["candidate_operation"] = operation
-    result["status"] = ("rules_changed" if operation != policy["operation"] else
+    result["candidate_detail_operation"] = detail
+    result["status"] = ("rules_changed" if operation != policy["operation"] or detail != policy["detail_operation"] else
                         "version_changed" if version != policy["openapi_version"] else "match")
     return result
 
@@ -196,12 +210,18 @@ def main():
         if result["description_truncated"]:
             print("[Description truncated after 8192 characters]")
         sys.stdout.flush()
+    if "detail_description" in result:
+        print("Upstream gallery detail operation description:")
+        print(result["detail_description"])
+        if result["detail_description_truncated"]:
+            print("[Description truncated after 8192 characters]")
     if result["status"] in ("invalid_spec", "unrecognized_rules"):
         print(f"API policy check failed: {result['error']}", file=sys.stderr)
         return 2
     if result["status"] != "match":
         version, operation = result["candidate_version"], result["candidate_operation"]
-        candidate = dict(policy, openapi_version=version, operation=operation)
+        candidate = dict(policy, openapi_version=version, operation=operation,
+                         detail_operation=result["candidate_detail_operation"])
         before = json.dumps(policy, ensure_ascii=False, indent=2).splitlines(keepends=True)
         after = json.dumps(candidate, ensure_ascii=False, indent=2).splitlines(keepends=True)
         difference = "".join(difflib.unified_diff(before, after, fromfile="reviewed", tofile="candidate"))

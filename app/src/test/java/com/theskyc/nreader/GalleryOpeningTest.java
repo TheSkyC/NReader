@@ -888,6 +888,60 @@ public class GalleryOpeningTest {
     }
 
     @Test
+    public void rateLimitedDetailDisplaysRateLimitMessage() throws Exception {
+        assertRateLimitedDetailMessage(60000, true, true);
+    }
+
+    @Test
+    public void serverRateLimitedDetailDisplaysRetryTime() throws Exception {
+        assertRateLimitedDetailMessage(120000, false, true);
+    }
+
+    @Test
+    public void rateLimitedDetailFallsBackForUnrepresentableWait() throws Exception {
+        assertRateLimitedDetailMessage(Long.MAX_VALUE, false, false);
+    }
+
+    private void assertRateLimitedDetailMessage(long wait, boolean local, boolean hasTime) throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        application.deleteDatabase("Entries.db");
+        OkHttpClient previous = Global.client;
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Global.initFromShared(application);
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                throw new com.theskyc.nreader.api.ApiRateLimitException(wait, local);
+            }).build();
+            Gallery gallery = new Gallery(application, DETAIL, null, false);
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(gallery));
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailRefreshFailed"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(ReflectionHelpers.getField(activity, "detailRefreshFailed"));
+                android.widget.TextView header = activity.findViewById(R.id.gallery_load_error_message);
+                android.widget.TextView pages = activity.findViewById(R.id.gallery_pages_message);
+                String message = header.getText().toString();
+                assertEquals(message, pages.getText().toString());
+                if (hasTime) {
+                    String time = android.text.format.DateUtils.formatDateTime(activity,
+                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    assertEquals(activity.getString(R.string.api_rate_limited_until, time), message);
+                } else assertEquals(activity.getString(R.string.api_rate_limited), message);
+            }
+        } finally {
+            Global.client = previous;
+        }
+    }
+
+    @Test
     public void cachedDetailSurvivesFailedNetworkRefresh() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");

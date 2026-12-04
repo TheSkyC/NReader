@@ -4,23 +4,24 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 
 ## API request limits
 
-Search requests use an in-process sliding-window estimate for the documented
-per-IP search quota. Anonymous and authenticated requests share the same local
+Search and gallery-detail requests use separate in-process sliding-window
+estimates for their documented per-IP quotas. Gallery IDs share one detail
+bucket. Anonymous and authenticated requests share each operation's local
 history, with the appropriate limit for each request. Overlapping identical
 list requests remain coalesced before reaching the limiter. When the local
-window is full or the server returns HTTP 429, search returns a rate-limit
+window is full or the server returns HTTP 429, the request returns a rate-limit
 state rather than waiting on a network thread. A valid server `Retry-After`
 is a minimum wait; invalid or absent hints use a conservative fallback.
-For the first policy window after the process initializes the search limiter,
-search also limits requests
+For the first policy window after the process initializes the limiter,
+each covered operation also limits requests
 to half of the applicable quota, rounded down with a minimum of one. The reduced
 budget expires at the end of that startup window; requests already sent remain
 in the normal sliding-window history. This reduces a restart burst but cannot
 reconstruct previous traffic or a server deadline.
 
-The reviewed search limits and their OpenAPI baseline are packaged from
+The reviewed limits and their OpenAPI baseline are packaged from
 `app/src/main/assets/api-rate-policy.json`. The app validates that policy before
-the first search; a missing, malformed, or unsupported policy prevents search
+the first covered request; a missing, malformed, or unsupported policy prevents covered
 requests rather than sending them without limits. Updates to the upstream
 specification are reviewed and shipped with the application; they are never
 applied directly from the network.
@@ -37,7 +38,7 @@ canceled when the settings screen is closed; failures retain the previous
 successful result. A future last-check time is flagged as a possible clock change.
 
 Maintainers can run `python scripts/check_api_rate_policy.py` to fetch the
-official OpenAPI and compare its search limits and version with the reviewed
+official OpenAPI and compare its covered limits and version with the reviewed
 policy. `--spec <path>` checks a local fixture; `--validate-only` validates the
 packaged policy without accessing the network. The comparison prints the
 relevant upstream description and a candidate diff; a difference or an
@@ -58,8 +59,8 @@ matches the baseline; a match does not automatically close it.
 
 This is a per-process estimate, not a guarantee that the server will accept a
 request: other applications, devices, or a shared network can consume the same
-quota. Other API operations and image CDN requests are not covered by this
-search-specific limit. The estimate is not persisted across process restarts.
+quota. Other API operations and image CDN requests are not covered by these
+limits. The estimate is not persisted across process restarts.
 
 An API operation returning HTTP 403 does not invalidate the saved API key:
 the rejection can describe operation-specific authorization rather than an

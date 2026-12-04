@@ -24,7 +24,13 @@ class ApiRatePolicyTest(unittest.TestCase):
         self.spec = {
             "openapi": "3.1.0",
             "info": {"version": self.reviewed["openapi_version"]},
-            "paths": {"/api/v2/search": {"get": {"description": self.description}}},
+            "paths": {
+                "/api/v2/search": {"get": {"description": self.description}},
+                "/api/v2/galleries/{gallery_id}": {"get": {"description": (
+                    "Gallery.\n\n**Rate limits:**\n"
+                    "When `auth=anon`:\n  - 20/1min per IP\n"
+                    "When `auth=user|key`:\n  - 45/1min per IP")}},
+            },
         }
 
     def test_extracts_operation_and_accepts_whitespace(self):
@@ -87,6 +93,19 @@ class ApiRatePolicyTest(unittest.TestCase):
         self.assertEqual(result["status"], "unrecognized_rules")
         self.assertNotIn("candidate_operation", result)
         self.assertEqual(policy.compare_spec(self.reviewed, {})["status"], "invalid_spec")
+
+    def test_detail_rule_changes_and_unrecognized_scope_require_review(self):
+        path = "/api/v2/galleries/{gallery_id}"
+        changed = copy.deepcopy(self.spec)
+        description = changed["paths"][path]["get"]["description"]
+        changed["paths"][path]["get"]["description"] = description.replace("45/1min", "40/1min")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_detail_operation"]["authenticated_limit"], 40)
+        changed["paths"][path]["get"]["description"] = description + "\n- 3/1min per user"
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertNotIn("candidate_detail_operation", result)
 
     def test_structured_result_bounds_unrecognized_description(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description + "x" * 10000
