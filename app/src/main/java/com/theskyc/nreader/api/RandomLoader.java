@@ -49,7 +49,7 @@ public class RandomLoader {
                     request = null;
                     if (result.isEmpty() || !(result.get(0) instanceof Gallery)
                         || !result.get(0).isValid()) {
-                        handleFailure();
+                        handleFailure(null);
                         return;
                     }
                     Gallery gallery = (Gallery) result.get(0);
@@ -70,17 +70,17 @@ public class RandomLoader {
                     if (closed) return;
                     request = null;
                     LogUtility.w("Random gallery request failed: " + error.getClass().getSimpleName());
-                    handleFailure();
+                    handleFailure(error);
                 });
             }
         }, false);
         request.start();
     }
 
-    private void handleFailure() {
+    private void handleFailure(Exception error) {
         if (requested) {
             requested = false;
-            activity.showRandomLoadFailure();
+            activity.showRandomLoadFailure(error);
         }
     }
 

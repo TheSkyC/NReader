@@ -31,10 +31,14 @@ final class SearchRatePolicy {
     final int listAnonymousLimit;
     final int listAuthenticatedLimit;
     final long listWindowMillis;
+    final int randomAnonymousLimit;
+    final int randomAuthenticatedLimit;
+    final long randomWindowMillis;
 
     SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
                      int detailAnonymousLimit, int detailAuthenticatedLimit, int detailWindowSeconds,
                      int listAnonymousLimit, int listAuthenticatedLimit, int listWindowSeconds,
+                     int randomAnonymousLimit, int randomAuthenticatedLimit, int randomWindowSeconds,
                      int policyVersion, String openApiVersion) {
         this.anonymousLimit = anonymousLimit;
         this.authenticatedLimit = authenticatedLimit;
@@ -47,6 +51,9 @@ final class SearchRatePolicy {
         this.listAnonymousLimit = listAnonymousLimit;
         this.listAuthenticatedLimit = listAuthenticatedLimit;
         this.listWindowMillis = listWindowSeconds * 1000L;
+        this.randomAnonymousLimit = randomAnonymousLimit;
+        this.randomAuthenticatedLimit = randomAuthenticatedLimit;
+        this.randomWindowMillis = randomWindowSeconds * 1000L;
     }
 
     static SearchRatePolicy read(InputStream input) throws IOException {
@@ -62,8 +69,9 @@ final class SearchRatePolicy {
             reader.setLenient(false);
             Map<String, Object> root = readObject(reader, false);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
-            requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation", "list_operation");
-            if (number(root, "schema", 3, 3) != 3 || !SOURCE.equals(string(root, "source")))
+            requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at",
+                "operation", "detail_operation", "list_operation", "random_operation");
+            if (number(root, "schema", 4, 4) != 4 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
@@ -104,11 +112,21 @@ final class SearchRatePolicy {
                 || !"/api/v2/galleries".equals(string(list, "path"))
                 || !"ip".equals(string(list, "scope")))
                 throw new IOException("Unsupported list policy operation");
+            Object randomValue = root.get("random_operation");
+            if (!(randomValue instanceof Map)) throw new IOException("Invalid random policy operation");
+            @SuppressWarnings("unchecked") Map<String, Object> random = (Map<String, Object>) randomValue;
+            requireKeys(random, "method", "path", "scope", "window_seconds", "anonymous_limit", "authenticated_limit");
+            if (!"GET".equals(string(random, "method"))
+                || !"/api/v2/galleries/random".equals(string(random, "path"))
+                || !"ip".equals(string(random, "scope")))
+                throw new IOException("Unsupported random policy operation");
             return new SearchRatePolicy(anonymous, authenticated, window,
                 number(detail, "anonymous_limit", 1, 10000), number(detail, "authenticated_limit", 1, 10000),
                 number(detail, "window_seconds", 1, 86400),
                 number(list, "anonymous_limit", 1, 10000), number(list, "authenticated_limit", 1, 10000),
-                number(list, "window_seconds", 1, 86400), policyVersion, version);
+                number(list, "window_seconds", 1, 86400),
+                number(random, "anonymous_limit", 1, 10000), number(random, "authenticated_limit", 1, 10000),
+                number(random, "window_seconds", 1, 86400), policyVersion, version);
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid API policy", error);
         }

@@ -152,12 +152,27 @@ public class RandomActivity extends GeneralActivity {
     }
 
     public void showRandomLoadFailure() {
+        showRandomLoadFailure(null);
+    }
+
+    public void showRandomLoadFailure(Exception error) {
         shuffle.setEnabled(true);
+        String message = getString(loadedGallery == null
+            ? R.string.random_gallery_load_failed : R.string.random_gallery_retry);
+        if (error instanceof com.theskyc.nreader.api.ApiRateLimitException) {
+            long wait = ((com.theskyc.nreader.api.ApiRateLimitException) error).getRetryAfterMillis();
+            if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                String time = android.text.format.DateUtils.formatDateTime(this,
+                    System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                message = getString(R.string.api_rate_limited_until, time);
+            } else message = getString(R.string.api_rate_limited);
+        }
         if (loadedGallery == null) {
-            randomState.setText(R.string.random_gallery_load_failed);
+            randomState.setText(message);
             randomState.setVisibility(View.VISIBLE);
         } else {
-            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.random_gallery_retry),
+            FeedbackCenter.show(this, new FeedbackMessage(message,
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
                 RANDOM_LOAD_ERROR_KEY, 6000, false, getString(R.string.retry),
                 activity -> ((RandomActivity) activity).retryGallery()));

@@ -44,6 +44,51 @@ import static org.junit.Assert.assertTrue;
 @LooperMode(LooperMode.Mode.PAUSED)
 public class RandomActivityLoadingTest {
     @Test
+    public void randomLimitShowsRetryTime() throws Exception {
+        verifyRateLimitedRandom(false);
+    }
+
+    @Test
+    public void randomDetailLimitShowsRetryTime() throws Exception {
+        verifyRateLimitedRandom(true);
+    }
+
+    private void verifyRateLimitedRandom(boolean detail) throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        AtomicInteger requests = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            requests.incrementAndGet();
+            if (detail && chain.request().url().encodedPath().endsWith("/random")) {
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK").body(ResponseBody.create("{\"id\":123}", null)).build();
+            }
+            throw new com.theskyc.nreader.api.ApiRateLimitException(60000, true);
+        }).build();
+        RandomActivity.loadedGallery = null;
+        try (ActivityController<RandomActivity> controller = Robolectric.buildActivity(RandomActivity.class).setup()) {
+            RandomActivity activity = controller.get();
+            TextView state = activity.findViewById(R.id.random_state);
+            View shuffle = activity.findViewById(R.id.shuffle);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!shuffle.isEnabled() && System.nanoTime() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            String time = android.text.format.DateUtils.formatDateTime(activity,
+                System.currentTimeMillis() + 60000, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            assertEquals(activity.getString(R.string.api_rate_limited_until, time), state.getText().toString());
+            assertTrue(shuffle.isEnabled());
+            assertEquals(detail ? 2 : 1, requests.get());
+        } finally {
+            Global.client = previous;
+            RandomActivity.loadedGallery = null;
+        }
+    }
+
+    @Test
     @Config(qualifiers = "land")
     public void landscapeLayoutStartsWithMaterialToolbarAndLoadingState() {
         Application app = RuntimeEnvironment.getApplication();
@@ -185,8 +230,13 @@ public class RandomActivityLoadingTest {
             try (ActivityController<RandomActivity> controller = Robolectric.buildActivity(RandomActivity.class).setup()) {
                 RandomActivity activity = controller.get();
                 assertTrue(started.await(5, TimeUnit.SECONDS));
-                activity.showRandomLoadFailure();
+                activity.showRandomLoadFailure(new com.theskyc.nreader.api.ApiRateLimitException(Long.MAX_VALUE));
                 assertNotNull(ReflectionHelpers.getStaticField(FeedbackCenter.class, "activeMessage"));
+                ArrayList<View> notices = new ArrayList<>();
+                activity.findViewById(android.R.id.content).findViewsWithText(notices,
+                    activity.getString(R.string.api_rate_limited), View.FIND_VIEWS_WITH_TEXT);
+                assertEquals(1, notices.size());
+                assertEquals("Previous gallery", ((TextView) activity.findViewById(R.id.title)).getText().toString());
                 if (useFeedbackAction) {
                     ArrayList<View> actions = new ArrayList<>();
                     activity.findViewById(android.R.id.content).findViewsWithText(actions,

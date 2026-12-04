@@ -68,6 +68,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         String path = request.url().encodedPath();
         if ("/api/v2/search".equals(path)) return "search";
         if ("/api/v2/galleries".equals(path)) return "list";
+        if ("/api/v2/galleries/random".equals(path)) return "random";
         if (path.matches("/api/v2/galleries/[0-9]+")) return "detail";
         return null;
     }
@@ -90,6 +91,9 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         } else if ("list".equals(operation)) {
             limit = anonymous ? policy.listAnonymousLimit : policy.listAuthenticatedLimit;
             window = policy.listWindowMillis;
+        } else if ("random".equals(operation)) {
+            limit = anonymous ? policy.randomAnonymousLimit : policy.randomAuthenticatedLimit;
+            window = policy.randomWindowMillis;
         } else {
             limit = anonymous ? policy.detailAnonymousLimit : policy.detailAuthenticatedLimit;
             window = policy.detailWindowMillis;
