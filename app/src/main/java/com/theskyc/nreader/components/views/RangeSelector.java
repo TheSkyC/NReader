@@ -1,6 +1,7 @@
 package com.theskyc.nreader.components.views;
 
 import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -11,11 +12,13 @@ import androidx.annotation.NonNull;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.slider.Slider;
+import com.theskyc.nreader.AccountsActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.settings.Global;
 
 public class RangeSelector extends MaterialAlertDialogBuilder {
     private final Gallery gallery;
@@ -26,6 +29,7 @@ public class RangeSelector extends MaterialAlertDialogBuilder {
         this.gallery = gallery;
         View v = View.inflate(context, R.layout.range_selector, null);
         setView(v);
+        if (Global.getTitleType() != null) setTitle(gallery.getTitle());
         LinearLayout l1 = v.findViewById(R.id.layout1);
         LinearLayout l2 = v.findViewById(R.id.layout2);
         applyLogic(l1, true);
@@ -36,6 +40,11 @@ public class RangeSelector extends MaterialAlertDialogBuilder {
         RadioGroup scope = v.findViewById(R.id.download_scope_group);
         View archiveMode = v.findViewById(R.id.download_mode_archive);
         rangeGroup.setVisibility(View.GONE);
+        v.findViewById(R.id.download_manage_accounts).setOnClickListener(view -> {
+            Intent intent = new Intent(context, AccountsActivity.class);
+            if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        });
         scope.setOnCheckedChangeListener((group, checkedId) -> {
             boolean selectedRange = checkedId == R.id.download_scope_selected;
             rangeGroup.setVisibility(selectedRange ? View.VISIBLE : View.GONE);
