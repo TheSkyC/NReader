@@ -125,7 +125,7 @@ public class ArchiveRequestClientTest {
                     + "\"expires_at\":" + expiry + "}");
             }).build();
         int[] delivered = {0};
-        ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true, (url, expiry, current) -> {
+        ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true, (url, expiry, attempt, current) -> {
             delivered[0]++;
             assertTrue(current.getAsBoolean());
             assertEquals("example.test", url.host());
@@ -147,7 +147,7 @@ public class ArchiveRequestClientTest {
             }).build();
         int[] delivered = {0};
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, () -> true, (url, expiry, current) -> delivered[0]++));
+            null, () -> true, (url, expiry, attempt, current) -> delivered[0]++));
         assertEquals(1, requests[0]);
         assertEquals(0, delivered[0]);
         assertEquals("UNKNOWN", state());
@@ -161,9 +161,9 @@ public class ArchiveRequestClientTest {
                 throw new IOException("fixture transport failure");
             }).build();
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, () -> true, (url, expiry, current) -> fail()));
+            null, () -> true, (url, expiry, attempt, current) -> fail()));
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, () -> true, (url, expiry, current) -> fail()));
+            null, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(1, requests[0]);
         assertEquals("UNKNOWN", state());
     }
@@ -177,7 +177,7 @@ public class ArchiveRequestClientTest {
             }).build();
         int[] delivered = {0};
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, active::get, (url, expiry, current) -> delivered[0]++));
+            null, active::get, (url, expiry, attempt, current) -> delivered[0]++));
         assertEquals(0, delivered[0]);
         assertEquals("UNKNOWN", state());
     }
@@ -190,7 +190,7 @@ public class ArchiveRequestClientTest {
                     + "\"expires_at\":" + expiry + "}");
             }).build();
         IOException failure = assertThrows(IOException.class, () -> ArchiveRequestClient.request(context,
-            epoch, 923, taskId, null, () -> true, (url, expiry, current) -> { throw new IOException(url.toString()); }));
+            epoch, 923, taskId, null, () -> true, (url, expiry, attempt, current) -> { throw new IOException(url.toString()); }));
         assertFalse(failure.toString().contains("fixture"));
         assertNull(failure.getCause());
         assertEquals("UNKNOWN", state());
@@ -199,7 +199,7 @@ public class ArchiveRequestClientTest {
     @Test public void canceledBeforeJournalDoesNotSendOrChangeTask() throws Exception {
         AtomicBoolean active = new AtomicBoolean(false);
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, active::get, (url, expiry, current) -> fail()));
+            null, active::get, (url, expiry, attempt, current) -> fail()));
         assertEquals("NONE", state());
     }
 
@@ -211,16 +211,16 @@ public class ArchiveRequestClientTest {
                 throw new IOException("fixture transport failure");
             }).build();
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, () -> true, (url, expiry, current) -> fail()));
+            null, () -> true, (url, expiry, attempt, current) -> fail()));
         String firstAttempt = attemptId();
         assertTrue(repository.putAndSelect(session("second", 43), repository.identityGeneration()));
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            firstAttempt, () -> true, (url, expiry, current) -> fail()));
+            firstAttempt, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(1, requests[0]);
         assertEquals(firstAttempt, attemptId());
         repository.select("first");
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            firstAttempt, () -> true, (url, expiry, current) -> fail()));
+            firstAttempt, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(2, requests[0]);
         assertNotEquals(firstAttempt, attemptId());
         assertEquals("UNKNOWN", state());
@@ -241,7 +241,7 @@ public class ArchiveRequestClientTest {
                 return response(chain.request(), 503, "");
             }).build();
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
-            null, () -> true, (url, expiry, current) -> fail()));
+            null, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(1, requests[0]);
         assertEquals("UNKNOWN", state());
     }

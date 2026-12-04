@@ -35,7 +35,11 @@ public final class ArchiveRequestClient {
 
     public interface ResponseConsumer {
         /** The URL requires separate host validation; check current before any subsequent action. */
-        void accept(@NonNull HttpUrl url, long expiresAtSeconds, @NonNull BooleanSupplier current) throws IOException;
+        void accept(@NonNull HttpUrl url, long expiresAtSeconds, @NonNull String attemptId,
+                    @NonNull BooleanSupplier current) throws IOException;
+
+        /** Return true only after the consumer has completed transfer, validation and publish. */
+        default boolean completesAttempt() { return false; }
     }
 
     private static final RequestBody ONE_SHOT_EMPTY_BODY = new RequestBody() {
@@ -82,6 +86,7 @@ public final class ArchiveRequestClient {
             && authGeneration == AuthStore.identityGeneration()
             && identity.equals(AuthStore.activeIdentity(app))
             && DownloadTaskStore.isArchiveAttemptCurrent(epoch, galleryId, taskId, attempt, binding);
+        boolean completed = false;
         try {
             if (!current.getAsBoolean()) throw unavailable();
             HttpUrl url = base.newBuilder().addPathSegment("galleries").addPathSegment(Integer.toString(galleryId))
@@ -107,12 +112,16 @@ public final class ArchiveRequestClient {
             }
             if (!current.getAsBoolean()) throw unavailable();
             try {
-                consumer.accept(result.url, result.expiresAtSeconds, current);
+                consumer.accept(result.url, result.expiresAtSeconds, attempt, current);
+                if (consumer.completesAttempt()
+                    && (!current.getAsBoolean() || !DownloadTaskStore.completeArchiveAttempt(epoch, galleryId, taskId, attempt, binding)))
+                    throw unavailable();
+                completed = consumer.completesAttempt();
             } catch (IOException | RuntimeException error) {
                 throw new IOException("Archive response handling failed: " + error.getClass().getSimpleName());
             }
         } finally {
-            DownloadTaskStore.markArchiveOutcomeUnknown(epoch, galleryId, taskId, attempt);
+            if (!completed) DownloadTaskStore.markArchiveOutcomeUnknown(epoch, galleryId, taskId, attempt);
         }
     }
 
