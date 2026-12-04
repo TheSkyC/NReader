@@ -143,6 +143,8 @@
     <string name="comment_verification_failed">Verification failed. Please try again.</string>
     <string name="comment_session_expired">Sign in again to post a comment.</string>
     <string name="comment_rate_limited">Too many requests. Please try again later.</string>
+    <string name="api_rate_limited">Too many requests. Please wait before trying again.</string>
+    <string name="api_rate_limited_until">Too many requests. Try again after %1$s.</string>
     <string name="comment_disabled">Comments are temporarily unavailable.</string>
     <string name="comment_rejected">The comment could not be posted. Check your text and try again.</string>
     <string name="comment_unknown">The result could not be confirmed. Refresh the comments before trying again.</string>

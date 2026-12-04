@@ -685,7 +685,10 @@ public class InspectorV3 extends Thread implements Parcelable {
             else if (isCacheableListRequest(requestType)) loadSearchPageCache();
             deliverCachedSearchPage();
             favoriteCacheHit = false;
-            if (!createDocument()) throw new IOException("API request failed: HTTP " + responseCode);
+            if (!createDocument()) {
+                if (responseCode == 429) throw new ApiRateLimitException(retryAfter);
+                throw new IOException("API request failed: HTTP " + responseCode);
+            }
             String favoriteResponseForCache = requestType == ApiRequestType.FAVORITE ? jsonResponse : null;
             String searchResponseForCache = isCacheableListRequest(requestType) ? jsonResponse : null;
             String detailResponseForCache = galleryDetailRequest == null ? null : jsonResponse;

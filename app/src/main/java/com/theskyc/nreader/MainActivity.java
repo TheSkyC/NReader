@@ -1028,14 +1028,24 @@ public class MainActivity extends BaseActivity
 
     private void setCachedContentRefreshFailure(@StringRes int failureMessage,
                                                 @NonNull View.OnClickListener retry) {
+        setCachedContentRefreshFailure(getString(failureMessage), retry);
+    }
+
+    private void setCachedContentRefreshFailure(@NonNull String failureMessage,
+                                                @NonNull View.OnClickListener retry) {
         CachedContentStatus current = cachedContentStatus;
         if (current == null) return;
-        String message = getString(failureMessage) + "\n\n"
+        String message = failureMessage + "\n\n"
             + getString(R.string.cached_content_status_saved_at, current.syncedAt);
         setCachedContentStatus(new CachedContentStatus(current.requestKey, message, current.syncedAt, true, retry));
     }
 
     private void showContentState(@StringRes int message, @DrawableRes int icon,
+                                  @Nullable View.OnClickListener action) {
+        showContentState(getString(message), icon, action);
+    }
+
+    private void showContentState(@NonNull String message, @DrawableRes int icon,
                                   @Nullable View.OnClickListener action) {
         runOnUiThread(() -> {
             cancelRequestError();
@@ -2085,6 +2095,16 @@ public class MainActivity extends BaseActivity
         @Override
         public void onFailure(Exception e) {
             super.onFailure(e);
+            String failureMessage = getString(R.string.unable_to_connect_to_the_site);
+            if (e instanceof com.theskyc.nreader.api.ApiRateLimitException) {
+                long wait = ((com.theskyc.nreader.api.ApiRateLimitException) e).getRetryAfterMillis();
+                if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                    String time = android.text.format.DateUtils.formatDateTime(MainActivity.this,
+                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    failureMessage = getString(R.string.api_rate_limited_until, time);
+                } else failureMessage = getString(R.string.api_rate_limited);
+            }
             View.OnClickListener retry = v -> {
                 inspector = inspector.cloneInspector(MainActivity.this, inspector.getResponse());
                 startInspector();
@@ -2098,17 +2118,19 @@ public class MainActivity extends BaseActivity
                 return;
             }
             if (modeType != ModeType.FAVORITE && showingCachedBrowsePage) {
-                setCachedContentRefreshFailure(R.string.search_page_cache_refresh_failed, retry);
+                String cachedFailure = e instanceof com.theskyc.nreader.api.ApiRateLimitException
+                    ? failureMessage : getString(R.string.search_page_cache_refresh_failed);
+                setCachedContentRefreshFailure(cachedFailure, retry);
                 if (adapter == null || adapter.getItemCount() == 0)
-                    showContentState(R.string.search_page_cache_refresh_failed, R.drawable.ic_refresh, retry);
+                    showContentState(cachedFailure, R.drawable.ic_refresh, retry);
                 else
                     hideError();
                 return;
             }
             if (adapter == null || adapter.getItemCount() == 0)
-                showContentState(R.string.unable_to_connect_to_the_site, R.drawable.ic_refresh, retry);
+                showContentState(failureMessage, R.drawable.ic_refresh, retry);
             else
-                showError(R.string.unable_to_connect_to_the_site, retry);
+                showError(failureMessage, retry);
         }
 
         @Override

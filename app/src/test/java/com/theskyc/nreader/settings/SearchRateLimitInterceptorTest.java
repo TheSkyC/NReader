@@ -1,0 +1,163 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
+
+import com.theskyc.nreader.api.ApiRateLimitException;
+import com.theskyc.nreader.api.ApiRateLimiter;
+
+import org.junit.Test;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+public class SearchRateLimitInterceptorTest {
+    private static final class FakeClock implements ApiRateLimiter.Clock {
+        long elapsed = 1000;
+        @Override public long elapsedMillis() { return elapsed; }
+        @Override public long wallMillis() { return 0; }
+    }
+
+    private static final class FixtureServer implements AutoCloseable {
+        final ServerSocket socket;
+        final AtomicInteger requests = new AtomicInteger();
+        final Thread worker;
+        volatile boolean redirect;
+        volatile boolean rateLimited;
+
+        FixtureServer() throws Exception {
+            socket = new ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
+            worker = new Thread(() -> {
+                while (!socket.isClosed()) {
+                    try (Socket client = socket.accept()) {
+                        client.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(
+                            client.getInputStream(), StandardCharsets.US_ASCII));
+                        String line = input.readLine();
+                        if (line == null || line.isEmpty()) continue;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                        requests.incrementAndGet();
+                        String status = rateLimited ? "429 Too Many Requests" : redirect ? "302 Found" : "200 OK";
+                        String headers = rateLimited ? "Retry-After: 120\r\n"
+                            : redirect ? "Location: /api/v2/search?query=redirect\r\n" : "";
+                        client.getOutputStream().write(("HTTP/1.1 " + status + "\r\n" + headers
+                            + "Content-Length: 2\r\nConnection: close\r\n\r\n{}")
+                            .getBytes(StandardCharsets.US_ASCII));
+                        client.getOutputStream().flush();
+                    } catch (java.io.IOException exception) {
+                        if (!socket.isClosed()) throw new RuntimeException(exception);
+                    }
+                }
+            });
+            worker.start();
+        }
+
+        String url(String path) { return "http://127.0.0.1:" + socket.getLocalPort() + path; }
+
+        @Override public void close() throws Exception {
+            socket.close();
+            worker.join(5000);
+        }
+    }
+
+    private static OkHttpClient client(FakeClock clock) {
+        return new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> request.url().encodedPath().equals("/api/v2/search"))).build();
+    }
+
+    private static Response send(OkHttpClient client, FixtureServer server, String path, boolean authenticated)
+        throws Exception {
+        Request.Builder request = new Request.Builder().url(server.url(path));
+        if (authenticated) request.header("Authorization", "Key fixture");
+        return client.newCall(request.build()).execute();
+    }
+
+    @Test public void anonymousRequestsStopAndResumeAtWindowBoundary() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = client(clock);
+        try (FixtureServer server = new FixtureServer()) {
+            for (int count = 0; count < 10; count++) {
+                try (Response response = send(client, server, "/api/v2/search?query=test", false)) {
+                    assertEquals(200, response.code());
+                }
+            }
+            try {
+                send(client, server, "/api/v2/search?query=other", false).close();
+                fail("Expected local rate limit");
+            } catch (ApiRateLimitException exception) {
+                assertEquals(60000, exception.getRetryAfterMillis());
+            }
+            assertEquals(10, server.requests.get());
+            clock.elapsed += 60000;
+            try (Response response = send(client, server, "/api/v2/search?query=test", false)) {
+                assertEquals(200, response.code());
+            }
+        }
+    }
+
+    @Test public void authenticatedAndAnonymousRequestsShareHistory() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = client(clock);
+        try (FixtureServer server = new FixtureServer()) {
+            for (int count = 0; count < 10; count++) send(client, server, "/api/v2/search", false).close();
+            send(client, server, "/api/v2/search", true).close();
+            try {
+                send(client, server, "/api/v2/search", false).close();
+                fail("Expected local rate limit");
+            } catch (ApiRateLimitException exception) {
+                assertEquals(60000, exception.getRetryAfterMillis());
+            }
+            assertEquals(11, server.requests.get());
+        }
+    }
+
+    @Test public void serverLimitBlocksLaterRequestsAndOtherPathsRemainAvailable() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = client(clock);
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                send(client, server, "/api/v2/search", false).close();
+                fail("Expected server rate limit");
+            } catch (ApiRateLimitException exception) {
+                assertEquals(120000, exception.getRetryAfterMillis());
+            }
+            try {
+                send(client, server, "/api/v2/search", false).close();
+                fail("Expected local rate limit");
+            } catch (ApiRateLimitException exception) {
+                assertEquals(120000, exception.getRetryAfterMillis());
+            }
+            server.rateLimited = false;
+            try (Response response = send(client, server, "/api/v2/galleries", false)) {
+                assertEquals(200, response.code());
+            }
+            assertEquals(2, server.requests.get());
+        }
+    }
+
+    @Test public void redirectIsCountedBeforeEachNetworkExchange() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = client(clock);
+        try (FixtureServer server = new FixtureServer()) {
+            for (int count = 0; count < 9; count++) send(client, server, "/api/v2/search", false).close();
+            server.redirect = true;
+            try {
+                send(client, server, "/api/v2/search", false).close();
+                fail("Expected local rate limit on redirect");
+            } catch (ApiRateLimitException exception) {
+                assertEquals(60000, exception.getRetryAfterMillis());
+            }
+            assertEquals(10, server.requests.get());
+        }
+    }
+}

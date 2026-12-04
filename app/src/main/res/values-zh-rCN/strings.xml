@@ -88,6 +88,8 @@
     <string name="comment_verification_failed">验证失败，请重试。</string>
     <string name="comment_session_expired">请重新登录后发表评论。</string>
     <string name="comment_rate_limited">请求过于频繁，请稍后再试。</string>
+    <string name="api_rate_limited">请求过于频繁，请稍等片刻再试。</string>
+    <string name="api_rate_limited_until">请求过于频繁，请在 %1$s 后重试。</string>
     <string name="comment_disabled">评论功能暂时不可用。</string>
     <string name="comment_rejected">无法发表评论，请检查内容后重试。</string>
     <string name="comment_unknown">无法确认是否发表成功，请刷新评论后再决定是否重试。</string>

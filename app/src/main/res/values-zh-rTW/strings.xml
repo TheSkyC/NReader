@@ -88,6 +88,8 @@
     <string name="comment_verification_failed">驗證失敗，請重試。</string>
     <string name="comment_session_expired">請重新登入後發表留言。</string>
     <string name="comment_rate_limited">請求過於頻繁，請稍後再試。</string>
+    <string name="api_rate_limited">請求過於頻繁，請稍等片刻再試。</string>
+    <string name="api_rate_limited_until">請求過於頻繁，請在 %1$s 後重試。</string>
     <string name="comment_disabled">留言功能暫時無法使用。</string>
     <string name="comment_rejected">無法發表留言，請檢查內容後重試。</string>
     <string name="comment_unknown">無法確認是否發表成功，請重新整理留言後再決定是否重試。</string>

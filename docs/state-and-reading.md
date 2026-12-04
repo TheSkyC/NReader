@@ -2,6 +2,21 @@
 
 NReader modifications by TheSkyC (2026); see NOTICE.
 
+## API request limits
+
+Search requests use an in-process sliding-window estimate for the documented
+per-IP search quota. Anonymous and authenticated requests share the same local
+history, with the appropriate limit for each request. Overlapping identical
+list requests remain coalesced before reaching the limiter. When the local
+window is full or the server returns HTTP 429, search returns a rate-limit
+state rather than waiting on a network thread. A valid server `Retry-After`
+is a minimum wait; invalid or absent hints use a conservative fallback.
+
+This is a per-process estimate, not a guarantee that the server will accept a
+request: other applications, devices, or a shared network can consume the same
+quota. Other API operations and image CDN requests are not covered by this
+search-specific limit. The estimate is not persisted across process restarts.
+
 ## Reading positions
 
 - Gallery details, page previews, and comments are separate tabs. The details
