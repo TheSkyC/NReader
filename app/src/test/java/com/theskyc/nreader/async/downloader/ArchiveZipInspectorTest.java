@@ -27,11 +27,18 @@ public class ArchiveZipInspectorTest {
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p3sAAAAASUVORK5CYII=");
 
     private File zip(String... entries) throws IOException {
+        return zipWithPageCount(2, entries);
+    }
+
+    private File zipWithPageCount(int pageCount, String... entries) throws IOException {
         File archive = folder.newFile("archive.zip");
         try (ZipOutputStream output = new ZipOutputStream(new FileOutputStream(archive))) {
             for (String name : entries) {
                 output.putNextEntry(new ZipEntry(name));
-                output.write("meta.json".equals(name) ? "{\"id\":1,\"num_pages\":2}".getBytes(java.nio.charset.StandardCharsets.UTF_8) : PNG);
+                output.write("meta.json".equals(name)
+                    ? ("{\"id\":1,\"num_pages\":" + pageCount + "}")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                    : PNG);
                 output.closeEntry();
             }
         }
@@ -73,6 +80,19 @@ public class ArchiveZipInspectorTest {
             java.util.Arrays.asList("jpg", "jpg"), false);
         assertEquals("1.jpg", pages.get(0).getName());
         assertEquals("2.jpg", pages.get(1).getName());
+    }
+
+    @Test public void mapsOfficialArchiveAlternateFormatToGalleryManifest() throws Exception {
+        File staging = folder.newFolder("official-alternate-format");
+        String[] entries = {
+            "meta.json", "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg", "7.jpg",
+            "8.jpg", "9.jpg", "10.png", "10.jpg", "11.jpg", "12.jpg", "13.jpg", "14.jpg"
+        };
+        List<String> expected = java.util.Collections.nCopies(14, "jpg");
+        List<File> pages = ArchiveZipInspector.extractPages(
+            zipWithPageCount(14, entries), staging, 14, 1, expected, false);
+        assertEquals(14, pages.size());
+        assertEquals("10.jpg", pages.get(9).getName());
     }
 
     @Test public void rejectsMetadataForAnotherGallery() throws Exception {
