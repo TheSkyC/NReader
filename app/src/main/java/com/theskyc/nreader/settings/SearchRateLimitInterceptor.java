@@ -72,6 +72,11 @@ public final class SearchRateLimitInterceptor implements Interceptor {
             return null;
         }
         if (!"GET".equals(request.method())) return null;
+        if (path.matches("/api/v2/galleries/[0-9]+/favorite")) return "account-favorite-check";
+        if ("/api/v2/favorites/random".equals(path)) return "account-favorites-random";
+        if ("/api/v2/favorites".equals(path)) return "account-favorites";
+        if ("/api/v2/blacklist/ids".equals(path)) return "account-blacklist-ids";
+        if ("/api/v2/blacklist".equals(path)) return "account-blacklist";
         if ("/api/v2/search".equals(path)) return "search";
         if ("/api/v2/galleries".equals(path)) return "list";
         if ("/api/v2/galleries/random".equals(path)) return "random";
@@ -91,12 +96,21 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
         boolean anonymous = request.header("Authorization") == null;
+        if (operation.startsWith("account-") && anonymous) return chain.proceed(request);
         if ("archive".equals(operation)) {
             List<ApiRateLimiter.Rule> rules = java.util.Arrays.asList(
                 new ApiRateLimiter.Rule("archive-ip", policy.archiveIpLimit, policy.archiveWindowMillis),
                 new ApiRateLimiter.Rule("archive-user", policy.archiveUserLimit, policy.archiveWindowMillis),
                 new ApiRateLimiter.Rule("archive-key-owner", policy.archiveKeyOwnerLimit, policy.archiveWindowMillis));
             return proceedWithLimits(chain, request, rules);
+        }
+        if (operation.startsWith("account-")) {
+            SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(
+                operation.substring("account-".length()));
+            if (accountLimit == null) throw new IOException("Missing account API rate-limit policy");
+            List<ApiRateLimiter.Rule> accountRules = Collections.singletonList(new ApiRateLimiter.Rule(
+                operation, accountLimit.limit, accountLimit.windowMillis));
+            return proceedWithLimits(chain, request, accountRules);
         }
         int limit;
         long window;

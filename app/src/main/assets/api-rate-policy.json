@@ -1,6 +1,6 @@
 {
-  "schema": 7,
-  "policy_version": 7,
+  "schema": 8,
+  "policy_version": 8,
   "source": "https://nhentai.net/api/v2/openapi.json",
   "openapi_version": "2.0.0+bc15bef",
   "reviewed_at": "2026-12-04",
@@ -51,6 +51,41 @@
     "scope": "ip",
     "window_seconds": 60,
     "limit": 15
+  },
+  "favorite_check_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries/{gallery_id}/favorite",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "favorites_operation": {
+    "method": "GET",
+    "path": "/api/v2/favorites",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "favorites_random_operation": {
+    "method": "GET",
+    "path": "/api/v2/favorites/random",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "blacklist_operation": {
+    "method": "GET",
+    "path": "/api/v2/blacklist",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "blacklist_ids_operation": {
+    "method": "GET",
+    "path": "/api/v2/blacklist/ids",
+    "scope": "user",
+    "window_seconds": 60,
+    "limit": 45
   },
   "detail_operation": {
     "method": "GET",

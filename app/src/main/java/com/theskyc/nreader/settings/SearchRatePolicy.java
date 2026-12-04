@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.Collections;
 import java.util.Map;
 
 /** The reviewed, bundled API operation policies. */
@@ -43,6 +44,17 @@ final class SearchRatePolicy {
     final long archiveWindowMillis;
     final int tagIdsLimit;
     final long tagIdsWindowMillis;
+    final Map<String, OperationLimit> accountReadOperations;
+
+    static final class OperationLimit {
+        final int limit;
+        final long windowMillis;
+
+        OperationLimit(int limit, int windowSeconds) {
+            this.limit = limit;
+            this.windowMillis = windowSeconds * 1000L;
+        }
+    }
 
     SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
                      int detailAnonymousLimit, int detailAuthenticatedLimit, int detailWindowSeconds,
@@ -52,6 +64,23 @@ final class SearchRatePolicy {
                      int archiveIpLimit, int archiveUserLimit, int archiveKeyOwnerLimit, int archiveWindowSeconds,
                      int tagIdsLimit, int tagIdsWindowSeconds,
                      int policyVersion, String openApiVersion) {
+        this(anonymousLimit, authenticatedLimit, windowSeconds,
+            detailAnonymousLimit, detailAuthenticatedLimit, detailWindowSeconds,
+            listAnonymousLimit, listAuthenticatedLimit, listWindowSeconds,
+            randomAnonymousLimit, randomAuthenticatedLimit, randomWindowSeconds,
+            commentsAnonymousLimit, commentsAuthenticatedLimit, commentsWindowSeconds,
+            archiveIpLimit, archiveUserLimit, archiveKeyOwnerLimit, archiveWindowSeconds,
+            tagIdsLimit, tagIdsWindowSeconds, policyVersion, openApiVersion, defaultAccountReadOperations());
+    }
+
+    private SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
+                     int detailAnonymousLimit, int detailAuthenticatedLimit, int detailWindowSeconds,
+                     int listAnonymousLimit, int listAuthenticatedLimit, int listWindowSeconds,
+                     int randomAnonymousLimit, int randomAuthenticatedLimit, int randomWindowSeconds,
+                     int commentsAnonymousLimit, int commentsAuthenticatedLimit, int commentsWindowSeconds,
+                     int archiveIpLimit, int archiveUserLimit, int archiveKeyOwnerLimit, int archiveWindowSeconds,
+                     int tagIdsLimit, int tagIdsWindowSeconds,
+                     int policyVersion, String openApiVersion, Map<String, OperationLimit> accountReadOperations) {
         this.anonymousLimit = anonymousLimit;
         this.authenticatedLimit = authenticatedLimit;
         this.windowMillis = windowSeconds * 1000L;
@@ -75,6 +104,17 @@ final class SearchRatePolicy {
         this.archiveWindowMillis = archiveWindowSeconds * 1000L;
         this.tagIdsLimit = tagIdsLimit;
         this.tagIdsWindowMillis = tagIdsWindowSeconds * 1000L;
+        this.accountReadOperations = Collections.unmodifiableMap(new HashMap<>(accountReadOperations));
+    }
+
+    private static Map<String, OperationLimit> defaultAccountReadOperations() {
+        Map<String, OperationLimit> operations = new HashMap<>();
+        operations.put("favorite-check", new OperationLimit(15, 60));
+        operations.put("favorites", new OperationLimit(15, 60));
+        operations.put("favorites-random", new OperationLimit(15, 60));
+        operations.put("blacklist", new OperationLimit(15, 60));
+        operations.put("blacklist-ids", new OperationLimit(45, 60));
+        return operations;
     }
 
     SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
@@ -108,8 +148,9 @@ final class SearchRatePolicy {
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
             requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at",
                 "operation", "detail_operation", "list_operation", "random_operation", "comments_operation", "archive_operation",
-                "tag_ids_operation");
-            if (number(root, "schema", 7, 7) != 7 || !SOURCE.equals(string(root, "source")))
+                "tag_ids_operation", "favorite_check_operation", "favorites_operation", "favorites_random_operation",
+                "blacklist_operation", "blacklist_ids_operation");
+            if (number(root, "schema", 8, 8) != 8 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
@@ -182,6 +223,17 @@ final class SearchRatePolicy {
                 || !"/api/v2/tags/ids".equals(string(tagIds, "path"))
                 || !"ip".equals(string(tagIds, "scope")))
                 throw new IOException("Unsupported tag ID policy operation");
+            Map<String, OperationLimit> accountReadOperations = new HashMap<>();
+            accountReadOperations.put("favorite-check", readAccountOperation(root, "favorite_check_operation",
+                "/api/v2/galleries/{gallery_id}/favorite", "user|key_owner"));
+            accountReadOperations.put("favorites", readAccountOperation(root, "favorites_operation",
+                "/api/v2/favorites", "user|key_owner"));
+            accountReadOperations.put("favorites-random", readAccountOperation(root, "favorites_random_operation",
+                "/api/v2/favorites/random", "user|key_owner"));
+            accountReadOperations.put("blacklist", readAccountOperation(root, "blacklist_operation",
+                "/api/v2/blacklist", "user|key_owner"));
+            accountReadOperations.put("blacklist-ids", readAccountOperation(root, "blacklist_ids_operation",
+                "/api/v2/blacklist/ids", "user"));
             return new SearchRatePolicy(anonymous, authenticated, window,
                 number(detail, "anonymous_limit", 1, 10000), number(detail, "authenticated_limit", 1, 10000),
                 number(detail, "window_seconds", 1, 86400),
@@ -194,10 +246,23 @@ final class SearchRatePolicy {
                 number(archive, "ip_limit", 1, 10000), number(archive, "user_limit", 1, 10000),
                 number(archive, "key_owner_limit", 1, 10000), number(archive, "window_seconds", 1, 86400),
                 number(tagIds, "limit", 1, 10000), number(tagIds, "window_seconds", 1, 86400),
-                policyVersion, version);
+                policyVersion, version, accountReadOperations);
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid API policy", error);
         }
+    }
+
+    private static OperationLimit readAccountOperation(Map<String, Object> root, String key,
+                                                       String path, String scope) throws IOException {
+        Object value = root.get(key);
+        if (!(value instanceof Map)) throw new IOException("Invalid account API policy operation");
+        @SuppressWarnings("unchecked") Map<String, Object> operation = (Map<String, Object>) value;
+        requireKeys(operation, "method", "path", "scope", "window_seconds", "limit");
+        if (!"GET".equals(string(operation, "method")) || !path.equals(string(operation, "path"))
+            || !scope.equals(string(operation, "scope")))
+            throw new IOException("Unsupported account API policy operation");
+        return new OperationLimit(number(operation, "limit", 1, 10000),
+            number(operation, "window_seconds", 1, 86400));
     }
 
     private static Map<String, Object> readObject(JsonReader reader, boolean nested) throws IOException {

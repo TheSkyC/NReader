@@ -50,6 +50,20 @@ class ApiRatePolicyTest(unittest.TestCase):
                     "  - 7/5min per user\n  - 10/5min per API key owner")}},
                 "/api/v2/tags/ids": {"get": {"description": (
                     "Tags.\n\n**Rate limits:**\n  - 15/1min per IP")}},
+                "/api/v2/galleries/{gallery_id}/favorite": {"get": {"description": (
+                    "Favorite.\n\n**Rate limits:**\n"
+                    "- 15/1min per user\n- 15/1min per API key owner")}},
+                "/api/v2/favorites": {"get": {"description": (
+                    "Favorites.\n\n**Rate limits:**\n"
+                    "- 15/1min per user\n- 15/1min per API key owner")}},
+                "/api/v2/favorites/random": {"get": {"description": (
+                    "Random favorite.\n\n**Rate limits:**\n"
+                    "- 15/1min per user\n- 15/1min per API key owner")}},
+                "/api/v2/blacklist": {"get": {"description": (
+                    "Blacklist.\n\n**Rate limits:**\n"
+                    "- 15/1min per user\n- 15/1min per API key owner")}},
+                "/api/v2/blacklist/ids": {"get": {"description": (
+                    "Blacklist IDs.\n\n**Rate limits:**\n- 45/1min per user")}},
             },
         }
 
@@ -194,6 +208,21 @@ class ApiRatePolicyTest(unittest.TestCase):
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "unrecognized_rules")
         self.assertNotIn("candidate_tag_ids_operation", result)
+
+    def test_account_rule_changes_and_unrecognized_scope_require_review(self):
+        changed = copy.deepcopy(self.spec)
+        path = "/api/v2/favorites"
+        description = changed["paths"][path]["get"]["description"]
+        changed["paths"][path]["get"]["description"] = description.replace(
+            "15/1min", "12/1min"
+        )
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_account_read_operations"]["favorites_operation"]["limit"], 12)
+        changed["paths"][path]["get"]["description"] = description.replace("per user", "per IP")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertNotIn("candidate_account_read_operations", result)
 
     def test_structured_result_bounds_unrecognized_description(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description + "x" * 10000

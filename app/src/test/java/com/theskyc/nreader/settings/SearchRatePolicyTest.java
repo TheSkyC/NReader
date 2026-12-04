@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class SearchRatePolicyTest {
-    private static final String VALID = "{\"schema\":7,\"policy_version\":7,"
+    private static final String VALID = "{\"schema\":8,\"policy_version\":8,"
         + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
         + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\","
         + "\"operation\":{\"method\":\"GET\",\"path\":\"/api/v2/search\",\"scope\":\"ip\","
@@ -34,7 +34,12 @@ public class SearchRatePolicyTest {
         + "\"archive_operation\":{\"method\":\"POST\",\"path\":\"/api/v2/galleries/{gallery_id}/download\","
         + "\"format\":\"zip|cbz\",\"window_seconds\":300,\"ip_limit\":10,\"user_limit\":7,\"key_owner_limit\":10},"
         + "\"tag_ids_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/tags/ids\",\"scope\":\"ip\","
-        + "\"window_seconds\":60,\"limit\":15}}";
+        + "\"window_seconds\":60,\"limit\":15},"
+        + "\"favorite_check_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/galleries/{gallery_id}/favorite\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
+        + "\"favorites_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/favorites\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
+        + "\"favorites_random_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/favorites/random\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
+        + "\"blacklist_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/blacklist\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
+        + "\"blacklist_ids_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/blacklist/ids\",\"scope\":\"user\",\"window_seconds\":60,\"limit\":45}}";
 
     private static SearchRatePolicy parse(String json) throws IOException {
         return SearchRatePolicy.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
@@ -77,12 +82,12 @@ public class SearchRatePolicyTest {
     }
 
     @Test public void rejectsAmbiguousOrUnsupportedPolicies() throws Exception {
-        rejects(VALID.replace("\"schema\":7", "\"schema\":7,\"schema\":7"));
+        rejects(VALID.replace("\"schema\":8", "\"schema\":8,\"schema\":8"));
         rejects(VALID.replace("\"scope\":\"ip\"", "\"scope\":\"user\""));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":0"));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":1e1"));
         rejects(VALID.replace("\"reviewed_at\":\"2026-12-04\"", "\"reviewed_at\":\"2026-02-30\""));
-        rejects(VALID.replace("\"schema\":7", "\"schema\":6"));
+        rejects(VALID.replace("\"schema\":8", "\"schema\":7"));
         rejects(VALID.replace("\"format\":\"zip|cbz\"", "\"format\":\"torrent\""));
         rejects(VALID.replace("\"user_limit\":7", "\"user_limit\":0"));
         rejects(VALID.replace("/api/v2/galleries/{gallery_id}/comments", "/api/v2/galleries/{gallery_id}/comments/count"));
