@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">Version et recherche de mises à jour</string>
+    <string name="api_source_title">Source</string>
+    <string name="api_source_value">API officielle de nhentai.net</string>
+    <string name="api_baseline_title">Version de référence API incluse</string>
+    <string name="api_policy_title">Version des règles incluse</string>
+    <string name="api_check_title">Vérifier la version API</string>
+    <string name="api_check_help">Vérifie la spécification officielle sans modifier les paramètres de l’application.</string>
+    <string name="api_status_title">État de la vérification</string>
+    <string name="api_history_title">Dernière vérification réussie</string>
+    <string name="api_difference_help">Une version différente de la spécification doit être examinée et ne signifie pas à elle seule que l’application est incompatible.</string>
+    <string name="api_unknown">Inconnu</string>
+    <string name="api_loading">Chargement</string>
+    <string name="api_not_checked">Non vérifié</string>
+    <string name="api_checking">Vérification en cours</string>
+    <string name="api_same">La version correspond à la référence incluse</string>
+    <string name="api_different">Une version différente a été trouvée</string>
+    <string name="api_invalid">La spécification reçue est invalide</string>
+    <string name="api_baseline_unavailable">La référence incluse est indisponible</string>
+    <string name="api_failed">Échec de la vérification ; vérifiez la connexion et réessayez</string>
+    <string name="api_history_value">Version %1$s · %2$s %3$s</string>
+    <string name="api_history_future">Version %1$s · %2$s %3$s (l’heure de l’appareil peut avoir changé)</string>
+</resources>

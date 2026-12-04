@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">版本與更新檢查</string>
+    <string name="api_source_title">來源</string>
+    <string name="api_source_value">nhentai.net 官方 API</string>
+    <string name="api_baseline_title">應用程式內 API 基準版本</string>
+    <string name="api_policy_title">應用程式內規則版本</string>
+    <string name="api_check_title">檢查 API 版本</string>
+    <string name="api_check_help">檢查官方規範，不變更應用程式設定。</string>
+    <string name="api_status_title">檢查狀態</string>
+    <string name="api_history_title">上次成功檢查</string>
+    <string name="api_difference_help">規範版本不同需要進一步確認，不能單憑版本判斷應用程式不相容。</string>
+    <string name="api_unknown">未知</string>
+    <string name="api_loading">正在載入</string>
+    <string name="api_not_checked">尚未檢查</string>
+    <string name="api_checking">正在檢查</string>
+    <string name="api_same">版本與應用程式內基準一致</string>
+    <string name="api_different">發現不同版本</string>
+    <string name="api_invalid">回傳的規範無效</string>
+    <string name="api_baseline_unavailable">應用程式內基準無法使用</string>
+    <string name="api_failed">檢查失敗，請檢查網路後重試</string>
+    <string name="api_history_value">版本 %1$s · %2$s %3$s</string>
+    <string name="api_history_future">版本 %1$s · %2$s %3$s（裝置時間可能已變更）</string>
+</resources>

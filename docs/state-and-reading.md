@@ -19,6 +19,17 @@ requests rather than sending them without limits. Updates to the upstream
 specification are reviewed and shipped with the application; they are never
 applied directly from the network.
 
+An API version check may fetch only the fixed official OpenAPI document, using
+an independent client without account credentials or cookies. It rejects
+redirects, oversized or malformed documents, and invalid version fields. The
+returned version is informational and cannot change the packaged policy. A
+version difference alone does not establish application incompatibility.
+Settings show the bundled baseline and policy version, the check state, and the
+last successful version and device time. Repeated checks while one is running
+share that operation. The operation survives configuration changes and is
+canceled when the settings screen is closed; failures retain the previous
+successful result. A future last-check time is flagged as a possible clock change.
+
 Maintainers can run `python scripts/check_api_rate_policy.py` to fetch the
 official OpenAPI and compare its search limits and version with the reviewed
 policy. `--spec <path>` checks a local fixture; `--validate-only` validates the

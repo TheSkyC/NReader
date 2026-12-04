@@ -62,6 +62,7 @@ import com.theskyc.nreader.components.cache.ManagedCacheStorage;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.settings.TagDisplayMode;
@@ -125,6 +126,45 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 dataMenu();
                 break;
         }
+    }
+
+    public void configureApiManagement(ApiVersionViewModel model) {
+        Preference check = Objects.requireNonNull(findPreference("api_check"));
+        Preference baseline = Objects.requireNonNull(findPreference("api_baseline"));
+        Preference policy = Objects.requireNonNull(findPreference("api_policy"));
+        Preference status = Objects.requireNonNull(findPreference("api_check_status"));
+        Preference history = Objects.requireNonNull(findPreference("api_check_history"));
+        check.setOnPreferenceClickListener(preference -> { model.checkNow(); return true; });
+        model.state().observe(act, value -> {
+            if (value == null) return;
+            baseline.setSummary(value.baseline == null ? getString(R.string.api_unknown) : value.baseline);
+            policy.setSummary(value.policyVersion <= 0 ? getString(R.string.api_unknown)
+                : String.valueOf(value.policyVersion));
+            int message;
+            switch (value.status) {
+                case LOADING: message = R.string.api_loading; break;
+                case NOT_CHECKED: message = R.string.api_not_checked; break;
+                case CHECKING: message = R.string.api_checking; break;
+                case SAME: message = R.string.api_same; break;
+                case DIFFERENT: message = R.string.api_different; break;
+                case INVALID: message = R.string.api_invalid; break;
+                case BASELINE_UNAVAILABLE: message = R.string.api_baseline_unavailable; break;
+                default: message = R.string.api_failed; break;
+            }
+            status.setSummary(message);
+            check.setEnabled(value.status != ApiVersionViewModel.Status.LOADING
+                && value.status != ApiVersionViewModel.Status.CHECKING
+                && value.status != ApiVersionViewModel.Status.BASELINE_UNAVAILABLE);
+            if (value.lastVersion == null) history.setSummary(R.string.api_not_checked);
+            else {
+                String date = android.text.format.DateFormat.getMediumDateFormat(requireContext())
+                    .format(new java.util.Date(value.lastCheckedAt));
+                String time = android.text.format.DateFormat.getTimeFormat(requireContext())
+                    .format(new java.util.Date(value.lastCheckedAt));
+                history.setSummary(getString(value.lastCheckedAt > System.currentTimeMillis()
+                    ? R.string.api_history_future : R.string.api_history_value, value.lastVersion, date, time));
+            }
+        });
     }
 
     private void dataMenu() {

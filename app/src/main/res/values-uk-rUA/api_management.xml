@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">Версія та перевірка оновлень</string>
+    <string name="api_source_title">Джерело</string>
+    <string name="api_source_value">Офіційний API nhentai.net</string>
+    <string name="api_baseline_title">Вбудована базова версія API</string>
+    <string name="api_policy_title">Версія вбудованих правил</string>
+    <string name="api_check_title">Перевірити версію API</string>
+    <string name="api_check_help">Перевірити офіційну специфікацію без зміни налаштувань застосунку.</string>
+    <string name="api_status_title">Стан перевірки</string>
+    <string name="api_history_title">Остання успішна перевірка</string>
+    <string name="api_difference_help">Інша версія специфікації потребує перевірки та сама по собі не означає несумісності застосунку.</string>
+    <string name="api_unknown">Невідомо</string>
+    <string name="api_loading">Завантаження</string>
+    <string name="api_not_checked">Не перевірено</string>
+    <string name="api_checking">Перевірка</string>
+    <string name="api_same">Версія збігається з вбудованою базовою</string>
+    <string name="api_different">Знайдено іншу версію</string>
+    <string name="api_invalid">Отримана специфікація недійсна</string>
+    <string name="api_baseline_unavailable">Вбудована базова версія недоступна</string>
+    <string name="api_failed">Перевірка не вдалася; перевірте з’єднання та повторіть спробу</string>
+    <string name="api_history_value">Версія %1$s · %2$s %3$s</string>
+    <string name="api_history_future">Версія %1$s · %2$s %3$s (час пристрою міг змінитися)</string>
+</resources>

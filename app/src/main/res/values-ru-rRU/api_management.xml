@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">Версия и проверка обновлений</string>
+    <string name="api_source_title">Источник</string>
+    <string name="api_source_value">Официальный API nhentai.net</string>
+    <string name="api_baseline_title">Встроенная базовая версия API</string>
+    <string name="api_policy_title">Версия встроенных правил</string>
+    <string name="api_check_title">Проверить версию API</string>
+    <string name="api_check_help">Проверить официальную спецификацию без изменения настроек приложения.</string>
+    <string name="api_status_title">Состояние проверки</string>
+    <string name="api_history_title">Последняя успешная проверка</string>
+    <string name="api_difference_help">Другая версия спецификации требует проверки и сама по себе не означает несовместимость приложения.</string>
+    <string name="api_unknown">Неизвестно</string>
+    <string name="api_loading">Загрузка</string>
+    <string name="api_not_checked">Не проверено</string>
+    <string name="api_checking">Проверка</string>
+    <string name="api_same">Версия совпадает со встроенной базовой</string>
+    <string name="api_different">Обнаружена другая версия</string>
+    <string name="api_invalid">Получена недействительная спецификация</string>
+    <string name="api_baseline_unavailable">Встроенная базовая версия недоступна</string>
+    <string name="api_failed">Проверка не удалась; проверьте соединение и повторите попытку</string>
+    <string name="api_history_value">Версия %1$s · %2$s %3$s</string>
+    <string name="api_history_future">Версия %1$s · %2$s %3$s (время устройства могло измениться)</string>
+</resources>

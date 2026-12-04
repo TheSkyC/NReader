@@ -49,6 +49,34 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SettingsNavigationTest {
+    @Test
+    public void apiSettingsRestoreHistoryAcrossActivityRecreation() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        application.getSharedPreferences("api_version_check", 0).edit()
+            .putString("version", "2.0.0+fixture").putLong("checked_at", 1_700_000_000_000L).commit();
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_api");
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            controller.recreate();
+            Preference status = controller.get().fragment.findPreference("api_check_status");
+            Preference history = controller.get().fragment.findPreference("api_check_history");
+            assertNotNull(status);
+            assertNotNull(history);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while ((history.getSummary() == null || !history.getSummary().toString().contains("2.0.0+fixture"))
+                && System.nanoTime() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertTrue(history.getSummary().toString().contains("2.0.0+fixture"));
+            assertEquals(controller.get().getString(R.string.api_different), status.getSummary());
+        } finally {
+            application.getSharedPreferences("api_version_check", 0).edit().clear().commit();
+        }
+    }
+
     @After
     public void finishSettingsDatabaseWork() throws Exception {
         SettingsTestSupport.awaitDatabaseWork();

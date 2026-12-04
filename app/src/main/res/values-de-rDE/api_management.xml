@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">Version und Aktualisierungsprüfung</string>
+    <string name="api_source_title">Quelle</string>
+    <string name="api_source_value">Offizielle API von nhentai.net</string>
+    <string name="api_baseline_title">Enthaltene API-Basisversion</string>
+    <string name="api_policy_title">Enthaltene Richtlinienversion</string>
+    <string name="api_check_title">API-Version prüfen</string>
+    <string name="api_check_help">Die offizielle Spezifikation prüfen, ohne App-Einstellungen zu ändern.</string>
+    <string name="api_status_title">Prüfstatus</string>
+    <string name="api_history_title">Letzte erfolgreiche Prüfung</string>
+    <string name="api_difference_help">Eine andere Spezifikationsversion muss geprüft werden und bedeutet nicht automatisch, dass die App inkompatibel ist.</string>
+    <string name="api_unknown">Unbekannt</string>
+    <string name="api_loading">Wird geladen</string>
+    <string name="api_not_checked">Nicht geprüft</string>
+    <string name="api_checking">Prüfung läuft</string>
+    <string name="api_same">Version entspricht der enthaltenen Basisversion</string>
+    <string name="api_different">Eine andere Version wurde gefunden</string>
+    <string name="api_invalid">Die empfangene Spezifikation ist ungültig</string>
+    <string name="api_baseline_unavailable">Die enthaltene Basisversion ist nicht verfügbar</string>
+    <string name="api_failed">Prüfung fehlgeschlagen; Verbindung prüfen und erneut versuchen</string>
+    <string name="api_history_value">Version %1$s · %2$s %3$s</string>
+    <string name="api_history_future">Version %1$s · %2$s %3$s (Gerätezeit wurde möglicherweise geändert)</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">Sürüm ve güncelleme denetimi</string>
+    <string name="api_source_title">Kaynak</string>
+    <string name="api_source_value">nhentai.net resmi API</string>
+    <string name="api_baseline_title">Uygulamaya dahil API temel sürümü</string>
+    <string name="api_policy_title">Uygulamaya dahil ilke sürümü</string>
+    <string name="api_check_title">API sürümünü denetle</string>
+    <string name="api_check_help">Uygulama ayarlarını değiştirmeden resmi belirtimi denetleyin.</string>
+    <string name="api_status_title">Denetim durumu</string>
+    <string name="api_history_title">Son başarılı denetim</string>
+    <string name="api_difference_help">Farklı bir belirtim sürümü incelenmelidir; bu tek başına uygulamanın uyumsuz olduğunu göstermez.</string>
+    <string name="api_unknown">Bilinmiyor</string>
+    <string name="api_loading">Yükleniyor</string>
+    <string name="api_not_checked">Denetlenmedi</string>
+    <string name="api_checking">Denetleniyor</string>
+    <string name="api_same">Sürüm dahil edilen temel sürümle eşleşiyor</string>
+    <string name="api_different">Farklı bir sürüm bulundu</string>
+    <string name="api_invalid">Alınan belirtim geçersiz</string>
+    <string name="api_baseline_unavailable">Dahil edilen temel sürüm kullanılamıyor</string>
+    <string name="api_failed">Denetim başarısız; bağlantınızı kontrol edip yeniden deneyin</string>
+    <string name="api_history_value">Sürüm %1$s · %2$s %3$s</string>
+    <string name="api_history_future">Sürüm %1$s · %2$s %3$s (cihaz saati değişmiş olabilir)</string>
+</resources>

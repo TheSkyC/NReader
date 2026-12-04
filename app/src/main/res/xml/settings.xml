@@ -319,6 +319,27 @@
     </PreferenceScreen>
 
     <PreferenceScreen
+        android:key="settings_screen_api"
+        android:title="@string/api_management_title"
+        android:summary="@string/api_management_summary"
+        app:iconSpaceReserved="false">
+        <Preference android:key="api_source" android:title="@string/api_source_title"
+            android:summary="@string/api_source_value" android:selectable="false" app:iconSpaceReserved="false" />
+        <Preference android:key="api_baseline" android:title="@string/api_baseline_title"
+            android:selectable="false" app:iconSpaceReserved="false" />
+        <Preference android:key="api_policy" android:title="@string/api_policy_title"
+            android:selectable="false" app:iconSpaceReserved="false" />
+        <Preference android:key="api_check" android:title="@string/api_check_title"
+            android:summary="@string/api_check_help" app:iconSpaceReserved="false" />
+        <Preference android:key="api_check_status" android:title="@string/api_status_title"
+            android:selectable="false" app:iconSpaceReserved="false" />
+        <Preference android:key="api_check_history" android:title="@string/api_history_title"
+            android:selectable="false" app:iconSpaceReserved="false" />
+        <Preference android:title="@string/api_difference_help"
+            android:selectable="false" app:iconSpaceReserved="false" />
+    </PreferenceScreen>
+
+    <PreferenceScreen
         android:key="settings_screen_appearance"
         android:title="@string/settings_appearance"
         android:summary="@string/settings_appearance_summary"

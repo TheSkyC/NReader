@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_management_title">API</string>
+    <string name="api_management_summary">バージョンと更新の確認</string>
+    <string name="api_source_title">提供元</string>
+    <string name="api_source_value">nhentai.net 公式 API</string>
+    <string name="api_baseline_title">同梱 API 基準バージョン</string>
+    <string name="api_policy_title">同梱ポリシーのバージョン</string>
+    <string name="api_check_title">API バージョンを確認</string>
+    <string name="api_check_help">アプリの設定を変更せずに公式仕様を確認します。</string>
+    <string name="api_status_title">確認状況</string>
+    <string name="api_history_title">最後に成功した確認</string>
+    <string name="api_difference_help">仕様のバージョンが異なる場合は確認が必要です。それだけでアプリが互換性を失ったとは限りません。</string>
+    <string name="api_unknown">不明</string>
+    <string name="api_loading">読み込み中</string>
+    <string name="api_not_checked">未確認</string>
+    <string name="api_checking">確認中</string>
+    <string name="api_same">同梱の基準バージョンと一致</string>
+    <string name="api_different">異なるバージョンが見つかりました</string>
+    <string name="api_invalid">取得した仕様が無効です</string>
+    <string name="api_baseline_unavailable">同梱の基準を利用できません</string>
+    <string name="api_failed">確認できませんでした。接続を確認して再試行してください</string>
+    <string name="api_history_value">バージョン %1$s · %2$s %3$s</string>
+    <string name="api_history_future">バージョン %1$s · %2$s %3$s（端末の時刻が変更された可能性があります）</string>
+</resources>

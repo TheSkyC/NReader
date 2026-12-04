@@ -45,6 +45,7 @@ import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.GeneralPreferenceFragment;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -142,6 +143,9 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 if (screen != null) {
                     fragment.setPreferenceScreen(screen);
                     actionBar.setTitle(screen.getTitle());
+                    if ("settings_screen_api".equals(screenKey)) {
+                        fragment.configureApiManagement(new ViewModelProvider(this).get(ApiVersionViewModel.class));
+                    }
                 }
             }
         } else {
