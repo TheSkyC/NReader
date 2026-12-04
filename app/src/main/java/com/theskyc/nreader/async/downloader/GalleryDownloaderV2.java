@@ -104,6 +104,7 @@ public class GalleryDownloaderV2 {
     private DownloadMode downloadMode = DownloadMode.PAGES;
     private ArchivePhase archivePhase = ArchivePhase.NONE;
     private String archiveStaging;
+    private String archiveAttemptId;
     private int archiveVerifiedPages;
     private int archiveTotalPages;
 
@@ -373,6 +374,9 @@ public class GalleryDownloaderV2 {
         if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
         int phaseColumn = cursor.getColumnIndex("archive_phase");
         if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
+        int archiveAttemptColumn = cursor.getColumnIndex("archive_attempt_id");
+        if (archiveAttemptColumn >= 0 && !cursor.isNull(archiveAttemptColumn))
+            downloader.archiveAttemptId = cursor.getString(archiveAttemptColumn);
         int stagingColumn = cursor.getColumnIndex("archive_staging");
         if (stagingColumn >= 0) downloader.archiveStaging = cursor.isNull(stagingColumn) ? null : cursor.getString(stagingColumn);
         int verifiedColumn = cursor.getColumnIndex("archive_verified_pages");
@@ -700,7 +704,8 @@ public class GalleryDownloaderV2 {
     public void retry() {
         synchronized (lifecycleLock) {
             if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING
-                || status == Status.NOT_STARTED || hasUnrepresentableRetry()) return;
+                || status == Status.NOT_STARTED || hasUnrepresentableRetry()
+                || failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) return;
             boolean waiting = retryWaitMillis() > 0;
             boolean failed = status == Status.FAILED;
             if (working) restartRequested = true;
@@ -717,6 +722,26 @@ public class GalleryDownloaderV2 {
             persist();
         }
         onPause();
+    }
+
+    public boolean retryArchiveAfterUnknownOutcome() {
+        if (downloadMode != DownloadMode.ARCHIVE_ZIP || status != Status.FAILED
+            || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
+        String previousAttempt = DownloadTaskStore.archiveAttemptId(taskGeneration, id, taskId);
+        if (previousAttempt == null) return false;
+        synchronized (lifecycleLock) {
+            if (status != Status.FAILED || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
+            archiveAttemptId = previousAttempt;
+            status = Status.NOT_STARTED;
+            failure = DownloadFailure.NONE;
+            archivePhase = ArchivePhase.QUEUED;
+            metadataAttempts = 0;
+            pageAttempts = 0;
+            if (!DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
+                status.name(), failure.name(), archivePhase.name())) return false;
+        }
+        onPause();
+        return true;
     }
 
     public void cancel(boolean deleteFiles) {
@@ -1048,9 +1073,13 @@ public class GalleryDownloaderV2 {
             return;
         }
         if (archivePhase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN) {
-            failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
-            fail();
-            return;
+            String previousAttempt = DownloadTaskStore.archiveAttemptId(taskGeneration, id, taskId);
+            if (previousAttempt == null) {
+                failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+                fail();
+                return;
+            }
+            archiveAttemptId = previousAttempt;
         }
         if (archiveStaging == null) {
             archiveStaging = java.util.UUID.randomUUID().toString().replace("-", "");
@@ -1073,7 +1102,9 @@ public class GalleryDownloaderV2 {
         BooleanSupplier current = () -> isRunning() && !stopRequested.getAsBoolean();
         final boolean[] published = {false};
         try {
-            ArchiveRequestClient.request(context, taskGeneration, id, taskId, null, current,
+            String previousAttempt = DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId)
+                ? archiveAttemptId : null;
+            ArchiveRequestClient.request(context, taskGeneration, id, taskId, previousAttempt, current,
                 new ArchiveRequestClient.ResponseConsumer() {
                     @Override
                     public void accept(@NonNull okhttp3.HttpUrl url, long expiresAtSeconds, @NonNull String attemptId,

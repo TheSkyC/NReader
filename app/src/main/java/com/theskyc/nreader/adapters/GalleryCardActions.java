@@ -16,6 +16,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -26,6 +27,7 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
+import com.theskyc.nreader.async.downloader.DownloadFailure;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.async.downloader.StoppedDownload;
@@ -283,7 +285,17 @@ final class GalleryCardActions {
         if (!downloader.hasUnrepresentableRetry()) {
             action(dialog, running ? R.string.pause_download : R.string.start_download, () -> {
                 if (running) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
-                else {
+                else if (downloader.getFailure() == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) {
+                    new MaterialAlertDialogBuilder(context)
+                        .setMessage(R.string.download_archive_unknown_retry_confirm)
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.retry, (confirm, which) -> {
+                            if (downloader.retryArchiveAfterUnknownOutcome()) {
+                                DownloadQueue.givePriority(downloader);
+                                DownloadGalleryV2.startWork(context);
+                            }
+                        }).show();
+                } else {
                     downloader.retry();
                     DownloadQueue.givePriority(downloader);
                     DownloadGalleryV2.startWork(context);
@@ -323,6 +335,7 @@ final class GalleryCardActions {
     private static int failureMessage(GalleryDownloaderV2 downloader) {
         if (downloader.hasUnrepresentableRetry()) return R.string.download_error_retry_unrepresentable;
         switch (downloader.getFailure()) {
+            case ARCHIVE_OUTCOME_UNKNOWN: return R.string.download_error_archive_outcome_unknown;
             case AUTHENTICATION: return R.string.download_error_authentication;
             case RATE_LIMIT: return R.string.download_error_rate_limit;
             case STORAGE: return R.string.download_error_storage;

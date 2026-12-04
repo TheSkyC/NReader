@@ -771,5 +771,7 @@
     <string name="status_viewer_no_matches">За вашим запитом галерей не знайдено.</string>
     <string name="download_tasks_first">Показувати завдання завантаження першими</string>
     <string name="download_waiting_retry">Очікування повторної спроби</string>
+    <string name="download_error_archive_outcome_unknown">Сервер міг прийняти запит архіву, але підтвердити результат не вдалося.</string>
+    <string name="download_archive_unknown_retry_confirm">Попередній запит міг бути прийнятий. Повторна спроба надішле новий запит і може ще раз використати квоту завантаження. Продовжити?</string>
     <string name="download_error_retry_unrepresentable">Не вдалося перевірити або запланувати час повторної спроби. Зупиніть це завантаження.</string>
 </resources>

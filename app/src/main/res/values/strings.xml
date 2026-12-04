@@ -962,5 +962,7 @@
     <string name="reader_snapshots_skipped">Reader snapshots are in use. Close the reader and try again.</string>
     <string name="reader_snapshots_clear_failed">Could not clear reader snapshots. Some files may remain.</string>
     <string name="download_waiting_retry">Waiting to retry</string>
+    <string name="download_error_archive_outcome_unknown">The archive request may have been accepted, but its result could not be confirmed.</string>
+    <string name="download_archive_unknown_retry_confirm">The previous request may have been accepted. Retrying makes a new request and may use another download allowance. Continue?</string>
     <string name="download_error_retry_unrepresentable">The retry time cannot be verified or scheduled. Stop this download.</string>
 </resources>

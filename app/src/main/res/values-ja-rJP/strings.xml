@@ -771,5 +771,7 @@
     <string name="status_viewer_no_matches">検索条件に一致するギャラリーはありません。</string>
     <string name="download_tasks_first">ダウンロードタスクを先頭に表示</string>
     <string name="download_waiting_retry">再試行を待機中</string>
+    <string name="download_error_archive_outcome_unknown">サーバーがアーカイブ要求を受け付けた可能性がありますが、結果を確認できませんでした。</string>
+    <string name="download_archive_unknown_retry_confirm">前回の要求は受け付けられた可能性があります。再試行すると新しい要求を送り、ダウンロード枠を再度消費する場合があります。続行しますか？</string>
     <string name="download_error_retry_unrepresentable">再試行時刻を確認またはスケジュールできません。このダウンロードを停止してください。</string>
 </resources>

@@ -771,5 +771,7 @@
     <string name="status_viewer_no_matches">Aramanıza uyan galeri yok.</string>
     <string name="download_tasks_first">İndirme görevlerini önce göster</string>
     <string name="download_waiting_retry">Yeniden denemek için bekleniyor</string>
+    <string name="download_error_archive_outcome_unknown">Sunucu arşiv isteğini kabul etmiş olabilir ancak sonuç doğrulanamadı.</string>
+    <string name="download_archive_unknown_retry_confirm">Önceki istek kabul edilmiş olabilir. Yeniden denemek yeni bir istek gönderir ve indirme kotasını tekrar kullanabilir. Devam edilsin mi?</string>
     <string name="download_error_retry_unrepresentable">Yeniden deneme süresi doğrulanamıyor veya zamanlanamıyor. Bu indirmeyi durdurun.</string>
 </resources>

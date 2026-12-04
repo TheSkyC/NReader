@@ -6,6 +6,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 
+import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 
 import org.junit.After;
@@ -37,6 +38,9 @@ public class ArchiveAttemptStoreTest {
         DownloadTaskStore.restore(null, () -> { });
         generation = DownloadTaskStore.generation();
         task = new GalleryDownloaderV2(context, "Test", null, 923).snapshot();
+        task.put("download_mode", "ARCHIVE_ZIP");
+        task.put("archive_phase", "QUEUED");
+        task.put("archive_total_pages", 1);
         assertTrue(DownloadTaskStore.createNow(generation, task));
     }
 
@@ -108,8 +112,35 @@ public class ArchiveAttemptStoreTest {
         DownloadTaskStore.restore(null, () -> { });
         DownloadTaskStore.loadIntoQueue(context);
         assertAttempt("UNKNOWN", attempt);
-        assertTrue(com.theskyc.nreader.async.downloader.DownloadQueue.getDownloaders().isEmpty());
+        assertEquals(1, DownloadQueue.getDownloaders().size());
+        assertEquals(GalleryDownloaderV2.Status.FAILED,
+            DownloadQueue.getDownloaders().get(0).getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.REQUEST_OUTCOME_UNKNOWN,
+            DownloadQueue.getDownloaders().get(0).getArchivePhase());
         assertNull(DownloadTaskStore.beginArchiveAttempt(DownloadTaskStore.generation(), 923, taskId(), BINDING));
+    }
+
+    @Test
+    public void unknownArchiveRequiresExplicitRetryBeforeItCanRunAgain() throws Exception {
+        String attempt = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
+        assertNotNull(attempt);
+        assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
+        DownloadTaskStore.restore(null, () -> { });
+        DownloadTaskStore.loadIntoQueue(context);
+        GalleryDownloaderV2 downloader = DownloadQueue.getDownloaders().get(0);
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        assertTrue(downloader.retryArchiveAfterUnknownOutcome());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.QUEUED, downloader.getArchivePhase());
+        assertEquals(1, DownloadQueue.getDownloaders().size());
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT archive_state, archive_phase, failure FROM DownloadTasks WHERE id_gallery=923", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("UNKNOWN", cursor.getString(0));
+            assertEquals("QUEUED", cursor.getString(1));
+            assertEquals("NONE", cursor.getString(2));
+        }
     }
 
     @Test

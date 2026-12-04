@@ -229,10 +229,27 @@ public final class DownloadTaskStore {
         }
     }
 
+    @Nullable
+    public static String archiveAttemptId(long epoch, int id, String taskId) {
+        if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")) return null;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return null;
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) return null;
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"archive_attempt_id"},
+                "id_gallery=? AND task_id=? AND archive_state='UNKNOWN'",
+                new String[]{Integer.toString(id), taskId}, null, null, null)) {
+                if (!cursor.moveToFirst() || cursor.isNull(0)) return null;
+                String attemptId = cursor.getString(0);
+                return attemptId.matches("[0-9a-f]{32}") ? attemptId : null;
+            }
+        }
+    }
+
     public static boolean updateArchiveTaskStatus(long epoch, int id, String taskId, String state,
                                                   String failure, String phase) {
         if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")
-            || !java.util.Arrays.asList("DOWNLOADING", "PAUSED", "FAILED", "CANCELED").contains(state)
+            || !java.util.Arrays.asList("NOT_STARTED", "DOWNLOADING", "PAUSED", "FAILED", "CANCELED").contains(state)
             || failure == null || phase == null) return false;
         synchronized (storageLock) {
             if (epoch != generation.get()) return false;
@@ -319,7 +336,10 @@ public final class DownloadTaskStore {
         List<GalleryDownloaderManager> tasks = new ArrayList<>();
         Database.getDatabase().execSQL("UPDATE DownloadTasks SET task_id=lower(hex(randomblob(16))) WHERE task_id='' ");
         try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null,
-                "download_mode='PAGES' AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL",
+                "(download_mode='PAGES' AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL)"
+                    + " OR (download_mode='ARCHIVE_ZIP' AND (archive_state='UNKNOWN'"
+                    + " OR (archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL"
+                    + " AND archive_phase IN ('QUEUED','FAILED','PAUSED'))))",
                 null, null, null, "queue_order, id_gallery")) {
             while (cursor.moveToNext()) {
                 try {

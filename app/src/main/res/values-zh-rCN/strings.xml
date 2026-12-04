@@ -799,5 +799,7 @@
     <string name="reader_snapshots_skipped">快照正在使用中。请退出阅读器后重试。</string>
     <string name="reader_snapshots_clear_failed">无法完整清除阅读器快照，部分文件可能仍然保留。</string>
     <string name="download_waiting_retry">等待重试</string>
+    <string name="download_error_archive_outcome_unknown">整包申请可能已被服务器接受，但无法确认结果。</string>
+    <string name="download_archive_unknown_retry_confirm">上一次申请可能已被接受。重试会再次发送申请，可能再次占用下载次数。是否继续？</string>
     <string name="download_error_retry_unrepresentable">无法验证或安排重试时间。请停止此下载任务。</string>
 </resources>
