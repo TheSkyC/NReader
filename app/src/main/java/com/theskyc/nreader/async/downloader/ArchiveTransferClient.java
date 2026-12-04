@@ -1,0 +1,109 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.async.downloader;
+
+import androidx.annotation.NonNull;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+import okhttp3.Authenticator;
+import okhttp3.CookieJar;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+/** Transfers a signed archive without forwarding application credentials. */
+public final class ArchiveTransferClient {
+    private static final long DEFAULT_MAX_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final long DEFAULT_TIMEOUT_MILLIS = 15L * 60 * 1000;
+
+    private ArchiveTransferClient() { }
+
+    public static final class Policy {
+        public final Set<String> allowedHosts;
+        public final long maxBytes;
+        public final long timeoutMillis;
+
+        public Policy(@NonNull Set<String> allowedHosts, long maxBytes, long timeoutMillis) {
+            Set<String> normalized = new HashSet<>();
+            for (String host : allowedHosts) if (host != null && !host.trim().isEmpty()) normalized.add(host.toLowerCase(java.util.Locale.US));
+            if (normalized.isEmpty()) throw new IllegalArgumentException("Archive host allowlist is empty");
+            if (maxBytes <= 0 || timeoutMillis <= 0) throw new IllegalArgumentException("Invalid archive transfer limits");
+            this.allowedHosts = Collections.unmodifiableSet(normalized);
+            this.maxBytes = maxBytes;
+            this.timeoutMillis = timeoutMillis;
+        }
+
+        public static Policy of(Set<String> hosts) {
+            return new Policy(hosts, DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_MILLIS);
+        }
+    }
+
+    public static File stagingDirectory(File base, @NonNull String stagingId) throws IOException {
+        if (!stagingId.matches("[0-9a-f]{32}")) throw new IOException("Invalid archive staging identifier");
+        if (base == null) throw new IOException("Archive storage is unavailable");
+        File root = base.getCanonicalFile();
+        File staging = new File(root, ".nreader-archive" + File.separator + stagingId).getCanonicalFile();
+        String prefix = root.getPath() + File.separator;
+        if (!staging.getPath().startsWith(prefix) || !staging.mkdirs() && !staging.isDirectory())
+            throw new IOException("Unable to create archive staging directory");
+        return staging;
+    }
+
+    public static File download(@NonNull HttpUrl url, @NonNull File staging,
+                                @NonNull Policy policy, @NonNull BooleanSupplier current) throws IOException {
+        validateUrl(url, policy);
+        if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
+        OkHttpClient client = new OkHttpClient.Builder()
+            .cookieJar(CookieJar.NO_COOKIES)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .authenticator(Authenticator.NONE)
+            .connectTimeout(policy.timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .readTimeout(policy.timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .writeTimeout(policy.timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .callTimeout(policy.timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
+            .build();
+        File temporary = new File(staging, "archive.zip.part");
+        File result = new File(staging, "archive.zip");
+        if (temporary.exists() && !temporary.delete()) throw new IOException("Unable to reset archive staging");
+        Request request = new Request.Builder().url(url).get().build();
+        try (Response response = client.newCall(request).execute()) {
+            if (response.code() != 200 || response.body() == null) throw new IOException("Archive transfer rejected");
+            long declared = response.body().contentLength();
+            if (declared > policy.maxBytes) throw new IOException("Archive is too large");
+            long written = 0;
+            try (InputStream input = response.body().byteStream(); OutputStream output = new FileOutputStream(temporary)) {
+                byte[] buffer = new byte[32768];
+                int count;
+                while (current.getAsBoolean() && (count = input.read(buffer)) != -1) {
+                    written += count;
+                    if (written > policy.maxBytes) throw new IOException("Archive is too large");
+                    output.write(buffer, 0, count);
+                }
+            }
+            if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
+            if (written == 0 || declared >= 0 && written != declared) throw new IOException("Archive transfer incomplete");
+            Files.move(temporary.toPath(), result.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return result;
+        } finally {
+            if (temporary.exists() && !temporary.delete()) temporary.deleteOnExit();
+        }
+    }
+
+    private static void validateUrl(HttpUrl url, Policy policy) throws IOException {
+        if (!"https".equals(url.scheme()) || url.port() != 443 || !policy.allowedHosts.contains(url.host().toLowerCase(java.util.Locale.US)))
+            throw new IOException("Archive host is not trusted");
+    }
+}
