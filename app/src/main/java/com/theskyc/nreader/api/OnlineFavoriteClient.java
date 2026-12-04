@@ -67,7 +67,7 @@ public final class OnlineFavoriteClient {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static String activeIdentity;
     private static Runnable authObserver;
-    private static Context authContext;
+    private static WeakReference<Context> authContext = new WeakReference<>(null);
 
     public interface Result {
         void onSuccess(boolean favorited);
@@ -117,10 +117,15 @@ public final class OnlineFavoriteClient {
     private static void observeAuthChanges(Context context) {
         synchronized (confirmedStates) {
             Context application = context.getApplicationContext();
-            if (authContext != application) {
+            Context observed = authContext.get();
+            if (observed != application) {
                 if (authObserver != null) AuthStore.removeIdentityObserver(authObserver);
-                authContext = application;
-                authObserver = () -> identity(application);
+                WeakReference<Context> applicationReference = new WeakReference<>(application);
+                authContext = applicationReference;
+                authObserver = () -> {
+                    Context current = applicationReference.get();
+                    if (current != null) identity(current);
+                };
                 AuthStore.observeIdentityChanges(authObserver);
             }
         }
@@ -646,7 +651,7 @@ public final class OnlineFavoriteClient {
             if (changed) markChanged(cacheKey(identity, galleryId));
             evicted = trimConfirmedStates();
         }
-        persist(authContext);
+        persist(authContext.get());
         if (evicted) notifyStateChanged(0);
         else if (changed) notifyStateChanged(galleryId);
     }
