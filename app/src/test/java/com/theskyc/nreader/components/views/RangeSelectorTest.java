@@ -150,6 +150,14 @@ public class RangeSelectorTest {
         assertEquals(View.GONE, range.getVisibility());
         modes.check(R.id.download_mode_archive);
         assertEquals(activity.getString(R.string.download_mode_archive_hint), hint.getText().toString());
+
+        scope.check(R.id.download_scope_selected);
+        assertEquals(R.id.download_mode_pages, modes.getCheckedRadioButtonId());
+        dialog.findViewById(R.id.download_manage_accounts).performClick();
+        assertTrue(dialog.isShowing());
+        assertEquals(R.id.download_scope_selected, scope.getCheckedRadioButtonId());
+        assertEquals(R.id.download_mode_pages, modes.getCheckedRadioButtonId());
+        assertEquals(View.VISIBLE, range.getVisibility());
         dialog.dismiss();
     }
 }
