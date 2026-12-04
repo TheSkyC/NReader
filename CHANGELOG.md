@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reduce release APK size by removing unused PDF export dependency code and data.
 - Reduce memory growth during large PDF exports by buffering document streams on disk.
 - Add an optional screen capture protection setting, disabled by default.
 - Refresh the NReader launcher and lock-screen branding, and use a neutral

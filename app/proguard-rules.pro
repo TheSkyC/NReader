@@ -21,9 +21,12 @@
 #-renamesourcefileattribute SourceFile
 
 -ignorewarnings
--keep class * {
+# Allow R8 to shrink the PDF export dependencies while preserving existing app rules.
+-keep class !com.tom_roush.**, !org.bouncycastle.**, * {
     public private *;
 }
+# Release packaging excludes Bouncy Castle resources, so fail if its code becomes reachable.
+-checkdiscard class org.bouncycastle.**
 #glide proguard
 -keep public class * implements com.bumptech.glide.module.GlideModule
 -keep public class * extends com.bumptech.glide.module.AppGlideModule
