@@ -312,6 +312,7 @@ dependencies {
     implementation("com.google.android.material:material:1.14.0")
 
 // Other
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // image loading and caching
     implementation("com.github.bumptech.glide:glide:5.0.7") {
         exclude(group = "com.android.support")

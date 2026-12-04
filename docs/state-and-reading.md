@@ -78,6 +78,9 @@ exported backup. Database and preferences are separate storage systems and canno
 be committed atomically together across process or device failure.
 
 PDF and ZIP export workers check for stops while processing and before publishing.
+PDF image streams use an app-cache scratch file so that completed pages do not
+accumulate as decoded images in memory. Export requires enough free cache and
+destination storage; an individual page still needs to be decoded in memory.
 When stopping wins before publication starts, temporary output is discarded; a
 publication already in progress may finish. Abrupt process termination can leave
 temporary or reserved files, and automatic recovery of those files is not promised.

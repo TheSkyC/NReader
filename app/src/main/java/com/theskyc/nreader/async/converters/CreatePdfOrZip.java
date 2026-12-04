@@ -4,9 +4,6 @@ package com.theskyc.nreader.async.converters;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 
 import androidx.annotation.NonNull;
@@ -25,12 +22,17 @@ import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.NotificationSettings;
 import com.theskyc.nreader.utility.LogUtility;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -106,12 +108,13 @@ public class CreatePdfOrZip extends Worker {
         totalPage = pages.size();
         preExecute(gallery.getDirectory(), pdf);
         if (pdf) {
-            PdfDocument document = new PdfDocument();
-            try {
+            PDFBoxResourceLoader.init(getApplicationContext());
+            try (PDDocument document = new PDDocument(MemoryUsageSetting.setupTempFileOnly()
+                     .setTempDir(getApplicationContext().getCacheDir()))) {
                 for (int a = 1; a <= pages.size(); a++) {
                     checkStopped(this::isStopped);
                     File page = pages.get(a - 1);
-                    appendPdfPage(document, page, a);
+                    PdfPageWriter.append(document, page, this::isStopped);
                     notification.setProgress(totalPage, a, false);
                     NotificationSettings.notify(getApplicationContext(), notId, notification.build());
 
@@ -123,8 +126,8 @@ public class CreatePdfOrZip extends Worker {
                 try (ExportFile export = ExportFile.create(Global.PDFFOLDER, gallery.getTitle(), gallery.getId(), ".pdf")) {
                     File finalPath = export.getOutputFile();
                     LogUtility.d("Generating PDF at: " + finalPath.getName());
-                    try (FileOutputStream out = new FileOutputStream(export.getTemporaryFile())) {
-                        document.writeTo(out);
+                    try (OutputStream out = stopAware(new FileOutputStream(export.getTemporaryFile()), this::isStopped)) {
+                        document.save(out);
                     }
                     publication.commit(this::isStopped, () -> {
                         export.publish();
@@ -146,8 +149,6 @@ public class CreatePdfOrZip extends Worker {
                 NotificationSettings.notify(getApplicationContext(), notId, notification.build());
                 LogUtility.e(new RuntimeException("Error generating file", e));
                 return Result.failure();
-            } finally {
-                document.close();
             }
         } else {
             try (ExportFile export = ExportFile.create(Global.ZIPFOLDER, gallery.getTitle(), gallery.getId(), ".zip")) {
@@ -197,17 +198,18 @@ public class CreatePdfOrZip extends Worker {
         return pages;
     }
 
-    static void appendPdfPage(PdfDocument document, File page, int pageNumber) throws IOException {
-        Bitmap bitmap = BitmapFactory.decodeFile(page.getAbsolutePath());
-        if (bitmap == null) throw new IOException("Unable to decode export page");
-        try {
-            PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(bitmap.getWidth(), bitmap.getHeight(), pageNumber).create();
-            PdfDocument.Page pdfPage = document.startPage(info);
-            pdfPage.getCanvas().drawBitmap(bitmap, 0f, 0f, null);
-            document.finishPage(pdfPage);
-        } finally {
-            bitmap.recycle();
-        }
+    static OutputStream stopAware(OutputStream output, BooleanSupplier stopped) {
+        return new FilterOutputStream(output) {
+            @Override public void write(int value) throws IOException {
+                checkStopped(stopped);
+                out.write(value);
+            }
+
+            @Override public void write(byte[] bytes, int offset, int length) throws IOException {
+                checkStopped(stopped);
+                out.write(bytes, offset, length);
+            }
+        };
     }
 
     static void writeZipPage(ZipOutputStream out, File page) throws IOException {
@@ -229,7 +231,7 @@ public class CreatePdfOrZip extends Worker {
         }
     }
 
-    private static void checkStopped(BooleanSupplier stopped) throws InterruptedIOException {
+    static void checkStopped(BooleanSupplier stopped) throws InterruptedIOException {
         if (stopped.getAsBoolean()) throw new InterruptedIOException("Export stopped");
     }
 
