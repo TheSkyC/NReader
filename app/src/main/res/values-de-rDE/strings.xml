@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="api_rate_limited">Zu viele Anfragen. Bitte warte, bevor du es erneut versuchst.</string>
+    <string name="api_rate_limited_until">Zu viele Anfragen. Versuche es nach %1$s erneut.</string>
     <string name="onboarding_welcome_title">Willkommen bei NReader</string>
     <string name="onboarding_welcome_copy">Entdecke und sammle Inhalte und lies dort weiter, wo du aufgehört hast.</string>
     <string name="onboarding_appearance_title">Darstellung auswählen</string>

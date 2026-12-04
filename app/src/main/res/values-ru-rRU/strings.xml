@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="api_rate_limited">Слишком много запросов. Подождите перед повторной попыткой.</string>
+    <string name="api_rate_limited_until">Слишком много запросов. Повторите попытку после %1$s.</string>
     <string name="onboarding_welcome_title">Добро пожаловать в NReader</string>
     <string name="onboarding_welcome_copy">Находите и сохраняйте материалы, а затем продолжайте чтение с того же места.</string>
     <string name="onboarding_appearance_title">Выберите оформление приложения</string>

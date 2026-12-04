@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="api_rate_limited">Troppe richieste. Attendi prima di riprovare.</string>
+    <string name="api_rate_limited_until">Troppe richieste. Riprova dopo %1$s.</string>
     <string name="onboarding_welcome_title">Ti diamo il benvenuto in NReader</string>
     <string name="onboarding_welcome_copy">Scopri e raccogli contenuti, poi riprendi a leggere da dove avevi interrotto.</string>
     <string name="onboarding_appearance_title">Scegli l’aspetto dell’app</string>

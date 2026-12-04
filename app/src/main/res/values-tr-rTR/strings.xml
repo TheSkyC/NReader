@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="api_rate_limited">Çok fazla istek gönderildi. Yeniden denemeden önce bekleyin.</string>
+    <string name="api_rate_limited_until">Çok fazla istek gönderildi. %1$s sonrasında yeniden deneyin.</string>
     <string name="onboarding_welcome_title">NReader’a hoş geldiniz</string>
     <string name="onboarding_welcome_copy">İçerikleri keşfedin, koleksiyonunuza ekleyin ve kaldığınız yerden okumaya devam edin.</string>
     <string name="onboarding_appearance_title">Uygulama görünümünü seçin</string>

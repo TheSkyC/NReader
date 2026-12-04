@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="api_rate_limited">リクエストが多すぎます。しばらく待ってから再試行してください。</string>
+    <string name="api_rate_limited_until">リクエストが多すぎます。%1$s 以降に再試行してください。</string>
     <string name="onboarding_welcome_title">NReaderへようこそ</string>
     <string name="onboarding_welcome_copy">作品を見つけて集め、前回の続きから読めます。</string>
     <string name="onboarding_appearance_title">アプリの外観を選択</string>
