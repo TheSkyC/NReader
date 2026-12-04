@@ -66,7 +66,8 @@ public class TranslationAttributionTest {
 
     private static AlertDialog showConfirmation(SettingsActivity activity, TagTranslationFeed feed,
                                                 TagTranslationManifest.Pack pack) {
-        ReflectionHelpers.callInstanceMethod(activity, "confirmDownloadTranslationPack",
+        TagTranslationFeedDialog dialog = ReflectionHelpers.getField(activity, "translationFeedDialog");
+        ReflectionHelpers.callInstanceMethod(dialog, "confirmDownload",
             ReflectionHelpers.ClassParameter.from(TagTranslationFeed.class, feed),
             ReflectionHelpers.ClassParameter.from(TagTranslationManifest.Pack.class, pack));
         return (AlertDialog) ShadowDialog.getLatestDialog();
