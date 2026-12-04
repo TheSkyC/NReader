@@ -234,9 +234,13 @@ public class SessionRefreshTest {
         }
     }
 
-    @Test public void rejectedWriteRefreshesButIsNotReplayed() throws Exception {
+    @Test public void rejectedWriteReturnsBeforeRefreshAndIsNotReplayed() throws Exception {
         String identity = AuthSessionStore.identity(context);
-        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> response(chain.request())).build();
+        int[] refreshes = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            refreshes[0]++;
+            return response(chain.request());
+        }).build();
         int[] writes = {0};
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
             .addInterceptor(chain -> {
@@ -253,10 +257,13 @@ public class SessionRefreshTest {
             assertEquals(401, first.code());
         }
         assertEquals(1, writes[0]);
+        assertEquals(0, refreshes[0]);
+        assertNull(AuthSessionStore.accessToken(context));
         try (Response next = client.newCall(request).execute()) {
             assertEquals(200, next.code());
         }
         assertEquals(2, writes[0]);
+        assertEquals(1, refreshes[0]);
     }
 
     @Test public void failedRefreshDoesNotReuseRejectedAccessToken() {
