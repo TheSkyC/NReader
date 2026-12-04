@@ -35,6 +35,7 @@ public class RangeSelector extends MaterialAlertDialogBuilder {
         TextView hint = v.findViewById(R.id.download_mode_hint);
         RadioGroup scope = v.findViewById(R.id.download_scope_group);
         View archiveMode = v.findViewById(R.id.download_mode_archive);
+        rangeGroup.setVisibility(View.GONE);
         scope.setOnCheckedChangeListener((group, checkedId) -> {
             boolean selectedRange = checkedId == R.id.download_scope_selected;
             rangeGroup.setVisibility(selectedRange ? View.VISIBLE : View.GONE);

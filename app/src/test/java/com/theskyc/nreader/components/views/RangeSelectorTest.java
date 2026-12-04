@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -109,6 +110,46 @@ public class RangeSelectorTest {
             TextView pages = dialog.findViewById(id).findViewById(R.id.pages);
             assertEquals(activity.getString(R.string.page_format, 1, 1), pages.getText().toString());
         }
+        dialog.dismiss();
+    }
+
+    @Test
+    public void selectedRangeForcesPageModeAndRestoresArchiveForAllPages() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        activity.setTheme(R.style.AppTheme_Material3);
+        Gallery gallery = new Gallery(activity, "{\"id\":126,\"num_pages\":3,"
+            + "\"title\":{\"pretty\":\"Download mode test\"},\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        AlertDialog dialog = new RangeSelector(activity, gallery).create();
+        dialog.show();
+
+        RadioGroup scope = dialog.findViewById(R.id.download_scope_group);
+        RadioGroup modes = dialog.findViewById(R.id.download_mode_group);
+        View archive = dialog.findViewById(R.id.download_mode_archive);
+        View range = dialog.findViewById(R.id.download_range_group);
+        TextView hint = dialog.findViewById(R.id.download_mode_hint);
+
+        assertEquals(R.id.download_scope_all, scope.getCheckedRadioButtonId());
+        assertEquals(R.id.download_mode_pages, modes.getCheckedRadioButtonId());
+        assertTrue(archive.isEnabled());
+        assertEquals(View.GONE, range.getVisibility());
+        assertEquals(activity.getString(R.string.download_mode_pages_hint), hint.getText().toString());
+
+        modes.check(R.id.download_mode_archive);
+        assertEquals(activity.getString(R.string.download_mode_archive_hint), hint.getText().toString());
+
+        scope.check(R.id.download_scope_selected);
+        assertEquals(R.id.download_mode_pages, modes.getCheckedRadioButtonId());
+        assertFalse(archive.isEnabled());
+        assertEquals(View.VISIBLE, range.getVisibility());
+        assertEquals(activity.getString(R.string.download_mode_range_hint), hint.getText().toString());
+
+        scope.check(R.id.download_scope_all);
+        assertTrue(archive.isEnabled());
+        assertEquals(View.GONE, range.getVisibility());
+        modes.check(R.id.download_mode_archive);
+        assertEquals(activity.getString(R.string.download_mode_archive_hint), hint.getText().toString());
         dialog.dismiss();
     }
 }
