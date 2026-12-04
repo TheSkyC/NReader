@@ -21,7 +21,8 @@ applied directly from the network.
 
 Maintainers can run `python scripts/check_api_rate_policy.py` to fetch the
 official OpenAPI and compare its search limits and version with the reviewed
-policy. `--spec <path>` checks a local fixture. The command prints the
+policy. `--spec <path>` checks a local fixture; `--validate-only` validates the
+packaged policy without accessing the network. The comparison prints the
 relevant upstream description and a candidate diff; a difference or an
 unrecognized description requires human review and does not edit the policy.
 When accepting a change, update the policy version and review date, verify the

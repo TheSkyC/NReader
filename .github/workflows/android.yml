@@ -37,6 +37,9 @@ jobs:
             -   name: Test tag feed tools
                 run: python -m unittest discover -s scripts/tests
 
+            -   name: Validate reviewed API rate policy offline
+                run: python scripts/check_api_rate_policy.py --validate-only
+
             -   name: Validate community tag translations
                 run: python -m scripts.build_tag_translation_contributions
 

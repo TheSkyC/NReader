@@ -117,10 +117,15 @@ def fetch_spec():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spec", type=Path, help="read an offline OpenAPI fixture instead of fetching")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--spec", type=Path, help="read an offline OpenAPI fixture instead of fetching")
+    mode.add_argument("--validate-only", action="store_true", help="validate the reviewed policy without fetching")
     args = parser.parse_args()
     try:
         policy = validate_policy(parse_json(POLICY.read_bytes(), MAX_POLICY_BYTES))
+        if args.validate_only:
+            print("Reviewed API policy is valid.")
+            return 0
         if args.spec:
             with args.spec.open("rb") as fixture:
                 data = fixture.read(MAX_SPEC_BYTES + 1)

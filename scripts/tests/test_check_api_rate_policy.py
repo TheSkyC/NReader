@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_api_rate_policy as policy
@@ -83,6 +84,36 @@ class ApiRatePolicyTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("per user", result.stdout)
         self.assertIn("Unsupported search rate-limit description", result.stderr)
+
+    def test_cli_validates_policy_without_network(self):
+        result = subprocess.run(
+            [sys.executable, str(Path(policy.__file__)), "--validate-only"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Reviewed API policy is valid", result.stdout)
+        with mock.patch.object(sys, "argv", ["check_api_rate_policy.py", "--validate-only"]), \
+             mock.patch.object(policy, "fetch_spec", side_effect=AssertionError("unexpected network")):
+            self.assertEqual(policy.main(), 0)
+
+    def test_offline_validation_rejects_invalid_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            invalid = Path(directory) / "policy.json"
+            invalid.write_text('{"schema": 2}', encoding="utf-8")
+            with mock.patch.object(policy, "POLICY", invalid), \
+                 mock.patch.object(sys, "argv", ["check_api_rate_policy.py", "--validate-only"]), \
+                 mock.patch.object(policy, "fetch_spec", side_effect=AssertionError("unexpected network")):
+                self.assertEqual(policy.main(), 2)
+
+    def test_cli_rejects_conflicting_modes(self):
+        result = subprocess.run(
+            [sys.executable, str(Path(policy.__file__)), "--validate-only", "--spec", "missing.json"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+            timeout=10,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not allowed", result.stderr)
 
 
 if __name__ == "__main__":
