@@ -761,4 +761,6 @@
     <string name="status_viewer_empty">لا توجد معارض بهذه الحالة.</string>
     <string name="status_viewer_no_matches">لا توجد معارض تطابق بحثك.</string>
     <string name="download_tasks_first">عرض مهام التنزيل أولًا</string>
+    <string name="download_waiting_retry">في انتظار إعادة المحاولة</string>
+    <string name="download_error_retry_unrepresentable">تعذر التحقق من وقت إعادة المحاولة أو جدولته. أوقف هذا التنزيل.</string>
 </resources>

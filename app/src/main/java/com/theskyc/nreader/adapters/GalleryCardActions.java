@@ -278,15 +278,18 @@ final class GalleryCardActions {
         if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED)
             detail = context.getString(failureMessage(downloader));
         BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);
-        boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING;
-        action(dialog, running ? R.string.pause_download : R.string.start_download, () -> {
-            if (running) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
-            else {
-                downloader.retry();
-                DownloadQueue.givePriority(downloader);
-                DownloadGalleryV2.startWork(context);
-            }
-        });
+        boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
+            || downloader.isWaitingForRetry();
+        if (!downloader.hasUnrepresentableRetry()) {
+            action(dialog, running ? R.string.pause_download : R.string.start_download, () -> {
+                if (running) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+                else {
+                    downloader.retry();
+                    DownloadQueue.givePriority(downloader);
+                    DownloadGalleryV2.startWork(context);
+                }
+            });
+        }
         action(dialog, R.string.stop_download, () -> stopDownload(context, downloader));
         dialog.show();
     }
@@ -308,6 +311,7 @@ final class GalleryCardActions {
     }
 
     static int taskLabel(GalleryDownloaderV2 downloader) {
+        if (downloader.isWaitingForRetry()) return R.string.download_waiting_retry;
         switch (downloader.getStatus()) {
             case DOWNLOADING: return R.string.start_download;
             case PAUSED: return R.string.cover_download_paused;
@@ -317,6 +321,7 @@ final class GalleryCardActions {
     }
 
     private static int failureMessage(GalleryDownloaderV2 downloader) {
+        if (downloader.hasUnrepresentableRetry()) return R.string.download_error_retry_unrepresentable;
         switch (downloader.getFailure()) {
             case AUTHENTICATION: return R.string.download_error_authentication;
             case RATE_LIMIT: return R.string.download_error_rate_limit;

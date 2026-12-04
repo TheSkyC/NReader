@@ -166,7 +166,15 @@ public class Importer {
                     }
                     if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME)) validateReadingPosition(values);
                     if (tableName.equals(Queries.ReaderBookmarkTable.TABLE_NAME)) validateReaderBookmark(values);
-                    if (tableName.equals(DownloadTaskStore.TABLE_NAME)) validateDownloadTask(values);
+                    if (tableName.equals(DownloadTaskStore.TABLE_NAME)) {
+                        values.remove("retry_duration");
+                        values.remove("retry_elapsed_start");
+                        values.remove("retry_elapsed_deadline");
+                        values.remove("retry_boot");
+                        values.remove("retry_installation");
+                        values.remove("attempt_in_flight");
+                        validateDownloadTask(values);
+                    }
                     if (tableName.equals(SearchPlanStore.TABLE_NAME) && !SearchPlanStore.isValid(values, true))
                         throw new IOException("Invalid search plan");
                     if (tableName.equals(TagViewStore.TABLE_NAME) && !TagViewStore.isValid(values, true))

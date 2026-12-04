@@ -789,4 +789,6 @@
     <string name="reader_snapshots_cleared">已清除閱讀器快照。</string>
     <string name="reader_snapshots_skipped">快照目前正在使用中。請關閉閱讀器後再試一次。</string>
     <string name="reader_snapshots_clear_failed">無法完整清除閱讀器快照，部分檔案可能仍會保留。</string>
+    <string name="download_waiting_retry">等待重試</string>
+    <string name="download_error_retry_unrepresentable">無法驗證或排程重試時間。請停止此下載工作。</string>
 </resources>

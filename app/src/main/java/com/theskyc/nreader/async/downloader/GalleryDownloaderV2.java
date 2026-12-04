@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 import okhttp3.Request;
@@ -81,7 +82,18 @@ public class GalleryDownloaderV2 {
     private int metadataAttempts;
     private int retryPage = -1;
     private int pageAttempts;
-    private long retryAt;
+    private boolean metadataAttemptInFlight;
+    private boolean pageAttemptInFlight;
+    private boolean captureCanceledRetry;
+    private volatile long retryAt;
+    private volatile long retryElapsedUntil;
+    private long retryDuration;
+    private long retryElapsedStart;
+    private long retryRecordedDeadline;
+    private int retryBoot = -1;
+    private String retryInstallation;
+    private boolean retryClockVerified;
+    private boolean restoredStateChanged;
     private long revision;
     private File repairFolder;
     private List<Integer> repairPages;
@@ -169,7 +181,11 @@ public class GalleryDownloaderV2 {
                 throw new IllegalArgumentException("Unable to serialize download metadata", exception);
             }
             metadata = writer.toString();
-            if (working) persist();
+            if (working) {
+                metadataAttempts = 0;
+                metadataAttemptInFlight = false;
+                persist();
+            }
         }
     }
 
@@ -234,7 +250,13 @@ public class GalleryDownloaderV2 {
             values.put("metadata_attempts", metadataAttempts);
             values.put("page_number", retryPage);
             values.put("page_attempts", pageAttempts);
+            values.put("attempt_in_flight", metadataAttemptInFlight ? 1 : pageAttemptInFlight ? 2 : 0);
             values.put("retry_at", retryAt);
+            values.put("retry_duration", retryDuration);
+            values.put("retry_elapsed_start", retryElapsedStart);
+            values.put("retry_elapsed_deadline", retryRecordedDeadline);
+            values.put("retry_boot", retryBoot);
+            values.put("retry_installation", retryInstallation);
             return values;
         }
     }
@@ -278,9 +300,53 @@ public class GalleryDownloaderV2 {
         downloader.metadataAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("metadata_attempts"));
         downloader.retryPage = cursor.getInt(cursor.getColumnIndexOrThrow("page_number"));
         downloader.pageAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("page_attempts"));
+        int inFlight = cursor.getInt(cursor.getColumnIndexOrThrow("attempt_in_flight"));
+        if (inFlight == 1) {
+            if (downloader.metadataAttempts > 0) downloader.metadataAttempts--;
+            downloader.restoredStateChanged = true;
+        } else if (inFlight == 2) {
+            if (downloader.pageAttempts > 0) downloader.pageAttempts--;
+            downloader.restoredStateChanged = true;
+        }
         downloader.retryAt = cursor.getLong(cursor.getColumnIndexOrThrow("retry_at"));
+        downloader.retryDuration = cursor.getLong(cursor.getColumnIndexOrThrow("retry_duration"));
+        downloader.retryElapsedStart = cursor.getLong(cursor.getColumnIndexOrThrow("retry_elapsed_start"));
+        downloader.retryRecordedDeadline = cursor.getLong(cursor.getColumnIndexOrThrow("retry_elapsed_deadline"));
+        downloader.retryBoot = cursor.getInt(cursor.getColumnIndexOrThrow("retry_boot"));
+        downloader.retryInstallation = cursor.getString(cursor.getColumnIndexOrThrow("retry_installation"));
+        if (downloader.hasUnrepresentableRetry()) downloader.status = Status.FAILED;
+        long elapsed = android.os.SystemClock.elapsedRealtime();
+        downloader.retryElapsedUntil = saturatedAdd(elapsed, remaining(downloader.retryAt, System.currentTimeMillis()));
+        if (downloader.retryAt > 0 && !downloader.hasUnrepresentableRetry()) {
+            RetryClockIdentity.Identity identity = RetryClockIdentity.read(context);
+            RetryClock.Recovery recovery = identity == null ? null : RetryClock.recover(downloader.retryDuration,
+                downloader.retryElapsedStart, downloader.retryRecordedDeadline, downloader.retryBoot,
+                downloader.retryInstallation, elapsed, identity.boot, identity.installation);
+            if (recovery != null) {
+                downloader.retryElapsedStart = recovery.startedAt;
+                downloader.retryRecordedDeadline = recovery.deadline;
+                downloader.retryElapsedUntil = recovery.deadline;
+                downloader.retryBoot = identity.boot;
+                downloader.retryInstallation = identity.installation;
+                downloader.retryClockVerified = true;
+                downloader.restoredStateChanged |= recovery.rebased;
+                downloader.retryAt = saturatedAdd(System.currentTimeMillis(), remaining(recovery.deadline, elapsed));
+            } else {
+                downloader.retryAt = Long.MAX_VALUE;
+                downloader.retryElapsedUntil = Long.MAX_VALUE;
+                downloader.status = Status.FAILED;
+                downloader.restoredStateChanged = true;
+            }
+        }
         downloader.enablePersistence();
         return downloader;
+    }
+
+    public boolean persistRestoredState() {
+        if (!restoredStateChanged) return true;
+        if (!persistNow()) return false;
+        restoredStateChanged = false;
+        return true;
     }
 
     void prioritize() {
@@ -394,7 +460,11 @@ public class GalleryDownloaderV2 {
     public boolean downloadGalleryData() {
         if (this.gallery != null) return true;
         while (metadataAttempts < DownloadRetryPolicy.MAX_ATTEMPTS && isRunning()) {
-            metadataAttempts++;
+            synchronized (lifecycleLock) {
+                if (!isRunning()) return false;
+                metadataAttempts++;
+                metadataAttemptInFlight = true;
+            }
             if (!persistNow()) return false;
             InspectorV3 inspector = InspectorV3.galleryInspector(context, id, null);
             retryAfter = null;
@@ -418,7 +488,8 @@ public class GalleryDownloaderV2 {
                     retryAfter = inspector.getRetryAfter();
                 }
             } catch (IOException exception) {
-                failure = DownloadFailure.NETWORK;
+                failure = inspector.getResponseCode() == 429 ? DownloadFailure.RATE_LIMIT : DownloadFailure.NETWORK;
+                if (inspector.getResponseCode() == 429) retryAfter = inspector.getRetryAfter();
                 LogUtility.w("Download metadata request failed for gallery " + id);
             } catch (Exception exception) {
                 failure = DownloadFailure.INVALID_DATA;
@@ -437,7 +508,37 @@ public class GalleryDownloaderV2 {
     }
 
     public boolean canBeFetched() {
-        return status == Status.NOT_STARTED;
+        return status == Status.NOT_STARTED && retryWaitMillis() == 0;
+    }
+
+    public boolean isWaitingForRetry() {
+        return status == Status.NOT_STARTED && retryWaitMillis() > 0;
+    }
+
+    public boolean hasUnrepresentableRetry() {
+        return retryAt == Long.MAX_VALUE;
+    }
+
+    boolean persistRetryWait() {
+        synchronized (lifecycleLock) {
+            return !isWaitingForRetry() || persistNow();
+        }
+    }
+
+    long retryWaitMillis() {
+        if (retryClockVerified) return remaining(retryElapsedUntil, android.os.SystemClock.elapsedRealtime());
+        return Math.max(remaining(retryAt, System.currentTimeMillis()),
+            remaining(retryElapsedUntil, android.os.SystemClock.elapsedRealtime()));
+    }
+
+    private static long remaining(long deadline, long now) {
+        if (deadline <= now) return 0;
+        long difference = deadline - now;
+        return difference < 0 ? Long.MAX_VALUE : difference;
+    }
+
+    private static long saturatedAdd(long time, long delay) {
+        return time > Long.MAX_VALUE - delay ? Long.MAX_VALUE : time + delay;
     }
 
     public Status getStatus() {
@@ -463,26 +564,45 @@ public class GalleryDownloaderV2 {
         }
     }
 
+    void requeueIfRunning() {
+        synchronized (lifecycleLock) {
+            if (status != Status.DOWNLOADING) return;
+            status = Status.NOT_STARTED;
+            restartRequested = false;
+            if (metadataAttemptInFlight && metadataAttempts > 0) metadataAttempts--;
+            if (pageAttemptInFlight && pageAttempts > 0) pageAttempts--;
+            metadataAttemptInFlight = false;
+            pageAttemptInFlight = false;
+            cancelRequests();
+            persist();
+        }
+        onPause();
+    }
+
     public DownloadFailure getFailure() {
         return failure;
     }
 
     public void retry() {
         synchronized (lifecycleLock) {
-            if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING) return;
-            if (failure.retryable && retryAt > System.currentTimeMillis()) return;
-            if (working) {
-                restartRequested = true;
-                persist();
-                return;
-            }
-            failure = DownloadFailure.NONE;
+            if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING
+                || status == Status.NOT_STARTED || hasUnrepresentableRetry()) return;
+            boolean waiting = retryWaitMillis() > 0;
+            boolean failed = status == Status.FAILED;
+            if (working) restartRequested = true;
+            if (!waiting) failure = DownloadFailure.NONE;
             status = Status.NOT_STARTED;
-            metadataAttempts = 0;
-            pageAttempts = 0;
-            retryAt = 0;
+            if (!waiting || failed) {
+                metadataAttempts = 0;
+                pageAttempts = 0;
+            }
+            if (!waiting) {
+                retryAt = 0;
+                retryElapsedUntil = 0;
+            }
             persist();
         }
+        onPause();
     }
 
     public void cancel(boolean deleteFiles) {
@@ -493,12 +613,74 @@ public class GalleryDownloaderV2 {
     StoppedDownload stopForUndo() {
         synchronized (lifecycleLock) {
             if (status == Status.FINISHED || status == Status.CANCELED) return null;
+            Status previousStatus = status;
+            RetryState retryState = stoppedRetryState(previousStatus);
+            captureCanceledRetry = true;
             cancel(false);
             StoppedDownload stopped = new StoppedDownload(context, this, taskGeneration,
-                deferredCleanup, cleanupExecutor);
+                deferredCleanup, cleanupExecutor, previousStatus, retryState);
             if (cancelCleanupComplete) stopped.ready(folder);
             else cancelCleanupCallbacks.add(() -> stopped.ready(folder));
             return stopped;
+        }
+    }
+
+    static final class RetryState {
+        private final Status status;
+        private final DownloadFailure failure;
+        private final int metadataAttempts;
+        private final int retryPage;
+        private final int pageAttempts;
+        private final long retryAt;
+        private final long retryElapsedUntil;
+        private final long retryDuration;
+        private final long retryElapsedStart;
+        private final long retryRecordedDeadline;
+        private final int retryBoot;
+        private final String retryInstallation;
+        private final boolean retryClockVerified;
+
+        private RetryState(GalleryDownloaderV2 downloader, Status previousStatus) {
+            status = previousStatus;
+            failure = downloader.failure;
+            metadataAttempts = downloader.metadataAttempts;
+            retryPage = downloader.retryPage;
+            pageAttempts = downloader.pageAttempts;
+            retryAt = downloader.retryAt;
+            retryElapsedUntil = downloader.retryElapsedUntil;
+            retryDuration = downloader.retryDuration;
+            retryElapsedStart = downloader.retryElapsedStart;
+            retryRecordedDeadline = downloader.retryRecordedDeadline;
+            retryBoot = downloader.retryBoot;
+            retryInstallation = downloader.retryInstallation;
+            retryClockVerified = downloader.retryClockVerified;
+        }
+    }
+
+    @Nullable
+    RetryState stoppedRetryState(Status previousStatus) {
+        synchronized (lifecycleLock) {
+            return retryWaitMillis() > 0 ? new RetryState(this, previousStatus) : null;
+        }
+    }
+
+    void restoreRetryState(@Nullable RetryState saved) {
+        if (saved == null) return;
+        synchronized (lifecycleLock) {
+            status = saved.retryAt == Long.MAX_VALUE ? Status.FAILED
+                : saved.status == Status.FAILED || saved.status == Status.PAUSED ? saved.status : Status.NOT_STARTED;
+            failure = saved.failure;
+            metadataAttempts = saved.metadataAttempts;
+            retryPage = saved.retryPage;
+            pageAttempts = saved.pageAttempts;
+            retryAt = saved.retryAt;
+            retryElapsedUntil = saved.retryElapsedUntil;
+            retryDuration = saved.retryDuration;
+            retryElapsedStart = saved.retryElapsedStart;
+            retryRecordedDeadline = saved.retryRecordedDeadline;
+            retryBoot = saved.retryBoot;
+            retryInstallation = saved.retryInstallation;
+            retryClockVerified = saved.retryClockVerified;
         }
     }
 
@@ -572,13 +754,25 @@ public class GalleryDownloaderV2 {
     }
 
     public void runDownload() {
+        runDownload(() -> false);
+    }
+
+    void runDownload(BooleanSupplier stopRequested) {
         synchronized (lifecycleLock) {
-            if (!canBeFetched() || working) return;
+            if (!canBeFetched() || working || stopRequested.getAsBoolean()) return;
             working = true;
             status = Status.DOWNLOADING;
+            retryAt = 0;
+            retryElapsedUntil = 0;
+            retryDuration = 0;
+            retryElapsedStart = 0;
+            retryRecordedDeadline = 0;
+            retryBoot = -1;
+            retryInstallation = null;
+            retryClockVerified = false;
         }
         try {
-            if (persistNow() && awaitRetry() && downloadGalleryData() && isRunning()) download();
+            if (persistNow() && downloadGalleryData() && isRunning()) download();
         } catch (RuntimeException exception) {
             failure = DownloadFailure.STORAGE;
             fail();
@@ -587,14 +781,14 @@ public class GalleryDownloaderV2 {
             boolean canceled;
             synchronized (lifecycleLock) {
                 working = false;
+                metadataAttemptInFlight = false;
+                pageAttemptInFlight = false;
                 canceled = status == Status.CANCELED;
                 if (!canceled && restartRequested) {
                     restartRequested = false;
                     status = Status.NOT_STARTED;
-                    if (retryAt <= System.currentTimeMillis()) {
+                    if (retryWaitMillis() == 0) {
                         failure = DownloadFailure.NONE;
-                        metadataAttempts = 0;
-                        pageAttempts = 0;
                         retryAt = 0;
                     }
                     persist();
@@ -619,43 +813,44 @@ public class GalleryDownloaderV2 {
     }
 
     private boolean retryAfterFailure(int attempt) {
-        if (!isRunning() || !failure.retryable) return false;
-        long now = System.currentTimeMillis();
-        long serverDelay = ApiRateLimiter.parseRetryAfter(retryAfter, now);
-        if (serverDelay > 0) {
-            retryAt = serverDelay > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + serverDelay;
-            if (!persistNow()) return false;
-        }
-        if (attempt >= DownloadRetryPolicy.MAX_ATTEMPTS) return false;
-        long delay = DownloadRetryPolicy.delayMillis(attempt, retryAfter, now);
-        if (delay < 0) return false;
-        retryAt = Math.max(retryAt, delay > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + delay);
-        if (!persistNow()) return false;
-        return awaitRetry();
-    }
-
-    private boolean awaitRetry() {
-        long now = System.currentTimeMillis();
-        long remaining = retryAt <= now ? 0 : retryAt - now;
-        if (remaining < 0 || remaining > DownloadRetryPolicy.MAX_DELAY_MILLIS) {
-            fail();
-            return false;
-        }
-        long deadline = android.os.SystemClock.elapsedRealtime() + remaining;
-        while (isRunning() && android.os.SystemClock.elapsedRealtime() < deadline) {
-            try {
-                Thread.sleep(Math.min(100, Math.max(1, deadline - android.os.SystemClock.elapsedRealtime())));
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                setStatus(Status.PAUSED);
-                return false;
-            }
-        }
+        boolean notifyPause;
         synchronized (lifecycleLock) {
-            if (!isRunning()) return false;
-            retryAt = 0;
-            return true;
+            boolean running = isRunning();
+            boolean stoppedForUndo = status == Status.CANCELED && captureCanceledRetry;
+            if (!failure.retryable && running) {
+                metadataAttemptInFlight = false;
+                pageAttemptInFlight = false;
+            }
+            if (!failure.retryable || taskGeneration != DownloadTaskStore.generation()
+                || (!running && !stoppedForUndo && status != Status.PAUSED && status != Status.NOT_STARTED)) return false;
+            long now = System.currentTimeMillis();
+            long serverDelay = ApiRateLimiter.parseRetryAfter(retryAfter, now);
+            if (!running && serverDelay <= 0) return false;
+            metadataAttemptInFlight = false;
+            pageAttemptInFlight = false;
+            long delay = !running ? Math.max(serverDelay, retryWaitMillis())
+                : attempt >= DownloadRetryPolicy.MAX_ATTEMPTS
+                    ? Math.max(0, serverDelay) : DownloadRetryPolicy.delayMillis(attempt, retryAfter, now);
+            long elapsed = android.os.SystemClock.elapsedRealtime();
+            boolean unrepresentable = delay >= Long.MAX_VALUE - now || delay >= Long.MAX_VALUE - elapsed;
+            retryAt = unrepresentable ? Long.MAX_VALUE : delay == 0 ? 0 : now + delay;
+            retryElapsedUntil = unrepresentable ? Long.MAX_VALUE : delay == 0 ? 0 : elapsed + delay;
+            RetryClockIdentity.Identity identity = delay > 0 && !unrepresentable
+                ? RetryClockIdentity.read(context) : null;
+            retryDuration = identity == null ? 0 : delay;
+            retryElapsedStart = identity == null ? 0 : elapsed;
+            retryRecordedDeadline = identity == null ? 0 : retryElapsedUntil;
+            retryBoot = identity == null ? -1 : identity.boot;
+            retryInstallation = identity == null ? null : identity.installation;
+            retryClockVerified = identity != null;
+            if (unrepresentable && !stoppedForUndo) status = Status.FAILED;
+            else if (running && attempt < DownloadRetryPolicy.MAX_ATTEMPTS) status = Status.NOT_STARTED;
+            if (stoppedForUndo) return false;
+            if (!persistNow()) return false;
+            notifyPause = unrepresentable || (running && attempt < DownloadRetryPolicy.MAX_ATTEMPTS);
         }
+        if (notifyPause) onPause();
+        return false;
     }
 
     public void download() {
@@ -676,9 +871,14 @@ public class GalleryDownloaderV2 {
             }
             boolean saved = false;
             while (pageAttempts < DownloadRetryPolicy.MAX_ATTEMPTS && isRunning()) {
-                pageAttempts++;
+                synchronized (lifecycleLock) {
+                    if (!isRunning()) return;
+                    pageAttempts++;
+                    pageAttemptInFlight = true;
+                }
                 if (!persistNow()) return;
                 if (savePage(page)) {
+                    synchronized (lifecycleLock) { pageAttemptInFlight = false; }
                     saved = true;
                     break;
                 }

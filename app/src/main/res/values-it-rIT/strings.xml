@@ -761,4 +761,6 @@
     <string name="status_viewer_empty">Nessuna galleria con questo stato.</string>
     <string name="status_viewer_no_matches">Nessuna galleria corrisponde alla ricerca.</string>
     <string name="download_tasks_first">Mostra prima le attività di download</string>
+    <string name="download_waiting_retry">In attesa di riprovare</string>
+    <string name="download_error_retry_unrepresentable">Il tempo di attesa non può essere verificato o pianificato. Interrompi questo download.</string>
 </resources>

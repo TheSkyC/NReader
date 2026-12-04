@@ -26,7 +26,7 @@ import java.util.List;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     static final String DATABASE_NAME = "Entries.db";
-    private static final int DATABASE_VERSION = 31;
+    private static final int DATABASE_VERSION = 33;
     private final Context context;
 
     public DatabaseHelper(Context context1) {
@@ -122,6 +122,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             DownloadTaskStore.migrateLegacy(db);
         }
         if (oldVersion <= 15) DownloadTaskStore.addRepairColumns(db);
+        if (oldVersion < 32 && newVersion >= 32) DownloadTaskStore.addRetryClockColumns(db);
+        if (oldVersion < 33 && newVersion >= 33) DownloadTaskStore.addAttemptColumn(db);
         if (oldVersion <= 16) db.execSQL(SearchPlanStore.CREATE_TABLE);
         if (oldVersion <= 17) db.execSQL(Queries.ReaderBookmarkTable.CREATE_TABLE);
         if (oldVersion <= 19) TagCatalog.upgradeState(db);

@@ -796,6 +796,25 @@ public class ImporterTest {
     }
 
     @Test
+    public void importedDownloadClockEvidenceIsNeverTrusted() throws IOException {
+        restore("{\"DownloadTasks\":[{\"id_gallery\":123,\"range_start\":-1,\"range_end\":-1,"
+            + "\"title\":\"Task\",\"state\":\"NOT_STARTED\",\"failure\":\"RATE_LIMIT\","
+            + "\"queue_order\":1,\"metadata_attempts\":1,\"page_number\":-1,\"page_attempts\":0,"
+            + "\"retry_at\":1000,\"retry_duration\":1,\"retry_elapsed_start\":1,"
+            + "\"retry_elapsed_deadline\":2,\"retry_boot\":1,\"retry_installation\":\"injected\",\"attempt_in_flight\":1}]}");
+        try (android.database.Cursor cursor = database.rawQuery("SELECT retry_duration, retry_elapsed_start,"
+            + " retry_elapsed_deadline, retry_boot, retry_installation, attempt_in_flight FROM DownloadTasks WHERE id_gallery=123", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(0, cursor.getLong(0));
+            assertEquals(0, cursor.getLong(1));
+            assertEquals(0, cursor.getLong(2));
+            assertEquals(-1, cursor.getInt(3));
+            assertTrue(cursor.isNull(4));
+            assertEquals(0, cursor.getInt(5));
+        }
+    }
+
+    @Test
     public void invalidDownloadTaskRowsRollBackTheRestore() throws IOException {
         try {
             restore("{\"DownloadTasks\":[{\"id_gallery\":123,\"range_start\":3,\"range_end\":1,"

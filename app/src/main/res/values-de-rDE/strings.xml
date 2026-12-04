@@ -761,4 +761,6 @@
     <string name="status_viewer_empty">Diesem Status sind keine Galerien zugeordnet.</string>
     <string name="status_viewer_no_matches">Keine Galerien entsprechen deiner Suche.</string>
     <string name="download_tasks_first">Downloads zuerst anzeigen</string>
+    <string name="download_waiting_retry">Warten auf erneuten Versuch</string>
+    <string name="download_error_retry_unrepresentable">Die Wartezeit kann nicht überprüft oder geplant werden. Stoppe diesen Download.</string>
 </resources>

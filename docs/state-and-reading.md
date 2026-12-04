@@ -44,19 +44,55 @@ request: other applications, devices, or a shared network can consume the same
 quota. Other API operations and image CDN requests are not covered by this
 search-specific limit. The estimate is not persisted across process restarts.
 
-The page downloader uses a bounded automatic retry delay. When a restored
-deadline is farther away than that bound, it stops with the previous failure
-instead of truncating the delay and sending early. A valid server retry deadline
-handled while the task is running is persisted even if it exceeds the automatic
-wait or the retry attempt limit;
-manual retry retains a pending deadline. This is a safety fallback, not
-persistent background quota scheduling. After the deadline the user can retry
-the failed task. Deadlines use the device wall clock across process restarts.
+Page download retries retain their deadline in the task store and wait through
+delayed work, freeing the download worker for other tasks. The automatic retry
+attempt limit is unchanged. Automatic backoff includes bounded random jitter;
+a valid server retry hint remains a minimum wait. A valid server retry deadline
+is retained even when the attempt limit is reached; a manual retry before it remains
+queued until it expires. Paused and canceled tasks do not resume from a stale
+wake-up. A retry hint observed as a request finishes while its task is being
+paused or stopped by the system is retained before that task can resume. If a
+retry deadline cannot be represented, the task fails without
+automatic or manual retry and offers an explanation and the option to stop it.
+Undoing a stop restores a pending retry deadline and its attempt counts, including
+an unrepresentable deadline, so undo cannot send a request before the wait ends.
+When a stopped request has already received a retry hint, its cleanup completes
+before undo restores the task, allowing that hint to be included in the wait.
+During a process lifetime, a retry with verified clock identity uses elapsed
+time. On restoration within the same installation and boot, its recorded elapsed
+deadline remains authoritative. After a change of boot or installation, the
+full recorded delay starts again and is saved before a retry can be sent.
+Records without verifiable clock information stop safely and offer an
+explanation and a stop action. This includes tasks restored from portable
+backups and older records without clock evidence.
+
+The task database records local retry-clock fields when the installation identity
+and boot count are available. They are excluded from portable backups, so older
+app versions can still read exported download rows. A portable backup therefore
+does not carry the clock evidence needed for the verified recovery path. Import
+also discards any such fields supplied by a backup, because a portable file
+cannot establish that its monotonic-clock data belongs to the current device.
 
 Download workers wait for the persisted queue to be loaded before selecting a
 task. Queue loading is performed once per restore generation; a backup restore
 invalidates the previous queue before the new generation is loaded. Failure to
 load the queue causes the worker to retry instead of reporting completion.
+Before a new task is persisted, enqueueing also registers a delayed recovery
+wake; if registration fails, the task is not added. The wake remains available
+to reconcile the queue if the ordinary worker is not successfully scheduled.
+Before processing queued tasks or reconciling waits, a worker registers a delayed
+recovery wake. Successful reconciliation cancels its own wake; interruption or
+failure leaves it to recheck the persisted queue. This narrows the crash window
+between saving a retry deadline and scheduling its normal wake. Android may
+delay work or prevent it after force-stop; it is not an exact timing guarantee.
+When the system stops a running download worker, its active task is requeued;
+a task explicitly paused or canceled by the user retains that state. A stop
+before task activation prevents the selected task from starting a new request.
+An attempt reserved before a metadata or page request is recorded locally. If
+the process exits before its result is recorded, queue recovery returns that
+reservation to the attempt budget and saves the recovered state before sending
+another request. Portable backups exclude this local in-flight marker and export
+the attempt budget as if an unfinished reservation had been returned.
 
 ## Reading positions
 
@@ -267,9 +303,9 @@ range, allowing the downloader to skip completed pages. Stopping does not remove
 favorites, custom statuses or reading positions.
 
 Each metadata request and page has at most four attempts, with exponential
-backoff from one second and a 30-second delay ceiling. A valid `Retry-After`
-above that ceiling stops automatic retries instead of retrying early. This
-policy applies to the existing page downloader, not the API archive endpoint.
+backoff from one second capped at 30 seconds. A valid longer `Retry-After` is
+honored through delayed work. This policy applies to the existing page
+downloader, not the API archive endpoint.
 Legacy download tasks without saved intent start paused.
 Pages are validated in a temporary sibling file before replacing the final
 filename. Stopping removes the queued download row; if Undo is not used, its

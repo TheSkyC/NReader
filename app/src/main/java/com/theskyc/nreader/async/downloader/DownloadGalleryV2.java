@@ -8,6 +8,7 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.work.OneTimeWorkRequest;
+import androidx.work.ExistingWorkPolicy;
 import androidx.work.WorkManager;
 import androidx.work.WorkRequest;
 import androidx.work.Worker;
@@ -27,19 +28,26 @@ import com.theskyc.nreader.utility.Utility;
 import org.json.JSONException;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public class DownloadGalleryV2 extends Worker {
     private static final ReentrantLock lock = new ReentrantLock();
+    private static final Object enqueueHandoff = new Object();
     private volatile GalleryDownloaderV2 currentDownload;
 
     @Override
     public void onStopped() {
         GalleryDownloaderV2 downloader = currentDownload;
-        if (downloader != null) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+        if (downloader != null) downloader.requeueIfRunning();
     }
 
     public DownloadGalleryV2(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -83,9 +91,13 @@ public class DownloadGalleryV2 extends Worker {
         DownloadTaskStore.execute(() -> {
             int error = 0;
             try {
-                if (DownloadQueue.add(manager, expectedGeneration)) startWork(application);
-                else if (expectedGeneration < 0 || expectedGeneration == DownloadTaskStore.generation())
-                    error = com.theskyc.nreader.R.string.download_conflicting_task;
+                synchronized (enqueueHandoff) {
+                    if (scheduleRecovery(application) == null)
+                        throw new IllegalStateException("Unable to protect queued download");
+                    if (DownloadQueue.add(manager, expectedGeneration)) startWork(application);
+                    else if (expectedGeneration < 0 || expectedGeneration == DownloadTaskStore.generation())
+                        error = com.theskyc.nreader.R.string.download_conflicting_task;
+                }
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to enqueue download", exception);
                 error = com.theskyc.nreader.R.string.download_error_storage;
@@ -164,33 +176,99 @@ public class DownloadGalleryV2 extends Worker {
     @NonNull
     @Override
     public Result doWork() {
+        UUID recoveryId = null;
+        boolean reconciled = false;
         try {
             lock.lockInterruptibly();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            return Result.success();
+            return Result.retry();
         }
         try {
             try {
-                DownloadTaskStore.loadIntoQueue(getApplicationContext());
+                synchronized (enqueueHandoff) {
+                    DownloadTaskStore.loadIntoQueue(getApplicationContext());
+                }
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to restore download queue for worker", exception);
                 return Result.retry();
             }
+            recoveryId = scheduleRecovery(getApplicationContext());
+            if (recoveryId == null) return Result.retry();
+            Set<GalleryDownloaderV2> scheduled = new HashSet<>();
             GalleryDownloaderManager entry = DownloadQueue.fetch();
             while (entry != null && !isStopped()) {
                 LogUtility.d("Downloading: " + entry.downloader().getId());
                 currentDownload = entry.downloader();
                 if (isStopped()) break;
-                currentDownload.runDownload();
+                scheduled.remove(currentDownload);
+                currentDownload.runDownload(this::isStopped);
+                GalleryDownloaderV2 completed = currentDownload;
                 currentDownload = null;
+                if (!isStopped() && completed.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED) {
+                    if (!scheduleRetry(completed)) return Result.retry();
+                    scheduled.add(completed);
+                }
                 entry = DownloadQueue.fetch();
             }
+            if (!isStopped() && !scheduleWaitingTasks(scheduled)) return Result.retry();
+            reconciled = !isStopped();
         } finally {
             currentDownload = null;
             lock.unlock();
+            if (reconciled && recoveryId != null) {
+                try {
+                    WorkManager.getInstance(getApplicationContext()).cancelWorkById(recoveryId);
+                } catch (RuntimeException exception) {
+                    LogUtility.w("Unable to cancel download queue recovery", exception);
+                }
+            }
         }
         return Result.success();
+    }
+
+    @Nullable
+    private static UUID scheduleRecovery(Context context) {
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DownloadRetryWorker.class)
+            .addTag("download-queue-recovery")
+            .setInitialDelay(15, TimeUnit.MINUTES).build();
+        try {
+            WorkManager.getInstance(context).enqueue(request).getResult().get(15, TimeUnit.SECONDS);
+            return request.getId();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+            LogUtility.e("Unable to schedule download queue recovery", exception);
+        }
+        return null;
+    }
+
+    private boolean scheduleWaitingTasks(Set<GalleryDownloaderV2> scheduled) {
+        for (GalleryDownloaderV2 downloader : DownloadQueue.getDownloaders()) {
+            if (downloader.getStatus() != GalleryDownloaderV2.Status.NOT_STARTED) continue;
+            if (downloader.isWaitingForRetry() && scheduled.contains(downloader)) continue;
+            if (!scheduleRetry(downloader)) return false;
+        }
+        return true;
+    }
+
+    private boolean scheduleRetry(GalleryDownloaderV2 downloader) {
+        if (!downloader.persistRetryWait()) return false;
+        long delay = Math.min(downloader.retryWaitMillis(), TimeUnit.DAYS.toMillis(1));
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DownloadRetryWorker.class)
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS).build();
+        try {
+            WorkManager.getInstance(getApplicationContext()).enqueueUniqueWork(
+                "download-retry-" + downloader.getId(), ExistingWorkPolicy.REPLACE, request)
+                .getResult().get(15, TimeUnit.SECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+            LogUtility.e("Unable to schedule download retry", exception);
+            return false;
+        }
+        return true;
     }
 
 

@@ -531,11 +531,17 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
                 });
                 break;
             case NOT_STARTED:
-                holder.playButton.setImageResource(R.drawable.ic_play);
-                holder.playButton.setOnClickListener(v -> DownloadQueue.givePriority(downloader));
+                holder.playButton.setImageResource(downloader.isWaitingForRetry() ? R.drawable.ic_pause : R.drawable.ic_play);
+                holder.playButton.setOnClickListener(v -> {
+                    if (downloader.isWaitingForRetry()) {
+                        downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+                        notifyItemChanged(position);
+                    } else DownloadQueue.givePriority(downloader);
+                });
                 break;
         }
         holder.progress.setText(context.getString(R.string.percentage_format, percentage));
+        if (downloader.isWaitingForRetry()) holder.progress.setText(R.string.download_waiting_retry);
         if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED) {
             holder.progress.setText(R.string.download_failed);
             holder.progress.setContentDescription(context.getString(failureMessage(downloader)));
@@ -545,8 +551,10 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
             holder.progress.setOnClickListener(null);
         }
         holder.playButton.setContentDescription(context.getString(downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
+            || downloader.isWaitingForRetry()
             ? R.string.pause_download : R.string.start_download));
-        holder.progress.setVisibility(downloader.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED ? View.GONE : View.VISIBLE);
+        holder.progress.setVisibility(downloader.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED
+            && !downloader.isWaitingForRetry() ? View.GONE : View.VISIBLE);
         holder.progressBar.setProgress(percentage);
         holder.progressBar.setIndeterminate(downloader.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED);
         Global.setTint(context, holder.playButton.getDrawable());
@@ -558,6 +566,7 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
     }
 
     private int failureMessage(GalleryDownloaderV2 downloader) {
+        if (downloader.hasUnrepresentableRetry()) return R.string.download_error_retry_unrepresentable;
         switch (downloader.getFailure()) {
             case AUTHENTICATION: return R.string.download_error_authentication;
             case RATE_LIMIT: return R.string.download_error_rate_limit;
@@ -569,16 +578,17 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
     }
 
     private void showFailure(GalleryDownloaderV2 downloader) {
-        new MaterialAlertDialogBuilder(context)
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.download_failed)
-            .setMessage(failureMessage(downloader))
-            .setPositiveButton(R.string.retry, (dialog, which) -> {
+            .setMessage(failureMessage(downloader));
+        if (!downloader.hasUnrepresentableRetry()) {
+            builder.setPositiveButton(R.string.retry, (dialog, which) -> {
                 downloader.retry();
                 DownloadGalleryV2.startWork(context);
                 notifyDataSetChanged();
-            })
-            .setNegativeButton(R.string.cancel, null)
-            .show();
+            });
+        }
+        builder.setNegativeButton(R.string.cancel, null).show();
     }
 
     @Override

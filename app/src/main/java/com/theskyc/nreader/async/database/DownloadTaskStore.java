@@ -32,7 +32,13 @@ public final class DownloadTaskStore {
         + "metadata_attempts INTEGER NOT NULL DEFAULT 0 CHECK(metadata_attempts BETWEEN 0 AND 4),"
         + "page_number INTEGER NOT NULL DEFAULT -1 CHECK(page_number BETWEEN -1 AND 10000),"
         + "page_attempts INTEGER NOT NULL DEFAULT 0 CHECK(page_attempts BETWEEN 0 AND 4),"
-        + "retry_at INTEGER NOT NULL DEFAULT 0 CHECK(retry_at >= 0));";
+        + "attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2),"
+        + "retry_at INTEGER NOT NULL DEFAULT 0 CHECK(retry_at >= 0),"
+        + "retry_duration INTEGER NOT NULL DEFAULT 0 CHECK(retry_duration >= 0),"
+        + "retry_elapsed_start INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_start >= 0),"
+        + "retry_elapsed_deadline INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_deadline >= 0),"
+        + "retry_boot INTEGER NOT NULL DEFAULT -1 CHECK(retry_boot >= -1),"
+        + "retry_installation TEXT);";
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final Object storageLock = new Object();
     private static final Object hydrationLock = new Object();
@@ -93,6 +99,10 @@ public final class DownloadTaskStore {
             List<GalleryDownloaderManager> tasks;
             synchronized (storageLock) {
                 tasks = loadLocked(context);
+                for (GalleryDownloaderManager task : tasks) {
+                    if (!task.downloader().persistRestoredState())
+                        throw new IllegalStateException("Unable to persist restored download state");
+                }
             }
             for (GalleryDownloaderManager task : tasks) DownloadQueue.addRestored(task);
             loadedGeneration = currentGeneration;
@@ -130,6 +140,19 @@ public final class DownloadTaskStore {
     public static void addRepairColumns(SQLiteDatabase db) {
         if (!hasColumn(db, TABLE_NAME, "target_path")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN target_path TEXT");
         if (!hasColumn(db, TABLE_NAME, "repair_pages")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN repair_pages TEXT");
+    }
+
+    public static void addRetryClockColumns(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "retry_duration")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN retry_duration INTEGER NOT NULL DEFAULT 0 CHECK(retry_duration >= 0)");
+        if (!hasColumn(db, TABLE_NAME, "retry_elapsed_start")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN retry_elapsed_start INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_start >= 0)");
+        if (!hasColumn(db, TABLE_NAME, "retry_elapsed_deadline")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN retry_elapsed_deadline INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_deadline >= 0)");
+        if (!hasColumn(db, TABLE_NAME, "retry_boot")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN retry_boot INTEGER NOT NULL DEFAULT -1 CHECK(retry_boot >= -1)");
+        if (!hasColumn(db, TABLE_NAME, "retry_installation")) db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN retry_installation TEXT");
+    }
+
+    public static void addAttemptColumn(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "attempt_in_flight"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2)");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {

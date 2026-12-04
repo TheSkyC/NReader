@@ -17,6 +17,7 @@ import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -35,6 +36,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
@@ -46,6 +48,7 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class DownloadLifecycleTest {
+    @Rule public final com.theskyc.nreader.WorkManagerTestScope workManagerScope = new com.theskyc.nreader.WorkManagerTestScope();
     private Context context;
     private DatabaseHelper database;
     private File root;
@@ -53,6 +56,7 @@ public class DownloadLifecycleTest {
     @Before
     public void setUp() throws IOException {
         context = RuntimeEnvironment.getApplication();
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 1);
         context.deleteDatabase("Entries.db");
         database = new DatabaseHelper(context);
         database.getWritableDatabase();
@@ -62,11 +66,197 @@ public class DownloadLifecycleTest {
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws IOException {
+        DownloadTaskStore.restore(null, () -> { });
         database.close();
         Global.client = null;
         Global.recursiveDelete(root);
         Global.DOWNLOADFOLDER = null;
+    }
+
+    @Test
+    public void stopBeforeActivationDoesNotStartARequest() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            calls.incrementAndGet();
+            throw new IOException("Unexpected request");
+        }).build();
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        CountDownLatch atActivation = new CountDownLatch(1);
+        CountDownLatch continueActivation = new CountDownLatch(1);
+        AtomicBoolean stopped = new AtomicBoolean();
+        Thread worker = new Thread(() -> downloader.runDownload(() -> {
+            atActivation.countDown();
+            try {
+                if (!continueActivation.await(5, TimeUnit.SECONDS)) return true;
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return true;
+            }
+            return stopped.get();
+        }));
+        worker.start();
+        try {
+            assertTrue(atActivation.await(5, TimeUnit.SECONDS));
+            stopped.set(true);
+            Thread callback = new Thread(downloader::requeueIfRunning);
+            callback.start();
+            continueActivation.countDown();
+            callback.join(5000);
+            assertFalse(callback.isAlive());
+            worker.join(5000);
+            assertFalse(worker.isAlive());
+            assertEquals(0, calls.get());
+            assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        } finally {
+            continueActivation.countDown();
+            worker.join(5000);
+        }
+    }
+
+    @Test
+    public void verifiedRetryRecoveryIgnoresWallClockAndRebasesOnReboot() {
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 21);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Rate limited").header("Retry-After", "60")
+                .body(ResponseBody.create(null, "{}")).build()).build();
+        GalleryDownloaderV2 original = new GalleryDownloaderV2(context, "Clock test", null, 123);
+        original.enablePersistence();
+        assertTrue(original.persistNow());
+        original.runDownload();
+        android.content.ContentValues stored = original.snapshot();
+        stored.put("retry_at", 1L);
+        assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), stored));
+        GalleryDownloaderV2 sameBoot = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123).findFirst().get().downloader();
+        assertTrue(sameBoot.isWaitingForRetry());
+        assertEquals(stored.getAsLong("retry_elapsed_deadline"), sameBoot.snapshot().getAsLong("retry_elapsed_deadline"));
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 22);
+        try {
+            DownloadTaskStore.restore(null, () -> { });
+        } catch (IOException exception) {
+            throw new AssertionError(exception);
+        }
+        DownloadTaskStore.loadIntoQueue(context);
+        GalleryDownloaderV2 rebooted = DownloadQueue.getDownloaders().stream()
+            .filter(task -> task.getId() == 123).findFirst().get();
+        android.content.ContentValues rebased = rebooted.snapshot();
+        assertEquals(22, rebased.getAsInteger("retry_boot").intValue());
+        assertTrue(rebooted.retryWaitMillis() > 59000);
+        GalleryDownloaderV2 again = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123).findFirst().get().downloader();
+        assertEquals(rebased.getAsLong("retry_elapsed_deadline"), again.snapshot().getAsLong("retry_elapsed_deadline"));
+    }
+
+    @Test
+    public void rebootPersistsRetryClockForPausedAndFailedTasks() throws IOException {
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 31);
+        RetryClockIdentity.Identity identity = RetryClockIdentity.read(context);
+        assertNotNull(identity);
+        for (String state : new String[]{"PAUSED", "FAILED"}) {
+            int id = state.equals("PAUSED") ? 124 : 125;
+            GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Clock test", null, id);
+            task.enablePersistence();
+            android.content.ContentValues saved = task.snapshot();
+            long started = android.os.SystemClock.elapsedRealtime();
+            saved.put("state", state);
+            saved.put("retry_at", System.currentTimeMillis() + 60000);
+            saved.put("retry_duration", 60000);
+            saved.put("retry_elapsed_start", started);
+            saved.put("retry_elapsed_deadline", started + 60000);
+            saved.put("retry_boot", identity.boot);
+            saved.put("retry_installation", identity.installation);
+            assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+        }
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 32);
+        DownloadTaskStore.restore(null, () -> { });
+        DownloadTaskStore.loadIntoQueue(context);
+        java.util.List<GalleryDownloaderV2> first = DownloadQueue.getDownloaders();
+        for (GalleryDownloaderV2 task : first) {
+            int id = task.getId();
+            if (id != 124 && id != 125) continue;
+            android.content.ContentValues rebased = task.snapshot();
+            assertEquals(id == 124 ? "PAUSED" : "FAILED", rebased.getAsString("state"));
+            assertEquals(32, rebased.getAsInteger("retry_boot").intValue());
+            try (android.database.Cursor cursor = database.getReadableDatabase().query(
+                    DownloadTaskStore.TABLE_NAME, new String[]{"retry_boot", "retry_elapsed_deadline"},
+                    "id_gallery=?", new String[]{Integer.toString(id)}, null, null, null)) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(32, cursor.getInt(0));
+                assertEquals(rebased.getAsLong("retry_elapsed_deadline").longValue(), cursor.getLong(1));
+            }
+        }
+    }
+
+    @Test
+    public void queueRecoveryReturnsUnfinishedAttemptToBudget() throws IOException {
+        for (int kind = 1; kind <= 2; kind++) {
+            GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Interrupted", null, 140 + kind);
+            task.enablePersistence();
+            android.content.ContentValues saved = task.snapshot();
+            saved.put("state", kind == 1 ? "DOWNLOADING" : "PAUSED");
+            saved.put("metadata_attempts", kind == 1 ? 4 : 0);
+            saved.put("page_attempts", kind == 2 ? 4 : 0);
+            saved.put("page_number", kind == 2 ? 3 : -1);
+            saved.put("attempt_in_flight", kind);
+            assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+        }
+        DownloadTaskStore.restore(null, () -> { });
+        DownloadTaskStore.loadIntoQueue(context);
+        try (android.database.Cursor cursor = database.getReadableDatabase().query(
+                DownloadTaskStore.TABLE_NAME, new String[]{"state", "metadata_attempts", "page_attempts", "attempt_in_flight"},
+                "id_gallery IN (141,142)", null, null, null, "id_gallery")) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("NOT_STARTED", cursor.getString(0));
+            assertEquals(3, cursor.getInt(1));
+            assertEquals(0, cursor.getInt(3));
+            assertTrue(cursor.moveToNext());
+            assertEquals("PAUSED", cursor.getString(0));
+            assertEquals(3, cursor.getInt(2));
+            assertEquals(0, cursor.getInt(3));
+        }
+        DownloadTaskStore.restore(null, () -> { });
+        DownloadTaskStore.loadIntoQueue(context);
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT metadata_attempts, page_attempts FROM DownloadTasks WHERE id_gallery IN (141,142) ORDER BY id_gallery", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(3, cursor.getInt(0));
+            assertTrue(cursor.moveToNext());
+            assertEquals(3, cursor.getInt(1));
+        }
+    }
+
+    @Test
+    public void retryClockEvidenceSurvivesTaskReload() {
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 17);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Rate limited").header("Retry-After", "60")
+                .body(ResponseBody.create(null, "{}")).build()).build();
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Clock test", null, 123);
+        downloader.enablePersistence();
+        assertTrue(downloader.persistNow());
+        downloader.runDownload();
+        android.content.ContentValues original = downloader.snapshot();
+        assertEquals(17, original.getAsInteger("retry_boot").intValue());
+        assertNotNull(original.getAsString("retry_installation"));
+        assertTrue(original.getAsLong("retry_duration") >= 60000);
+        assertEquals(original.getAsLong("retry_elapsed_start") + original.getAsLong("retry_duration"),
+            original.getAsLong("retry_elapsed_deadline").longValue());
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        android.content.ContentValues afterReload = restored.snapshot();
+        assertEquals(original.getAsLong("retry_duration"), afterReload.getAsLong("retry_duration"));
+        assertEquals(original.getAsLong("retry_elapsed_start"), afterReload.getAsLong("retry_elapsed_start"));
+        assertEquals(original.getAsLong("retry_elapsed_deadline"), afterReload.getAsLong("retry_elapsed_deadline"));
+        assertEquals(original.getAsString("retry_installation"), afterReload.getAsString("retry_installation"));
+        assertTrue(restored.persistNow());
+        GalleryDownloaderV2 restoredAgain = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(original.getAsLong("retry_elapsed_deadline"), restoredAgain.snapshot().getAsLong("retry_elapsed_deadline"));
     }
 
     @Test
@@ -84,7 +274,7 @@ public class DownloadLifecycleTest {
         long before = System.currentTimeMillis();
         downloader.runDownload();
         assertEquals(1, calls.get());
-        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
         assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
         assertFalse(downloader.canBeFetched());
         CountDownLatch stored = new CountDownLatch(1);
@@ -97,7 +287,7 @@ public class DownloadLifecycleTest {
         restored.retry();
         restored.runDownload();
         assertEquals(1, calls.get());
-        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, restored.getStatus());
     }
 
     @Test
@@ -113,32 +303,88 @@ public class DownloadLifecycleTest {
         assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
         assertTrue(downloader.snapshot().getAsLong("retry_at") >= before + 60000);
         downloader.retry();
-        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertFalse(downloader.canBeFetched());
+        downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
         org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", System.currentTimeMillis() - 1);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "retryElapsedUntil", 0L);
         downloader.retry();
         assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
     }
 
     @Test
-    public void pausingRetryWaitDoesNotEraseDeadline() throws Exception {
+    public void successfulMetadataResetsAttemptsForRecovery() throws Exception {
+        GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Metadata recovery", null, 123);
+        task.enablePersistence();
+        org.robolectric.util.ReflectionHelpers.setField(task, "working", true);
+        org.robolectric.util.ReflectionHelpers.setField(task, "metadataAttempts", 4);
+        Gallery gallery = new Gallery(context, "{\"id\":123,\"num_pages\":1,\"title\":{\"pretty\":\"Metadata recovery\"},"
+            + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(task, "setGallery",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Gallery.class, gallery));
+        CountDownLatch stored = new CountDownLatch(1);
+        DownloadTaskStore.execute(stored::countDown);
+        assertTrue(stored.await(5, TimeUnit.SECONDS));
+
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(item -> item.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(0, restored.snapshot().getAsInteger("metadata_attempts").intValue());
+    }
+
+    @Test
+    public void pausingRetryWaitDoesNotEraseDeadline() {
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
-        downloader.setStatus(GalleryDownloaderV2.Status.DOWNLOADING);
         org.robolectric.util.ReflectionHelpers.setField(downloader, "failure", DownloadFailure.RATE_LIMIT);
         long deadline = System.currentTimeMillis() + 10000;
         org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", deadline);
-        CountDownLatch started = new CountDownLatch(1);
-        Thread waiter = new Thread(() -> {
-            started.countDown();
-            org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "awaitRetry");
-        });
-        waiter.start();
-        assertTrue(started.await(5, TimeUnit.SECONDS));
         downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
-        waiter.join(5000);
-        assertFalse(waiter.isAlive());
         assertEquals(deadline, downloader.snapshot().getAsLong("retry_at").longValue());
         downloader.retry();
-        assertEquals(GalleryDownloaderV2.Status.PAUSED, downloader.getStatus());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertFalse(downloader.canBeFetched());
+    }
+
+    @Test
+    public void resumeDuringRetryTransitionPreservesAutomaticAttemptCount() {
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Rate limited").header("Retry-After", "60")
+                .body(ResponseBody.create(null, "{}")).build()).build();
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        java.util.concurrent.atomic.AtomicBoolean resumed = new java.util.concurrent.atomic.AtomicBoolean();
+        downloader.addObserver(new DownloadObserver() {
+            @Override public void triggerStartDownload(GalleryDownloaderV2 ignored) {}
+            @Override public void triggerUpdateProgress(GalleryDownloaderV2 ignored, int reach, int total) {}
+            @Override public void triggerEndDownload(GalleryDownloaderV2 ignored) {}
+            @Override public void triggerCancelDownload(GalleryDownloaderV2 ignored) {}
+            @Override public void triggerPauseDownload(GalleryDownloaderV2 task) {
+                if (task.isWaitingForRetry() && resumed.compareAndSet(false, true)) {
+                    task.setStatus(GalleryDownloaderV2.Status.PAUSED);
+                    task.retry();
+                }
+            }
+        });
+
+        downloader.runDownload();
+
+        assertTrue(resumed.get());
+        assertTrue(downloader.isWaitingForRetry());
+        assertEquals(1, downloader.snapshot().getAsInteger("metadata_attempts").intValue());
+    }
+
+    @Test
+    public void advancingWallDeadlineDoesNotBypassElapsedWait() {
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Rate limited").header("Retry-After", "60")
+                .body(ResponseBody.create(null, "{}")).build()).build();
+        GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Clock test", null, 123);
+        task.runDownload();
+        org.robolectric.util.ReflectionHelpers.setField(task, "retryAt", System.currentTimeMillis() - 1);
+        assertTrue(task.isWaitingForRetry());
+        assertFalse(task.canBeFetched());
     }
 
     @Test
@@ -164,6 +410,9 @@ public class DownloadLifecycleTest {
         assertEquals(0, calls.get());
         assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
         assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
+        assertTrue(downloader.hasUnrepresentableRetry());
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
         CountDownLatch stored = new CountDownLatch(1);
         DownloadTaskStore.execute(stored::countDown);
         assertTrue(stored.await(5, TimeUnit.SECONDS));
@@ -172,7 +421,7 @@ public class DownloadLifecycleTest {
             .findFirst().orElseThrow(AssertionError::new).downloader();
         assertEquals(GalleryDownloaderV2.Status.FAILED, persisted.getStatus());
         assertEquals(DownloadFailure.RATE_LIMIT, persisted.getFailure());
-        assertEquals(deadline, persisted.snapshot().getAsLong("retry_at").longValue());
+        assertTrue(persisted.hasUnrepresentableRetry());
     }
 
     @Test
@@ -240,6 +489,7 @@ public class DownloadLifecycleTest {
             downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
             assertTrue(canceled.await(5, TimeUnit.SECONDS));
             downloader.retry();
+            assertEquals("NOT_STARTED", downloader.snapshot().getAsString("state"));
         } finally {
             release.countDown();
             worker.join(5000);
@@ -450,6 +700,13 @@ public class DownloadLifecycleTest {
 
     @Test
     public void undoingStoppedHandlePreservesFilesAndRestoresRequestedRange() throws Exception {
+        ExecutorService workExecutor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context,
+            new androidx.work.Configuration.Builder().setExecutor(workExecutor).build(),
+            androidx.work.testing.WorkManagerTestInitHelper.ExecutorsMode.PRESERVE_EXECUTORS);
+        java.util.concurrent.locks.ReentrantLock workerLock = org.robolectric.util.ReflectionHelpers.getStaticField(
+            DownloadGalleryV2.class, "lock");
+        workerLock.lock();
         Gallery gallery = new Gallery(null, "{\"id\":134,\"num_pages\":2,\"title\":{\"pretty\":\"Undo handle\"},"
             + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
             + "\"pages\":[{\"path\":\"galleries/1/1.png\"},{\"path\":\"galleries/1/2.png\"}]}", null, false);
@@ -498,6 +755,8 @@ public class DownloadLifecycleTest {
             DownloadQueue.remove(replacement, false);
         } finally {
             host.pause().stop().destroy();
+            workerLock.unlock();
+            workExecutor.shutdownNow();
         }
     }
 

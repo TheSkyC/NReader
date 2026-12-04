@@ -35,6 +35,9 @@ public final class StoppedDownload {
     private final long generation;
     private final DeferredDownloadCleanup.Lease lease;
     private final Executor cleanupExecutor;
+    private final GalleryDownloaderV2 stoppedTask;
+    private final GalleryDownloaderV2.Status previousStatus;
+    private final GalleryDownloaderV2.RetryState initialRetryState;
     private WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(null);
     private Decision decision = Decision.PENDING;
     private boolean ready;
@@ -42,7 +45,8 @@ public final class StoppedDownload {
     private File folder;
 
     StoppedDownload(Context application, GalleryDownloaderV2 downloader, long generation,
-                    DeferredDownloadCleanup.Lease lease, Executor cleanupExecutor) {
+                    DeferredDownloadCleanup.Lease lease, Executor cleanupExecutor,
+                    GalleryDownloaderV2.Status previousStatus, GalleryDownloaderV2.RetryState initialRetryState) {
         this.application = application;
         this.gallery = downloader.getGallery();
         this.title = downloader.getPathTitle();
@@ -55,6 +59,9 @@ public final class StoppedDownload {
         this.generation = generation;
         this.lease = lease;
         this.cleanupExecutor = cleanupExecutor;
+        this.stoppedTask = downloader;
+        this.previousStatus = previousStatus;
+        this.initialRetryState = initialRetryState;
     }
 
     public synchronized void undo(GeneralActivity activity) {
@@ -102,6 +109,8 @@ public final class StoppedDownload {
                 : new GalleryDownloaderManager(application, gallery, start, end);
             if (repairFolder != null && repairPages != null)
                 replacement.downloader().configureRepair(repairFolder, repairPages);
+            GalleryDownloaderV2.RetryState retryState = stoppedTask.stoppedRetryState(previousStatus);
+            replacement.downloader().restoreRetryState(retryState == null ? initialRetryState : retryState);
             GeneralActivity host = feedbackHost.get();
             Context context = host == null || host.isFinishing() || host.isDestroyed() ? application : host;
             DownloadGalleryV2.enqueue(context, replacement, generation);

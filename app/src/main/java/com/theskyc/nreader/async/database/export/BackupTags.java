@@ -8,6 +8,7 @@ import android.util.JsonToken;
 
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.database.TagCatalog;
 
 import java.io.IOException;
@@ -38,6 +39,13 @@ final class BackupTags {
                 return db.rawQuery("SELECT r.idTag, COALESCE(t.name, r.name) AS name, r.type, r.status"
                     + " FROM TagRules r LEFT JOIN Tags t ON t.idTag = r.idTag AND t.type = r.type"
                     + " ORDER BY r.idTag", null);
+            case DownloadTaskStore.TABLE_NAME:
+                return db.rawQuery("SELECT id_gallery, range_start, range_end, title, thumbnail, metadata,"
+                    + " target_path, repair_pages, state, failure, queue_order, revision,"
+                    + " CASE WHEN attempt_in_flight=1 AND metadata_attempts>0 THEN metadata_attempts-1"
+                    + " ELSE metadata_attempts END AS metadata_attempts, page_number,"
+                    + " CASE WHEN attempt_in_flight=2 AND page_attempts>0 THEN page_attempts-1"
+                    + " ELSE page_attempts END AS page_attempts, retry_at FROM DownloadTasks", null);
             default:
                 return db.query(table, null, null, null, null, null, null);
         }
