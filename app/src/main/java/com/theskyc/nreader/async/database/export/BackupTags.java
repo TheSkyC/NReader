@@ -30,7 +30,7 @@ final class BackupTags {
         return REFERENCES.equals(table) || RULES.equals(table) || LEGACY.equals(table);
     }
 
-    static Cursor exportRows(SQLiteDatabase db, String table) {
+    static Cursor exportRows(SQLiteDatabase db, String table) throws IOException {
         switch (table) {
             case REFERENCES:
                 return db.rawQuery("SELECT idTag, name, type, MAX(count, 0) AS count FROM Tags WHERE idTag > 0 AND idTag IN ("
@@ -40,6 +40,9 @@ final class BackupTags {
                     + " FROM TagRules r LEFT JOIN Tags t ON t.idTag = r.idTag AND t.type = r.type"
                     + " ORDER BY r.idTag", null);
             case DownloadTaskStore.TABLE_NAME:
+                try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE archive_state!='NONE' OR archive_attempt_id IS NOT NULL LIMIT 1", null)) {
+                    if (pending.moveToFirst()) throw new IOException("Archive tasks cannot be exported yet");
+                }
                 return db.rawQuery("SELECT id_gallery, range_start, range_end, title, thumbnail, metadata,"
                     + " target_path, repair_pages, state, failure, queue_order, revision,"
                     + " CASE WHEN attempt_in_flight=1 AND metadata_attempts>0 THEN metadata_attempts-1"

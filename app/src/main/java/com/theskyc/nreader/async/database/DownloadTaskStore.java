@@ -5,6 +5,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderManager;
@@ -34,6 +35,8 @@ public final class DownloadTaskStore {
         + "page_number INTEGER NOT NULL DEFAULT -1 CHECK(page_number BETWEEN -1 AND 10000),"
         + "page_attempts INTEGER NOT NULL DEFAULT 0 CHECK(page_attempts BETWEEN 0 AND 4),"
         + "attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2),"
+        + "archive_state TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_state IN ('NONE','REQUESTING','UNKNOWN')),"
+        + "archive_attempt_id TEXT CHECK(archive_attempt_id IS NULL OR length(archive_attempt_id)=32),"
         + "retry_at INTEGER NOT NULL DEFAULT 0 CHECK(retry_at >= 0),"
         + "retry_duration INTEGER NOT NULL DEFAULT 0 CHECK(retry_duration >= 0),"
         + "retry_elapsed_start INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_start >= 0),"
@@ -84,8 +87,57 @@ public final class DownloadTaskStore {
     private static void requireIdentity(ContentValues values) {
         String taskId = values.getAsString("task_id");
         if (values.getAsLong("id_gallery") == null || values.getAsLong("revision") == null
-            || taskId == null || !taskId.matches("[0-9a-f]{32}"))
+            || taskId == null || !taskId.matches("[0-9a-f]{32}")
+            || values.containsKey("archive_state") || values.containsKey("archive_attempt_id"))
             throw new IllegalArgumentException("Invalid download task identity");
+    }
+
+    @Nullable
+    public static String beginArchiveAttempt(long epoch, int id, String taskId) {
+        String attemptId = java.util.UUID.randomUUID().toString().replace("-", "");
+        requireArchiveIdentity(id, taskId, attemptId);
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return null;
+            ContentValues values = new ContentValues();
+            values.put("archive_state", "REQUESTING");
+            values.put("archive_attempt_id", attemptId);
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_state='NONE' AND archive_attempt_id IS NULL",
+                new String[]{Integer.toString(id), taskId}) == 1 ? attemptId : null;
+        }
+    }
+
+    public static boolean markArchiveOutcomeUnknown(long epoch, int id, String taskId, String attemptId) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("archive_state", "UNKNOWN");
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='REQUESTING'",
+                new String[]{Integer.toString(id), taskId, attemptId}) == 1;
+        }
+    }
+
+    @Nullable
+    public static String beginExplicitArchiveRetry(long epoch, int id, String taskId, String previousAttemptId) {
+        requireArchiveIdentity(id, taskId, previousAttemptId);
+        String attemptId = java.util.UUID.randomUUID().toString().replace("-", "");
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return null;
+            ContentValues values = new ContentValues();
+            values.put("archive_state", "REQUESTING");
+            values.put("archive_attempt_id", attemptId);
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN'",
+                new String[]{Integer.toString(id), taskId, previousAttemptId}) == 1 ? attemptId : null;
+        }
+    }
+
+    private static void requireArchiveIdentity(int id, String taskId, String attemptId) {
+        if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")
+            || attemptId == null || !attemptId.matches("[0-9a-f]{32}"))
+            throw new IllegalArgumentException("Invalid archive attempt identity");
     }
 
     public static void remove(long epoch, int id, String taskId) {
@@ -99,7 +151,8 @@ public final class DownloadTaskStore {
                 SQLiteDatabase db = Database.getDatabase();
                 db.beginTransaction();
                 try {
-                    int removed = db.delete(TABLE_NAME, "id_gallery=? AND task_id=?",
+                    int removed = db.delete(TABLE_NAME, "id_gallery=? AND task_id=?"
+                            + " AND archive_state='NONE' AND archive_attempt_id IS NULL",
                         new String[]{Integer.toString(id), taskId});
                     if (removed != 1) return false;
                     Queries.DownloadTable.removeGallery(id);
@@ -127,6 +180,7 @@ public final class DownloadTaskStore {
             if (loadedGeneration == currentGeneration) return;
             List<GalleryDownloaderManager> tasks;
             synchronized (storageLock) {
+                Database.getDatabase().execSQL("UPDATE DownloadTasks SET archive_state='UNKNOWN' WHERE archive_state='REQUESTING'");
                 tasks = loadLocked(context);
                 for (GalleryDownloaderManager task : tasks) {
                     if (!task.downloader().persistRestoredState())
@@ -144,6 +198,11 @@ public final class DownloadTaskStore {
         try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null, null, null, null, null, "queue_order, id_gallery")) {
             while (cursor.moveToNext()) {
                 try {
+                    if (!"NONE".equals(cursor.getString(cursor.getColumnIndexOrThrow("archive_state")))
+                        || !cursor.isNull(cursor.getColumnIndexOrThrow("archive_attempt_id"))) {
+                        LogUtility.w("Archive task requires recovery before queue loading");
+                        continue;
+                    }
                     tasks.add(GalleryDownloaderManager.restore(context, cursor));
                 } catch (RuntimeException exception) {
                     LogUtility.e("Unable to restore a download task", exception);
@@ -189,6 +248,13 @@ public final class DownloadTaskStore {
         if (!hasColumn(db, TABLE_NAME, "task_id"))
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN task_id TEXT NOT NULL DEFAULT '' CHECK(length(task_id) IN (0, 32))");
         db.execSQL("UPDATE DownloadTasks SET task_id=lower(hex(randomblob(16))) WHERE task_id='' ");
+    }
+
+    public static void addArchiveAttemptColumns(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "archive_state"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_state TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_state IN ('NONE','REQUESTING','UNKNOWN'))");
+        if (!hasColumn(db, TABLE_NAME, "archive_attempt_id"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_attempt_id TEXT CHECK(archive_attempt_id IS NULL OR length(archive_attempt_id)=32)");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {

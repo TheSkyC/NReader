@@ -123,14 +123,11 @@ public class Exporter {
     }
 
     public static void exportData(Context context, Uri selectedFile) throws IOException {
-
+        byte[] databaseBytes = currentDatabaseBytes();
         OutputStream outputStream = context.getContentResolver().openOutputStream(selectedFile);
         try (ZipOutputStream zip = new ZipOutputStream(outputStream)) {
             zip.setLevel(Deflater.BEST_COMPRESSION);
 
-            ByteArrayOutputStream database = new ByteArrayOutputStream();
-            dumpDB(database);
-            byte[] databaseBytes = database.toByteArray();
             zip.putNextEntry(new ZipEntry(MANIFEST_ZIP_FILE));
             JsonWriter manifest = new JsonWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8));
             manifest.beginObject().name("format_version").value(BACKUP_FORMAT_VERSION)

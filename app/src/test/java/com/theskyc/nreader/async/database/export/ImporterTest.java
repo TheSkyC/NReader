@@ -795,6 +795,55 @@ public class ImporterTest {
         assertTrue(Importer.hasUsableSnapshot(RuntimeEnvironment.getApplication()));
     }
 
+    private void insertPendingArchiveAttempt(String state) {
+        database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
+            + " queue_order, archive_state, archive_attempt_id) VALUES"
+            + " (125, -1, -1, 'Task', 'PAUSED', 'NONE', 1, ?, '0123456789abcdef0123456789abcdef')",
+            new Object[]{state});
+    }
+
+    @Test
+    public void restoringOlderSnapshotPreservesPendingArchiveAttempt() throws Exception {
+        createRestoreSnapshot();
+        insertPendingArchiveAttempt("REQUESTING");
+        assertThrows(IOException.class, () -> Importer.restoreLastSnapshot(RuntimeEnvironment.getApplication()));
+        try (android.database.Cursor cursor = database.rawQuery(
+                "SELECT archive_state, archive_attempt_id FROM DownloadTasks WHERE id_gallery=125", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("REQUESTING", cursor.getString(0));
+            assertEquals("0123456789abcdef0123456789abcdef", cursor.getString(1));
+        }
+        assertEquals(-1, Queries.ResumeTable.pageFromId(123));
+        assertTrue(Importer.hasUsableSnapshot(RuntimeEnvironment.getApplication()));
+    }
+
+    @Test
+    public void rejectedArchiveExportPreservesExistingDestination() throws Exception {
+        File backup = new File(RuntimeEnvironment.getApplication().getCacheDir(), "existing-archive-backup.zip");
+        byte[] original = "existing backup".getBytes(StandardCharsets.UTF_8);
+        Files.write(backup.toPath(), original);
+        try {
+            insertPendingArchiveAttempt("UNKNOWN");
+            assertThrows(IOException.class, () -> Exporter.exportData(RuntimeEnvironment.getApplication(), Uri.fromFile(backup)));
+            assertArrayEquals(original, Files.readAllBytes(backup.toPath()));
+        } finally {
+            Files.deleteIfExists(backup.toPath());
+        }
+    }
+
+    @Test
+    public void archiveAttemptFieldsAreRejectedInsteadOfDiscarded() throws IOException {
+        try {
+            restore("{\"DownloadTasks\":[{\"id_gallery\":123,\"range_start\":-1,\"range_end\":-1,"
+                + "\"title\":\"Task\",\"state\":\"PAUSED\",\"failure\":\"NONE\",\"queue_order\":1,"
+                + "\"archive_state\":\"UNKNOWN\"}]}");
+            fail("Expected unsupported archive task failure");
+        } catch (IOException expected) {
+            assertEquals(7, Queries.ResumeTable.pageFromId(123));
+            assertEquals(9, Queries.ReadingProgressTable.fromId(123).page);
+        }
+    }
+
     @Test
     public void importedDownloadClockEvidenceIsNeverTrusted() throws IOException {
         restore("{\"DownloadTasks\":[{\"id_gallery\":123,\"range_start\":-1,\"range_end\":-1,"

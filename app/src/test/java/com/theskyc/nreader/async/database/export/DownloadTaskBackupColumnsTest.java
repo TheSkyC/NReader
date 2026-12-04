@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import java.io.IOException;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -18,7 +19,18 @@ import static org.junit.Assert.*;
 @Config(sdk = 28, application = Application.class)
 public class DownloadTaskBackupColumnsTest {
     @Test
-    public void exportRetainsPortableTaskFieldsWithoutLocalClockIdentity() {
+    public void exportRejectsUnrepresentableArchiveAttempt() {
+        try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
+            database.execSQL(DownloadTaskStore.CREATE_TABLE);
+            database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
+                + " queue_order, archive_state, archive_attempt_id) VALUES"
+                + " (125, -1, -1, 'Task', 'PAUSED', 'NONE', 1, 'UNKNOWN', '0123456789abcdef0123456789abcdef')");
+            assertThrows(IOException.class, () -> BackupTags.exportRows(database, DownloadTaskStore.TABLE_NAME));
+        }
+    }
+
+    @Test
+    public void exportRetainsPortableTaskFieldsWithoutLocalClockIdentity() throws Exception {
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
             database.execSQL(DownloadTaskStore.CREATE_TABLE);
             database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
@@ -39,7 +51,7 @@ public class DownloadTaskBackupColumnsTest {
     }
 
     @Test
-    public void exportReturnsOnlyThePageReservation() {
+    public void exportReturnsOnlyThePageReservation() throws Exception {
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
             database.execSQL(DownloadTaskStore.CREATE_TABLE);
             database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"

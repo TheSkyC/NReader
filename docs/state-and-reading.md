@@ -310,6 +310,16 @@ excluded from portable backups and regenerated for imported and legacy tasks.
 Completion releases queue ownership only after the durable row is removed. If
 removal fails during completion or cancellation, the task stays in the queue
 with a storage failure so the user can retry or stop it again.
+Archive request attempts have separate conditional state in the task row, so
+ordinary page-download snapshots cannot erase an attempt marker. A request
+marked as possibly sent must be treated as having an unknown outcome after
+interruption; starting another attempt requires an explicit decision. Until the
+portable archive task format is implemented, exporting a task with such a marker
+fails instead of silently restoring it as a page download. Import and snapshot
+restore also reject replacing tasks while a marker exists. Queue recovery marks
+an interrupted request as unknown and does not run it as a page download. This
+is storage groundwork; archive task UI, identity binding, cancellation and
+portable backup support must be implemented before archive requests are enabled.
 
 Reader image requests are submitted independently to Glide, which owns request
 cancellation and activity cleanup. A failed or canceled first image must never
