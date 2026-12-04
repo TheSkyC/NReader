@@ -158,6 +158,40 @@ public class FavoriteIdentityInterceptorTest {
             .build();
     }
 
+    @Test public void forbiddenDoesNotInvalidateBoundOrUnboundApiKey() throws Exception {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(application))
+            .addInterceptor(chain -> {
+                assertEquals("Key first-test-key", chain.request().header("Authorization"));
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(403).message("Forbidden").body(ResponseBody.create("", null)).build();
+            }).build();
+        try (Response response = client.newCall(request()).execute()) {
+            assertEquals(403, response.code());
+        }
+        assertTrue(AuthStore.hasValidApiKey(application));
+        Request unbound = request().newBuilder().tag(ApiAuthInterceptor.ExpectedIdentity.class, null).build();
+        try (Response response = client.newCall(unbound).execute()) {
+            assertEquals(403, response.code());
+        }
+        assertTrue(AuthStore.hasValidApiKey(application));
+    }
+
+    @Test public void unauthorizedStillInvalidatesCurrentApiKey() throws Exception {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(application))
+            .addInterceptor(chain -> new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(401).message("Unauthorized").body(ResponseBody.create("", null)).build()).build();
+        try (Response response = client.newCall(request()).execute()) {
+            assertEquals(401, response.code());
+        }
+        assertFalse(AuthStore.hasValidApiKey(application));
+        AuthStore.saveApiKey(application, "first-test-key", true);
+        Request unbound = request().newBuilder().tag(ApiAuthInterceptor.ExpectedIdentity.class, null).build();
+        try (Response response = client.newCall(unbound).execute()) {
+            assertEquals(401, response.code());
+        }
+        assertFalse(AuthStore.hasValidApiKey(application));
+    }
+
     @Test public void rejectsChangedIdentityBeforeSendingRequest() throws Exception {
         Request request = request();
         AuthStore.saveApiKey(application, "second-test-key", true);

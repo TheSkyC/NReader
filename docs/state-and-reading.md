@@ -61,6 +61,11 @@ request: other applications, devices, or a shared network can consume the same
 quota. Other API operations and image CDN requests are not covered by this
 search-specific limit. The estimate is not persisted across process restarts.
 
+An API operation returning HTTP 403 does not invalidate the saved API key:
+the rejection can describe operation-specific authorization rather than an
+invalid credential. HTTP 401 still marks the current key as invalid; identity
+generation checks prevent a stale response from changing a replacement key.
+
 Page download retries retain their deadline in the task store and wait through
 delayed work, freeing the download worker for other tasks. The automatic retry
 attempt limit is unchanged. Automatic backoff includes bounded random jitter;
