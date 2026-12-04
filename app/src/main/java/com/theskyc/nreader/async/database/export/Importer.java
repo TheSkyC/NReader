@@ -167,6 +167,7 @@ public class Importer {
                     if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME)) validateReadingPosition(values);
                     if (tableName.equals(Queries.ReaderBookmarkTable.TABLE_NAME)) validateReaderBookmark(values);
                     if (tableName.equals(DownloadTaskStore.TABLE_NAME)) {
+                        values.remove("task_id");
                         values.remove("retry_duration");
                         values.remove("retry_elapsed_start");
                         values.remove("retry_elapsed_deadline");

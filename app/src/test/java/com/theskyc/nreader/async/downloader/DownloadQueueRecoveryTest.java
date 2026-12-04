@@ -5,14 +5,18 @@ import android.app.Application;
 import android.content.Context;
 
 import androidx.work.ListenableWorker;
+import androidx.work.Configuration;
 import androidx.work.testing.TestWorkerBuilder;
+import androidx.work.testing.WorkManagerTestInitHelper;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.WorkManagerTestScope;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -20,8 +24,12 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,8 +43,10 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class DownloadQueueRecoveryTest {
+    @Rule public final WorkManagerTestScope workManagerScope = new WorkManagerTestScope();
     private Context context;
     private DatabaseHelper database;
+    private ExecutorService workExecutor;
 
     @Before
     public void setUp() throws IOException {
@@ -46,10 +56,15 @@ public class DownloadQueueRecoveryTest {
         database.getWritableDatabase();
         Global.initFromShared(context);
         DownloadTaskStore.restore(null, () -> { });
+        workExecutor = Executors.newFixedThreadPool(4);
+        WorkManagerTestInitHelper.initializeTestWorkManager(context,
+            new Configuration.Builder().setExecutor(workExecutor).build(),
+            WorkManagerTestInitHelper.ExecutorsMode.PRESERVE_EXECUTORS);
     }
 
     @After
     public void tearDown() throws IOException {
+        workExecutor.shutdownNow();
         DownloadTaskStore.restore(null, () -> { });
         Global.client = null;
         database.close();
@@ -57,7 +72,161 @@ public class DownloadQueueRecoveryTest {
 
     private void saveTask(int id) {
         GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Recovery", null, id);
-        assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), task.snapshot()));
+        assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), task.snapshot()));
+    }
+
+    @Test
+    public void staleSnapshotsAndRemovalCannotAffectReplacement() throws Exception {
+        long generation = DownloadTaskStore.generation();
+        GalleryDownloaderV2 oldTask = new GalleryDownloaderV2(context, "Old", null, 709);
+        android.content.ContentValues oldSnapshot = oldTask.snapshot();
+        assertTrue(DownloadTaskStore.createNow(generation, oldSnapshot));
+        database.getWritableDatabase().delete(DownloadTaskStore.TABLE_NAME, "id_gallery=?", new String[]{"709"});
+        assertFalse(DownloadTaskStore.saveNow(generation, oldSnapshot));
+
+        GalleryDownloaderV2 replacement = new GalleryDownloaderV2(context, "New", null, 709);
+        android.content.ContentValues newSnapshot = replacement.snapshot();
+        assertTrue(DownloadTaskStore.createNow(generation, newSnapshot));
+        assertFalse(DownloadTaskStore.saveNow(generation, oldSnapshot));
+        DownloadTaskStore.remove(generation, 709, oldSnapshot.getAsString("task_id"));
+        CountDownLatch flushed = new CountDownLatch(1);
+        DownloadTaskStore.execute(flushed::countDown);
+        assertTrue(flushed.await(5, TimeUnit.SECONDS));
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT title, task_id FROM DownloadTasks WHERE id_gallery=709", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("New", cursor.getString(0));
+            assertEquals(newSnapshot.getAsString("task_id"), cursor.getString(1));
+        }
+    }
+
+    @Test
+    public void canceledTaskReleasesItsRowBeforeQueuedStorageActionsRun() throws Exception {
+        GalleryDownloaderManager original = new GalleryDownloaderManager(context, "Old", null, 710);
+        assertTrue(DownloadQueue.add(original));
+        CountDownLatch storageBlocked = new CountDownLatch(1);
+        CountDownLatch releaseStorage = new CountDownLatch(1);
+        CountDownLatch cleanupFinished = new CountDownLatch(1);
+        DownloadTaskStore.execute(() -> {
+            storageBlocked.countDown();
+            try {
+                releaseStorage.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            assertTrue(storageBlocked.await(5, TimeUnit.SECONDS));
+            original.downloader().cancel(false, cleanupFinished::countDown);
+            assertTrue(cleanupFinished.await(5, TimeUnit.SECONDS));
+            GalleryDownloaderManager replacement = new GalleryDownloaderManager(context, "New", null, 710);
+            assertTrue(DownloadQueue.add(replacement));
+            assertTrue(DownloadQueue.getDownloaders().contains(replacement.downloader()));
+        } finally {
+            releaseStorage.countDown();
+        }
+        CountDownLatch storageDrained = new CountDownLatch(1);
+        DownloadTaskStore.execute(storageDrained::countDown);
+        assertTrue(storageDrained.await(5, TimeUnit.SECONDS));
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT title FROM DownloadTasks WHERE id_gallery=710", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("New", cursor.getString(0));
+        }
+    }
+
+    private void prepareCompletion(GalleryDownloaderManager manager) throws Exception {
+        Field observer = GalleryDownloaderManager.class.getDeclaredField("observer");
+        observer.setAccessible(true);
+        manager.downloader().removeObserver((DownloadObserver) observer.get(manager));
+        Field status = GalleryDownloaderV2.class.getDeclaredField("status");
+        status.setAccessible(true);
+        status.set(manager.downloader(), GalleryDownloaderV2.Status.DOWNLOADING);
+    }
+
+    private void complete(GalleryDownloaderV2 downloader) throws Exception {
+        Method method = GalleryDownloaderV2.class.getDeclaredMethod("onEnd");
+        method.setAccessible(true);
+        method.invoke(downloader);
+    }
+
+    @Test
+    public void completionTransfersQueueOwnershipBeforeReplacement() throws Exception {
+        GalleryDownloaderManager original = new GalleryDownloaderManager(context, "Old", null, 711);
+        assertTrue(DownloadQueue.add(original));
+        prepareCompletion(original);
+        Field lockField = DownloadTaskStore.class.getDeclaredField("storageLock");
+        lockField.setAccessible(true);
+        Object storageLock = lockField.get(null);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        AtomicReference<Boolean> added = new AtomicReference<>();
+        GalleryDownloaderManager replacement = new GalleryDownloaderManager(context, "New", null, 711);
+        Thread completion = new Thread(() -> {
+            try { complete(original.downloader()); } catch (Throwable exception) { error.set(exception); }
+        });
+        Thread enqueue = new Thread(() -> {
+            try { added.set(DownloadQueue.add(replacement)); } catch (Throwable exception) { error.set(exception); }
+        });
+        synchronized (storageLock) {
+            completion.start();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (completion.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.yield();
+            assertEquals(Thread.State.BLOCKED, completion.getState());
+            enqueue.start();
+            deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (enqueue.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.yield();
+            assertEquals(Thread.State.BLOCKED, enqueue.getState());
+        }
+        completion.join(5000);
+        enqueue.join(5000);
+        assertFalse(completion.isAlive());
+        assertFalse(enqueue.isAlive());
+        assertNull(error.get());
+        assertEquals(Boolean.TRUE, added.get());
+        assertTrue(DownloadQueue.getDownloaders().contains(replacement.downloader()));
+    }
+
+    @Test
+    public void failedCompletionDeletionKeepsTaskForStorageRecovery() throws Exception {
+        GalleryDownloaderManager original = new GalleryDownloaderManager(context, "Old", null, 712);
+        assertTrue(DownloadQueue.add(original));
+        prepareCompletion(original);
+        database.getWritableDatabase().execSQL("CREATE TRIGGER reject_task_delete BEFORE DELETE ON DownloadTasks "
+            + "BEGIN SELECT RAISE(ABORT, 'injected failure'); END");
+        complete(original.downloader());
+        assertEquals(GalleryDownloaderV2.Status.FAILED, original.downloader().getStatus());
+        assertEquals(DownloadFailure.STORAGE, original.downloader().getFailure());
+        assertTrue(DownloadQueue.getDownloaders().contains(original.downloader()));
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT task_id FROM DownloadTasks WHERE id_gallery=712", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(original.downloader().snapshot().getAsString("task_id"), cursor.getString(0));
+        }
+    }
+
+    @Test
+    public void failedCancellationDeletionKeepsTaskForStorageRecovery() throws Exception {
+        GalleryDownloaderManager original = new GalleryDownloaderManager(context, "Old", null, 713);
+        assertTrue(DownloadQueue.add(original));
+        database.getWritableDatabase().execSQL("CREATE TRIGGER reject_task_delete BEFORE DELETE ON DownloadTasks "
+            + "BEGIN SELECT RAISE(ABORT, 'injected failure'); END");
+        CountDownLatch failed = new CountDownLatch(1);
+        original.downloader().addObserver(new DownloadObserver() {
+            public void triggerStartDownload(GalleryDownloaderV2 task) { }
+            public void triggerUpdateProgress(GalleryDownloaderV2 task, int reach, int total) { }
+            public void triggerEndDownload(GalleryDownloaderV2 task) { }
+            public void triggerCancelDownload(GalleryDownloaderV2 task) { }
+            public void triggerPauseDownload(GalleryDownloaderV2 task) { failed.countDown(); }
+        });
+        original.downloader().cancel(false, null);
+        assertTrue(failed.await(5, TimeUnit.SECONDS));
+        assertEquals(GalleryDownloaderV2.Status.FAILED, original.downloader().getStatus());
+        assertEquals(DownloadFailure.STORAGE, original.downloader().getFailure());
+        assertTrue(DownloadQueue.getDownloaders().contains(original.downloader()));
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT task_id FROM DownloadTasks WHERE id_gallery=713", null)) {
+            assertTrue(cursor.moveToFirst());
+        }
     }
 
     @Test
@@ -97,7 +266,7 @@ public class DownloadQueueRecoveryTest {
         DownloadTaskStore.restore(null, () -> {
             database.getWritableDatabase().delete(DownloadTaskStore.TABLE_NAME, null, null);
             GalleryDownloaderV2 replacement = new GalleryDownloaderV2(context, "Restored", null, 705);
-            assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), replacement.snapshot()));
+            assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), replacement.snapshot()));
         });
         DownloadTaskStore.loadIntoQueue(context);
         assertTrue(DownloadQueue.getDownloaders().stream().noneMatch(item -> item.getId() == 704));

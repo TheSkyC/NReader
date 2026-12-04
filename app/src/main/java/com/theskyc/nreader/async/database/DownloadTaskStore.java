@@ -23,6 +23,7 @@ public final class DownloadTaskStore {
     public static final String TABLE_NAME = "DownloadTasks";
     public static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS DownloadTasks ("
         + "id_gallery INTEGER NOT NULL PRIMARY KEY CHECK(id_gallery > 0),"
+        + "task_id TEXT NOT NULL DEFAULT '' CHECK(length(task_id) IN (0, 32)),"
         + "range_start INTEGER NOT NULL CHECK(range_start >= -1 AND range_start < 10000),"
         + "range_end INTEGER NOT NULL CHECK(range_end >= -1 AND range_end < 10000),"
         + "title TEXT NOT NULL, thumbnail TEXT, metadata TEXT, target_path TEXT, repair_pages TEXT,"
@@ -55,35 +56,63 @@ public final class DownloadTaskStore {
         executor.execute(action);
     }
 
+    public static boolean createNow(long epoch, ContentValues values) {
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
+            requireIdentity(values);
+            return db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1;
+        }
+    }
+
     public static boolean saveNow(long epoch, ContentValues values) {
         synchronized (storageLock) {
             if (epoch != generation.get()) return false;
             SQLiteDatabase db = Database.getDatabase();
             if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
-            Long revision = values.getAsLong("revision");
-            if (revision != null) {
-                try (Cursor cursor = db.query(TABLE_NAME, new String[]{"revision"}, "id_gallery=?", new String[]{values.getAsString("id_gallery")}, null, null, null)) {
-                    if (cursor.moveToFirst() && cursor.getLong(0) > revision) return true;
-                }
+            requireIdentity(values);
+            String[] identity = {values.getAsString("id_gallery"), values.getAsString("task_id")};
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"revision"}, "id_gallery=? AND task_id=?", identity, null, null, null)) {
+                if (!cursor.moveToFirst()) return false;
+                if (cursor.getLong(0) > values.getAsLong("revision")) return true;
             }
-            if (db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1)
-                throw new IllegalStateException("Unable to save download task");
-            return true;
+            return db.update(TABLE_NAME, values, "id_gallery=? AND task_id=?", identity) == 1;
         }
     }
 
-    public static void remove(long epoch, int id) {
-        execute(() -> {
-            synchronized (storageLock) {
-                if (epoch != generation.get()) return;
+    private static void requireIdentity(ContentValues values) {
+        String taskId = values.getAsString("task_id");
+        if (values.getAsLong("id_gallery") == null || values.getAsLong("revision") == null
+            || taskId == null || !taskId.matches("[0-9a-f]{32}"))
+            throw new IllegalArgumentException("Invalid download task identity");
+    }
+
+    public static void remove(long epoch, int id, String taskId) {
+        execute(() -> removeNow(epoch, id, taskId));
+    }
+
+    public static boolean removeNow(long epoch, int id, String taskId) {
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            try {
+                SQLiteDatabase db = Database.getDatabase();
+                db.beginTransaction();
                 try {
-                    Database.getDatabase().delete(TABLE_NAME, "id_gallery=?", new String[]{Integer.toString(id)});
+                    int removed = db.delete(TABLE_NAME, "id_gallery=? AND task_id=?",
+                        new String[]{Integer.toString(id), taskId});
+                    if (removed != 1) return false;
                     Queries.DownloadTable.removeGallery(id);
-                } catch (RuntimeException exception) {
-                    LogUtility.e("Unable to remove download task", exception);
+                    db.setTransactionSuccessful();
+                    return true;
+                } finally {
+                    db.endTransaction();
                 }
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to remove download task", exception);
+                return false;
             }
-        });
+        }
     }
 
     public static List<GalleryDownloaderManager> load(Context context) {
@@ -111,6 +140,7 @@ public final class DownloadTaskStore {
 
     private static List<GalleryDownloaderManager> loadLocked(Context context) {
         List<GalleryDownloaderManager> tasks = new ArrayList<>();
+        Database.getDatabase().execSQL("UPDATE DownloadTasks SET task_id=lower(hex(randomblob(16))) WHERE task_id='' ");
         try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null, null, null, null, null, "queue_order, id_gallery")) {
             while (cursor.moveToNext()) {
                 try {
@@ -153,6 +183,12 @@ public final class DownloadTaskStore {
     public static void addAttemptColumn(SQLiteDatabase db) {
         if (!hasColumn(db, TABLE_NAME, "attempt_in_flight"))
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2)");
+    }
+
+    public static void addTaskIdentityColumn(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "task_id"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN task_id TEXT NOT NULL DEFAULT '' CHECK(length(task_id) IN (0, 32))");
+        db.execSQL("UPDATE DownloadTasks SET task_id=lower(hex(randomblob(16))) WHERE task_id='' ");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {

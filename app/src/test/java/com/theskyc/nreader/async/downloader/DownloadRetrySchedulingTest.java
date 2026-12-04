@@ -638,7 +638,7 @@ public class DownloadRetrySchedulingTest {
         saved.put("retry_elapsed_deadline", started + TimeUnit.MINUTES.toMillis(5));
         saved.put("retry_boot", identity.boot);
         saved.put("retry_installation", identity.installation);
-        assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+        assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), saved));
 
         DownloadGalleryV2 worker = TestWorkerBuilder.from(context, DownloadGalleryV2.class, Runnable::run).build();
         assertEquals(ListenableWorker.Result.success(), worker.doWork());
@@ -675,7 +675,7 @@ public class DownloadRetrySchedulingTest {
             GalleryDownloaderV2 replacement = new GalleryDownloaderV2(context, "Replacement", null, 807);
             android.content.ContentValues values = replacement.snapshot();
             values.put("state", "PAUSED");
-            assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), values));
+            assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), values));
         });
         TestDriver driver = WorkManagerTestInitHelper.getTestDriver(context);
         assertNotNull(driver);

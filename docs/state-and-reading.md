@@ -303,6 +303,13 @@ removed without altering personal state. Retry-After deadlines survive restart.
 New backups include tasks; old backups reconstruct paused tasks from Downloads.
 Successful restore invalidates old task writers and replaces the in-memory queue;
 failed restore leaves the existing queue and task data unchanged.
+Database version 34 assigns each local download task a random instance ID.
+Snapshots and removal apply only to that instance, so a delayed write cannot
+recreate a removed task or replace a newer task for the same gallery. This ID is
+excluded from portable backups and regenerated for imported and legacy tasks.
+Completion releases queue ownership only after the durable row is removed. If
+removal fails during completion or cancellation, the task stays in the queue
+with a storage failure so the user can retry or stop it again.
 
 Reader image requests are submitted independently to Glide, which owns request
 cancellation and activity cleanup. A failed or canceled first image must never

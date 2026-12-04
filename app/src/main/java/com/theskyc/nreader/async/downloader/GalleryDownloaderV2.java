@@ -78,6 +78,7 @@ public class GalleryDownloaderV2 {
     private volatile File folder;
     private boolean initialized = false;
     private final long taskGeneration = DownloadTaskStore.generation();
+    private String taskId = java.util.UUID.randomUUID().toString().replace("-", "");
     private boolean persistenceEnabled;
     private String metadata;
     private long queueOrder = System.currentTimeMillis();
@@ -195,7 +196,6 @@ public class GalleryDownloaderV2 {
         synchronized (lifecycleLock) {
             if (!persistenceEnabled) return;
             if (status == Status.CANCELED || status == Status.FINISHED) {
-                DownloadTaskStore.remove(taskGeneration, id);
                 return;
             }
             ContentValues values = snapshot();
@@ -223,6 +223,16 @@ public class GalleryDownloaderV2 {
         }
     }
 
+    boolean createNow() {
+        if (!persistenceEnabled) return true;
+        try {
+            return DownloadTaskStore.createNow(taskGeneration, snapshot());
+        } catch (RuntimeException exception) {
+            persistenceFailed(exception);
+            return false;
+        }
+    }
+
     private void persistenceFailed(RuntimeException exception) {
         synchronized (lifecycleLock) {
             if (status == Status.FINISHED || status == Status.CANCELED) return;
@@ -238,6 +248,7 @@ public class GalleryDownloaderV2 {
         synchronized (lifecycleLock) {
             ContentValues values = new ContentValues();
             values.put("id_gallery", id);
+            values.put("task_id", taskId);
             values.put("range_start", start);
             values.put("range_end", end);
             values.put("title", title);
@@ -268,6 +279,7 @@ public class GalleryDownloaderV2 {
         String title = cursor.getString(cursor.getColumnIndexOrThrow("title"));
         String thumbnail = cursor.getString(cursor.getColumnIndexOrThrow("thumbnail"));
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, title, thumbnail == null ? null : Uri.parse(thumbnail), id);
+        downloader.taskId = cursor.getString(cursor.getColumnIndexOrThrow("task_id"));
         downloader.start = cursor.getInt(cursor.getColumnIndexOrThrow("range_start"));
         downloader.end = cursor.getInt(cursor.getColumnIndexOrThrow("range_end"));
         String json = cursor.getString(cursor.getColumnIndexOrThrow("metadata"));
@@ -381,10 +393,24 @@ public class GalleryDownloaderV2 {
     }
 
     private void onEnd() {
-        synchronized (lifecycleLock) {
-            if (!isRunning()) return;
-            status = Status.FINISHED;
-            persist();
+        boolean removed;
+        synchronized (DownloadQueue.class) {
+            synchronized (lifecycleLock) {
+                if (!isRunning()) return;
+                removed = !persistenceEnabled || DownloadTaskStore.removeNow(taskGeneration, id, taskId);
+                if (removed) {
+                    status = Status.FINISHED;
+                    DownloadQueue.remove(this, false);
+                } else {
+                    status = Status.FAILED;
+                    failure = DownloadFailure.STORAGE;
+                    persist();
+                }
+            }
+        }
+        if (!removed) {
+            onPause();
+            return;
         }
         com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
         for (DownloadObserver observer : observers) observer.triggerEndDownload(this);
@@ -736,7 +762,18 @@ public class GalleryDownloaderV2 {
         if (deleteOnCancel && !isRepairTask()) {
             Global.recursiveDelete(folder);
         }
-        DownloadTaskStore.remove(taskGeneration, id);
+        if (persistenceEnabled && !DownloadTaskStore.removeNow(taskGeneration, id, taskId)) {
+            synchronized (lifecycleLock) {
+                if (taskGeneration != DownloadTaskStore.generation()) return;
+                status = Status.FAILED;
+                failure = DownloadFailure.STORAGE;
+                DeferredDownloadCleanup.discard(id, deferredCleanup);
+                cancelCleanupCallbacks.clear();
+                persist();
+            }
+            onPause();
+            return;
+        }
         DownloadQueue.remove(this, false);
         onCancel();
         List<Runnable> callbacks;

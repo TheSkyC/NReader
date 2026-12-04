@@ -43,7 +43,7 @@ public class DownloadQueue {
                 return true;
             }
         x.downloader().enablePersistence();
-        if (!x.downloader().persistNow()) throw new IllegalStateException("Unable to persist queued download");
+        if (!x.downloader().createNow()) throw new IllegalStateException("Unable to persist queued download");
         downloadQueue.add(x);
         return true;
     }

@@ -33,6 +33,7 @@ public class DownloadTaskBackupColumnsTest {
                 assertEquals(-1, cursor.getColumnIndex("retry_boot"));
                 assertEquals(-1, cursor.getColumnIndex("retry_installation"));
                 assertEquals(-1, cursor.getColumnIndex("attempt_in_flight"));
+                assertEquals(-1, cursor.getColumnIndex("task_id"));
             }
         }
     }

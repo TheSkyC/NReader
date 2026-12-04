@@ -123,7 +123,7 @@ public class DownloadLifecycleTest {
                 .body(ResponseBody.create(null, "{}")).build()).build();
         GalleryDownloaderV2 original = new GalleryDownloaderV2(context, "Clock test", null, 123);
         original.enablePersistence();
-        assertTrue(original.persistNow());
+        assertTrue(original.createNow());
         original.runDownload();
         android.content.ContentValues stored = original.snapshot();
         stored.put("retry_at", 1L);
@@ -167,7 +167,7 @@ public class DownloadLifecycleTest {
             saved.put("retry_elapsed_deadline", started + 60000);
             saved.put("retry_boot", identity.boot);
             saved.put("retry_installation", identity.installation);
-            assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+            assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), saved));
         }
         android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 32);
         DownloadTaskStore.restore(null, () -> { });
@@ -200,7 +200,7 @@ public class DownloadLifecycleTest {
             saved.put("page_attempts", kind == 2 ? 4 : 0);
             saved.put("page_number", kind == 2 ? 3 : -1);
             saved.put("attempt_in_flight", kind);
-            assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+            assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), saved));
         }
         DownloadTaskStore.restore(null, () -> { });
         DownloadTaskStore.loadIntoQueue(context);
@@ -236,7 +236,7 @@ public class DownloadLifecycleTest {
                 .body(ResponseBody.create(null, "{}")).build()).build();
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Clock test", null, 123);
         downloader.enablePersistence();
-        assertTrue(downloader.persistNow());
+        assertTrue(downloader.createNow());
         downloader.runDownload();
         android.content.ContentValues original = downloader.snapshot();
         assertEquals(17, original.getAsInteger("retry_boot").intValue());
@@ -270,7 +270,7 @@ public class DownloadLifecycleTest {
         }).build();
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
         downloader.enablePersistence();
-        assertTrue(downloader.persistNow());
+        assertTrue(downloader.createNow());
         long before = System.currentTimeMillis();
         downloader.runDownload();
         assertEquals(1, calls.get());
@@ -299,7 +299,7 @@ public class DownloadLifecycleTest {
         }).build();
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
         downloader.enablePersistence();
-        assertTrue(downloader.persistNow());
+        assertTrue(downloader.createNow());
         long before = System.currentTimeMillis();
         downloader.runDownload();
         assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
@@ -326,7 +326,7 @@ public class DownloadLifecycleTest {
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
         org.robolectric.util.ReflectionHelpers.setField(downloader, "metadataAttempts", 3);
         downloader.enablePersistence();
-        assertTrue(downloader.persistNow());
+        assertTrue(downloader.createNow());
         downloader.runDownload();
         assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
         assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
@@ -410,6 +410,7 @@ public class DownloadLifecycleTest {
     public void successfulMetadataResetsAttemptsForRecovery() throws Exception {
         GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Metadata recovery", null, 123);
         task.enablePersistence();
+        assertTrue(task.createNow());
         org.robolectric.util.ReflectionHelpers.setField(task, "working", true);
         org.robolectric.util.ReflectionHelpers.setField(task, "metadataAttempts", 4);
         Gallery gallery = new Gallery(context, "{\"id\":123,\"num_pages\":1,\"title\":{\"pretty\":\"Metadata recovery\"},"
@@ -494,7 +495,7 @@ public class DownloadLifecycleTest {
         saved.put("state", "DOWNLOADING");
         saved.put("failure", "RATE_LIMIT");
         saved.put("retry_at", deadline);
-        assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+        assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), saved));
         GalleryDownloaderV2 downloader = DownloadTaskStore.load(context).stream()
             .filter(task -> task.downloader().getId() == 123)
             .findFirst().orElseThrow(AssertionError::new).downloader();
