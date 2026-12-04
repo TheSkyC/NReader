@@ -99,7 +99,7 @@ public class DetailDownloadRateLimitIntegrationTest {
                 }
                 GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Test", null, 123);
                 org.robolectric.util.ReflectionHelpers.callInstanceMethod(task, "enablePersistence");
-                assertTrue(org.robolectric.util.ReflectionHelpers.callInstanceMethod(task, "persistNow"));
+                assertTrue(org.robolectric.util.ReflectionHelpers.callInstanceMethod(task, "createNow"));
                 task.runDownload();
                 assertEquals(DownloadFailure.RATE_LIMIT, task.getFailure());
                 assertTrue(task.isWaitingForRetry());

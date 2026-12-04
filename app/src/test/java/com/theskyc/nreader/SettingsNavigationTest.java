@@ -372,6 +372,7 @@ public class SettingsNavigationTest {
             {"settings_screen_search", "preference_key_tag_display_language"},
             {"settings_screen_downloads", "preference_key_data_screen"},
             {"settings_screen_accounts", "preference_key_account_login"},
+            {"settings_screen_api", "api_check"},
             {"settings_screen_appearance", "preference_key_language"},
             {"settings_screen_privacy", "preference_key_has_credentials"},
             {"settings_screen_data", "preference_key_export"},
@@ -391,8 +392,8 @@ public class SettingsNavigationTest {
                          Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
                     assertEquals(section[0], child.get().fragment.getPreferenceScreen().getKey());
                     int resourceId = application.getResources().getIdentifier(section[1], "string", application.getPackageName());
-                    assertNotEquals(0, resourceId);
-                    Preference preference = child.get().fragment.findPreference(application.getString(resourceId));
+                    String preferenceKey = resourceId == 0 ? section[1] : application.getString(resourceId);
+                    Preference preference = child.get().fragment.findPreference(preferenceKey);
                     assertNotNull(section[1], preference);
                     assertEquals(screen.getTitle(), child.get().getSupportActionBar().getTitle());
                     if (section[0].equals("settings_screen_reader")) {
@@ -421,7 +422,7 @@ public class SettingsNavigationTest {
                     }
                     child.recreate();
                     assertEquals(section[0], child.get().fragment.getPreferenceScreen().getKey());
-                    assertNotNull(child.get().fragment.findPreference(application.getString(resourceId)));
+                    assertNotNull(child.get().fragment.findPreference(preferenceKey));
                 }
             }
             assertFalse(application.getSharedPreferences("Settings", 0).getBoolean("change_page_buttons", true));

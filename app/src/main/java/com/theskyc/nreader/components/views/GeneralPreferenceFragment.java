@@ -134,14 +134,30 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         Preference policy = Objects.requireNonNull(findPreference("api_policy"));
         Preference status = Objects.requireNonNull(findPreference("api_check_status"));
         Preference history = Objects.requireNonNull(findPreference("api_check_history"));
+        SharedPreferences stored = requireContext().getSharedPreferences("api_version_check", 0);
+        String savedVersion = stored.getString("version", null);
+        long savedAt = stored.getLong("checked_at", 0);
+        if (savedVersion != null && savedAt > 0) {
+            history.setSummary(getString(R.string.api_history_value, savedVersion,
+                android.text.format.DateFormat.getMediumDateFormat(requireContext()).format(new java.util.Date(savedAt)),
+                android.text.format.DateFormat.getTimeFormat(requireContext()).format(new java.util.Date(savedAt))));
+        }
         check.setOnPreferenceClickListener(preference -> { model.checkNow(); return true; });
         model.state().observe(act, value -> {
             if (value == null) return;
             baseline.setSummary(value.baseline == null ? getString(R.string.api_unknown) : value.baseline);
             policy.setSummary(value.policyVersion <= 0 ? getString(R.string.api_unknown)
                 : String.valueOf(value.policyVersion));
+            String storedVersion = stored.getString("version", null);
+            long storedAt = stored.getLong("checked_at", 0);
+            ApiVersionViewModel.Status effectiveStatus = value.status;
+            if (value.baseline != null && storedVersion != null && storedAt > 0
+                && value.lastVersion == null) {
+                effectiveStatus = value.baseline.equals(storedVersion)
+                    ? ApiVersionViewModel.Status.SAME : ApiVersionViewModel.Status.DIFFERENT;
+            }
             int message;
-            switch (value.status) {
+            switch (effectiveStatus) {
                 case LOADING: message = R.string.api_loading; break;
                 case NOT_CHECKED: message = R.string.api_not_checked; break;
                 case CHECKING: message = R.string.api_checking; break;
@@ -152,17 +168,23 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 default: message = R.string.api_failed; break;
             }
             status.setSummary(message);
-            check.setEnabled(value.status != ApiVersionViewModel.Status.LOADING
-                && value.status != ApiVersionViewModel.Status.CHECKING
-                && value.status != ApiVersionViewModel.Status.BASELINE_UNAVAILABLE);
-            if (value.lastVersion == null) history.setSummary(R.string.api_not_checked);
+            check.setEnabled(effectiveStatus != ApiVersionViewModel.Status.LOADING
+                && effectiveStatus != ApiVersionViewModel.Status.CHECKING
+                && effectiveStatus != ApiVersionViewModel.Status.BASELINE_UNAVAILABLE);
+            String displayedVersion = value.lastVersion;
+            long displayedAt = value.lastCheckedAt;
+            if (displayedVersion == null) {
+                displayedVersion = stored.getString("version", null);
+                displayedAt = stored.getLong("checked_at", 0);
+            }
+            if (displayedVersion == null || displayedAt <= 0) history.setSummary(R.string.api_not_checked);
             else {
                 String date = android.text.format.DateFormat.getMediumDateFormat(requireContext())
-                    .format(new java.util.Date(value.lastCheckedAt));
+                    .format(new java.util.Date(displayedAt));
                 String time = android.text.format.DateFormat.getTimeFormat(requireContext())
-                    .format(new java.util.Date(value.lastCheckedAt));
-                history.setSummary(getString(value.lastCheckedAt > System.currentTimeMillis()
-                    ? R.string.api_history_future : R.string.api_history_value, value.lastVersion, date, time));
+                    .format(new java.util.Date(displayedAt));
+                history.setSummary(getString(displayedAt > System.currentTimeMillis()
+                    ? R.string.api_history_future : R.string.api_history_value, displayedVersion, date, time));
             }
         });
     }

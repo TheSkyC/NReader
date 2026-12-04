@@ -54,34 +54,25 @@ public final class ApiVersionViewModel extends AndroidViewModel {
         super(application);
         this.check = check;
         history = application.getSharedPreferences("api_version_check", 0);
+        String baseline = null;
+        int policy = 0;
+        try {
+            baseline = ApiVersionCheck.bundledVersion(application);
+            policy = ApiVersionCheck.bundledPolicyVersion(application);
+        } catch (IOException ignored) {
+            // The bundled policy is unavailable or invalid; do not claim a baseline.
+        }
+        String previous = history.getString("version", null);
+        long time = history.getLong("checked_at", 0);
+        if (previous == null || !previous.matches("[0-9A-Za-z.+_-]{1,80}") || time <= 0) {
+            previous = null;
+            time = 0;
+        }
+        Status status = baseline == null ? Status.BASELINE_UNAVAILABLE
+            : previous == null ? Status.NOT_CHECKED
+            : baseline.equals(previous) ? Status.SAME : Status.DIFFERENT;
+        current = new State(status, baseline, policy, previous, time);
         state.setValue(current);
-        executor.execute(() -> {
-            String baseline = null;
-            int policy = 0;
-            try {
-                baseline = ApiVersionCheck.bundledVersion(application);
-                policy = ApiVersionCheck.bundledPolicyVersion(application);
-            } catch (IOException ignored) {
-                // The bundled policy is unavailable or invalid; do not claim a baseline.
-            }
-            String previous = history.getString("version", null);
-            long time = history.getLong("checked_at", 0);
-            if (previous == null || !previous.matches("[0-9A-Za-z.+_-]{1,80}") || time <= 0) {
-                previous = null;
-                time = 0;
-            }
-            String loadedBaseline = baseline;
-            int loadedPolicy = policy;
-            String loadedPrevious = previous;
-            long loadedTime = time;
-            main.post(() -> {
-                if (cleared) return;
-                Status status = loadedBaseline == null ? Status.BASELINE_UNAVAILABLE
-                    : loadedPrevious == null ? Status.NOT_CHECKED
-                    : loadedBaseline.equals(loadedPrevious) ? Status.SAME : Status.DIFFERENT;
-                publish(new State(status, loadedBaseline, loadedPolicy, loadedPrevious, loadedTime));
-            });
-        });
     }
 
     public LiveData<State> state() { return state; }

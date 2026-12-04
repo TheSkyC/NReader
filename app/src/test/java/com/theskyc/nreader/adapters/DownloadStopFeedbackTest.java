@@ -22,6 +22,7 @@ import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -40,6 +41,8 @@ import java.util.concurrent.TimeUnit;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class DownloadStopFeedbackTest {
+    @Rule public final com.theskyc.nreader.WorkManagerTestScope workManagerScope =
+        new com.theskyc.nreader.WorkManagerTestScope();
     private ActivityController<TestFeedbackActivity> controller;
     private TestFeedbackActivity activity;
     private DatabaseHelper database;
@@ -106,25 +109,37 @@ public class DownloadStopFeedbackTest {
 
     @Test
     public void undoActionKeepsFilesAndRequeuesDownload() throws Exception {
-        GalleryDownloaderManager manager = managerWithPage(137);
-        File page = new File(manager.downloader().getFolder(), "001.png");
-        GalleryCardActions.stopDownload(activity, manager.downloader());
-        MaterialButton action = findAction(activity.findViewById(android.R.id.content));
-        assertNotNull(action);
+        ExecutorService workExecutor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(activity,
+            new androidx.work.Configuration.Builder().setExecutor(workExecutor).build(),
+            androidx.work.testing.WorkManagerTestInitHelper.ExecutorsMode.PRESERVE_EXECUTORS);
+        java.util.concurrent.locks.ReentrantLock workerLock = ReflectionHelpers.getStaticField(
+            com.theskyc.nreader.async.downloader.DownloadGalleryV2.class, "lock");
+        workerLock.lock();
+        try {
+            GalleryDownloaderManager manager = managerWithPage(137);
+            File page = new File(manager.downloader().getFolder(), "001.png");
+            GalleryCardActions.stopDownload(activity, manager.downloader());
+            MaterialButton action = findAction(activity.findViewById(android.R.id.content));
+            assertNotNull(action);
 
-        action.performClick();
-        action.performClick();
-        shadowOf(Looper.getMainLooper()).idle();
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-        CountDownLatch stored = new CountDownLatch(1);
-        DownloadTaskStore.execute(stored::countDown);
-        assertTrue(stored.await(5, TimeUnit.SECONDS));
-        assertTrue(page.exists());
-        GalleryDownloaderV2 replacement = DownloadQueue.getDownloaders().stream()
-            .filter(task -> task.getId() == 137).findFirst().orElse(null);
-        assertNotNull(replacement);
-        DownloadQueue.remove(replacement, false);
+            action.performClick();
+            action.performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            CountDownLatch stored = new CountDownLatch(1);
+            DownloadTaskStore.execute(stored::countDown);
+            assertTrue(stored.await(5, TimeUnit.SECONDS));
+            assertTrue(page.exists());
+            GalleryDownloaderV2 replacement = DownloadQueue.getDownloaders().stream()
+                .filter(task -> task.getId() == 137).findFirst().orElse(null);
+            assertNotNull(replacement);
+            DownloadQueue.remove(replacement, false);
+        } finally {
+            workerLock.unlock();
+            workExecutor.shutdownNow();
+        }
     }
 
     private GalleryDownloaderManager managerWithPage(int id) throws Exception {
