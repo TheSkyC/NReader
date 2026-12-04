@@ -1,6 +1,6 @@
 {
-  "schema": 4,
-  "policy_version": 4,
+  "schema": 5,
+  "policy_version": 5,
   "source": "https://nhentai.net/api/v2/openapi.json",
   "openapi_version": "2.0.0+bc15bef",
   "reviewed_at": "2026-12-04",
@@ -27,6 +27,14 @@
     "window_seconds": 60,
     "anonymous_limit": 20,
     "authenticated_limit": 30
+  },
+  "comments_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries/{gallery_id}/comments",
+    "scope": "ip",
+    "window_seconds": 60,
+    "anonymous_limit": 30,
+    "authenticated_limit": 60
   },
   "detail_operation": {
     "method": "GET",

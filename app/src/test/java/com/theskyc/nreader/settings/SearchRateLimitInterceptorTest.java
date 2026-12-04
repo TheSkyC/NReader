@@ -72,7 +72,7 @@ public class SearchRateLimitInterceptorTest {
     private static OkHttpClient client(FakeClock clock) {
         return new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> request.url().encodedPath().equals("/api/v2/search"),
-            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60, 4, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60, 30, 60, 60, 5, "fixture"))).build();
     }
 
     private static Response send(OkHttpClient client, FixtureServer server, String path, boolean authenticated)
@@ -109,7 +109,7 @@ public class SearchRateLimitInterceptorTest {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 4, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 30, 60, 60, 5, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries/1?include=related", false).close();
             send(client, server, "/api/v2/galleries/2", false).close();
@@ -133,7 +133,7 @@ public class SearchRateLimitInterceptorTest {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 4, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 30, 60, 60, 5, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries?page=1", false).close();
             try {
@@ -157,11 +157,39 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void commentsQuotaIsSharedAcrossGalleriesAndSeparateFromOtherOperations() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 1, 2, 60, 5, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            send(client, server, "/api/v2/galleries/1/comments?page=1", false).close();
+            try {
+                send(client, server, "/api/v2/galleries/2/comments?page=2", false).close();
+                fail("Expected shared comments limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+            }
+            send(client, server, "/api/v2/galleries/2/comments", true).close();
+            try {
+                send(client, server, "/api/v2/galleries/3/comments", true).close();
+                fail("Expected shared authentication history");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+            }
+            send(client, server, "/api/v2/galleries/1/comments/count", false).close();
+            send(client, server, "/api/v2/galleries/1", false).close();
+            assertEquals(4, server.requests.get());
+            clock.elapsed += 60000;
+            send(client, server, "/api/v2/galleries/3/comments", false).close();
+        }
+    }
+
     @Test public void randomQuotaIsIndependentAndSharedAcrossAuthenticationModes() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 4, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 30, 60, 60, 5, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries/random", false).close();
             try {

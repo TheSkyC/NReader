@@ -38,10 +38,10 @@ def parse_json(data, limit):
 def validate_policy(policy):
     if not isinstance(policy, dict) or set(policy) != {
         "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation",
-        "list_operation", "random_operation"
+        "list_operation", "random_operation", "comments_operation"
     }:
         raise ValueError("Unexpected policy fields")
-    if type(policy["schema"]) is not int or policy["schema"] != 4:
+    if type(policy["schema"]) is not int or policy["schema"] != 5:
         raise ValueError("Unsupported policy schema")
     if type(policy["policy_version"]) is not int or not 1 <= policy["policy_version"] <= 2147483647:
         raise ValueError("Invalid policy version")
@@ -62,6 +62,7 @@ def validate_policy(policy):
     validate_operation(policy["detail_operation"], "/api/v2/galleries/{gallery_id}")
     validate_operation(policy["list_operation"], "/api/v2/galleries")
     validate_operation(policy["random_operation"], "/api/v2/galleries/random")
+    validate_operation(policy["comments_operation"], "/api/v2/galleries/{gallery_id}/comments")
     return policy
 
 
@@ -137,6 +138,7 @@ def compare_spec(policy, spec):
         "reviewed_detail_operation": policy["detail_operation"],
         "reviewed_list_operation": policy["list_operation"],
         "reviewed_random_operation": policy["random_operation"],
+        "reviewed_comments_operation": policy["comments_operation"],
     }
     if not isinstance(spec, dict) or not isinstance(spec.get("openapi"), str) or not re.fullmatch(
         r"3\.1\.\d+", spec["openapi"]
@@ -148,12 +150,13 @@ def compare_spec(policy, spec):
         detail_description = spec["paths"]["/api/v2/galleries/{gallery_id}"]["get"]["description"]
         list_description = spec["paths"]["/api/v2/galleries"]["get"]["description"]
         random_description = spec["paths"]["/api/v2/galleries/random"]["get"]["description"]
+        comments_description = spec["paths"]["/api/v2/galleries/{gallery_id}/comments"]["get"]["description"]
     except (KeyError, TypeError):
         return dict(result, status="invalid_spec", error="Missing search operation or version")
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
         return dict(result, status="invalid_spec", error="Invalid OpenAPI version")
     if not all(isinstance(value, str) for value in
-               (description, detail_description, list_description, random_description)):
+               (description, detail_description, list_description, random_description, comments_description)):
         return dict(result, status="invalid_spec", error="Missing operation description")
     result.update(candidate_version=version, description=description[:8192],
                   description_truncated=len(description) > 8192,
@@ -162,22 +165,27 @@ def compare_spec(policy, spec):
                   list_description=list_description[:8192],
                   list_description_truncated=len(list_description) > 8192,
                   random_description=random_description[:8192],
-                  random_description_truncated=len(random_description) > 8192)
+                  random_description_truncated=len(random_description) > 8192,
+                  comments_description=comments_description[:8192],
+                  comments_description_truncated=len(comments_description) > 8192)
     try:
         _, operation, _ = extract_search(spec)
         _, detail, _ = extract_operation(spec, "/api/v2/galleries/{gallery_id}")
         _, listing, _ = extract_operation(spec, "/api/v2/galleries")
         _, random, _ = extract_operation(spec, "/api/v2/galleries/random")
+        _, comments, _ = extract_operation(spec, "/api/v2/galleries/{gallery_id}/comments")
         validate_policy(dict(policy, openapi_version=version, operation=operation, detail_operation=detail,
-                             list_operation=listing, random_operation=random))
+                             list_operation=listing, random_operation=random, comments_operation=comments))
     except (ValueError, TypeError) as error:
         return dict(result, status="unrecognized_rules", error=str(error))
     result["candidate_operation"] = operation
     result["candidate_detail_operation"] = detail
     result["candidate_list_operation"] = listing
     result["candidate_random_operation"] = random
+    result["candidate_comments_operation"] = comments
     result["status"] = ("rules_changed" if operation != policy["operation"] or detail != policy["detail_operation"]
-                        or listing != policy["list_operation"] or random != policy["random_operation"] else
+                        or listing != policy["list_operation"] or random != policy["random_operation"]
+                        or comments != policy["comments_operation"] else
                         "version_changed" if version != policy["openapi_version"] else "match")
     return result
 
@@ -243,6 +251,11 @@ def main():
         print(result["random_description"])
         if result["random_description_truncated"]:
             print("[Description truncated after 8192 characters]")
+    if "comments_description" in result:
+        print("Upstream gallery comments operation description:")
+        print(result["comments_description"])
+        if result["comments_description_truncated"]:
+            print("[Description truncated after 8192 characters]")
     if result["status"] in ("invalid_spec", "unrecognized_rules"):
         print(f"API policy check failed: {result['error']}", file=sys.stderr)
         return 2
@@ -251,7 +264,8 @@ def main():
         candidate = dict(policy, openapi_version=version, operation=operation,
                          detail_operation=result["candidate_detail_operation"],
                          list_operation=result["candidate_list_operation"],
-                         random_operation=result["candidate_random_operation"])
+                         random_operation=result["candidate_random_operation"],
+                         comments_operation=result["candidate_comments_operation"])
         before = json.dumps(policy, ensure_ascii=False, indent=2).splitlines(keepends=True)
         after = json.dumps(candidate, ensure_ascii=False, indent=2).splitlines(keepends=True)
         difference = "".join(difflib.unified_diff(before, after, fromfile="reviewed", tofile="candidate"))

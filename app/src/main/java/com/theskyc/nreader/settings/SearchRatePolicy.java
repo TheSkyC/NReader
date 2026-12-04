@@ -34,11 +34,15 @@ final class SearchRatePolicy {
     final int randomAnonymousLimit;
     final int randomAuthenticatedLimit;
     final long randomWindowMillis;
+    final int commentsAnonymousLimit;
+    final int commentsAuthenticatedLimit;
+    final long commentsWindowMillis;
 
     SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
                      int detailAnonymousLimit, int detailAuthenticatedLimit, int detailWindowSeconds,
                      int listAnonymousLimit, int listAuthenticatedLimit, int listWindowSeconds,
                      int randomAnonymousLimit, int randomAuthenticatedLimit, int randomWindowSeconds,
+                     int commentsAnonymousLimit, int commentsAuthenticatedLimit, int commentsWindowSeconds,
                      int policyVersion, String openApiVersion) {
         this.anonymousLimit = anonymousLimit;
         this.authenticatedLimit = authenticatedLimit;
@@ -54,6 +58,9 @@ final class SearchRatePolicy {
         this.randomAnonymousLimit = randomAnonymousLimit;
         this.randomAuthenticatedLimit = randomAuthenticatedLimit;
         this.randomWindowMillis = randomWindowSeconds * 1000L;
+        this.commentsAnonymousLimit = commentsAnonymousLimit;
+        this.commentsAuthenticatedLimit = commentsAuthenticatedLimit;
+        this.commentsWindowMillis = commentsWindowSeconds * 1000L;
     }
 
     static SearchRatePolicy read(InputStream input) throws IOException {
@@ -70,8 +77,8 @@ final class SearchRatePolicy {
             Map<String, Object> root = readObject(reader, false);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
             requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at",
-                "operation", "detail_operation", "list_operation", "random_operation");
-            if (number(root, "schema", 4, 4) != 4 || !SOURCE.equals(string(root, "source")))
+                "operation", "detail_operation", "list_operation", "random_operation", "comments_operation");
+            if (number(root, "schema", 5, 5) != 5 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
@@ -120,13 +127,23 @@ final class SearchRatePolicy {
                 || !"/api/v2/galleries/random".equals(string(random, "path"))
                 || !"ip".equals(string(random, "scope")))
                 throw new IOException("Unsupported random policy operation");
+            Object commentsValue = root.get("comments_operation");
+            if (!(commentsValue instanceof Map)) throw new IOException("Invalid comments policy operation");
+            @SuppressWarnings("unchecked") Map<String, Object> comments = (Map<String, Object>) commentsValue;
+            requireKeys(comments, "method", "path", "scope", "window_seconds", "anonymous_limit", "authenticated_limit");
+            if (!"GET".equals(string(comments, "method"))
+                || !"/api/v2/galleries/{gallery_id}/comments".equals(string(comments, "path"))
+                || !"ip".equals(string(comments, "scope")))
+                throw new IOException("Unsupported comments policy operation");
             return new SearchRatePolicy(anonymous, authenticated, window,
                 number(detail, "anonymous_limit", 1, 10000), number(detail, "authenticated_limit", 1, 10000),
                 number(detail, "window_seconds", 1, 86400),
                 number(list, "anonymous_limit", 1, 10000), number(list, "authenticated_limit", 1, 10000),
                 number(list, "window_seconds", 1, 86400),
                 number(random, "anonymous_limit", 1, 10000), number(random, "authenticated_limit", 1, 10000),
-                number(random, "window_seconds", 1, 86400), policyVersion, version);
+                number(random, "window_seconds", 1, 86400),
+                number(comments, "anonymous_limit", 1, 10000), number(comments, "authenticated_limit", 1, 10000),
+                number(comments, "window_seconds", 1, 86400), policyVersion, version);
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid API policy", error);
         }

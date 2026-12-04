@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class SearchRatePolicyTest {
-    private static final String VALID = "{\"schema\":4,\"policy_version\":4,"
+    private static final String VALID = "{\"schema\":5,\"policy_version\":5,"
         + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
         + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\","
         + "\"operation\":{\"method\":\"GET\",\"path\":\"/api/v2/search\",\"scope\":\"ip\","
@@ -28,7 +28,9 @@ public class SearchRatePolicyTest {
         + "\"list_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/galleries\",\"scope\":\"ip\","
         + "\"window_seconds\":60,\"anonymous_limit\":15,\"authenticated_limit\":30},"
         + "\"random_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/galleries/random\",\"scope\":\"ip\","
-        + "\"window_seconds\":60,\"anonymous_limit\":20,\"authenticated_limit\":30}}";
+        + "\"window_seconds\":60,\"anonymous_limit\":20,\"authenticated_limit\":30},"
+        + "\"comments_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/galleries/{gallery_id}/comments\",\"scope\":\"ip\","
+        + "\"window_seconds\":60,\"anonymous_limit\":30,\"authenticated_limit\":60}}";
 
     private static SearchRatePolicy parse(String json) throws IOException {
         return SearchRatePolicy.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
@@ -58,16 +60,20 @@ public class SearchRatePolicyTest {
             assertEquals(20, policy.randomAnonymousLimit);
             assertEquals(30, policy.randomAuthenticatedLimit);
             assertEquals(60000, policy.randomWindowMillis);
+            assertEquals(30, policy.commentsAnonymousLimit);
+            assertEquals(60, policy.commentsAuthenticatedLimit);
+            assertEquals(60000, policy.commentsWindowMillis);
         }
     }
 
     @Test public void rejectsAmbiguousOrUnsupportedPolicies() throws Exception {
-        rejects(VALID.replace("\"schema\":4", "\"schema\":4,\"schema\":4"));
+        rejects(VALID.replace("\"schema\":5", "\"schema\":5,\"schema\":5"));
         rejects(VALID.replace("\"scope\":\"ip\"", "\"scope\":\"user\""));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":0"));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":1e1"));
         rejects(VALID.replace("\"reviewed_at\":\"2026-12-04\"", "\"reviewed_at\":\"2026-02-30\""));
-        rejects(VALID.replace("\"schema\":4", "\"schema\":3"));
+        rejects(VALID.replace("\"schema\":5", "\"schema\":4"));
+        rejects(VALID.replace("/api/v2/galleries/{gallery_id}/comments", "/api/v2/galleries/{gallery_id}/comments/count"));
         rejects(VALID.replace("\"path\":\"/api/v2/galleries\"", "\"path\":\"/api/v2/galleries/random\""));
         rejects(VALID.replace("\"path\":\"/api/v2/galleries/random\"", "\"path\":\"/api/v2/galleries\""));
         rejects(VALID.replace("/api/v2/galleries/{gallery_id}", "/api/v2/galleries/random"));
