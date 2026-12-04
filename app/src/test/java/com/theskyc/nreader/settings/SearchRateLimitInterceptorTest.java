@@ -71,7 +71,8 @@ public class SearchRateLimitInterceptorTest {
 
     private static OkHttpClient client(FakeClock clock) {
         return new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
-            new ApiRateLimiter(clock), request -> request.url().encodedPath().equals("/api/v2/search"))).build();
+            new ApiRateLimiter(clock), request -> request.url().encodedPath().equals("/api/v2/search"),
+            () -> new SearchRatePolicy(10, 20, 60, 1, "fixture"))).build();
     }
 
     private static Response send(OkHttpClient client, FixtureServer server, String path, boolean authenticated)
@@ -158,6 +159,23 @@ public class SearchRateLimitInterceptorTest {
                 assertEquals(60000, exception.getRetryAfterMillis());
             }
             assertEquals(10, server.requests.get());
+        }
+    }
+
+    @Test public void invalidPolicyStopsSearchButNotOtherRequests() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> request.url().encodedPath().equals("/api/v2/search"),
+            () -> { throw new java.io.IOException("Invalid policy"); })).build();
+        try (FixtureServer server = new FixtureServer()) {
+            try {
+                send(client, server, "/api/v2/search", false).close();
+                fail("Expected invalid policy failure");
+            } catch (java.io.IOException expected) {
+                assertEquals("Invalid policy", expected.getMessage());
+            }
+            send(client, server, "/api/v2/galleries", false).close();
+            assertEquals(1, server.requests.get());
         }
     }
 }

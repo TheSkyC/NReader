@@ -2,6 +2,7 @@
 package com.theskyc.nreader.settings;
 
 import android.os.SystemClock;
+import android.content.Context;
 
 import androidx.annotation.NonNull;
 
@@ -26,18 +27,33 @@ public final class SearchRateLimitInterceptor implements Interceptor {
 
     private final ApiRateLimiter limiter;
     private final java.util.function.Predicate<Request> eligible;
+    private final PolicyProvider policyProvider;
 
-    public SearchRateLimitInterceptor() {
-        this(LIMITER);
+    interface PolicyProvider {
+        SearchRatePolicy get() throws IOException;
     }
 
-    SearchRateLimitInterceptor(ApiRateLimiter limiter) {
-        this(limiter, SearchRateLimitInterceptor::isEligible);
+    public SearchRateLimitInterceptor(Context context) {
+        this(LIMITER, SearchRateLimitInterceptor::isEligible, new PolicyProvider() {
+            private SearchRatePolicy policy;
+
+            @Override public synchronized SearchRatePolicy get() throws IOException {
+                if (policy == null) {
+                    try (java.io.InputStream input = context.getApplicationContext()
+                        .getAssets().open(SearchRatePolicy.ASSET)) {
+                        policy = SearchRatePolicy.read(input);
+                    }
+                }
+                return policy;
+            }
+        });
     }
 
-    SearchRateLimitInterceptor(ApiRateLimiter limiter, java.util.function.Predicate<Request> eligible) {
+    SearchRateLimitInterceptor(ApiRateLimiter limiter, java.util.function.Predicate<Request> eligible,
+                               PolicyProvider policyProvider) {
         this.limiter = limiter;
         this.eligible = eligible;
+        this.policyProvider = policyProvider;
     }
 
     private static boolean isEligible(Request request) {
@@ -52,9 +68,10 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if (!eligible.test(request)) return chain.proceed(request);
 
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
-        int limit = request.header("Authorization") == null ? 10 : 20;
+        SearchRatePolicy policy = policyProvider.get();
+        int limit = request.header("Authorization") == null ? policy.anonymousLimit : policy.authenticatedLimit;
         List<ApiRateLimiter.Rule> rules = Collections.singletonList(
-            new ApiRateLimiter.Rule("search-ip", limit, 60000));
+            new ApiRateLimiter.Rule("search-ip", limit, policy.windowMillis));
         long wait = limiter.tryAcquire(rules);
         if (wait > 0) throw new ApiRateLimitException(wait);
         Response response = chain.proceed(request);

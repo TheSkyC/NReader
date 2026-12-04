@@ -1,0 +1,124 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import android.util.JsonReader;
+import android.util.JsonToken;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.Map;
+
+/** The reviewed, bundled search operation policy. */
+final class SearchRatePolicy {
+    static final String ASSET = "api-rate-policy.json";
+    private static final int MAX_BYTES = 8192;
+    private static final String SOURCE = "https://nhentai.net/api/v2/openapi.json";
+
+    final int anonymousLimit;
+    final int authenticatedLimit;
+    final long windowMillis;
+    final int policyVersion;
+    final String openApiVersion;
+
+    SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
+                     int policyVersion, String openApiVersion) {
+        this.anonymousLimit = anonymousLimit;
+        this.authenticatedLimit = authenticatedLimit;
+        this.windowMillis = windowSeconds * 1000L;
+        this.policyVersion = policyVersion;
+        this.openApiVersion = openApiVersion;
+    }
+
+    static SearchRatePolicy read(InputStream input) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[1024];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            if (bytes.size() + count > MAX_BYTES) throw new IOException("API policy exceeds size limit");
+            bytes.write(buffer, 0, count);
+        }
+        try (JsonReader reader = new JsonReader(new InputStreamReader(
+            new java.io.ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8.newDecoder()))) {
+            reader.setLenient(false);
+            Map<String, Object> root = readObject(reader, false);
+            if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
+            requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation");
+            if (number(root, "schema", 1, 1) != 1 || !SOURCE.equals(string(root, "source")))
+                throw new IOException("Unsupported API policy");
+            int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
+            String version = string(root, "openapi_version");
+            if (!version.matches("[0-9A-Za-z.+_-]{1,80}")) throw new IOException("Invalid API baseline version");
+            try {
+                String reviewedAt = string(root, "reviewed_at");
+                if (!reviewedAt.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+                    || !LocalDate.parse(reviewedAt).toString().equals(reviewedAt))
+                    throw new IOException("Invalid API policy review date");
+            } catch (DateTimeParseException error) {
+                throw new IOException("Invalid API policy review date", error);
+            }
+            Object operationValue = root.get("operation");
+            if (!(operationValue instanceof Map)) throw new IOException("Invalid API policy operation");
+            @SuppressWarnings("unchecked") Map<String, Object> operation = (Map<String, Object>) operationValue;
+            requireKeys(operation, "method", "path", "scope", "window_seconds",
+                "anonymous_limit", "authenticated_limit");
+            if (!"GET".equals(string(operation, "method"))
+                || !"/api/v2/search".equals(string(operation, "path"))
+                || !"ip".equals(string(operation, "scope")))
+                throw new IOException("Unsupported API policy operation");
+            int window = number(operation, "window_seconds", 1, 86400);
+            int anonymous = number(operation, "anonymous_limit", 1, 10000);
+            int authenticated = number(operation, "authenticated_limit", 1, 10000);
+            return new SearchRatePolicy(anonymous, authenticated, window, policyVersion, version);
+        } catch (IllegalStateException | NumberFormatException error) {
+            throw new IOException("Invalid API policy", error);
+        }
+    }
+
+    private static Map<String, Object> readObject(JsonReader reader, boolean nested) throws IOException {
+        Map<String, Object> result = new HashMap<>();
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String key = reader.nextName();
+            if (result.containsKey(key)) throw new IOException("Duplicate API policy field");
+            JsonToken type = reader.peek();
+            Object value;
+            if (type == JsonToken.STRING) value = reader.nextString();
+            else if (type == JsonToken.NUMBER) {
+                String number = reader.nextString();
+                if (!number.matches("0|[1-9][0-9]*")) throw new IOException("Invalid API policy number");
+                value = Integer.parseInt(number);
+            }
+            else if (!nested && type == JsonToken.BEGIN_OBJECT) value = readObject(reader, true);
+            else throw new IOException("Unsupported API policy value");
+            result.put(key, value);
+        }
+        reader.endObject();
+        return result;
+    }
+
+    private static void requireKeys(Map<String, Object> values, String... keys) throws IOException {
+        if (values.size() != keys.length) throw new IOException("Unexpected API policy fields");
+        for (String key : keys) {
+            if (!values.containsKey(key)) throw new IOException("Missing API policy field");
+        }
+    }
+
+    private static String string(Map<String, Object> values, String key) throws IOException {
+        Object value = values.get(key);
+        if (!(value instanceof String)) throw new IOException("Invalid API policy field");
+        return (String) value;
+    }
+
+    private static int number(Map<String, Object> values, String key, int min, int max) throws IOException {
+        Object value = values.get(key);
+        if (!(value instanceof Integer) || (Integer) value < min || (Integer) value > max)
+            throw new IOException("Invalid API policy number");
+        return (Integer) value;
+    }
+}

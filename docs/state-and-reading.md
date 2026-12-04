@@ -12,6 +12,21 @@ window is full or the server returns HTTP 429, search returns a rate-limit
 state rather than waiting on a network thread. A valid server `Retry-After`
 is a minimum wait; invalid or absent hints use a conservative fallback.
 
+The reviewed search limits and their OpenAPI baseline are packaged from
+`app/src/main/assets/api-rate-policy.json`. The app validates that policy before
+the first search; a missing, malformed, or unsupported policy prevents search
+requests rather than sending them without limits. Updates to the upstream
+specification are reviewed and shipped with the application; they are never
+applied directly from the network.
+
+Maintainers can run `python scripts/check_api_rate_policy.py` to fetch the
+official OpenAPI and compare its search limits and version with the reviewed
+policy. `--spec <path>` checks a local fixture. The command prints the
+relevant upstream description and a candidate diff; a difference or an
+unrecognized description requires human review and does not edit the policy.
+When accepting a change, update the policy version and review date, verify the
+source contract, and run the policy and limiter tests for both Android flavors.
+
 This is a per-process estimate, not a guarantee that the server will accept a
 request: other applications, devices, or a shared network can consume the same
 quota. Other API operations and image CDN requests are not covered by this

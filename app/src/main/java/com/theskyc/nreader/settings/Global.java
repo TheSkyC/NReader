@@ -443,7 +443,7 @@ public class Global {
                 )
             );
         builder.addInterceptor(new ApiAuthInterceptor(context.getApplicationContext()));
-        builder.addNetworkInterceptor(new SearchRateLimitInterceptor());
+        builder.addNetworkInterceptor(new SearchRateLimitInterceptor(context.getApplicationContext()));
         client = builder.build();
         client.dispatcher().setMaxRequests(25);
         client.dispatcher().setMaxRequestsPerHost(25);

@@ -1,0 +1,60 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
+public class SearchRatePolicyTest {
+    private static final String VALID = "{\"schema\":1,\"policy_version\":1,"
+        + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
+        + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\","
+        + "\"operation\":{\"method\":\"GET\",\"path\":\"/api/v2/search\",\"scope\":\"ip\","
+        + "\"window_seconds\":60,\"anonymous_limit\":10,\"authenticated_limit\":20}}";
+
+    private static SearchRatePolicy parse(String json) throws IOException {
+        return SearchRatePolicy.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static void rejects(String json) throws IOException {
+        try {
+            parse(json);
+            fail("Expected invalid policy to be rejected");
+        } catch (IOException expected) {
+            // The request must not proceed with an unreviewed or ambiguous policy.
+        }
+    }
+
+    @Test public void bundledPolicyCanBeLoaded() throws Exception {
+        try (InputStream input = RuntimeEnvironment.getApplication().getAssets().open(SearchRatePolicy.ASSET)) {
+            SearchRatePolicy policy = SearchRatePolicy.read(input);
+            assertEquals(10, policy.anonymousLimit);
+            assertEquals(20, policy.authenticatedLimit);
+            assertEquals(60000, policy.windowMillis);
+        }
+    }
+
+    @Test public void rejectsAmbiguousOrUnsupportedPolicies() throws Exception {
+        rejects(VALID.replace("\"schema\":1", "\"schema\":1,\"schema\":1"));
+        rejects(VALID.replace("\"scope\":\"ip\"", "\"scope\":\"user\""));
+        rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":0"));
+        rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":1e1"));
+        rejects(VALID.replace("\"reviewed_at\":\"2026-12-04\"", "\"reviewed_at\":\"2026-02-30\""));
+        rejects(VALID.replace("\"schema\":1", "\"schema\":2"));
+        rejects(VALID.replace("\"method\":\"GET\"", "\"method\":\"GET\",\"unknown\":1"));
+        rejects(VALID + "{}");
+        rejects(" ".repeat(8193) + VALID);
+    }
+}
