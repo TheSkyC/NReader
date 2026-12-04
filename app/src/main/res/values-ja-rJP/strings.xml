@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">NReaderへようこそ</string>
+    <string name="onboarding_welcome_copy">作品を見つけて集め、前回の続きから読めます。</string>
+    <string name="onboarding_appearance_title">アプリの外観を選択</string>
+    <string name="onboarding_appearance_copy">お好みのスタイルを選んでください。設定からいつでも変更できます。</string>
+    <string name="onboarding_tags_title">タグの翻訳</string>
+    <string name="onboarding_tags_copy">言語パックをインストールすると、閲覧時にタグの訳名を表示できます。</string>
+    <string name="onboarding_tag_languages_copy">言語パックは後から設定でインストールできます。</string>
+    <string name="onboarding_browse_tag_languages">言語パックをオンラインで探す</string>
+    <string name="onboarding_start_browsing">ブラウズを開始</string>
+    <string name="onboarding_import_backup">バックアップをインポート</string>
+    <string name="onboarding_language_accessibility">アプリの言語を選択</string>
+    <string name="onboarding_step">ステップ %1$d / %2$d</string>
+    <string name="onboarding_system_default">システムのデフォルト</string>
+    <string name="onboarding_original">原文</string>
+    <string name="onboarding_translated">訳名</string>
+    <string name="onboarding_sample_translated">フルカラー</string>
+    <string name="onboarding_sample_translated_glasses">メガネ</string>
+    <string name="onboarding_sample_translated_ponytail">ポニーテール</string>
+    <string name="onboarding_theme_light">ライト</string>
+    <string name="onboarding_theme_dark">ダーク</string>
+    <string name="onboarding_theme_black">完全な黒</string>
+    <string name="onboarding_continue">続行</string>
+    <string name="onboarding_back">戻る</string>
     <string name="feedback_dismiss">メッセージを閉じる</string>
     <string name="feedback_category_neutral">情報</string>
     <string name="feedback_category_success">完了</string>

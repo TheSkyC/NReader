@@ -20,4 +20,5 @@
     <exclude domain="sharedpref" path="UpdateState.xml" />
     <exclude domain="sharedpref" path="UpdateReminder.xml" />
     <exclude domain="sharedpref" path="UpdateNotification.xml" />
+    <exclude domain="sharedpref" path="Onboarding.xml" />
 </full-backup-content>

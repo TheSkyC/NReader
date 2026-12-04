@@ -11,11 +11,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.format.Formatter;
-import android.text.util.Linkify;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
@@ -36,9 +33,7 @@ import androidx.preference.PreferenceScreen;
 
 import com.google.android.material.dialog.InsetDialogOnTouchListener;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.theskyc.nreader.async.TagTranslationFeed;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
-import com.theskyc.nreader.async.database.TagTranslationManifest;
 import com.theskyc.nreader.async.database.TagRuleTransfer;
 import com.theskyc.nreader.async.database.export.BackupPreview;
 import com.theskyc.nreader.async.database.export.Exporter;
@@ -66,14 +61,12 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class SettingsActivity extends GeneralActivity implements PreferenceFragmentCompat.OnPreferenceStartScreenCallback {
@@ -82,15 +75,11 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     }
 
     private static final String SETTINGS_SCREEN = "settings_screen";
+    static final String EXTRA_CHECK_TAG_CATALOG = "check_tag_catalog";
     private static final String CATALOG_CHECK_ID = "catalog_check_id";
     private static final String EXPORT_LOCALE = "translation_export_locale";
     private static final String EXPORT_REVISION = "translation_export_revision";
     private static final String EXPORT_GENERATION = "translation_export_generation";
-    private static final String[] ZH_HANS_PUBLISHED_SHA256 = {
-        "49df957e214c4431f37b14444a52dc924777423f89bd2403005e2e2f4c8c1d64",
-        "26e1672781f481fc135dad920766441b7efd53c75295088991c403d3cb9df40f",
-        "db521f98cc883d56a144127beb7277fcf7979bde8480e6c0e2032a9e95e490d1",
-    };
     private static final String[] TRANSLATION_PACK_MIME_TYPES = {
         "application/json", "application/octet-stream", "text/*"
     };
@@ -105,8 +94,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     private ActivityResultLauncher<String[]> IMPORT_TAG_RULES;
     private ActivityResultLauncher<String> EXPORT_TAG_RULES;
     private ActivityResultLauncher<Intent> settingsScreenLauncher;
-    private TagTranslationFeed activeTranslationFeed;
-    private AlertDialog translationFeedProgress;
+    private final TagTranslationFeedDialog translationFeedDialog = new TagTranslationFeedDialog(this,
+        error -> showTranslationFailure(error, R.string.tag_translation_install_failed));
     private AlertDialog catalogCheckDialog;
     private AlertDialog translationImportErrorDialog;
     private AlertDialog translationExportProgress;
@@ -179,6 +168,13 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 updateCatalogCheckDialog(catalogRefresh.status().getValue());
             }
         }
+        if (savedInstanceState == null) {
+            if (getIntent().getBooleanExtra(OnboardingActivity.EXTRA_IMPORT_BACKUP, false)) {
+                getWindow().getDecorView().post(this::importSettings);
+            } else if (getIntent().getBooleanExtra(EXTRA_CHECK_TAG_CATALOG, false)) {
+                getWindow().getDecorView().post(this::checkTagCatalogUpdates);
+            }
+        }
     }
 
     @Override
@@ -196,6 +192,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
 
     @Override
     protected void onDestroy() {
+        translationFeedDialog.close();
         if (translationExportProgress != null) {
             translationExportProgress.dismiss();
             translationExportProgress = null;
@@ -240,7 +237,10 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         EXPORT_TAG_RULES = registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"),
             this::exportTagRules);
         IMPORT_ZIP = registerForActivityResult(new ActivityResultContracts.GetContent(), selectedFile -> {
-            if (selectedFile == null) return;
+            if (selectedFile == null) {
+                finishCancelledOnboardingImport();
+                return;
+            }
             importSettings(selectedFile);
         });
         SAVE_SETTINGS = registerForActivityResult(new ActivityResultContracts.CreateDocument("application/zip") {
@@ -492,8 +492,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.tag_translation_install, (dialog, which) ->
                 IMPORT_TRANSLATION_PACK.launch(TRANSLATION_PACK_MIME_TYPES));
-        if (!BuildConfig.TAG_TRANSLATION_MANIFEST_URL.isEmpty()) {
-            builder.setNeutralButton(R.string.tag_translation_browse_online, (dialog, which) -> browseTranslationFeed());
+        if (TagTranslationFeedDialog.isAvailable()) {
+            builder.setNeutralButton(R.string.tag_translation_browse_online, (dialog, which) -> translationFeedDialog.browse());
         }
         if (packs.isEmpty()) {
             builder.setMessage(R.string.tag_translation_packs_empty);
@@ -601,128 +601,10 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             .show();
     }
 
-    private void browseTranslationFeed() {
-        try {
-            TagTranslationFeed feed = new TagTranslationFeed(getApplicationContext(), BuildConfig.TAG_TRANSLATION_MANIFEST_URL);
-            runTranslationFeedTask(feed, getText(R.string.tag_translation_online_loading), R.string.tag_translation_online_failed,
-                () -> {
-                    TagTranslationManifest manifest = feed.readManifest();
-                    Map<String, Integer> installed = TagTranslationCatalog.installedPacks(Database.getDatabase());
-                    return manifest.getPacks().values().stream()
-                        .filter(pack -> pack.revision > installed.getOrDefault(pack.locale, 0))
-                        .sorted(Comparator.comparing(pack -> pack.locale))
-                        .collect(Collectors.toList());
-                }, packs -> showOnlineTranslationPacks(feed, packs));
-        } catch (IOException error) {
-            LogUtility.e("Unable to open tag translation feed", error);
-            showSettingsFeedback(R.string.tag_translation_online_failed, FeedbackMessage.Category.ERROR,
-                "translation-feed", 5000, false);
-        }
-    }
-
-    private void showOnlineTranslationPacks(TagTranslationFeed feed, List<TagTranslationManifest.Pack> packs) {
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.tag_translation_browse_online)
-            .setNegativeButton(R.string.cancel, null);
-        if (packs.isEmpty()) {
-            builder.setMessage(R.string.tag_translation_online_empty);
-        } else {
-            String[] labels = packs.stream().map(this::translationPackLabel).toArray(String[]::new);
-            builder.setItems(labels, (dialog, which) -> confirmDownloadTranslationPack(feed, packs.get(which)));
-        }
-        builder.show();
-    }
-
-    private String translationPackLabel(TagTranslationManifest.Pack pack) {
-        Locale uiLocale = getResources().getConfiguration().getLocales().get(0);
-        String name = Locale.forLanguageTag(pack.locale).getDisplayName(uiLocale);
-        return getString(R.string.tag_translation_pack_item, name, pack.revision);
-    }
-
-    private static boolean isPublishedZhHansPayload(TagTranslationManifest.Pack pack) {
-        for (String digest : ZH_HANS_PUBLISHED_SHA256) {
-            if (pack.hasPayloadDigest(digest)) return true;
-        }
-        return false;
-    }
-
-    private void confirmDownloadTranslationPack(TagTranslationFeed feed, TagTranslationManifest.Pack pack) {
-        String label = translationPackLabel(pack);
-        String size = Formatter.formatShortFileSize(this, pack.sizeBytes);
-        boolean knownPack = "zh-Hans".equals(pack.locale) && isPublishedZhHansPayload(pack);
-        String message = knownPack
-            ? getString(R.string.tag_translation_online_confirm_zh_hans, size,
-                getString(R.string.tag_translation_zh_hans_source_url),
-                getString(R.string.tag_translation_zh_hans_license_url))
-            : getString(R.string.tag_translation_online_confirm, size);
-        AlertDialog confirmationDialog = new MaterialAlertDialogBuilder(this)
-            .setTitle(label)
-            .setMessage(message)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.install, (dialog, which) -> runTranslationFeedTask(feed,
-                getString(R.string.downloading_format, label), R.string.tag_translation_install_failed,
-                () -> feed.install(Database.getDatabase(), pack), applied -> showSettingsFeedback(
-                    applied ? R.string.tag_translation_installed : R.string.tag_translation_not_newer,
-                    applied ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.NEUTRAL,
-                    "translation-install", 4000, false)))
-            .show();
-        if (knownPack) {
-            TextView text = confirmationDialog.findViewById(android.R.id.message);
-            if (text != null) Linkify.addLinks(text, Linkify.WEB_URLS);
-        }
-    }
-
-    private <T> void runTranslationFeedTask(TagTranslationFeed feed, CharSequence message, int failureMessage,
-                                            TranslationFeedTask<T> task, Consumer<T> success) {
-        if (activeTranslationFeed != null) return;
-        activeTranslationFeed = feed;
-        translationFeedProgress = new MaterialAlertDialogBuilder(this)
-            .setMessage(message)
-            .setView(R.layout.dialog_tag_translation_progress)
-            .setNegativeButton(R.string.cancel, (dialog, which) -> cancelTranslationFeedTask())
-            .setOnCancelListener(dialog -> cancelTranslationFeedTask())
-            .show();
-        new Thread(() -> {
-            try {
-                T result = task.run();
-                runOnUiThread(() -> {
-                    if (finishTranslationFeedTask(feed)) success.accept(result);
-                });
-            } catch (IOException | RuntimeException error) {
-                runOnUiThread(() -> {
-                    if (finishTranslationFeedTask(feed)) {
-                        LogUtility.e("Tag translation feed request failed", error);
-                        showTranslationFailure(error, failureMessage);
-                    }
-                });
-            }
-        }, "Tag translation feed").start();
-    }
-
-    private boolean finishTranslationFeedTask(TagTranslationFeed feed) {
-        if (activeTranslationFeed != feed) return false;
-        activeTranslationFeed = null;
-        translationFeedProgress.dismiss();
-        translationFeedProgress = null;
-        return !isFinishing() && !isDestroyed();
-    }
-
-    private void cancelTranslationFeedTask() {
-        TagTranslationFeed feed = activeTranslationFeed;
-        if (feed == null) return;
-        feed.cancel();
-        finishTranslationFeedTask(feed);
-    }
-
     @Override
     protected void onStop() {
-        cancelTranslationFeedTask();
+        translationFeedDialog.cancelTask();
         super.onStop();
-    }
-
-    @FunctionalInterface
-    private interface TranslationFeedTask<T> {
-        T run() throws IOException;
     }
 
     private void confirmRemoveTranslationPack(String locale, TagTranslationCatalog.PackState state) {
@@ -909,12 +791,14 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                     .setTitle(R.string.backup_restore_preview)
                     .setMessage(getString(R.string.backup_restore_preview_message, summary.totalRows(),
                         summary.integrityChecked ? getString(R.string.backup_integrity_verified) : getString(R.string.backup_legacy_format)))
-                    .setNegativeButton(R.string.cancel, null)
+                    .setNegativeButton(R.string.cancel, (dialog, which) -> finishCancelledOnboardingImport())
                     .setPositiveButton(R.string.ok, (dialog, which) -> new Manager(selectedFile, this, false, () -> {
                         showSettingsFeedback(R.string.import_finished, FeedbackMessage.Category.SUCCESS,
                             "backup-import-finished", 3000, true);
                         finishAfterDataRestore();
-                    }).start()).show());
+                    }).start())
+                    .setOnCancelListener(dialog -> finishCancelledOnboardingImport())
+                    .show());
             } catch (IOException exception) {
                 LogUtility.e("Unable to preview backup", exception);
                 runOnUiThread(() -> showSettingsFeedback(R.string.failed, FeedbackMessage.Category.ERROR,
@@ -1000,7 +884,15 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     }
 
     void finishAfterDataRestore() {
+        if (getIntent().getBooleanExtra(OnboardingActivity.EXTRA_IMPORT_BACKUP, false))
+            OnboardingState.complete(this);
         setResult(RESULT_OK);
+        finish();
+    }
+
+    private void finishCancelledOnboardingImport() {
+        if (!getIntent().getBooleanExtra(OnboardingActivity.EXTRA_IMPORT_BACKUP, false)) return;
+        setResult(RESULT_CANCELED);
         finish();
     }
 

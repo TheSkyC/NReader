@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">欢迎使用 NReader</string>
+    <string name="onboarding_welcome_copy">探索、收藏，随时接着阅读。</string>
+    <string name="onboarding_appearance_title">选择应用外观</string>
+    <string name="onboarding_appearance_copy">选择喜欢的风格，也可以随时在设置中更改。</string>
+    <string name="onboarding_tags_title">标签翻译</string>
+    <string name="onboarding_tags_copy">安装语言包后，可在浏览时显示译名。</string>
+    <string name="onboarding_tag_languages_copy">也可以稍后在设置中安装</string>
+    <string name="onboarding_browse_tag_languages">在线浏览语言包</string>
+    <string name="onboarding_start_browsing">开始浏览</string>
+    <string name="onboarding_import_backup">导入备份</string>
+    <string name="onboarding_language_accessibility">选择应用语言</string>
+    <string name="onboarding_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="onboarding_system_default">跟随系统</string>
+    <string name="onboarding_original">原名</string>
+    <string name="onboarding_translated">译名</string>
+    <string name="onboarding_sample_translated">全彩</string>
+    <string name="onboarding_sample_translated_glasses">眼镜</string>
+    <string name="onboarding_sample_translated_ponytail">马尾</string>
+    <string name="onboarding_theme_light">浅色</string>
+    <string name="onboarding_theme_dark">深色</string>
+    <string name="onboarding_theme_black">纯黑</string>
+    <string name="onboarding_continue">继续</string>
+    <string name="onboarding_back">返回</string>
     <string name="feedback_dismiss">关闭提示</string>
     <string name="feedback_category_neutral">信息</string>
     <string name="feedback_category_success">成功</string>

@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Ласкаво просимо до NReader</string>
+    <string name="onboarding_welcome_copy">Знаходьте й зберігайте матеріали та продовжуйте читати з місця, де зупинилися.</string>
+    <string name="onboarding_appearance_title">Виберіть вигляд застосунку</string>
+    <string name="onboarding_appearance_copy">Оберіть стиль до вподоби. Його можна змінити будь-коли.</string>
+    <string name="onboarding_tags_title">Переклад тегів</string>
+    <string name="onboarding_tags_copy">Установіть мовний пакет, щоб бачити переклади тегів під час перегляду.</string>
+    <string name="onboarding_tag_languages_copy">Мовні пакети також можна встановити пізніше в налаштуваннях.</string>
+    <string name="onboarding_browse_tag_languages">Переглянути мовні пакети</string>
+    <string name="onboarding_start_browsing">Почати перегляд</string>
+    <string name="onboarding_import_backup">Імпортувати резервну копію</string>
+    <string name="onboarding_language_accessibility">Вибрати мову застосунку</string>
+    <string name="onboarding_step">Крок %1$d з %2$d</string>
+    <string name="onboarding_system_default">Мова системи</string>
+    <string name="onboarding_original">Оригінал</string>
+    <string name="onboarding_translated">Переклад</string>
+    <string name="onboarding_sample_translated">повний колір</string>
+    <string name="onboarding_sample_translated_glasses">окуляри</string>
+    <string name="onboarding_sample_translated_ponytail">кінський хвіст</string>
+    <string name="onboarding_theme_light">Світла</string>
+    <string name="onboarding_theme_dark">Темна</string>
+    <string name="onboarding_theme_black">Чорна</string>
+    <string name="onboarding_continue">Продовжити</string>
+    <string name="onboarding_back">Назад</string>
     <string name="feedback_dismiss">Закрити повідомлення</string>
     <string name="feedback_category_neutral">Інформація</string>
     <string name="feedback_category_success">Успіх</string>

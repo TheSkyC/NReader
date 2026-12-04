@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Добро пожаловать в NReader</string>
+    <string name="onboarding_welcome_copy">Находите и сохраняйте материалы, а затем продолжайте чтение с того же места.</string>
+    <string name="onboarding_appearance_title">Выберите оформление приложения</string>
+    <string name="onboarding_appearance_copy">Выберите подходящий стиль. Его можно изменить в любое время.</string>
+    <string name="onboarding_tags_title">Перевод тегов</string>
+    <string name="onboarding_tags_copy">Установите языковой пакет, чтобы видеть переводы тегов при просмотре.</string>
+    <string name="onboarding_tag_languages_copy">Языковые пакеты можно установить позже в настройках.</string>
+    <string name="onboarding_browse_tag_languages">Посмотреть языковые пакеты</string>
+    <string name="onboarding_start_browsing">Перейти к просмотру</string>
+    <string name="onboarding_import_backup">Импортировать резервную копию</string>
+    <string name="onboarding_language_accessibility">Выбрать язык приложения</string>
+    <string name="onboarding_step">Шаг %1$d из %2$d</string>
+    <string name="onboarding_system_default">Как в системе</string>
+    <string name="onboarding_original">Оригинал</string>
+    <string name="onboarding_translated">Перевод</string>
+    <string name="onboarding_sample_translated">в цвете</string>
+    <string name="onboarding_sample_translated_glasses">очки</string>
+    <string name="onboarding_sample_translated_ponytail">конский хвост</string>
+    <string name="onboarding_theme_light">Светлая</string>
+    <string name="onboarding_theme_dark">Тёмная</string>
+    <string name="onboarding_theme_black">Чёрная</string>
+    <string name="onboarding_continue">Продолжить</string>
+    <string name="onboarding_back">Назад</string>
     <string name="feedback_dismiss">Закрыть сообщение</string>
     <string name="feedback_category_neutral">Информация</string>
     <string name="feedback_category_success">Успешно</string>

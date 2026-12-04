@@ -464,6 +464,13 @@ thermal state, and data revision.
 
 ## Offline first-launch check
 
+The Tags step in first-launch onboarding shows three original tags paired with
+illustrative translations. The English interface labels the example as
+Simplified Chinese. With an online translation source configured,
+the optional online browser opens over onboarding and uses the same pack list,
+download confirmation, and installation flow as Settings. Closing the browser
+returns to the Tags step. Users can finish onboarding without installing a pack.
+
 The ordinary debug application also needs a runtime check because the
 benchmark application deliberately skips production startup. Use a disposable
 API 26+ emulator or a temporary Android user, install the matching debug APK,

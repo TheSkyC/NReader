@@ -302,6 +302,7 @@ public class MainActivity extends BaseActivity
         startupUpdateStore.registerListener(startupUpdateListener);
         //load inspector
         if (!restoreAccountTagFallback(savedInstanceState)) selectStartMode(getIntent(), getPackageName());
+        if (isFirstValidExternalEntry(getIntent())) OnboardingState.complete(this);
         LogUtility.d("Main started with mode " + modeType);
         //init views and actions
         findUsefulViews();
@@ -353,6 +354,17 @@ public class MainActivity extends BaseActivity
                 }
             }
         });
+    }
+
+    private boolean isFirstValidExternalEntry(Intent intent) {
+        if (!OnboardingState.shouldShow(this)) return false;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) return isValidFirstLaunchLink(intent.getData());
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+            return text != null && !text.trim().isEmpty();
+        }
+        if (Intent.ACTION_MAIN.equals(intent.getAction())) return false;
+        return modeType != ModeType.NORMAL || pendingSharedLinks != null;
     }
 
     @Override
@@ -1379,6 +1391,20 @@ public class MainActivity extends BaseActivity
         int port = data.getPort();
         return port == -1 || ("https".equalsIgnoreCase(scheme) && port == 443)
             || ("http".equalsIgnoreCase(scheme) && port == 80);
+    }
+
+    static boolean isValidFirstLaunchLink(Uri data) {
+        if (!isTrustedLink(data)) return false;
+        List<String> segments = data.getPathSegments();
+        if (segments.isEmpty()) return true;
+        String route = segments.get(0);
+        if ("favorites".equalsIgnoreCase(route)) return true;
+        if ("search".equalsIgnoreCase(route)) {
+            String query = data.getQueryParameter("q");
+            return query != null && !query.trim().isEmpty();
+        }
+        TagType type = TagType.typeByName(route);
+        return type != TagType.UNKNOWN && segments.size() > 1 && !segments.get(1).trim().isEmpty();
     }
 
     static InspectorV3 searchLinkInspector(Context context, Uri data, InspectorV3.InspectorResponse response) {

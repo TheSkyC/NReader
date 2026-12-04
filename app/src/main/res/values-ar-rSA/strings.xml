@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">مرحبًا بك في NReader</string>
+    <string name="onboarding_welcome_copy">اكتشف المحتوى واجمعه وتابع القراءة من حيث توقفت.</string>
+    <string name="onboarding_appearance_title">اختر مظهر التطبيق</string>
+    <string name="onboarding_appearance_copy">اختر المظهر الذي يناسبك. يمكنك تغييره في أي وقت.</string>
+    <string name="onboarding_tags_title">ترجمة الوسوم</string>
+    <string name="onboarding_tags_copy">ثبّت حزمة لغة لعرض أسماء الوسوم المترجمة أثناء التصفّح.</string>
+    <string name="onboarding_tag_languages_copy">يمكنك أيضًا تثبيت الحزم لاحقًا من الإعدادات.</string>
+    <string name="onboarding_browse_tag_languages">تصفّح حزم اللغات</string>
+    <string name="onboarding_start_browsing">ابدأ التصفح</string>
+    <string name="onboarding_language_accessibility">اختيار لغة التطبيق</string>
+    <string name="onboarding_step">الخطوة %1$d من %2$d</string>
+    <string name="onboarding_system_default">الافتراضي للنظام</string>
+    <string name="onboarding_original">الأصلي</string>
+    <string name="onboarding_translated">الترجمة</string>
+    <string name="onboarding_sample_translated">ألوان كاملة</string>
+    <string name="onboarding_sample_translated_glasses">نظارات</string>
+    <string name="onboarding_sample_translated_ponytail">ذيل الحصان</string>
+    <string name="onboarding_theme_light">فاتح</string>
+    <string name="onboarding_theme_dark">داكن</string>
+    <string name="onboarding_theme_black">أسود خالص</string>
+    <string name="onboarding_continue">متابعة</string>
+    <string name="onboarding_back">رجوع</string>
+    <string name="onboarding_import_backup">استيراد نسخة احتياطية</string>
     <string name="feedback_dismiss">إغلاق الرسالة</string>
     <string name="feedback_category_neutral">معلومات</string>
     <string name="feedback_category_success">نجاح</string>

@@ -80,6 +80,10 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.Material3" />
 
         <activity-alias
             android:name="com.maxwai.nclientv3.components.launcher.LauncherReal"

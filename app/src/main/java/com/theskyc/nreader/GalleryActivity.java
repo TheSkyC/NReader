@@ -313,6 +313,10 @@ public class GalleryActivity extends BaseActivity {
                 @Override
                 public void onSuccess(List<GenericGallery> galleries) {
                     if (!galleries.isEmpty()) {
+                        if (Intent.ACTION_VIEW.equals(getIntent().getAction())
+                            && OnboardingState.shouldShow(GalleryActivity.this)) {
+                            OnboardingState.complete(GalleryActivity.this);
+                        }
                         Intent intent = new Intent(GalleryActivity.this, GalleryActivity.class);
                         intent.putExtra(getPackageName() + ".GALLERY", galleries.get(0));
                         intent.putExtra(getPackageName() + ".ZOOM", zoom);

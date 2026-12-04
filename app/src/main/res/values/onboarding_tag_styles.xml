@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.NReader.OnboardingTagExample" parent="">
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+    </style>
+
+    <style name="Widget.NReader.OnboardingTagExample.Original">
+        <item name="android:background">@drawable/bg_onboarding_tag_original</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Widget.NReader.OnboardingTagExample.Translation">
+        <item name="android:background">@drawable/bg_onboarding_tag_translation</item>
+        <item name="android:textColor">?attr/colorOnSecondaryContainer</item>
+    </style>
+</resources>

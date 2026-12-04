@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">NReader’a hoş geldiniz</string>
+    <string name="onboarding_welcome_copy">İçerikleri keşfedin, koleksiyonunuza ekleyin ve kaldığınız yerden okumaya devam edin.</string>
+    <string name="onboarding_appearance_title">Uygulama görünümünü seçin</string>
+    <string name="onboarding_appearance_copy">Tercih ettiğiniz stili seçin. Bunu istediğiniz zaman değiştirebilirsiniz.</string>
+    <string name="onboarding_tags_title">Etiket çevirileri</string>
+    <string name="onboarding_tags_copy">Gezinirken etiket çevirilerini görmek için bir dil paketi yükleyin.</string>
+    <string name="onboarding_tag_languages_copy">Dil paketlerini daha sonra ayarlardan da yükleyebilirsiniz.</string>
+    <string name="onboarding_browse_tag_languages">Dil paketlerine göz at</string>
+    <string name="onboarding_start_browsing">Göz atmaya başla</string>
+    <string name="onboarding_import_backup">Yedeği içe aktar</string>
+    <string name="onboarding_language_accessibility">Uygulama dilini seçin</string>
+    <string name="onboarding_step">%1$d / %2$d. adım</string>
+    <string name="onboarding_system_default">Sistem varsayılanı</string>
+    <string name="onboarding_original">Orijinal</string>
+    <string name="onboarding_translated">Çeviri</string>
+    <string name="onboarding_sample_translated">tam renkli</string>
+    <string name="onboarding_sample_translated_glasses">gözlük</string>
+    <string name="onboarding_sample_translated_ponytail">at kuyruğu</string>
+    <string name="onboarding_theme_light">Açık</string>
+    <string name="onboarding_theme_dark">Koyu</string>
+    <string name="onboarding_theme_black">Saf siyah</string>
+    <string name="onboarding_continue">Devam</string>
+    <string name="onboarding_back">Geri</string>
     <string name="feedback_dismiss">Mesajı kapat</string>
     <string name="feedback_category_neutral">Bilgi</string>
     <string name="feedback_category_success">Başarılı</string>

@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Willkommen bei NReader</string>
+    <string name="onboarding_welcome_copy">Entdecke und sammle Inhalte und lies dort weiter, wo du aufgehört hast.</string>
+    <string name="onboarding_appearance_title">Darstellung auswählen</string>
+    <string name="onboarding_appearance_copy">Wähle deinen Stil. Du kannst ihn jederzeit in den Einstellungen ändern.</string>
+    <string name="onboarding_tags_title">Tag-Übersetzungen</string>
+    <string name="onboarding_tags_copy">Installiere ein Sprachpaket, um beim Stöbern übersetzte Tags anzuzeigen.</string>
+    <string name="onboarding_tag_languages_copy">Sprachpakete kannst du auch später in den Einstellungen installieren.</string>
+    <string name="onboarding_browse_tag_languages">Sprachpakete ansehen</string>
+    <string name="onboarding_start_browsing">Jetzt stöbern</string>
+    <string name="onboarding_import_backup">Sicherung importieren</string>
+    <string name="onboarding_language_accessibility">App-Sprache auswählen</string>
+    <string name="onboarding_step">Schritt %1$d von %2$d</string>
+    <string name="onboarding_system_default">Systemstandard</string>
+    <string name="onboarding_original">Original</string>
+    <string name="onboarding_translated">Übersetzung</string>
+    <string name="onboarding_sample_translated">Vollfarbe</string>
+    <string name="onboarding_sample_translated_glasses">Brille</string>
+    <string name="onboarding_sample_translated_ponytail">Pferdeschwanz</string>
+    <string name="onboarding_theme_light">Hell</string>
+    <string name="onboarding_theme_dark">Dunkel</string>
+    <string name="onboarding_theme_black">Tiefschwarz</string>
+    <string name="onboarding_continue">Weiter</string>
+    <string name="onboarding_back">Zurück</string>
     <string name="feedback_dismiss">Hinweis schließen</string>
     <string name="feedback_category_neutral">Information</string>
     <string name="feedback_category_success">Erfolg</string>

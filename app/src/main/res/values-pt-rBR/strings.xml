@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Boas-vindas ao NReader</string>
+    <string name="onboarding_welcome_copy">Descubra e salve conteúdo e continue lendo de onde parou.</string>
+    <string name="onboarding_appearance_title">Escolha a aparência do app</string>
+    <string name="onboarding_appearance_copy">Escolha seu estilo preferido. Você pode alterá-lo quando quiser.</string>
+    <string name="onboarding_tags_title">Tradução de tags</string>
+    <string name="onboarding_tags_copy">Instale um pacote de idioma para ver as tags traduzidas enquanto navega.</string>
+    <string name="onboarding_tag_languages_copy">Você também pode instalar pacotes depois nas configurações.</string>
+    <string name="onboarding_browse_tag_languages">Ver pacotes de idiomas</string>
+    <string name="onboarding_start_browsing">Começar a explorar</string>
+    <string name="onboarding_import_backup">Importar backup</string>
+    <string name="onboarding_language_accessibility">Escolher idioma do app</string>
+    <string name="onboarding_step">Etapa %1$d de %2$d</string>
+    <string name="onboarding_system_default">Padrão do sistema</string>
+    <string name="onboarding_original">Original</string>
+    <string name="onboarding_translated">Tradução</string>
+    <string name="onboarding_sample_translated">colorido</string>
+    <string name="onboarding_sample_translated_glasses">óculos</string>
+    <string name="onboarding_sample_translated_ponytail">rabo de cavalo</string>
+    <string name="onboarding_theme_light">Claro</string>
+    <string name="onboarding_theme_dark">Escuro</string>
+    <string name="onboarding_theme_black">Preto puro</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_back">Voltar</string>
     <string name="feedback_dismiss">Fechar mensagem</string>
     <string name="feedback_category_neutral">Informação</string>
     <string name="feedback_category_success">Sucesso</string>

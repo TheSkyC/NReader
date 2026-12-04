@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Bienvenue dans NReader</string>
+    <string name="onboarding_welcome_copy">Découvrez et collectionnez du contenu, puis reprenez votre lecture là où vous l’aviez laissée.</string>
+    <string name="onboarding_appearance_title">Choisissez l’apparence de l’application</string>
+    <string name="onboarding_appearance_copy">Choisissez le style qui vous convient. Vous pourrez le modifier à tout moment.</string>
+    <string name="onboarding_tags_title">Traduction des tags</string>
+    <string name="onboarding_tags_copy">Installez un pack de langue pour afficher les tags traduits pendant la navigation.</string>
+    <string name="onboarding_tag_languages_copy">Vous pouvez aussi installer des packs plus tard dans les paramètres.</string>
+    <string name="onboarding_browse_tag_languages">Parcourir les packs de langues</string>
+    <string name="onboarding_start_browsing">Commencer à parcourir</string>
+    <string name="onboarding_import_backup">Importer une sauvegarde</string>
+    <string name="onboarding_language_accessibility">Choisir la langue de l’application</string>
+    <string name="onboarding_step">Étape %1$d sur %2$d</string>
+    <string name="onboarding_system_default">Paramètre système</string>
+    <string name="onboarding_original">Original</string>
+    <string name="onboarding_translated">Traduction</string>
+    <string name="onboarding_sample_translated">en couleur</string>
+    <string name="onboarding_sample_translated_glasses">lunettes</string>
+    <string name="onboarding_sample_translated_ponytail">queue-de-cheval</string>
+    <string name="onboarding_theme_light">Clair</string>
+    <string name="onboarding_theme_dark">Sombre</string>
+    <string name="onboarding_theme_black">Noir absolu</string>
+    <string name="onboarding_continue">Continuer</string>
+    <string name="onboarding_back">Retour</string>
     <string name="feedback_dismiss">Fermer le message</string>
     <string name="feedback_category_neutral">Information</string>
     <string name="feedback_category_success">Réussite</string>

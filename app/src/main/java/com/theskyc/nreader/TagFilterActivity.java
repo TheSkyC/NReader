@@ -2,6 +2,7 @@
 package com.theskyc.nreader;
 
 import android.content.ContentValues;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -152,7 +153,14 @@ public class TagFilterActivity extends GeneralActivity {
             }
             tab.setText(id);
         }).attach();
-        mViewPager.setCurrentItem(getPage());
+        int initialPage = getPage();
+        mViewPager.setCurrentItem(initialPage);
+        Uri externalLink = getIntent().getData();
+        if (savedInstanceState == null && initialPage > 0
+            && Intent.ACTION_VIEW.equals(getIntent().getAction())
+            && MainActivity.isTrustedLink(externalLink) && OnboardingState.shouldShow(this)) {
+            OnboardingState.complete(this);
+        }
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (searchBar.isEditing()) searchBar.hide();

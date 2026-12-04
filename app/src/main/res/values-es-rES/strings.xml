@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Te damos la bienvenida a NReader</string>
+    <string name="onboarding_welcome_copy">Descubre y guarda contenido, y retoma la lectura donde la dejaste.</string>
+    <string name="onboarding_appearance_title">Elige el aspecto de la aplicación</string>
+    <string name="onboarding_appearance_copy">Elige el estilo que prefieras. Puedes cambiarlo cuando quieras.</string>
+    <string name="onboarding_tags_title">Traducción de etiquetas</string>
+    <string name="onboarding_tags_copy">Instala un paquete de idioma para ver las etiquetas traducidas al explorar.</string>
+    <string name="onboarding_tag_languages_copy">También puedes instalar paquetes más tarde en Ajustes.</string>
+    <string name="onboarding_browse_tag_languages">Explorar paquetes de idiomas</string>
+    <string name="onboarding_start_browsing">Empezar a explorar</string>
+    <string name="onboarding_import_backup">Importar copia de seguridad</string>
+    <string name="onboarding_language_accessibility">Elegir el idioma de la aplicación</string>
+    <string name="onboarding_step">Paso %1$d de %2$d</string>
+    <string name="onboarding_system_default">Predeterminado del sistema</string>
+    <string name="onboarding_original">Original</string>
+    <string name="onboarding_translated">Traducción</string>
+    <string name="onboarding_sample_translated">a todo color</string>
+    <string name="onboarding_sample_translated_glasses">gafas</string>
+    <string name="onboarding_sample_translated_ponytail">coleta</string>
+    <string name="onboarding_theme_light">Claro</string>
+    <string name="onboarding_theme_dark">Oscuro</string>
+    <string name="onboarding_theme_black">Negro puro</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_back">Atrás</string>
     <string name="feedback_dismiss">Cerrar mensaje</string>
     <string name="feedback_category_neutral">Información</string>
     <string name="feedback_category_success">Éxito</string>

@@ -2,6 +2,33 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 
 <resources>
+    <string name="onboarding_welcome_title">Welcome to NReader</string>
+    <string name="onboarding_welcome_copy">Discover, collect, and pick up where you left off.</string>
+    <string name="onboarding_appearance_title">Choose your appearance</string>
+    <string name="onboarding_appearance_copy">Make NReader feel at home. You can change this any time.</string>
+    <string name="onboarding_tags_title">Tag translations</string>
+    <string name="onboarding_tags_copy">Install a language pack to show translated tags while browsing.</string>
+    <string name="onboarding_tag_languages_copy">You can also install packs later in Settings.</string>
+    <string name="onboarding_browse_tag_languages">Browse language packs</string>
+    <string name="onboarding_start_browsing">Start browsing</string>
+    <string name="onboarding_import_backup">Import backup</string>
+    <string name="onboarding_language_accessibility">Choose app language</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_system_default">System default</string>
+    <string name="onboarding_original">Original</string>
+    <string name="onboarding_translated">Translation</string>
+    <string name="onboarding_tag_example_language" translatable="false">Example in Simplified Chinese</string>
+    <string name="onboarding_sample_original" translatable="false">full color</string>
+    <string name="onboarding_sample_translated">全彩</string>
+    <string name="onboarding_sample_original_glasses" translatable="false">glasses</string>
+    <string name="onboarding_sample_translated_glasses">眼镜</string>
+    <string name="onboarding_sample_original_ponytail" translatable="false">ponytail</string>
+    <string name="onboarding_sample_translated_ponytail">马尾</string>
+    <string name="onboarding_theme_light">Light</string>
+    <string name="onboarding_theme_dark">Dark</string>
+    <string name="onboarding_theme_black">Pure black</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_back">Back</string>
     <string name="feedback_dismiss">Dismiss message</string>
     <string name="feedback_category_neutral">Information</string>
     <string name="feedback_category_success">Success</string>

@@ -67,6 +67,9 @@ public class CrashApplication extends Application implements Configuration.Provi
         AccountRuntime.initialize(this);
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true);
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        boolean hadPreviousInstall = preferences.contains("last_version")
+            || getDatabasePath("Entries.db").exists();
+        com.theskyc.nreader.OnboardingState.initialize(this, hadPreviousInstall);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             applyApplicationNightMode(this);
             DynamicColors.applyToActivitiesIfAvailable(this,

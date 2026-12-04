@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="onboarding_welcome_title">Ti diamo il benvenuto in NReader</string>
+    <string name="onboarding_welcome_copy">Scopri e raccogli contenuti, poi riprendi a leggere da dove avevi interrotto.</string>
+    <string name="onboarding_appearance_title">Scegli l’aspetto dell’app</string>
+    <string name="onboarding_appearance_copy">Scegli lo stile che preferisci. Puoi cambiarlo in qualsiasi momento.</string>
+    <string name="onboarding_tags_title">Traduzione dei tag</string>
+    <string name="onboarding_tags_copy">Installa un pacchetto di lingua per vedere i tag tradotti mentre navighi.</string>
+    <string name="onboarding_tag_languages_copy">Puoi anche installare i pacchetti in seguito nelle Impostazioni.</string>
+    <string name="onboarding_browse_tag_languages">Sfoglia i pacchetti di lingua</string>
+    <string name="onboarding_start_browsing">Inizia a esplorare</string>
+    <string name="onboarding_import_backup">Importa backup</string>
+    <string name="onboarding_language_accessibility">Scegli la lingua dell’app</string>
+    <string name="onboarding_step">Passaggio %1$d di %2$d</string>
+    <string name="onboarding_system_default">Predefinito di sistema</string>
+    <string name="onboarding_original">Originale</string>
+    <string name="onboarding_translated">Traduzione</string>
+    <string name="onboarding_sample_translated">a colori</string>
+    <string name="onboarding_sample_translated_glasses">occhiali</string>
+    <string name="onboarding_sample_translated_ponytail">coda di cavallo</string>
+    <string name="onboarding_theme_light">Chiaro</string>
+    <string name="onboarding_theme_dark">Scuro</string>
+    <string name="onboarding_theme_black">Nero puro</string>
+    <string name="onboarding_continue">Continua</string>
+    <string name="onboarding_back">Indietro</string>
     <string name="feedback_dismiss">Chiudi messaggio</string>
     <string name="feedback_category_neutral">Informazione</string>
     <string name="feedback_category_success">Operazione riuscita</string>

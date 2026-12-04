@@ -90,7 +90,10 @@ public class PINActivity extends GeneralActivity {
     @Override
     public void finish() {
         Intent i = createMainIntent(getIntent(), this);
-        if (!hasPin() || authSuccess) startActivity(i);
+        if (!hasPin() || authSuccess) {
+            if (OnboardingActivity.shouldLaunch(this, i)) startActivity(OnboardingActivity.createIntent(this, i));
+            else startActivity(i);
+        }
         authSuccess = false;
         super.finish();
     }

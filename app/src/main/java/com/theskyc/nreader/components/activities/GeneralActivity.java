@@ -96,7 +96,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
         return theme;
     }
 
-    private boolean isBlackThemeSelected() {
+    protected boolean isBlackThemeSelected() {
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
         return preferences.getBoolean(getString(R.string.preference_key_black_theme), false);
     }
