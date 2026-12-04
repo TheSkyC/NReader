@@ -1102,7 +1102,7 @@ public class GalleryDownloaderV2 {
                         if (!setArchivePhase(attemptId, ArchivePhase.PUBLISHING, 0, gallery.getPageCount()))
                             throw new IOException("Unable to persist archive publish state");
                         if (!requestCurrent.getAsBoolean()) throw new IOException("Archive publish was canceled");
-                        ArchivePublisher.publish(gallery, pages, id);
+                        ArchivePublisher.publish(gallery, pages, id, requestCurrent);
                         archiveVerifiedPages = pages.size();
                         published[0] = true;
                     }

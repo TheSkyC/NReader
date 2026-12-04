@@ -14,19 +14,27 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.util.function.BooleanSupplier;
 
 /** Publishes verified archive pages into the existing gallery folder contract. */
 final class ArchivePublisher {
     private ArchivePublisher() { }
 
     static File publish(@NonNull Gallery gallery, @NonNull List<File> pages, int galleryId) throws IOException {
+        return publish(gallery, pages, galleryId, () -> true);
+    }
+
+    static File publish(@NonNull Gallery gallery, @NonNull List<File> pages, int galleryId,
+                        @NonNull BooleanSupplier current) throws IOException {
         if (Global.DOWNLOADFOLDER == null || pages.isEmpty()) throw new IOException("Download storage is unavailable");
+        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
         for (File page : pages) ArchiveImageValidator.validate(page);
         File folder = findFolder(Global.DOWNLOADFOLDER, gallery.getPathTitle(), galleryId);
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Unable to create download folder");
         String root = Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator;
         if (!folder.getCanonicalPath().startsWith(root)) throw new IOException("Download folder is unsafe");
         for (File page : pages) {
+            if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
             File target = new File(folder, page.getName()).getCanonicalFile();
             if (!target.getPath().startsWith(folder.getCanonicalPath() + File.separator)) throw new IOException("Archive page target is unsafe");
             if (target.isFile()) {
@@ -46,8 +54,10 @@ final class ArchivePublisher {
                 Files.move(page.toPath(), target.toPath());
             }
         }
+        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
         File idFile = new File(folder, "." + galleryId);
         if (!idFile.exists() && !idFile.createNewFile()) throw new IOException("Unable to write gallery identity");
+        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
         File nomedia = new File(folder, ".nomedia");
         try (FileWriter writer = new FileWriter(nomedia)) {
             gallery.jsonWrite(writer);

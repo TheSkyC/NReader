@@ -49,6 +49,7 @@ public class ArchiveZipInspectorTest {
     @Test public void rejectsPathTraversalAndUnexpectedEntries() throws Exception {
         File staging = folder.newFolder("staging");
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("../001.png"), staging, 1));
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("nested/../001.png"), staging, 1));
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.png", "cover.txt"), staging, 1));
     }
 
@@ -56,6 +57,13 @@ public class ArchiveZipInspectorTest {
         File staging = folder.newFolder("staging");
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.png", "001.png"), staging, 2));
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("meta.json", "002.png"), staging, 2));
+    }
+
+    @Test public void rejectsPageNamesThatNormalizeToTheSameOutput() throws Exception {
+        File staging = folder.newFolder("normalized-duplicates");
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(
+            zip("meta.json", "001.png", "1.png", "002.png"), staging, 2, 1,
+            java.util.Arrays.asList("png", "png"), false));
     }
 
     @Test public void selectsGalleryFormatWhenArchiveContainsAnAlternatePageFormat() throws Exception {

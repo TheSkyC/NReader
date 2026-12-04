@@ -32,6 +32,7 @@ public final class ArchiveZipInspector {
     private static final long MAX_ENTRY_BYTES = 64L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10000;
+    private static final int MAX_NAME_CHARS = 255;
     private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("0*([1-9][0-9]{0,5})\\.(jpg|jpeg|png|gif|webp)$", java.util.regex.Pattern.CASE_INSENSITIVE);
     private static final long MAX_META_BYTES = 1024L * 1024;
 
@@ -59,6 +60,7 @@ public final class ArchiveZipInspector {
         Map<Integer, String> selectedExtensions = new HashMap<>();
         Map<Integer, Integer> selectedRanks = new HashMap<>();
         Set<String> names = new HashSet<>();
+        Set<String> outputNames = new HashSet<>();
         long total = 0;
         int entries = 0;
         boolean metaSeen = false;
@@ -69,6 +71,7 @@ public final class ArchiveZipInspector {
                 if (++entries > MAX_ENTRIES) throw new IOException("Archive has too many entries");
                 if (entry.isDirectory()) throw new IOException("Archive contains an unexpected directory");
                 String raw = entry.getName();
+                if (raw == null || raw.length() > MAX_NAME_CHARS) throw new IOException("Archive entry name is invalid");
                 String normalized = normalize(raw);
                 if ("meta.json".equalsIgnoreCase(normalized)) {
                     if (metaSeen) throw new IOException("Archive contains duplicate metadata");
@@ -82,6 +85,8 @@ public final class ArchiveZipInspector {
                 String extension = matcher.group(2).toLowerCase(Locale.US);
                 if (page < 1 || page > expectedPages) throw new IOException("Archive page map is invalid");
                 if (!names.add(normalized.toLowerCase(Locale.US))) throw new IOException("Archive contains duplicate entries");
+                if (!outputNames.add(page + "." + extension))
+                    throw new IOException("Archive pages collide after normalization");
                 File target = new File(staging, page + "." + extension).getCanonicalFile();
                 String prefix = staging.getCanonicalPath() + File.separator;
                 if (!target.getPath().startsWith(prefix)) throw new IOException("Archive entry escapes staging");
@@ -199,8 +204,12 @@ public final class ArchiveZipInspector {
     }
 
     private static String normalize(String raw) throws IOException {
-        if (raw == null || raw.indexOf('\\') >= 0 || raw.startsWith("/") || raw.matches("^[A-Za-z]:.*"))
+        if (raw == null || raw.indexOf('\0') >= 0 || raw.indexOf('\\') >= 0 || raw.startsWith("/")
+            || raw.matches("^[A-Za-z]:.*"))
             throw new IOException("Archive path is unsafe");
+        for (String segment : raw.split("/", -1)) {
+            if ("..".equals(segment)) throw new IOException("Archive path is unsafe");
+        }
         Path path = Path.of(raw).normalize();
         String normalized = path.toString().replace('\\', '/');
         if (normalized.isEmpty() || normalized.startsWith("../") || normalized.equals("..") || normalized.contains("/../"))
