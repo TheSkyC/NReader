@@ -357,6 +357,10 @@ public class GalleryDownloaderV2 {
         return id;
     }
 
+    Context getApplicationContext() {
+        return context;
+    }
+
     public int getStart() {
         return start;
     }

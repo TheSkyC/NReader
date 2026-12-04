@@ -53,6 +53,11 @@ manual retry retains a pending deadline. This is a safety fallback, not
 persistent background quota scheduling. After the deadline the user can retry
 the failed task. Deadlines use the device wall clock across process restarts.
 
+Download workers wait for the persisted queue to be loaded before selecting a
+task. Queue loading is performed once per restore generation; a backup restore
+invalidates the previous queue before the new generation is loaded. Failure to
+load the queue causes the worker to retry instead of reporting completion.
+
 ## Reading positions
 
 - Gallery details, page previews, and comments are separate tabs. The details

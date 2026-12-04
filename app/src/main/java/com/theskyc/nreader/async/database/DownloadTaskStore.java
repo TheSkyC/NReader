@@ -35,7 +35,9 @@ public final class DownloadTaskStore {
         + "retry_at INTEGER NOT NULL DEFAULT 0 CHECK(retry_at >= 0));";
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final Object storageLock = new Object();
+    private static final Object hydrationLock = new Object();
     private static final AtomicLong generation = new AtomicLong();
+    private static long loadedGeneration = -1;
 
     private DownloadTaskStore() {}
 
@@ -85,8 +87,15 @@ public final class DownloadTaskStore {
     }
 
     public static void loadIntoQueue(Context context) {
-        synchronized (storageLock) {
-            for (GalleryDownloaderManager task : loadLocked(context)) DownloadQueue.addRestored(task);
+        synchronized (hydrationLock) {
+            long currentGeneration = generation.get();
+            if (loadedGeneration == currentGeneration) return;
+            List<GalleryDownloaderManager> tasks;
+            synchronized (storageLock) {
+                tasks = loadLocked(context);
+            }
+            for (GalleryDownloaderManager task : tasks) DownloadQueue.addRestored(task);
+            loadedGeneration = currentGeneration;
         }
     }
 
@@ -132,10 +141,12 @@ public final class DownloadTaskStore {
     }
 
     public static void restore(Context context, ReadingProgress.RestoreAction action) throws IOException {
-        synchronized (storageLock) {
-            action.run();
-            generation.incrementAndGet();
+        synchronized (hydrationLock) {
+            synchronized (storageLock) {
+                action.run();
+                generation.incrementAndGet();
+            }
+            DownloadQueue.replaceAfterRestore(context);
         }
-        DownloadQueue.replaceAfterRestore(context);
     }
 }

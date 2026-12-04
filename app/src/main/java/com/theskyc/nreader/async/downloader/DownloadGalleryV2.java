@@ -171,6 +171,12 @@ public class DownloadGalleryV2 extends Worker {
             return Result.success();
         }
         try {
+            try {
+                DownloadTaskStore.loadIntoQueue(getApplicationContext());
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to restore download queue for worker", exception);
+                return Result.retry();
+            }
             GalleryDownloaderManager entry = DownloadQueue.fetch();
             while (entry != null && !isStopped()) {
                 LogUtility.d("Downloading: " + entry.downloader().getId());

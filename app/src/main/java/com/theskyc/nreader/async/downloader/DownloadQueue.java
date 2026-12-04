@@ -16,6 +16,7 @@ public class DownloadQueue {
     }
 
     static boolean add(GalleryDownloaderManager x, long expectedGeneration) {
+        DownloadTaskStore.loadIntoQueue(x.downloader().getApplicationContext());
         int id = x.downloader().getId();
         while (true) {
             synchronized (DownloadQueue.class) {
