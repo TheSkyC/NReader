@@ -28,9 +28,13 @@ final class SearchRatePolicy {
     final int detailAnonymousLimit;
     final int detailAuthenticatedLimit;
     final long detailWindowMillis;
+    final int listAnonymousLimit;
+    final int listAuthenticatedLimit;
+    final long listWindowMillis;
 
     SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
                      int detailAnonymousLimit, int detailAuthenticatedLimit, int detailWindowSeconds,
+                     int listAnonymousLimit, int listAuthenticatedLimit, int listWindowSeconds,
                      int policyVersion, String openApiVersion) {
         this.anonymousLimit = anonymousLimit;
         this.authenticatedLimit = authenticatedLimit;
@@ -40,6 +44,9 @@ final class SearchRatePolicy {
         this.detailAnonymousLimit = detailAnonymousLimit;
         this.detailAuthenticatedLimit = detailAuthenticatedLimit;
         this.detailWindowMillis = detailWindowSeconds * 1000L;
+        this.listAnonymousLimit = listAnonymousLimit;
+        this.listAuthenticatedLimit = listAuthenticatedLimit;
+        this.listWindowMillis = listWindowSeconds * 1000L;
     }
 
     static SearchRatePolicy read(InputStream input) throws IOException {
@@ -55,8 +62,8 @@ final class SearchRatePolicy {
             reader.setLenient(false);
             Map<String, Object> root = readObject(reader, false);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
-            requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation");
-            if (number(root, "schema", 2, 2) != 2 || !SOURCE.equals(string(root, "source")))
+            requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation", "list_operation");
+            if (number(root, "schema", 3, 3) != 3 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
@@ -89,9 +96,19 @@ final class SearchRatePolicy {
                 || !"/api/v2/galleries/{gallery_id}".equals(string(detail, "path"))
                 || !"ip".equals(string(detail, "scope")))
                 throw new IOException("Unsupported detail policy operation");
+            Object listValue = root.get("list_operation");
+            if (!(listValue instanceof Map)) throw new IOException("Invalid list policy operation");
+            @SuppressWarnings("unchecked") Map<String, Object> list = (Map<String, Object>) listValue;
+            requireKeys(list, "method", "path", "scope", "window_seconds", "anonymous_limit", "authenticated_limit");
+            if (!"GET".equals(string(list, "method"))
+                || !"/api/v2/galleries".equals(string(list, "path"))
+                || !"ip".equals(string(list, "scope")))
+                throw new IOException("Unsupported list policy operation");
             return new SearchRatePolicy(anonymous, authenticated, window,
                 number(detail, "anonymous_limit", 1, 10000), number(detail, "authenticated_limit", 1, 10000),
-                number(detail, "window_seconds", 1, 86400), policyVersion, version);
+                number(detail, "window_seconds", 1, 86400),
+                number(list, "anonymous_limit", 1, 10000), number(list, "authenticated_limit", 1, 10000),
+                number(list, "window_seconds", 1, 86400), policyVersion, version);
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid API policy", error);
         }

@@ -4,8 +4,8 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 
 ## API request limits
 
-Search and gallery-detail requests use separate in-process sliding-window
-estimates for their documented per-IP quotas. Gallery IDs share one detail
+Search, gallery-list and gallery-detail requests use separate in-process
+sliding-window estimates for their documented per-IP quotas. Gallery IDs share one detail
 bucket. Anonymous and authenticated requests share each operation's local
 history, with the appropriate limit for each request. Overlapping identical
 list requests remain coalesced before reaching the limiter. When the local

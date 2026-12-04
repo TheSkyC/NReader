@@ -85,7 +85,7 @@ jobs:
                     commit-message: 'chore(api): record upstream policy candidate'
                     title: 'Review upstream API rate policy changes'
                     body: |
-                        The official OpenAPI differs from the reviewed search policy. Inspect the
+                        The official OpenAPI differs from the reviewed API policy. Inspect the
                         bounded comparison in `docs/api-policy-candidate.json`, including the source,
                         versions, description, and any parsed rules. An unrecognized description has
                         no inferred candidate rules and requires manual investigation.

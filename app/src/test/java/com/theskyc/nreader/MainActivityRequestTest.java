@@ -37,6 +37,45 @@ import static org.junit.Assert.*;
 public class MainActivityRequestTest {
     @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
 
+    @Test public void galleryListRateLimitShowsRetryTime() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        app.deleteDatabase("Entries.db");
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        AtomicInteger listRequests = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            if ("/api/v2/galleries".equals(chain.request().url().encodedPath())) {
+                listRequests.incrementAndGet();
+                throw new com.theskyc.nreader.api.ApiRateLimitException(60000, true);
+            }
+            throw new java.io.IOException("Unexpected request");
+        }).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 inspector = (InspectorV3) fieldValue(activity, "inspector");
+                inspector.join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, listRequests.get());
+                android.widget.TextView message = activity.findViewById(R.id.content_state_message);
+                String time = android.text.format.DateUtils.formatDateTime(activity,
+                    System.currentTimeMillis() + 60000, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                assertEquals(activity.getString(R.string.api_rate_limited_until, time), message.getText().toString());
+                assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.content_state_action).getVisibility());
+            }
+        } finally {
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+        }
+    }
+
     @Test public void searchActionPassesCurrentSearchQueryToEditor() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);

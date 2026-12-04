@@ -30,6 +30,10 @@ class ApiRatePolicyTest(unittest.TestCase):
                     "Gallery.\n\n**Rate limits:**\n"
                     "When `auth=anon`:\n  - 20/1min per IP\n"
                     "When `auth=user|key`:\n  - 45/1min per IP")}},
+                "/api/v2/galleries": {"get": {"description": (
+                    "List.\n\n**Rate limits:**\n"
+                    "When `auth=anon`:\n  - 15/1min per IP\n"
+                    "When `auth=user|key`:\n  - 30/1min per IP")}},
             },
         }
 
@@ -106,6 +110,19 @@ class ApiRatePolicyTest(unittest.TestCase):
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "unrecognized_rules")
         self.assertNotIn("candidate_detail_operation", result)
+
+    def test_list_rule_changes_and_unrecognized_scope_require_review(self):
+        changed = copy.deepcopy(self.spec)
+        path = "/api/v2/galleries"
+        description = changed["paths"][path]["get"]["description"]
+        changed["paths"][path]["get"]["description"] = description.replace("15/1min", "12/1min")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_list_operation"]["anonymous_limit"], 12)
+        changed["paths"][path]["get"]["description"] = description + "\n- 3/1min per user"
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertNotIn("candidate_list_operation", result)
 
     def test_structured_result_bounds_unrecognized_description(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description + "x" * 10000

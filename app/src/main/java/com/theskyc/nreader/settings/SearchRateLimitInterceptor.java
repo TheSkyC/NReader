@@ -67,6 +67,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     private static String operation(Request request) {
         String path = request.url().encodedPath();
         if ("/api/v2/search".equals(path)) return "search";
+        if ("/api/v2/galleries".equals(path)) return "list";
         if (path.matches("/api/v2/galleries/[0-9]+")) return "detail";
         return null;
     }
@@ -81,10 +82,18 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
         boolean anonymous = request.header("Authorization") == null;
-        int limit = "search".equals(operation)
-            ? (anonymous ? policy.anonymousLimit : policy.authenticatedLimit)
-            : (anonymous ? policy.detailAnonymousLimit : policy.detailAuthenticatedLimit);
-        long window = "search".equals(operation) ? policy.windowMillis : policy.detailWindowMillis;
+        int limit;
+        long window;
+        if ("search".equals(operation)) {
+            limit = anonymous ? policy.anonymousLimit : policy.authenticatedLimit;
+            window = policy.windowMillis;
+        } else if ("list".equals(operation)) {
+            limit = anonymous ? policy.listAnonymousLimit : policy.listAuthenticatedLimit;
+            window = policy.listWindowMillis;
+        } else {
+            limit = anonymous ? policy.detailAnonymousLimit : policy.detailAuthenticatedLimit;
+            window = policy.detailWindowMillis;
+        }
         List<ApiRateLimiter.Rule> rules = Collections.singletonList(
             new ApiRateLimiter.Rule(operation + "-ip", limit, window));
         long wait = limiter.tryAcquire(rules);

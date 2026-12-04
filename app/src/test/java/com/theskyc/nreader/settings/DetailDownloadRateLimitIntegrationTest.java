@@ -91,7 +91,7 @@ public class DetailDownloadRateLimitIntegrationTest {
                         .url(chain.request().url().newBuilder().scheme("http").host("127.0.0.1")
                             .port(port).build()).build()))
                     .addNetworkInterceptor(new SearchRateLimitInterceptor(limiter, request -> true,
-                        () -> new SearchRatePolicy(10, 20, 60, 1, 1, 60, 2, "fixture")))
+                        () -> new SearchRatePolicy(10, 20, 60, 1, 1, 60, 15, 30, 60, 3, "fixture")))
                     .build();
                 try (Response response = Global.client.newCall(new Request.Builder()
                     .url("https://nhentai.net/api/v2/galleries/1").build()).execute()) {
