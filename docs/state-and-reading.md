@@ -320,6 +320,12 @@ restore also reject replacing tasks while a marker exists. Queue recovery marks
 an interrupted request as unknown and does not run it as a page download. This
 is storage groundwork; archive task UI, identity binding, cancellation and
 portable backup support must be implemented before archive requests are enabled.
+The account vault may assign a random local archive binding to a verified account.
+It is preserved across session refresh and verified replacement of the same
+account, and discarded when that account is removed. This binding is not a
+credential, is not a server identity, and is not part of portable backups.
+Requests must still verify the active identity and its generation at dispatch and
+delivery, and confirm the current server-side download permission.
 
 Reader image requests are submitted independently to Glide, which owns request
 cancellation and activity cleanup. A failed or canceled first image must never
