@@ -48,6 +48,8 @@ class ApiRatePolicyTest(unittest.TestCase):
                     "  - 5/1min per API key owner\n"
                     "When `format=zip|cbz (default)`:\n  - 10/5min per IP\n"
                     "  - 7/5min per user\n  - 10/5min per API key owner")}},
+                "/api/v2/tags/ids": {"get": {"description": (
+                    "Tags.\n\n**Rate limits:**\n  - 15/1min per IP")}},
             },
         }
 
@@ -179,6 +181,19 @@ class ApiRatePolicyTest(unittest.TestCase):
             result = policy.compare_spec(self.reviewed, changed)
             self.assertEqual(result["status"], "unrecognized_rules")
             self.assertNotIn("candidate_archive_operation", result)
+
+    def test_tag_id_rule_changes_and_unrecognized_scope_require_review(self):
+        changed = copy.deepcopy(self.spec)
+        path = "/api/v2/tags/ids"
+        description = changed["paths"][path]["get"]["description"]
+        changed["paths"][path]["get"]["description"] = description.replace("15/1min", "12/1min")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_tag_ids_operation"]["limit"], 12)
+        changed["paths"][path]["get"]["description"] = description.replace("per IP", "per user")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertNotIn("candidate_tag_ids_operation", result)
 
     def test_structured_result_bounds_unrecognized_description(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description + "x" * 10000

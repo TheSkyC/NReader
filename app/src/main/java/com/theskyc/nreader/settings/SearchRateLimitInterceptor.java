@@ -76,6 +76,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if ("/api/v2/galleries".equals(path)) return "list";
         if ("/api/v2/galleries/random".equals(path)) return "random";
         if (path.matches("/api/v2/galleries/[0-9]+/comments")) return "comments";
+        if ("/api/v2/tags/ids".equals(path)) return "tag-ids";
         if (path.matches("/api/v2/galleries/[0-9]+")) return "detail";
         return null;
     }
@@ -111,6 +112,9 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         } else if ("comments".equals(operation)) {
             limit = anonymous ? policy.commentsAnonymousLimit : policy.commentsAuthenticatedLimit;
             window = policy.commentsWindowMillis;
+        } else if ("tag-ids".equals(operation)) {
+            limit = policy.tagIdsLimit;
+            window = policy.tagIdsWindowMillis;
         } else {
             limit = anonymous ? policy.detailAnonymousLimit : policy.detailAuthenticatedLimit;
             window = policy.detailWindowMillis;

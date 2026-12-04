@@ -1,6 +1,6 @@
 {
-  "schema": 6,
-  "policy_version": 6,
+  "schema": 7,
+  "policy_version": 7,
   "source": "https://nhentai.net/api/v2/openapi.json",
   "openapi_version": "2.0.0+bc15bef",
   "reviewed_at": "2026-12-04",
@@ -44,6 +44,13 @@
     "ip_limit": 10,
     "user_limit": 7,
     "key_owner_limit": 10
+  },
+  "tag_ids_operation": {
+    "method": "GET",
+    "path": "/api/v2/tags/ids",
+    "scope": "ip",
+    "window_seconds": 60,
+    "limit": 15
   },
   "detail_operation": {
     "method": "GET",

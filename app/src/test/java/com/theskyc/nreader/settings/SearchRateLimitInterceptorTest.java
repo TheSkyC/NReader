@@ -211,6 +211,28 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void tagIdsUseTheirOwnIpQuota() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 1, 7, 10, 300, 1, 60, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            send(client, server, "/api/v2/tags/ids?ids=1,2", false).close();
+            try {
+                send(client, server, "/api/v2/tags/ids?ids=3,4", true).close();
+                fail("Expected tag ID rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            send(client, server, "/api/v2/search?query=tag", false).close();
+            assertEquals(2, server.requests.get());
+            clock.elapsed += 60000;
+            send(client, server, "/api/v2/tags/ids?ids=5", false).close();
+        }
+    }
+
     @Test public void galleryListPagesShareTheirOwnQuotaAcrossAuthenticationModes() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
