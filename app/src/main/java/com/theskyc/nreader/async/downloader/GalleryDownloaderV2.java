@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.ApiRateLimiter;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
@@ -68,6 +69,7 @@ public class GalleryDownloaderV2 {
     private final List<Runnable> cancelCleanupCallbacks = new ArrayList<>();
     private boolean restartRequested;
     private String retryAfter;
+    private long retryAfterMillis;
     private String title;
     private String pathTitle;
     private Uri thumbnail;
@@ -468,6 +470,7 @@ public class GalleryDownloaderV2 {
             if (!persistNow()) return false;
             InspectorV3 inspector = InspectorV3.galleryInspector(context, id, null);
             retryAfter = null;
+            retryAfterMillis = 0;
             synchronized (lifecycleLock) {
                 if (!isRunning()) return false;
                 activeInspector = inspector;
@@ -488,8 +491,13 @@ public class GalleryDownloaderV2 {
                     retryAfter = inspector.getRetryAfter();
                 }
             } catch (IOException exception) {
-                failure = inspector.getResponseCode() == 429 ? DownloadFailure.RATE_LIMIT : DownloadFailure.NETWORK;
-                if (inspector.getResponseCode() == 429) retryAfter = inspector.getRetryAfter();
+                if (exception instanceof ApiRateLimitException) {
+                    failure = DownloadFailure.RATE_LIMIT;
+                    retryAfterMillis = Math.max(0, ((ApiRateLimitException) exception).getRetryAfterMillis());
+                } else {
+                    failure = inspector.getResponseCode() == 429 ? DownloadFailure.RATE_LIMIT : DownloadFailure.NETWORK;
+                    if (inspector.getResponseCode() == 429) retryAfter = inspector.getRetryAfter();
+                }
                 LogUtility.w("Download metadata request failed for gallery " + id);
             } catch (Exception exception) {
                 failure = DownloadFailure.INVALID_DATA;
@@ -824,13 +832,14 @@ public class GalleryDownloaderV2 {
             if (!failure.retryable || taskGeneration != DownloadTaskStore.generation()
                 || (!running && !stoppedForUndo && status != Status.PAUSED && status != Status.NOT_STARTED)) return false;
             long now = System.currentTimeMillis();
-            long serverDelay = ApiRateLimiter.parseRetryAfter(retryAfter, now);
+            long serverDelay = Math.max(retryAfterMillis, ApiRateLimiter.parseRetryAfter(retryAfter, now));
             if (!running && serverDelay <= 0) return false;
             metadataAttemptInFlight = false;
             pageAttemptInFlight = false;
             long delay = !running ? Math.max(serverDelay, retryWaitMillis())
                 : attempt >= DownloadRetryPolicy.MAX_ATTEMPTS
-                    ? Math.max(0, serverDelay) : DownloadRetryPolicy.delayMillis(attempt, retryAfter, now);
+                    ? Math.max(0, serverDelay) : Math.max(serverDelay,
+                        DownloadRetryPolicy.delayMillis(attempt, retryAfter, now));
             long elapsed = android.os.SystemClock.elapsedRealtime();
             boolean unrepresentable = delay >= Long.MAX_VALUE - now || delay >= Long.MAX_VALUE - elapsed;
             retryAt = unrepresentable ? Long.MAX_VALUE : delay == 0 ? 0 : now + delay;
@@ -914,6 +923,7 @@ public class GalleryDownloaderV2 {
     private boolean savePage(PageContainer page) {
         if (page == null) return true;
         retryAfter = null;
+        retryAfterMillis = 0;
         File filePath = new File(folder, page.getPageName());
         if (repairPages != null) {
             PageFile existing = new GalleryFolder(folder).getPage(page.page);

@@ -291,6 +291,34 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void apiLimiterDelaySurvivesRestoreAndPreventsEarlyRetry() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            calls.incrementAndGet();
+            throw new com.theskyc.nreader.api.ApiRateLimitException(60001);
+        }).build();
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        downloader.enablePersistence();
+        assertTrue(downloader.persistNow());
+        long before = System.currentTimeMillis();
+        downloader.runDownload();
+        assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
+        assertTrue(downloader.snapshot().getAsLong("retry_at") >= before + 60001);
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        CountDownLatch stored = new CountDownLatch(1);
+        DownloadTaskStore.execute(stored::countDown);
+        assertTrue(stored.await(5, TimeUnit.SECONDS));
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(DownloadFailure.RATE_LIMIT, restored.getFailure());
+        assertTrue(restored.snapshot().getAsLong("retry_at") >= before + 60001);
+        restored.retry();
+        restored.runDownload();
+        assertEquals(1, calls.get());
+    }
+
+    @Test
     public void rateLimitAtAttemptLimitStillRetainsServerDeadline() {
         Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
             new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
