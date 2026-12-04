@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.ApiRateLimiter;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
@@ -465,6 +466,7 @@ public class GalleryDownloaderV2 {
     public void retry() {
         synchronized (lifecycleLock) {
             if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING) return;
+            if (failure.retryable && retryAt > System.currentTimeMillis()) return;
             if (working) {
                 restartRequested = true;
                 persist();
@@ -584,11 +586,13 @@ public class GalleryDownloaderV2 {
                 canceled = status == Status.CANCELED;
                 if (!canceled && restartRequested) {
                     restartRequested = false;
-                    failure = DownloadFailure.NONE;
                     status = Status.NOT_STARTED;
-                    metadataAttempts = 0;
-                    pageAttempts = 0;
-                    retryAt = 0;
+                    if (retryAt <= System.currentTimeMillis()) {
+                        failure = DownloadFailure.NONE;
+                        metadataAttempts = 0;
+                        pageAttempts = 0;
+                        retryAt = 0;
+                    }
                     persist();
                 }
             }
@@ -611,10 +615,17 @@ public class GalleryDownloaderV2 {
     }
 
     private boolean retryAfterFailure(int attempt) {
-        if (!isRunning() || !failure.retryable || attempt >= DownloadRetryPolicy.MAX_ATTEMPTS) return false;
-        long delay = DownloadRetryPolicy.delayMillis(attempt, retryAfter, System.currentTimeMillis());
+        if (!isRunning() || !failure.retryable) return false;
+        long now = System.currentTimeMillis();
+        long serverDelay = ApiRateLimiter.parseRetryAfter(retryAfter, now);
+        if (serverDelay > 0) {
+            retryAt = serverDelay > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + serverDelay;
+            if (!persistNow()) return false;
+        }
+        if (attempt >= DownloadRetryPolicy.MAX_ATTEMPTS) return false;
+        long delay = DownloadRetryPolicy.delayMillis(attempt, retryAfter, now);
         if (delay < 0) return false;
-        retryAt = System.currentTimeMillis() + delay;
+        retryAt = Math.max(retryAt, delay > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + delay);
         if (!persistNow()) return false;
         return awaitRetry();
     }
@@ -636,8 +647,11 @@ public class GalleryDownloaderV2 {
                 return false;
             }
         }
-        retryAt = 0;
-        return isRunning();
+        synchronized (lifecycleLock) {
+            if (!isRunning()) return false;
+            retryAt = 0;
+            return true;
+        }
     }
 
     public void download() {

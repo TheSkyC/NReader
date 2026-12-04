@@ -70,7 +70,7 @@ public class DownloadLifecycleTest {
     }
 
     @Test
-    public void longRateLimitStopsMetadataWithoutRepeatedRequests() {
+    public void longRateLimitPersistsDeadlineAndRejectsEarlyManualRetry() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
             calls.incrementAndGet();
@@ -79,11 +79,66 @@ public class DownloadLifecycleTest {
                 .body(ResponseBody.create(null, "{}")).build();
         }).build();
         GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        downloader.enablePersistence();
+        assertTrue(downloader.persistNow());
+        long before = System.currentTimeMillis();
         downloader.runDownload();
         assertEquals(1, calls.get());
         assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
         assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
         assertFalse(downloader.canBeFetched());
+        CountDownLatch stored = new CountDownLatch(1);
+        DownloadTaskStore.execute(stored::countDown);
+        assertTrue(stored.await(5, TimeUnit.SECONDS));
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        assertTrue(restored.snapshot().getAsLong("retry_at") >= before + 60000);
+        restored.retry();
+        restored.runDownload();
+        assertEquals(1, calls.get());
+        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
+    }
+
+    @Test
+    public void rateLimitAtAttemptLimitStillRetainsServerDeadline() {
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Rate limited").header("Retry-After", "60")
+                .body(ResponseBody.create(null, "{}")).build()).build();
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "metadataAttempts", 3);
+        long before = System.currentTimeMillis();
+        downloader.runDownload();
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        assertTrue(downloader.snapshot().getAsLong("retry_at") >= before + 60000);
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", System.currentTimeMillis() - 1);
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+    }
+
+    @Test
+    public void pausingRetryWaitDoesNotEraseDeadline() throws Exception {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Test", null, 123);
+        downloader.setStatus(GalleryDownloaderV2.Status.DOWNLOADING);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "failure", DownloadFailure.RATE_LIMIT);
+        long deadline = System.currentTimeMillis() + 10000;
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", deadline);
+        CountDownLatch started = new CountDownLatch(1);
+        Thread waiter = new Thread(() -> {
+            started.countDown();
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "awaitRetry");
+        });
+        waiter.start();
+        assertTrue(started.await(5, TimeUnit.SECONDS));
+        downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+        waiter.join(5000);
+        assertFalse(waiter.isAlive());
+        assertEquals(deadline, downloader.snapshot().getAsLong("retry_at").longValue());
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.PAUSED, downloader.getStatus());
     }
 
     @Test

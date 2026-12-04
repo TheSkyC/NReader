@@ -34,9 +34,12 @@ search-specific limit. The estimate is not persisted across process restarts.
 
 The page downloader uses a bounded automatic retry delay. When a restored
 deadline is farther away than that bound, it stops with the previous failure
-instead of truncating the delay and sending early. This is a safety fallback,
-not persistent background quota scheduling; a user can still explicitly retry
-a failed task.
+instead of truncating the delay and sending early. A valid server retry deadline
+handled while the task is running is persisted even if it exceeds the automatic
+wait or the retry attempt limit;
+manual retry retains a pending deadline. This is a safety fallback, not
+persistent background quota scheduling. After the deadline the user can retry
+the failed task. Deadlines use the device wall clock across process restarts.
 
 ## Reading positions
 
