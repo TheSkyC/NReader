@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountVault;
@@ -142,6 +143,12 @@ public final class ArchiveRequestClient {
             } catch (RuntimeException error) {
                 throw new IOException("Archive response handling failed: " + error.getClass().getSimpleName());
             }
+        } catch (ApiRateLimitException error) {
+            // Local reservations fail before network I/O; server 429s are consumed by
+            // the shared interceptor. Neither outcome leaves the POST result ambiguous.
+            explicitRejection = true;
+            throw new ArchiveRequestException(429, retryAfterHeader(error.getRetryAfterMillis()),
+                "Archive request rate limited");
         } finally {
             if (!completed) {
                 if (explicitRejection) DownloadTaskStore.failArchiveAttempt(epoch, galleryId, taskId, attempt, binding);
@@ -152,5 +159,11 @@ public final class ArchiveRequestClient {
 
     private static IOException unavailable() {
         return new IOException("Archive request is no longer available");
+    }
+
+    private static String retryAfterHeader(long millis) {
+        if (millis <= 0) return null;
+        long seconds = millis >= Long.MAX_VALUE - 999 ? Long.MAX_VALUE / 1000 : (millis + 999) / 1000;
+        return Long.toString(Math.max(1, seconds));
     }
 }

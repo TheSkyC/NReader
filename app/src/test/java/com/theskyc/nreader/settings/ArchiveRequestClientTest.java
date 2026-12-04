@@ -12,6 +12,7 @@ import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
 import com.theskyc.nreader.async.downloader.ArchiveRequestException;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
+import com.theskyc.nreader.api.ApiRateLimitException;
 
 import org.junit.After;
 import org.junit.Before;
@@ -265,6 +266,32 @@ public class ArchiveRequestClientTest {
                 (url, expiry, attempt, current) -> fail()));
         assertEquals(429, error.statusCode);
         assertEquals("23", error.retryAfter);
+        assertEquals("NONE", state());
+    }
+
+    @Test public void sharedLocalRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
+        Global.client = new OkHttpClient.Builder()
+            .addInterceptor(new ApiAuthInterceptor(context))
+            .addNetworkInterceptor(chain -> { throw new ApiRateLimitException(23001, true); })
+            .build();
+        ArchiveRequestException error = assertThrows(ArchiveRequestException.class, () ->
+            ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+                (url, expiry, attempt, current) -> fail()));
+        assertEquals(429, error.statusCode);
+        assertEquals("24", error.retryAfter);
+        assertEquals("NONE", state());
+    }
+
+    @Test public void sharedServerRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
+        Global.client = new OkHttpClient.Builder()
+            .addInterceptor(new ApiAuthInterceptor(context))
+            .addNetworkInterceptor(chain -> { throw new ApiRateLimitException(23001, false); })
+            .build();
+        ArchiveRequestException error = assertThrows(ArchiveRequestException.class, () ->
+            ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+                (url, expiry, attempt, current) -> fail()));
+        assertEquals(429, error.statusCode);
+        assertEquals("24", error.retryAfter);
         assertEquals("NONE", state());
     }
 }
