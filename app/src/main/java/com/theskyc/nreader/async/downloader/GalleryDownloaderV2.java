@@ -828,6 +828,18 @@ public class GalleryDownloaderV2 {
         if (inspector != null) inspector.cancelRequest();
     }
 
+    private void observeArchiveCall(Call call) {
+        synchronized (lifecycleLock) {
+            if (call == null) {
+                activeCall = null;
+            } else if (isRunning()) {
+                activeCall = call;
+            } else {
+                call.cancel();
+            }
+        }
+    }
+
     private void cleanupCanceled() {
         if (taskGeneration != DownloadTaskStore.generation()) return;
         if (folder == null) folder = Global.findGalleryFolder(context, id);
@@ -1073,7 +1085,8 @@ public class GalleryDownloaderV2 {
                         if (!setArchivePhase(attemptId, ArchivePhase.TRANSFERRING, 0, gallery.getPageCount()))
                             throw new IOException("Unable to persist archive transfer state");
                         ArchiveTransferClient.Policy policy = ArchiveTransferClient.Policy.of(hosts);
-                        File archive = ArchiveTransferClient.download(url, staging, policy, requestCurrent);
+                        File archive = ArchiveTransferClient.download(url, staging, policy, requestCurrent,
+                            GalleryDownloaderV2.this::observeArchiveCall);
                         if (!ArchiveZipInspector.hasZipSignature(archive)) throw new IOException("Archive format is invalid");
                         if (!setArchivePhase(attemptId, ArchivePhase.VALIDATING, 0, gallery.getPageCount()))
                             throw new IOException("Unable to persist archive validation state");
@@ -1098,7 +1111,7 @@ public class GalleryDownloaderV2 {
                     public boolean completesAttempt() {
                         return published[0];
                     }
-                });
+                }, this::observeArchiveCall);
             if (!published[0]) throw new IOException("Archive was not published");
             archivePhase = ArchivePhase.FINISHED;
             Global.recursiveDelete(staging);

@@ -14,8 +14,10 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import okhttp3.Authenticator;
+import okhttp3.Call;
 import okhttp3.CookieJar;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -70,6 +72,12 @@ public final class ArchiveTransferClient {
 
     public static File download(@NonNull HttpUrl url, @NonNull File staging,
                                 @NonNull Policy policy, @NonNull BooleanSupplier current) throws IOException {
+        return download(url, staging, policy, current, null);
+    }
+
+    public static File download(@NonNull HttpUrl url, @NonNull File staging,
+                                @NonNull Policy policy, @NonNull BooleanSupplier current,
+                                Consumer<Call> callObserver) throws IOException {
         validateUrl(url, policy);
         if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
         OkHttpClient client = new OkHttpClient.Builder()
@@ -87,7 +95,9 @@ public final class ArchiveTransferClient {
         File result = new File(staging, "archive.zip");
         if (temporary.exists() && !temporary.delete()) throw new IOException("Unable to reset archive staging");
         Request request = new Request.Builder().url(url).get().build();
-        try (Response response = client.newCall(request).execute()) {
+        Call call = client.newCall(request);
+        if (callObserver != null) callObserver.accept(call);
+        try (Response response = call.execute()) {
             if (response.code() != 200 || response.body() == null) throw new IOException("Archive transfer rejected");
             long declared = response.body().contentLength();
             if (declared > policy.maxBytes) throw new IOException("Archive is too large");
@@ -106,6 +116,7 @@ public final class ArchiveTransferClient {
             Files.move(temporary.toPath(), result.toPath(), StandardCopyOption.REPLACE_EXISTING);
             return result;
         } finally {
+            if (callObserver != null) callObserver.accept(null);
             if (temporary.exists() && !temporary.delete()) temporary.deleteOnExit();
         }
     }

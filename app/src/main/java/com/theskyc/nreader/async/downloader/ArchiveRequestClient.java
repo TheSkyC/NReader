@@ -20,8 +20,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import okhttp3.Authenticator;
+import okhttp3.Call;
 import okhttp3.CookieJar;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -54,6 +56,13 @@ public final class ArchiveRequestClient {
     public static void request(@NonNull Context context, long epoch, int galleryId, @NonNull String taskId,
                                @Nullable String previousAttempt, @NonNull BooleanSupplier operationCurrent,
                                @NonNull ResponseConsumer consumer) throws IOException {
+        request(context, epoch, galleryId, taskId, previousAttempt, operationCurrent, consumer, null);
+    }
+
+    @WorkerThread
+    public static void request(@NonNull Context context, long epoch, int galleryId, @NonNull String taskId,
+                               @Nullable String previousAttempt, @NonNull BooleanSupplier operationCurrent,
+                               @NonNull ResponseConsumer consumer, @Nullable Consumer<Call> callObserver) throws IOException {
         Context app = context.getApplicationContext();
         AccountRepository repository = AccountRuntime.repository();
         if (repository == null || !operationCurrent.getAsBoolean()) throw unavailable();
@@ -105,7 +114,9 @@ public final class ArchiveRequestClient {
                 })
                 .callTimeout(30, TimeUnit.SECONDS).build();
             ArchiveDownloadResponse result;
-            try (Response response = client.newCall(request).execute()) {
+            Call call = client.newCall(request);
+            if (callObserver != null) callObserver.accept(call);
+            try (Response response = call.execute()) {
                 if (!current.getAsBoolean()) throw unavailable();
                 if (response.code() != 200 || response.body() == null) {
                     explicitRejection = true;
@@ -115,6 +126,8 @@ public final class ArchiveRequestClient {
                 }
                 result = ArchiveDownloadResponse.read(response.body().byteStream(),
                     System.currentTimeMillis() / 1000);
+            } finally {
+                if (callObserver != null) callObserver.accept(null);
             }
             if (!current.getAsBoolean()) throw unavailable();
             try {
