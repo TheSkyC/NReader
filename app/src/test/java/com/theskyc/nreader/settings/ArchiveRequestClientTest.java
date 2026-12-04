@@ -133,7 +133,7 @@ public class ArchiveRequestClientTest {
         });
         assertEquals(1, requests[0]);
         assertEquals(1, delivered[0]);
-        assertEquals("UNKNOWN", state());
+        assertEquals("NONE", state());
     }
 
     @Test public void accountSwitchDuringRequestDiscardsResponseAndRetainsUnknownOutcome() throws Exception {
@@ -193,7 +193,7 @@ public class ArchiveRequestClientTest {
             epoch, 923, taskId, null, () -> true, (url, expiry, attempt, current) -> { throw new IOException(url.toString()); }));
         assertFalse(failure.toString().contains("fixture"));
         assertNull(failure.getCause());
-        assertEquals("UNKNOWN", state());
+        assertEquals("NONE", state());
     }
 
     @Test public void canceledBeforeJournalDoesNotSendOrChangeTask() throws Exception {
@@ -243,6 +243,6 @@ public class ArchiveRequestClientTest {
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
             null, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(1, requests[0]);
-        assertEquals("UNKNOWN", state());
+        assertEquals("NONE", state());
     }
 }

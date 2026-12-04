@@ -69,6 +69,41 @@ final class ArchiveDownloadResponse {
         }
     }
 
+    static IOException describeError(InputStream input, int statusCode) {
+        if (input == null) return new IOException("Archive request failed with HTTP " + statusCode);
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > MAX_RESPONSE_BYTES - bytes.size()) return new IOException("Archive request failed with HTTP " + statusCode);
+                bytes.write(buffer, 0, count);
+            }
+            try (JsonReader reader = new JsonReader(new InputStreamReader(
+                new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8.newDecoder()))) {
+                reader.setLenient(false);
+                reader.beginObject();
+                while (reader.hasNext()) {
+                    String name = reader.nextName();
+                    if ("error".equals(name) && reader.peek() == JsonToken.STRING) {
+                        String error = reader.nextString();
+                        if (!error.isEmpty()) return new IOException("Archive request rejected: " + sanitizeError(error));
+                    } else reader.skipValue();
+                }
+                reader.endObject();
+            }
+        } catch (IOException | RuntimeException ignored) {
+            return new IOException("Archive request failed with HTTP " + statusCode);
+        }
+        return new IOException("Archive request failed with HTTP " + statusCode);
+    }
+
+    private static String sanitizeError(String error) {
+        String sanitized = error.replaceAll("(?i)https?://\\S+", "[url]")
+            .replaceAll("[\\r\\n\\t]", " ").trim();
+        return sanitized.length() > 240 ? sanitized.substring(0, 240) : sanitized;
+    }
+
     private static IOException invalid() {
         return new IOException("Invalid archive download response");
     }

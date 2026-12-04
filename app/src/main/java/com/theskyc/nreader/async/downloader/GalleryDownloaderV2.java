@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
@@ -234,6 +235,15 @@ public class GalleryDownloaderV2 {
                 return;
             }
             ContentValues values = snapshot();
+            if (downloadMode == DownloadMode.ARCHIVE_ZIP
+                && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED) {
+                DownloadTaskStore.execute(() -> {
+                    if (!DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
+                        status.name(), failure.name(), archivePhase.name()))
+                        persistenceFailed(new IllegalStateException("Unable to save archive task state"));
+                });
+                return;
+            }
             DownloadTaskStore.execute(() -> {
                 try {
                     DownloadTaskStore.saveNow(taskGeneration, values);
@@ -364,6 +374,13 @@ public class GalleryDownloaderV2 {
         if (verifiedColumn >= 0) downloader.archiveVerifiedPages = cursor.getInt(verifiedColumn);
         int totalColumn = cursor.getColumnIndex("archive_total_pages");
         if (totalColumn >= 0) downloader.archiveTotalPages = cursor.getInt(totalColumn);
+        if (downloader.downloadMode == DownloadMode.ARCHIVE_ZIP
+            && DownloadTaskStore.isArchiveOutcomeUnknown(downloader.taskGeneration, id, downloader.taskId)) {
+            downloader.archivePhase = ArchivePhase.REQUEST_OUTCOME_UNKNOWN;
+            downloader.status = Status.FAILED;
+            downloader.failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+            downloader.restoredStateChanged = true;
+        }
         int inFlight = cursor.getInt(cursor.getColumnIndexOrThrow("attempt_in_flight"));
         if (inFlight == 1) {
             if (downloader.metadataAttempts > 0) downloader.metadataAttempts--;
@@ -875,7 +892,10 @@ public class GalleryDownloaderV2 {
             retryClockVerified = false;
         }
         try {
-            if (persistNow() && downloadGalleryData() && isRunning()) download();
+            if (persistNow() && downloadGalleryData() && isRunning()) {
+                if (downloadMode == DownloadMode.ARCHIVE_ZIP) downloadArchive(stopRequested);
+                else download();
+            }
         } catch (RuntimeException exception) {
             failure = DownloadFailure.STORAGE;
             fail();
@@ -910,6 +930,9 @@ public class GalleryDownloaderV2 {
         synchronized (lifecycleLock) {
             if (!isRunning()) return;
             status = Status.FAILED;
+            if (downloadMode == DownloadMode.ARCHIVE_ZIP) archivePhase =
+                failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN
+                    ? ArchivePhase.REQUEST_OUTCOME_UNKNOWN : ArchivePhase.FAILED;
             persist();
         }
         onPause();
@@ -999,6 +1022,130 @@ public class GalleryDownloaderV2 {
             onUpdate();
         }
         if (isRunning()) onEnd();
+    }
+
+    private void downloadArchive(BooleanSupplier stopRequested) {
+        if (gallery == null || start != 0 || end != gallery.getPageCount() - 1) {
+            failure = DownloadFailure.INVALID_DATA;
+            fail();
+            return;
+        }
+        if (archivePhase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN) {
+            failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+            fail();
+            return;
+        }
+        if (archiveStaging == null) {
+            archiveStaging = java.util.UUID.randomUUID().toString().replace("-", "");
+            archiveTotalPages = gallery.getPageCount();
+        }
+        File staging;
+        try {
+            staging = ArchiveTransferClient.stagingDirectory(Global.DOWNLOADFOLDER, archiveStaging);
+        } catch (IOException exception) {
+            failure = DownloadFailure.STORAGE;
+            fail();
+            return;
+        }
+        if (!setArchivePhase(ArchivePhase.REQUESTING_ARCHIVE, 0, gallery.getPageCount())) {
+            failure = DownloadFailure.STORAGE;
+            fail();
+            return;
+        }
+        Set<String> hosts = ArchiveTransferClient.trustedHosts();
+        BooleanSupplier current = () -> isRunning() && !stopRequested.getAsBoolean();
+        final boolean[] published = {false};
+        try {
+            ArchiveRequestClient.request(context, taskGeneration, id, taskId, null, current,
+                new ArchiveRequestClient.ResponseConsumer() {
+                    @Override
+                    public void accept(@NonNull okhttp3.HttpUrl url, long expiresAtSeconds, @NonNull String attemptId,
+                                       @NonNull BooleanSupplier requestCurrent) throws IOException {
+                        if (!hosts.contains(url.host().toLowerCase(Locale.US)))
+                            throw new IOException("Archive host is not trusted");
+                        if (expiresAtSeconds <= System.currentTimeMillis() / 1000 + 5)
+                            throw new IOException("Archive URL expires too soon");
+                        if (!setArchivePhase(attemptId, ArchivePhase.TRANSFERRING, 0, gallery.getPageCount()))
+                            throw new IOException("Unable to persist archive transfer state");
+                        ArchiveTransferClient.Policy policy = ArchiveTransferClient.Policy.of(hosts);
+                        File archive = ArchiveTransferClient.download(url, staging, policy, requestCurrent);
+                        if (!ArchiveZipInspector.hasZipSignature(archive)) throw new IOException("Archive format is invalid");
+                        if (!setArchivePhase(attemptId, ArchivePhase.VALIDATING, 0, gallery.getPageCount()))
+                            throw new IOException("Unable to persist archive validation state");
+                        List<String> extensions = new ArrayList<>(gallery.getPageCount());
+                        for (int page = 0; page < gallery.getPageCount(); page++) {
+                            String name = gallery.getHighPage(page).getLastPathSegment();
+                            int dot = name == null ? -1 : name.lastIndexOf('.');
+                            if (dot < 0 || dot == name.length() - 1) throw new IOException("Gallery page format is invalid");
+                            extensions.add(name.substring(dot + 1).toLowerCase(Locale.US));
+                        }
+                        List<File> pages = ArchiveZipInspector.extractPages(archive, staging,
+                            gallery.getPageCount(), id, extensions);
+                        if (!setArchivePhase(attemptId, ArchivePhase.PUBLISHING, 0, gallery.getPageCount()))
+                            throw new IOException("Unable to persist archive publish state");
+                        if (!requestCurrent.getAsBoolean()) throw new IOException("Archive publish was canceled");
+                        ArchivePublisher.publish(gallery, pages, id);
+                        archiveVerifiedPages = pages.size();
+                        published[0] = true;
+                    }
+
+                    @Override
+                    public boolean completesAttempt() {
+                        return published[0];
+                    }
+                });
+            if (!published[0]) throw new IOException("Archive was not published");
+            archivePhase = ArchivePhase.FINISHED;
+            Global.recursiveDelete(staging);
+            onEnd();
+        } catch (IOException exception) {
+            boolean unknown = DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId);
+            archivePhase = unknown ? ArchivePhase.REQUEST_OUTCOME_UNKNOWN : ArchivePhase.FAILED;
+            if (unknown) {
+                failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+            } else if (exception instanceof ArchiveRequestException) {
+                ArchiveRequestException response = (ArchiveRequestException) exception;
+                failure = DownloadFailure.fromHttpCode(response.statusCode);
+                retryAfter = response.retryAfter;
+                retryAfterMillis = ApiRateLimiter.parseRetryAfter(retryAfter, System.currentTimeMillis());
+            } else {
+                failure = DownloadFailure.NETWORK;
+            }
+            fail();
+        }
+    }
+
+    private boolean setArchivePhase(ArchivePhase phase, int verifiedPages, int totalPages) {
+        synchronized (lifecycleLock) {
+            archivePhase = phase;
+            archiveVerifiedPages = Math.max(0, verifiedPages);
+            archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
+        }
+        return persistNow();
+    }
+
+    private boolean setArchivePhase(String attemptId, ArchivePhase phase, int verifiedPages, int totalPages) {
+        synchronized (lifecycleLock) {
+            archivePhase = phase;
+            archiveVerifiedPages = Math.max(0, verifiedPages);
+            archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
+        }
+        return DownloadTaskStore.updateArchivePhase(taskGeneration, id, taskId, attemptId,
+            currentArchiveBinding(), phase.name(), archiveVerifiedPages, archiveTotalPages, archiveStaging);
+    }
+
+    @Nullable
+    private String currentArchiveBinding() {
+        com.theskyc.nreader.settings.AccountRepository repository =
+            com.theskyc.nreader.settings.AccountRuntime.repository();
+        if (repository == null) return null;
+        synchronized (repository) {
+            try {
+                return repository.ensureArchiveBinding(repository.identityGeneration());
+            } catch (IOException exception) {
+                return null;
+            }
+        }
     }
 
     private boolean isCorrupted(File file) {

@@ -3,7 +3,7 @@ package com.theskyc.nreader.async.downloader;
 
 public enum DownloadFailure {
     NONE(false), NETWORK(true), AUTHENTICATION(false), RATE_LIMIT(true),
-    SERVER(true), NOT_FOUND(false), STORAGE(false), INVALID_DATA(false);
+    SERVER(true), NOT_FOUND(false), STORAGE(false), INVALID_DATA(false), ARCHIVE_OUTCOME_UNKNOWN(false);
 
     public final boolean retryable;
 

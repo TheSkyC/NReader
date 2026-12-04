@@ -8,13 +8,22 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import android.util.JsonReader;
+import android.util.JsonToken;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -23,30 +32,57 @@ public final class ArchiveZipInspector {
     private static final long MAX_ENTRY_BYTES = 64L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10000;
-    private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("(?:^|.*/)(?:0*)([1-9][0-9]{0,5})\\.(jpg|jpeg|png|gif|webp)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("0*([1-9][0-9]{0,5})\\.(jpg|jpeg|png|gif|webp)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final long MAX_META_BYTES = 1024L * 1024;
 
     private ArchiveZipInspector() { }
 
     public static List<File> extractPages(@NonNull File archive, @NonNull File staging, int expectedPages) throws IOException {
+        return extractPages(archive, staging, expectedPages, -1, null, true);
+    }
+
+    static List<File> extractPages(@NonNull File archive, @NonNull File staging, int expectedPages,
+                                   boolean validateImages) throws IOException {
+        return extractPages(archive, staging, expectedPages, -1, null, validateImages);
+    }
+
+    static List<File> extractPages(@NonNull File archive, @NonNull File staging, int expectedPages,
+                                   int expectedGalleryId, List<String> expectedExtensions) throws IOException {
+        return extractPages(archive, staging, expectedPages, expectedGalleryId, expectedExtensions, true);
+    }
+
+    static List<File> extractPages(@NonNull File archive, @NonNull File staging, int expectedPages,
+                                           int expectedGalleryId, List<String> expectedExtensions,
+                                           boolean validateImages) throws IOException {
         if (!archive.isFile() || !staging.isDirectory() || expectedPages <= 0) throw new IOException("Archive input is unavailable");
-        List<File> pages = new ArrayList<>();
+        Map<Integer, File> selectedPages = new HashMap<>();
+        Map<Integer, String> selectedExtensions = new HashMap<>();
+        Map<Integer, Integer> selectedRanks = new HashMap<>();
         Set<String> names = new HashSet<>();
-        Set<Integer> pageNumbers = new HashSet<>();
         long total = 0;
         int entries = 0;
+        boolean metaSeen = false;
+        ArchiveMetadata metadata = null;
         try (InputStream input = new FileInputStream(archive); ZipInputStream zip = new ZipInputStream(input)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (++entries > MAX_ENTRIES) throw new IOException("Archive has too many entries");
-                if (entry.isDirectory()) continue;
+                if (entry.isDirectory()) throw new IOException("Archive contains an unexpected directory");
                 String raw = entry.getName();
                 String normalized = normalize(raw);
+                if ("meta.json".equalsIgnoreCase(normalized)) {
+                    if (metaSeen) throw new IOException("Archive contains duplicate metadata");
+                    metadata = readMetadata(zip);
+                    metaSeen = true;
+                    continue;
+                }
                 java.util.regex.Matcher matcher = PAGE.matcher(normalized);
                 if (!matcher.matches()) throw new IOException("Archive contains an unexpected entry");
                 int page = Integer.parseInt(matcher.group(1));
-                if (page < 1 || page > expectedPages || !pageNumbers.add(page)) throw new IOException("Archive page map is invalid");
+                String extension = matcher.group(2).toLowerCase(Locale.US);
+                if (page < 1 || page > expectedPages) throw new IOException("Archive page map is invalid");
                 if (!names.add(normalized.toLowerCase(Locale.US))) throw new IOException("Archive contains duplicate entries");
-                File target = new File(staging, String.format(Locale.US, "%03d.%s", page, matcher.group(2).toLowerCase(Locale.US))).getCanonicalFile();
+                File target = new File(staging, page + "." + extension).getCanonicalFile();
                 String prefix = staging.getCanonicalPath() + File.separator;
                 if (!target.getPath().startsWith(prefix)) throw new IOException("Archive entry escapes staging");
                 long written = 0;
@@ -61,12 +97,105 @@ public final class ArchiveZipInspector {
                     }
                 }
                 if (written == 0) throw new IOException("Archive contains an empty page");
-                pages.add(target);
+                if (validateImages) ArchiveImageValidator.validate(target);
+                String expectedExtension = expectedExtensions != null && page <= expectedExtensions.size()
+                    ? expectedExtensions.get(page - 1) : null;
+                int rank = expectedExtension == null ? extensionRank(extension)
+                    : expectedExtension.equals(extension) ? 100 : 0;
+                Integer previousRank = selectedRanks.get(page);
+                if (previousRank == null || rank > previousRank) {
+                    File previous = selectedPages.put(page, target);
+                    selectedExtensions.put(page, extension);
+                    selectedRanks.put(page, rank);
+                    if (previous != null && previous.exists() && !previous.delete())
+                        throw new IOException("Unable to discard duplicate archive page");
+                } else if (!target.delete()) {
+                    throw new IOException("Unable to discard duplicate archive page");
+                }
             }
         }
-        if (pages.size() != expectedPages || pageNumbers.size() != expectedPages) throw new IOException("Archive is missing pages");
-        pages.sort((left, right) -> left.getName().compareToIgnoreCase(right.getName()));
+        if (!metaSeen || metadata == null || metadata.pages != expectedPages
+            || expectedGalleryId > 0 && metadata.galleryId != expectedGalleryId
+            || selectedPages.size() != expectedPages
+            || expectedExtensions != null && expectedExtensions.size() != expectedPages
+            || expectedExtensions != null && selectedRanks.values().stream().anyMatch(rank -> rank != 100))
+            throw new IOException("Archive metadata or page map is invalid");
+        List<File> pages = new ArrayList<>(expectedPages);
+        for (int page = 1; page <= expectedPages; page++) {
+            File file = selectedPages.get(page);
+            if (file == null) throw new IOException("Archive is missing pages");
+            pages.add(file);
+        }
         return pages;
+    }
+
+    private static ArchiveMetadata readMetadata(InputStream input) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            if (count > MAX_META_BYTES - bytes.size()) throw new IOException("Archive metadata is too large");
+            bytes.write(buffer, 0, count);
+        }
+        try (JsonReader reader = new JsonReader(new InputStreamReader(
+            new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8))) {
+            reader.setLenient(false);
+            reader.beginObject();
+            int pages = -1;
+            int galleryId = -1;
+            while (reader.hasNext()) {
+                String name = reader.nextName();
+                if ("num_pages".equals(name) && reader.peek() == JsonToken.NUMBER) {
+                    if (pages >= 0) throw new IOException("Archive metadata is invalid");
+                    pages = reader.nextInt();
+                } else if ("id".equals(name) && reader.peek() == JsonToken.NUMBER) {
+                    if (galleryId > 0) throw new IOException("Archive metadata is invalid");
+                    galleryId = reader.nextInt();
+                } else {
+                    reader.skipValue();
+                }
+            }
+            reader.endObject();
+            if (reader.peek() != JsonToken.END_DOCUMENT || pages <= 0 || galleryId <= 0)
+                throw new IOException("Archive metadata is invalid");
+            return new ArchiveMetadata(galleryId, pages);
+        } catch (RuntimeException exception) {
+            throw new IOException("Archive metadata is invalid");
+        }
+    }
+
+    private static final class ArchiveMetadata {
+        final int galleryId;
+        final int pages;
+
+        ArchiveMetadata(int galleryId, int pages) {
+            this.galleryId = galleryId;
+            this.pages = pages;
+        }
+    }
+
+    private static int extensionRank(String extension) {
+        if ("jpg".equals(extension) || "jpeg".equals(extension)) return 4;
+        if ("png".equals(extension)) return 3;
+        if ("webp".equals(extension)) return 2;
+        return 1;
+    }
+
+    static boolean hasZipSignature(File archive) throws IOException {
+        if (archive == null || !archive.isFile() || archive.length() < 22) return false;
+        try (RandomAccessFile input = new RandomAccessFile(archive, "r")) {
+            byte[] signature = new byte[4];
+            input.readFully(signature);
+            if (signature[0] == 'P' && signature[1] == 'K' && signature[2] == 3 && signature[3] == 4) return true;
+            long tailLength = Math.min(archive.length(), 65557);
+            byte[] tail = new byte[(int) tailLength];
+            input.seek(archive.length() - tailLength);
+            input.readFully(tail);
+            for (int i = tail.length - 22; i >= Math.max(0, tail.length - 65557); i--) {
+                if (tail[i] == 'P' && tail[i + 1] == 'K' && tail[i + 2] == 5 && tail[i + 3] == 6) return true;
+            }
+            return false;
+        }
     }
 
     private static String normalize(String raw) throws IOException {

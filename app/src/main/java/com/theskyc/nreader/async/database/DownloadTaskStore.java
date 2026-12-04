@@ -133,6 +133,23 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static boolean failArchiveAttempt(long epoch, int id, String taskId, String attemptId,
+                                             String binding) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        requireArchiveBinding(binding);
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("archive_state", "NONE");
+            values.putNull("archive_attempt_id");
+            values.putNull("archive_binding");
+            values.put("archive_phase", "FAILED");
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_binding=? AND archive_state='REQUESTING'",
+                new String[]{Integer.toString(id), taskId, attemptId, binding}) == 1;
+        }
+    }
+
     public static boolean isArchiveAttemptCurrent(long epoch, int id, String taskId, String attemptId,
                                                   String binding) {
         requireArchiveIdentity(id, taskId, attemptId);
@@ -198,6 +215,37 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static boolean isArchiveOutcomeUnknown(long epoch, int id, String taskId) {
+        if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")) return false;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) return false;
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery"},
+                "id_gallery=? AND task_id=? AND archive_state='UNKNOWN'",
+                new String[]{Integer.toString(id), taskId}, null, null, null)) {
+                return cursor.moveToFirst();
+            }
+        }
+    }
+
+    public static boolean updateArchiveTaskStatus(long epoch, int id, String taskId, String state,
+                                                  String failure, String phase) {
+        if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")
+            || !java.util.Arrays.asList("DOWNLOADING", "PAUSED", "FAILED", "CANCELED").contains(state)
+            || failure == null || phase == null) return false;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("state", state);
+            values.put("failure", failure);
+            values.put("archive_phase", phase);
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP'",
+                new String[]{Integer.toString(id), taskId}) == 1;
+        }
+    }
+
     public static boolean completeArchiveAttempt(long epoch, int id, String taskId, String attemptId,
                                                  String binding) {
         requireArchiveIdentity(id, taskId, attemptId);
@@ -255,7 +303,7 @@ public final class DownloadTaskStore {
             if (loadedGeneration == currentGeneration) return;
             List<GalleryDownloaderManager> tasks;
             synchronized (storageLock) {
-                Database.getDatabase().execSQL("UPDATE DownloadTasks SET archive_state='UNKNOWN' WHERE archive_state='REQUESTING'");
+                Database.getDatabase().execSQL("UPDATE DownloadTasks SET archive_state='UNKNOWN', archive_phase='REQUEST_OUTCOME_UNKNOWN' WHERE archive_state='REQUESTING'");
                 tasks = loadLocked(context);
                 for (GalleryDownloaderManager task : tasks) {
                     if (!task.downloader().persistRestoredState())
@@ -273,12 +321,6 @@ public final class DownloadTaskStore {
         try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null, null, null, null, null, "queue_order, id_gallery")) {
             while (cursor.moveToNext()) {
                 try {
-                    if (!"NONE".equals(cursor.getString(cursor.getColumnIndexOrThrow("archive_state")))
-                        || !cursor.isNull(cursor.getColumnIndexOrThrow("archive_attempt_id"))
-                        || !cursor.isNull(cursor.getColumnIndexOrThrow("archive_binding"))) {
-                        LogUtility.w("Archive task requires recovery before queue loading");
-                        continue;
-                    }
                     tasks.add(GalleryDownloaderManager.restore(context, cursor));
                 } catch (RuntimeException exception) {
                     LogUtility.e("Unable to restore a download task", exception);

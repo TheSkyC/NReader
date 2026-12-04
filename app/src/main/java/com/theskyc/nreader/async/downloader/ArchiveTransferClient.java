@@ -29,6 +29,14 @@ public final class ArchiveTransferClient {
 
     private ArchiveTransferClient() { }
 
+    private static final Set<String> TRUSTED_ARCHIVE_HOSTS = Collections.unmodifiableSet(
+        new HashSet<>(java.util.Arrays.asList(
+            "i1.nhentai.net", "i2.nhentai.net", "i3.nhentai.net", "i4.nhentai.net")));
+
+    static boolean hasTrustedHosts() { return !TRUSTED_ARCHIVE_HOSTS.isEmpty(); }
+
+    static Set<String> trustedHosts() { return TRUSTED_ARCHIVE_HOSTS; }
+
     public static final class Policy {
         public final Set<String> allowedHosts;
         public final long maxBytes;

@@ -7,8 +7,7 @@ import static org.junit.Assert.assertThrows;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.util.Base64;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -16,16 +15,23 @@ import java.util.zip.ZipOutputStream;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
 public class ArchiveZipInspectorTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private static final byte[] PNG = Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p3sAAAAASUVORK5CYII=");
 
     private File zip(String... entries) throws IOException {
         File archive = folder.newFile("archive.zip");
         try (ZipOutputStream output = new ZipOutputStream(new FileOutputStream(archive))) {
             for (String name : entries) {
                 output.putNextEntry(new ZipEntry(name));
-                output.write(name.getBytes(StandardCharsets.UTF_8));
+                output.write("meta.json".equals(name) ? "{\"id\":1,\"num_pages\":2}".getBytes(java.nio.charset.StandardCharsets.UTF_8) : PNG);
                 output.closeEntry();
             }
         }
@@ -34,21 +40,36 @@ public class ArchiveZipInspectorTest {
 
     @Test public void extractsAndMapsAllPages() throws Exception {
         File staging = folder.newFolder("staging");
-        List<File> pages = ArchiveZipInspector.extractPages(zip("001.jpg", "002.png"), staging, 2);
+        List<File> pages = ArchiveZipInspector.extractPages(zip("meta.json", "001.png", "002.png"), staging, 2, false);
         assertEquals(2, pages.size());
-        assertEquals("001.jpg", pages.get(0).getName());
-        assertEquals("002.png", pages.get(1).getName());
+        assertEquals("1.png", pages.get(0).getName());
+        assertEquals("2.png", pages.get(1).getName());
     }
 
     @Test public void rejectsPathTraversalAndUnexpectedEntries() throws Exception {
         File staging = folder.newFolder("staging");
-        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("../001.jpg"), staging, 1));
-        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.jpg", "cover.txt"), staging, 1));
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("../001.png"), staging, 1));
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.png", "cover.txt"), staging, 1));
     }
 
     @Test public void rejectsDuplicateOrMissingPages() throws Exception {
         File staging = folder.newFolder("staging");
-        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.jpg", "001.png"), staging, 2));
-        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("002.jpg"), staging, 2));
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.png", "001.png"), staging, 2));
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("meta.json", "002.png"), staging, 2));
+    }
+
+    @Test public void selectsGalleryFormatWhenArchiveContainsAnAlternatePageFormat() throws Exception {
+        File staging = folder.newFolder("alternate-format");
+        List<File> pages = ArchiveZipInspector.extractPages(
+            zip("meta.json", "1.png", "1.jpg", "2.jpg"), staging, 2, 1,
+            java.util.Arrays.asList("jpg", "jpg"), false);
+        assertEquals("1.jpg", pages.get(0).getName());
+        assertEquals("2.jpg", pages.get(1).getName());
+    }
+
+    @Test public void rejectsMetadataForAnotherGallery() throws Exception {
+        File staging = folder.newFolder("wrong-gallery");
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(
+            zip("meta.json", "1.png", "2.png"), staging, 2, 42, java.util.Arrays.asList("png", "png")));
     }
 }

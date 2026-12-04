@@ -17,6 +17,7 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.Utility;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -87,6 +88,7 @@ public final class ArchiveRequestClient {
             && identity.equals(AuthStore.activeIdentity(app))
             && DownloadTaskStore.isArchiveAttemptCurrent(epoch, galleryId, taskId, attempt, binding);
         boolean completed = false;
+        boolean responseReceived = false;
         try {
             if (!current.getAsBoolean()) throw unavailable();
             HttpUrl url = base.newBuilder().addPathSegment("galleries").addPathSegment(Integer.toString(galleryId))
@@ -104,9 +106,13 @@ public final class ArchiveRequestClient {
                 .callTimeout(30, TimeUnit.SECONDS).build();
             ArchiveDownloadResponse result;
             try (Response response = client.newCall(request).execute()) {
+                responseReceived = true;
                 if (!current.getAsBoolean()) throw unavailable();
-                if (response.code() != 200 || response.body() == null)
-                    throw new IOException("Archive request failed with HTTP " + response.code());
+                if (response.code() != 200 || response.body() == null) {
+                    InputStream error = response.body() == null ? null : response.body().byteStream();
+                    throw new ArchiveRequestException(response.code(), response.header("Retry-After"),
+                        ArchiveDownloadResponse.describeError(error, response.code()).getMessage());
+                }
                 result = ArchiveDownloadResponse.read(response.body().byteStream(),
                     System.currentTimeMillis() / 1000);
             }
@@ -117,11 +123,17 @@ public final class ArchiveRequestClient {
                     && (!current.getAsBoolean() || !DownloadTaskStore.completeArchiveAttempt(epoch, galleryId, taskId, attempt, binding)))
                     throw unavailable();
                 completed = consumer.completesAttempt();
-            } catch (IOException | RuntimeException error) {
+            } catch (IOException error) {
+                if (error instanceof ArchiveRequestException) throw error;
+                throw new IOException("Archive response handling failed: " + error.getClass().getSimpleName());
+            } catch (RuntimeException error) {
                 throw new IOException("Archive response handling failed: " + error.getClass().getSimpleName());
             }
         } finally {
-            if (!completed) DownloadTaskStore.markArchiveOutcomeUnknown(epoch, galleryId, taskId, attempt);
+            if (!completed) {
+                if (responseReceived) DownloadTaskStore.failArchiveAttempt(epoch, galleryId, taskId, attempt, binding);
+                else DownloadTaskStore.markArchiveOutcomeUnknown(epoch, galleryId, taskId, attempt);
+            }
         }
     }
 
