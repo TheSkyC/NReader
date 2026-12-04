@@ -332,6 +332,12 @@ an older unresolved attempt is not silently assigned to the current account.
 Page-download snapshots cannot update a task with an archive marker or binding.
 Portable backup, normal task deletion and page-queue recovery must not discard
 or reinterpret a row containing an archive binding.
+The archive request boundary binds a single POST to the verified active account,
+task instance and current storage generation. It journals the attempt before
+sending, disables redirects and automatic connection retries, and uses a
+one-shot request body. Interrupted or uncommitted outcomes remain unknown; the
+in-memory response URL still requires an independently validated transfer policy.
+The request boundary is not connected to the download queue or a user interface.
 
 Reader image requests are submitted independently to Glide, which owns request
 cancellation and activity cleanup. A failed or canceled first image must never

@@ -100,6 +100,11 @@ public class GalleryDownloaderV2 {
     private long revision;
     private File repairFolder;
     private List<Integer> repairPages;
+    private DownloadMode downloadMode = DownloadMode.PAGES;
+    private ArchivePhase archivePhase = ArchivePhase.NONE;
+    private String archiveStaging;
+    private int archiveVerifiedPages;
+    private int archiveTotalPages;
 
     public GalleryDownloaderV2(Context context, @Nullable String title, @Nullable Uri thumbnail, int id) {
         this.context = context.getApplicationContext();
@@ -156,6 +161,36 @@ public class GalleryDownloaderV2 {
     }
 
     public boolean isRepairTask() { return repairFolder != null && repairPages != null; }
+
+    public enum DownloadMode { PAGES, ARCHIVE_ZIP }
+
+    public enum ArchivePhase {
+        NONE, QUEUED, WAITING_QUOTA, REQUESTING_ARCHIVE, TRANSFERRING,
+        VALIDATING, PUBLISHING, FINISHED, PAUSED, FAILED, CANCELED,
+        REQUEST_OUTCOME_UNKNOWN
+    }
+
+    public void configureArchiveDownload() {
+        synchronized (lifecycleLock) {
+            if (gallery == null || isRepairTask()) throw new IllegalStateException("Archive download requires a complete gallery");
+            if (status != Status.NOT_STARTED) throw new IllegalStateException("Archive download can only be configured before starting");
+            downloadMode = DownloadMode.ARCHIVE_ZIP;
+            archivePhase = ArchivePhase.QUEUED;
+            archiveStaging = java.util.UUID.randomUUID().toString().replace("-", "");
+            archiveVerifiedPages = 0;
+            archiveTotalPages = gallery.getPageCount();
+        }
+    }
+
+    public DownloadMode getDownloadMode() { return downloadMode; }
+
+    public ArchivePhase getArchivePhase() { return archivePhase; }
+
+    @Nullable public String getArchiveStaging() { return archiveStaging; }
+
+    public int getArchiveVerifiedPages() { return archiveVerifiedPages; }
+
+    public int getArchiveTotalPages() { return archiveTotalPages; }
 
     public File getRepairFolder() { return repairFolder; }
 
@@ -264,6 +299,11 @@ public class GalleryDownloaderV2 {
             values.put("page_number", retryPage);
             values.put("page_attempts", pageAttempts);
             values.put("attempt_in_flight", metadataAttemptInFlight ? 1 : pageAttemptInFlight ? 2 : 0);
+            values.put("download_mode", downloadMode.name());
+            values.put("archive_phase", archivePhase.name());
+            values.put("archive_staging", archiveStaging);
+            values.put("archive_verified_pages", archiveVerifiedPages);
+            values.put("archive_total_pages", archiveTotalPages);
             values.put("retry_at", retryAt);
             values.put("retry_duration", retryDuration);
             values.put("retry_elapsed_start", retryElapsedStart);
@@ -314,6 +354,16 @@ public class GalleryDownloaderV2 {
         downloader.metadataAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("metadata_attempts"));
         downloader.retryPage = cursor.getInt(cursor.getColumnIndexOrThrow("page_number"));
         downloader.pageAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("page_attempts"));
+        int modeColumn = cursor.getColumnIndex("download_mode");
+        if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
+        int phaseColumn = cursor.getColumnIndex("archive_phase");
+        if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
+        int stagingColumn = cursor.getColumnIndex("archive_staging");
+        if (stagingColumn >= 0) downloader.archiveStaging = cursor.isNull(stagingColumn) ? null : cursor.getString(stagingColumn);
+        int verifiedColumn = cursor.getColumnIndex("archive_verified_pages");
+        if (verifiedColumn >= 0) downloader.archiveVerifiedPages = cursor.getInt(verifiedColumn);
+        int totalColumn = cursor.getColumnIndex("archive_total_pages");
+        if (totalColumn >= 0) downloader.archiveTotalPages = cursor.getInt(totalColumn);
         int inFlight = cursor.getInt(cursor.getColumnIndexOrThrow("attempt_in_flight"));
         if (inFlight == 1) {
             if (downloader.metadataAttempts > 0) downloader.metadataAttempts--;

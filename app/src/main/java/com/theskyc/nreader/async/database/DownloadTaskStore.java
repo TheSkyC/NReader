@@ -35,6 +35,11 @@ public final class DownloadTaskStore {
         + "page_number INTEGER NOT NULL DEFAULT -1 CHECK(page_number BETWEEN -1 AND 10000),"
         + "page_attempts INTEGER NOT NULL DEFAULT 0 CHECK(page_attempts BETWEEN 0 AND 4),"
         + "attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2),"
+        + "download_mode TEXT NOT NULL DEFAULT 'PAGES' CHECK(download_mode IN ('PAGES','ARCHIVE_ZIP')),"
+        + "archive_phase TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_phase IN ('NONE','QUEUED','WAITING_QUOTA','REQUESTING_ARCHIVE','TRANSFERRING','VALIDATING','PUBLISHING','FINISHED','PAUSED','FAILED','CANCELED','REQUEST_OUTCOME_UNKNOWN')),"
+        + "archive_staging TEXT CHECK(archive_staging IS NULL OR length(archive_staging)=32),"
+        + "archive_verified_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_verified_pages >= 0),"
+        + "archive_total_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_total_pages >= 0),"
         + "archive_state TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_state IN ('NONE','REQUESTING','UNKNOWN')),"
         + "archive_attempt_id TEXT CHECK(archive_attempt_id IS NULL OR length(archive_attempt_id)=32),"
         + "archive_binding TEXT CHECK(archive_binding IS NULL OR length(archive_binding)=32),"
@@ -123,6 +128,22 @@ public final class DownloadTaskStore {
             return Database.getDatabase().update(TABLE_NAME, values,
                 "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='REQUESTING'",
                 new String[]{Integer.toString(id), taskId, attemptId}) == 1;
+        }
+    }
+
+    public static boolean isArchiveAttemptCurrent(long epoch, int id, String taskId, String attemptId,
+                                                  String binding) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        requireArchiveBinding(binding);
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) return false;
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery"},
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_binding=? AND archive_state='REQUESTING'",
+                new String[]{Integer.toString(id), taskId, attemptId, binding}, null, null, null)) {
+                return cursor.moveToFirst();
+            }
         }
     }
 
@@ -275,6 +296,19 @@ public final class DownloadTaskStore {
     public static void addArchiveBindingColumn(SQLiteDatabase db) {
         if (!hasColumn(db, TABLE_NAME, "archive_binding"))
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_binding TEXT CHECK(archive_binding IS NULL OR length(archive_binding)=32)");
+    }
+
+    public static void addArchiveDownloadColumns(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "download_mode"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN download_mode TEXT NOT NULL DEFAULT 'PAGES' CHECK(download_mode IN ('PAGES','ARCHIVE_ZIP'))");
+        if (!hasColumn(db, TABLE_NAME, "archive_phase"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_phase TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_phase IN ('NONE','QUEUED','WAITING_QUOTA','REQUESTING_ARCHIVE','TRANSFERRING','VALIDATING','PUBLISHING','FINISHED','PAUSED','FAILED','CANCELED','REQUEST_OUTCOME_UNKNOWN'))");
+        if (!hasColumn(db, TABLE_NAME, "archive_staging"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_staging TEXT CHECK(archive_staging IS NULL OR length(archive_staging)=32)");
+        if (!hasColumn(db, TABLE_NAME, "archive_verified_pages"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_verified_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_verified_pages >= 0)");
+        if (!hasColumn(db, TABLE_NAME, "archive_total_pages"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_total_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_total_pages >= 0)");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {

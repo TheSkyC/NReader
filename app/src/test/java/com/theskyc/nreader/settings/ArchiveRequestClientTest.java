@@ -1,0 +1,248 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import static org.junit.Assert.*;
+
+import android.app.Application;
+import android.content.ContentValues;
+import android.database.Cursor;
+
+import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
+import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class ArchiveRequestClientTest {
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private Application context;
+    private DatabaseHelper database;
+    private AccountRepository repository;
+    private Field runtimeRepository;
+    private Field mirrorField;
+    private Object oldMirror;
+    private OkHttpClient oldClient;
+    private long epoch;
+    private String taskId;
+
+    @Before public void setUp() throws Exception {
+        context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        database = new DatabaseHelper(context);
+        database.getWritableDatabase();
+        DownloadTaskStore.restore(null, () -> { });
+        epoch = DownloadTaskStore.generation();
+        ContentValues task = new GalleryDownloaderV2(context, "Test", null, 923).snapshot();
+        taskId = task.getAsString("task_id");
+        assertTrue(DownloadTaskStore.createNow(epoch, task));
+        KeyGenerator generator = KeyGenerator.getInstance("AES");
+        generator.init(256);
+        SecretKey key = generator.generateKey();
+        repository = new AccountRepository(new AccountVault(new File(folder.getRoot(), "vault"), () -> key));
+        repository.open();
+        runtimeRepository = AccountRuntime.class.getDeclaredField("repository");
+        runtimeRepository.setAccessible(true);
+        runtimeRepository.set(null, repository);
+        mirrorField = Global.class.getDeclaredField("mirror");
+        mirrorField.setAccessible(true);
+        oldMirror = mirrorField.get(null);
+        mirrorField.set(null, "nhentai.net");
+        oldClient = Global.client;
+        assertTrue(repository.putAndSelect(session("first", 42), repository.identityGeneration()));
+    }
+
+    @After public void tearDown() throws Exception {
+        runtimeRepository.set(null, null);
+        mirrorField.set(null, oldMirror);
+        Global.client = oldClient;
+        DownloadTaskStore.restore(null, () -> { });
+        database.close();
+    }
+
+    private AccountVault.Account session(String id, long userId) {
+        long expiry = System.currentTimeMillis() + 600000;
+        return new AccountVault.Account(id, AccountVault.Type.PASSWORD, id, null, null,
+            "access", "refresh", expiry, expiry, false, userId);
+    }
+
+    private Response response(okhttp3.Request request, int code, String body) {
+        return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
+            .body(ResponseBody.create(body, null)).build();
+    }
+
+    private String state() {
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+            "SELECT archive_state FROM DownloadTasks WHERE id_gallery=923", null)) {
+            assertTrue(cursor.moveToFirst());
+            return cursor.getString(0);
+        }
+    }
+
+    private String attemptId() {
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+            "SELECT archive_attempt_id FROM DownloadTasks WHERE id_gallery=923", null)) {
+            assertTrue(cursor.moveToFirst());
+            return cursor.getString(0);
+        }
+    }
+
+    @Test public void requestJournalsBeforeSendingAndDeliversOnlyInMemory() throws Exception {
+        int[] requests = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                requests[0]++;
+                assertEquals("REQUESTING", state());
+                assertEquals("POST", chain.request().method());
+                assertEquals("/api/v2/galleries/923/download", chain.request().url().encodedPath());
+                assertEquals("zip", chain.request().url().queryParameter("format"));
+                assertEquals("User access", chain.request().header("Authorization"));
+                assertNull(chain.request().header("Cookie"));
+                assertTrue(chain.request().body().isOneShot());
+                long expiry = System.currentTimeMillis() / 1000 + 60;
+                return response(chain.request(), 200, "{\"url\":\"https://example.test/file?signature=fixture\","
+                    + "\"expires_at\":" + expiry + "}");
+            }).build();
+        int[] delivered = {0};
+        ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true, (url, expiry, current) -> {
+            delivered[0]++;
+            assertTrue(current.getAsBoolean());
+            assertEquals("example.test", url.host());
+            assertEquals("REQUESTING", state());
+        });
+        assertEquals(1, requests[0]);
+        assertEquals(1, delivered[0]);
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void accountSwitchDuringRequestDiscardsResponseAndRetainsUnknownOutcome() throws Exception {
+        assertTrue(repository.putAccount(session("second", 43), repository.identityGeneration(), false));
+        int[] requests = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                requests[0]++;
+                repository.select("second");
+                return response(chain.request(), 200, "{}");
+            }).build();
+        int[] delivered = {0};
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, () -> true, (url, expiry, current) -> delivered[0]++));
+        assertEquals(1, requests[0]);
+        assertEquals(0, delivered[0]);
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void failureAndCancellationNeverReplayAnAttempt() throws Exception {
+        int[] requests = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                requests[0]++;
+                throw new IOException("fixture transport failure");
+            }).build();
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, () -> true, (url, expiry, current) -> fail()));
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, () -> true, (url, expiry, current) -> fail()));
+        assertEquals(1, requests[0]);
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void cancellationWhileRequestIsInFlightDiscardsResponse() throws Exception {
+        AtomicBoolean active = new AtomicBoolean(true);
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                active.set(false);
+                return response(chain.request(), 200, "{}");
+            }).build();
+        int[] delivered = {0};
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, active::get, (url, expiry, current) -> delivered[0]++));
+        assertEquals(0, delivered[0]);
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void consumerFailureCannotExposeTheSignedUrlThroughAnException() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                long expiry = System.currentTimeMillis() / 1000 + 60;
+                return response(chain.request(), 200, "{\"url\":\"https://example.test/file?signature=fixture\","
+                    + "\"expires_at\":" + expiry + "}");
+            }).build();
+        IOException failure = assertThrows(IOException.class, () -> ArchiveRequestClient.request(context,
+            epoch, 923, taskId, null, () -> true, (url, expiry, current) -> { throw new IOException(url.toString()); }));
+        assertFalse(failure.toString().contains("fixture"));
+        assertNull(failure.getCause());
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void canceledBeforeJournalDoesNotSendOrChangeTask() throws Exception {
+        AtomicBoolean active = new AtomicBoolean(false);
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, active::get, (url, expiry, current) -> fail()));
+        assertEquals("NONE", state());
+    }
+
+    @Test public void explicitRetryRequiresOriginalAccountAndCreatesNewAttempt() throws Exception {
+        int[] requests = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                requests[0]++;
+                throw new IOException("fixture transport failure");
+            }).build();
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, () -> true, (url, expiry, current) -> fail()));
+        String firstAttempt = attemptId();
+        assertTrue(repository.putAndSelect(session("second", 43), repository.identityGeneration()));
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            firstAttempt, () -> true, (url, expiry, current) -> fail()));
+        assertEquals(1, requests[0]);
+        assertEquals(firstAttempt, attemptId());
+        repository.select("first");
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            firstAttempt, () -> true, (url, expiry, current) -> fail()));
+        assertEquals(2, requests[0]);
+        assertNotEquals(firstAttempt, attemptId());
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void apiKeyAccountUsesTheSameJournalAndIdentityChecks() throws Exception {
+        String key = "key-fixture";
+        String id = ApiAuthInterceptor.fingerprint(key);
+        AccountVault.Account account = new AccountVault.Account(id, AccountVault.Type.API_KEY, "key", null,
+            key, null, null, 0, 0, false, 42);
+        assertTrue(repository.putAndSelect(account, repository.identityGeneration()));
+        int[] requests = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                requests[0]++;
+                assertEquals("Key " + key, chain.request().header("Authorization"));
+                assertEquals("REQUESTING", state());
+                return response(chain.request(), 503, "");
+            }).build();
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, () -> true, (url, expiry, current) -> fail()));
+        assertEquals(1, requests[0]);
+        assertEquals("UNKNOWN", state());
+    }
+}
