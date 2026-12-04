@@ -332,6 +332,15 @@
     <string name="start_page">Стартова сторінка</string>
     <string name="end_page">Кінцева сторінка</string>
     <string name="invalid_range_selected">Обрано неприпустимий діапазон</string>
+    <string name="download_scope_title">Діапазон завантаження</string>
+    <string name="download_scope_all">Усі сторінки</string>
+    <string name="download_scope_selected">Вибрані сторінки</string>
+    <string name="download_mode_title">Спосіб завантаження</string>
+    <string name="download_mode_pages">Завантажувати сторінка за сторінкою</string>
+    <string name="download_mode_archive">Завантажити повний архів</string>
+    <string name="download_mode_archive_hint">Для завантаження архіву потрібен підтримуваний обліковий запис і додаткове тимчасове місце. Вибраний діапазон завантажується сторінка за сторінкою.</string>
+    <string name="download_mode_pages_hint">Завантажуйте вибрані сторінки з можливістю відновлення передачі.</string>
+    <string name="download_mode_range_hint">Вибрані сторінки доступні лише для посторінкового завантаження. Повний архів недоступний для вибраного діапазону.</string>
     <string name="send_with_title">Поділитися зображенням</string>
     <string name="caption_send_with_title">Додати посилання на сторінку до зображення?</string>
     <string name="history_size">Розмір історії</string>

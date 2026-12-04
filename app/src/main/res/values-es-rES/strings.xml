@@ -332,6 +332,15 @@
     <string name="start_page">Página de inicio</string>
     <string name="end_page">Página final</string>
     <string name="invalid_range_selected">Rango inválido seleccionado</string>
+    <string name="download_scope_title">Alcance de la descarga</string>
+    <string name="download_scope_all">Todas las páginas</string>
+    <string name="download_scope_selected">Páginas seleccionadas</string>
+    <string name="download_mode_title">Método de descarga</string>
+    <string name="download_mode_pages">Descargar página por página</string>
+    <string name="download_mode_archive">Descargar como archivo completo</string>
+    <string name="download_mode_archive_hint">Las descargas de archivos requieren una cuenta compatible y espacio temporal adicional. Un intervalo seleccionado usa descargas página por página.</string>
+    <string name="download_mode_pages_hint">Descarga las páginas seleccionadas con transferencias reanudables página por página.</string>
+    <string name="download_mode_range_hint">Las páginas seleccionadas solo están disponibles con descargas página por página. Las descargas de archivos completos no están disponibles para un intervalo.</string>
     <string name="send_with_title">Compartir imagen</string>
     <string name="caption_send_with_title">¿Incluir el enlace de la página al compartir esta imagen?</string>
     <string name="history_size">Tamaño del historial</string>

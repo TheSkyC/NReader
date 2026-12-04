@@ -332,6 +332,15 @@
     <string name="start_page">صفحة البداية</string>
     <string name="end_page">صفحة النهاية</string>
     <string name="invalid_range_selected">النطاق المُختار غير صالح</string>
+    <string name="download_scope_title">نطاق التنزيل</string>
+    <string name="download_scope_all">كل الصفحات</string>
+    <string name="download_scope_selected">الصفحات المحددة</string>
+    <string name="download_mode_title">طريقة التنزيل</string>
+    <string name="download_mode_pages">تنزيل صفحةً تلو الأخرى</string>
+    <string name="download_mode_archive">تنزيل كأرشيف كامل</string>
+    <string name="download_mode_archive_hint">تتطلب تنزيلات الأرشيف حسابًا يدعم التنزيل ومساحة تخزين مؤقتة إضافية. يستخدم النطاق المحدد تنزيل الصفحات واحدةً تلو الأخرى.</string>
+    <string name="download_mode_pages_hint">نزّل الصفحات المحددة بنقل قابل للاستئناف صفحةً تلو الأخرى.</string>
+    <string name="download_mode_range_hint">الصفحات المحددة متاحة عبر تنزيل الصفحات فقط. لا يتوفر تنزيل الأرشيف الكامل لنطاق محدد.</string>
     <string name="send_with_title">مشاركة الصورة</string>
     <string name="caption_send_with_title">هل تريد إرفاق رابط الصفحة عند مشاركة هذه الصورة؟</string>
     <string name="history_size">حجم التأريخ</string>

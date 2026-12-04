@@ -332,6 +332,15 @@
     <string name="start_page">Première page</string>
     <string name="end_page">Dernière page</string>
     <string name="invalid_range_selected">Plage sélectionnée invalide</string>
+    <string name="download_scope_title">Portée du téléchargement</string>
+    <string name="download_scope_all">Toutes les pages</string>
+    <string name="download_scope_selected">Pages sélectionnées</string>
+    <string name="download_mode_title">Méthode de téléchargement</string>
+    <string name="download_mode_pages">Télécharger page par page</string>
+    <string name="download_mode_archive">Télécharger comme archive complète</string>
+    <string name="download_mode_archive_hint">Les téléchargements d’archives nécessitent un compte compatible et un espace temporaire supplémentaire. Une plage sélectionnée utilise des téléchargements page par page.</string>
+    <string name="download_mode_pages_hint">Télécharger les pages sélectionnées avec des transferts page par page pouvant être repris.</string>
+    <string name="download_mode_range_hint">Les pages sélectionnées sont uniquement disponibles en téléchargement page par page. Les archives complètes ne sont pas disponibles pour une plage.</string>
     <string name="send_with_title">Partager l’image</string>
     <string name="caption_send_with_title">Joindre le lien de la page au partage de cette image ?</string>
     <string name="history_size">Taille de l\'historique</string>

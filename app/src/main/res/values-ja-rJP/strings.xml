@@ -332,6 +332,15 @@
     <string name="start_page">最初のページ</string>
     <string name="end_page">最後のページ</string>
     <string name="invalid_range_selected">無効な範囲が選択されました</string>
+    <string name="download_scope_title">ダウンロード範囲</string>
+    <string name="download_scope_all">すべてのページ</string>
+    <string name="download_scope_selected">選択したページ</string>
+    <string name="download_mode_title">ダウンロード方法</string>
+    <string name="download_mode_pages">ページごとにダウンロード</string>
+    <string name="download_mode_archive">完全なアーカイブとしてダウンロード</string>
+    <string name="download_mode_archive_hint">アーカイブのダウンロードには対応アカウントと追加の一時ストレージが必要です。ページ範囲を選択した場合はページごとにダウンロードします。</string>
+    <string name="download_mode_pages_hint">選択したページを再開可能なページ単位の転送でダウンロードします。</string>
+    <string name="download_mode_range_hint">選択したページはページ単位のダウンロードのみ利用できます。選択範囲では完全なアーカイブをダウンロードできません。</string>
     <string name="send_with_title">画像を共有</string>
     <string name="caption_send_with_title">画像の共有時にページのリンクを添付しますか？</string>
     <string name="history_size">読書履歴の上限</string>

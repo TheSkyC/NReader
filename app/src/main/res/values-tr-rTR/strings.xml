@@ -332,6 +332,15 @@
     <string name="start_page">Başlangıç sayfası</string>
     <string name="end_page">Bitiş sayfası</string>
     <string name="invalid_range_selected">Geçersiz aralık seçildi</string>
+    <string name="download_scope_title">İndirme kapsamı</string>
+    <string name="download_scope_all">Tüm sayfalar</string>
+    <string name="download_scope_selected">Seçili sayfalar</string>
+    <string name="download_mode_title">İndirme yöntemi</string>
+    <string name="download_mode_pages">Sayfa sayfa indir</string>
+    <string name="download_mode_archive">Tam arşiv olarak indir</string>
+    <string name="download_mode_archive_hint">Arşiv indirmeleri desteklenen bir hesap ve ek geçici depolama alanı gerektirir. Seçili sayfa aralığı sayfa sayfa indirilir.</string>
+    <string name="download_mode_pages_hint">Seçili sayfaları devam ettirilebilir sayfa sayfa aktarımlarla indirin.</string>
+    <string name="download_mode_range_hint">Seçili sayfalar yalnızca sayfa sayfa indirilebilir. Seçili aralıklar için tam arşiv indirme kullanılamaz.</string>
     <string name="send_with_title">Görüntüyü paylaş</string>
     <string name="caption_send_with_title">Görüntü paylaşılırken sayfanın bağlantısı da eklensin mi?</string>
     <string name="history_size">Geçmiş boyutu</string>

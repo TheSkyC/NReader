@@ -332,6 +332,15 @@
     <string name="start_page">Начальная страница</string>
     <string name="end_page">Конечная страница</string>
     <string name="invalid_range_selected">Выбран неверный диапазон</string>
+    <string name="download_scope_title">Диапазон загрузки</string>
+    <string name="download_scope_all">Все страницы</string>
+    <string name="download_scope_selected">Выбранные страницы</string>
+    <string name="download_mode_title">Способ загрузки</string>
+    <string name="download_mode_pages">Загружать по одной странице</string>
+    <string name="download_mode_archive">Загрузить полный архив</string>
+    <string name="download_mode_archive_hint">Для загрузки архива требуется поддерживаемая учётная запись и дополнительное временное место. Выбранный диапазон страниц загружается по одной странице.</string>
+    <string name="download_mode_pages_hint">Загружайте выбранные страницы с возможностью возобновления передачи.</string>
+    <string name="download_mode_range_hint">Выбранные страницы доступны только для постраничной загрузки. Полный архив нельзя загрузить для выбранного диапазона.</string>
     <string name="send_with_title">Поделиться изображением</string>
     <string name="caption_send_with_title">Прикрепить ссылку на страницу к изображению?</string>
     <string name="history_size">Размер истории</string>

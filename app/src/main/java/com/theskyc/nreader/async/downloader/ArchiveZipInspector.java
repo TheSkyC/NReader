@@ -9,8 +9,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -210,8 +208,13 @@ public final class ArchiveZipInspector {
         for (String segment : raw.split("/", -1)) {
             if ("..".equals(segment)) throw new IOException("Archive path is unsafe");
         }
-        Path path = Path.of(raw).normalize();
-        String normalized = path.toString().replace('\\', '/');
+        StringBuilder normalizedPath = new StringBuilder(raw.length());
+        for (String segment : raw.split("/", -1)) {
+            if (segment.isEmpty() || ".".equals(segment)) continue;
+            if (normalizedPath.length() > 0) normalizedPath.append('/');
+            normalizedPath.append(segment);
+        }
+        String normalized = normalizedPath.toString();
         if (normalized.isEmpty() || normalized.startsWith("../") || normalized.equals("..") || normalized.contains("/../"))
             throw new IOException("Archive path is unsafe");
         return normalized;

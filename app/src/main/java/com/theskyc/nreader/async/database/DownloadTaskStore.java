@@ -318,7 +318,9 @@ public final class DownloadTaskStore {
     private static List<GalleryDownloaderManager> loadLocked(Context context) {
         List<GalleryDownloaderManager> tasks = new ArrayList<>();
         Database.getDatabase().execSQL("UPDATE DownloadTasks SET task_id=lower(hex(randomblob(16))) WHERE task_id='' ");
-        try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null, null, null, null, null, "queue_order, id_gallery")) {
+        try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null,
+                "download_mode='PAGES' AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL",
+                null, null, null, "queue_order, id_gallery")) {
             while (cursor.moveToNext()) {
                 try {
                     tasks.add(GalleryDownloaderManager.restore(context, cursor));
