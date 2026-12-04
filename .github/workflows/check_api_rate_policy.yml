@@ -1,0 +1,101 @@
+# NReader modifications by TheSkyC (2026); see NOTICE.
+name: Check API rate policy
+
+on:
+    schedule:
+        - cron: '43 2 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: check-api-rate-policy
+    cancel-in-progress: false
+
+jobs:
+    check:
+        if: github.ref_name == github.event.repository.default_branch
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+            pull-requests: write
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+
+            -   name: Set up Python
+                uses: actions/setup-python@v7
+                with:
+                    python-version: '3.14'
+
+            -   name: Test policy checker
+                run: python -m unittest discover -s scripts/tests -p test_check_api_rate_policy.py
+
+            -   name: Compare official OpenAPI
+                id: compare
+                run: |
+                    api_check_exit=0
+                    python scripts/check_api_rate_policy.py --report "${RUNNER_TEMP}/api-policy-report.json" > "${RUNNER_TEMP}/api-policy.log" 2>&1 || api_check_exit=$?
+                    export API_CHECK_EXIT="$api_check_exit"
+                    python - <<'PY'
+                    import json
+                    import os
+                    from pathlib import Path
+                    import shutil
+
+                    report = Path(os.environ['RUNNER_TEMP']) / 'api-policy-report.json'
+                    data = json.loads(report.read_text(encoding='utf-8'))
+                    status = data.get('status')
+                    if status not in {'match', 'version_changed', 'rules_changed', 'unrecognized_rules',
+                                       'invalid_policy', 'invalid_spec', 'fetch_error'}:
+                        status = 'invalid_result'
+                    expected_exit = {'match': '0', 'version_changed': '1', 'rules_changed': '1',
+                                     'unrecognized_rules': '2', 'invalid_policy': '2',
+                                     'invalid_spec': '2', 'fetch_error': '2'}
+                    if expected_exit.get(status) != os.environ['API_CHECK_EXIT']:
+                        status = 'invalid_result'
+                    changed = status in {'version_changed', 'rules_changed', 'unrecognized_rules'}
+                    if changed:
+                        shutil.copyfile(report, 'docs/api-policy-candidate.json')
+                    with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                        output.write(f'changed={str(changed).lower()}\n')
+                    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+                        summary.write('API policy check: ' + str(status) + '\n')
+                    if status not in {'match', 'version_changed', 'rules_changed', 'unrecognized_rules'}:
+                        raise SystemExit('API policy check failed; inspect the structured report artifact')
+                    PY
+
+            -   name: Upload structured check result
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: api-policy-report
+                    path: ${{ runner.temp }}/api-policy-report.json
+                    if-no-files-found: ignore
+                    retention-days: 14
+
+            -   name: Create review pull request
+                if: steps.compare.outputs.changed == 'true'
+                uses: peter-evans/create-pull-request@v8
+                with:
+                    add-paths: docs/api-policy-candidate.json
+                    branch: ci/check-api-rate-policy
+                    commit-message: 'chore(api): record upstream policy candidate'
+                    title: 'Review upstream API rate policy changes'
+                    body: |
+                        The official OpenAPI differs from the reviewed search policy. Inspect the
+                        bounded comparison in `docs/api-policy-candidate.json`, including the source,
+                        versions, description, and any parsed rules. An unrecognized description has
+                        no inferred candidate rules and requires manual investigation.
+
+                        The packaged policy has not been changed or reviewed by automation. Verify
+                        the official contract, update the policy version and review date if needed,
+                        run the Android policy and limiter tests, and remove the candidate file before
+                        merging. The checker tests ran in the workflow that created this PR; the
+                        default GitHub token may leave pull-request checks untriggered or awaiting
+                        approval; run the required checks through the repository's approved process.
+                        This workflow does not
+                        merge updates automatically.
+                    delete-branch: true

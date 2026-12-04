@@ -1,9 +1,11 @@
 import copy
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest import mock
 
@@ -69,6 +71,104 @@ class ApiRatePolicyTest(unittest.TestCase):
                         dict(self.spec, openapi="2.0"), dict(self.spec, openapi=None)):
             with self.subTest(spec=invalid), self.assertRaises(ValueError):
                 policy.extract_search(invalid)
+
+    def test_structured_results_distinguish_changes_and_ambiguity(self):
+        self.assertEqual(policy.compare_spec(self.reviewed, self.spec)["status"], "match")
+        changed = copy.deepcopy(self.spec)
+        changed["info"]["version"] = "next"
+        self.assertEqual(policy.compare_spec(self.reviewed, changed)["status"], "version_changed")
+        changed["paths"]["/api/v2/search"]["get"]["description"] = self.description.replace("10/1min", "8/1min")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_operation"]["anonymous_limit"], 8)
+        self.assertEqual(result["reviewed_operation"]["anonymous_limit"], 10)
+        changed["paths"]["/api/v2/search"]["get"]["description"] = self.description + "\n- 3/1min per user"
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertNotIn("candidate_operation", result)
+        self.assertEqual(policy.compare_spec(self.reviewed, {})["status"], "invalid_spec")
+
+    def test_structured_result_bounds_unrecognized_description(self):
+        self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description + "x" * 10000
+        result = policy.compare_spec(self.reviewed, self.spec)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertEqual(len(result["description"]), 8192)
+        self.assertTrue(result["description_truncated"])
+
+    def test_json_rejects_nonstandard_constants(self):
+        for value in (b'NaN', b'Infinity', b'-Infinity'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                policy.parse_json(value, 100)
+
+    def test_cli_report_distinguishes_invalid_json_and_missing_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "openapi.json"
+            report = Path(directory) / "report.json"
+            fixture.write_text('{invalid', encoding="utf-8")
+            command = [sys.executable, str(Path(policy.__file__)), "--spec", str(fixture), "--report", str(report)]
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(report.read_text(encoding="utf-8"))["status"], "invalid_spec")
+            fixture.unlink()
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(report.read_text(encoding="utf-8"))["status"], "fetch_error")
+
+    def test_cli_report_preserves_unrecognized_evidence_without_candidate(self):
+        self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description.replace("per IP", "per user")
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "openapi.json"
+            report = Path(directory) / "report.json"
+            fixture.write_text(json.dumps(self.spec), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(Path(policy.__file__)), "--spec", str(fixture), "--report", str(report)],
+                capture_output=True, text=True, encoding="utf-8", check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            data = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(data["status"], "unrecognized_rules")
+            self.assertIn("per user", data["description"])
+            self.assertNotIn("candidate_operation", data)
+
+    def test_workflow_classifies_results_without_modifying_policy(self):
+        workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
+        contents = workflow.read_text(encoding="utf-8")
+        script = textwrap.dedent(contents.split("python - <<'PY'\n", 1)[1].split("\n                    PY", 1)[0])
+        for status in ("match", "version_changed", "rules_changed", "unrecognized_rules",
+                       "invalid_policy", "invalid_spec", "fetch_error", "unexpected"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "docs").mkdir()
+                (root / "api-policy-report.json").write_text(json.dumps({"status": status}), encoding="utf-8")
+                output = root / "outputs"
+                summary = root / "summary"
+                exit_code = {"match": "0", "version_changed": "1", "rules_changed": "1"}.get(status, "2")
+                environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_OUTPUT=str(output),
+                                   GITHUB_STEP_SUMMARY=str(summary), API_CHECK_EXIT=exit_code)
+                result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
+                                        capture_output=True, text=True, encoding="utf-8", check=False)
+                changed = status in {"version_changed", "rules_changed", "unrecognized_rules"}
+                self.assertEqual(result.returncode == 0, changed or status == "match", result.stderr)
+                self.assertEqual((root / "docs/api-policy-candidate.json").exists(), changed)
+                self.assertEqual(output.read_text(encoding="utf-8"), f"changed={str(changed).lower()}\n")
+                reported = "invalid_result" if status == "unexpected" else status
+                self.assertEqual(summary.read_text(encoding="utf-8"), f"API policy check: {reported}\n")
+
+    def test_workflow_rejects_checker_crash_after_writing_match(self):
+        workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
+        contents = workflow.read_text(encoding="utf-8")
+        script = textwrap.dedent(contents.split("python - <<'PY'\n", 1)[1].split("\n                    PY", 1)[0])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs").mkdir()
+            (root / "api-policy-report.json").write_text('{"status":"match"}', encoding="utf-8")
+            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_OUTPUT=str(root / "outputs"),
+                               GITHUB_STEP_SUMMARY=str(root / "summary"), API_CHECK_EXIT="1")
+            result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
+                                    capture_output=True, text=True, encoding="utf-8", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((root / "summary").read_text(encoding="utf-8"), "API policy check: invalid_result\n")
+            self.assertFalse((root / "docs/api-policy-candidate.json").exists())
 
     def test_cli_reports_unrecognized_description_for_review(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description.replace(

@@ -29,7 +29,10 @@ def unique_object(pairs):
 def parse_json(data, limit):
     if len(data) > limit:
         raise ValueError("JSON exceeds size limit")
-    return json.loads(data.decode("utf-8"), object_pairs_hook=unique_object)
+    def reject_constant(value):
+        raise ValueError(f"Invalid JSON constant: {value}")
+    return json.loads(data.decode("utf-8"), object_pairs_hook=unique_object,
+                      parse_constant=reject_constant)
 
 
 def validate_policy(policy):
@@ -115,47 +118,97 @@ def fetch_spec():
         return response.read(MAX_SPEC_BYTES + 1)
 
 
+def compare_spec(policy, spec):
+    result = {
+        "source": SOURCE,
+        "reviewed_version": policy["openapi_version"],
+        "reviewed_operation": policy["operation"],
+    }
+    if not isinstance(spec, dict) or not isinstance(spec.get("openapi"), str) or not re.fullmatch(
+        r"3\.1\.\d+", spec["openapi"]
+    ):
+        return dict(result, status="invalid_spec", error="Missing or unsupported OpenAPI declaration")
+    try:
+        version = spec["info"]["version"]
+        description = spec["paths"]["/api/v2/search"]["get"]["description"]
+    except (KeyError, TypeError):
+        return dict(result, status="invalid_spec", error="Missing search operation or version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
+        return dict(result, status="invalid_spec", error="Invalid OpenAPI version")
+    if not isinstance(description, str):
+        return dict(result, status="invalid_spec", error="Missing search operation description")
+    result.update(candidate_version=version, description=description[:8192],
+                  description_truncated=len(description) > 8192)
+    try:
+        _, operation, _ = extract_search(spec)
+        validate_policy(dict(policy, openapi_version=version, operation=operation))
+    except (ValueError, TypeError) as error:
+        return dict(result, status="unrecognized_rules", error=str(error))
+    result["candidate_operation"] = operation
+    result["status"] = ("rules_changed" if operation != policy["operation"] else
+                        "version_changed" if version != policy["openapi_version"] else "match")
+    return result
+
+
+def write_report(path, result):
+    if path is not None:
+        path.write_text(json.dumps(result, ensure_ascii=True, indent=2) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--spec", type=Path, help="read an offline OpenAPI fixture instead of fetching")
     mode.add_argument("--validate-only", action="store_true", help="validate the reviewed policy without fetching")
+    parser.add_argument("--report", type=Path, help="write a structured comparison result to this path")
     args = parser.parse_args()
     try:
         policy = validate_policy(parse_json(POLICY.read_bytes(), MAX_POLICY_BYTES))
-        if args.validate_only:
-            print("Reviewed API policy is valid.")
-            return 0
+    except (OSError, ValueError, TypeError) as error:
+        write_report(args.report, {"status": "invalid_policy", "error": str(error)})
+        print(f"API policy check failed: {error}", file=sys.stderr)
+        return 2
+    if args.validate_only:
+        write_report(args.report, {"status": "valid_policy"})
+        print("Reviewed API policy is valid.")
+        return 0
+    try:
         if args.spec:
             with args.spec.open("rb") as fixture:
                 data = fixture.read(MAX_SPEC_BYTES + 1)
         else:
             data = fetch_spec()
+    except OSError as error:
+        write_report(args.report, {"status": "fetch_error", "error": type(error).__name__})
+        print(f"API policy check failed: {type(error).__name__}", file=sys.stderr)
+        return 2
+    try:
         spec = parse_json(data, MAX_SPEC_BYTES)
-        try:
-            raw_description = spec["paths"]["/api/v2/search"]["get"]["description"]
-        except (KeyError, TypeError):
-            raw_description = None
-        if isinstance(raw_description, str):
-            print("Upstream search operation description:")
-            print(raw_description[:8192])
-            if len(raw_description) > 8192:
-                print("[Description truncated after 8192 characters]")
-            sys.stdout.flush()
-        version, operation, _ = extract_search(spec)
+    except (ValueError, TypeError) as error:
+        write_report(args.report, {"status": "invalid_spec", "error": str(error)})
+        print(f"API policy check failed: {error}", file=sys.stderr)
+        return 2
+    result = compare_spec(policy, spec)
+    write_report(args.report, result)
+    if "description" in result:
+        print("Upstream search operation description:")
+        print(result["description"])
+        if result["description_truncated"]:
+            print("[Description truncated after 8192 characters]")
+        sys.stdout.flush()
+    if result["status"] in ("invalid_spec", "unrecognized_rules"):
+        print(f"API policy check failed: {result['error']}", file=sys.stderr)
+        return 2
+    if result["status"] != "match":
+        version, operation = result["candidate_version"], result["candidate_operation"]
         candidate = dict(policy, openapi_version=version, operation=operation)
-        validate_policy(candidate)
         before = json.dumps(policy, ensure_ascii=False, indent=2).splitlines(keepends=True)
         after = json.dumps(candidate, ensure_ascii=False, indent=2).splitlines(keepends=True)
         difference = "".join(difflib.unified_diff(before, after, fromfile="reviewed", tofile="candidate"))
-        if difference:
-            print("\nReview required; candidate is not applied:\n" + difference)
-            return 1
-        print("\nReviewed policy matches the upstream description and version.")
-        return 0
-    except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
-        print(f"API policy check failed: {error}", file=sys.stderr)
-        return 2
+        print("\nReview required; candidate is not applied:\n" + difference)
+        return 1
+    print("\nReviewed policy matches the upstream description and version.")
+    return 0
 
 
 if __name__ == "__main__":

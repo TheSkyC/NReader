@@ -27,6 +27,17 @@ relevant upstream description and a candidate diff; a difference or an
 unrecognized description requires human review and does not edit the policy.
 When accepting a change, update the policy version and review date, verify the
 source contract, and run the policy and limiter tests for both Android flavors.
+The scheduled API policy workflow records a bounded, unreviewed comparison in
+`docs/api-policy-candidate.json` on a review branch when it detects a version,
+rule, or description change. That file is evidence for maintainers, not an app
+configuration. Reviewers remove it when incorporating an approved policy update;
+the workflow never changes the packaged policy or its review date.
+Creating pull requests must be enabled in the repository's Actions settings.
+Pull-request checks created using the default workflow token may be untriggered
+or require approval; a maintainer must verify and arrange the required checks
+through the repository's approved process. The workflow operates on the default branch and also supports manual
+dispatch. A previously opened candidate PR needs manual review if a later check
+matches the baseline; a match does not automatically close it.
 
 This is a per-process estimate, not a guarantee that the server will accept a
 request: other applications, devices, or a shared network can consume the same
