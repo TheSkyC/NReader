@@ -5,6 +5,7 @@ import android.util.JsonReader;
 import android.app.Application;
 
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.api.ApiRateLimitException;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -106,7 +107,7 @@ public class CommentsFetcherTest {
         CountDownLatch completed = new CountDownLatch(1);
         AtomicBoolean success = new AtomicBoolean(true);
         AtomicReference<List<Comment>> returned = new AtomicReference<>();
-        CommentsFetcher.fetch(context, 1, 1, client, (comments, pages, loaded) -> {
+        CommentsFetcher.fetch(context, 1, 1, client, (comments, pages, loaded, rateLimit) -> {
             returned.set(comments);
             success.set(loaded);
             completed.countDown();
@@ -129,7 +130,7 @@ public class CommentsFetcherTest {
             CountDownLatch completed = new CountDownLatch(1);
             AtomicBoolean success = new AtomicBoolean(true);
             AtomicReference<List<Comment>> returned = new AtomicReference<>();
-            CommentsFetcher.fetch(context, 1, 1, client, (comments, pages, loaded) -> {
+            CommentsFetcher.fetch(context, 1, 1, client, (comments, pages, loaded, rateLimit) -> {
                 returned.set(comments);
                 success.set(loaded);
                 completed.countDown();
@@ -137,6 +138,32 @@ public class CommentsFetcherTest {
             assertTrue(completed.await(5, TimeUnit.SECONDS));
             assertFalse(success.get());
             assertTrue(returned.get().isEmpty());
+        }
+    }
+
+    @Test
+    public void propagatesLocalAndServerRateLimits() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        Global.initFromShared(context);
+        for (boolean local : new boolean[]{true, false}) {
+            OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                if (local) throw new ApiRateLimitException(45000, true);
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(429).message("Rate limited").header("Retry-After", "45")
+                    .body(ResponseBody.create("{}", null)).build();
+            }).build();
+            CountDownLatch completed = new CountDownLatch(1);
+            AtomicReference<ApiRateLimitException> returned = new AtomicReference<>();
+            AtomicBoolean success = new AtomicBoolean(true);
+            CommentsFetcher.fetch(context, 1, 1, client, (comments, pages, loaded, rateLimit) -> {
+                success.set(loaded);
+                returned.set(rateLimit);
+                completed.countDown();
+            });
+            assertTrue(completed.await(5, TimeUnit.SECONDS));
+            assertFalse(success.get());
+            assertEquals(45000, returned.get().getRetryAfterMillis());
+            assertEquals(local, returned.get().isLocal());
         }
     }
 
@@ -161,7 +188,7 @@ public class CommentsFetcherTest {
                 .message("OK").body(ResponseBody.create("{\"num_pages\":0,\"result\":[]}", null)).build();
         }).build();
         CommentsFetcher.RequestHandle handle = CommentsFetcher.fetch(context, 1, 1, client,
-            (comments, pages, success) -> callback.countDown());
+            (comments, pages, success, rateLimit) -> callback.countDown());
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             handle.cancel();

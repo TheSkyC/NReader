@@ -1065,16 +1065,18 @@ public class GalleryActivity extends BaseActivity {
         }
 
         @Override
-        public void onResult(List<Comment> comments, int pages, boolean success) {
+        public void onResult(List<Comment> comments, int pages, boolean success,
+                             com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 GalleryActivity target = activity.get();
                 if (target != null && !target.isFinishing() && !target.isDestroyed())
-                    target.applyCommentsResult(page, comments, pages, success);
+                    target.applyCommentsResult(page, comments, pages, success, rateLimit);
             });
         }
     }
 
-    private void applyCommentsResult(int page, List<Comment> comments, int pages, boolean success) {
+    private void applyCommentsResult(int page, List<Comment> comments, int pages, boolean success,
+                                     com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
         commentsRequest = null;
         commentsLoading = false;
         commentsRefresher.setRefreshing(false);
@@ -1095,7 +1097,16 @@ public class GalleryActivity extends BaseActivity {
             message.setVisibility(commentsAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
             updateCommentsFooter();
         } else {
-            message.setText(R.string.gallery_comments_failed);
+            if (rateLimit == null) message.setText(R.string.gallery_comments_failed);
+            else {
+                long wait = rateLimit.getRetryAfterMillis();
+                if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                    String time = android.text.format.DateUtils.formatDateTime(this,
+                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    message.setText(getString(R.string.api_rate_limited_until, time));
+                } else message.setText(R.string.api_rate_limited);
+            }
             message.setVisibility(View.VISIBLE);
             retry.setVisibility(View.VISIBLE);
             updateCommentsFooter();
