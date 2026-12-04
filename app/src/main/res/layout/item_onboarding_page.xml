@@ -12,6 +12,6 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingTop="16dp"
-        android:paddingBottom="24dp" />
+        android:paddingTop="@dimen/onboarding_content_padding_top"
+        android:paddingBottom="@dimen/onboarding_content_padding_bottom" />
 </ScrollView>

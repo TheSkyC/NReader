@@ -19,4 +19,6 @@
     <dimen name="fast_scroller_popup_min_height">48dp</dimen>
     <dimen name="fast_scroller_popup_horizontal_padding">12dp</dimen>
     <dimen name="fast_scroller_popup_elevation">2dp</dimen>
+    <dimen name="onboarding_content_padding_top">16dp</dimen>
+    <dimen name="onboarding_content_padding_bottom">24dp</dimen>
 </resources>

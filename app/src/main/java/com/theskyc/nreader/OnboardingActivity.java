@@ -1,5 +1,7 @@
 package com.theskyc.nreader;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -13,7 +15,8 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityEvent;
+import android.view.animation.AnimationUtils;
+import android.view.animation.Interpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -31,6 +34,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.RecyclerView;
@@ -57,13 +61,26 @@ public final class OnboardingActivity extends GeneralActivity {
     private static final int PAGE_APPEARANCE = 1;
     private static final int PAGE_TAGS = 2;
     private static final int PAGE_COUNT = 3;
+    private static final int PROGRESS_MAX_LEVEL = 10_000;
+    private static final long PAGE_TRANSITION_DURATION_MS = 320;
     private static final String[] THEMES = {"light", "dark", "black"};
+    private static final int[][] PAGE_ENTRANCE_TARGETS = {
+        {R.id.onboarding_welcome_mark},
+        {R.id.onboarding_appearance_choices},
+        {R.id.onboarding_tag_translation, R.id.onboarding_tag_translation_glasses,
+            R.id.onboarding_tag_translation_ponytail}
+    };
 
-    private LinearLayout topBar;
+    private FrameLayout topBar;
+    private MaterialButton backButton;
+    private final View[] headerEndViews = new View[PAGE_COUNT];
     private LinearLayout progress;
     private LinearLayout actions;
+    private MaterialButton primaryAction;
     private ViewPager2 pager;
+    private ValueAnimator pageTransition;
     private int page;
+    private boolean pageEntrancePending;
     private String draftTheme;
     private final TagTranslationFeedDialog translationFeedDialog = new TagTranslationFeedDialog(this, null);
     private Intent mainIntent;
@@ -126,10 +143,28 @@ public final class OnboardingActivity extends GeneralActivity {
             page = savedInstanceState.getInt(STATE_PAGE, OnboardingState.page(this));
             mainIntent = savedInstanceState.getParcelable(STATE_MAIN_INTENT);
         }
+        pageEntrancePending = savedInstanceState == null && page == PAGE_WELCOME;
         if (mainIntent == null) mainIntent = new Intent(this, MainActivity.class);
+        initializeHeader();
+        initializeProgress();
+        updateProgress(page);
+        initializePrimaryAction();
         pager.setAdapter(new PageAdapter());
         pager.setCurrentItem(page, false);
+        pager.setPageTransformer((view, offset) -> {
+            float distance = Math.min(1f, Math.abs(offset));
+            view.setAlpha(ValueAnimator.areAnimatorsEnabled() ? 1f - 0.12f * distance : 1f);
+        });
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    float pagePosition = position + positionOffset;
+                    updateProgress(pagePosition);
+                    updateHeader(pagePosition);
+                }
+            }
+
             @Override
             public void onPageSelected(int position) {
                 if (pager.getScrollState() == ViewPager2.SCROLL_STATE_IDLE) syncCurrentPage();
@@ -141,6 +176,7 @@ public final class OnboardingActivity extends GeneralActivity {
             }
         });
         renderNavigation();
+        OneShotPreDrawListener.add(pager, () -> showCurrentPage(false));
     }
 
     @Override
@@ -151,7 +187,36 @@ public final class OnboardingActivity extends GeneralActivity {
     }
 
     private void changePage(int position) {
-        pager.setCurrentItem(position, ValueAnimator.areAnimatorsEnabled());
+        if (!ValueAnimator.areAnimatorsEnabled() || pager.getWidth() == 0 || !pager.beginFakeDrag()) {
+            pager.setCurrentItem(position, false);
+            return;
+        }
+
+        int distance = (pager.getCurrentItem() - position) * pager.getWidth();
+        if (pager.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) distance = -distance;
+
+        // Drive the pager itself so taps and swipes share the same progress and fade.
+        pageTransition = ValueAnimator.ofInt(0, distance);
+        pageTransition.setDuration(PAGE_TRANSITION_DURATION_MS);
+        pageTransition.setInterpolator(AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_slow_in));
+        pageTransition.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            private int previousDistance;
+
+            @Override
+            public void onAnimationUpdate(@NonNull ValueAnimator animation) {
+                int currentDistance = (int) animation.getAnimatedValue();
+                if (!pager.fakeDragBy(currentDistance - previousDistance)) animation.cancel();
+                previousDistance = currentDistance;
+            }
+        });
+        pageTransition.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(@NonNull Animator animation) {
+                pageTransition = null;
+                if (pager.isFakeDragging()) pager.endFakeDrag();
+            }
+        });
+        pageTransition.start();
     }
 
     @Override
@@ -162,71 +227,187 @@ public final class OnboardingActivity extends GeneralActivity {
 
     @Override
     protected void onDestroy() {
+        if (pageTransition != null) {
+            pageTransition.removeAllListeners();
+            pageTransition.cancel();
+        }
         translationFeedDialog.close();
         super.onDestroy();
     }
 
     private void syncCurrentPage() {
         int position = pager.getCurrentItem();
-        if (position == page) return;
+        updateProgress(position);
+        if (position == page) {
+            updateHeader(position);
+            if (pageEntrancePending) OneShotPreDrawListener.add(pager, () -> showCurrentPage(false));
+            return;
+        }
+        boolean moveKeyboardFocus = !pager.isInTouchMode() && (topBar.hasFocus() || actions.hasFocus());
+        View previousPage = pager.findViewWithTag(page);
+        if (previousPage != null) {
+            ViewCompat.setAccessibilityPaneTitle(previousPage, null);
+            // Reset a retained page after it has moved offscreen.
+            preparePageEntrance(previousPage, page);
+        }
         page = position;
+        pageEntrancePending = true;
         OnboardingState.setPage(this, position);
         renderNavigation();
-        pager.post(() -> {
-            if (position != page) return;
-            View activePage = pager.findViewWithTag(position);
-            if (activePage == null) return;
-            View heading = activePage.findViewWithTag("onboarding_heading");
-            if (heading != null) heading.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        OneShotPreDrawListener.add(pager, () -> {
+            if (position == page) showCurrentPage(moveKeyboardFocus);
         });
     }
 
-    private void renderNavigation() {
-        topBar.removeAllViews();
-        progress.removeAllViews();
-        actions.removeAllViews();
-        String step = getString(R.string.onboarding_step, page + 1, PAGE_COUNT);
-        if (page == PAGE_WELCOME) {
-            topBar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-            Locale locale = getResources().getConfiguration().getLocales().get(0);
-            MaterialButton language = textButton(capitalize(locale.getDisplayName(locale), locale));
-            ViewCompat.setTooltipText(language, getString(R.string.onboarding_language_accessibility));
-            language.setOnClickListener(view -> showLanguagePicker(view));
-            topBar.addView(language);
-            progress.setContentDescription(step);
-        } else {
-            MaterialButton back = textButton(getString(R.string.onboarding_back));
-            back.setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
-            topBar.addView(back);
-            topBar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-            topBar.addView(bodyText(step));
-            progress.setContentDescription(null);
+    private void showCurrentPage(boolean moveKeyboardFocus) {
+        if (pager.getScrollState() != ViewPager2.SCROLL_STATE_IDLE) return;
+        View activePage = pager.findViewWithTag(page);
+        if (activePage == null) return;
+        if (pageEntrancePending) {
+            preparePageEntrance(activePage, page);
+            revealPage(activePage, page, ValueAnimator.areAnimatorsEnabled());
         }
+        TextView heading = activePage.findViewWithTag("onboarding_heading");
+        if (heading == null) return;
+        ViewCompat.setAccessibilityPaneTitle(activePage, heading.getText());
+        if (moveKeyboardFocus) {
+            heading.setFocusable(true);
+            heading.requestFocus();
+        }
+    }
+
+    private void preparePageEntrance(View content, int position) {
+        boolean animate = ValueAnimator.areAnimatorsEnabled();
+        float startAlpha = position == PAGE_TAGS ? 0f : 0.86f;
+        for (int id : PAGE_ENTRANCE_TARGETS[position]) {
+            View target = content.findViewById(id);
+            target.animate().cancel();
+            target.setAlpha(animate ? startAlpha : 1f);
+            target.setTranslationY(animate ? dp(4) : 0f);
+        }
+    }
+
+    private void revealPage(View content, int position, boolean animate) {
+        if (position == page) pageEntrancePending = false;
+        Interpolator easing = animate
+            ? AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_slow_in) : null;
+        int delay = 0;
+        for (int id : PAGE_ENTRANCE_TARGETS[position]) {
+            View target = content.findViewById(id);
+            if (animate) {
+                target.animate().alpha(1f).translationY(0f).setStartDelay(delay)
+                    .setDuration(160).setInterpolator(easing).start();
+                delay += 30;
+            } else {
+                target.animate().cancel();
+                target.setAlpha(1f);
+                target.setTranslationY(0f);
+            }
+        }
+    }
+
+    private void initializeProgress() {
         for (int index = 0; index < PAGE_COUNT; index++) {
             View segment = new View(this);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(4), 1);
             if (index > 0) params.setMarginStart(dp(6));
-            segment.setLayoutParams(params);
-            segment.setBackgroundResource(index <= page
-                ? R.drawable.onboarding_progress_active : R.drawable.onboarding_progress_inactive);
-            progress.addView(segment);
+            segment.setBackgroundResource(R.drawable.onboarding_progress_segment);
+            progress.addView(segment, params);
         }
-        MaterialButton primary = new MaterialButton(this);
-        primary.setText(page == PAGE_TAGS ? R.string.onboarding_start_browsing : R.string.onboarding_continue);
-        primary.setMinHeight(dp(52));
-        primary.setOnClickListener(view -> {
+    }
+
+    private void updateProgress(float pagePosition) {
+        for (int index = 0; index < PAGE_COUNT; index++) {
+            float fill = Math.max(0f, Math.min(1f, pagePosition + 1f - index));
+            progress.getChildAt(index).getBackground().setLevel(Math.round(fill * PROGRESS_MAX_LEVEL));
+        }
+    }
+
+    private void initializeHeader() {
+        LinearLayout stepRow = new LinearLayout(this);
+        stepRow.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.addView(stepRow, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+
+        backButton = textButton(getString(R.string.onboarding_back));
+        backButton.setOnClickListener(view -> {
+            if (page != PAGE_WELCOME) getOnBackPressedDispatcher().onBackPressed();
+        });
+        stepRow.addView(backButton, new LinearLayout.LayoutParams(-2, -2));
+
+        FrameLayout stepLabels = new FrameLayout(this);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        labelParams.setMarginStart(dp(12));
+        stepRow.addView(stepLabels, labelParams);
+        for (int index = PAGE_APPEARANCE; index < PAGE_COUNT; index++) {
+            TextView step = bodyText(getString(R.string.onboarding_step, index + 1, PAGE_COUNT));
+            step.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            stepLabels.addView(step, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+            headerEndViews[index] = step;
+        }
+
+        Locale locale = getResources().getConfiguration().getLocales().get(0);
+        MaterialButton language = textButton(capitalize(locale.getDisplayName(locale), locale));
+        ViewCompat.setTooltipText(language, getString(R.string.onboarding_language_accessibility));
+        language.setOnClickListener(view -> {
+            if (page == PAGE_WELCOME && pager.getScrollState() == ViewPager2.SCROLL_STATE_IDLE && !finishing) {
+                showLanguagePicker(view);
+            }
+        });
+        topBar.addView(language, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+        headerEndViews[PAGE_WELCOME] = language;
+    }
+
+    private void updateHeader(float pagePosition) {
+        float travel = dp(4);
+        // Keep Back in place between the last two pages. Fade between labels without overlapping them.
+        float backAmount = Math.max(0f, Math.min(1f, 2f * pagePosition - 1f));
+        applyHeaderMotion(backButton, backAmount, travel * (1f - backAmount), page != PAGE_WELCOME);
+        for (int index = 0; index < PAGE_COUNT; index++) {
+            float offset = index - pagePosition;
+            float amount = Math.max(0f, 1f - 2f * Math.abs(offset));
+            float shift = Math.copySign(travel * (1f - amount), offset);
+            applyHeaderMotion(headerEndViews[index], amount, shift, index == page);
+        }
+    }
+
+    private void applyHeaderMotion(View view, float amount, float translation, boolean active) {
+        view.setVisibility(amount > 0f || active ? View.VISIBLE : View.INVISIBLE);
+        view.setAlpha(amount * amount * (3f - 2f * amount));
+        view.setTranslationY(translation);
+    }
+
+    private void renderNavigation() {
+        boolean welcome = page == PAGE_WELCOME;
+        backButton.setFocusable(!welcome);
+        backButton.setImportantForAccessibility(welcome
+            ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        headerEndViews[PAGE_WELCOME].setFocusable(welcome);
+        for (int index = 0; index < PAGE_COUNT; index++) {
+            headerEndViews[index].setImportantForAccessibility(index == page
+                ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        updateHeader(page);
+        progress.setContentDescription(welcome ? getString(R.string.onboarding_step, 1, PAGE_COUNT) : null);
+        primaryAction.setText(page == PAGE_TAGS ? R.string.onboarding_start_browsing : R.string.onboarding_continue);
+    }
+
+    private void initializePrimaryAction() {
+        primaryAction = new MaterialButton(this);
+        primaryAction.setMinHeight(dp(52));
+        actions.addView(primaryAction, new LinearLayout.LayoutParams(-1, -2));
+        int width = View.MeasureSpec.makeMeasureSpec(actions.getLayoutParams().width, View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        primaryAction.setText(R.string.onboarding_continue);
+        primaryAction.measure(width, height);
+        int continueHeight = primaryAction.getMeasuredHeight();
+        primaryAction.setText(R.string.onboarding_start_browsing);
+        primaryAction.measure(width, height);
+        primaryAction.setMinHeight(Math.max(continueHeight, primaryAction.getMeasuredHeight()));
+        primaryAction.setOnClickListener(view -> {
             if (pager.getScrollState() != ViewPager2.SCROLL_STATE_IDLE || finishing) return;
             if (page < PAGE_TAGS) changePage(page + 1);
             else finishOnboarding();
         });
-        actions.addView(primary, new LinearLayout.LayoutParams(-1, -2));
-        if (page == PAGE_WELCOME) {
-            MaterialButton importBackup = textButton(getString(R.string.onboarding_import_backup));
-            importBackup.setOnClickListener(view -> {
-                settingsLauncher.launch(new Intent(this, SettingsActivity.class).putExtra(EXTRA_IMPORT_BACKUP, true));
-            });
-            actions.addView(importBackup, new LinearLayout.LayoutParams(-1, -2));
-        }
     }
 
     private final class PageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -241,15 +422,22 @@ public final class OnboardingActivity extends GeneralActivity {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             ScrollView scroll = (ScrollView) holder.itemView;
             scroll.setTag(position);
+            ViewCompat.setAccessibilityPaneTitle(scroll, null);
             scroll.scrollTo(0, 0);
             LinearLayout content = scroll.findViewById(R.id.onboarding_content);
             content.removeAllViews();
-            if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                content.setPadding(0, dp(8), 0, dp(12));
-            }
+            content.setGravity(position == PAGE_WELCOME ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL);
             if (position == PAGE_WELCOME) buildWelcomePage(content);
             else if (position == PAGE_APPEARANCE) buildAppearancePage(content);
             else buildTagsPage(content);
+        }
+
+        @Override
+        public void onViewAttachedToWindow(@NonNull RecyclerView.ViewHolder holder) {
+            int position = holder.getBindingAdapterPosition();
+            if (position != RecyclerView.NO_POSITION && (position != page || pageEntrancePending)) {
+                preparePageEntrance(holder.itemView, position);
+            }
         }
 
         @Override
@@ -260,6 +448,7 @@ public final class OnboardingActivity extends GeneralActivity {
 
     private void buildWelcomePage(LinearLayout content) {
         FrameLayout tile = new FrameLayout(this);
+        tile.setId(R.id.onboarding_welcome_mark);
         tile.setBackgroundResource(R.drawable.bg_nreader_mark);
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.ic_nreader_mark);
@@ -268,15 +457,29 @@ public final class OnboardingActivity extends GeneralActivity {
         boolean compact = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         int markSize = dp(compact ? 48 : 88);
         LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(markSize, markSize);
-        tileParams.bottomMargin = dp(compact ? 8 : 28);
+        tileParams.bottomMargin = dp(compact ? 8 : 20);
         content.addView(tile, tileParams);
         addHeading(content, getString(R.string.onboarding_welcome_title));
         addBody(content, getString(R.string.onboarding_welcome_copy));
+        MaterialButton importBackup = textButton(getString(R.string.onboarding_import_backup));
+        importBackup.setOnClickListener(view -> {
+            settingsLauncher.launch(new Intent(this, SettingsActivity.class).putExtra(EXTRA_IMPORT_BACKUP, true));
+        });
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(-2, -2);
+        importParams.topMargin = dp(compact ? 0 : 8);
+        content.addView(importBackup, importParams);
     }
 
     private void buildAppearancePage(LinearLayout content) {
         addHeading(content, getString(R.string.onboarding_appearance_title));
         addBody(content, getString(R.string.onboarding_appearance_copy));
+        LinearLayout choices = new LinearLayout(this);
+        choices.setId(R.id.onboarding_appearance_choices);
+        choices.setOrientation(LinearLayout.VERTICAL);
+        boolean compact = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout.LayoutParams choicesParams = new LinearLayout.LayoutParams(-1, -2);
+        choicesParams.topMargin = dp(compact ? 0 : 8);
+        content.addView(choices, choicesParams);
         String[] labels = new String[]{
             getString(R.string.onboarding_theme_light),
             getString(R.string.onboarding_theme_dark),
@@ -289,6 +492,7 @@ public final class OnboardingActivity extends GeneralActivity {
             radio.setText(labels[index]);
             radio.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
             radio.setMinHeight(dp(52));
+            radio.setPaddingRelative(dp(12), radio.getPaddingTop(), dp(12), radio.getPaddingBottom());
             radio.setChecked(value.equals(draftTheme));
             choice.addView(radio, new MaterialCardView.LayoutParams(-1, -2));
             choice.setStrokeWidth(dp(radio.isChecked() ? 2 : 1));
@@ -296,8 +500,8 @@ public final class OnboardingActivity extends GeneralActivity {
                 ? R.attr.colorPrimary
                 : com.google.android.material.R.attr.colorOutlineVariant));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.bottomMargin = dp(8);
-            content.addView(choice, params);
+            if (index > 0) params.topMargin = dp(compact ? 8 : 12);
+            choices.addView(choice, params);
             radio.setOnClickListener(view -> {
                 if (value.equals(draftTheme)) return;
                 OnboardingState.setDraftTheme(this, value);
@@ -327,7 +531,10 @@ public final class OnboardingActivity extends GeneralActivity {
                 info.setClassName(Button.class.getName());
             }
         });
-        browse.setOnClickListener(view -> translationFeedDialog.browse());
+        browse.setOnClickListener(view -> {
+            revealPage(content, PAGE_TAGS, false);
+            translationFeedDialog.browse();
+        });
     }
 
     private MaterialCardView card() {

@@ -7,12 +7,11 @@
     android:paddingStart="24dp"
     android:paddingEnd="24dp">
 
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/onboarding_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal" />
+        android:layout_height="wrap_content"
+        android:minHeight="56dp" />
 
     <LinearLayout
         android:id="@+id/onboarding_progress"
