@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -29,10 +30,39 @@ public class RangeSelector extends MaterialAlertDialogBuilder {
         LinearLayout l2 = v.findViewById(R.id.layout2);
         applyLogic(l1, true);
         applyLogic(l2, false);
+        RadioGroup modes = v.findViewById(R.id.download_mode_group);
+        LinearLayout rangeGroup = v.findViewById(R.id.download_range_group);
+        TextView hint = v.findViewById(R.id.download_mode_hint);
+        RadioGroup scope = v.findViewById(R.id.download_scope_group);
+        View archiveMode = v.findViewById(R.id.download_mode_archive);
+        scope.setOnCheckedChangeListener((group, checkedId) -> {
+            boolean selectedRange = checkedId == R.id.download_scope_selected;
+            rangeGroup.setVisibility(selectedRange ? View.VISIBLE : View.GONE);
+            if (selectedRange) {
+                archiveMode.setEnabled(false);
+                if (modes.getCheckedRadioButtonId() == R.id.download_mode_archive)
+                    modes.check(R.id.download_mode_pages);
+                hint.setText(R.string.download_mode_range_hint);
+            } else {
+                archiveMode.setEnabled(true);
+                hint.setText(modes.getCheckedRadioButtonId() == R.id.download_mode_archive
+                    ? R.string.download_mode_archive_hint : R.string.download_mode_pages_hint);
+            }
+        });
+        modes.setOnCheckedChangeListener((group, checkedId) -> {
+            boolean archiveSelected = checkedId == R.id.download_mode_archive;
+            if (scope.getCheckedRadioButtonId() == R.id.download_scope_all)
+                hint.setText(archiveSelected ? R.string.download_mode_archive_hint : R.string.download_mode_pages_hint);
+        });
+        scope.check(R.id.download_scope_all);
+        modes.check(R.id.download_mode_pages);
+        hint.setText(R.string.download_mode_pages_hint);
         setPositiveButton(R.string.ok, (dialog, which) -> {
             int start = Math.round(startSlider.getValue());
             int end = Math.round(endSlider.getValue());
-            if (start <= end)
+            if (modes.getCheckedRadioButtonId() == R.id.download_mode_archive) {
+                DownloadGalleryV2.downloadArchive(context, gallery);
+            } else if (start <= end)
                 DownloadGalleryV2.downloadRange(context, gallery, start, end);
             else
                 FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.invalid_range_selected),

@@ -10,6 +10,7 @@ import android.database.Cursor;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
+import com.theskyc.nreader.async.downloader.ArchiveRequestException;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 
 import org.junit.After;
@@ -125,12 +126,21 @@ public class ArchiveRequestClientTest {
                     + "\"expires_at\":" + expiry + "}");
             }).build();
         int[] delivered = {0};
-        ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true, (url, expiry, attempt, current) -> {
-            delivered[0]++;
-            assertTrue(current.getAsBoolean());
-            assertEquals("example.test", url.host());
-            assertEquals("REQUESTING", state());
-        });
+        ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+            new ArchiveRequestClient.ResponseConsumer() {
+                @Override
+                public void accept(okhttp3.HttpUrl url, long expiry, String attempt, java.util.function.BooleanSupplier current) {
+                    delivered[0]++;
+                    assertTrue(current.getAsBoolean());
+                    assertEquals("example.test", url.host());
+                    assertEquals("REQUESTING", state());
+                }
+
+                @Override
+                public boolean completesAttempt() {
+                    return true;
+                }
+            });
         assertEquals(1, requests[0]);
         assertEquals(1, delivered[0]);
         assertEquals("NONE", state());
@@ -193,7 +203,7 @@ public class ArchiveRequestClientTest {
             epoch, 923, taskId, null, () -> true, (url, expiry, attempt, current) -> { throw new IOException(url.toString()); }));
         assertFalse(failure.toString().contains("fixture"));
         assertNull(failure.getCause());
-        assertEquals("NONE", state());
+        assertEquals("UNKNOWN", state());
     }
 
     @Test public void canceledBeforeJournalDoesNotSendOrChangeTask() throws Exception {
@@ -243,6 +253,18 @@ public class ArchiveRequestClientTest {
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
             null, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(1, requests[0]);
+        assertEquals("NONE", state());
+    }
+
+    @Test public void explicitHttpFailurePreservesRetryAfterAndDoesNotMarkUnknown() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> response(chain.request(), 429, "{\"error\":\"slow down\"}")
+                .newBuilder().header("Retry-After", "23").build()).build();
+        ArchiveRequestException error = assertThrows(ArchiveRequestException.class, () ->
+            ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+                (url, expiry, attempt, current) -> fail()));
+        assertEquals(429, error.statusCode);
+        assertEquals("23", error.retryAfter);
         assertEquals("NONE", state());
     }
 }

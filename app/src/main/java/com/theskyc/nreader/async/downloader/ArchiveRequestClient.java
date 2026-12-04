@@ -88,7 +88,7 @@ public final class ArchiveRequestClient {
             && identity.equals(AuthStore.activeIdentity(app))
             && DownloadTaskStore.isArchiveAttemptCurrent(epoch, galleryId, taskId, attempt, binding);
         boolean completed = false;
-        boolean responseReceived = false;
+        boolean explicitRejection = false;
         try {
             if (!current.getAsBoolean()) throw unavailable();
             HttpUrl url = base.newBuilder().addPathSegment("galleries").addPathSegment(Integer.toString(galleryId))
@@ -106,9 +106,9 @@ public final class ArchiveRequestClient {
                 .callTimeout(30, TimeUnit.SECONDS).build();
             ArchiveDownloadResponse result;
             try (Response response = client.newCall(request).execute()) {
-                responseReceived = true;
                 if (!current.getAsBoolean()) throw unavailable();
                 if (response.code() != 200 || response.body() == null) {
+                    explicitRejection = true;
                     InputStream error = response.body() == null ? null : response.body().byteStream();
                     throw new ArchiveRequestException(response.code(), response.header("Retry-After"),
                         ArchiveDownloadResponse.describeError(error, response.code()).getMessage());
@@ -131,7 +131,7 @@ public final class ArchiveRequestClient {
             }
         } finally {
             if (!completed) {
-                if (responseReceived) DownloadTaskStore.failArchiveAttempt(epoch, galleryId, taskId, attempt, binding);
+                if (explicitRejection) DownloadTaskStore.failArchiveAttempt(epoch, galleryId, taskId, attempt, binding);
                 else DownloadTaskStore.markArchiveOutcomeUnknown(epoch, galleryId, taskId, attempt);
             }
         }

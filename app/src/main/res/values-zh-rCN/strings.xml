@@ -439,6 +439,15 @@
     <string name="start_page">起始页</string>
     <string name="end_page">结束页</string>
     <string name="invalid_range_selected">所选范围无效</string>
+    <string name="download_scope_title">下载范围</string>
+    <string name="download_scope_all">全部页面</string>
+    <string name="download_scope_selected">指定页面</string>
+    <string name="download_mode_title">下载方式</string>
+    <string name="download_mode_pages">逐页下载</string>
+    <string name="download_mode_archive">整包下载</string>
+    <string name="download_mode_archive_hint">整包下载需要支持下载的账号和额外临时空间。选择指定页码时将使用逐页下载。</string>
+    <string name="download_mode_pages_hint">逐页下载所选页面，支持中断后继续。</string>
+    <string name="download_mode_range_hint">指定页面仅支持逐页下载。整包下载始终包含完整作品，不能用于指定范围。</string>
     <string name="send_with_title">分享图片</string>
     <string name="caption_send_with_title">分享时要附带此页面的链接吗？</string>
     <string name="history_size">阅读历史条数</string>

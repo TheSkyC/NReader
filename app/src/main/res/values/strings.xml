@@ -597,6 +597,15 @@
     <string name="start_page">Start page</string>
     <string name="end_page">End page</string>
     <string name="invalid_range_selected">Invalid range selected</string>
+    <string name="download_scope_title">Download scope</string>
+    <string name="download_scope_all">All pages</string>
+    <string name="download_scope_selected">Selected pages</string>
+    <string name="download_mode_title">Download method</string>
+    <string name="download_mode_pages">Download page by page</string>
+    <string name="download_mode_archive">Download as a complete archive</string>
+    <string name="download_mode_archive_hint">Archive downloads require a supported account and extra temporary storage. A selected page range uses page-by-page downloads.</string>
+    <string name="download_mode_pages_hint">Download selected pages with resumable page-by-page transfers.</string>
+    <string name="download_mode_range_hint">Selected pages are available with page-by-page downloads only. Complete archive downloads are not available for a selected range.</string>
     <string name="send_with_title">Share image</string>
     <string name="caption_send_with_title">Include the page link when sharing this image?</string>
     <string name="history_size">Reading history limit</string>

@@ -261,6 +261,11 @@ public class GalleryDownloaderV2 {
     boolean persistNow() {
         if (!persistenceEnabled) return true;
         try {
+            if (downloadMode == DownloadMode.ARCHIVE_ZIP
+                && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED) {
+                return DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
+                    status.name(), failure.name(), archivePhase.name());
+            }
             return DownloadTaskStore.saveNow(taskGeneration, snapshot());
         } catch (RuntimeException exception) {
             persistenceFailed(exception);

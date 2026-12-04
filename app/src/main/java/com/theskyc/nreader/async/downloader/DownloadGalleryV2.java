@@ -85,6 +85,12 @@ public class DownloadGalleryV2 extends Worker {
         enqueue(context, manager, -1);
     }
 
+    public static void downloadArchive(Context context, Gallery gallery) {
+        if (gallery == null || !gallery.isValid() || gallery.getGalleryData().isIncomplete()
+            || gallery.getPageCount() <= 0) return;
+        enqueue(context, new GalleryDownloaderManager(context, gallery, 0, gallery.getPageCount() - 1, true));
+    }
+
     static void enqueue(Context context, GalleryDownloaderManager manager, long expectedGeneration) {
         Context application = context.getApplicationContext();
         WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(findFeedbackHost(context));

@@ -13,28 +13,114 @@
             style="@style/TextAppearance.Material3.TitleMedium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="16dp"
-            android:text="@string/start_page"
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="4dp"
+            android:text="@string/download_scope_title"
             android:textColor="?attr/colorOnSurface" />
 
-        <include
-            android:id="@+id/layout1"
-            layout="@layout/zoom_manager"
+        <RadioGroup
+            android:id="@+id/download_scope_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <RadioButton
+                android:id="@+id/download_scope_all"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/download_scope_all"
+                android:textColor="?attr/colorOnSurface" />
+
+            <RadioButton
+                android:id="@+id/download_scope_selected"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/download_scope_selected"
+                android:textColor="?attr/colorOnSurface" />
+        </RadioGroup>
+
+        <LinearLayout
+            android:id="@+id/download_range_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/TextAppearance.Material3.TitleMedium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp"
+                android:text="@string/start_page"
+                android:textColor="?attr/colorOnSurface" />
+
+            <include
+                android:id="@+id/layout1"
+                layout="@layout/zoom_manager"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                style="@style/TextAppearance.Material3.TitleMedium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp"
+                android:text="@string/end_page"
+                android:textColor="?attr/colorOnSurface" />
+
+            <include
+                android:id="@+id/layout2"
+                layout="@layout/zoom_manager"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
 
         <TextView
             style="@style/TextAppearance.Material3.TitleMedium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="16dp"
-            android:text="@string/end_page"
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="4dp"
+            android:text="@string/download_mode_title"
             android:textColor="?attr/colorOnSurface" />
 
-        <include
-            android:id="@+id/layout2"
-            layout="@layout/zoom_manager"
+        <RadioGroup
+            android:id="@+id/download_mode_group"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <RadioButton
+                android:id="@+id/download_mode_pages"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/download_mode_pages"
+                android:textColor="?attr/colorOnSurface" />
+
+            <RadioButton
+                android:id="@+id/download_mode_archive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/download_mode_archive"
+                android:textColor="?attr/colorOnSurface" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/download_mode_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="24dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp"
+            android:text="@string/download_mode_archive_hint"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 </ScrollView>
