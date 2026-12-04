@@ -13,5 +13,10 @@
     <string name="cover_undo">元に戻す</string>
     <string name="cover_download_queued">ダウンロード待機中</string>
     <string name="cover_download_running">ダウンロード中：%1$d%%</string>
+    <string name="cover_download_archive_running">アーカイブをダウンロード中：%1$d%%</string>
     <string name="cover_download_paused">ダウンロード一時停止中</string>
+    <string name="cover_archive_requesting">アーカイブを要求中</string>
+    <string name="cover_archive_transferring">アーカイブをダウンロード中</string>
+    <string name="cover_archive_validating">アーカイブを確認中</string>
+    <string name="cover_archive_publishing">ページを保存中</string>
 </resources>

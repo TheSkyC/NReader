@@ -69,6 +69,20 @@ public class ArchivePublisherTest {
     }
 
     @Test
+    public void reportsProgressAfterEachPageIsPublished() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 403);
+        File staging = folder.newFolder("progress-staging");
+        File first = page(staging, "1.png");
+        File second = page(staging, "2.png");
+        java.util.List<Integer> progress = new java.util.ArrayList<>();
+
+        ArchivePublisher.publish(gallery, java.util.Arrays.asList(first, second), 403,
+            () -> true, progress::add);
+
+        assertEquals(java.util.Arrays.asList(1, 2), progress);
+    }
+
+    @Test
     public void cancellationBeforeMetadataDoesNotMarkArchiveComplete() throws Exception {
         Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 402);
         File staging = folder.newFolder("cancel-staging");

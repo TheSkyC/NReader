@@ -13,5 +13,10 @@
     <string name="cover_undo">Geri al</string>
     <string name="cover_download_queued">İndirme kuyruğa alındı</string>
     <string name="cover_download_running">İndiriliyor: %1$d%%</string>
+    <string name="cover_download_archive_running">Arşiv indiriliyor: %1$d%%</string>
     <string name="cover_download_paused">İndirme duraklatıldı</string>
+    <string name="cover_archive_requesting">Arşiv isteniyor</string>
+    <string name="cover_archive_transferring">Arşiv indiriliyor</string>
+    <string name="cover_archive_validating">Arşiv denetleniyor</string>
+    <string name="cover_archive_publishing">Sayfalar kaydediliyor</string>
 </resources>

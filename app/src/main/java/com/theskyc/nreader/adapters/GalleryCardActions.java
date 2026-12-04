@@ -276,7 +276,9 @@ final class GalleryCardActions {
         Context context = anchor.getContext();
         String detail = context.getString(taskLabel(downloader));
         if (downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING)
-            detail = context.getString(R.string.cover_download_running, downloader.getPercentage());
+            detail = downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
+                ? context.getString(downloader.getArchivePhaseLabelResource())
+                : context.getString(R.string.cover_download_running, downloader.getPercentage());
         if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED)
             detail = context.getString(failureMessage(downloader));
         BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);

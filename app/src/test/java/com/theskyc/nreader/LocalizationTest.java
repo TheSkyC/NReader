@@ -127,6 +127,21 @@ public class LocalizationTest {
     }
 
     @Test
+    public void archiveDownloadStagesAreLocalizedAcrossSupportedLocales() {
+        String[] locales = {"ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        int[] messages = {R.string.cover_archive_requesting, R.string.cover_archive_transferring,
+            R.string.cover_archive_validating, R.string.cover_archive_publishing};
+        Resources english = resources("en-US");
+        for (String languageTag : locales) {
+            Resources localized = resources(languageTag);
+            for (int message : messages) {
+                assertFalse(languageTag, english.getString(message).equals(localized.getString(message)));
+            }
+        }
+    }
+
+    @Test
     public void readerPrefetchSettingsAreLocalizedAcrossSupportedLocales() {
         String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
             "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};

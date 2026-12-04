@@ -13,5 +13,10 @@
     <string name="cover_undo">Скасувати</string>
     <string name="cover_download_queued">Завантаження в черзі</string>
     <string name="cover_download_running">Завантаження: %1$d%%</string>
+    <string name="cover_download_archive_running">Завантаження архіву: %1$d%%</string>
     <string name="cover_download_paused">Завантаження призупинено</string>
+    <string name="cover_archive_requesting">Запит архіву</string>
+    <string name="cover_archive_transferring">Завантаження архіву</string>
+    <string name="cover_archive_validating">Перевірка архіву</string>
+    <string name="cover_archive_publishing">Збереження сторінок</string>
 </resources>

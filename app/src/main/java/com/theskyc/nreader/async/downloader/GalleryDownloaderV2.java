@@ -188,6 +188,16 @@ public class GalleryDownloaderV2 {
 
     public ArchivePhase getArchivePhase() { return archivePhase; }
 
+    public int getArchivePhaseLabelResource() {
+        switch (archivePhase) {
+            case REQUESTING_ARCHIVE: return R.string.cover_archive_requesting;
+            case TRANSFERRING: return R.string.cover_archive_transferring;
+            case VALIDATING: return R.string.cover_archive_validating;
+            case PUBLISHING: return R.string.cover_archive_publishing;
+            default: return R.string.cover_download_queued;
+        }
+    }
+
     @Nullable public String getArchiveStaging() { return archiveStaging; }
 
     public int getArchiveVerifiedPages() { return archiveVerifiedPages; }
@@ -459,6 +469,8 @@ public class GalleryDownloaderV2 {
     }
 
     public int getPercentage() {
+        if (downloadMode == DownloadMode.ARCHIVE_ZIP)
+            return archiveTotalPages <= 0 ? 0 : Math.min(100, archiveVerifiedPages * 100 / archiveTotalPages);
         if (gallery == null || !initialized) return 0;
         return ((getTotalPage() - urls.size()) * 100) / getTotalPage();
     }
@@ -493,6 +505,11 @@ public class GalleryDownloaderV2 {
     }
 
     private void onUpdate() {
+        if (downloadMode == DownloadMode.ARCHIVE_ZIP) {
+            for (DownloadObserver observer : observers)
+                observer.triggerUpdateProgress(this, archiveVerifiedPages, Math.max(1, archiveTotalPages));
+            return;
+        }
         int total = getTotalPage();
         int reach = total - urls.size();
         for (DownloadObserver observer : observers)
@@ -1093,6 +1110,7 @@ public class GalleryDownloaderV2 {
             fail();
             return;
         }
+        onStart();
         if (!setArchivePhase(ArchivePhase.REQUESTING_ARCHIVE, 0, gallery.getPageCount())) {
             failure = DownloadFailure.STORAGE;
             fail();
@@ -1133,9 +1151,13 @@ public class GalleryDownloaderV2 {
                         if (!setArchivePhase(attemptId, ArchivePhase.PUBLISHING, 0, gallery.getPageCount()))
                             throw new IOException("Unable to persist archive publish state");
                         if (!requestCurrent.getAsBoolean()) throw new IOException("Archive publish was canceled");
-                        ArchivePublisher.publish(gallery, pages, id, requestCurrent);
+                        ArchivePublisher.publish(gallery, pages, id, requestCurrent, count -> {
+                            archiveVerifiedPages = count;
+                            onUpdate();
+                        });
                         archiveVerifiedPages = pages.size();
                         published[0] = true;
+                        onUpdate();
                     }
 
                     @Override
@@ -1170,7 +1192,9 @@ public class GalleryDownloaderV2 {
             archiveVerifiedPages = Math.max(0, verifiedPages);
             archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
         }
-        return persistNow();
+        boolean saved = persistNow();
+        if (saved) onUpdate();
+        return saved;
     }
 
     private boolean setArchivePhase(String attemptId, ArchivePhase phase, int verifiedPages, int totalPages) {
@@ -1179,8 +1203,10 @@ public class GalleryDownloaderV2 {
             archiveVerifiedPages = Math.max(0, verifiedPages);
             archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
         }
-        return DownloadTaskStore.updateArchivePhase(taskGeneration, id, taskId, attemptId,
+        boolean saved = DownloadTaskStore.updateArchivePhase(taskGeneration, id, taskId, attemptId,
             currentArchiveBinding(), phase.name(), archiveVerifiedPages, archiveTotalPages, archiveStaging);
+        if (saved) onUpdate();
+        return saved;
     }
 
     @Nullable

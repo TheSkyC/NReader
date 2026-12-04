@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 
 /** Publishes verified archive pages into the existing gallery folder contract. */
 final class ArchivePublisher {
@@ -26,6 +27,11 @@ final class ArchivePublisher {
 
     static File publish(@NonNull Gallery gallery, @NonNull List<File> pages, int galleryId,
                         @NonNull BooleanSupplier current) throws IOException {
+        return publish(gallery, pages, galleryId, current, ignored -> { });
+    }
+
+    static File publish(@NonNull Gallery gallery, @NonNull List<File> pages, int galleryId,
+                        @NonNull BooleanSupplier current, @NonNull IntConsumer progress) throws IOException {
         if (Global.DOWNLOADFOLDER == null || pages.isEmpty()) throw new IOException("Download storage is unavailable");
         if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
         for (File page : pages) ArchiveImageValidator.validate(page);
@@ -33,6 +39,7 @@ final class ArchivePublisher {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Unable to create download folder");
         String root = Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator;
         if (!folder.getCanonicalPath().startsWith(root)) throw new IOException("Download folder is unsafe");
+        int published = 0;
         for (File page : pages) {
             if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
             File target = new File(folder, page.getName()).getCanonicalFile();
@@ -40,11 +47,13 @@ final class ArchivePublisher {
             if (target.isFile()) {
                 try {
                     ArchiveImageValidator.validate(target);
+                        progress.accept(++published);
                     continue;
                 } catch (IOException corrupted) {
                     File replacement = new File(folder, target.getName() + ".archive-new");
                     Files.move(page.toPath(), replacement.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     Files.move(replacement.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    progress.accept(++published);
                     continue;
                 }
             }
@@ -53,6 +62,7 @@ final class ArchivePublisher {
             } catch (AtomicMoveNotSupportedException exception) {
                 Files.move(page.toPath(), target.toPath());
             }
+            progress.accept(++published);
         }
         if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
         File idFile = new File(folder, "." + galleryId);

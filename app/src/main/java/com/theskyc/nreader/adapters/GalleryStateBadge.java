@@ -535,7 +535,10 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         localFiles.setImageResource(icon);
         tint(localFiles, color);
         String description = task != null && task.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
-            ? context.getString(R.string.cover_download_running, task.getPercentage()) : context.getString(label);
+            ? task.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
+                ? context.getString(task.getArchivePhaseLabelResource())
+                : context.getString(R.string.cover_download_running, task.getPercentage())
+            : context.getString(label);
         localFiles.setContentDescription(description);
         localFiles.setTooltipText(description);
     }

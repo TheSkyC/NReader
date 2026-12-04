@@ -36,6 +36,8 @@ public class GalleryDownloaderManager {
         @Override
         public void triggerUpdateProgress(GalleryDownloaderV2 downloader, int reach, int total) {
             setPercentage(reach, total);
+            if (downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP)
+                notification.setContentText(context.getString(downloader.getArchivePhaseLabelResource()));
             notificationUpdate();
         }
 
@@ -127,7 +129,9 @@ public class GalleryDownloaderManager {
     }
 
     private void setPercentage(int reach, int total) {
-        notification.setProgress(total, reach, false);
+        boolean indeterminate = downloaderV2.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
+            && downloaderV2.getArchivePhase() != GalleryDownloaderV2.ArchivePhase.PUBLISHING;
+        notification.setProgress(total, reach, indeterminate);
     }
 
     private void prepareNotification() {

@@ -13,5 +13,10 @@
     <string name="cover_undo">Rückgängig</string>
     <string name="cover_download_queued">Download vorgemerkt</string>
     <string name="cover_download_running">Wird heruntergeladen: %1$d%%</string>
+    <string name="cover_download_archive_running">Archiv wird heruntergeladen: %1$d%%</string>
     <string name="cover_download_paused">Download pausiert</string>
+    <string name="cover_archive_requesting">Archiv wird angefordert</string>
+    <string name="cover_archive_transferring">Archiv wird heruntergeladen</string>
+    <string name="cover_archive_validating">Archiv wird geprüft</string>
+    <string name="cover_archive_publishing">Seiten werden gespeichert</string>
 </resources>

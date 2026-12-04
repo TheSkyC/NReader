@@ -17,5 +17,10 @@
     <string name="cover_undo">復原</string>
     <string name="cover_download_queued">等待下載</string>
     <string name="cover_download_running">正在下載：%1$d%%</string>
+    <string name="cover_download_archive_running">正在下載整包：%1$d%%</string>
     <string name="cover_download_paused">下載已暫停</string>
+    <string name="cover_archive_requesting">正在申請整包</string>
+    <string name="cover_archive_transferring">正在下載整包</string>
+    <string name="cover_archive_validating">正在檢查整包</string>
+    <string name="cover_archive_publishing">正在儲存頁面</string>
 </resources>
