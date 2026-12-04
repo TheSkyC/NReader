@@ -32,5 +32,8 @@ public class DownloadRetryPolicyTest {
         assertEquals(1000, DownloadRetryPolicy.delayMillis(1, "-5", 0));
         assertEquals(-1, DownloadRetryPolicy.delayMillis(1, "99999999999999999999999", 0));
         assertEquals(10000, DownloadRetryPolicy.delayMillis(1, "Thu, 1 Jan 1970 00:00:10 GMT", 0));
+        assertEquals(-1, DownloadRetryPolicy.delayMillis(1, "Fri, 31 Dec 9999 23:59:59 GMT", 0));
+        assertEquals(1000, DownloadRetryPolicy.delayMillis(1, "1.5", 0));
+        assertEquals(1000, DownloadRetryPolicy.delayMillis(1, "1e3", 0));
     }
 }

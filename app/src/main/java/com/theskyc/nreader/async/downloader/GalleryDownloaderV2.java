@@ -620,7 +620,12 @@ public class GalleryDownloaderV2 {
     }
 
     private boolean awaitRetry() {
-        long remaining = Math.max(0, Math.min(30000, retryAt - System.currentTimeMillis()));
+        long now = System.currentTimeMillis();
+        long remaining = retryAt <= now ? 0 : retryAt - now;
+        if (remaining < 0 || remaining > DownloadRetryPolicy.MAX_DELAY_MILLIS) {
+            fail();
+            return false;
+        }
         long deadline = android.os.SystemClock.elapsedRealtime() + remaining;
         while (isRunning() && android.os.SystemClock.elapsedRealtime() < deadline) {
             try {

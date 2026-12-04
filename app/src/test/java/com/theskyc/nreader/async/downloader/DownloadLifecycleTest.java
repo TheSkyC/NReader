@@ -87,6 +87,40 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void restoredDeadlineBeyondAutomaticBoundDoesNotSendEarly() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            calls.incrementAndGet();
+            throw new IOException("Unexpected request");
+        }).build();
+        GalleryDownloaderV2 original = new GalleryDownloaderV2(context, "Test", null, 123);
+        long deadline = System.currentTimeMillis() + 60000;
+        android.content.ContentValues saved = original.snapshot();
+        saved.put("state", "DOWNLOADING");
+        saved.put("failure", "RATE_LIMIT");
+        saved.put("retry_at", deadline);
+        assertTrue(DownloadTaskStore.saveNow(DownloadTaskStore.generation(), saved));
+        GalleryDownloaderV2 downloader = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+
+        downloader.runDownload();
+
+        assertEquals(0, calls.get());
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
+        CountDownLatch stored = new CountDownLatch(1);
+        DownloadTaskStore.execute(stored::countDown);
+        assertTrue(stored.await(5, TimeUnit.SECONDS));
+        GalleryDownloaderV2 persisted = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123)
+            .findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(GalleryDownloaderV2.Status.FAILED, persisted.getStatus());
+        assertEquals(DownloadFailure.RATE_LIMIT, persisted.getFailure());
+        assertEquals(deadline, persisted.snapshot().getAsLong("retry_at").longValue());
+    }
+
+    @Test
     public void queuedManagerKeepsApplicationContextInsteadOfActivity() throws Exception {
         ActivityController<AppCompatActivity> controller =
             Robolectric.buildActivity(AppCompatActivity.class).setup();

@@ -32,6 +32,12 @@ request: other applications, devices, or a shared network can consume the same
 quota. Other API operations and image CDN requests are not covered by this
 search-specific limit. The estimate is not persisted across process restarts.
 
+The page downloader uses a bounded automatic retry delay. When a restored
+deadline is farther away than that bound, it stops with the previous failure
+instead of truncating the delay and sending early. This is a safety fallback,
+not persistent background quota scheduling; a user can still explicitly retry
+a failed task.
+
 ## Reading positions
 
 - Gallery details, page previews, and comments are separate tabs. The details
