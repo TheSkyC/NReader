@@ -38,10 +38,10 @@ def parse_json(data, limit):
 def validate_policy(policy):
     if not isinstance(policy, dict) or set(policy) != {
         "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation",
-        "list_operation", "random_operation", "comments_operation"
+        "list_operation", "random_operation", "comments_operation", "archive_operation"
     }:
         raise ValueError("Unexpected policy fields")
-    if type(policy["schema"]) is not int or policy["schema"] != 5:
+    if type(policy["schema"]) is not int or policy["schema"] != 6:
         raise ValueError("Unsupported policy schema")
     if type(policy["policy_version"]) is not int or not 1 <= policy["policy_version"] <= 2147483647:
         raise ValueError("Invalid policy version")
@@ -63,6 +63,7 @@ def validate_policy(policy):
     validate_operation(policy["list_operation"], "/api/v2/galleries")
     validate_operation(policy["random_operation"], "/api/v2/galleries/random")
     validate_operation(policy["comments_operation"], "/api/v2/galleries/{gallery_id}/comments")
+    validate_archive(policy["archive_operation"])
     return policy
 
 
@@ -77,6 +78,44 @@ def validate_operation(op, path):
                          ("authenticated_limit", 10000)):
         if type(op[key]) is not int or not 1 <= op[key] <= maximum:
             raise ValueError(f"Invalid {key}")
+
+
+def validate_archive(op):
+    if not isinstance(op, dict) or set(op) != {
+        "method", "path", "format", "window_seconds", "ip_limit", "user_limit", "key_owner_limit"
+    }:
+        raise ValueError("Unexpected archive operation fields")
+    if (op["method"], op["path"], op["format"]) != (
+        "POST", "/api/v2/galleries/{gallery_id}/download", "zip|cbz"
+    ):
+        raise ValueError("Unsupported archive operation")
+    for key, maximum in (("window_seconds", 86400), ("ip_limit", 10000),
+                         ("user_limit", 10000), ("key_owner_limit", 10000)):
+        if type(op[key]) is not int or not 1 <= op[key] <= maximum:
+            raise ValueError(f"Invalid archive {key}")
+
+
+def extract_archive(spec):
+    description = spec["paths"]["/api/v2/galleries/{gallery_id}/download"]["post"]["description"]
+    if not isinstance(description, str) or description.count("**Rate limits:**") != 1:
+        raise ValueError("Missing or ambiguous archive rate limits")
+    limits = description.split("**Rate limits:**", 1)[1]
+    pattern = (
+        r"\s*When\s+`format=torrent`:\s*-\s*\d+/\d+min\s+per\s+IP\s*"
+        r"-\s*\d+/\d+min\s+per\s+user\s*-\s*\d+/\d+min\s+per\s+API\s+key\s+owner\s*"
+        r"When\s+`format=zip\|cbz\s+\(default\)`:\s*-\s*(\d+)/(\d+)min\s+per\s+IP\s*"
+        r"-\s*(\d+)/(\d+)min\s+per\s+user\s*-\s*(\d+)/(\d+)min\s+per\s+API\s+key\s+owner\s*"
+    )
+    match = re.fullmatch(pattern, limits)
+    if match is None:
+        raise ValueError("Unsupported archive rate-limit description")
+    ip, ip_minutes, user, user_minutes, key, key_minutes = map(int, match.groups())
+    if ip_minutes != user_minutes or ip_minutes != key_minutes:
+        raise ValueError("Archive scopes have different windows")
+    candidate = {"method": "POST", "path": "/api/v2/galleries/{gallery_id}/download", "format": "zip|cbz",
+                 "window_seconds": ip_minutes * 60, "ip_limit": ip, "user_limit": user, "key_owner_limit": key}
+    validate_archive(candidate)
+    return candidate
 
 
 def extract_search(spec):
@@ -139,6 +178,7 @@ def compare_spec(policy, spec):
         "reviewed_list_operation": policy["list_operation"],
         "reviewed_random_operation": policy["random_operation"],
         "reviewed_comments_operation": policy["comments_operation"],
+        "reviewed_archive_operation": policy["archive_operation"],
     }
     if not isinstance(spec, dict) or not isinstance(spec.get("openapi"), str) or not re.fullmatch(
         r"3\.1\.\d+", spec["openapi"]
@@ -151,12 +191,14 @@ def compare_spec(policy, spec):
         list_description = spec["paths"]["/api/v2/galleries"]["get"]["description"]
         random_description = spec["paths"]["/api/v2/galleries/random"]["get"]["description"]
         comments_description = spec["paths"]["/api/v2/galleries/{gallery_id}/comments"]["get"]["description"]
+        archive_description = spec["paths"]["/api/v2/galleries/{gallery_id}/download"]["post"]["description"]
     except (KeyError, TypeError):
         return dict(result, status="invalid_spec", error="Missing search operation or version")
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
         return dict(result, status="invalid_spec", error="Invalid OpenAPI version")
     if not all(isinstance(value, str) for value in
-               (description, detail_description, list_description, random_description, comments_description)):
+               (description, detail_description, list_description, random_description, comments_description,
+                archive_description)):
         return dict(result, status="invalid_spec", error="Missing operation description")
     result.update(candidate_version=version, description=description[:8192],
                   description_truncated=len(description) > 8192,
@@ -167,25 +209,30 @@ def compare_spec(policy, spec):
                   random_description=random_description[:8192],
                   random_description_truncated=len(random_description) > 8192,
                   comments_description=comments_description[:8192],
-                  comments_description_truncated=len(comments_description) > 8192)
+                  comments_description_truncated=len(comments_description) > 8192,
+                  archive_description=archive_description[:8192],
+                  archive_description_truncated=len(archive_description) > 8192)
     try:
         _, operation, _ = extract_search(spec)
         _, detail, _ = extract_operation(spec, "/api/v2/galleries/{gallery_id}")
         _, listing, _ = extract_operation(spec, "/api/v2/galleries")
         _, random, _ = extract_operation(spec, "/api/v2/galleries/random")
         _, comments, _ = extract_operation(spec, "/api/v2/galleries/{gallery_id}/comments")
+        archive = extract_archive(spec)
         validate_policy(dict(policy, openapi_version=version, operation=operation, detail_operation=detail,
-                             list_operation=listing, random_operation=random, comments_operation=comments))
-    except (ValueError, TypeError) as error:
+                             list_operation=listing, random_operation=random, comments_operation=comments,
+                             archive_operation=archive))
+    except (ValueError, TypeError, KeyError) as error:
         return dict(result, status="unrecognized_rules", error=str(error))
     result["candidate_operation"] = operation
     result["candidate_detail_operation"] = detail
     result["candidate_list_operation"] = listing
     result["candidate_random_operation"] = random
     result["candidate_comments_operation"] = comments
+    result["candidate_archive_operation"] = archive
     result["status"] = ("rules_changed" if operation != policy["operation"] or detail != policy["detail_operation"]
                         or listing != policy["list_operation"] or random != policy["random_operation"]
-                        or comments != policy["comments_operation"] else
+                        or comments != policy["comments_operation"] or archive != policy["archive_operation"] else
                         "version_changed" if version != policy["openapi_version"] else "match")
     return result
 
@@ -256,6 +303,11 @@ def main():
         print(result["comments_description"])
         if result["comments_description_truncated"]:
             print("[Description truncated after 8192 characters]")
+    if "archive_description" in result:
+        print("Upstream archive download operation description:")
+        print(result["archive_description"])
+        if result["archive_description_truncated"]:
+            print("[Description truncated after 8192 characters]")
     if result["status"] in ("invalid_spec", "unrecognized_rules"):
         print(f"API policy check failed: {result['error']}", file=sys.stderr)
         return 2
@@ -265,7 +317,8 @@ def main():
                          detail_operation=result["candidate_detail_operation"],
                          list_operation=result["candidate_list_operation"],
                          random_operation=result["candidate_random_operation"],
-                         comments_operation=result["candidate_comments_operation"])
+                         comments_operation=result["candidate_comments_operation"],
+                         archive_operation=result["candidate_archive_operation"])
         before = json.dumps(policy, ensure_ascii=False, indent=2).splitlines(keepends=True)
         after = json.dumps(candidate, ensure_ascii=False, indent=2).splitlines(keepends=True)
         difference = "".join(difflib.unified_diff(before, after, fromfile="reviewed", tofile="candidate"))

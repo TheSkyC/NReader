@@ -72,7 +72,7 @@ public class SearchRateLimitInterceptorTest {
     private static OkHttpClient client(FakeClock clock) {
         return new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> request.url().encodedPath().equals("/api/v2/search"),
-            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60, 30, 60, 60, 5, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
     }
 
     private static Response send(OkHttpClient client, FixtureServer server, String path, boolean authenticated)
@@ -80,6 +80,67 @@ public class SearchRateLimitInterceptorTest {
         Request.Builder request = new Request.Builder().url(server.url(path));
         if (authenticated) request.header("Authorization", "Key fixture");
         return client.newCall(request.build()).execute();
+    }
+
+    private static Response postArchive(OkHttpClient client, FixtureServer server, String path, String authorization)
+        throws Exception {
+        Request.Builder request = new Request.Builder().url(server.url(path))
+            .post(okhttp3.RequestBody.create("", null));
+        if (authorization != null) request.header("Authorization", authorization);
+        return client.newCall(request.build()).execute();
+    }
+
+    @Test public void archiveUsesAtomicSharedScopesAcrossFormatsAndAccounts() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 2, 1, 3, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            postArchive(client, server, "/api/v2/galleries/1/download?format=zip", "User first").close();
+            try {
+                postArchive(client, server, "/api/v2/galleries/2/download?format=cbz", "Key second").close();
+                fail("Expected conservative shared user limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(300000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            postArchive(client, server, "/api/v2/galleries/2/download?format=torrent", "User first").close();
+            send(client, server, "/api/v2/galleries/2", false).close();
+            assertEquals(3, server.requests.get());
+            clock.elapsed += 300000;
+            postArchive(client, server, "/api/v2/galleries/2/download", "Key second").close();
+            assertEquals(4, server.requests.get());
+        }
+    }
+
+    @Test public void archiveServer429DelaysAllSubsequentScopes() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                postArchive(client, server, "/api/v2/galleries/1/download", "Key first").close();
+                fail("Expected server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            try {
+                postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
+                fail("Expected shared server delay");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+            clock.elapsed += 120000;
+            postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
+        }
     }
 
     @Test public void anonymousRequestsStopAndResumeAtWindowBoundary() throws Exception {
@@ -109,7 +170,7 @@ public class SearchRateLimitInterceptorTest {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 30, 60, 60, 5, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries/1?include=related", false).close();
             send(client, server, "/api/v2/galleries/2", false).close();
@@ -133,7 +194,7 @@ public class SearchRateLimitInterceptorTest {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 30, 60, 60, 5, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries?page=1", false).close();
             try {
@@ -161,7 +222,7 @@ public class SearchRateLimitInterceptorTest {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 1, 2, 60, 5, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 1, 2, 60, 10, 7, 10, 300, 6, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries/1/comments?page=1", false).close();
             try {
@@ -189,7 +250,7 @@ public class SearchRateLimitInterceptorTest {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 30, 60, 60, 5, "fixture"))).build();
+            () -> new SearchRatePolicy(10, 20, 60, 2, 4, 60, 1, 2, 60, 1, 2, 60, 30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             send(client, server, "/api/v2/galleries/random", false).close();
             try {

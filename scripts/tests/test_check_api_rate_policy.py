@@ -42,6 +42,12 @@ class ApiRatePolicyTest(unittest.TestCase):
                     "Comments.\n\n**Rate limits:**\n"
                     "When `auth=anon`:\n  - 30/1min per IP\n"
                     "When `auth=user|key`:\n  - 60/1min per IP")}},
+                "/api/v2/galleries/{gallery_id}/download": {"post": {"description": (
+                    "Download.\n\n**Rate limits:**\n"
+                    "When `format=torrent`:\n  - 5/1min per IP\n  - 10/5min per user\n"
+                    "  - 5/1min per API key owner\n"
+                    "When `format=zip|cbz (default)`:\n  - 10/5min per IP\n"
+                    "  - 7/5min per user\n  - 10/5min per API key owner")}},
             },
         }
 
@@ -157,6 +163,22 @@ class ApiRatePolicyTest(unittest.TestCase):
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "unrecognized_rules")
         self.assertNotIn("candidate_comments_operation", result)
+
+    def test_archive_rules_require_review_for_changes_or_ambiguous_scopes(self):
+        changed = copy.deepcopy(self.spec)
+        path = "/api/v2/galleries/{gallery_id}/download"
+        description = changed["paths"][path]["post"]["description"]
+        changed["paths"][path]["post"]["description"] = description.replace("7/5min per user", "6/5min per user")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_archive_operation"]["user_limit"], 6)
+        for invalid in (description + "\n- 2/1min per user",
+                        description.replace("7/5min per user", "7/1min per user"),
+                        description.replace("10/5min per API key owner", "10/5min per key")):
+            changed["paths"][path]["post"]["description"] = invalid
+            result = policy.compare_spec(self.reviewed, changed)
+            self.assertEqual(result["status"], "unrecognized_rules")
+            self.assertNotIn("candidate_archive_operation", result)
 
     def test_structured_result_bounds_unrecognized_description(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description + "x" * 10000

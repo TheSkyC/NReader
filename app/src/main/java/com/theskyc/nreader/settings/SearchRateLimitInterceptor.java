@@ -59,13 +59,19 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     }
 
     private static boolean isEligible(Request request) {
-        return "GET".equals(request.method()) && operation(request) != null
+        return operation(request) != null
             && (ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.ORIGINAL_URL)
                 || ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.getHost()));
     }
 
     private static String operation(Request request) {
         String path = request.url().encodedPath();
+        if ("POST".equals(request.method()) && path.matches("/api/v2/galleries/[0-9]+/download")) {
+            List<String> formats = request.url().queryParameterValues("format");
+            if (formats.size() != 1 || !"torrent".equals(formats.get(0))) return "archive";
+            return null;
+        }
+        if (!"GET".equals(request.method())) return null;
         if ("/api/v2/search".equals(path)) return "search";
         if ("/api/v2/galleries".equals(path)) return "list";
         if ("/api/v2/galleries/random".equals(path)) return "random";
@@ -79,11 +85,18 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         Request request = chain.request();
         if (!eligible.test(request)) return chain.proceed(request);
         String operation = operation(request);
-        if (operation == null || !"GET".equals(request.method())) return chain.proceed(request);
+        if (operation == null) return chain.proceed(request);
 
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
         boolean anonymous = request.header("Authorization") == null;
+        if ("archive".equals(operation)) {
+            List<ApiRateLimiter.Rule> rules = java.util.Arrays.asList(
+                new ApiRateLimiter.Rule("archive-ip", policy.archiveIpLimit, policy.archiveWindowMillis),
+                new ApiRateLimiter.Rule("archive-user", policy.archiveUserLimit, policy.archiveWindowMillis),
+                new ApiRateLimiter.Rule("archive-key-owner", policy.archiveKeyOwnerLimit, policy.archiveWindowMillis));
+            return proceedWithLimits(chain, request, rules);
+        }
         int limit;
         long window;
         if ("search".equals(operation)) {
@@ -104,6 +117,10 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         }
         List<ApiRateLimiter.Rule> rules = Collections.singletonList(
             new ApiRateLimiter.Rule(operation + "-ip", limit, window));
+        return proceedWithLimits(chain, request, rules);
+    }
+
+    private Response proceedWithLimits(Chain chain, Request request, List<ApiRateLimiter.Rule> rules) throws IOException {
         long wait = limiter.tryAcquire(rules);
         if (wait > 0) throw new ApiRateLimitException(wait, true);
         Response response = chain.proceed(request);
