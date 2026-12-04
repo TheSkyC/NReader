@@ -91,11 +91,19 @@ public final class ArchiveTransferClient {
             .writeTimeout(policy.timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
             .callTimeout(policy.timeoutMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
             .build();
+        return download(url, staging, policy, current, callObserver, client);
+    }
+
+    static File download(@NonNull HttpUrl url, @NonNull File staging,
+                         @NonNull Policy policy, @NonNull BooleanSupplier current,
+                         Consumer<Call> callObserver, @NonNull Call.Factory callFactory) throws IOException {
+        validateUrl(url, policy);
+        if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
         File temporary = new File(staging, "archive.zip.part");
         File result = new File(staging, "archive.zip");
         if (temporary.exists() && !temporary.delete()) throw new IOException("Unable to reset archive staging");
         Request request = new Request.Builder().url(url).get().build();
-        Call call = client.newCall(request);
+        Call call = callFactory.newCall(request);
         if (callObserver != null) callObserver.accept(call);
         try (Response response = call.execute()) {
             if (response.code() != 200 || response.body() == null) throw new IOException("Archive transfer rejected");

@@ -2,13 +2,23 @@
 package com.theskyc.nreader.async.downloader;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import okhttp3.Call;
 import okhttp3.HttpUrl;
+import okhttp3.Protocol;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okio.BufferedSource;
+import okio.Okio;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -34,5 +44,107 @@ public class ArchiveTransferClientTest {
 
         assertFalse(new File(staging, "archive.zip.part").exists());
         assertFalse(new File(staging, "archive.zip").exists());
+    }
+
+    @Test public void successfulTransferPublishesOnlyAfterCompleteResponse() throws Exception {
+        File staging = folder.newFolder("success");
+        byte[] archive = new byte[]{'P', 'K', 3, 4, 1, 2, 3};
+        Response response = response(archive, 200, archive.length);
+        AtomicBoolean released = new AtomicBoolean();
+
+        File result = ArchiveTransferClient.download(url(), staging, policy(32), () -> true,
+            call -> { if (call == null) released.set(true); }, request -> fakeCall(request, response));
+
+        assertArrayEquals(archive, java.nio.file.Files.readAllBytes(result.toPath()));
+        assertTrue(released.get());
+        assertFalse(new File(staging, "archive.zip.part").exists());
+    }
+
+    @Test public void rejectedHttpResponseDoesNotLeaveStagedArchive() {
+        File staging = newFolder("rejected");
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(url(), staging, policy(32),
+            () -> true, null, request -> fakeCall(request, response(new byte[]{1, 2}, 302, 2))));
+
+        assertFalse(new File(staging, "archive.zip.part").exists());
+        assertFalse(new File(staging, "archive.zip").exists());
+    }
+
+    @Test public void streamedSizeLimitFailureRemovesPartialArchive() {
+        File staging = newFolder("oversized");
+        ResponseBody unknownLength = new UnknownLengthBody(new byte[]{1, 2, 3, 4, 5});
+        Response response = response(unknownLength, 200);
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(url(), staging, policy(4),
+            () -> true, null, request -> fakeCall(request, response)));
+
+        assertFalse(new File(staging, "archive.zip.part").exists());
+        assertFalse(new File(staging, "archive.zip").exists());
+    }
+
+    private File newFolder(String name) {
+        try {
+            return folder.newFolder(name);
+        } catch (IOException exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    private static HttpUrl url() {
+        return HttpUrl.get("https://archive.example.test/archive.zip");
+    }
+
+    private static ArchiveTransferClient.Policy policy(long maxBytes) {
+        return new ArchiveTransferClient.Policy(Collections.singleton("archive.example.test"), maxBytes, 1000);
+    }
+
+    private static Response response(byte[] body, int code, long length) {
+        return response(ResponseBody.create(body, null), code).newBuilder()
+            .header("Content-Length", Long.toString(length)).build();
+    }
+
+    private static Response response(ResponseBody body, int code) {
+        Request request = new Request.Builder().url(url()).build();
+        return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code)
+            .message("fixture").body(body).build();
+    }
+
+    private static final class UnknownLengthBody extends ResponseBody {
+        private final BufferedSource source;
+
+        UnknownLengthBody(byte[] bytes) {
+            source = Okio.buffer(Okio.source(new java.io.ByteArrayInputStream(bytes)));
+        }
+
+        @Override public okhttp3.MediaType contentType() { return null; }
+        @Override public long contentLength() { return -1; }
+        @Override public BufferedSource source() { return source; }
+    }
+
+    private static Call fakeCall(Request request, Response response) {
+        java.util.concurrent.atomic.AtomicBoolean executed = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean canceled = new java.util.concurrent.atomic.AtomicBoolean();
+        return (Call) java.lang.reflect.Proxy.newProxyInstance(Call.class.getClassLoader(), new Class<?>[]{Call.class},
+            (proxy, method, arguments) -> {
+                switch (method.getName()) {
+                    case "request": return request;
+                    case "execute":
+                        executed.set(true);
+                        if (canceled.get()) throw new IOException("Canceled");
+                        return response;
+                    case "cancel": canceled.set(true); return null;
+                    case "isExecuted": return executed.get();
+                    case "isCanceled": return canceled.get();
+                    case "timeout": return okio.Timeout.NONE;
+                    case "tag":
+                        if (arguments != null && arguments.length == 2 && arguments[1] != null)
+                            return ((kotlin.jvm.functions.Function0<?>) arguments[1]).invoke();
+                        return null;
+                    case "clone": return fakeCall(request, response);
+                    case "enqueue": throw new UnsupportedOperationException();
+                    case "toString": return "FakeCall";
+                    default: throw new UnsupportedOperationException(method.getName());
+                }
+            });
     }
 }
