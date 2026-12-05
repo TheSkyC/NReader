@@ -706,7 +706,7 @@ public class MainActivity extends BaseActivity
         long generation = AuthStore.identityGeneration();
         long restoreGeneration = Login.onlineTagsRestoreGeneration();
         refresher.setRefreshing(true);
-        new LoadTags(this, successful -> runOnUiThread(() -> {
+        new LoadTags(this, (successful, rateLimit) -> runOnUiThread(() -> {
             if (blacklistLoadingInspector == pendingInspector) blacklistLoadingInspector = null;
             if (isFinishing() || isDestroyed() || inspector != pendingInspector || modeType != ModeType.NORMAL) return;
             refresher.setRefreshing(false);
@@ -727,13 +727,25 @@ public class MainActivity extends BaseActivity
                 showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
                     R.string.account_sign_in, view -> openAccountSignIn());
             } else {
-                showContentState(R.string.online_blacklist_load_error, R.drawable.ic_refresh, view -> {
+                showContentState(rateLimitMessage(rateLimit), R.drawable.ic_refresh, view -> {
                     if (inspector == pendingInspector && modeType == ModeType.NORMAL) {
                         loadInitialOnlineTags(pendingInspector);
                     }
                 });
             }
         })).start();
+    }
+
+    private String rateLimitMessage(@Nullable com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
+        if (rateLimit == null) return getString(R.string.online_blacklist_load_error);
+        long wait = rateLimit.getRetryAfterMillis();
+        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+            String time = android.text.format.DateUtils.formatDateTime(this,
+                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
     }
 
     private void manageDrawer() {

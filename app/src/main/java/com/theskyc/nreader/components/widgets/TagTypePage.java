@@ -173,7 +173,7 @@ public class TagTypePage extends Fragment {
         waitingForOnlineTags = false;
         long startingRevision = Login.currentOnlineTagsRevision();
         long startingInvalidation = Login.onlineTagsInvalidationSequence();
-        startOnlineTagsLoad(successful -> {
+        startOnlineTagsLoad((successful, rateLimit) -> {
             Activity host = getActivity();
             if (host == null) return;
             host.runOnUiThread(() -> {
@@ -191,9 +191,12 @@ public class TagTypePage extends Fragment {
                 refresh.setEnabled(true);
                 progress.setVisibility(View.GONE);
                 long currentRevision = Login.currentOnlineTagsRevision();
-                status.setText(Login.isOnlineTagMutationPending() ? R.string.online_blacklist_loading
-                    : refreshHasCurrentData(successful, startingRevision, currentRevision)
+                CharSequence statusText = Login.isOnlineTagMutationPending()
+                    ? getString(R.string.online_blacklist_loading)
+                    : rateLimit != null ? rateLimitMessage(rateLimit)
+                    : getString(refreshHasCurrentData(successful, startingRevision, currentRevision)
                         ? R.string.online_blacklist_loaded : R.string.online_blacklist_load_error);
+                status.setText(statusText);
                 adapter.filter(query);
             });
         });
@@ -201,6 +204,17 @@ public class TagTypePage extends Fragment {
 
     void startOnlineTagsLoad(LoadTags.Completion completion) {
         new LoadTags(requireContext(), completion).start();
+    }
+
+    private String rateLimitMessage(@NonNull com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
+        long wait = rateLimit.getRetryAfterMillis();
+        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+            String time = android.text.format.DateUtils.formatDateTime(requireContext(),
+                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
     }
 
     static boolean refreshHasCurrentData(boolean successful, long startingRevision, long currentRevision) {

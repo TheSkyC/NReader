@@ -64,12 +64,14 @@ public class SearchOnlineTagsTest {
                     ReflectionHelpers.ClassParameter.from(String.class, "previous-account"),
                     ReflectionHelpers.ClassParameter.from(long.class, 2L),
                     ReflectionHelpers.ClassParameter.from(long.class, identityGeneration),
-                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false),
+                    ReflectionHelpers.ClassParameter.from(com.theskyc.nreader.api.ApiRateLimitException.class, null));
                 ReflectionHelpers.callInstanceMethod(activity, "onOnlineTagsLoaded",
                     ReflectionHelpers.ClassParameter.from(String.class, identity),
                     ReflectionHelpers.ClassParameter.from(long.class, 1L),
                     ReflectionHelpers.ClassParameter.from(long.class, identityGeneration),
-                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false),
+                    ReflectionHelpers.ClassParameter.from(com.theskyc.nreader.api.ApiRateLimitException.class, null));
                 assertEquals(identity, ReflectionHelpers.getField(activity, "onlineTagsLoadingIdentity"));
                 assertNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
                     activity.getString(R.string.online_blacklist_load_error)));
@@ -80,7 +82,8 @@ public class SearchOnlineTagsTest {
                     ReflectionHelpers.ClassParameter.from(String.class, identity),
                     ReflectionHelpers.ClassParameter.from(long.class, 3L),
                     ReflectionHelpers.ClassParameter.from(long.class, identityGeneration),
-                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false),
+                    ReflectionHelpers.ClassParameter.from(com.theskyc.nreader.api.ApiRateLimitException.class, null));
                 assertNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
                     activity.getString(R.string.online_blacklist_load_error)));
 
@@ -90,7 +93,8 @@ public class SearchOnlineTagsTest {
                     ReflectionHelpers.ClassParameter.from(String.class, identity),
                     ReflectionHelpers.ClassParameter.from(long.class, 3L),
                     ReflectionHelpers.ClassParameter.from(long.class, AuthStore.identityGeneration()),
-                    ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                    ReflectionHelpers.ClassParameter.from(boolean.class, false),
+                    ReflectionHelpers.ClassParameter.from(com.theskyc.nreader.api.ApiRateLimitException.class, null));
                 assertNotNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
                     activity.getString(R.string.online_blacklist_load_error)));
                 AuthStore.saveApiKey(app, "another-search-feedback-fixture", true);

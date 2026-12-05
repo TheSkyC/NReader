@@ -24,6 +24,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
@@ -394,21 +395,35 @@ public class SearchActivity extends GeneralActivity {
         onlineTagsLoadingIdentity = requestedIdentity;
         onlineTagsIdentityGeneration = identityGeneration;
         long generation = ++onlineTagsLoadGeneration;
-        new LoadTags(this, successful -> {
-            runOnUiThread(() -> onOnlineTagsLoaded(requestedIdentity, generation, identityGeneration, successful));
+        new LoadTags(this, (successful, rateLimit) -> {
+            runOnUiThread(() -> onOnlineTagsLoaded(requestedIdentity, generation, identityGeneration, successful, rateLimit));
         }).start();
     }
 
-    private void onOnlineTagsLoaded(String requestedIdentity, long generation, long identityGeneration, boolean successful) {
+    private void onOnlineTagsLoaded(String requestedIdentity, long generation, long identityGeneration,
+                                    boolean successful,
+                                    @Nullable com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
         if (generation != onlineTagsLoadGeneration || !Objects.equals(requestedIdentity, onlineTagsLoadingIdentity)) return;
         onlineTagsLoadingIdentity = null;
         if (!successful && !isFinishing() && !isDestroyed() && Login.wantsAccountTag()
             && identityGeneration == AuthStore.identityGeneration()
             && Objects.equals(requestedIdentity, AuthStore.activeIdentity(this))) {
-            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.online_blacklist_load_error),
+            FeedbackCenter.show(this, new FeedbackMessage(rateLimitMessage(rateLimit),
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
                 "search-tags-load", 4000, false, null, null));
         }
+    }
+
+    private String rateLimitMessage(@Nullable com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
+        if (rateLimit == null) return getString(R.string.online_blacklist_load_error);
+        long wait = rateLimit.getRetryAfterMillis();
+        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+            String time = android.text.format.DateUtils.formatDateTime(this,
+                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
     }
 
     private void synchronizeOnlineSearchTags() {

@@ -325,7 +325,7 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
     private void failedOnlineTagUpdate(long operation, long retryAfterMillis) {
         if (!Login.invalidateOnlineTags(identity, operation)) return;
         if (identity.equals(AuthStore.activeIdentity(context)))
-            new LoadTags(context, successful -> context.runOnUiThread(() -> {
+            new LoadTags(context, (successful, rateLimit) -> context.runOnUiThread(() -> {
                 if (!closed && !context.isFinishing() && !context.isDestroyed()) {
                     filter(lastQuery);
                 }

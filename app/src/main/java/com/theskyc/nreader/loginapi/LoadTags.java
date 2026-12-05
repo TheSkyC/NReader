@@ -3,7 +3,9 @@ package com.theskyc.nreader.loginapi;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
@@ -34,7 +36,7 @@ public class LoadTags extends Thread {
     private final Completion completion;
 
     public interface Completion {
-        void onComplete(boolean successful);
+        void onComplete(boolean successful, @Nullable ApiRateLimitException rateLimit);
     }
 
     public LoadTags(@NonNull Context context) {
@@ -83,15 +85,16 @@ public class LoadTags extends Thread {
     public void run() {
         String identity = AuthStore.activeIdentity(context);
         if (identity == null) {
-            if (completion != null) completion.onComplete(false);
+            if (completion != null) completion.onComplete(false, null);
             return;
         }
         long revision = Login.beginOnlineTagsLoad(context, identity);
         if (revision < 0) {
-            if (completion != null) completion.onComplete(false);
+            if (completion != null) completion.onComplete(false, null);
             return;
         }
         boolean successful = false;
+        ApiRateLimitException rateLimit = null;
         try {
             Request request = new Request.Builder().url(Utility.getAuthenticatedApiBaseUrl(context) + "blacklist")
                 .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(identity)).build();
@@ -103,10 +106,12 @@ public class LoadTags extends Thread {
                 List<Tag> tags = parse(body.source().readUtf8());
                 successful = Login.replaceOnlineTags(context, identity, revision, tags);
             }
+        } catch (ApiRateLimitException exception) {
+            rateLimit = exception;
         } catch (IOException | RuntimeException exception) {
             LogUtility.w("Unable to load online blacklist", exception);
         } finally {
-            if (completion != null) completion.onComplete(successful);
+            if (completion != null) completion.onComplete(successful, rateLimit);
         }
     }
 }
