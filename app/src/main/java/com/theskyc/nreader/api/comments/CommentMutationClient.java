@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.api.ApiRateLimiter;
 import com.theskyc.nreader.utility.LogUtility;
 
 import org.json.JSONException;
@@ -37,16 +38,23 @@ public final class CommentMutationClient {
         @Nullable public final Comment comment;
         public final boolean confirmed;
         public final boolean accountTooNew;
+        public final long retryAfterMillis;
 
         Result(int status, @Nullable Comment comment, boolean confirmed) {
-            this(status, comment, confirmed, false);
+            this(status, comment, confirmed, false, -1);
         }
 
         Result(int status, @Nullable Comment comment, boolean confirmed, boolean accountTooNew) {
+            this(status, comment, confirmed, accountTooNew, -1);
+        }
+
+        Result(int status, @Nullable Comment comment, boolean confirmed, boolean accountTooNew,
+               long retryAfterMillis) {
             this.status = status;
             this.comment = comment;
             this.confirmed = confirmed;
             this.accountTooNew = accountTooNew;
+            this.retryAfterMillis = retryAfterMillis;
         }
     }
 
@@ -124,7 +132,10 @@ public final class CommentMutationClient {
                         LogUtility.w("Unable to classify comment rejection");
                     }
                 }
-                return new Result(response.code(), null, false, accountTooNew);
+                long retryAfterMillis = response.code() == 429
+                    ? ApiRateLimiter.parseRetryAfter(response.header("Retry-After"), System.currentTimeMillis())
+                    : -1;
+                return new Result(response.code(), null, false, accountTooNew, retryAfterMillis);
             }
             if (response.body() == null || response.body().contentLength() > MAX_RESPONSE)
                 throw new IOException("Invalid comment response");

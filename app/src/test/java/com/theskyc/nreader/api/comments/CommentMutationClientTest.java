@@ -68,12 +68,27 @@ public class CommentMutationClientTest {
         CommentMutationClient.Result result = client.publish(42, "Hello there", "captcha", "challenge", "nonce", "agent", "");
         assertFalse(result.confirmed);
         assertEquals(429, result.status);
+        assertEquals(-1, result.retryAfterMillis);
         assertEquals(1, calls.get());
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
             .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
             .body(ResponseBody.create("{\"gallery_id\":99}", null)).build()).build();
         assertThrows(IOException.class, () -> client.publish(42, "Hello there", "captcha", "challenge", "nonce", "agent", ""));
         assertThrows(IllegalArgumentException.class, () -> client.publish(42, "short", "captcha", "challenge", "nonce", "agent", ""));
+    }
+
+    @Test public void preservesServerRetryAfterWithoutReplayingMutation() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            calls.incrementAndGet();
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("limited").header("Retry-After", "120")
+                .body(ResponseBody.create("{}", null)).build();
+        }).build();
+        CommentMutationClient client = new CommentMutationClient(RuntimeEnvironment.getApplication(), "account", 1, () -> true);
+        CommentMutationClient.Result result = client.delete(4);
+        assertEquals(120000, result.retryAfterMillis);
+        assertEquals(1, calls.get());
     }
 
     @Test public void deleteRequiresStructuredSuccess() throws Exception {
