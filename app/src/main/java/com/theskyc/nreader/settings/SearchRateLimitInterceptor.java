@@ -66,6 +66,9 @@ public final class SearchRateLimitInterceptor implements Interceptor {
 
     private static String operation(Request request) {
         String path = request.url().encodedPath();
+        if ("GET".equals(request.method()) && "/api/v2/captcha".equals(path)) return "auth-captcha";
+        if ("GET".equals(request.method()) && "/api/v2/pow".equals(path)) return "auth-pow";
+        if ("POST".equals(request.method()) && "/api/v2/auth/login".equals(path)) return "auth-login";
         if ("POST".equals(request.method()) && "/api/v2/auth/refresh".equals(path))
             return "auth-refresh-mutation";
         if ("GET".equals(request.method()) && "/api/v2/user".equals(path)) return "account-user-profile";
@@ -114,6 +117,10 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         }
         if ("archive".equals(operation)) {
             return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis, operation);
+        }
+        if (operation.startsWith("auth-")) {
+            return proceedServerAuthoritative(chain, request,
+                policy.mutation429FallbackWindowMillis, operation);
         }
         if (operation.endsWith("-mutation")) {
             return proceedServerAuthoritative(chain, request, policy.mutation429FallbackWindowMillis, operation);

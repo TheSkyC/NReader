@@ -410,7 +410,12 @@ final class CommentComposer {
                     @Override public void onFailure() { finishAttempt(currentAttempt, R.string.comment_verification_failed); }
                 }));
             } catch (IOException | RuntimeException exception) {
-                post(currentAttempt, () -> finishAttempt(currentAttempt, R.string.comment_verification_failed));
+                post(currentAttempt, () -> {
+                    if (exception instanceof ApiRateLimitException)
+                        finishRateLimitedAttempt(currentAttempt,
+                            ((ApiRateLimitException) exception).getRetryAfterMillis());
+                    else finishAttempt(currentAttempt, R.string.comment_verification_failed);
+                });
             }
         });
     }

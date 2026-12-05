@@ -201,6 +201,42 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void loginBootstrapEndpointsUseSeparateServerAuthoritativeCooldowns() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            String[] paths = {"/api/v2/captcha", "/api/v2/pow?action=login", "/api/v2/auth/login"};
+            for (String path : paths) {
+                try {
+                    if (path.endsWith("/auth/login"))
+                        postMutation(client, server, path, "POST", null).close();
+                    else send(client, server, path, false).close();
+                    fail("Expected server rate limit for " + path);
+                } catch (ApiRateLimitException expected) {
+                    assertEquals(120000, expected.getRetryAfterMillis());
+                    assertEquals(false, expected.isLocal());
+                }
+            }
+            server.rateLimited = false;
+            for (String path : paths) {
+                try {
+                    if (path.endsWith("/auth/login"))
+                        postMutation(client, server, path, "POST", null).close();
+                    else send(client, server, path, false).close();
+                    fail("Expected operation cooldown for " + path);
+                } catch (ApiRateLimitException expected) {
+                    assertEquals(120000, expected.getRetryAfterMillis());
+                    assertEquals(true, expected.isLocal());
+                }
+            }
+            assertEquals(3, server.requests.get());
+        }
+    }
+
     @Test public void ambiguousArchiveFormatsRemainServerAuthoritative() throws Exception {
         for (String query : new String[]{"?format=torrent&format=zip", "?format=", "?format=unknown", "?format=ZIP"}) {
             FakeClock clock = new FakeClock();
