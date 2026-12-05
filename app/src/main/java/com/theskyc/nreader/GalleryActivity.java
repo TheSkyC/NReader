@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.format.DateUtils;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.view.Menu;
@@ -1330,12 +1331,25 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void finishOnlineFavoriteRequest() {
+        finishOnlineFavoriteRequest(R.string.unable_to_connect_to_the_site, null);
+    }
+
+    private void finishOnlineFavoriteRateLimit(long retryAfterMillis) {
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            String time = DateUtils.formatDateTime(this, System.currentTimeMillis() + retryAfterMillis,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            finishOnlineFavoriteRequest(R.string.api_rate_limited_until, time);
+        } else finishOnlineFavoriteRequest(R.string.api_rate_limited, null);
+    }
+
+    private void finishOnlineFavoriteRequest(int messageId, String argument) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             onlineFavoritePending = false;
             if (onlineFavoriteItem != null) onlineFavoriteItem.setEnabled(true);
             supportInvalidateOptionsMenu();
-            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.unable_to_connect_to_the_site),
+            String message = argument == null ? getString(messageId) : getString(messageId, argument);
+            FeedbackCenter.show(this, new FeedbackMessage(message,
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
                 "online-favorite-failure", 5000, false, null, null));
         });
@@ -1355,6 +1369,11 @@ public class GalleryActivity extends BaseActivity {
             @Override
             public void onFailure() {
                 finishOnlineFavoriteRequest();
+            }
+
+            @Override
+            public void onRateLimited(long retryAfterMillis) {
+                finishOnlineFavoriteRateLimit(retryAfterMillis);
             }
         });
     }

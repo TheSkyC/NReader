@@ -74,8 +74,14 @@ public class OnlineFavoriteClientTest {
         final CountDownLatch done = new CountDownLatch(1);
         Boolean value;
         boolean failed;
+        long rateLimitedMillis = -1;
         @Override public void onSuccess(boolean favorited) { value = favorited; done.countDown(); }
         @Override public void onFailure() { failed = true; done.countDown(); }
+        @Override public void onRateLimited(long retryAfterMillis) {
+            failed = true;
+            rateLimitedMillis = retryAfterMillis;
+            done.countDown();
+        }
         void await() throws InterruptedException { assertTrue(done.await(5, TimeUnit.SECONDS)); }
     }
 
@@ -1700,6 +1706,7 @@ public class OnlineFavoriteClientTest {
         }), outcome);
         outcome.await();
         assertTrue(outcome.failed);
+        assertEquals(120000, outcome.rateLimitedMillis);
         assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(context, 2042));
     }
 

@@ -73,6 +73,7 @@ public final class OnlineFavoriteClient {
         void onSuccess(boolean favorited);
         void onFailure();
         default void onUncertain() { onFailure(); }
+        default void onRateLimited(long retryAfterMillis) { onFailure(); }
     }
 
     public interface CacheUsageCallback {
@@ -208,6 +209,10 @@ public final class OnlineFavoriteClient {
                 release();
                 result.onFailure();
             }
+            @Override public void onRateLimited(long retryAfterMillis) {
+                release();
+                result.onRateLimited(retryAfterMillis);
+            }
         };
         try {
             if (currentFavorite != null) {
@@ -225,6 +230,9 @@ public final class OnlineFavoriteClient {
                 mutate(context, galleryId, favorited, identity, operationIdentityVersion, client, finished);
             }
             @Override public void onFailure() { finished.onFailure(); }
+            @Override public void onRateLimited(long retryAfterMillis) {
+                finished.onRateLimited(retryAfterMillis);
+            }
             });
         } catch (RuntimeException exception) {
             LogUtility.w("Unable to update online favorite", exception);
@@ -538,6 +546,10 @@ public final class OnlineFavoriteClient {
                 if (removed) notifyStateChanged(galleryId);
                 result.onFailure();
             }
+            @Override public void onRateLimited(long retryAfterMillis) {
+                finishPageMutation(context, activeMutation, false);
+                result.onRateLimited(retryAfterMillis);
+            }
             });
         } catch (RuntimeException exception) {
             if (mutation != null) finishPageMutation(context, mutation, false);
@@ -570,7 +582,9 @@ public final class OnlineFavoriteClient {
                 .enqueue(new Callback() {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException exception) {
-                        if (exception instanceof ApiRateLimitException) result.onFailure();
+                        if (exception instanceof ApiRateLimitException) {
+                            result.onRateLimited(((ApiRateLimitException) exception).getRetryAfterMillis());
+                        }
                         else result.onUncertain();
                     }
 

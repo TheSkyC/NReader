@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.format.DateUtils;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -113,6 +114,17 @@ final class GalleryCardActions {
             public void onFailure() {
                 fail(anchor, current, finished, null);
             }
+
+            @Override
+            public void onRateLimited(long retryAfterMillis) {
+                main.post(() -> {
+                    if (!active(anchor) || !current.getAsBoolean()) return;
+                    finished.run();
+                    showFeedback(anchor, rateLimitMessage(anchor.getContext(), retryAfterMillis),
+                        "gallery-card-action-rate-limit", FeedbackMessage.Category.ERROR,
+                        FeedbackMessage.Priority.NORMAL, 5000, 0, null);
+                });
+            }
             });
     }
 
@@ -182,14 +194,31 @@ final class GalleryCardActions {
             FeedbackMessage.Category category, FeedbackMessage.Priority priority,
             long lifetimeMillis, int actionLabelId, FeedbackMessage.Action action) {
         Context context = anchor.getContext();
+        showFeedback(anchor, context.getString(messageId), key, category, priority, lifetimeMillis,
+            actionLabelId, action);
+    }
+
+    private static void showFeedback(View anchor, String message, String key,
+            FeedbackMessage.Category category, FeedbackMessage.Priority priority,
+            long lifetimeMillis, int actionLabelId, FeedbackMessage.Action action) {
+        Context context = anchor.getContext();
         while (context instanceof ContextWrapper && !(context instanceof GeneralActivity)) {
             context = ((ContextWrapper) context).getBaseContext();
         }
         if (!(context instanceof GeneralActivity)) return;
         GeneralActivity activity = (GeneralActivity) context;
-        FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(messageId), category,
+        FeedbackCenter.show(activity, new FeedbackMessage(message, category,
             priority, key, lifetimeMillis, false,
             actionLabelId == 0 ? null : activity.getString(actionLabelId), action));
+    }
+
+    private static String rateLimitMessage(Context context, long retryAfterMillis) {
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            String time = DateUtils.formatDateTime(context, System.currentTimeMillis() + retryAfterMillis,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            return context.getString(R.string.api_rate_limited_until, time);
+        }
+        return context.getString(R.string.api_rate_limited);
     }
 
     static void download(View anchor, GenericGallery gallery, BooleanSupplier current, Runnable finished) {
