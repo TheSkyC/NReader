@@ -269,7 +269,7 @@ public class ArchiveRequestClientTest {
         assertEquals("NONE", state());
     }
 
-    @Test public void sharedLocalRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
+    @Test public void interceptorRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
         Global.client = new OkHttpClient.Builder()
             .addInterceptor(new ApiAuthInterceptor(context))
             .addNetworkInterceptor(chain -> { throw new ApiRateLimitException(23001, true); })
@@ -282,7 +282,7 @@ public class ArchiveRequestClientTest {
         assertEquals("NONE", state());
     }
 
-    @Test public void sharedServerRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
+    @Test public void observedRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
         Global.client = new OkHttpClient.Builder()
             .addInterceptor(new ApiAuthInterceptor(context))
             .addNetworkInterceptor(chain -> { throw new ApiRateLimitException(23001, false); })

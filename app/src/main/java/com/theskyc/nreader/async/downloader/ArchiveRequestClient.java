@@ -144,8 +144,7 @@ public final class ArchiveRequestClient {
                 throw new IOException("Archive response handling failed: " + error.getClass().getSimpleName());
             }
         } catch (ApiRateLimitException error) {
-            // Local reservations fail before network I/O; server 429s are consumed by
-            // the shared interceptor. Neither outcome leaves the POST result ambiguous.
+            // A definitive rate-limit result can be retried without treating the POST as unknown.
             explicitRejection = true;
             throw new ArchiveRequestException(429, retryAfterHeader(error.getRetryAfterMillis()),
                 "Archive request rate limited");
