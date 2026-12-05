@@ -3,11 +3,16 @@ package com.theskyc.nreader.async.downloader;
 
 import android.app.Application;
 import android.content.Context;
+import android.os.Looper;
 
+import androidx.annotation.NonNull;
 import androidx.work.ListenableWorker;
 import androidx.work.Configuration;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkerFactory;
+import androidx.work.WorkerParameters;
 import androidx.work.testing.TestWorkerBuilder;
 import androidx.work.testing.TestDriver;
 import androidx.work.testing.WorkManagerTestInitHelper;
@@ -51,6 +56,8 @@ public class DownloadRetrySchedulingTest {
     private Context context;
     private DatabaseHelper database;
     private ExecutorService workExecutor;
+    private static CountDownLatch blockingWorkerStarted;
+    private static CountDownLatch releaseBlockingWorker;
 
     @Before
     public void setUp() throws IOException {
@@ -62,14 +69,23 @@ public class DownloadRetrySchedulingTest {
         Global.initFromShared(context);
         DownloadTaskStore.restore(null, () -> { });
         workExecutor = Executors.newFixedThreadPool(4);
+        WorkerFactory workerFactory = new WorkerFactory() {
+            @Override public ListenableWorker createWorker(Context appContext, String workerClassName,
+                                                            WorkerParameters parameters) {
+                return workerClassName.equals(BlockingRecoveryWorker.class.getName())
+                    ? new BlockingRecoveryWorker(appContext, parameters) : null;
+            }
+        };
         WorkManagerTestInitHelper.initializeTestWorkManager(context,
-            new Configuration.Builder().setExecutor(workExecutor).build(),
+            new Configuration.Builder().setExecutor(workExecutor).setWorkerFactory(workerFactory).build(),
             WorkManagerTestInitHelper.ExecutorsMode.PRESERVE_EXECUTORS);
     }
 
     @After
     public void tearDown() throws IOException {
         workExecutor.shutdownNow();
+        blockingWorkerStarted = null;
+        releaseBlockingWorker = null;
         DownloadTaskStore.restore(null, () -> { });
         Global.client = null;
         database.close();
@@ -117,6 +133,67 @@ public class DownloadRetrySchedulingTest {
                 .findFirst().orElseThrow(AssertionError::new).getId());
         } finally {
             workerLock.unlock();
+        }
+    }
+
+    @Test
+    public void runningRecoveryChainReusesAndCancelsBlockedSuccessorAfterReconciliation() throws Exception {
+        blockingWorkerStarted = new CountDownLatch(1);
+        releaseBlockingWorker = new CountDownLatch(1);
+        WorkManager manager = WorkManager.getInstance(context);
+        OneTimeWorkRequest blocker = new OneTimeWorkRequest.Builder(BlockingRecoveryWorker.class).build();
+        manager.enqueueUniqueWork("download-queue-recovery", androidx.work.ExistingWorkPolicy.KEEP, blocker)
+            .getResult().get(5, TimeUnit.SECONDS);
+        TestDriver driver = WorkManagerTestInitHelper.getTestDriver(context);
+        assertNotNull(driver);
+        driver.setInitialDelayMet(blocker.getId());
+        long startDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (blockingWorkerStarted.getCount() != 0 && System.nanoTime() < startDeadline) {
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            Thread.sleep(10);
+        }
+        assertEquals("recovery worker did not start", 0L, blockingWorkerStarted.getCount());
+
+        DownloadGalleryV2 worker = TestWorkerBuilder.from(context, DownloadGalleryV2.class, Runnable::run).build();
+        assertEquals(ListenableWorker.Result.success(), worker.doWork());
+
+        List<WorkInfo> chain = manager.getWorkInfosForUniqueWork("download-queue-recovery")
+            .get(5, TimeUnit.SECONDS);
+        WorkInfo successor = chain.stream().filter(info -> !info.getId().equals(blocker.getId()))
+            .findFirst().orElseThrow(AssertionError::new);
+        assertEquals(WorkInfo.State.CANCELLED,
+            manager.getWorkInfoById(successor.getId()).get(5, TimeUnit.SECONDS).getState());
+
+        releaseBlockingWorker.countDown();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        WorkInfo parent;
+        do {
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+            parent = manager.getWorkInfoById(blocker.getId()).get(5, TimeUnit.SECONDS);
+            if (parent.getState() == WorkInfo.State.RUNNING) Thread.sleep(10);
+        } while (parent.getState() == WorkInfo.State.RUNNING && System.nanoTime() < deadline);
+        assertEquals(WorkInfo.State.SUCCEEDED, parent.getState());
+        assertEquals(0, manager.getWorkInfosByTag("download-queue-recovery").get(5, TimeUnit.SECONDS)
+            .stream().filter(info -> info.getState() == WorkInfo.State.ENQUEUED
+                || info.getState() == WorkInfo.State.BLOCKED || info.getState() == WorkInfo.State.RUNNING).count());
+    }
+
+    public static final class BlockingRecoveryWorker extends androidx.work.Worker {
+        public BlockingRecoveryWorker(Context context, WorkerParameters parameters) {
+            super(context, parameters);
+        }
+
+        @NonNull @Override public Result doWork() {
+            CountDownLatch started = blockingWorkerStarted;
+            CountDownLatch release = releaseBlockingWorker;
+            if (started == null || release == null) return Result.failure();
+            started.countDown();
+            try {
+                return release.await(10, TimeUnit.SECONDS) ? Result.success() : Result.failure();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return Result.retry();
+            }
         }
     }
 
