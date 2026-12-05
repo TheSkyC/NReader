@@ -16,7 +16,7 @@ public class DownloadQueue {
     }
 
     static boolean add(GalleryDownloaderManager x, long expectedGeneration) {
-        DownloadTaskStore.loadIntoQueue(x.downloader().getApplicationContext());
+        DownloadTaskStore.loadIntoQueue(x.downloader().getApplicationContext(), false);
         int id = x.downloader().getId();
         while (true) {
             synchronized (DownloadQueue.class) {
@@ -65,7 +65,7 @@ public class DownloadQueue {
     public static synchronized void replaceAfterRestore(Context context) {
         for (GalleryDownloaderManager task : downloadQueue) task.downloader().abandon();
         downloadQueue.clear();
-        if (context != null) DownloadGalleryV2.loadDownloads(context);
+        if (context != null) DownloadGalleryV2.loadDownloads(context, false);
     }
 
     public static GalleryDownloaderV2 fetchForData() {

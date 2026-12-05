@@ -76,6 +76,32 @@ public class DownloadQueueRecoveryTest {
         assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), task.snapshot()));
     }
 
+    private void insertPendingArchiveAttempt() {
+        database.getWritableDatabase().execSQL("INSERT INTO DownloadTasks "
+            + "(id_gallery, task_id, range_start, range_end, title, state, failure, queue_order, "
+            + "download_mode, archive_phase, archive_state, archive_attempt_id) VALUES "
+            + "(730, '0123456789abcdef0123456789abcdef', 0, 0, 'Archive', 'PAUSED', 'NONE', 1, "
+            + "'ARCHIVE_ZIP', 'REQUESTING_ARCHIVE', 'REQUESTING', 'fedcba9876543210fedcba9876543210')");
+    }
+
+    @Test
+    public void ordinaryQueueRefreshPreservesInFlightArchiveAttemptUntilRecovery() {
+        insertPendingArchiveAttempt();
+        DownloadTaskStore.loadIntoQueue(context, false);
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT archive_state FROM DownloadTasks WHERE id_gallery=730", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("REQUESTING", cursor.getString(0));
+        }
+
+        DownloadTaskStore.loadIntoQueue(context, true);
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT archive_state FROM DownloadTasks WHERE id_gallery=730", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("UNKNOWN", cursor.getString(0));
+        }
+    }
+
     @Test
     public void archiveManagerQueuesWholeGalleryAsArchiveTask() throws Exception {
         Gallery gallery = new Gallery(context, "{\"id\":730,\"num_pages\":3,"

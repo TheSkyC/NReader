@@ -130,10 +130,14 @@ public class DownloadGalleryV2 extends Worker {
     }
 
     public static void loadDownloads(Context context) {
+        loadDownloads(context, true);
+    }
+
+    public static void loadDownloads(Context context, boolean recoverInFlightArchiveAttempts) {
         Context application = context.getApplicationContext();
         DownloadTaskStore.execute(() -> {
             try {
-                DownloadTaskStore.loadIntoQueue(application);
+                DownloadTaskStore.loadIntoQueue(application, recoverInFlightArchiveAttempts);
                 startWork(application);
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to restore download queue", exception);

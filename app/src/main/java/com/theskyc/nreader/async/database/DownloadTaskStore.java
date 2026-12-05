@@ -54,6 +54,7 @@ public final class DownloadTaskStore {
     private static final Object hydrationLock = new Object();
     private static final AtomicLong generation = new AtomicLong();
     private static long loadedGeneration = -1;
+    private static long recoveredGeneration = -1;
 
     private DownloadTaskStore() {}
 
@@ -315,12 +316,19 @@ public final class DownloadTaskStore {
     }
 
     public static void loadIntoQueue(Context context) {
+        loadIntoQueue(context, true);
+    }
+
+    public static void loadIntoQueue(Context context, boolean recoverInFlightArchiveAttempts) {
         synchronized (hydrationLock) {
             long currentGeneration = generation.get();
-            if (loadedGeneration == currentGeneration) return;
+            if (loadedGeneration == currentGeneration
+                && (!recoverInFlightArchiveAttempts || recoveredGeneration == currentGeneration)) return;
             List<GalleryDownloaderManager> tasks;
             synchronized (storageLock) {
-                Database.getDatabase().execSQL("UPDATE DownloadTasks SET archive_state='UNKNOWN', archive_phase='REQUEST_OUTCOME_UNKNOWN' WHERE archive_state='REQUESTING'");
+                if (recoverInFlightArchiveAttempts && recoveredGeneration != currentGeneration) {
+                    Database.getDatabase().execSQL("UPDATE DownloadTasks SET archive_state='UNKNOWN', archive_phase='REQUEST_OUTCOME_UNKNOWN' WHERE archive_state='REQUESTING'");
+                }
                 tasks = loadLocked(context);
                 for (GalleryDownloaderManager task : tasks) {
                     if (!task.downloader().persistRestoredState())
@@ -329,6 +337,7 @@ public final class DownloadTaskStore {
             }
             for (GalleryDownloaderManager task : tasks) DownloadQueue.addRestored(task);
             loadedGeneration = currentGeneration;
+            if (recoverInFlightArchiveAttempts) recoveredGeneration = currentGeneration;
         }
     }
 
