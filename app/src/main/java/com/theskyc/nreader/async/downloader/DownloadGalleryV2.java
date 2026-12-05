@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.ExistingWorkPolicy;
+import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import androidx.work.WorkRequest;
 import androidx.work.Worker;
@@ -42,6 +43,7 @@ import java.util.concurrent.TimeoutException;
 public class DownloadGalleryV2 extends Worker {
     private static final ReentrantLock lock = new ReentrantLock();
     private static final Object enqueueHandoff = new Object();
+    private static final Object recoveryScheduleLock = new Object();
     private static final String RECOVERY_WORK_NAME = "download-queue-recovery";
     private volatile GalleryDownloaderV2 currentDownload;
 
@@ -240,20 +242,30 @@ public class DownloadGalleryV2 extends Worker {
 
     @Nullable
     private static UUID scheduleRecovery(Context context) {
-        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DownloadRetryWorker.class)
-            .addTag("download-queue-recovery")
-            .setInitialDelay(15, TimeUnit.MINUTES).build();
-        try {
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                RECOVERY_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
-                .getResult().get(15, TimeUnit.SECONDS);
-            return request.getId();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-        } catch (ExecutionException | TimeoutException | RuntimeException exception) {
-            LogUtility.e("Unable to schedule download queue recovery", exception);
+        synchronized (recoveryScheduleLock) {
+            try {
+                WorkManager manager = WorkManager.getInstance(context);
+                List<WorkInfo> existing = manager.getWorkInfosForUniqueWork(RECOVERY_WORK_NAME)
+                    .get(15, TimeUnit.SECONDS);
+                for (WorkInfo info : existing) {
+                    if (info.getState() == WorkInfo.State.ENQUEUED) return info.getId();
+                }
+                ExistingWorkPolicy policy = existing.stream()
+                    .anyMatch(info -> info.getState() == WorkInfo.State.RUNNING)
+                    ? ExistingWorkPolicy.APPEND_OR_REPLACE : ExistingWorkPolicy.KEEP;
+                OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DownloadRetryWorker.class)
+                    .addTag("download-queue-recovery")
+                    .setInitialDelay(15, TimeUnit.MINUTES).build();
+                manager.enqueueUniqueWork(RECOVERY_WORK_NAME, policy, request)
+                    .getResult().get(15, TimeUnit.SECONDS);
+                return request.getId();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+                LogUtility.e("Unable to schedule download queue recovery", exception);
+            }
+            return null;
         }
-        return null;
     }
 
     private boolean scheduleWaitingTasks(Set<GalleryDownloaderV2> scheduled) {

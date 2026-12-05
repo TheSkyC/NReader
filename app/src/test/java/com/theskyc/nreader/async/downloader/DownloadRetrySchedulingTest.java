@@ -99,6 +99,13 @@ public class DownloadRetrySchedulingTest {
         workerLock.lock();
         try {
             DownloadGalleryV2.enqueue(context, new GalleryDownloaderManager(context, "First", null, 830));
+            CountDownLatch firstStored = new CountDownLatch(1);
+            DownloadTaskStore.execute(firstStored::countDown);
+            assertTrue(firstStored.await(10, TimeUnit.SECONDS));
+            WorkInfo first = WorkManager.getInstance(context).getWorkInfosByTag("download-queue-recovery")
+                .get(5, TimeUnit.SECONDS).stream()
+                .filter(item -> item.getState() == WorkInfo.State.ENQUEUED)
+                .findFirst().orElseThrow(AssertionError::new);
             DownloadGalleryV2.enqueue(context, new GalleryDownloaderManager(context, "Second", null, 831));
             CountDownLatch stored = new CountDownLatch(1);
             DownloadTaskStore.execute(stored::countDown);
@@ -106,6 +113,8 @@ public class DownloadRetrySchedulingTest {
             List<WorkInfo> recovery = WorkManager.getInstance(context).getWorkInfosByTag("download-queue-recovery")
                 .get(5, TimeUnit.SECONDS);
             assertEquals(1, recovery.stream().filter(item -> item.getState() == WorkInfo.State.ENQUEUED).count());
+            assertEquals(first.getId(), recovery.stream().filter(item -> item.getState() == WorkInfo.State.ENQUEUED)
+                .findFirst().orElseThrow(AssertionError::new).getId());
         } finally {
             workerLock.unlock();
         }
