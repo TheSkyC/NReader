@@ -98,15 +98,13 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         boolean anonymous = request.header("Authorization") == null;
         if (operation.startsWith("account-") && anonymous) return chain.proceed(request);
         if ("archive".equals(operation)) {
-            return proceedArchiveWithServerAuthority(chain, request, policy.archiveWindowMillis);
+            return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis);
         }
         if (operation.startsWith("account-")) {
             SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(
                 operation.substring("account-".length()));
             if (accountLimit == null) throw new IOException("Missing account API rate-limit policy");
-            List<ApiRateLimiter.Rule> accountRules = Collections.singletonList(new ApiRateLimiter.Rule(
-                operation, accountLimit.limit, accountLimit.windowMillis));
-            return proceedWithLimits(chain, request, accountRules);
+            return proceedServerAuthoritative(chain, request, accountLimit.windowMillis);
         }
         int limit;
         long window;
@@ -134,7 +132,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         return proceedWithLimits(chain, request, rules);
     }
 
-    private Response proceedArchiveWithServerAuthority(Chain chain, Request request, long fallbackWindow)
+    private Response proceedServerAuthoritative(Chain chain, Request request, long fallbackWindow)
         throws IOException {
         Response response = chain.proceed(request);
         if (response.code() != 429) return response;

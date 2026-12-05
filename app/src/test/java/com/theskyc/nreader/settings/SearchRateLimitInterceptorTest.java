@@ -212,7 +212,7 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
-    @Test public void accountReadOperationsUseAuthenticatedConservativeBuckets() throws Exception {
+    @Test public void accountReadOperationsDoNotInventPrincipalBuckets() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
@@ -221,17 +221,32 @@ public class SearchRateLimitInterceptorTest {
         try (FixtureServer server = new FixtureServer()) {
             for (int count = 0; count < 15; count++)
                 send(client, server, "/api/v2/favorites?page=" + (count + 1), true).close();
-            try {
-                send(client, server, "/api/v2/favorites?page=16", true).close();
-                fail("Expected account favorite limit");
-            } catch (ApiRateLimitException expected) {
-                assertEquals(60000, expected.getRetryAfterMillis());
-                assertEquals(true, expected.isLocal());
-            }
+            send(client, server, "/api/v2/favorites?page=16", true).close();
             send(client, server, "/api/v2/blacklist", true).close();
             send(client, server, "/api/v2/blacklist/ids", true).close();
             send(client, server, "/api/v2/favorites", false).close();
-            assertEquals(18, server.requests.get());
+            assertEquals(19, server.requests.get());
+        }
+    }
+
+    @Test public void accountReadServer429DoesNotCreateLocalPrincipalDelay() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 15, 60, 8, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                send(client, server, "/api/v2/favorites", true).close();
+                fail("Expected server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            send(client, server, "/api/v2/favorites", true).close();
+            assertEquals(2, server.requests.get());
         }
     }
 
