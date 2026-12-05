@@ -121,7 +121,8 @@ public class Importer {
             throw new IOException("Can't import Database, don't have database connection yet");
         db.beginTransaction();
         try (JsonReader reader = JsonStringGuard.open(stream, BackupArchive.MAX_DATABASE_BYTES)) {
-            try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE archive_state!='NONE' OR archive_attempt_id IS NOT NULL OR archive_binding IS NOT NULL LIMIT 1", null)) {
+            try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE download_mode='ARCHIVE_ZIP'"
+                + " OR archive_state!='NONE' OR archive_attempt_id IS NOT NULL OR archive_binding IS NOT NULL LIMIT 1", null)) {
                 if (pending.moveToFirst()) throw new IOException("Archive tasks cannot be replaced yet");
             }
             reader.beginObject();

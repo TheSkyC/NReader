@@ -37,6 +37,7 @@ public final class DownloadTaskStore {
         + "attempt_in_flight INTEGER NOT NULL DEFAULT 0 CHECK(attempt_in_flight BETWEEN 0 AND 2),"
         + "download_mode TEXT NOT NULL DEFAULT 'PAGES' CHECK(download_mode IN ('PAGES','ARCHIVE_ZIP')),"
         + "archive_phase TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_phase IN ('NONE','QUEUED','WAITING_QUOTA','REQUESTING_ARCHIVE','TRANSFERRING','VALIDATING','PUBLISHING','FINISHED','PAUSED','FAILED','CANCELED','REQUEST_OUTCOME_UNKNOWN')),"
+        + "archive_429_retries INTEGER NOT NULL DEFAULT 0 CHECK(archive_429_retries BETWEEN 0 AND 1),"
         + "archive_staging TEXT CHECK(archive_staging IS NULL OR length(archive_staging)=32),"
         + "archive_verified_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_verified_pages >= 0),"
         + "archive_total_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_total_pages >= 0),"
@@ -368,7 +369,7 @@ public final class DownloadTaskStore {
                     + " OR (download_mode='ARCHIVE_ZIP' AND (archive_state='UNKNOWN'"
                     + " OR (archive_state='REQUESTING' AND archive_phase IN ('TRANSFERRING','VALIDATING','PUBLISHING'))"
                     + " OR (archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL"
-                    + " AND archive_phase IN ('QUEUED','FAILED','PAUSED'))))",
+                    + " AND archive_phase IN ('QUEUED','WAITING_QUOTA','FAILED','PAUSED'))))",
                 null, null, null, "queue_order, id_gallery")) {
             while (cursor.moveToNext()) {
                 try {
@@ -442,6 +443,11 @@ public final class DownloadTaskStore {
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_verified_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_verified_pages >= 0)");
         if (!hasColumn(db, TABLE_NAME, "archive_total_pages"))
             db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_total_pages INTEGER NOT NULL DEFAULT 0 CHECK(archive_total_pages >= 0)");
+    }
+
+    public static void addArchiveRateLimitRetryColumn(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "archive_429_retries"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_429_retries INTEGER NOT NULL DEFAULT 0 CHECK(archive_429_retries BETWEEN 0 AND 1)");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {

@@ -113,6 +113,15 @@ public class ImporterTest {
     }
 
     @Test
+    public void queuedArchiveTaskBlocksDatabaseReplacement() throws Exception {
+        database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
+            + " queue_order, download_mode, archive_phase) VALUES"
+            + " (126, 0, 1, 'Queued archive', 'NOT_STARTED', 'NONE', 1, 'ARCHIVE_ZIP', 'QUEUED')");
+        assertThrows(IOException.class, () -> restore("{\"Resume\":[]}"));
+        assertEquals(7, Queries.ResumeTable.pageFromId(123));
+    }
+
+    @Test
     public void tagLanguagePreferenceRoundTripsThroughBackup() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         File backup = new File(app.getCacheDir(), "tag-language-backup.zip");

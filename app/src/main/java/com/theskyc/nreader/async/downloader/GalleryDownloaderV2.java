@@ -50,6 +50,7 @@ import okhttp3.Response;
 import okhttp3.Call;
 
 public class GalleryDownloaderV2 {
+    private static final int MAX_ARCHIVE_429_RETRIES = 1;
     public static final String DUPLICATE_EXTENSION = ".DUP";
     public static final Pattern ID_FILE = Pattern.compile("^\\.\\d{1,6}$");
     private final Context context;
@@ -84,6 +85,7 @@ public class GalleryDownloaderV2 {
     private String metadata;
     private long queueOrder = System.currentTimeMillis();
     private int metadataAttempts;
+    private int archive429Retries;
     private int retryPage = -1;
     private int pageAttempts;
     private boolean metadataAttemptInFlight;
@@ -273,7 +275,9 @@ public class GalleryDownloaderV2 {
         if (!persistenceEnabled) return true;
         try {
             if (downloadMode == DownloadMode.ARCHIVE_ZIP
-                && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED) {
+                && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED
+                && archivePhase != ArchivePhase.WAITING_QUOTA && archivePhase != ArchivePhase.FAILED
+                && archivePhase != ArchivePhase.PAUSED) {
                 return DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
                     status.name(), failure.name(), archivePhase.name());
             }
@@ -327,6 +331,7 @@ public class GalleryDownloaderV2 {
             values.put("attempt_in_flight", metadataAttemptInFlight ? 1 : pageAttemptInFlight ? 2 : 0);
             values.put("download_mode", downloadMode.name());
             values.put("archive_phase", archivePhase.name());
+            values.put("archive_429_retries", archive429Retries);
             values.put("archive_staging", archiveStaging);
             values.put("archive_verified_pages", archiveVerifiedPages);
             values.put("archive_total_pages", archiveTotalPages);
@@ -384,6 +389,8 @@ public class GalleryDownloaderV2 {
         if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
         int phaseColumn = cursor.getColumnIndex("archive_phase");
         if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
+        int archiveRetryColumn = cursor.getColumnIndex("archive_429_retries");
+        if (archiveRetryColumn >= 0) downloader.archive429Retries = cursor.getInt(archiveRetryColumn);
         int archiveAttemptColumn = cursor.getColumnIndex("archive_attempt_id");
         if (archiveAttemptColumn >= 0 && !cursor.isNull(archiveAttemptColumn))
             downloader.archiveAttemptId = cursor.getString(archiveAttemptColumn);
@@ -731,6 +738,10 @@ public class GalleryDownloaderV2 {
             if (!waiting || failed) {
                 metadataAttempts = 0;
                 pageAttempts = 0;
+                if (downloadMode == DownloadMode.ARCHIVE_ZIP && failed) {
+                    archive429Retries = 0;
+                    archivePhase = ArchivePhase.QUEUED;
+                }
             }
             if (!waiting) {
                 retryAt = 0;
@@ -1182,6 +1193,7 @@ public class GalleryDownloaderV2 {
                 failure = DownloadFailure.fromHttpCode(response.statusCode);
                 retryAfter = response.retryAfter;
                 retryAfterMillis = ApiRateLimiter.parseRetryAfter(retryAfter, System.currentTimeMillis());
+                if (response.statusCode == 429 && scheduleArchiveRateLimitRetry()) return;
             } else if (exception instanceof ArchivePublicationException) {
                 ArchivePublicationException publication = (ArchivePublicationException) exception;
                 if (publication.kind == ArchivePublicationException.Kind.CANCELED) return;
@@ -1199,6 +1211,14 @@ public class GalleryDownloaderV2 {
             }
             fail();
         }
+    }
+
+    private boolean scheduleArchiveRateLimitRetry() {
+        if (archive429Retries >= MAX_ARCHIVE_429_RETRIES || retryAfterMillis <= 0) return false;
+        archive429Retries++;
+        archivePhase = ArchivePhase.WAITING_QUOTA;
+        retryAfterFailure(1);
+        return status == Status.NOT_STARTED && isWaitingForRetry();
     }
 
     private void publishArchiveFromStaging(File staging, String attemptId, BooleanSupplier current) throws IOException {

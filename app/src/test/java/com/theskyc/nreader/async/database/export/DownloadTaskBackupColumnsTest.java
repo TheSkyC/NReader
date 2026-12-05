@@ -41,6 +41,17 @@ public class DownloadTaskBackupColumnsTest {
     }
 
     @Test
+    public void exportRejectsQueuedArchiveTaskBeforeRequest() {
+        try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
+            database.execSQL(DownloadTaskStore.CREATE_TABLE);
+            database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
+                + " queue_order, download_mode, archive_phase) VALUES"
+                + " (126, 0, 2, 'Queued archive', 'NOT_STARTED', 'NONE', 1, 'ARCHIVE_ZIP', 'QUEUED')");
+            assertThrows(IOException.class, () -> BackupTags.exportRows(database, DownloadTaskStore.TABLE_NAME));
+        }
+    }
+
+    @Test
     public void exportRetainsPortableTaskFieldsWithoutLocalClockIdentity() throws Exception {
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
             database.execSQL(DownloadTaskStore.CREATE_TABLE);

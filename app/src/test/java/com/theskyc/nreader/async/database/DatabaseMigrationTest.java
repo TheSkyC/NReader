@@ -29,6 +29,27 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class DatabaseMigrationTest {
     @Test
+    public void version37TasksGainArchiveRateLimitRetryBudget() {
+        Context context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            database.execSQL("DROP TABLE DownloadTasks");
+            database.execSQL(DownloadTaskStore.CREATE_TABLE.replace(
+                "archive_429_retries INTEGER NOT NULL DEFAULT 0 CHECK(archive_429_retries BETWEEN 0 AND 1),", ""));
+            database.execSQL("INSERT INTO DownloadTasks (id_gallery, range_start, range_end, title, state, failure,"
+                + " queue_order, download_mode, archive_phase) VALUES"
+                + " (123, 0, 1, 'Existing archive', 'NOT_STARTED', 'NONE', 1, 'ARCHIVE_ZIP', 'QUEUED')");
+            database.setVersion(37);
+        }
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
+            assertEquals(0, scalar(database, "SELECT archive_429_retries FROM DownloadTasks WHERE id_gallery=123"));
+        }
+    }
+
+    @Test
     public void version35UnresolvedAttemptRemainsUnbound() {
         Context context = RuntimeEnvironment.getApplication();
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME);

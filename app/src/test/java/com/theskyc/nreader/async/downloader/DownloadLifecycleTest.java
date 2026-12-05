@@ -407,6 +407,49 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void archiveRateLimitWaitIsPersistedAndAutomaticallyScheduledOnlyOnce() throws Exception {
+        Gallery gallery = new Gallery(context, "{\"id\":123,\"num_pages\":1,\"title\":{\"pretty\":\"Archive retry\"},"
+            + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Archive retry", null, 123);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "setGallery",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(Gallery.class, gallery));
+        downloader.configureArchiveDownload();
+        downloader.enablePersistence();
+        assertTrue(downloader.createNow());
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "failure", DownloadFailure.RATE_LIMIT);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAfterMillis", 60000L);
+        long before = System.currentTimeMillis();
+
+        assertTrue((boolean) org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader,
+            "scheduleArchiveRateLimitRetry"));
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.WAITING_QUOTA, downloader.getArchivePhase());
+        assertTrue(downloader.isWaitingForRetry());
+        assertTrue(downloader.snapshot().getAsLong("retry_at") >= before + 60000);
+        assertEquals(1, downloader.snapshot().getAsInteger("archive_429_retries").intValue());
+
+        CountDownLatch stored = new CountDownLatch(1);
+        DownloadTaskStore.execute(stored::countDown);
+        assertTrue(stored.await(5, TimeUnit.SECONDS));
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(task -> task.downloader().getId() == 123).findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(1, restored.snapshot().getAsInteger("archive_429_retries").intValue());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.WAITING_QUOTA, restored.getArchivePhase());
+        assertTrue(restored.isWaitingForRetry());
+
+        restored.setStatus(GalleryDownloaderV2.Status.DOWNLOADING);
+        org.robolectric.util.ReflectionHelpers.setField(restored, "archivePhase", GalleryDownloaderV2.ArchivePhase.REQUESTING_ARCHIVE);
+        org.robolectric.util.ReflectionHelpers.setField(restored, "retryAfterMillis", 60000L);
+        assertFalse((boolean) org.robolectric.util.ReflectionHelpers.callInstanceMethod(restored,
+            "scheduleArchiveRateLimitRetry"));
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(restored, "fail");
+        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.FAILED, restored.getArchivePhase());
+        assertEquals(1, restored.snapshot().getAsInteger("archive_429_retries").intValue());
+    }
+
+    @Test
     public void successfulMetadataResetsAttemptsForRecovery() throws Exception {
         GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Metadata recovery", null, 123);
         task.enablePersistence();
