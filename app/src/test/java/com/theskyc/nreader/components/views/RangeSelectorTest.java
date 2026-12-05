@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -126,12 +127,15 @@ public class RangeSelectorTest {
 
         RadioGroup scope = dialog.findViewById(R.id.download_scope_group);
         RadioGroup modes = dialog.findViewById(R.id.download_mode_group);
+        ViewGroup sections = (ViewGroup) scope.getParent();
+        assertTrue(sections.indexOfChild(scope) < sections.indexOfChild(modes));
         View archive = dialog.findViewById(R.id.download_mode_archive);
         View range = dialog.findViewById(R.id.download_range_group);
         TextView hint = dialog.findViewById(R.id.download_mode_hint);
 
         assertEquals(R.id.download_scope_all, scope.getCheckedRadioButtonId());
         assertEquals(R.id.download_mode_pages, modes.getCheckedRadioButtonId());
+        assertEquals(View.VISIBLE, archive.getVisibility());
         assertTrue(archive.isEnabled());
         assertEquals(View.GONE, range.getVisibility());
         assertEquals(activity.getString(R.string.download_mode_pages_hint), hint.getText().toString());

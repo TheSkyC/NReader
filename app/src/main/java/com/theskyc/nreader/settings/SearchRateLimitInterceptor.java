@@ -20,6 +20,7 @@ import okhttp3.Response;
 
 /** Applies reviewed API quotas after authentication has selected the credentials. */
 public final class SearchRateLimitInterceptor implements Interceptor {
+    private static final long MUTATION_FALLBACK_WINDOW_MILLIS = 60_000;
     private static final class LimiterHolder {
         static final ApiRateLimiter LIMITER = new ApiRateLimiter(new ApiRateLimiter.Clock() {
             @Override public long elapsedMillis() { return SystemClock.elapsedRealtime(); }
@@ -67,6 +68,14 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     private static String operation(Request request) {
         String path = request.url().encodedPath();
         if ("GET".equals(request.method()) && "/api/v2/user".equals(path)) return "account-user-profile";
+        if (("POST".equals(request.method()) || "DELETE".equals(request.method()))
+            && path.matches("/api/v2/galleries/[0-9]+/favorite")) return "account-favorite-mutation";
+        if ("POST".equals(request.method()) && "/api/v2/blacklist".equals(path))
+            return "account-blacklist-mutation";
+        if ("POST".equals(request.method()) && path.matches("/api/v2/galleries/[0-9]+/comments"))
+            return "account-comment-mutation";
+        if ("DELETE".equals(request.method()) && path.matches("/api/v2/comments/[0-9]+"))
+            return "account-comment-mutation";
         if ("POST".equals(request.method()) && path.matches("/api/v2/galleries/[0-9]+/download")) {
             List<String> formats = request.url().queryParameterValues("format");
             if (formats.size() != 1 || !"torrent".equals(formats.get(0))) return "archive";
@@ -104,6 +113,9 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         }
         if ("archive".equals(operation)) {
             return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis, operation);
+        }
+        if (operation.endsWith("-mutation")) {
+            return proceedServerAuthoritative(chain, request, MUTATION_FALLBACK_WINDOW_MILLIS, operation);
         }
         if (operation.startsWith("account-")) {
             SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(

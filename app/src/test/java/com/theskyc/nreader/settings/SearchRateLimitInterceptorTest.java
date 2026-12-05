@@ -91,6 +91,14 @@ public class SearchRateLimitInterceptorTest {
         return client.newCall(request.build()).execute();
     }
 
+    private static Response postMutation(OkHttpClient client, FixtureServer server, String path,
+                                         String method, String authorization) throws Exception {
+        Request.Builder request = new Request.Builder().url(server.url(path))
+            .method(method, "DELETE".equals(method) ? null : okhttp3.RequestBody.create("{}", null));
+        if (authorization != null) request.header("Authorization", authorization);
+        return client.newCall(request.build()).execute();
+    }
+
     @Test public void archiveDoesNotInventLocalPrincipalBuckets() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
@@ -132,6 +140,36 @@ public class SearchRateLimitInterceptorTest {
             assertEquals(1, server.requests.get());
             clock.elapsed += 120000;
             postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
+            assertEquals(2, server.requests.get());
+        }
+    }
+
+    @Test public void mutationServer429CreatesCooldownWithoutLocalReplayPolicy() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                postMutation(client, server, "/api/v2/galleries/1/favorite", "POST", "User first").close();
+                fail("Expected server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            try {
+                postMutation(client, server, "/api/v2/galleries/2/favorite", "DELETE", "User second").close();
+                fail("Expected shared mutation cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+            clock.elapsed += 120000;
+            postMutation(client, server, "/api/v2/galleries/2/favorite", "DELETE", "User second").close();
             assertEquals(2, server.requests.get());
         }
     }
