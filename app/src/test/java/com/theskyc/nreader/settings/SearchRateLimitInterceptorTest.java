@@ -340,6 +340,41 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void serverAuthoritativeOperationsUsePolicyFallbackForZeroRetryAfter() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 15, 60, 8, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            server.retryAfter = "0";
+            try {
+                postArchive(client, server, "/api/v2/galleries/1/download?format=zip", "User first").close();
+                fail("Expected archive server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(300000, expected.getRetryAfterMillis());
+            }
+
+            clock.elapsed += 300000;
+            try {
+                postMutation(client, server, "/api/v2/galleries/1/favorite", "POST", "User first").close();
+                fail("Expected mutation server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+            }
+
+            clock.elapsed += 60000;
+            try {
+                send(client, server, "/api/v2/favorites", true).close();
+                fail("Expected account read server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+            }
+            assertEquals(3, server.requests.get());
+        }
+    }
+
     @Test public void userProfileUsesSharedServerCooldownWithoutPrincipalBuckets() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
