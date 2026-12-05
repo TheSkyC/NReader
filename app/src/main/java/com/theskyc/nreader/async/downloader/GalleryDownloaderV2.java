@@ -1111,7 +1111,9 @@ public class GalleryDownloaderV2 {
             return;
         }
         onStart();
-        if (!setArchivePhase(ArchivePhase.REQUESTING_ARCHIVE, 0, gallery.getPageCount())) {
+        final boolean resumeProcessing = archivePhase == ArchivePhase.TRANSFERRING
+            || archivePhase == ArchivePhase.VALIDATING || archivePhase == ArchivePhase.PUBLISHING;
+        if (!resumeProcessing && !setArchivePhase(ArchivePhase.REQUESTING_ARCHIVE, 0, gallery.getPageCount())) {
             failure = DownloadFailure.STORAGE;
             fail();
             return;
@@ -1120,52 +1122,53 @@ public class GalleryDownloaderV2 {
         BooleanSupplier current = () -> isRunning() && !stopRequested.getAsBoolean();
         final boolean[] published = {false};
         try {
-            String previousAttempt = DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId)
-                ? archiveAttemptId : null;
-            ArchiveRequestClient.request(context, taskGeneration, id, taskId, previousAttempt, current,
-                new ArchiveRequestClient.ResponseConsumer() {
-                    @Override
-                    public void accept(@NonNull okhttp3.HttpUrl url, long expiresAtSeconds, @NonNull String attemptId,
-                                       @NonNull BooleanSupplier requestCurrent) throws IOException {
-                        if (!hosts.contains(url.host().toLowerCase(Locale.US)))
-                            throw new IOException("Archive host is not trusted");
-                        if (expiresAtSeconds <= System.currentTimeMillis() / 1000 + 5)
-                            throw new IOException("Archive URL expires too soon");
-                        if (!setArchivePhase(attemptId, ArchivePhase.TRANSFERRING, 0, gallery.getPageCount()))
-                            throw new IOException("Unable to persist archive transfer state");
-                        ArchiveTransferClient.Policy policy = ArchiveTransferClient.Policy.of(hosts);
-                        File archive = ArchiveTransferClient.download(url, staging, policy, requestCurrent,
-                            GalleryDownloaderV2.this::observeArchiveCall);
-                        if (!ArchiveZipInspector.hasZipSignature(archive)) throw new IOException("Archive format is invalid");
-                        if (!setArchivePhase(attemptId, ArchivePhase.VALIDATING, 0, gallery.getPageCount()))
-                            throw new IOException("Unable to persist archive validation state");
-                        List<String> extensions = new ArrayList<>(gallery.getPageCount());
-                        for (int page = 0; page < gallery.getPageCount(); page++) {
-                            String name = gallery.getHighPage(page).getLastPathSegment();
-                            int dot = name == null ? -1 : name.lastIndexOf('.');
-                            if (dot < 0 || dot == name.length() - 1) throw new IOException("Gallery page format is invalid");
-                            extensions.add(name.substring(dot + 1).toLowerCase(Locale.US));
+            if (resumeProcessing) {
+                String attemptBinding = archiveAttemptId == null ? null
+                    : DownloadTaskStore.archiveAttemptBinding(taskGeneration, id, taskId, archiveAttemptId);
+                String currentBinding = currentArchiveBinding();
+                if (archiveAttemptId == null || attemptBinding == null || currentBinding == null
+                    || !attemptBinding.equals(currentBinding)
+                    || !DownloadTaskStore.isArchiveAttemptCurrent(taskGeneration, id, taskId,
+                        archiveAttemptId, attemptBinding))
+                    throw new IOException("Archive publication attempt is no longer available");
+                publishArchiveFromStaging(staging, archiveAttemptId, current);
+                published[0] = true;
+            } else {
+                String previousAttempt = DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId)
+                    ? archiveAttemptId : null;
+                ArchiveRequestClient.request(context, taskGeneration, id, taskId, previousAttempt, current,
+                    new ArchiveRequestClient.ResponseConsumer() {
+                        @Override
+                        public void accept(@NonNull okhttp3.HttpUrl url, long expiresAtSeconds, @NonNull String attemptId,
+                                           @NonNull BooleanSupplier requestCurrent) throws IOException {
+                            if (!hosts.contains(url.host().toLowerCase(Locale.US)))
+                                throw new IOException("Archive host is not trusted");
+                            if (expiresAtSeconds <= System.currentTimeMillis() / 1000 + 5)
+                                throw new IOException("Archive URL expires too soon");
+                            if (!setArchivePhase(attemptId, ArchivePhase.TRANSFERRING, 0, gallery.getPageCount()))
+                                throw new IOException("Unable to persist archive transfer state");
+                            ArchiveTransferClient.Policy policy = ArchiveTransferClient.Policy.of(hosts);
+                            File archive = ArchiveTransferClient.download(url, staging, policy, requestCurrent,
+                                GalleryDownloaderV2.this::observeArchiveCall);
+                            if (!ArchiveZipInspector.hasZipSignature(archive)) throw new IOException("Archive format is invalid");
+                            publishArchiveFromStaging(staging, attemptId, requestCurrent);
+                            published[0] = true;
                         }
-                        List<File> pages = ArchiveZipInspector.extractPages(archive, staging,
-                            gallery.getPageCount(), id, extensions);
-                        if (!setArchivePhase(attemptId, ArchivePhase.PUBLISHING, 0, gallery.getPageCount()))
-                            throw new IOException("Unable to persist archive publish state");
-                        if (!requestCurrent.getAsBoolean()) throw new IOException("Archive publish was canceled");
-                        ArchivePublisher.publish(gallery, pages, id, requestCurrent, count -> {
-                            archiveVerifiedPages = count;
-                            onUpdate();
-                        });
-                        archiveVerifiedPages = pages.size();
-                        published[0] = true;
-                        onUpdate();
-                    }
 
-                    @Override
-                    public boolean completesAttempt() {
-                        return published[0];
-                    }
-                }, this::observeArchiveCall);
+                        @Override
+                        public boolean completesAttempt() {
+                            return published[0];
+                        }
+                    }, this::observeArchiveCall);
+            }
             if (!published[0]) throw new IOException("Archive was not published");
+            if (resumeProcessing) {
+                String binding = currentArchiveBinding();
+                if (binding == null || archiveAttemptId == null
+                    || !DownloadTaskStore.completeArchiveAttempt(taskGeneration, id, taskId,
+                        archiveAttemptId, binding))
+                    throw new IOException("Unable to complete archive publication attempt");
+            }
             archivePhase = ArchivePhase.FINISHED;
             Global.recursiveDelete(staging);
             onEnd();
@@ -1184,11 +1187,44 @@ public class GalleryDownloaderV2 {
                 if (publication.kind == ArchivePublicationException.Kind.CANCELED) return;
                 failure = publication.kind == ArchivePublicationException.Kind.CONFLICT
                     ? DownloadFailure.ARCHIVE_PUBLICATION_CONFLICT : DownloadFailure.STORAGE;
+            } else if (resumeProcessing) {
+                failure = DownloadFailure.STORAGE;
             } else {
                 failure = DownloadFailure.NETWORK;
             }
+            if (resumeProcessing && archiveAttemptId != null) {
+                String binding = currentArchiveBinding();
+                if (binding != null)
+                    DownloadTaskStore.failArchiveAttempt(taskGeneration, id, taskId, archiveAttemptId, binding);
+            }
             fail();
         }
+    }
+
+    private void publishArchiveFromStaging(File staging, String attemptId, BooleanSupplier current) throws IOException {
+        File archive = new File(staging, "archive.zip");
+        if (!archive.isFile() || !ArchiveZipInspector.hasZipSignature(archive))
+            throw new IOException("Archive format is invalid");
+        if (!setArchivePhase(attemptId, ArchivePhase.VALIDATING, 0, gallery.getPageCount()))
+            throw new IOException("Unable to persist archive validation state");
+        List<String> extensions = new ArrayList<>(gallery.getPageCount());
+        for (int page = 0; page < gallery.getPageCount(); page++) {
+            String name = gallery.getHighPage(page).getLastPathSegment();
+            int dot = name == null ? -1 : name.lastIndexOf('.');
+            if (dot < 0 || dot == name.length() - 1) throw new IOException("Gallery page format is invalid");
+            extensions.add(name.substring(dot + 1).toLowerCase(Locale.US));
+        }
+        List<File> pages = ArchiveZipInspector.extractPages(archive, staging,
+            gallery.getPageCount(), id, extensions);
+        if (!setArchivePhase(attemptId, ArchivePhase.PUBLISHING, 0, gallery.getPageCount()))
+            throw new IOException("Unable to persist archive publish state");
+        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
+        ArchivePublisher.publish(gallery, pages, id, current, count -> {
+            archiveVerifiedPages = count;
+            onUpdate();
+        }, archiveStaging);
+        archiveVerifiedPages = pages.size();
+        onUpdate();
     }
 
     private boolean setArchivePhase(ArchivePhase phase, int verifiedPages, int totalPages) {

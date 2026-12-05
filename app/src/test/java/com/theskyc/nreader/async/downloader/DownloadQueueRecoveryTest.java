@@ -84,6 +84,15 @@ public class DownloadQueueRecoveryTest {
             + "'ARCHIVE_ZIP', 'REQUESTING_ARCHIVE', 'REQUESTING', 'fedcba9876543210fedcba9876543210')");
     }
 
+    private void insertPublishingArchiveAttempt() {
+        database.getWritableDatabase().execSQL("INSERT INTO DownloadTasks "
+            + "(id_gallery, task_id, range_start, range_end, title, state, failure, queue_order, "
+            + "download_mode, archive_phase, archive_state, archive_attempt_id, archive_binding, archive_staging) VALUES "
+            + "(731, '1123456789abcdef0123456789abcdef', 0, 0, 'Archive', 'DOWNLOADING', 'NONE', 1, "
+            + "'ARCHIVE_ZIP', 'PUBLISHING', 'REQUESTING', 'fedcba9876543210fedcba9876543210', "
+            + "'0123456789abcdef0123456789abcdef', 'abcdef0123456789abcdef0123456789')");
+    }
+
     @Test
     public void ordinaryQueueRefreshPreservesInFlightArchiveAttemptUntilRecovery() {
         insertPendingArchiveAttempt();
@@ -100,6 +109,23 @@ public class DownloadQueueRecoveryTest {
             assertTrue(cursor.moveToFirst());
             assertEquals("UNKNOWN", cursor.getString(0));
         }
+    }
+
+    @Test
+    public void publicationRecoveryDoesNotTurnKnownArchiveResponseIntoUnknown() {
+        insertPublishingArchiveAttempt();
+        DownloadTaskStore.loadIntoQueue(context, true);
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=731", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("REQUESTING", cursor.getString(0));
+            assertEquals("PUBLISHING", cursor.getString(1));
+        }
+        assertEquals(1, DownloadQueue.getDownloaders().size());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED,
+            DownloadQueue.getDownloaders().get(0).getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.PUBLISHING,
+            DownloadQueue.getDownloaders().get(0).getArchivePhase());
     }
 
     @Test

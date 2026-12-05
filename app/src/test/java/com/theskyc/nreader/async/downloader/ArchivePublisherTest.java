@@ -130,6 +130,50 @@ public class ArchivePublisherTest {
     }
 
     @Test
+    public void ignoresAValidInterruptedPublicationMarkerDuringLaterPublication() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 408);
+        File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(targetFolder.mkdirs());
+        assertTrue(new File(targetFolder, ".408").createNewFile());
+        assertTrue(new File(targetFolder, ".nreader-publish-0123456789abcdef0123456789abcdef").createNewFile());
+        File staging = folder.newFolder("marker-staging");
+        File page = page(staging, "1.png");
+
+        File published = ArchivePublisher.publish(gallery, Collections.singletonList(page), 408);
+
+        assertEquals(targetFolder.getCanonicalPath(), published.getCanonicalPath());
+        assertTrue(new File(targetFolder, "1.png").isFile());
+        assertTrue(new File(targetFolder, ".nreader-publish-0123456789abcdef0123456789abcdef").isFile());
+    }
+
+    @Test
+    public void resumesPagesOwnedByTheInterruptedArchivePublication() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 407);
+        String stagingId = "0123456789abcdef0123456789abcdef";
+        File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(targetFolder.mkdirs());
+        assertTrue(new File(targetFolder, ".nreader-publish-" + stagingId).createNewFile());
+        page(targetFolder, "1.png");
+        File staging = folder.newFolder("resume-staging");
+        File first = page(staging, "1.png");
+        File second = page(staging, "2.png");
+        java.util.List<Integer> progress = new java.util.ArrayList<>();
+
+        File published = ArchivePublisher.publish(gallery, java.util.Arrays.asList(first, second), 407,
+            () -> true, progress::add, stagingId);
+
+        assertEquals(targetFolder.getCanonicalPath(), published.getCanonicalPath());
+        assertTrue(new File(published, "1.png").isFile());
+        assertTrue(new File(published, "2.png").isFile());
+        assertTrue(new File(published, ".407").isFile());
+        assertTrue(new File(published, ".nomedia").isFile());
+        assertTrue(new File(published, ".nreader-publish-" + stagingId).isFile());
+        assertEquals(java.util.Arrays.asList(1, 2), progress);
+        assertFalse(first.exists());
+        assertFalse(second.exists());
+    }
+
+    @Test
     public void cancellationAfterMovingPageRollsBackAndRemovesNewFolder() throws Exception {
         Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 402);
         File staging = folder.newFolder("cancel-staging");
