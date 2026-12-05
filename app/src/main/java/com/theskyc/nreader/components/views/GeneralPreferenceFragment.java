@@ -142,7 +142,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 android.text.format.DateFormat.getMediumDateFormat(requireContext()).format(new java.util.Date(savedAt)),
                 android.text.format.DateFormat.getTimeFormat(requireContext()).format(new java.util.Date(savedAt))));
         }
-        check.setOnPreferenceClickListener(preference -> { model.checkNow(); return true; });
+        check.setOnPreferenceClickListener(preference -> {
+            if (model.state().getValue() != null
+                && model.state().getValue().status == ApiVersionViewModel.Status.CHECKING) model.cancelNow();
+            else model.checkNow();
+            return true;
+        });
         model.state().observe(act, value -> {
             if (value == null) return;
             baseline.setSummary(value.baseline == null ? getString(R.string.api_unknown) : value.baseline);
@@ -180,8 +185,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     break;
             }
             if (message != 0) status.setSummary(message);
+            boolean checking = effectiveStatus == ApiVersionViewModel.Status.CHECKING;
+            check.setTitle(checking ? R.string.api_cancel_check : R.string.api_check_title);
             check.setEnabled(effectiveStatus != ApiVersionViewModel.Status.LOADING
-                && effectiveStatus != ApiVersionViewModel.Status.CHECKING
                 && effectiveStatus != ApiVersionViewModel.Status.BASELINE_UNAVAILABLE);
             String displayedVersion = value.lastVersion;
             long displayedAt = value.lastCheckedAt;

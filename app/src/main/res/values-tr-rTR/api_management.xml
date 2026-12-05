@@ -7,6 +7,7 @@
     <string name="api_baseline_title">Uygulamaya dahil API temel sürümü</string>
     <string name="api_policy_title">Uygulamaya dahil ilke sürümü</string>
     <string name="api_check_title">API sürümünü denetle</string>
+    <string name="api_cancel_check">API denetimini iptal et</string>
     <string name="api_check_help">Uygulama ayarlarını değiştirmeden resmi belirtimi denetleyin.</string>
     <string name="api_status_title">Denetim durumu</string>
     <string name="api_history_title">Son başarılı denetim</string>

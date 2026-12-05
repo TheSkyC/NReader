@@ -7,6 +7,7 @@
     <string name="api_baseline_title">同梱 API 基準バージョン</string>
     <string name="api_policy_title">同梱ポリシーのバージョン</string>
     <string name="api_check_title">API バージョンを確認</string>
+    <string name="api_cancel_check">API の確認をキャンセル</string>
     <string name="api_check_help">アプリの設定を変更せずに公式仕様を確認します。</string>
     <string name="api_status_title">確認状況</string>
     <string name="api_history_title">最後に成功した確認</string>

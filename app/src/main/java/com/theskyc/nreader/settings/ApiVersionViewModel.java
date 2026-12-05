@@ -51,6 +51,7 @@ public final class ApiVersionViewModel extends AndroidViewModel {
     private final SharedPreferences history;
     private State current = new State(Status.LOADING, null, 0, null, 0, FailureReason.NONE, 0);
     private Call activeCall;
+    private State stateBeforeCheck;
     private boolean cleared;
 
     public ApiVersionViewModel(@NonNull Application application) {
@@ -89,6 +90,7 @@ public final class ApiVersionViewModel extends AndroidViewModel {
             || current.status == Status.BASELINE_UNAVAILABLE) return;
         Call call = check.newCall();
         activeCall = call;
+        stateBeforeCheck = current;
         publish(new State(Status.CHECKING, current.baseline, current.policyVersion,
             current.lastVersion, current.lastCheckedAt, FailureReason.NONE, 0));
         executor.execute(() -> {
@@ -116,9 +118,21 @@ public final class ApiVersionViewModel extends AndroidViewModel {
         });
     }
 
+    /** Cancels the current manual check without discarding the last successful result. */
+    public void cancelNow() {
+        if (cleared || activeCall == null) return;
+        Call call = activeCall;
+        activeCall = null;
+        call.cancel();
+        State previous = stateBeforeCheck;
+        stateBeforeCheck = null;
+        if (previous != null) publish(previous);
+    }
+
     private void finish(Call call, String version, Status error, FailureReason reason, int httpStatusCode) {
         if (cleared || activeCall != call || call.isCanceled()) return;
         activeCall = null;
+        stateBeforeCheck = null;
         if (version == null) {
             publish(new State(error, current.baseline, current.policyVersion, current.lastVersion,
                 current.lastCheckedAt, reason, httpStatusCode));

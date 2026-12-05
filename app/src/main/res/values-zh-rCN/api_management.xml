@@ -7,6 +7,7 @@
     <string name="api_baseline_title">应用内 API 基线版本</string>
     <string name="api_policy_title">应用内规则版本</string>
     <string name="api_check_title">检查 API 版本</string>
+    <string name="api_cancel_check">取消 API 检查</string>
     <string name="api_check_help">检查官方规范，不更改应用设置。</string>
     <string name="api_status_title">检查状态</string>
     <string name="api_history_title">上次成功检查</string>

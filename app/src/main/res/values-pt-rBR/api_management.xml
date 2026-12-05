@@ -7,6 +7,7 @@
     <string name="api_baseline_title">Versão base da API incluída</string>
     <string name="api_policy_title">Versão da política incluída</string>
     <string name="api_check_title">Verificar versão da API</string>
+    <string name="api_cancel_check">Cancelar verificação da API</string>
     <string name="api_check_help">Verifique a especificação oficial sem alterar as configurações do aplicativo.</string>
     <string name="api_status_title">Estado da verificação</string>
     <string name="api_history_title">Última verificação bem-sucedida</string>

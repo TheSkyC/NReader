@@ -7,6 +7,7 @@
     <string name="api_baseline_title">Bundled API baseline</string>
     <string name="api_policy_title">Bundled policy version</string>
     <string name="api_check_title">Check API version</string>
+    <string name="api_cancel_check">Cancel API check</string>
     <string name="api_check_help">Check the official specification without changing app settings.</string>
     <string name="api_status_title">Check status</string>
     <string name="api_history_title">Last successful check</string>

@@ -154,4 +154,28 @@ public class ApiVersionViewModelTest {
         assertEquals(ApiVersionViewModel.FailureReason.TIMEOUT, failed.failureReason);
         assertEquals(0, failed.httpStatusCode);
     }
+
+    @Test public void cancelRestoresPreviousStateAndDoesNotStoreLateResponse() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            entered.countDown();
+            try { release.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(ResponseBody.create(null,
+                    "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"API\",\"version\":\"2.0.0+late\"},\"paths\":{}}"))
+                .build();
+        }).build();
+        model = new ApiVersionViewModel(application, new ApiVersionCheck(client));
+        await(() -> model.state().getValue().status == ApiVersionViewModel.Status.NOT_CHECKED);
+        model.checkNow();
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        model.cancelNow();
+        assertEquals(ApiVersionViewModel.Status.NOT_CHECKED, model.state().getValue().status);
+        release.countDown();
+        Thread.sleep(100);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertNull(model.state().getValue().lastVersion);
+    }
 }
