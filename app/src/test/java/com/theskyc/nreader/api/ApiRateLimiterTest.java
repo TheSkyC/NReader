@@ -125,6 +125,24 @@ public class ApiRateLimiterTest {
         assertEquals(60000, limiter.onRateLimited(rules, null));
     }
 
+    @Test public void serverAuthoritativeCooldownIsSharedByOperationAndUsesFallback() {
+        FakeClock clock = new FakeClock();
+        ApiRateLimiter limiter = new ApiRateLimiter(clock);
+        assertEquals(60000, limiter.onServerRateLimited("server-429:favorites", "invalid", 60000));
+        assertEquals(60000, limiter.cooldownRemaining("server-429:favorites"));
+        assertEquals(0, limiter.cooldownRemaining("server-429:blacklist"));
+        clock.elapsed += 60000;
+        assertEquals(0, limiter.cooldownRemaining("server-429:favorites"));
+    }
+
+    @Test public void serverAuthoritativeCooldownHonorsLongerRetryAfter() {
+        FakeClock clock = new FakeClock();
+        ApiRateLimiter limiter = new ApiRateLimiter(clock);
+        assertEquals(120000, limiter.onServerRateLimited("server-429:archive", "120", 300000));
+        clock.elapsed += 120000;
+        assertEquals(0, limiter.cooldownRemaining("server-429:archive"));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void duplicateScopesAreRejected() {
         FakeClock clock = new FakeClock();

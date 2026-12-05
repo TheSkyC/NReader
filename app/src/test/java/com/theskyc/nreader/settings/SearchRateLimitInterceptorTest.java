@@ -105,7 +105,7 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
-    @Test public void archiveServer429DoesNotCreateLocalPrincipalDelay() throws Exception {
+    @Test public void archiveServer429CreatesSharedOperationCooldown() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
@@ -121,10 +121,17 @@ public class SearchRateLimitInterceptorTest {
                 assertEquals(false, expected.isLocal());
             }
             server.rateLimited = false;
+            try {
+                postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
+                fail("Expected shared operation cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+            clock.elapsed += 120000;
             postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
             assertEquals(2, server.requests.get());
-            postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
-            assertEquals(3, server.requests.get());
         }
     }
 
@@ -229,7 +236,7 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
-    @Test public void accountReadServer429DoesNotCreateLocalPrincipalDelay() throws Exception {
+    @Test public void accountReadServer429CreatesSharedOperationCooldown() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
@@ -245,12 +252,28 @@ public class SearchRateLimitInterceptorTest {
                 assertEquals(false, expected.isLocal());
             }
             server.rateLimited = false;
+            try {
+                send(client, server, "/api/v2/favorites", true).close();
+                fail("Expected shared operation cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            try {
+                send(client, server, "/api/v2/favorites", false).close();
+                fail("Expected cooldown to span authentication changes");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+            clock.elapsed += 120000;
             send(client, server, "/api/v2/favorites", true).close();
             assertEquals(2, server.requests.get());
         }
     }
 
-    @Test public void userProfileDoesNotInventPrincipalBucketsOrPropagateServer429() throws Exception {
+    @Test public void userProfileUsesSharedServerCooldownWithoutPrincipalBuckets() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
@@ -270,6 +293,15 @@ public class SearchRateLimitInterceptorTest {
                 assertEquals(false, expected.isLocal());
             }
             server.rateLimited = false;
+            try {
+                send(client, server, "/api/v2/user", true).close();
+                fail("Expected shared operation cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(51, server.requests.get());
+            clock.elapsed += 120000;
             send(client, server, "/api/v2/user", true).close();
             assertEquals(52, server.requests.get());
         }

@@ -106,6 +106,27 @@ public final class ApiRateLimiter {
         return remainingWait(rules, now);
     }
 
+    /** Returns the remaining process-wide cooldown for a server-authoritative operation. */
+    public synchronized long cooldownRemaining(String key) {
+        if (key == null || key.isEmpty()) throw new IllegalArgumentException("Invalid cooldown key");
+        Bucket bucket = buckets.get(key);
+        return bucket == null ? 0 : remaining(bucket.blockedUntil, clock.elapsedMillis());
+    }
+
+    /** Records a server cooldown without inventing a local quota or principal scope. */
+    public synchronized long onServerRateLimited(String key, String retryAfter, long fallbackWindowMillis) {
+        if (key == null || key.isEmpty() || fallbackWindowMillis < 1)
+            throw new IllegalArgumentException("Invalid server cooldown");
+        long delay = parseRetryAfter(retryAfter, clock.wallMillis());
+        if (delay < 0) delay = fallbackWindowMillis;
+        delay = Math.max(1000, delay);
+        long now = clock.elapsedMillis();
+        Bucket bucket = buckets.computeIfAbsent(key, ignored -> new Bucket());
+        if (bucket.windowMillis == 0) bucket.windowMillis = fallbackWindowMillis;
+        bucket.blockedUntil = Math.max(bucket.blockedUntil, saturatedAdd(now, delay));
+        return remaining(bucket.blockedUntil, now);
+    }
+
     private static void validateRules(List<Rule> rules) {
         if (rules.isEmpty()) throw new IllegalArgumentException("No rate limit rules");
         HashSet<String> keys = new HashSet<>();

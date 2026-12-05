@@ -97,15 +97,19 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
         boolean anonymous = request.header("Authorization") == null;
-        if (operation.startsWith("account-") && anonymous) return chain.proceed(request);
+        if (operation.startsWith("account-") && anonymous) {
+            long localWait = limiter.cooldownRemaining("server-429:" + operation);
+            if (localWait > 0) throw new ApiRateLimitException(localWait, true);
+            return chain.proceed(request);
+        }
         if ("archive".equals(operation)) {
-            return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis);
+            return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis, operation);
         }
         if (operation.startsWith("account-")) {
             SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(
                 operation.substring("account-".length()));
             if (accountLimit == null) throw new IOException("Missing account API rate-limit policy");
-            return proceedServerAuthoritative(chain, request, accountLimit.windowMillis);
+            return proceedServerAuthoritative(chain, request, accountLimit.windowMillis, operation);
         }
         int limit;
         long window;
@@ -133,14 +137,16 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         return proceedWithLimits(chain, request, rules);
     }
 
-    private Response proceedServerAuthoritative(Chain chain, Request request, long fallbackWindow)
+    private Response proceedServerAuthoritative(Chain chain, Request request, long fallbackWindow,
+                                               String operation)
         throws IOException {
+        String cooldownKey = "server-429:" + operation;
+        long localWait = limiter.cooldownRemaining(cooldownKey);
+        if (localWait > 0) throw new ApiRateLimitException(localWait, true);
         Response response = chain.proceed(request);
         if (response.code() != 429) return response;
-        long retryAfter = ApiRateLimiter.parseRetryAfter(response.header("Retry-After"),
-            System.currentTimeMillis());
-        if (retryAfter < 0) retryAfter = fallbackWindow;
-        retryAfter = Math.max(1000, retryAfter);
+        long retryAfter = limiter.onServerRateLimited(cooldownKey, response.header("Retry-After"),
+            fallbackWindow);
         response.close();
         throw new ApiRateLimitException(retryAfter);
     }
