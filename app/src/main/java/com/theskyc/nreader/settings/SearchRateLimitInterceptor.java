@@ -66,6 +66,8 @@ public final class SearchRateLimitInterceptor implements Interceptor {
 
     private static String operation(Request request) {
         String path = request.url().encodedPath();
+        if ("POST".equals(request.method()) && "/api/v2/auth/refresh".equals(path))
+            return "auth-refresh-mutation";
         if ("GET".equals(request.method()) && "/api/v2/user".equals(path)) return "account-user-profile";
         if (("POST".equals(request.method()) || "DELETE".equals(request.method()))
             && path.matches("/api/v2/galleries/[0-9]+/favorite")) return "account-favorite-mutation";

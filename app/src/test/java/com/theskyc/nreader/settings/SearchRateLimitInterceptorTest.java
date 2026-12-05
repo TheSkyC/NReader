@@ -174,6 +174,33 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void sessionRefresh429CreatesSeparateCooldown() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                postMutation(client, server, "/api/v2/auth/refresh", "POST", null).close();
+                fail("Expected session refresh rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            try {
+                postMutation(client, server, "/api/v2/auth/refresh", "POST", null).close();
+                fail("Expected session refresh cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+        }
+    }
+
     @Test public void ambiguousArchiveFormatsRemainServerAuthoritative() throws Exception {
         for (String query : new String[]{"?format=torrent&format=zip", "?format=", "?format=unknown", "?format=ZIP"}) {
             FakeClock clock = new FakeClock();
