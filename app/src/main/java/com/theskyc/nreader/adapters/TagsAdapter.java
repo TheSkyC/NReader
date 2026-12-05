@@ -2,6 +2,7 @@
 package com.theskyc.nreader.adapters;
 
 import android.content.SharedPreferences;
+import android.text.format.DateUtils;
 import android.util.JsonWriter;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -19,6 +20,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.TagFilterActivity;
 import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.ApiRateLimitException;
+import com.theskyc.nreader.api.ApiRateLimiter;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
@@ -286,12 +289,18 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             .enqueue(new Callback() {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    failedOnlineTagUpdate(operation);
+                    failedOnlineTagUpdate(operation, e instanceof ApiRateLimitException
+                        ? Math.max(0, ((ApiRateLimitException) e).getRetryAfterMillis()) : -1);
                 }
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) {
                     try (response) {
+                        if (response.code() == 429) {
+                            failedOnlineTagUpdate(operation, Math.max(0, ApiRateLimiter.parseRetryAfter(
+                                response.header("Retry-After"), System.currentTimeMillis())));
+                            return;
+                        }
                         if (!response.isSuccessful() || response.body() == null
                             || response.body().contentLength() > 65536
                             || response.body().source().request(65537)) throw new IOException("Blacklist update failed");
@@ -304,16 +313,16 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
                             if (!closed && !context.isFinishing() && !context.isDestroyed()) filter(lastQuery);
                         });
                     } catch (IOException | JSONException | RuntimeException exception) {
-                        failedOnlineTagUpdate(operation);
+                        failedOnlineTagUpdate(operation, -1);
                     }
                 }
             });
         } catch (IOException | RuntimeException exception) {
-            failedOnlineTagUpdate(operation);
+            failedOnlineTagUpdate(operation, -1);
         }
     }
 
-    private void failedOnlineTagUpdate(long operation) {
+    private void failedOnlineTagUpdate(long operation, long retryAfterMillis) {
         if (!Login.invalidateOnlineTags(identity, operation)) return;
         if (identity.equals(AuthStore.activeIdentity(context)))
             new LoadTags(context, successful -> context.runOnUiThread(() -> {
@@ -323,7 +332,12 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             })).start();
         context.runOnUiThread(() -> {
             if (!closed && !context.isFinishing() && !context.isDestroyed()) {
-                showTagFeedback(context.getString(R.string.online_blacklist_update_error),
+                showTagFeedback(retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000
+                        ? context.getString(R.string.api_rate_limited_until, DateUtils.formatDateTime(context,
+                            System.currentTimeMillis() + retryAfterMillis,
+                            DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME))
+                        : retryAfterMillis >= 0 ? context.getString(R.string.api_rate_limited)
+                            : context.getString(R.string.online_blacklist_update_error),
                     FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
                     "online-blacklist-update", 4500);
                 filter(lastQuery);
