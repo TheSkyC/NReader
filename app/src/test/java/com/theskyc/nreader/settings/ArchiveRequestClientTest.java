@@ -9,8 +9,12 @@ import android.database.Cursor;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.enums.TitleType;
 import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
 import com.theskyc.nreader.async.downloader.ArchiveRequestException;
+import com.theskyc.nreader.async.downloader.DownloadQueue;
+import com.theskyc.nreader.async.downloader.GalleryDownloaderManager;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.api.ApiRateLimitException;
 
@@ -31,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import okhttp3.OkHttpClient;
@@ -49,11 +54,14 @@ public class ArchiveRequestClientTest {
     private Field mirrorField;
     private Object oldMirror;
     private OkHttpClient oldClient;
+    private File oldDownloadFolder;
+    private TitleType oldTitleType;
     private long epoch;
     private String taskId;
 
     @Before public void setUp() throws Exception {
         context = RuntimeEnvironment.getApplication();
+        android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 1);
         context.deleteDatabase("Entries.db");
         database = new DatabaseHelper(context);
         database.getWritableDatabase();
@@ -75,6 +83,9 @@ public class ArchiveRequestClientTest {
         oldMirror = mirrorField.get(null);
         mirrorField.set(null, "nhentai.net");
         oldClient = Global.client;
+        oldDownloadFolder = Global.DOWNLOADFOLDER;
+        oldTitleType = org.robolectric.util.ReflectionHelpers.getStaticField(Global.class, "titleType");
+        org.robolectric.util.ReflectionHelpers.setStaticField(Global.class, "titleType", TitleType.PRETTY);
         assertTrue(repository.putAndSelect(session("first", 42), repository.identityGeneration()));
     }
 
@@ -82,6 +93,8 @@ public class ArchiveRequestClientTest {
         runtimeRepository.set(null, null);
         mirrorField.set(null, oldMirror);
         Global.client = oldClient;
+        Global.DOWNLOADFOLDER = oldDownloadFolder;
+        org.robolectric.util.ReflectionHelpers.setStaticField(Global.class, "titleType", oldTitleType);
         DownloadTaskStore.restore(null, () -> { });
         database.close();
     }
@@ -343,5 +356,33 @@ public class ArchiveRequestClientTest {
         assertEquals(429, error.statusCode);
         assertEquals("24", error.retryAfter);
         assertEquals("NONE", state());
+    }
+
+    @Test public void archive429FlowsIntoPersistedBoundedRetryState() throws Exception {
+        Global.DOWNLOADFOLDER = folder.newFolder("downloads");
+        Gallery gallery = new Gallery(context,
+            "{\"id\":924,\"num_pages\":1,\"title\":{\"pretty\":\"Archive retry\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.jpg\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, 0, true);
+        assertTrue(DownloadQueue.add(manager));
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> response(chain.request(), 429, "{\"error\":\"slow down\"}")
+                .newBuilder().header("Retry-After", "23").build()).build();
+
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(manager.downloader(), "runDownload",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(BooleanSupplier.class, (BooleanSupplier) () -> false));
+
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(item -> item.downloader().getId() == 924).findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, restored.getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.WAITING_QUOTA, restored.getArchivePhase());
+        assertTrue(restored.isWaitingForRetry());
+        assertEquals(1, restored.snapshot().getAsInteger("archive_429_retries").intValue());
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+            "SELECT archive_state FROM DownloadTasks WHERE id_gallery=924", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("NONE", cursor.getString(0));
+        }
     }
 }
