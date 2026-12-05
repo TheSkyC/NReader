@@ -27,7 +27,10 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import okhttp3.OkHttpClient;
@@ -190,6 +193,53 @@ public class ArchiveRequestClientTest {
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
             null, active::get, (url, expiry, attempt, current) -> delivered[0]++));
         assertEquals(0, delivered[0]);
+        assertEquals("UNKNOWN", state());
+    }
+
+    @Test public void stopDuringInFlightPostKeepsOutcomeUnknownWithoutReplaying() throws Exception {
+        AtomicBoolean active = new AtomicBoolean(true);
+        CountDownLatch requestStarted = new CountDownLatch(1);
+        CountDownLatch releaseResponse = new CountDownLatch(1);
+        int[] requests = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                requests[0]++;
+                requestStarted.countDown();
+                try {
+                    if (!releaseResponse.await(5, TimeUnit.SECONDS)) throw new IOException("Timed out waiting for test");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Request interrupted", exception);
+                }
+                long expiry = System.currentTimeMillis() / 1000 + 60;
+                return response(chain.request(), 200, "{\"url\":\"https://example.test/file?signature=fixture\","
+                    + "\"expires_at\":" + expiry + "}");
+            }).build();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        AtomicBoolean delivered = new AtomicBoolean();
+        Thread requestThread = new Thread(() -> {
+            try {
+                ArchiveRequestClient.request(context, epoch, 923, taskId, null, active::get,
+                    (url, expiry, attempt, current) -> delivered.set(true));
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+        requestThread.start();
+        try {
+            assertTrue(requestStarted.await(5, TimeUnit.SECONDS));
+            assertEquals("REQUESTING", state());
+            active.set(false);
+            releaseResponse.countDown();
+            requestThread.join(5000);
+            assertFalse("Request thread should finish", requestThread.isAlive());
+        } finally {
+            releaseResponse.countDown();
+            requestThread.join(5000);
+        }
+        assertTrue(failure.get() instanceof IOException);
+        assertFalse(delivered.get());
+        assertEquals(1, requests[0]);
         assertEquals("UNKNOWN", state());
     }
 
