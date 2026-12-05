@@ -171,6 +171,11 @@ public class Global {
         //in case the permission is removed
         if (!files.contains(ROOTFOLDER) && !isExternalStorageManager())
             ROOTFOLDER = new File(Objects.requireNonNull(getDefaultFileParent(context)));
+        if (!isWritableDirectory(ROOTFOLDER)) {
+            File appExternalFolder = context.getExternalFilesDir(null);
+            if (appExternalFolder != null && isWritableDirectory(appExternalFolder))
+                ROOTFOLDER = appExternalFolder;
+        }
         MAINFOLDER = new File(ROOTFOLDER, MAINFOLDER_NAME);
         LogUtility.d(MAINFOLDER);
         DOWNLOADFOLDER = new File(MAINFOLDER, DOWNLOADFOLDER_NAME);
@@ -547,12 +552,12 @@ public class Global {
         Global.initFilesTree(context);
         boolean[] bools = new boolean[]{
             Global.MAINFOLDER.mkdirs(),
-            Global.DOWNLOADFOLDER.mkdir(),
-            Global.PDFFOLDER.mkdir(),
-            Global.UPDATEFOLDER.mkdir(),
-            Global.SCREENFOLDER.mkdir(),
-            Global.ZIPFOLDER.mkdir(),
-            Global.BACKUPFOLDER.mkdir(),
+            Global.DOWNLOADFOLDER.mkdirs(),
+            Global.PDFFOLDER.mkdirs(),
+            Global.UPDATEFOLDER.mkdirs(),
+            Global.SCREENFOLDER.mkdirs(),
+            Global.ZIPFOLDER.mkdirs(),
+            Global.BACKUPFOLDER.mkdirs(),
         };
         LogUtility.d(
             "0:" + context.getFilesDir() + '\n' +
@@ -570,6 +575,18 @@ public class Global {
             new File(Global.MAINFOLDER, ".nomedia").createNewFile();
         } catch (IOException e) {
             LogUtility.e("Couldn't create nomedia file", e);
+        }
+    }
+
+    private static boolean isWritableDirectory(@Nullable File directory) {
+        if (directory == null) return false;
+        if (!directory.isDirectory() && !directory.mkdirs()) return false;
+        if (!directory.isDirectory()) return false;
+        try {
+            File probe = File.createTempFile(".nreader-write-", ".tmp", directory);
+            return probe.delete();
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
