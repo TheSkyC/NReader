@@ -39,24 +39,12 @@ final class ArchivePublisher {
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Unable to create download folder");
         String root = Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator;
         if (!folder.getCanonicalPath().startsWith(root)) throw new IOException("Download folder is unsafe");
+        preflight(folder, galleryId);
         int published = 0;
         for (File page : pages) {
             if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
             File target = new File(folder, page.getName()).getCanonicalFile();
             if (!target.getPath().startsWith(folder.getCanonicalPath() + File.separator)) throw new IOException("Archive page target is unsafe");
-            if (target.isFile()) {
-                try {
-                    ArchiveImageValidator.validate(target);
-                        progress.accept(++published);
-                    continue;
-                } catch (IOException corrupted) {
-                    File replacement = new File(folder, target.getName() + ".archive-new");
-                    Files.move(page.toPath(), replacement.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                    Files.move(replacement.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                    progress.accept(++published);
-                    continue;
-                }
-            }
             try {
                 Files.move(page.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException exception) {
@@ -73,6 +61,16 @@ final class ArchivePublisher {
             gallery.jsonWrite(writer);
         }
         return folder;
+    }
+
+    private static void preflight(File folder, int galleryId) throws IOException {
+        File[] children = folder.listFiles();
+        if (children == null) throw new IOException("Unable to inspect download folder");
+        for (File child : children) {
+            String name = child.getName();
+            if (child.isFile() && (name.equals(".nomedia") || name.equals("." + galleryId))) continue;
+            throw new IOException("Archive publication conflicts with existing gallery content");
+        }
     }
 
     private static File findFolder(File root, String pathTitle, int id) throws IOException {

@@ -1,6 +1,7 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.async.downloader;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -80,6 +81,51 @@ public class ArchivePublisherTest {
             () -> true, progress::add);
 
         assertEquals(java.util.Arrays.asList(1, 2), progress);
+    }
+
+    @Test
+    public void rejectsExistingGalleryPagesBeforeMovingAnyArchivePage() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 404);
+        File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(targetFolder.mkdirs());
+        assertTrue(new File(targetFolder, ".404").createNewFile());
+        File existingPage = page(targetFolder, "1.png");
+        File staging = folder.newFolder("conflict-staging");
+        File first = page(staging, "1.png");
+        File second = page(staging, "2.png");
+        java.util.List<Integer> progress = new java.util.ArrayList<>();
+
+        IOException error = assertThrows(IOException.class, () -> ArchivePublisher.publish(gallery,
+            java.util.Arrays.asList(first, second), 404, () -> true, progress::add));
+
+        assertEquals("Archive publication conflicts with existing gallery content", error.getMessage());
+        assertArrayEquals(PNG, java.nio.file.Files.readAllBytes(existingPage.toPath()));
+        assertTrue(first.isFile());
+        assertTrue(second.isFile());
+        assertTrue(progress.isEmpty());
+        assertFalse(new File(targetFolder, "2.png").exists());
+    }
+
+    @Test
+    public void publishesIntoFolderContainingOnlyGalleryMetadata() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 405);
+        File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(targetFolder.mkdirs());
+        assertTrue(new File(targetFolder, ".405").createNewFile());
+        File nomedia = new File(targetFolder, ".nomedia");
+        try (FileOutputStream output = new FileOutputStream(nomedia)) {
+            output.write("existing metadata".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        File staging = folder.newFolder("metadata-staging");
+        File page = page(staging, "1.png");
+
+        File published = ArchivePublisher.publish(gallery, Collections.singletonList(page), 405);
+
+        assertEquals(targetFolder.getCanonicalPath(), published.getCanonicalPath());
+        assertTrue(new File(published, "1.png").isFile());
+        assertTrue(new File(published, ".405").isFile());
+        assertTrue(nomedia.isFile());
+        assertFalse(page.exists());
     }
 
     @Test
