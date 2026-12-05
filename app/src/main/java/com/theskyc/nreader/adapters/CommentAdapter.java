@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.comments.Comment;
+import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
@@ -103,7 +104,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
                 return;
             }
             String submitUrl = String.format(Locale.US, Utility.getApiBaseUrl() + "comments/%d", c.getId());
-            Global.getClient(context)
+            CommentMutationClient.noAutomaticMutationReplay(Global.getClient(context))
                 .newCall(new Request.Builder().url(submitUrl).delete().build())
                 .enqueue(new Callback() {
                     @Override

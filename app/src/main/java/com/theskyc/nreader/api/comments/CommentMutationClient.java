@@ -148,9 +148,15 @@ public final class CommentMutationClient {
     }
 
     static okhttp3.OkHttpClient clientFor(okhttp3.OkHttpClient base, Request request) {
-        okhttp3.OkHttpClient.Builder builder = base.newBuilder().retryOnConnectionFailure(false)
-            .followRedirects(false).followSslRedirects(false).callTimeout(30, TimeUnit.SECONDS);
+        okhttp3.OkHttpClient.Builder builder = noAutomaticMutationReplay(base).newBuilder()
+            .callTimeout(30, TimeUnit.SECONDS);
         if (request.header("Cookie") != null) builder.cookieJar(CookieJar.NO_COOKIES);
         return builder.build();
+    }
+
+    @NonNull
+    public static okhttp3.OkHttpClient noAutomaticMutationReplay(@NonNull okhttp3.OkHttpClient base) {
+        return base.newBuilder().retryOnConnectionFailure(false)
+            .followRedirects(false).followSslRedirects(false).build();
     }
 }

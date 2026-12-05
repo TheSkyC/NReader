@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.DividerItemDecoration;
 
 import com.theskyc.nreader.adapters.CommentAdapter;
 import com.theskyc.nreader.api.comments.Comment;
+import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.api.comments.CommentsFetcher;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.settings.Global;
@@ -79,7 +80,7 @@ public class CommentActivity extends BaseActivity {
             String requestString = createRequestString(commentText.getText().toString());
             commentText.setText("");
             RequestBody body = RequestBody.create(requestString, MediaType.get("application/json"));
-            Global.getClient(this)
+            CommentMutationClient.noAutomaticMutationReplay(Global.getClient(this))
                 .newCall(new Request.Builder().url(submitUrl).post(body).build())
                 .enqueue(new Callback() {
                 @Override

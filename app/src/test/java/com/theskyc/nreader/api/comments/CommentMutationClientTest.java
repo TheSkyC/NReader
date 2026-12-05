@@ -112,5 +112,8 @@ public class CommentMutationClientTest {
         assertEquals(jar, CommentMutationClient.clientFor(base, verified.newBuilder().removeHeader("Cookie").build()).cookieJar());
         assertFalse(CommentMutationClient.clientFor(base, verified).retryOnConnectionFailure());
         assertFalse(CommentMutationClient.clientFor(base, verified).followRedirects());
+        assertFalse(CommentMutationClient.noAutomaticMutationReplay(base).retryOnConnectionFailure());
+        assertFalse(CommentMutationClient.noAutomaticMutationReplay(base).followRedirects());
+        assertFalse(CommentMutationClient.noAutomaticMutationReplay(base).followSslRedirects());
     }
 }
