@@ -34,6 +34,7 @@ public final class FeedbackMessage {
     @Nullable public final Action action;
     public final long lifetimeMillis;
     public final boolean deliverAfterNavigation;
+    public final boolean overlay;
     @Nullable private final Completion completion;
 
     public FeedbackMessage(@NonNull String text, @NonNull Category category,
@@ -41,7 +42,7 @@ public final class FeedbackMessage {
                            long lifetimeMillis, boolean deliverAfterNavigation,
                            @Nullable String actionLabel, @Nullable Action action) {
         this(text, category, priority, deduplicationKey, lifetimeMillis, deliverAfterNavigation,
-            actionLabel, action, null);
+            actionLabel, action, null, false);
     }
 
     /** The dismissal callback must not capture an Activity or View. */
@@ -50,6 +51,25 @@ public final class FeedbackMessage {
                            long lifetimeMillis, boolean deliverAfterNavigation,
                            @Nullable String actionLabel, @Nullable Action action,
                            @Nullable Runnable onDismissWithoutAction) {
+        this(text, category, priority, deduplicationKey, lifetimeMillis, deliverAfterNavigation,
+            actionLabel, action, onDismissWithoutAction, false);
+    }
+
+    /** Creates feedback that floats over the current screen instead of using a reserved slot. */
+    public FeedbackMessage(@NonNull String text, @NonNull Category category,
+                           @NonNull Priority priority, @Nullable String deduplicationKey,
+                           long lifetimeMillis, boolean deliverAfterNavigation,
+                           @Nullable String actionLabel, @Nullable Action action,
+                           boolean overlay) {
+        this(text, category, priority, deduplicationKey, lifetimeMillis, deliverAfterNavigation,
+            actionLabel, action, null, overlay);
+    }
+
+    private FeedbackMessage(@NonNull String text, @NonNull Category category,
+                            @NonNull Priority priority, @Nullable String deduplicationKey,
+                            long lifetimeMillis, boolean deliverAfterNavigation,
+                            @Nullable String actionLabel, @Nullable Action action,
+                            @Nullable Runnable onDismissWithoutAction, boolean overlay) {
         if (text.trim().isEmpty()) throw new IllegalArgumentException("Feedback text must not be empty");
         if (lifetimeMillis <= 0) throw new IllegalArgumentException("Feedback lifetime must be positive");
         if ((actionLabel == null) != (action == null)) {
@@ -68,6 +88,7 @@ public final class FeedbackMessage {
         this.actionLabel = actionLabel;
         this.action = action;
         this.completion = onDismissWithoutAction == null ? null : new Completion(onDismissWithoutAction);
+        this.overlay = overlay;
     }
 
     public boolean isActionable() {

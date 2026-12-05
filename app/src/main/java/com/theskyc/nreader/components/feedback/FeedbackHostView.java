@@ -46,7 +46,8 @@ import java.util.List;
 /** Activity-scoped floating feedback card. */
 final class FeedbackHostView extends FrameLayout {
     private final GeneralActivity activity;
-    private final boolean reservedSlot;
+    private boolean reservedSlot;
+    private boolean bottomOverlay;
     private final Runnable exitFinished;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::dismiss;
@@ -138,6 +139,16 @@ final class FeedbackHostView extends FrameLayout {
         timeoutAt = SystemClock.uptimeMillis() + recommendedTimeout(remaining);
         remainingTimeout = timeoutAt - SystemClock.uptimeMillis();
         handler.postDelayed(timeout, remainingTimeout);
+    }
+
+    void setReservedSlot(boolean value) {
+        reservedSlot = value;
+        requestLayout();
+    }
+
+    void setBottomOverlay(boolean value) {
+        bottomOverlay = value;
+        requestLayout();
     }
 
     void dismissSilently() {
@@ -390,6 +401,10 @@ final class FeedbackHostView extends FrameLayout {
             return;
         }
         if (!reservedSlot) {
+            if (bottomOverlay) {
+                positionBottomOverlay(params, cardWidth);
+                return;
+            }
             int cardTop = topInset();
             if (hideSearchImeWhenFallbackCannotFit(cardTop)) return;
             if (updateSearchPageFallback(params, cardTop)) return;
@@ -496,6 +511,32 @@ final class FeedbackHostView extends FrameLayout {
             params.setMarginStart(start);
             params.topMargin = position.y;
             params.setMarginEnd(0);
+            card.setLayoutParams(params);
+        }
+    }
+
+    private void positionBottomOverlay(FrameLayout.LayoutParams params, int cardWidth) {
+        int bottomMargin = dp(16);
+        View pageSwitcher = activity.findViewById(R.id.page_switcher);
+        if (pageSwitcher != null && pageSwitcher.isShown() && pageSwitcher.getHeight() > 0) {
+            int[] hostLocation = new int[2];
+            int[] switcherLocation = new int[2];
+            getLocationOnScreen(hostLocation);
+            pageSwitcher.getLocationOnScreen(switcherLocation);
+            int contentBottom = hostLocation[1] + getHeight();
+            bottomMargin = Math.max(bottomMargin, contentBottom - switcherLocation[1] + dp(8));
+        }
+        int gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        if (params.width != cardWidth || params.height != ViewGroup.LayoutParams.WRAP_CONTENT
+            || params.gravity != gravity || params.bottomMargin != bottomMargin
+            || params.topMargin != 0 || params.leftMargin != 0 || params.rightMargin != 0) {
+            params.width = cardWidth;
+            params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            params.gravity = gravity;
+            params.bottomMargin = bottomMargin;
+            params.topMargin = 0;
+            params.leftMargin = 0;
+            params.rightMargin = 0;
             card.setLayoutParams(params);
         }
     }

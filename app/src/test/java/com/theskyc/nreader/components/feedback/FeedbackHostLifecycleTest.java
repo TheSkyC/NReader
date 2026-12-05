@@ -1289,6 +1289,33 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void overlayFeedbackMovesHostToActivityContentWithoutUsingReservedSlot() {
+        ActivityController<HomeFeedbackActivity> activityController =
+            Robolectric.buildActivity(HomeFeedbackActivity.class);
+        controller = activityController;
+        HomeFeedbackActivity activity = activityController.setup().get();
+        FrameLayout slot = activity.findViewById(R.id.feedback_host_slot);
+        ViewGroup content = activity.findViewById(android.R.id.content);
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Too many requests", FeedbackMessage.Category.ERROR,
+            FeedbackMessage.Priority.IMPORTANT, "rate-limit", 5000, false, "Retry", ignored -> { }, true));
+
+        View host = content.getChildAt(content.getChildCount() - 1);
+        assertTrue(host instanceof FeedbackHostView);
+        assertEquals(content, host.getParent());
+        assertEquals(View.GONE, slot.getVisibility());
+
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved-after-limit", 5000, false, null, null));
+
+        findDescription(host, activity.getString(R.string.feedback_dismiss)).performClick();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(slot, host.getParent());
+        assertEquals(View.VISIBLE, slot.getVisibility());
+    }
+
+    @Test
     public void visibleBoundsIncludeWindowOffsetForScreenCoordinates() {
         Context context = RuntimeEnvironment.getApplication();
         View root = new View(context) {

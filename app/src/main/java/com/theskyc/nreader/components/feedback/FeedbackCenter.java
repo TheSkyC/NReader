@@ -161,12 +161,25 @@ public final class FeedbackCenter {
             hideIdleSlot();
             return;
         }
-        if (reservedSlot != null) reservedSlot.setVisibility(View.VISIBLE);
         activeMessage = next;
         showActiveMessage(next);
     }
 
     private static void showActiveMessage(ScheduledMessage scheduled) {
+        if (host == null || activeActivity == null) return;
+        boolean overlay = scheduled.message.overlay;
+        ViewGroup target = overlay || reservedSlot == null
+            ? activeActivity.findViewById(android.R.id.content) : reservedSlot;
+        if (target == null) return;
+        if (hostParent != target) {
+            if (host.getParent() instanceof ViewGroup) ((ViewGroup) host.getParent()).removeView(host);
+            hostParent = target;
+            hostParent.addView(host, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        host.setReservedSlot(!overlay && reservedSlot != null);
+        host.setBottomOverlay(overlay);
+        if (reservedSlot != null) reservedSlot.setVisibility(overlay ? View.GONE : View.VISIBLE);
         host.show(scheduled, () -> invokeAction(scheduled), () -> onDismissed(scheduled));
     }
 

@@ -1058,6 +1058,10 @@ public class MainActivity extends BaseActivity
     }
 
     private void showError(@Nullable String text, @Nullable View.OnClickListener listener) {
+        showError(text, listener, false);
+    }
+
+    private void showError(@Nullable String text, @Nullable View.OnClickListener listener, boolean overlay) {
         if (text == null) {
             hideError();
             return;
@@ -1068,7 +1072,8 @@ public class MainActivity extends BaseActivity
             FeedbackCenter.show(this, new FeedbackMessage(text, FeedbackMessage.Category.ERROR,
                 FeedbackMessage.Priority.IMPORTANT, REQUEST_ERROR_KEY, 8000, false,
                 listener == null ? null : getString(R.string.retry),
-                listener == null ? null : activity -> ((MainActivity) activity).retryRequestError()));
+                listener == null ? null : activity -> ((MainActivity) activity).retryRequestError(),
+                overlay));
         });
     }
 
@@ -2130,7 +2135,7 @@ public class MainActivity extends BaseActivity
             if (adapter == null || adapter.getItemCount() == 0)
                 showContentState(failureMessage, R.drawable.ic_refresh, retry);
             else
-                showError(failureMessage, retry);
+                showError(failureMessage, retry, e instanceof com.theskyc.nreader.api.ApiRateLimitException);
         }
 
         @Override
