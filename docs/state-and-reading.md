@@ -335,8 +335,11 @@ or reinterpret a row containing an archive binding.
 The archive request boundary binds a single POST to the verified active account,
 task instance and current storage generation. It journals the attempt before
 sending, disables redirects and automatic connection retries, and uses a
-one-shot request body. Interrupted or uncommitted outcomes remain unknown; the
-in-memory response URL still requires an independently validated transfer policy.
+one-shot request body. A 429 and other 4xx rejection responses clear the attempt
+for a user-directed retry; redirects, request timeouts and server errors retain an
+unknown outcome because the endpoint may already have accepted the POST. Unknown
+outcomes are not automatically resent. The in-memory response URL still requires
+an independently validated transfer policy.
 The request boundary is not connected to the download queue or a user interface.
 
 Reader image requests are submitted independently to Glide, which owns request

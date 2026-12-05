@@ -300,7 +300,7 @@ public class ArchiveRequestClientTest {
         assertEquals("UNKNOWN", state());
     }
 
-    @Test public void apiKeyAccountUsesTheSameJournalAndIdentityChecks() throws Exception {
+    @Test public void serverFailureKeepsArchiveAttemptUnknownWithoutAnotherSend() throws Exception {
         String key = "key-fixture";
         String id = ApiAuthInterceptor.fingerprint(key);
         AccountVault.Account account = new AccountVault.Account(id, AccountVault.Type.API_KEY, "key", null,
@@ -316,8 +316,10 @@ public class ArchiveRequestClientTest {
             }).build();
         assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
             null, () -> true, (url, expiry, attempt, current) -> fail()));
+        assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+            null, () -> true, (url, expiry, attempt, current) -> fail()));
         assertEquals(1, requests[0]);
-        assertEquals("NONE", state());
+        assertEquals("UNKNOWN", state());
     }
 
     @Test public void explicitHttpFailurePreservesRetryAfterAndDoesNotMarkUnknown() throws Exception {

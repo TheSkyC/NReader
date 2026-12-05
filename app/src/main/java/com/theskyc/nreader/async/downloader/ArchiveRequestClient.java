@@ -120,7 +120,7 @@ public final class ArchiveRequestClient {
             try (Response response = call.execute()) {
                 if (!current.getAsBoolean()) throw unavailable();
                 if (response.code() != 200 || response.body() == null) {
-                    explicitRejection = true;
+                    explicitRejection = isDefinitiveRejection(response.code());
                     InputStream error = response.body() == null ? null : response.body().byteStream();
                     throw new ArchiveRequestException(response.code(), response.header("Retry-After"),
                         ArchiveDownloadResponse.describeError(error, response.code()).getMessage());
@@ -164,5 +164,10 @@ public final class ArchiveRequestClient {
         if (millis <= 0) return null;
         long seconds = millis >= Long.MAX_VALUE - 999 ? Long.MAX_VALUE / 1000 : (millis + 999) / 1000;
         return Long.toString(Math.max(1, seconds));
+    }
+
+    private static boolean isDefinitiveRejection(int statusCode) {
+        // Redirects, timeouts, and server errors can arrive after the endpoint accepted the POST.
+        return statusCode >= 400 && statusCode < 500 && statusCode != 408;
     }
 }
