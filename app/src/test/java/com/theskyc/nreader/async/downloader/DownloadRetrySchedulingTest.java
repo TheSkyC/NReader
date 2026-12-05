@@ -94,6 +94,24 @@ public class DownloadRetrySchedulingTest {
     }
 
     @Test
+    public void repeatedQueueHandoffsKeepOneRecoveryWake() throws Exception {
+        ReentrantLock workerLock = org.robolectric.util.ReflectionHelpers.getStaticField(DownloadGalleryV2.class, "lock");
+        workerLock.lock();
+        try {
+            DownloadGalleryV2.enqueue(context, new GalleryDownloaderManager(context, "First", null, 830));
+            DownloadGalleryV2.enqueue(context, new GalleryDownloaderManager(context, "Second", null, 831));
+            CountDownLatch stored = new CountDownLatch(1);
+            DownloadTaskStore.execute(stored::countDown);
+            assertTrue(stored.await(10, TimeUnit.SECONDS));
+            List<WorkInfo> recovery = WorkManager.getInstance(context).getWorkInfosByTag("download-queue-recovery")
+                .get(5, TimeUnit.SECONDS);
+            assertEquals(1, recovery.stream().filter(item -> item.getState() == WorkInfo.State.ENQUEUED).count());
+        } finally {
+            workerLock.unlock();
+        }
+    }
+
+    @Test
     public void unexpectedWorkerFailureLeavesRecoveryWakeEnqueued() throws Exception {
         AtomicReference<java.util.UUID> recoveryId = new AtomicReference<>();
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {

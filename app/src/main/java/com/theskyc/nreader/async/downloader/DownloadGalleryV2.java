@@ -42,6 +42,7 @@ import java.util.concurrent.TimeoutException;
 public class DownloadGalleryV2 extends Worker {
     private static final ReentrantLock lock = new ReentrantLock();
     private static final Object enqueueHandoff = new Object();
+    private static final String RECOVERY_WORK_NAME = "download-queue-recovery";
     private volatile GalleryDownloaderV2 currentDownload;
 
     @Override
@@ -243,7 +244,9 @@ public class DownloadGalleryV2 extends Worker {
             .addTag("download-queue-recovery")
             .setInitialDelay(15, TimeUnit.MINUTES).build();
         try {
-            WorkManager.getInstance(context).enqueue(request).getResult().get(15, TimeUnit.SECONDS);
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                RECOVERY_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+                .getResult().get(15, TimeUnit.SECONDS);
             return request.getId();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
