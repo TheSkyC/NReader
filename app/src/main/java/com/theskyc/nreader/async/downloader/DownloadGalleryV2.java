@@ -250,6 +250,9 @@ public class DownloadGalleryV2 extends Worker {
                 for (WorkInfo info : existing) {
                     if (info.getState() == WorkInfo.State.ENQUEUED) return info.getId();
                 }
+                for (WorkInfo info : existing) {
+                    if (info.getState() == WorkInfo.State.BLOCKED) return info.getId();
+                }
                 ExistingWorkPolicy policy = existing.stream()
                     .anyMatch(info -> info.getState() == WorkInfo.State.RUNNING)
                     ? ExistingWorkPolicy.APPEND_OR_REPLACE : ExistingWorkPolicy.KEEP;
