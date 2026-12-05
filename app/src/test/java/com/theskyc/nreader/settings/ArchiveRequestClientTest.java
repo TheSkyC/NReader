@@ -385,4 +385,29 @@ public class ArchiveRequestClientTest {
             assertEquals("NONE", cursor.getString(0));
         }
     }
+
+    @Test public void archive429WithoutRetryAfterUsesConservativeFallback() throws Exception {
+        Global.DOWNLOADFOLDER = folder.newFolder("fallback-downloads");
+        long before = System.currentTimeMillis();
+        Gallery gallery = new Gallery(context,
+            "{\"id\":925,\"num_pages\":1,\"title\":{\"pretty\":\"Archive fallback\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.jpg\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, 0, true);
+        assertTrue(DownloadQueue.add(manager));
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> response(chain.request(), 429, "{\"error\":\"slow down\"}"))
+            .build();
+
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(manager.downloader(), "runDownload",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(BooleanSupplier.class, (BooleanSupplier) () -> false));
+
+        GalleryDownloaderV2 restored = DownloadTaskStore.load(context).stream()
+            .filter(item -> item.downloader().getId() == 925).findFirst().orElseThrow(AssertionError::new).downloader();
+        assertEquals(GalleryDownloaderV2.ArchivePhase.WAITING_QUOTA, restored.getArchivePhase());
+        assertTrue(restored.isWaitingForRetry());
+        assertTrue(restored.snapshot().getAsLong("retry_at") >= before
+            + java.util.concurrent.TimeUnit.SECONDS.toMillis(295));
+        assertEquals(1, restored.snapshot().getAsInteger("archive_429_retries").intValue());
+    }
 }

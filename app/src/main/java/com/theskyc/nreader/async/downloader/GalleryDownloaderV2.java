@@ -36,6 +36,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +52,8 @@ import okhttp3.Call;
 
 public class GalleryDownloaderV2 {
     private static final int MAX_ARCHIVE_429_RETRIES = 1;
+    // Keep aligned with archive_operation.window_seconds in api-rate-policy.json.
+    private static final long ARCHIVE_429_FALLBACK_MILLIS = TimeUnit.MINUTES.toMillis(5);
     public static final String DUPLICATE_EXTENSION = ".DUP";
     public static final Pattern ID_FILE = Pattern.compile("^\\.\\d{1,6}$");
     private final Context context;
@@ -1192,7 +1195,8 @@ public class GalleryDownloaderV2 {
                 ArchiveRequestException response = (ArchiveRequestException) exception;
                 failure = DownloadFailure.fromHttpCode(response.statusCode);
                 retryAfter = response.retryAfter;
-                retryAfterMillis = ApiRateLimiter.parseRetryAfter(retryAfter, System.currentTimeMillis());
+                long parsedRetryAfter = ApiRateLimiter.parseRetryAfter(retryAfter, System.currentTimeMillis());
+                retryAfterMillis = parsedRetryAfter > 0 ? parsedRetryAfter : ARCHIVE_429_FALLBACK_MILLIS;
                 if (response.statusCode == 429 && scheduleArchiveRateLimitRetry()) return;
             } else if (exception instanceof ArchivePublicationException) {
                 ArchivePublicationException publication = (ArchivePublicationException) exception;
@@ -1214,7 +1218,7 @@ public class GalleryDownloaderV2 {
     }
 
     private boolean scheduleArchiveRateLimitRetry() {
-        if (archive429Retries >= MAX_ARCHIVE_429_RETRIES || retryAfterMillis <= 0) return false;
+        if (archive429Retries >= MAX_ARCHIVE_429_RETRIES) return false;
         archive429Retries++;
         archivePhase = ArchivePhase.WAITING_QUOTA;
         retryAfterFailure(1);
