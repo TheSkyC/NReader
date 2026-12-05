@@ -37,14 +37,16 @@ def parse_json(data, limit):
 
 def validate_policy(policy):
     if not isinstance(policy, dict) or set(policy) != {
-        "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation",
+        "schema", "policy_version", "source", "openapi_version", "reviewed_at", "mutation_429_fallback_seconds", "operation", "detail_operation",
         "list_operation", "random_operation", "comments_operation", "archive_operation", "tag_ids_operation",
         "favorite_check_operation", "favorites_operation", "favorites_random_operation",
         "blacklist_operation", "blacklist_ids_operation", "user_profile_operation"
     }:
         raise ValueError("Unexpected policy fields")
-    if type(policy["schema"]) is not int or policy["schema"] != 9:
+    if type(policy["schema"]) is not int or policy["schema"] != 10:
         raise ValueError("Unsupported policy schema")
+    if type(policy["mutation_429_fallback_seconds"]) is not int or not 1 <= policy["mutation_429_fallback_seconds"] <= 86400:
+        raise ValueError("Invalid mutation 429 fallback")
     if type(policy["policy_version"]) is not int or not 1 <= policy["policy_version"] <= 2147483647:
         raise ValueError("Invalid policy version")
     if policy["source"] != SOURCE:

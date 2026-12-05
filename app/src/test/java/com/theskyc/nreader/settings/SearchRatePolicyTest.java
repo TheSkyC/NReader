@@ -18,9 +18,9 @@ import java.nio.charset.StandardCharsets;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class SearchRatePolicyTest {
-    private static final String VALID = "{\"schema\":9,\"policy_version\":9,"
+    private static final String VALID = "{\"schema\":10,\"policy_version\":10,"
         + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
-        + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\","
+        + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\",\"mutation_429_fallback_seconds\":60,"
         + "\"operation\":{\"method\":\"GET\",\"path\":\"/api/v2/search\",\"scope\":\"ip\","
         + "\"window_seconds\":60,\"anonymous_limit\":10,\"authenticated_limit\":20},"
         + "\"detail_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/galleries/{gallery_id}\",\"scope\":\"ip\","
@@ -81,16 +81,18 @@ public class SearchRatePolicyTest {
             assertEquals(60000, policy.tagIdsWindowMillis);
             assertEquals(45, policy.accountReadOperations.get("user-profile").limit);
             assertEquals(60000, policy.accountReadOperations.get("user-profile").windowMillis);
+            assertEquals(60000, policy.mutation429FallbackWindowMillis);
         }
     }
 
     @Test public void rejectsAmbiguousOrUnsupportedPolicies() throws Exception {
-        rejects(VALID.replace("\"schema\":9", "\"schema\":9,\"schema\":9"));
+        rejects(VALID.replace("\"schema\":10", "\"schema\":10,\"schema\":10"));
         rejects(VALID.replace("\"scope\":\"ip\"", "\"scope\":\"user\""));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":0"));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":1e1"));
         rejects(VALID.replace("\"reviewed_at\":\"2026-12-04\"", "\"reviewed_at\":\"2026-02-30\""));
-        rejects(VALID.replace("\"schema\":9", "\"schema\":8"));
+        rejects(VALID.replace("\"schema\":10", "\"schema\":9"));
+        rejects(VALID.replace("\"mutation_429_fallback_seconds\":60", "\"mutation_429_fallback_seconds\":86401"));
         rejects(VALID.replace("\"format\":\"zip|cbz\"", "\"format\":\"torrent\""));
         rejects(VALID.replace("\"user_limit\":7", "\"user_limit\":0"));
         rejects(VALID.replace("/api/v2/galleries/{gallery_id}/comments", "/api/v2/galleries/{gallery_id}/comments/count"));

@@ -20,7 +20,6 @@ import okhttp3.Response;
 
 /** Applies reviewed API quotas after authentication has selected the credentials. */
 public final class SearchRateLimitInterceptor implements Interceptor {
-    private static final long MUTATION_FALLBACK_WINDOW_MILLIS = 60_000;
     private static final class LimiterHolder {
         static final ApiRateLimiter LIMITER = new ApiRateLimiter(new ApiRateLimiter.Clock() {
             @Override public long elapsedMillis() { return SystemClock.elapsedRealtime(); }
@@ -115,7 +114,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
             return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis, operation);
         }
         if (operation.endsWith("-mutation")) {
-            return proceedServerAuthoritative(chain, request, MUTATION_FALLBACK_WINDOW_MILLIS, operation);
+            return proceedServerAuthoritative(chain, request, policy.mutation429FallbackWindowMillis, operation);
         }
         if (operation.startsWith("account-")) {
             SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(

@@ -1,9 +1,10 @@
 {
-  "schema": 9,
-  "policy_version": 9,
+  "schema": 10,
+  "policy_version": 10,
   "source": "https://nhentai.net/api/v2/openapi.json",
   "openapi_version": "2.0.0+bc15bef",
   "reviewed_at": "2026-12-05",
+  "mutation_429_fallback_seconds": 60,
   "operation": {
     "method": "GET",
     "path": "/api/v2/search",

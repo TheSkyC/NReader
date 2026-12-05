@@ -26,6 +26,7 @@ final class SearchRatePolicy {
     final long windowMillis;
     final int policyVersion;
     final String openApiVersion;
+    final long mutation429FallbackWindowMillis;
     final int detailAnonymousLimit;
     final int detailAuthenticatedLimit;
     final long detailWindowMillis;
@@ -70,7 +71,7 @@ final class SearchRatePolicy {
             randomAnonymousLimit, randomAuthenticatedLimit, randomWindowSeconds,
             commentsAnonymousLimit, commentsAuthenticatedLimit, commentsWindowSeconds,
             archiveIpLimit, archiveUserLimit, archiveKeyOwnerLimit, archiveWindowSeconds,
-            tagIdsLimit, tagIdsWindowSeconds, policyVersion, openApiVersion, defaultAccountReadOperations());
+            tagIdsLimit, tagIdsWindowSeconds, policyVersion, openApiVersion, defaultAccountReadOperations(), 60);
     }
 
     private SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
@@ -80,12 +81,14 @@ final class SearchRatePolicy {
                      int commentsAnonymousLimit, int commentsAuthenticatedLimit, int commentsWindowSeconds,
                      int archiveIpLimit, int archiveUserLimit, int archiveKeyOwnerLimit, int archiveWindowSeconds,
                      int tagIdsLimit, int tagIdsWindowSeconds,
-                     int policyVersion, String openApiVersion, Map<String, OperationLimit> accountReadOperations) {
+                     int policyVersion, String openApiVersion, Map<String, OperationLimit> accountReadOperations,
+                     int mutation429FallbackSeconds) {
         this.anonymousLimit = anonymousLimit;
         this.authenticatedLimit = authenticatedLimit;
         this.windowMillis = windowSeconds * 1000L;
         this.policyVersion = policyVersion;
         this.openApiVersion = openApiVersion;
+        this.mutation429FallbackWindowMillis = mutation429FallbackSeconds * 1000L;
         this.detailAnonymousLimit = detailAnonymousLimit;
         this.detailAuthenticatedLimit = detailAuthenticatedLimit;
         this.detailWindowMillis = detailWindowSeconds * 1000L;
@@ -148,10 +151,10 @@ final class SearchRatePolicy {
             Map<String, Object> root = readObject(reader, false);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
             requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at",
-                "operation", "detail_operation", "list_operation", "random_operation", "comments_operation", "archive_operation",
+                "mutation_429_fallback_seconds", "operation", "detail_operation", "list_operation", "random_operation", "comments_operation", "archive_operation",
                 "tag_ids_operation", "favorite_check_operation", "favorites_operation", "favorites_random_operation",
                 "blacklist_operation", "blacklist_ids_operation", "user_profile_operation");
-            if (number(root, "schema", 9, 9) != 9 || !SOURCE.equals(string(root, "source")))
+            if (number(root, "schema", 10, 10) != 10 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
@@ -249,7 +252,8 @@ final class SearchRatePolicy {
                 number(archive, "ip_limit", 1, 10000), number(archive, "user_limit", 1, 10000),
                 number(archive, "key_owner_limit", 1, 10000), number(archive, "window_seconds", 1, 86400),
                 number(tagIds, "limit", 1, 10000), number(tagIds, "window_seconds", 1, 86400),
-                policyVersion, version, accountReadOperations);
+                policyVersion, version, accountReadOperations,
+                number(root, "mutation_429_fallback_seconds", 1, 86400));
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid API policy", error);
         }
