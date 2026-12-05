@@ -12,6 +12,7 @@ import androidx.work.testing.WorkManagerTestInitHelper;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.WorkManagerTestScope;
+import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
@@ -73,6 +74,37 @@ public class DownloadQueueRecoveryTest {
     private void saveTask(int id) {
         GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Recovery", null, id);
         assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), task.snapshot()));
+    }
+
+    @Test
+    public void archiveManagerQueuesWholeGalleryAsArchiveTask() throws Exception {
+        Gallery gallery = new Gallery(context, "{\"id\":730,\"num_pages\":3,"
+            + "\"title\":{\"pretty\":\"Archive queue test\"},"
+            + "\"cover\":{\"path\":\"galleries/730/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/730/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/730/1.jpg\",\"width\":1,\"height\":1},"
+            + "{\"path\":\"galleries/730/2.jpg\",\"width\":1,\"height\":1},"
+            + "{\"path\":\"galleries/730/3.jpg\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, 2, true);
+        GalleryDownloaderV2 downloader = manager.downloader();
+
+        assertEquals(GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP, downloader.getDownloadMode());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.QUEUED, downloader.getArchivePhase());
+        assertEquals(0, downloader.getStart());
+        assertEquals(2, downloader.getEnd());
+        assertEquals(3, downloader.getArchiveTotalPages());
+        assertTrue(DownloadQueue.add(manager));
+
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+            "SELECT range_start, range_end, download_mode, archive_phase, archive_total_pages "
+                + "FROM DownloadTasks WHERE id_gallery=730", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals(0, cursor.getInt(0));
+            assertEquals(2, cursor.getInt(1));
+            assertEquals("ARCHIVE_ZIP", cursor.getString(2));
+            assertEquals("QUEUED", cursor.getString(3));
+            assertEquals(3, cursor.getInt(4));
+        }
     }
 
     @Test
