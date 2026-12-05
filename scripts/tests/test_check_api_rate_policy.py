@@ -235,6 +235,10 @@ class ApiRatePolicyTest(unittest.TestCase):
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "rules_changed")
         self.assertEqual(result["candidate_account_read_operations"]["user_profile_operation"]["limit"], 40)
+        self.assertEqual(
+            result["reviewed_account_read_operations"]["user_profile_operation"],
+            self.reviewed["user_profile_operation"],
+        )
         changed["paths"][path]["get"]["description"] = description.replace("per user", "per IP")
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "unrecognized_rules")

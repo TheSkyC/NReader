@@ -259,6 +259,12 @@ def compare_spec(policy, spec):
         "reviewed_favorites_random_operation": policy["favorites_random_operation"],
         "reviewed_blacklist_operation": policy["blacklist_operation"],
         "reviewed_blacklist_ids_operation": policy["blacklist_ids_operation"],
+        "reviewed_account_read_operations": {
+            key: policy[key] for key in (
+                "favorite_check_operation", "favorites_operation", "favorites_random_operation",
+                "blacklist_operation", "blacklist_ids_operation", "user_profile_operation",
+            )
+        },
     }
     if not isinstance(spec, dict) or not isinstance(spec.get("openapi"), str) or not re.fullmatch(
         r"3\.1\.\d+", spec["openapi"]
