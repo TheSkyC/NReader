@@ -20,6 +20,8 @@
     <string name="api_invalid">La spécification reçue est invalide</string>
     <string name="api_baseline_unavailable">La référence incluse est indisponible</string>
     <string name="api_failed">Échec de la vérification ; vérifiez la connexion et réessayez</string>
+    <string name="api_failed_timeout">La vérification a expiré ; réessayez</string>
+    <string name="api_failed_http">Le serveur a répondu HTTP %1$d</string>
     <string name="api_history_value">Version %1$s · %2$s %3$s</string>
     <string name="api_history_future">Version %1$s · %2$s %3$s (l’heure de l’appareil peut avoir changé)</string>
 </resources>

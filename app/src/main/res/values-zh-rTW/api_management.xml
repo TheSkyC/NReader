@@ -20,6 +20,8 @@
     <string name="api_invalid">回傳的規範無效</string>
     <string name="api_baseline_unavailable">應用程式內基準無法使用</string>
     <string name="api_failed">檢查失敗，請檢查網路後重試</string>
+    <string name="api_failed_timeout">檢查逾時，請重試</string>
+    <string name="api_failed_http">伺服器回傳 HTTP %1$d</string>
     <string name="api_history_value">版本 %1$s · %2$s %3$s</string>
     <string name="api_history_future">版本 %1$s · %2$s %3$s（裝置時間可能已變更）</string>
 </resources>

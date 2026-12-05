@@ -16,6 +16,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -115,5 +116,42 @@ public class ApiVersionViewModelTest {
         model = new ApiVersionViewModel(application, new ApiVersionCheck(client));
         await(() -> model.state().getValue().status == ApiVersionViewModel.Status.NOT_CHECKED);
         assertNull(model.state().getValue().lastVersion);
+    }
+
+    @Test public void reportsHttpStatusAndPreservesLastSuccessfulHistory() throws Exception {
+        String baseline = ApiVersionCheck.bundledVersion(application);
+        long checkedAt = System.currentTimeMillis() - 1000;
+        application.getSharedPreferences("api_version_check", 0).edit()
+            .putString("version", baseline).putLong("checked_at", checkedAt).commit();
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Too Many Requests").body(ResponseBody.create(null, "ignored")).build()
+        ).build();
+        model = new ApiVersionViewModel(application, new ApiVersionCheck(client));
+        await(() -> model.state().getValue().status == ApiVersionViewModel.Status.SAME);
+
+        model.checkNow();
+        await(() -> model.state().getValue().status == ApiVersionViewModel.Status.FAILED);
+
+        ApiVersionViewModel.State failed = model.state().getValue();
+        assertEquals(ApiVersionViewModel.FailureReason.HTTP, failed.failureReason);
+        assertEquals(429, failed.httpStatusCode);
+        assertEquals(baseline, failed.lastVersion);
+        assertEquals(checkedAt, failed.lastCheckedAt);
+    }
+
+    @Test public void reportsTimeoutWithoutExposingExceptionText() throws Exception {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            throw new SocketTimeoutException("sensitive transport detail");
+        }).build();
+        model = new ApiVersionViewModel(application, new ApiVersionCheck(client));
+        await(() -> model.state().getValue().status == ApiVersionViewModel.Status.NOT_CHECKED);
+
+        model.checkNow();
+        await(() -> model.state().getValue().status == ApiVersionViewModel.Status.FAILED);
+
+        ApiVersionViewModel.State failed = model.state().getValue();
+        assertEquals(ApiVersionViewModel.FailureReason.TIMEOUT, failed.failureReason);
+        assertEquals(0, failed.httpStatusCode);
     }
 }

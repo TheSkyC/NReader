@@ -20,6 +20,8 @@
     <string name="api_invalid">A especificação recebida é inválida</string>
     <string name="api_baseline_unavailable">A base incluída está indisponível</string>
     <string name="api_failed">Falha na verificação; confira a conexão e tente novamente</string>
+    <string name="api_failed_timeout">A verificação expirou; tente novamente</string>
+    <string name="api_failed_http">O servidor respondeu com HTTP %1$d</string>
     <string name="api_history_value">Versão %1$s · %2$s %3$s</string>
     <string name="api_history_future">Versão %1$s · %2$s %3$s (o relógio do dispositivo pode ter mudado)</string>
 </resources>

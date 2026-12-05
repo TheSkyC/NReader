@@ -20,6 +20,8 @@
     <string name="api_invalid">المواصفات المستلمة غير صالحة</string>
     <string name="api_baseline_unavailable">النسخة المضمنة غير متاحة</string>
     <string name="api_failed">فشل التحقق؛ تحقق من الاتصال وحاول مجدداً</string>
+    <string name="api_failed_timeout">انتهت مهلة التحقق؛ حاول مجدداً</string>
+    <string name="api_failed_http">أعاد الخادم HTTP %1$d</string>
     <string name="api_history_value">النسخة %1$s · %2$s %3$s</string>
     <string name="api_history_future">النسخة %1$s · %2$s %3$s (ربما تغير وقت الجهاز)</string>
 </resources>

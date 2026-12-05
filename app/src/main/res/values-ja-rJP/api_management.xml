@@ -20,6 +20,8 @@
     <string name="api_invalid">取得した仕様が無効です</string>
     <string name="api_baseline_unavailable">同梱の基準を利用できません</string>
     <string name="api_failed">確認できませんでした。接続を確認して再試行してください</string>
+    <string name="api_failed_timeout">確認がタイムアウトしました。再試行してください</string>
+    <string name="api_failed_http">サーバーが HTTP %1$d を返しました</string>
     <string name="api_history_value">バージョン %1$s · %2$s %3$s</string>
     <string name="api_history_future">バージョン %1$s · %2$s %3$s（端末の時刻が変更された可能性があります）</string>
 </resources>

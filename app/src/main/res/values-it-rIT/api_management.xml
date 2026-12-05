@@ -20,6 +20,8 @@
     <string name="api_invalid">La specifica ricevuta non è valida</string>
     <string name="api_baseline_unavailable">Il riferimento incluso non è disponibile</string>
     <string name="api_failed">Verifica non riuscita; controlla la connessione e riprova</string>
+    <string name="api_failed_timeout">Verifica scaduta; riprova</string>
+    <string name="api_failed_http">Il server ha risposto con HTTP %1$d</string>
     <string name="api_history_value">Versione %1$s · %2$s %3$s</string>
     <string name="api_history_future">Versione %1$s · %2$s %3$s (l’ora del dispositivo potrebbe essere cambiata)</string>
 </resources>

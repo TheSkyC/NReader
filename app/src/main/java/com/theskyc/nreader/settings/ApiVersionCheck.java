@@ -53,7 +53,7 @@ public final class ApiVersionCheck {
 
     public String execute(Call call) throws IOException {
         try (Response response = call.execute()) {
-            if (!response.isSuccessful()) throw new IOException("API version check returned HTTP " + response.code());
+            if (!response.isSuccessful()) throw new HttpStatusException(response.code());
             ResponseBody body = response.body();
             if (body == null || body.contentLength() > MAX_BYTES)
                 throw new InvalidDocumentException("Invalid API document size");
@@ -125,5 +125,14 @@ public final class ApiVersionCheck {
     public static final class InvalidDocumentException extends IOException {
         InvalidDocumentException(String message) { super(message); }
         InvalidDocumentException(String message, Throwable cause) { super(message, cause); }
+    }
+
+    public static final class HttpStatusException extends IOException {
+        public final int statusCode;
+
+        HttpStatusException(int statusCode) {
+            super("API version check returned HTTP " + statusCode);
+            this.statusCode = statusCode;
+        }
     }
 }

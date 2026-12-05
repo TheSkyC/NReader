@@ -20,6 +20,8 @@
     <string name="api_invalid">Alınan belirtim geçersiz</string>
     <string name="api_baseline_unavailable">Dahil edilen temel sürüm kullanılamıyor</string>
     <string name="api_failed">Denetim başarısız; bağlantınızı kontrol edip yeniden deneyin</string>
+    <string name="api_failed_timeout">Denetim zaman aşımına uğradı; yeniden deneyin</string>
+    <string name="api_failed_http">Sunucu HTTP %1$d yanıtı verdi</string>
     <string name="api_history_value">Sürüm %1$s · %2$s %3$s</string>
     <string name="api_history_future">Sürüm %1$s · %2$s %3$s (cihaz saati değişmiş olabilir)</string>
 </resources>

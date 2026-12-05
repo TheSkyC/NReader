@@ -20,6 +20,8 @@
     <string name="api_invalid">Получена недействительная спецификация</string>
     <string name="api_baseline_unavailable">Встроенная базовая версия недоступна</string>
     <string name="api_failed">Проверка не удалась; проверьте соединение и повторите попытку</string>
+    <string name="api_failed_timeout">Время проверки истекло; попробуйте ещё раз</string>
+    <string name="api_failed_http">Сервер ответил с кодом HTTP %1$d</string>
     <string name="api_history_value">Версия %1$s · %2$s %3$s</string>
     <string name="api_history_future">Версия %1$s · %2$s %3$s (время устройства могло измениться)</string>
 </resources>

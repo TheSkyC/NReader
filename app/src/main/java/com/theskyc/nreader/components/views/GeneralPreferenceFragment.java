@@ -165,9 +165,21 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 case DIFFERENT: message = R.string.api_different; break;
                 case INVALID: message = R.string.api_invalid; break;
                 case BASELINE_UNAVAILABLE: message = R.string.api_baseline_unavailable; break;
-                default: message = R.string.api_failed; break;
+                default:
+                    if (effectiveStatus == ApiVersionViewModel.Status.FAILED) {
+                        switch (value.failureReason) {
+                            case TIMEOUT: message = R.string.api_failed_timeout; break;
+                            case HTTP:
+                                status.setSummary(getString(R.string.api_failed_http, value.httpStatusCode));
+                                message = 0;
+                                break;
+                            case NETWORK:
+                            default: message = R.string.api_failed; break;
+                        }
+                    } else message = R.string.api_failed;
+                    break;
             }
-            status.setSummary(message);
+            if (message != 0) status.setSummary(message);
             check.setEnabled(effectiveStatus != ApiVersionViewModel.Status.LOADING
                 && effectiveStatus != ApiVersionViewModel.Status.CHECKING
                 && effectiveStatus != ApiVersionViewModel.Status.BASELINE_UNAVAILABLE);

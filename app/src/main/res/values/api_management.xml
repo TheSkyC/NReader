@@ -20,6 +20,8 @@
     <string name="api_invalid">The returned specification is invalid</string>
     <string name="api_baseline_unavailable">The bundled baseline is unavailable</string>
     <string name="api_failed">Check failed; verify your connection and try again</string>
+    <string name="api_failed_timeout">The check timed out; try again</string>
+    <string name="api_failed_http">The server returned HTTP %1$d</string>
     <string name="api_history_value">Version %1$s · %2$s %3$s</string>
     <string name="api_history_future">Version %1$s · %2$s %3$s (device clock may have changed)</string>
 </resources>

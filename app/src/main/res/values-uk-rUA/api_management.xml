@@ -20,6 +20,8 @@
     <string name="api_invalid">Отримана специфікація недійсна</string>
     <string name="api_baseline_unavailable">Вбудована базова версія недоступна</string>
     <string name="api_failed">Перевірка не вдалася; перевірте з’єднання та повторіть спробу</string>
+    <string name="api_failed_timeout">Час очікування перевірки минув; спробуйте ще раз</string>
+    <string name="api_failed_http">Сервер відповів кодом HTTP %1$d</string>
     <string name="api_history_value">Версія %1$s · %2$s %3$s</string>
     <string name="api_history_future">Версія %1$s · %2$s %3$s (час пристрою міг змінитися)</string>
 </resources>
