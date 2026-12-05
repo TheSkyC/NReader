@@ -17,6 +17,7 @@ import androidx.appcompat.widget.Toolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.api.ApiRateLimiter;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -258,11 +259,14 @@ public class ApiKeyActivity extends GeneralActivity {
                 validationCall.compareAndSet(call, null);
                 validationState.compareAndSet(1, 0);
                 if (stopped.get()) return;
-                LogUtility.e("API key validation failed", e);
+                String rateLimitMessage = e instanceof ApiRateLimitException
+                    ? rateLimitMessage(((ApiRateLimitException) e).getRetryAfterMillis()) : null;
+                if (rateLimitMessage == null) LogUtility.e("API key validation failed", e);
                 runOnUiThread(() -> {
                     if (stopped.get() || isFinishing() || isDestroyed()) return;
                     setLoading(false);
-                    showValidationError(R.string.unable_to_connect_to_the_site);
+                    if (rateLimitMessage == null) showValidationError(R.string.unable_to_connect_to_the_site);
+                    else showValidationError(rateLimitMessage);
                 });
             }
 
@@ -314,17 +318,9 @@ public class ApiKeyActivity extends GeneralActivity {
                         ? R.string.login_api_key_invalid : R.string.unable_to_connect_to_the_site;
                     String rateLimitMessage = null;
                     if (response.code() == 429) {
-                        long now = System.currentTimeMillis();
-                        long wait = ApiRateLimiter.parseRetryAfter(response.header("Retry-After"), now);
-                        if (wait > 0) {
-                            long retryAt = wait > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + wait;
-                            String time = android.text.format.DateUtils.formatDateTime(ApiKeyActivity.this,
-                                retryAt, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                            rateLimitMessage = getString(R.string.api_rate_limited_until, time);
-                        } else {
-                            rateLimitMessage = getString(R.string.api_rate_limited);
-                        }
+                        long wait = ApiRateLimiter.parseRetryAfter(response.header("Retry-After"),
+                            System.currentTimeMillis());
+                        rateLimitMessage = rateLimitMessage(wait);
                     }
                     String finalRateLimitMessage = rateLimitMessage;
                     runOnUiThread(() -> {
@@ -342,6 +338,19 @@ public class ApiKeyActivity extends GeneralActivity {
 
     private void showValidationError(int message) {
         showValidationError(getString(message));
+    }
+
+    @NonNull private String rateLimitMessage(long retryAfterMillis) {
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            long now = System.currentTimeMillis();
+            long retryAt = retryAfterMillis > Long.MAX_VALUE - now
+                ? Long.MAX_VALUE : now + retryAfterMillis;
+            String time = android.text.format.DateUtils.formatDateTime(this,
+                retryAt, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
     }
 
     private void showValidationError(@NonNull CharSequence message) {
