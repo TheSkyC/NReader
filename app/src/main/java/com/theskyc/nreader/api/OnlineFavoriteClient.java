@@ -570,7 +570,8 @@ public final class OnlineFavoriteClient {
                 .enqueue(new Callback() {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException exception) {
-                        result.onUncertain();
+                        if (exception instanceof ApiRateLimitException) result.onFailure();
+                        else result.onUncertain();
                     }
 
                     @Override

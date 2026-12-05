@@ -22,6 +22,7 @@ import androidx.core.graphics.drawable.DrawableCompat;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.color.MaterialColors;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.api.comments.Comment;
 import com.theskyc.nreader.components.views.TurnstileDialog;
@@ -303,7 +304,9 @@ final class CommentComposer {
                             if (result.confirmed) refresh.run();
                         });
                     } catch (IOException | RuntimeException exception) {
-                        post(currentAttempt, () -> finishAttempt(currentAttempt, R.string.comment_unknown));
+                        post(currentAttempt, () -> finishAttempt(currentAttempt,
+                            exception instanceof ApiRateLimitException
+                                ? R.string.comment_rate_limited : R.string.comment_unknown));
                     }
                 });
             }).show();
@@ -432,7 +435,9 @@ final class CommentComposer {
                     }
                 });
             } catch (IOException | RuntimeException exception) {
-                post(currentAttempt, () -> finishAttempt(currentAttempt, R.string.comment_unknown));
+                post(currentAttempt, () -> finishAttempt(currentAttempt,
+                    exception instanceof ApiRateLimitException
+                        ? R.string.comment_rate_limited : R.string.comment_unknown));
             }
         });
     }

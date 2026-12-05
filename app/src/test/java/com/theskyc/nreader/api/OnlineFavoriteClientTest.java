@@ -1691,6 +1691,18 @@ public class OnlineFavoriteClientTest {
         assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(context, 202));
     }
 
+    @Test public void interceptedRateLimitIsDefinitiveAndKeepsConfirmedState() throws Exception {
+        OnlineFavoriteClient.rememberState(context, 2042, true);
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.toggle(context, 2042, client(chain -> {
+            assertEquals("DELETE", chain.request().method());
+            throw new ApiRateLimitException(120000, false);
+        }), outcome);
+        outcome.await();
+        assertTrue(outcome.failed);
+        assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(context, 2042));
+    }
+
     @Test public void failedWriteInvalidatesPreviouslyConfirmedState() throws Exception {
         OnlineFavoriteClient.rememberState(context, 203, true);
         Outcome outcome = new Outcome();
