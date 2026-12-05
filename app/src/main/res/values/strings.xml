@@ -825,6 +825,7 @@
     <string name="download_error_authentication">Access was denied. Check your sign-in and API key before retrying.</string>
     <string name="download_error_rate_limit">The server limited requests. Wait before retrying this task.</string>
     <string name="download_error_storage">Unable to write pages. Check free space and storage access before retrying.</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">The requested gallery or page is no longer available.</string>
     <string name="download_error_invalid_data">The server returned unsupported or invalid gallery data.</string>
     <string name="download_error_network">The download stopped after a limited number of attempts. Check your connection and retry.</string>

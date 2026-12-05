@@ -95,9 +95,10 @@ public class ArchivePublisherTest {
         File second = page(staging, "2.png");
         java.util.List<Integer> progress = new java.util.ArrayList<>();
 
-        IOException error = assertThrows(IOException.class, () -> ArchivePublisher.publish(gallery,
+        ArchivePublicationException error = assertThrows(ArchivePublicationException.class, () -> ArchivePublisher.publish(gallery,
             java.util.Arrays.asList(first, second), 404, () -> true, progress::add));
 
+        assertEquals(ArchivePublicationException.Kind.CONFLICT, error.kind);
         assertEquals("Archive publication conflicts with existing gallery content", error.getMessage());
         assertArrayEquals(PNG, java.nio.file.Files.readAllBytes(existingPage.toPath()));
         assertTrue(first.isFile());
@@ -129,25 +130,23 @@ public class ArchivePublisherTest {
     }
 
     @Test
-    public void cancellationBeforeMetadataDoesNotMarkArchiveComplete() throws Exception {
+    public void cancellationAfterMovingPageRollsBackAndRemovesNewFolder() throws Exception {
         Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 402);
         File staging = folder.newFolder("cancel-staging");
         File first = page(staging, "1.png");
         File second = page(staging, "2.png");
         AtomicInteger checks = new AtomicInteger();
 
-        assertThrows(IOException.class, () -> ArchivePublisher.publish(gallery,
+        ArchivePublicationException error = assertThrows(ArchivePublicationException.class, () -> ArchivePublisher.publish(gallery,
             java.util.Arrays.asList(first, second), 402, () -> checks.incrementAndGet() < 3));
 
         File[] children = Global.DOWNLOADFOLDER.listFiles();
         assertNotNull(children);
-        assertEquals(1, children.length);
-        File partial = children[0];
-        assertTrue(partial.isDirectory());
-        assertTrue(new File(partial, "1.png").isFile());
+        assertEquals(0, children.length);
+        assertEquals(ArchivePublicationException.Kind.CANCELED, error.kind);
+        assertTrue(first.isFile());
         assertTrue(second.isFile());
-        assertFalse(new File(partial, ".402").exists());
-        assertFalse(new File(partial, ".nomedia").exists());
+        assertFalse(new File(Global.DOWNLOADFOLDER, gallery.getPathTitle()).exists());
     }
 
     private static File page(File directory, String name) throws IOException {

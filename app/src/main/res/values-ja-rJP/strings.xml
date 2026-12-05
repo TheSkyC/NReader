@@ -495,6 +495,7 @@
     <string name="download_error_authentication">アクセスが拒否されました。再試行する前にサインイン状態とAPIキーを確認してください。</string>
     <string name="download_error_rate_limit">リクエストが多すぎます。時間をおいて再試行してください。</string>
     <string name="download_error_storage">ファイルを書き込めませんでした。空き容量とストレージの権限を確認してください。</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">指定したギャラリーまたはページは利用できなくなりました。</string>
     <string name="download_error_invalid_data">サーバーから無効または未対応のギャラリーデータが返されました。</string>
     <string name="download_error_network">複数回試行したためダウンロードを停止しました。接続を確認して再試行してください。</string>

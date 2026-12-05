@@ -1179,6 +1179,11 @@ public class GalleryDownloaderV2 {
                 failure = DownloadFailure.fromHttpCode(response.statusCode);
                 retryAfter = response.retryAfter;
                 retryAfterMillis = ApiRateLimiter.parseRetryAfter(retryAfter, System.currentTimeMillis());
+            } else if (exception instanceof ArchivePublicationException) {
+                ArchivePublicationException publication = (ArchivePublicationException) exception;
+                if (publication.kind == ArchivePublicationException.Kind.CANCELED) return;
+                failure = publication.kind == ArchivePublicationException.Kind.CONFLICT
+                    ? DownloadFailure.ARCHIVE_PUBLICATION_CONFLICT : DownloadFailure.STORAGE;
             } else {
                 failure = DownloadFailure.NETWORK;
             }

@@ -495,6 +495,7 @@
     <string name="download_error_authentication">Accesso negato. Controlla l’accesso all’account e la chiave API prima di riprovare.</string>
     <string name="download_error_rate_limit">Troppe richieste. Attendi prima di riprovare.</string>
     <string name="download_error_storage">Impossibile scrivere i file. Controlla lo spazio e le autorizzazioni di archiviazione.</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">La galleria o la pagina richiesta non è più disponibile.</string>
     <string name="download_error_invalid_data">Il server ha restituito dati della galleria non validi o non supportati.</string>
     <string name="download_error_network">Download interrotto dopo più tentativi. Controlla la connessione e riprova.</string>

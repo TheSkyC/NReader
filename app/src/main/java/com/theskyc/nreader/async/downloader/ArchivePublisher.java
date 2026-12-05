@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.ArrayList;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
@@ -32,44 +33,127 @@ final class ArchivePublisher {
 
     static File publish(@NonNull Gallery gallery, @NonNull List<File> pages, int galleryId,
                         @NonNull BooleanSupplier current, @NonNull IntConsumer progress) throws IOException {
-        if (Global.DOWNLOADFOLDER == null || pages.isEmpty()) throw new IOException("Download storage is unavailable");
-        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
+        if (Global.DOWNLOADFOLDER == null || pages.isEmpty())
+            throw storage("Download storage is unavailable", null);
+        ensureCurrent(current);
         for (File page : pages) ArchiveImageValidator.validate(page);
-        File folder = findFolder(Global.DOWNLOADFOLDER, gallery.getPathTitle(), galleryId);
-        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Unable to create download folder");
-        String root = Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator;
-        if (!folder.getCanonicalPath().startsWith(root)) throw new IOException("Download folder is unsafe");
-        preflight(folder, galleryId);
-        int published = 0;
-        for (File page : pages) {
-            if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
-            File target = new File(folder, page.getName()).getCanonicalFile();
-            if (!target.getPath().startsWith(folder.getCanonicalPath() + File.separator)) throw new IOException("Archive page target is unsafe");
-            try {
-                Files.move(page.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(page.toPath(), target.toPath());
+        File folder = null;
+        boolean folderCreated = false;
+        boolean markerCreated = false;
+        File metadataTemp = null;
+        List<MovedPage> moved = new ArrayList<>();
+        try {
+            folder = findFolder(Global.DOWNLOADFOLDER, gallery.getPathTitle(), galleryId);
+            if (!folder.isDirectory()) {
+                if (!folder.mkdirs() && !folder.isDirectory())
+                    throw storage("Unable to create download folder", null);
+                folderCreated = true;
             }
-            progress.accept(++published);
+            String root = Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator;
+            if (!folder.getCanonicalPath().startsWith(root))
+                throw storage("Download folder is unsafe", null);
+            preflight(folder, galleryId);
+            int published = 0;
+            for (File page : pages) {
+                ensureCurrent(current);
+                File target = new File(folder, page.getName()).getCanonicalFile();
+                if (!target.getPath().startsWith(folder.getCanonicalPath() + File.separator))
+                    throw storage("Archive page target is unsafe", null);
+                move(page, target);
+                moved.add(new MovedPage(page, target));
+                progress.accept(++published);
+            }
+            ensureCurrent(current);
+            File idFile = new File(folder, "." + galleryId);
+            if (!idFile.exists()) {
+                if (!idFile.createNewFile()) throw storage("Unable to write gallery identity", null);
+                markerCreated = true;
+            }
+            ensureCurrent(current);
+            File nomedia = new File(folder, ".nomedia");
+            if (!nomedia.exists()) {
+                metadataTemp = File.createTempFile(".nomedia-", ".tmp", folder);
+                try (FileWriter writer = new FileWriter(metadataTemp)) {
+                    gallery.jsonWrite(writer);
+                }
+                move(metadataTemp, nomedia);
+                metadataTemp = null;
+            }
+            return folder;
+        } catch (ArchivePublicationException exception) {
+            rollback(folder, moved, markerCreated, galleryId, metadataTemp, folderCreated, exception);
+            throw exception;
+        } catch (IOException exception) {
+            ArchivePublicationException failure = storage(exception.getMessage(), exception);
+            rollback(folder, moved, markerCreated, galleryId, metadataTemp, folderCreated, failure);
+            throw failure;
         }
-        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
-        File idFile = new File(folder, "." + galleryId);
-        if (!idFile.exists() && !idFile.createNewFile()) throw new IOException("Unable to write gallery identity");
-        if (!current.getAsBoolean()) throw new IOException("Archive publish was canceled");
-        File nomedia = new File(folder, ".nomedia");
-        try (FileWriter writer = new FileWriter(nomedia)) {
-            gallery.jsonWrite(writer);
+    }
+
+    private static void ensureCurrent(BooleanSupplier current) throws ArchivePublicationException {
+        if (!current.getAsBoolean())
+            throw new ArchivePublicationException(ArchivePublicationException.Kind.CANCELED,
+                "Archive publish was canceled");
+    }
+
+    private static ArchivePublicationException storage(String message, Throwable cause) {
+        return cause == null
+            ? new ArchivePublicationException(ArchivePublicationException.Kind.STORAGE, message)
+            : new ArchivePublicationException(ArchivePublicationException.Kind.STORAGE, message, cause);
+    }
+
+    private static void move(File source, File target) throws IOException {
+        try {
+            Files.move(source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException exception) {
+            Files.move(source.toPath(), target.toPath());
         }
-        return folder;
     }
 
     private static void preflight(File folder, int galleryId) throws IOException {
         File[] children = folder.listFiles();
-        if (children == null) throw new IOException("Unable to inspect download folder");
+        if (children == null) throw storage("Unable to inspect download folder", null);
         for (File child : children) {
             String name = child.getName();
             if (child.isFile() && (name.equals(".nomedia") || name.equals("." + galleryId))) continue;
-            throw new IOException("Archive publication conflicts with existing gallery content");
+            throw new ArchivePublicationException(ArchivePublicationException.Kind.CONFLICT,
+                "Archive publication conflicts with existing gallery content");
+        }
+    }
+
+    private static void rollback(File folder, List<MovedPage> moved, boolean markerCreated,
+                                 int galleryId, File metadataTemp, boolean folderCreated,
+                                 ArchivePublicationException failure) {
+        if (metadataTemp != null) metadataTemp.delete();
+        for (int index = moved.size() - 1; index >= 0; index--) {
+            MovedPage page = moved.get(index);
+            if (!page.target.exists() || page.source.exists()) continue;
+            try {
+                move(page.target, page.source);
+            } catch (IOException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+        }
+        if (folder == null) return;
+        if (markerCreated) {
+            File marker = new File(folder, "." + galleryId);
+            if (marker.exists() && !marker.delete())
+                failure.addSuppressed(new IOException("Unable to remove gallery identity during rollback"));
+        }
+        if (folderCreated) {
+            File[] children = folder.listFiles();
+            if (children != null && children.length == 0 && !folder.delete())
+                failure.addSuppressed(new IOException("Unable to remove empty download folder during rollback"));
+        }
+    }
+
+    private static final class MovedPage {
+        final File source;
+        final File target;
+
+        MovedPage(File source, File target) {
+            this.source = source;
+            this.target = target;
         }
     }
 

@@ -495,6 +495,7 @@
     <string name="download_error_authentication">Zugriff verweigert. Prüfe deine Anmeldung und den API-Schlüssel, bevor du es erneut versuchst.</string>
     <string name="download_error_rate_limit">Zu viele Anfragen. Warte vor einem erneuten Versuch.</string>
     <string name="download_error_storage">Dateien konnten nicht geschrieben werden. Prüfe Speicherplatz und Zugriffsrechte.</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">Die angeforderte Galerie oder Seite ist nicht mehr verfügbar.</string>
     <string name="download_error_invalid_data">Der Server hat ungültige oder nicht unterstützte Galeriedaten geliefert.</string>
     <string name="download_error_network">Der Download wurde nach mehreren Versuchen gestoppt. Prüfe die Verbindung und versuche es erneut.</string>

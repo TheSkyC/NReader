@@ -341,6 +341,7 @@ final class GalleryCardActions {
             case AUTHENTICATION: return R.string.download_error_authentication;
             case RATE_LIMIT: return R.string.download_error_rate_limit;
             case STORAGE: return R.string.download_error_storage;
+            case ARCHIVE_PUBLICATION_CONFLICT: return R.string.download_error_archive_conflict;
             case NOT_FOUND: return R.string.download_error_not_found;
             case INVALID_DATA: return R.string.download_error_invalid_data;
             default: return R.string.download_error_network;

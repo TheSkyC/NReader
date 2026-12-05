@@ -495,6 +495,7 @@
     <string name="download_error_authentication">Доступ запрещён. Проверьте вход в аккаунт и ключ API перед повторной попыткой.</string>
     <string name="download_error_rate_limit">Слишком много запросов. Подождите перед повторной попыткой.</string>
     <string name="download_error_storage">Не удалось записать файлы. Проверьте свободное место и разрешения хранилища.</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">Запрошенная галерея или страница больше недоступна.</string>
     <string name="download_error_invalid_data">Сервер вернул недопустимые или неподдерживаемые данные галереи.</string>
     <string name="download_error_network">Загрузка остановлена после нескольких попыток. Проверьте подключение и повторите.</string>

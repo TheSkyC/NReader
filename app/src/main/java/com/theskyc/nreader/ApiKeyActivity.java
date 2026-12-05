@@ -16,6 +16,7 @@ import androidx.appcompat.widget.Toolbar;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
+import com.theskyc.nreader.api.ApiRateLimiter;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -311,10 +312,26 @@ public class ApiKeyActivity extends GeneralActivity {
                     validationState.compareAndSet(1, 0);
                     int errorMessage = response.code() == 401 || response.code() == 403
                         ? R.string.login_api_key_invalid : R.string.unable_to_connect_to_the_site;
+                    String rateLimitMessage = null;
+                    if (response.code() == 429) {
+                        long now = System.currentTimeMillis();
+                        long wait = ApiRateLimiter.parseRetryAfter(response.header("Retry-After"), now);
+                        if (wait > 0) {
+                            long retryAt = wait > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + wait;
+                            String time = android.text.format.DateUtils.formatDateTime(ApiKeyActivity.this,
+                                retryAt, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                            rateLimitMessage = getString(R.string.api_rate_limited_until, time);
+                        } else {
+                            rateLimitMessage = getString(R.string.api_rate_limited);
+                        }
+                    }
+                    String finalRateLimitMessage = rateLimitMessage;
                     runOnUiThread(() -> {
                         if (stopped.get() || isFinishing() || isDestroyed()) return;
                         setLoading(false);
-                        showValidationError(errorMessage);
+                        if (finalRateLimitMessage == null) showValidationError(errorMessage);
+                        else showValidationError(finalRateLimitMessage);
                     });
                 } finally {
                     validationCall.compareAndSet(call, null);
@@ -324,6 +341,10 @@ public class ApiKeyActivity extends GeneralActivity {
     }
 
     private void showValidationError(int message) {
+        showValidationError(getString(message));
+    }
+
+    private void showValidationError(@NonNull CharSequence message) {
         validationError.setText(message);
         validationError.setVisibility(View.VISIBLE);
         validationError.post(() -> {

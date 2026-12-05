@@ -622,6 +622,7 @@
     <string name="download_error_authentication">存取遭拒，請檢查登入狀態和 API 金鑰後重試。</string>
     <string name="download_error_rate_limit">伺服器限制了請求，請稍後手動重試。</string>
     <string name="download_error_storage">無法寫入頁面，請檢查剩餘空間和儲存權限後重試。</string>
+    <string name="download_error_archive_conflict">下載資料夾中已有檔案，請更換資料夾或移除衝突檔案後重試。</string>
     <string name="download_error_not_found">請求的作品或頁面已無法使用。</string>
     <string name="download_error_invalid_data">伺服器傳回不支援或無效的作品資料。</string>
     <string name="download_repair">檢查並修復頁面</string>

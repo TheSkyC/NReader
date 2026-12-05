@@ -495,6 +495,7 @@
     <string name="download_error_authentication">رُفض الوصول. تحقّق من تسجيل الدخول ومفتاح API قبل إعادة المحاولة.</string>
     <string name="download_error_rate_limit">طلبات كثيرة جدًا. انتظر قبل إعادة المحاولة.</string>
     <string name="download_error_storage">تعذرت كتابة الملفات. تحقق من المساحة المتاحة وأذونات التخزين.</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">المعرض أو الصفحة المطلوبة لم تعد متاحة.</string>
     <string name="download_error_invalid_data">أعاد الخادم بيانات معرض غير صالحة أو غير مدعومة.</string>
     <string name="download_error_network">توقف التنزيل بعد عدة محاولات. تحقق من الاتصال وأعد المحاولة.</string>
