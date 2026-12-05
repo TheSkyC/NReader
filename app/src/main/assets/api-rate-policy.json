@@ -1,9 +1,9 @@
 {
-  "schema": 8,
-  "policy_version": 8,
+  "schema": 9,
+  "policy_version": 9,
   "source": "https://nhentai.net/api/v2/openapi.json",
   "openapi_version": "2.0.0+bc15bef",
-  "reviewed_at": "2026-12-04",
+  "reviewed_at": "2026-12-05",
   "operation": {
     "method": "GET",
     "path": "/api/v2/search",
@@ -84,6 +84,13 @@
     "method": "GET",
     "path": "/api/v2/blacklist/ids",
     "scope": "user",
+    "window_seconds": 60,
+    "limit": 45
+  },
+  "user_profile_operation": {
+    "method": "GET",
+    "path": "/api/v2/user",
+    "scope": "user|key_owner",
     "window_seconds": 60,
     "limit": 45
   },

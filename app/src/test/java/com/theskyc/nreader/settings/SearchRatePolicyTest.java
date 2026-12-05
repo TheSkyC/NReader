@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class SearchRatePolicyTest {
-    private static final String VALID = "{\"schema\":8,\"policy_version\":8,"
+    private static final String VALID = "{\"schema\":9,\"policy_version\":9,"
         + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
         + "\"openapi_version\":\"2.0.0+fixture\",\"reviewed_at\":\"2026-12-04\","
         + "\"operation\":{\"method\":\"GET\",\"path\":\"/api/v2/search\",\"scope\":\"ip\","
@@ -39,7 +39,8 @@ public class SearchRatePolicyTest {
         + "\"favorites_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/favorites\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
         + "\"favorites_random_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/favorites/random\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
         + "\"blacklist_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/blacklist\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":15},"
-        + "\"blacklist_ids_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/blacklist/ids\",\"scope\":\"user\",\"window_seconds\":60,\"limit\":45}}";
+        + "\"blacklist_ids_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/blacklist/ids\",\"scope\":\"user\",\"window_seconds\":60,\"limit\":45},"
+        + "\"user_profile_operation\":{\"method\":\"GET\",\"path\":\"/api/v2/user\",\"scope\":\"user|key_owner\",\"window_seconds\":60,\"limit\":45}}";
 
     private static SearchRatePolicy parse(String json) throws IOException {
         return SearchRatePolicy.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
@@ -78,16 +79,18 @@ public class SearchRatePolicyTest {
             assertEquals(300000, policy.archiveWindowMillis);
             assertEquals(15, policy.tagIdsLimit);
             assertEquals(60000, policy.tagIdsWindowMillis);
+            assertEquals(45, policy.accountReadOperations.get("user-profile").limit);
+            assertEquals(60000, policy.accountReadOperations.get("user-profile").windowMillis);
         }
     }
 
     @Test public void rejectsAmbiguousOrUnsupportedPolicies() throws Exception {
-        rejects(VALID.replace("\"schema\":8", "\"schema\":8,\"schema\":8"));
+        rejects(VALID.replace("\"schema\":9", "\"schema\":9,\"schema\":9"));
         rejects(VALID.replace("\"scope\":\"ip\"", "\"scope\":\"user\""));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":0"));
         rejects(VALID.replace("\"anonymous_limit\":10", "\"anonymous_limit\":1e1"));
         rejects(VALID.replace("\"reviewed_at\":\"2026-12-04\"", "\"reviewed_at\":\"2026-02-30\""));
-        rejects(VALID.replace("\"schema\":8", "\"schema\":7"));
+        rejects(VALID.replace("\"schema\":9", "\"schema\":8"));
         rejects(VALID.replace("\"format\":\"zip|cbz\"", "\"format\":\"torrent\""));
         rejects(VALID.replace("\"user_limit\":7", "\"user_limit\":0"));
         rejects(VALID.replace("/api/v2/galleries/{gallery_id}/comments", "/api/v2/galleries/{gallery_id}/comments/count"));

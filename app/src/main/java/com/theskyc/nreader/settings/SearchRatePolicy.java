@@ -114,6 +114,7 @@ final class SearchRatePolicy {
         operations.put("favorites-random", new OperationLimit(15, 60));
         operations.put("blacklist", new OperationLimit(15, 60));
         operations.put("blacklist-ids", new OperationLimit(45, 60));
+        operations.put("user-profile", new OperationLimit(45, 60));
         return operations;
     }
 
@@ -149,8 +150,8 @@ final class SearchRatePolicy {
             requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at",
                 "operation", "detail_operation", "list_operation", "random_operation", "comments_operation", "archive_operation",
                 "tag_ids_operation", "favorite_check_operation", "favorites_operation", "favorites_random_operation",
-                "blacklist_operation", "blacklist_ids_operation");
-            if (number(root, "schema", 8, 8) != 8 || !SOURCE.equals(string(root, "source")))
+                "blacklist_operation", "blacklist_ids_operation", "user_profile_operation");
+            if (number(root, "schema", 9, 9) != 9 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
@@ -234,6 +235,8 @@ final class SearchRatePolicy {
                 "/api/v2/blacklist", "user|key_owner"));
             accountReadOperations.put("blacklist-ids", readAccountOperation(root, "blacklist_ids_operation",
                 "/api/v2/blacklist/ids", "user"));
+            accountReadOperations.put("user-profile", readAccountOperation(root, "user_profile_operation",
+                "/api/v2/user", "user|key_owner"));
             return new SearchRatePolicy(anonymous, authenticated, window,
                 number(detail, "anonymous_limit", 1, 10000), number(detail, "authenticated_limit", 1, 10000),
                 number(detail, "window_seconds", 1, 86400),

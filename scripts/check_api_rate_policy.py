@@ -40,10 +40,10 @@ def validate_policy(policy):
         "schema", "policy_version", "source", "openapi_version", "reviewed_at", "operation", "detail_operation",
         "list_operation", "random_operation", "comments_operation", "archive_operation", "tag_ids_operation",
         "favorite_check_operation", "favorites_operation", "favorites_random_operation",
-        "blacklist_operation", "blacklist_ids_operation"
+        "blacklist_operation", "blacklist_ids_operation", "user_profile_operation"
     }:
         raise ValueError("Unexpected policy fields")
-    if type(policy["schema"]) is not int or policy["schema"] != 8:
+    if type(policy["schema"]) is not int or policy["schema"] != 9:
         raise ValueError("Unsupported policy schema")
     if type(policy["policy_version"]) is not int or not 1 <= policy["policy_version"] <= 2147483647:
         raise ValueError("Invalid policy version")
@@ -75,6 +75,7 @@ def validate_policy(policy):
     ):
         validate_account_operation(policy[key], path, "user|key_owner")
     validate_account_operation(policy["blacklist_ids_operation"], "/api/v2/blacklist/ids", "user")
+    validate_account_operation(policy["user_profile_operation"], "/api/v2/user", "user|key_owner")
     return policy
 
 
@@ -280,6 +281,7 @@ def compare_spec(policy, spec):
                 ("favorites_random_operation", "/api/v2/favorites/random"),
                 ("blacklist_operation", "/api/v2/blacklist"),
                 ("blacklist_ids_operation", "/api/v2/blacklist/ids"),
+                ("user_profile_operation", "/api/v2/user"),
             )
         }
     except (KeyError, TypeError):
@@ -322,6 +324,7 @@ def compare_spec(policy, spec):
             ("favorites_random_operation", "/api/v2/favorites/random", "user|key_owner"),
             ("blacklist_operation", "/api/v2/blacklist", "user|key_owner"),
             ("blacklist_ids_operation", "/api/v2/blacklist/ids", "user"),
+            ("user_profile_operation", "/api/v2/user", "user|key_owner"),
         ):
             account_operations[key] = extract_account_operation(spec, path, scope)
         validate_policy(dict(policy, openapi_version=version, operation=operation, detail_operation=detail,

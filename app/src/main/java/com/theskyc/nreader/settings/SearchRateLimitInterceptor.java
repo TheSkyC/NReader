@@ -66,6 +66,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
 
     private static String operation(Request request) {
         String path = request.url().encodedPath();
+        if ("GET".equals(request.method()) && "/api/v2/user".equals(path)) return "account-user-profile";
         if ("POST".equals(request.method()) && path.matches("/api/v2/galleries/[0-9]+/download")) {
             List<String> formats = request.url().queryParameterValues("format");
             if (formats.size() != 1 || !"torrent".equals(formats.get(0))) return "archive";

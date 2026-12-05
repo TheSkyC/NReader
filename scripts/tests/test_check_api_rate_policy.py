@@ -64,6 +64,9 @@ class ApiRatePolicyTest(unittest.TestCase):
                     "- 15/1min per user\n- 15/1min per API key owner")}},
                 "/api/v2/blacklist/ids": {"get": {"description": (
                     "Blacklist IDs.\n\n**Rate limits:**\n- 45/1min per user")}},
+                "/api/v2/user": {"get": {"description": (
+                    "User profile.\n\n**Rate limits:**\n"
+                    "- 45/1min per user\n- 45/1min per API key owner")}},
             },
         }
 
@@ -219,6 +222,19 @@ class ApiRatePolicyTest(unittest.TestCase):
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "rules_changed")
         self.assertEqual(result["candidate_account_read_operations"]["favorites_operation"]["limit"], 12)
+        changed["paths"][path]["get"]["description"] = description.replace("per user", "per IP")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertNotIn("candidate_account_read_operations", result)
+
+    def test_user_profile_rule_changes_and_unrecognized_scope_require_review(self):
+        changed = copy.deepcopy(self.spec)
+        path = "/api/v2/user"
+        description = changed["paths"][path]["get"]["description"]
+        changed["paths"][path]["get"]["description"] = description.replace("45/1min", "40/1min")
+        result = policy.compare_spec(self.reviewed, changed)
+        self.assertEqual(result["status"], "rules_changed")
+        self.assertEqual(result["candidate_account_read_operations"]["user_profile_operation"]["limit"], 40)
         changed["paths"][path]["get"]["description"] = description.replace("per user", "per IP")
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "unrecognized_rules")

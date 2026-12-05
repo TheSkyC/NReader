@@ -250,6 +250,31 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void userProfileDoesNotInventPrincipalBucketsOrPropagateServer429() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 15, 60, 8, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            for (int count = 0; count < 50; count++)
+                send(client, server, "/api/v2/user", true).close();
+            assertEquals(50, server.requests.get());
+
+            server.rateLimited = true;
+            try {
+                send(client, server, "/api/v2/user", true).close();
+                fail("Expected server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            send(client, server, "/api/v2/user", true).close();
+            assertEquals(52, server.requests.get());
+        }
+    }
+
     @Test public void galleryListPagesShareTheirOwnQuotaAcrossAuthenticationModes() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
