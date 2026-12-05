@@ -33,6 +33,7 @@ public class SearchRateLimitInterceptorTest {
         final Thread worker;
         volatile boolean redirect;
         volatile boolean rateLimited;
+        volatile String retryAfter = "120";
 
         FixtureServer() throws Exception {
             socket = new ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
@@ -47,7 +48,7 @@ public class SearchRateLimitInterceptorTest {
                         while ((line = input.readLine()) != null && !line.isEmpty()) { }
                         requests.incrementAndGet();
                         String status = rateLimited ? "429 Too Many Requests" : redirect ? "302 Found" : "200 OK";
-                        String headers = rateLimited ? "Retry-After: 120\r\n"
+                        String headers = rateLimited && retryAfter != null ? "Retry-After: " + retryAfter + "\r\n"
                             : redirect ? "Location: /api/v2/search?query=redirect\r\n" : "";
                         client.getOutputStream().write(("HTTP/1.1 " + status + "\r\n" + headers
                             + "Content-Length: 2\r\nConnection: close\r\n\r\n{}")
@@ -270,6 +271,34 @@ public class SearchRateLimitInterceptorTest {
             clock.elapsed += 120000;
             send(client, server, "/api/v2/favorites", true).close();
             assertEquals(2, server.requests.get());
+        }
+    }
+
+    @Test public void serverAuthoritativeOperationsUseFallbackForMissingOrInvalidRetryAfter() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 15, 60, 8, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            server.retryAfter = null;
+            try {
+                postArchive(client, server, "/api/v2/galleries/1/download?format=zip", "User first").close();
+                fail("Expected archive server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(300000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            clock.elapsed += 300000;
+            server.retryAfter = "not-a-duration";
+            try {
+                send(client, server, "/api/v2/favorites", true).close();
+                fail("Expected account server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
         }
     }
 
