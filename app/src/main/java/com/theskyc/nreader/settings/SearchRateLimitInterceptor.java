@@ -98,11 +98,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         boolean anonymous = request.header("Authorization") == null;
         if (operation.startsWith("account-") && anonymous) return chain.proceed(request);
         if ("archive".equals(operation)) {
-            List<ApiRateLimiter.Rule> rules = java.util.Arrays.asList(
-                new ApiRateLimiter.Rule("archive-ip", policy.archiveIpLimit, policy.archiveWindowMillis),
-                new ApiRateLimiter.Rule("archive-user", policy.archiveUserLimit, policy.archiveWindowMillis),
-                new ApiRateLimiter.Rule("archive-key-owner", policy.archiveKeyOwnerLimit, policy.archiveWindowMillis));
-            return proceedWithLimits(chain, request, rules);
+            return proceedArchiveWithServerAuthority(chain, request, policy.archiveWindowMillis);
         }
         if (operation.startsWith("account-")) {
             SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(
@@ -136,6 +132,18 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         List<ApiRateLimiter.Rule> rules = Collections.singletonList(
             new ApiRateLimiter.Rule(operation + "-ip", limit, window));
         return proceedWithLimits(chain, request, rules);
+    }
+
+    private Response proceedArchiveWithServerAuthority(Chain chain, Request request, long fallbackWindow)
+        throws IOException {
+        Response response = chain.proceed(request);
+        if (response.code() != 429) return response;
+        long retryAfter = ApiRateLimiter.parseRetryAfter(response.header("Retry-After"),
+            System.currentTimeMillis());
+        if (retryAfter < 0) retryAfter = fallbackWindow;
+        retryAfter = Math.max(1000, retryAfter);
+        response.close();
+        throw new ApiRateLimitException(retryAfter);
     }
 
     private Response proceedWithLimits(Chain chain, Request request, List<ApiRateLimiter.Rule> rules) throws IOException {

@@ -90,7 +90,7 @@ public class SearchRateLimitInterceptorTest {
         return client.newCall(request.build()).execute();
     }
 
-    @Test public void archiveUsesAtomicSharedScopesAcrossFormatsAndAccounts() throws Exception {
+    @Test public void archiveDoesNotInventLocalPrincipalBuckets() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
@@ -98,23 +98,14 @@ public class SearchRateLimitInterceptorTest {
                 30, 60, 60, 2, 1, 3, 300, 6, "fixture"))).build();
         try (FixtureServer server = new FixtureServer()) {
             postArchive(client, server, "/api/v2/galleries/1/download?format=zip", "User first").close();
-            try {
-                postArchive(client, server, "/api/v2/galleries/2/download?format=cbz", "Key second").close();
-                fail("Expected conservative shared user limit");
-            } catch (ApiRateLimitException expected) {
-                assertEquals(300000, expected.getRetryAfterMillis());
-                assertEquals(true, expected.isLocal());
-            }
+            postArchive(client, server, "/api/v2/galleries/2/download?format=cbz", "Key second").close();
             postArchive(client, server, "/api/v2/galleries/2/download?format=torrent", "User first").close();
             send(client, server, "/api/v2/galleries/2", false).close();
-            assertEquals(3, server.requests.get());
-            clock.elapsed += 300000;
-            postArchive(client, server, "/api/v2/galleries/2/download", "Key second").close();
             assertEquals(4, server.requests.get());
         }
     }
 
-    @Test public void archiveServer429DelaysAllSubsequentScopes() throws Exception {
+    @Test public void archiveServer429DoesNotCreateLocalPrincipalDelay() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
             new ApiRateLimiter(clock), request -> true,
@@ -130,20 +121,14 @@ public class SearchRateLimitInterceptorTest {
                 assertEquals(false, expected.isLocal());
             }
             server.rateLimited = false;
-            try {
-                postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
-                fail("Expected shared server delay");
-            } catch (ApiRateLimitException expected) {
-                assertEquals(120000, expected.getRetryAfterMillis());
-                assertEquals(true, expected.isLocal());
-            }
-            assertEquals(1, server.requests.get());
-            clock.elapsed += 120000;
             postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
+            assertEquals(2, server.requests.get());
+            postArchive(client, server, "/api/v2/galleries/2/download?format=zip", "User second").close();
+            assertEquals(3, server.requests.get());
         }
     }
 
-    @Test public void ambiguousArchiveFormatsUseConservativeLimit() throws Exception {
+    @Test public void ambiguousArchiveFormatsRemainServerAuthoritative() throws Exception {
         for (String query : new String[]{"?format=torrent&format=zip", "?format=", "?format=unknown", "?format=ZIP"}) {
             FakeClock clock = new FakeClock();
             OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
@@ -152,14 +137,8 @@ public class SearchRateLimitInterceptorTest {
                     30, 60, 60, 10, 1, 10, 300, 6, "fixture"))).build();
             try (FixtureServer server = new FixtureServer()) {
                 postArchive(client, server, "/api/v2/galleries/1/download" + query, "User first").close();
-                try {
-                    postArchive(client, server, "/api/v2/galleries/2/download", "User first").close();
-                    fail("Expected conservative archive limit for " + query);
-                } catch (ApiRateLimitException expected) {
-                    assertEquals(300000, expected.getRetryAfterMillis());
-                    assertEquals(true, expected.isLocal());
-                }
-                assertEquals(1, server.requests.get());
+                postArchive(client, server, "/api/v2/galleries/2/download", "User first").close();
+                assertEquals(2, server.requests.get());
             }
         }
     }
