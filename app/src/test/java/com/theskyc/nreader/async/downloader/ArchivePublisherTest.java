@@ -149,6 +149,23 @@ public class ArchivePublisherTest {
         assertFalse(new File(Global.DOWNLOADFOLDER, gallery.getPathTitle()).exists());
     }
 
+    @Test
+    public void progressCallbackFailureRollsBackPublishedPages() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 406);
+        File staging = folder.newFolder("callback-staging");
+        File first = page(staging, "1.png");
+        File second = page(staging, "2.png");
+
+        ArchivePublicationException error = assertThrows(ArchivePublicationException.class,
+            () -> ArchivePublisher.publish(gallery, java.util.Arrays.asList(first, second), 406,
+                () -> true, count -> { throw new IllegalStateException("observer failed"); }));
+
+        assertEquals(ArchivePublicationException.Kind.STORAGE, error.kind);
+        assertTrue(first.isFile());
+        assertTrue(second.isFile());
+        assertFalse(new File(Global.DOWNLOADFOLDER, gallery.getPathTitle()).exists());
+    }
+
     private static File page(File directory, String name) throws IOException {
         File page = new File(directory, name);
         try (FileOutputStream output = new FileOutputStream(page)) {

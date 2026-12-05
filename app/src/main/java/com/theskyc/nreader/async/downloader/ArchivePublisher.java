@@ -87,6 +87,10 @@ final class ArchivePublisher {
             ArchivePublicationException failure = storage(exception.getMessage(), exception);
             rollback(folder, moved, markerCreated, galleryId, metadataTemp, folderCreated, failure);
             throw failure;
+        } catch (RuntimeException exception) {
+            ArchivePublicationException failure = storage("Archive publication failed", exception);
+            rollback(folder, moved, markerCreated, galleryId, metadataTemp, folderCreated, failure);
+            throw failure;
         }
     }
 
