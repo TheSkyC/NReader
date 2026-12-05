@@ -495,7 +495,7 @@
     <string name="download_error_authentication">Acceso denegado. Comprueba tu inicio de sesión y tu clave API antes de volver a intentarlo.</string>
     <string name="download_error_rate_limit">Demasiadas solicitudes. Espera antes de volver a intentarlo.</string>
     <string name="download_error_storage">No se pudieron escribir los archivos. Revisa el espacio y los permisos de almacenamiento.</string>
-    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
+    <string name="download_error_archive_conflict">La carpeta de descargas ya contiene archivos. Elige otra carpeta o elimina los archivos en conflicto antes de volver a intentarlo.</string>
     <string name="download_error_not_found">La galería o página solicitada ya no está disponible.</string>
     <string name="download_error_invalid_data">El servidor devolvió datos de galería no válidos o no compatibles.</string>
     <string name="download_error_network">La descarga se detuvo tras varios intentos. Revisa la conexión y vuelve a intentarlo.</string>

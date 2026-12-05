@@ -495,7 +495,7 @@
     <string name="download_error_authentication">Erişim reddedildi. Yeniden denemeden önce oturum açma durumunuzu ve API anahtarınızı kontrol edin.</string>
     <string name="download_error_rate_limit">Çok fazla istek gönderildi. Yeniden denemeden önce bekleyin.</string>
     <string name="download_error_storage">Dosyalar yazılamadı. Boş alanı ve depolama izinlerini kontrol edin.</string>
-    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
+    <string name="download_error_archive_conflict">İndirme klasöründe mevcut dosyalar var. Yeniden denemeden önce başka bir klasör seçin veya çakışan dosyaları kaldırın.</string>
     <string name="download_error_not_found">İstenen galeri veya sayfa artık kullanılamıyor.</string>
     <string name="download_error_invalid_data">Sunucu geçersiz veya desteklenmeyen galeri verileri döndürdü.</string>
     <string name="download_error_network">Birkaç denemeden sonra indirme durduruldu. Bağlantınızı kontrol edip yeniden deneyin.</string>
