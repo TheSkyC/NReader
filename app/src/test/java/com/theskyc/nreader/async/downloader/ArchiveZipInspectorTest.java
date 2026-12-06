@@ -7,6 +7,7 @@ import static org.junit.Assert.assertThrows;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Base64;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -64,6 +65,24 @@ public class ArchiveZipInspectorTest {
         File staging = folder.newFolder("staging");
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("001.png", "001.png"), staging, 2));
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(zip("meta.json", "002.png"), staging, 2));
+    }
+
+    @Test public void rejectsArchiveWithTruncatedCentralDirectory() throws Exception {
+        File archive = zip("meta.json", "001.png", "002.png");
+        byte[] bytes = Files.readAllBytes(archive.toPath());
+        int centralDirectory = -1;
+        for (int index = 0; index <= bytes.length - 4; index++) {
+            if ((bytes[index] & 0xff) == 0x50 && (bytes[index + 1] & 0xff) == 0x4b
+                && (bytes[index + 2] & 0xff) == 0x01 && (bytes[index + 3] & 0xff) == 0x02) {
+                centralDirectory = index;
+                break;
+            }
+        }
+        if (centralDirectory < 0) throw new AssertionError("ZIP fixture has no central directory");
+        Files.write(archive.toPath(), java.util.Arrays.copyOf(bytes, centralDirectory));
+
+        File staging = folder.newFolder("truncated-central-directory");
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(archive, staging, 2, false));
     }
 
     @Test public void rejectsPageNamesThatNormalizeToTheSameOutput() throws Exception {
