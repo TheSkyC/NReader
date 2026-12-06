@@ -144,6 +144,12 @@ public class DownloadGalleryV2 extends Worker {
                 startWork(application);
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to restore download queue", exception);
+                try {
+                    // Let the worker retry after a transient database or hydration failure.
+                    startWork(application);
+                } catch (RuntimeException schedulingException) {
+                    LogUtility.e("Unable to schedule download queue recovery", schedulingException);
+                }
             }
         });
     }
