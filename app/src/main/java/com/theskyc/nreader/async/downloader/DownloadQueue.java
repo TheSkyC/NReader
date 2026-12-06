@@ -90,11 +90,14 @@ public class DownloadQueue {
         }
     }
 
-    static synchronized void rotate(GalleryDownloaderV2 downloader) {
+    static synchronized boolean rotate(GalleryDownloaderV2 downloader) {
         GalleryDownloaderManager manager = findManagerFromDownloader(downloader);
-        if (manager == null || !hasOtherFetchable(downloader)) return;
+        if (manager == null) return false;
+        if (!hasOtherFetchable(downloader)) return true;
+        if (!downloader.moveToQueueTail()) return false;
         downloadQueue.remove(manager);
         downloadQueue.add(manager);
+        return true;
     }
 
     public static CopyOnWriteArrayList<GalleryDownloaderV2> getDownloaders() {

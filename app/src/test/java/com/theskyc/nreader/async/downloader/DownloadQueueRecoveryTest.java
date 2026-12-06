@@ -373,6 +373,7 @@ public class DownloadQueueRecoveryTest {
         DownloadQueue.rotate(first);
 
         assertEquals(911, DownloadQueue.fetch().downloader().getId());
+        assertEquals(911, DownloadTaskStore.load(context).get(0).downloader().getId());
     }
 
     @Test

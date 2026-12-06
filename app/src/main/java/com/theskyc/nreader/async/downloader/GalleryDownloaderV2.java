@@ -508,6 +508,15 @@ public class GalleryDownloaderV2 {
         }
     }
 
+    boolean moveToQueueTail() {
+        synchronized (lifecycleLock) {
+            long nextOrder = DownloadTaskStore.moveToQueueEnd(taskGeneration, id, taskId);
+            if (nextOrder < 0) return false;
+            queueOrder = nextOrder;
+            return true;
+        }
+    }
+
     void abandon() {
         synchronized (lifecycleLock) {
             status = Status.PAUSED;

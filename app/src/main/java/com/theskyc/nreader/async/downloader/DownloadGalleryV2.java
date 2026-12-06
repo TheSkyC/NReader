@@ -227,8 +227,8 @@ public class DownloadGalleryV2 extends Worker {
                     () -> DownloadQueue.hasOtherFetchable(currentDownload));
                 GalleryDownloaderV2 completed = currentDownload;
                 currentDownload = null;
-                if (!isStopped() && completed.wasYieldedForFairness())
-                    DownloadQueue.rotate(completed);
+                if (!isStopped() && completed.wasYieldedForFairness()
+                    && !DownloadQueue.rotate(completed)) return Result.retry();
                 if (!isStopped() && !completed.wasYieldedForFairness()
                     && completed.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED) {
                     if (!scheduleRetry(completed)) return Result.retry();

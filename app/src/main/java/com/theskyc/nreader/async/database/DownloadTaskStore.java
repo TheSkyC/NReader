@@ -93,6 +93,53 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static long moveToQueueEnd(long epoch, int id, String taskId) {
+        if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")) return -1;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return -1;
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) return -1;
+            db.beginTransaction();
+            try {
+                String selection = "id_gallery=? AND task_id=? AND state='NOT_STARTED'"
+                    + " AND download_mode='PAGES' AND archive_state='NONE'"
+                    + " AND archive_attempt_id IS NULL AND archive_binding IS NULL";
+                String[] identity = {Integer.toString(id), taskId};
+                try (Cursor current = db.query(TABLE_NAME, new String[]{"id_gallery"},
+                    selection, identity, null, null, null)) {
+                    if (!current.moveToFirst()) return -1;
+                }
+                long maximum;
+                try (Cursor cursor = db.rawQuery("SELECT COALESCE(MAX(queue_order), -1) FROM " + TABLE_NAME, null)) {
+                    if (!cursor.moveToFirst()) return -1;
+                    maximum = cursor.getLong(0);
+                }
+                if (maximum == Long.MAX_VALUE) {
+                    List<String[]> identities = new ArrayList<>();
+                    try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery", "task_id"},
+                        null, null, null, null, "queue_order, id_gallery")) {
+                        while (cursor.moveToNext())
+                            identities.add(new String[]{cursor.getString(0), cursor.getString(1)});
+                    }
+                    ContentValues order = new ContentValues();
+                    for (int index = 0; index < identities.size(); index++) {
+                        order.put("queue_order", index);
+                        db.update(TABLE_NAME, order, "id_gallery=? AND task_id=?", identities.get(index));
+                    }
+                    maximum = identities.size() - 1L;
+                }
+                long nextOrder = maximum + 1;
+                ContentValues values = new ContentValues();
+                values.put("queue_order", nextOrder);
+                if (db.update(TABLE_NAME, values, selection, identity) != 1) return -1;
+                db.setTransactionSuccessful();
+                return nextOrder;
+            } finally {
+                db.endTransaction();
+            }
+        }
+    }
+
     public static boolean saveNow(long epoch, ContentValues values) {
         synchronized (storageLock) {
             if (epoch != generation.get()) return false;
