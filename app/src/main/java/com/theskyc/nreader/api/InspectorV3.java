@@ -679,7 +679,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (requestType.isSingle()) doSingleV2();
             else doSearchV2();
         } catch (JSONException e) {
-            LogUtility.e("JSON parse error: " + e.getMessage(), e);
+            LogUtility.e("JSON parse error: " + e.getClass().getSimpleName());
             throw new InvalidResponseException();
         }
         jsonResponse = null;
@@ -1266,7 +1266,7 @@ public class InspectorV3 extends Thread implements Parcelable {
 
         @Override
         public void onFailure(Exception e) {
-            LogUtility.e(e.getLocalizedMessage(), e);
+            LogUtility.e("Inspector request failed: " + e.getClass().getSimpleName());
         }
     }
 }

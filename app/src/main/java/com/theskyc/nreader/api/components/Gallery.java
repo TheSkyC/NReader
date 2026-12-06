@@ -92,7 +92,6 @@ public class Gallery extends GenericGallery {
         folder = GalleryFolder.fromId(null, galleryData.getId());
         this.language = loadLanguage(tags);
         onlineFavorite = null;
-        LogUtility.d(toString());
     }
 
     private Gallery() {
@@ -312,7 +311,6 @@ public class Gallery extends GenericGallery {
     public boolean hasIgnoredTags(Set<Tag> s) {
         for (Tag t : getTags().getAllTagsSet())
             if (s.contains(t)) {
-                LogUtility.d("Found: " + s + ",," + t.toQueryTag());
                 return true;
             }
         return false;

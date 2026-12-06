@@ -1040,7 +1040,8 @@ public class GalleryDownloaderV2 {
         } catch (RuntimeException exception) {
             failure = DownloadFailure.STORAGE;
             fail();
-            LogUtility.e("Download task failed for gallery " + id, exception);
+            LogUtility.e("Download task failed for gallery " + id + ": "
+                + exception.getClass().getSimpleName());
         } finally {
             boolean canceled;
             synchronized (lifecycleLock) {
@@ -1498,7 +1499,7 @@ public class GalleryDownloaderV2 {
 
     private void writeNoMedia() throws IOException {
         File nomedia = new File(folder, ".nomedia");
-        LogUtility.d("NOMEDIA: " + nomedia + " for id " + id);
+        LogUtility.d("Writing gallery metadata for id " + id);
         GalleryMetadataWriter.write(folder, gallery);
     }
 
