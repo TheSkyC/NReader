@@ -85,11 +85,11 @@ public class DownloadQueueRecoveryTest {
             + "'ARCHIVE_ZIP', 'REQUESTING_ARCHIVE', 'REQUESTING', 'fedcba9876543210fedcba9876543210')");
     }
 
-    private void insertPublishingArchiveAttempt() {
+    private void insertPublishingArchiveAttempt(int id) {
         database.getWritableDatabase().execSQL("INSERT INTO DownloadTasks "
             + "(id_gallery, task_id, range_start, range_end, title, state, failure, queue_order, "
             + "download_mode, archive_phase, archive_state, archive_attempt_id, archive_binding, archive_staging) VALUES "
-            + "(731, '1123456789abcdef0123456789abcdef', 0, 0, 'Archive', 'DOWNLOADING', 'NONE', 1, "
+            + "(" + id + ", '1123456789abcdef0123456789abcdef', 0, 0, 'Archive', 'DOWNLOADING', 'NONE', 1, "
             + "'ARCHIVE_ZIP', 'PUBLISHING', 'REQUESTING', 'fedcba9876543210fedcba9876543210', "
             + "'0123456789abcdef0123456789abcdef', 'abcdef0123456789abcdef0123456789')");
     }
@@ -114,7 +114,12 @@ public class DownloadQueueRecoveryTest {
 
     @Test
     public void publicationRecoveryDoesNotTurnKnownArchiveResponseIntoUnknown() {
-        insertPublishingArchiveAttempt();
+        insertPublishingArchiveAttempt(731);
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put("metadata", "{\"id\":731,\"num_pages\":1,\"title\":{\"pretty\":\"Archive\"},"
+            + "\"pages\":[{\"path\":\"galleries/731/1.jpg\",\"width\":1,\"height\":1}]}");
+        assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, values,
+            "id_gallery=?", new String[]{"731"}));
         DownloadTaskStore.loadIntoQueue(context, true);
         try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
                 "SELECT archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=731", null)) {
@@ -460,29 +465,46 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
-    public void invalidSavedArchiveMetadataIsNotReplacedBeforePublicationRecovery() {
-        insertPublishingArchiveAttempt();
-        android.content.ContentValues values = new android.content.ContentValues();
-        values.put("metadata", "{invalid");
-        assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, values,
-            "id_gallery=?", new String[]{"731"}));
+    public void unusableSavedArchiveMetadataBlocksPublicationRecovery() {
+        String[] metadata = {
+            "{invalid",
+            null,
+            "{\"id\":999,\"num_pages\":1,\"title\":{\"pretty\":\"Wrong gallery\"},"
+                + "\"pages\":[{\"path\":\"galleries/999/1.jpg\",\"width\":1,\"height\":1}]}",
+            "{\"id\":734,\"num_pages\":1,\"title\":{\"pretty\":\"Incomplete\"},\"pages\":[]}"
+        };
+        for (int index = 0; index < metadata.length; index++) {
+            int id = 731 + index;
+            insertPublishingArchiveAttempt(id);
+            android.content.ContentValues values = new android.content.ContentValues();
+            if (metadata[index] == null) values.putNull("metadata");
+            else values.put("metadata", metadata[index]);
+            assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, values,
+                "id_gallery=?", new String[]{Integer.toString(id)}));
+        }
 
         DownloadTaskStore.loadIntoQueue(context);
-        GalleryDownloaderV2 restored = DownloadQueue.getDownloaders().stream()
-            .filter(task -> task.getId() == 731).findFirst().orElseThrow(AssertionError::new);
-        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
-        assertEquals(DownloadFailure.INVALID_DATA, restored.getFailure());
-        assertFalse(restored.canRetry());
-        assertFalse(restored.canStop());
-        restored.retry();
-        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
-        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
-                "SELECT state, failure, archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=731", null)) {
-            assertTrue(cursor.moveToFirst());
-            assertEquals("FAILED", cursor.getString(0));
-            assertEquals("INVALID_DATA", cursor.getString(1));
-            assertEquals("REQUESTING", cursor.getString(2));
-            assertEquals("PUBLISHING", cursor.getString(3));
+        assertEquals(metadata.length, DownloadQueue.getDownloaders().size());
+        for (int id = 731; id < 731 + metadata.length; id++) {
+            final int galleryId = id;
+            GalleryDownloaderV2 restored = DownloadQueue.getDownloaders().stream()
+                .filter(task -> task.getId() == galleryId).findFirst().orElseThrow(AssertionError::new);
+            assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
+            assertEquals(DownloadFailure.INVALID_DATA, restored.getFailure());
+            assertFalse(restored.hasData());
+            assertFalse(restored.canRetry());
+            assertFalse(restored.canStop());
+            restored.retry();
+            assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
+            try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                    "SELECT state, failure, archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=?",
+                    new String[]{Integer.toString(galleryId)})) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals("FAILED", cursor.getString(0));
+                assertEquals("INVALID_DATA", cursor.getString(1));
+                assertEquals("REQUESTING", cursor.getString(2));
+                assertEquals("PUBLISHING", cursor.getString(3));
+            }
         }
     }
 

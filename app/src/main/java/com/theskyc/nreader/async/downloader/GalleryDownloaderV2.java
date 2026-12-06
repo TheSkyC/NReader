@@ -365,31 +365,33 @@ public class GalleryDownloaderV2 {
         if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
         int phaseColumn = cursor.getColumnIndex("archive_phase");
         if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
+        boolean archivePublicationRecovery = downloader.downloadMode == DownloadMode.ARCHIVE_ZIP
+            && (downloader.archivePhase == ArchivePhase.TRANSFERRING
+                || downloader.archivePhase == ArchivePhase.VALIDATING
+                || downloader.archivePhase == ArchivePhase.PUBLISHING);
         String json = cursor.getString(cursor.getColumnIndexOrThrow("metadata"));
         Gallery saved;
-        boolean invalidArchiveResume = false;
         if (json == null) {
-            saved = Queries.GalleryTable.galleryFromId(context, id);
+            saved = archivePublicationRecovery ? null : Queries.GalleryTable.galleryFromId(context, id);
         } else {
             try {
                 saved = new Gallery(context, json, null, false);
             } catch (IOException | RuntimeException exception) {
-                if (downloader.downloadMode == DownloadMode.ARCHIVE_ZIP
-                    && (downloader.archivePhase == ArchivePhase.TRANSFERRING
-                        || downloader.archivePhase == ArchivePhase.VALIDATING
-                        || downloader.archivePhase == ArchivePhase.PUBLISHING)) {
-                    invalidArchiveResume = true;
-                    LogUtility.w("Saved archive metadata is invalid for gallery " + id
-                        + "; preserving the task without resuming publication");
-                } else {
+                if (!archivePublicationRecovery)
                     LogUtility.w("Saved download metadata is invalid for gallery " + id + "; fetching fresh metadata");
-                }
+                else LogUtility.w("Saved archive metadata is invalid for gallery " + id
+                    + "; preserving the task without resuming publication");
                 saved = null;
             }
         }
-        if (saved != null && saved.isValid() && saved.getId() == id
-            && saved.getPageCount() > 0 && saved.getPageCount() == saved.getGalleryData().getPages().size())
+        boolean savedGalleryUsable = saved != null && saved.isValid() && saved.getId() == id
+            && saved.getPageCount() > 0 && saved.getPageCount() == saved.getGalleryData().getPages().size();
+        if (savedGalleryUsable)
             downloader.setGallery(saved);
+        boolean invalidArchiveResume = archivePublicationRecovery && !savedGalleryUsable;
+        if (invalidArchiveResume)
+            LogUtility.w("Saved archive metadata is unavailable for gallery " + id
+                + "; preserving the task without resuming publication");
         // Gallery.jsonWrite intentionally omits page URLs. Keep the task ID-only when
         // that compact metadata cannot resume page creation; the normal metadata fetch
         // will repopulate the full Gallery before downloading.
