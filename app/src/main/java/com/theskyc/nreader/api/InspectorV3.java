@@ -630,7 +630,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     private String readResponseBody(Response response) throws IOException {
         ResponseBody body = response.body();
         if (body == null) throw new IOException("API response body is unavailable");
-        if (requestType == ApiRequestType.BYSINGLE)
+        if (requestType.isSingle())
             return readBoundedResponse(body, MAX_DETAIL_RESPONSE_BYTES, "Gallery detail response");
         if (requestType != ApiRequestType.FAVORITE && !isCacheableListRequest(requestType))
             return body.string();
@@ -1055,7 +1055,9 @@ public class InspectorV3 extends Thread implements Parcelable {
             activeCall = call;
             if (canceled) call.cancel();
             try (Response resp = call.execute()) {
-                String body = resp.body().string();
+                ResponseBody detailBody = resp.body();
+                if (detailBody == null) throw new IOException("Gallery detail response body is unavailable");
+                String body = readBoundedResponse(detailBody, MAX_DETAIL_RESPONSE_BYTES, "Gallery detail response");
                 if (resp.code() != HttpURLConnection.HTTP_OK) return;
                 v2 = new JSONObject(body);
             } finally {

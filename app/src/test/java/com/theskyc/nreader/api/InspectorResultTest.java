@@ -207,6 +207,37 @@ public class InspectorResultTest {
         }
     }
 
+    @Test public void randomGalleryDetailResponseUsesTheSameSizeBound() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        AtomicInteger requests = new AtomicInteger();
+        AtomicInteger published = new AtomicInteger(), failed = new AtomicInteger();
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            if (requests.incrementAndGet() == 1)
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("fixture").body(ResponseBody.create("{\"id\":117}", null)).build();
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture")
+                .body(ResponseBody.create(" ".repeat(2 * 1024 * 1024 + 1), null)).build();
+        }).build();
+        try {
+            InspectorV3 inspector = InspectorV3.randomInspector(app,
+                new InspectorV3.DefaultInspectorResponse() {
+                    @Override public void onSuccess(List<GenericGallery> galleries) { published.incrementAndGet(); }
+                    @Override public void onFailure(Exception exception) { failed.incrementAndGet(); }
+                }, false);
+            inspector.start();
+            inspector.join(5000);
+            assertTrue(!inspector.isAlive());
+            assertEquals(2, requests.get());
+            assertEquals(0, published.get());
+            assertEquals(1, failed.get());
+        } finally {
+            Global.client = previous;
+        }
+    }
+
     @Test public void clonedInspectorDoesNotInheritOldRequestPredicate() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
