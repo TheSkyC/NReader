@@ -4,12 +4,17 @@ package com.theskyc.nreader.api;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TimeZone;
 
 /** In-process, atomic reservations for all rate-limit scopes of an API operation. */
 public final class ApiRateLimiter {
@@ -165,8 +170,27 @@ public final class ApiRateLimiter {
                 .toInstant().toEpochMilli();
             return remaining(date, wallMillis);
         } catch (DateTimeParseException | ArithmeticException exception) {
-            return -1;
+            long date = parseLegacyHttpDate(trimmed, wallMillis,
+                "EEEE, dd-MMM-yy HH:mm:ss zzz", true);
+            if (date < 0) date = parseLegacyHttpDate(trimmed, wallMillis,
+                "EEE MMM d HH:mm:ss yyyy", false);
+            return date < 0 ? -1 : remaining(date, wallMillis);
         }
+    }
+
+    private static long parseLegacyHttpDate(String value, long wallMillis, String pattern,
+                                            boolean reducedYear) {
+        SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
+        format.setLenient(false);
+        format.setTimeZone(TimeZone.getTimeZone("GMT"));
+        if (reducedYear) {
+            long pivot = java.time.Instant.ofEpochMilli(wallMillis).atZone(java.time.ZoneOffset.UTC)
+                .minusYears(50).toLocalDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+            format.set2DigitYearStart(new Date(pivot));
+        }
+        ParsePosition position = new ParsePosition(0);
+        Date parsed = format.parse(value, position);
+        return parsed != null && position.getIndex() == value.length() ? parsed.getTime() : -1;
     }
 
     private static long remaining(long deadline, long now) {
