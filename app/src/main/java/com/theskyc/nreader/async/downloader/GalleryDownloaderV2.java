@@ -18,6 +18,7 @@ import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.files.GalleryFolder;
+import com.theskyc.nreader.files.GalleryMetadataWriter;
 import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
@@ -26,7 +27,6 @@ import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.StringWriter;
 import java.io.IOException;
 import java.io.InputStream;
@@ -1499,9 +1499,7 @@ public class GalleryDownloaderV2 {
     private void writeNoMedia() throws IOException {
         File nomedia = new File(folder, ".nomedia");
         LogUtility.d("NOMEDIA: " + nomedia + " for id " + id);
-        try (FileWriter writer = new FileWriter(nomedia)) {
-            gallery.jsonWrite(writer);
-        }
+        GalleryMetadataWriter.write(folder, gallery);
     }
 
     @Override
