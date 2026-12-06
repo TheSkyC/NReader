@@ -20,7 +20,11 @@ import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
+import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.IOException;
 import java.text.DateFormat;
@@ -34,6 +38,7 @@ import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Request;
 import okhttp3.Response;
+import okio.BufferedSource;
 
 public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHolder> {
     private static final int VIEW_COMMENT = 0;
@@ -113,10 +118,13 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
                     }
 
                     @Override
-                    public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                        if (response.body().string().contains("true")) {
+                    public void onResponse(@NonNull Call call, @NonNull Response response) {
+                        try (Response received = response) {
+                            if (!deleteConfirmed(received)) return;
                             comments.remove(position);
                             context.runOnUiThread(() -> notifyItemRemoved(position));
+                        } catch (IOException exception) {
+                            LogUtility.w("Unable to confirm comment deletion", exception);
                         }
                     }
                 });
@@ -129,6 +137,19 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             ImageDownloadUtility.loadImage(R.drawable.ic_person, holder.userImage);
         else
             ImageDownloadUtility.loadAvatarImage(context, c.getAvatarUrl(), holder.userImage);
+    }
+
+    static boolean deleteConfirmed(@NonNull Response response) throws IOException {
+        if (!response.isSuccessful() || response.body() == null || response.body().contentLength() > 65536)
+            return false;
+        BufferedSource source = response.body().source();
+        if (source.request(65537) && source.getBuffer().size() > 65536) return false;
+        try {
+            Object success = new JSONObject(source.readUtf8()).opt("success");
+            return success instanceof Boolean && (Boolean) success;
+        } catch (JSONException exception) {
+            return false;
+        }
     }
 
     private int dp(int value) {
