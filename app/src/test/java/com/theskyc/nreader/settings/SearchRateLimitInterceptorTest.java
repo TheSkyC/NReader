@@ -99,18 +99,31 @@ public class SearchRateLimitInterceptorTest {
         return client.newCall(request.build()).execute();
     }
 
-    @Test public void archiveDoesNotInventLocalPrincipalBuckets() throws Exception {
-        FakeClock clock = new FakeClock();
-        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
-            new ApiRateLimiter(clock), request -> true,
-            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
-                30, 60, 60, 2, 1, 3, 300, 6, "fixture"))).build();
-        try (FixtureServer server = new FixtureServer()) {
-            postArchive(client, server, "/api/v2/galleries/1/download?format=zip", "User first").close();
-            postArchive(client, server, "/api/v2/galleries/2/download?format=cbz", "Key second").close();
-            postArchive(client, server, "/api/v2/galleries/2/download?format=torrent", "User first").close();
-            send(client, server, "/api/v2/galleries/2", false).close();
-            assertEquals(4, server.requests.get());
+    @Test public void archiveReservationsAreSharedAcrossFormatsAndAuthenticationHeaders() throws Exception {
+        for (int limitingScope = 0; limitingScope < 3; limitingScope++) {
+            FakeClock clock = new FakeClock();
+            int ipLimit = limitingScope == 0 ? 1 : 10;
+            int userLimit = limitingScope == 1 ? 1 : 10;
+            int keyOwnerLimit = limitingScope == 2 ? 1 : 10;
+            OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+                new ApiRateLimiter(clock), request -> true,
+                () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                    30, 60, 60, ipLimit, userLimit, keyOwnerLimit, 300, 6, "fixture"))).build();
+            try (FixtureServer server = new FixtureServer()) {
+                postArchive(client, server, "/api/v2/galleries/1/download?format=zip", "User first").close();
+                try {
+                    postArchive(client, server, "/api/v2/galleries/2/download?format=cbz", "Key second").close();
+                    fail("Expected shared archive scope limit " + limitingScope);
+                } catch (ApiRateLimitException expected) {
+                    assertEquals(300000, expected.getRetryAfterMillis());
+                    assertEquals(true, expected.isLocal());
+                }
+                postArchive(client, server, "/api/v2/galleries/2/download?format=torrent", "User first").close();
+                assertEquals(2, server.requests.get());
+                clock.elapsed += 300000;
+                postArchive(client, server, "/api/v2/galleries/2/download?format=cbz", "Key second").close();
+                assertEquals(3, server.requests.get());
+            }
         }
     }
 

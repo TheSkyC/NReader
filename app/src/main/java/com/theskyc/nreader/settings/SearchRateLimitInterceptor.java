@@ -82,7 +82,9 @@ public final class SearchRateLimitInterceptor implements Interceptor {
             return "account-comment-mutation";
         if ("POST".equals(request.method()) && path.matches("/api/v2/galleries/[0-9]+/download")) {
             List<String> formats = request.url().queryParameterValues("format");
-            if (formats.size() != 1 || !"torrent".equals(formats.get(0))) return "archive";
+            if (formats.isEmpty()) return "archive";
+            if (formats.size() == 1
+                && ("zip".equals(formats.get(0)) || "cbz".equals(formats.get(0)))) return "archive";
             return null;
         }
         if (!"GET".equals(request.method())) return null;
@@ -117,7 +119,12 @@ public final class SearchRateLimitInterceptor implements Interceptor {
             return proceedServerAuthoritative(chain, request, accountLimit.windowMillis, operation);
         }
         if ("archive".equals(operation)) {
-            return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis, operation);
+            List<ApiRateLimiter.Rule> rules = java.util.Arrays.asList(
+                new ApiRateLimiter.Rule("archive-ip", policy.archiveIpLimit, policy.archiveWindowMillis),
+                new ApiRateLimiter.Rule("archive-user", policy.archiveUserLimit, policy.archiveWindowMillis),
+                new ApiRateLimiter.Rule("archive-key-owner", policy.archiveKeyOwnerLimit,
+                    policy.archiveWindowMillis));
+            return proceedWithLimits(chain, request, rules, policy.archiveWindowMillis);
         }
         if (operation.startsWith("auth-")) {
             return proceedServerAuthoritative(chain, request,
@@ -173,11 +180,20 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     }
 
     private Response proceedWithLimits(Chain chain, Request request, List<ApiRateLimiter.Rule> rules) throws IOException {
+        return proceedWithLimits(chain, request, rules, 0);
+    }
+
+    private Response proceedWithLimits(Chain chain, Request request, List<ApiRateLimiter.Rule> rules,
+                                       long zeroRetryAfterFallbackMillis) throws IOException {
         long wait = limiter.tryAcquire(rules);
         if (wait > 0) throw new ApiRateLimitException(wait, true);
         Response response = chain.proceed(request);
         if (response.code() == 429) {
-            long retryAfter = limiter.onRateLimited(rules, response.header("Retry-After"));
+            String retryAfterHeader = response.header("Retry-After");
+            if (zeroRetryAfterFallbackMillis > 0
+                && ApiRateLimiter.parseRetryAfter(retryAfterHeader, System.currentTimeMillis()) <= 0)
+                retryAfterHeader = null;
+            long retryAfter = limiter.onRateLimited(rules, retryAfterHeader);
             response.close();
             throw new ApiRateLimitException(retryAfter);
         }
