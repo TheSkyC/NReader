@@ -84,6 +84,38 @@ public class ArchiveTransferClientTest {
         assertFalse(new File(staging, "archive.zip").exists());
     }
 
+    @Test public void storageGuardKeepsConfiguredReserve() {
+        assertTrue(ArchiveTransferClient.hasEnoughSpace(
+            ArchiveTransferClient.MIN_FREE_SPACE_BYTES + 10, 10));
+        assertFalse(ArchiveTransferClient.hasEnoughSpace(
+            ArchiveTransferClient.MIN_FREE_SPACE_BYTES + 9, 10));
+        assertFalse(ArchiveTransferClient.hasEnoughSpace(-1, -1));
+    }
+
+    @Test public void knownLengthInsufficientSpaceFailsBeforeCreatingPartialArchive() {
+        File staging = lowSpaceFolder("known-length-low-space");
+        byte[] archive = new byte[]{'P', 'K', 3, 4, 1, 2, 3};
+
+        assertThrows(ArchiveTransferClient.InsufficientStorageException.class,
+            () -> ArchiveTransferClient.download(url(), staging, policy(32), () -> true,
+                null, request -> fakeCall(request, response(archive, 200, archive.length))));
+
+        assertFalse(new File(staging, "archive.zip.part").exists());
+        assertFalse(new File(staging, "archive.zip").exists());
+    }
+
+    @Test public void unknownLengthRechecksSpaceBeforeWritingEachChunk() {
+        File staging = lowSpaceFolder("unknown-length-low-space");
+        ResponseBody unknownLength = new UnknownLengthBody(new byte[]{'P', 'K', 3, 4});
+
+        assertThrows(ArchiveTransferClient.InsufficientStorageException.class,
+            () -> ArchiveTransferClient.download(url(), staging, policy(32), () -> true,
+                null, request -> fakeCall(request, response(unknownLength, 200))));
+
+        assertFalse(new File(staging, "archive.zip.part").exists());
+        assertFalse(new File(staging, "archive.zip").exists());
+    }
+
     @Test public void discardStagingRemovesOnlyTheTaskDirectory() throws Exception {
         File root = folder.newFolder("archive-root");
         File staging = ArchiveTransferClient.stagingDirectory(root, "0123456789abcdef0123456789abcdef");
@@ -132,6 +164,14 @@ public class ArchiveTransferClientTest {
         } catch (IOException exception) {
             throw new AssertionError(exception);
         }
+    }
+
+    private File lowSpaceFolder(String name) {
+        File directory = new File(folder.getRoot(), name) {
+            @Override public long getUsableSpace() { return 1; }
+        };
+        assertTrue(directory.mkdirs());
+        return directory;
     }
 
     private static HttpUrl url() {

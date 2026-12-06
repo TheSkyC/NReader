@@ -28,6 +28,13 @@ import okhttp3.Response;
 public final class ArchiveTransferClient {
     private static final long DEFAULT_MAX_BYTES = 2L * 1024 * 1024 * 1024;
     private static final long DEFAULT_TIMEOUT_MILLIS = 15L * 60 * 1000;
+    static final long MIN_FREE_SPACE_BYTES = 32L * 1024 * 1024;
+
+    static final class InsufficientStorageException extends IOException {
+        InsufficientStorageException() {
+            super("Insufficient storage for archive");
+        }
+    }
 
     private ArchiveTransferClient() { }
 
@@ -155,11 +162,15 @@ public final class ArchiveTransferClient {
             if (response.code() != 200 || response.body() == null) throw new IOException("Archive transfer rejected");
             long declared = response.body().contentLength();
             if (declared > policy.maxBytes) throw new IOException("Archive is too large");
+            if (declared >= 0 && !hasEnoughSpace(staging.getUsableSpace(), declared))
+                throw new InsufficientStorageException();
             long written = 0;
             try (InputStream input = response.body().byteStream(); OutputStream output = new FileOutputStream(temporary)) {
                 byte[] buffer = new byte[32768];
                 int count;
                 while (current.getAsBoolean() && (count = input.read(buffer)) != -1) {
+                    if (!hasEnoughSpace(staging.getUsableSpace(), count))
+                        throw new InsufficientStorageException();
                     written += count;
                     if (written > policy.maxBytes) throw new IOException("Archive is too large");
                     output.write(buffer, 0, count);
@@ -178,5 +189,12 @@ public final class ArchiveTransferClient {
     private static void validateUrl(HttpUrl url, Policy policy) throws IOException {
         if (!"https".equals(url.scheme()) || url.port() != 443 || !policy.allowedHosts.contains(url.host().toLowerCase(java.util.Locale.US)))
             throw new IOException("Archive host is not trusted");
+    }
+
+    static boolean hasEnoughSpace(long usableBytes, long additionalBytes) {
+        if (additionalBytes < 0) return false;
+        if (usableBytes < 0) return true;
+        return usableBytes >= additionalBytes
+            && usableBytes - additionalBytes >= MIN_FREE_SPACE_BYTES;
     }
 }

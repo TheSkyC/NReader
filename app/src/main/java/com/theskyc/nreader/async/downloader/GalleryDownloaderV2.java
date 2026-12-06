@@ -1238,6 +1238,11 @@ public class GalleryDownloaderV2 {
             fail();
             return;
         }
+        if (!ArchiveTransferClient.hasEnoughSpace(staging.getUsableSpace(), 0)) {
+            failure = DownloadFailure.STORAGE;
+            fail();
+            return;
+        }
         onStart();
         final boolean resumeProcessing = archivePhase == ArchivePhase.TRANSFERRING
             || archivePhase == ArchivePhase.VALIDATING || archivePhase == ArchivePhase.PUBLISHING;
@@ -1317,6 +1322,8 @@ public class GalleryDownloaderV2 {
                 if (publication.kind == ArchivePublicationException.Kind.CANCELED) return;
                 failure = publication.kind == ArchivePublicationException.Kind.CONFLICT
                     ? DownloadFailure.ARCHIVE_PUBLICATION_CONFLICT : DownloadFailure.STORAGE;
+            } else if (exception instanceof ArchiveTransferClient.InsufficientStorageException) {
+                failure = DownloadFailure.STORAGE;
             } else if (resumeProcessing) {
                 failure = DownloadFailure.STORAGE;
             } else {
