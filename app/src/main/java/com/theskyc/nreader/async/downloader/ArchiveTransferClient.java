@@ -192,8 +192,7 @@ public final class ArchiveTransferClient {
     }
 
     static boolean hasEnoughSpace(long usableBytes, long additionalBytes) {
-        if (additionalBytes < 0) return false;
-        if (usableBytes < 0) return true;
+        if (usableBytes < 0 || additionalBytes < 0) return false;
         return usableBytes >= additionalBytes
             && usableBytes - additionalBytes >= MIN_FREE_SPACE_BYTES;
     }

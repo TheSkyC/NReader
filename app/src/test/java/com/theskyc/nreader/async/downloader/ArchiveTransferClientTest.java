@@ -89,6 +89,7 @@ public class ArchiveTransferClientTest {
             ArchiveTransferClient.MIN_FREE_SPACE_BYTES + 10, 10));
         assertFalse(ArchiveTransferClient.hasEnoughSpace(
             ArchiveTransferClient.MIN_FREE_SPACE_BYTES + 9, 10));
+        assertFalse(ArchiveTransferClient.hasEnoughSpace(-1, 0));
         assertFalse(ArchiveTransferClient.hasEnoughSpace(-1, -1));
     }
 
