@@ -57,6 +57,7 @@ public class DownloadQueueRecoveryTest {
         database = new DatabaseHelper(context);
         database.getWritableDatabase();
         Global.initFromShared(context);
+        Global.DOWNLOADFOLDER = context.getCacheDir();
         DownloadTaskStore.restore(null, () -> { });
         workExecutor = Executors.newFixedThreadPool(4);
         WorkManagerTestInitHelper.initializeTestWorkManager(context,
@@ -69,6 +70,7 @@ public class DownloadQueueRecoveryTest {
         workExecutor.shutdownNow();
         DownloadTaskStore.restore(null, () -> { });
         Global.client = null;
+        Global.DOWNLOADFOLDER = null;
         database.close();
     }
 
@@ -85,12 +87,12 @@ public class DownloadQueueRecoveryTest {
             + "'ARCHIVE_ZIP', 'REQUESTING_ARCHIVE', 'REQUESTING', 'fedcba9876543210fedcba9876543210')");
     }
 
-    private void insertPublishingArchiveAttempt(int id) {
+    private void insertArchiveAttempt(int id, String phase) {
         database.getWritableDatabase().execSQL("INSERT INTO DownloadTasks "
             + "(id_gallery, task_id, range_start, range_end, title, state, failure, queue_order, "
             + "download_mode, archive_phase, archive_state, archive_attempt_id, archive_binding, archive_staging) VALUES "
             + "(" + id + ", '1123456789abcdef0123456789abcdef', 0, 0, 'Archive', 'DOWNLOADING', 'NONE', 1, "
-            + "'ARCHIVE_ZIP', 'PUBLISHING', 'REQUESTING', 'fedcba9876543210fedcba9876543210', "
+            + "'ARCHIVE_ZIP', '" + phase + "', 'REQUESTING', 'fedcba9876543210fedcba9876543210', "
             + "'0123456789abcdef0123456789abcdef', 'abcdef0123456789abcdef0123456789')");
     }
 
@@ -114,7 +116,7 @@ public class DownloadQueueRecoveryTest {
 
     @Test
     public void publicationRecoveryDoesNotTurnKnownArchiveResponseIntoUnknown() {
-        insertPublishingArchiveAttempt(731);
+        insertArchiveAttempt(731, "PUBLISHING");
         android.content.ContentValues values = new android.content.ContentValues();
         values.put("metadata", "{\"id\":731,\"num_pages\":1,\"title\":{\"pretty\":\"Archive\"},"
             + "\"pages\":[{\"path\":\"galleries/731/1.jpg\",\"width\":1,\"height\":1}]}");
@@ -475,7 +477,7 @@ public class DownloadQueueRecoveryTest {
         };
         for (int index = 0; index < metadata.length; index++) {
             int id = 731 + index;
-            insertPublishingArchiveAttempt(id);
+            insertArchiveAttempt(id, index < 2 ? (index == 0 ? "TRANSFERRING" : "VALIDATING") : "PUBLISHING");
             android.content.ContentValues values = new android.content.ContentValues();
             if (metadata[index] == null) values.putNull("metadata");
             else values.put("metadata", metadata[index]);
@@ -494,6 +496,27 @@ public class DownloadQueueRecoveryTest {
             assertFalse(restored.hasData());
             assertFalse(restored.canRetry());
             assertFalse(restored.canStop());
+            boolean canRetryResume = galleryId < 733;
+            assertEquals("archive recovery retry state for " + galleryId,
+                canRetryResume, restored.canRetryArchiveResume());
+            if (canRetryResume) {
+                assertTrue(restored.retryArchiveAfterInvalidResume());
+                assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, restored.getStatus());
+                assertEquals(DownloadFailure.NONE, restored.getFailure());
+                assertEquals(GalleryDownloaderV2.ArchivePhase.QUEUED, restored.getArchivePhase());
+                assertTrue(restored.canRetry());
+                assertTrue(restored.canStop());
+                try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                        "SELECT state, failure, archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=?",
+                        new String[]{Integer.toString(galleryId)})) {
+                    assertTrue(cursor.moveToFirst());
+                    assertEquals("NOT_STARTED", cursor.getString(0));
+                    assertEquals("NONE", cursor.getString(1));
+                    assertEquals("UNKNOWN", cursor.getString(2));
+                    assertEquals("QUEUED", cursor.getString(3));
+                }
+                continue;
+            }
             restored.retry();
             assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
             try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(

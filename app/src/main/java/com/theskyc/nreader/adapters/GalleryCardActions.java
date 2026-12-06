@@ -313,9 +313,22 @@ final class GalleryCardActions {
         BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);
         boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
             || downloader.isWaitingForRetry();
-        if (!downloader.hasUnrepresentableRetry() && downloader.canRetry()) {
-            action(dialog, running ? R.string.pause_download : R.string.start_download, () -> {
+        boolean archiveResumeRetry = downloader.canRetryArchiveResume();
+        if (!downloader.hasUnrepresentableRetry() && (downloader.canRetry() || archiveResumeRetry)) {
+            action(dialog, running ? R.string.pause_download
+                : archiveResumeRetry ? R.string.retry : R.string.start_download, () -> {
                 if (running) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+                else if (archiveResumeRetry) {
+                    new MaterialAlertDialogBuilder(context)
+                        .setMessage(R.string.download_archive_unknown_retry_confirm)
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.retry, (confirm, which) -> {
+                            if (downloader.retryArchiveAfterInvalidResume()) {
+                                DownloadQueue.givePriority(downloader);
+                                DownloadGalleryV2.startWork(context);
+                            }
+                        }).show();
+                }
                 else if (downloader.getFailure() == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) {
                     new MaterialAlertDialogBuilder(context)
                         .setMessage(R.string.download_archive_unknown_retry_confirm)

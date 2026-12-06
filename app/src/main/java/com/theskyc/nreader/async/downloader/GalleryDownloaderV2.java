@@ -198,6 +198,16 @@ public class GalleryDownloaderV2 {
 
     public boolean canStop() { return !archiveResumeBlocked; }
 
+    public boolean canRetryArchiveResume() {
+        synchronized (lifecycleLock) {
+            return archiveResumeBlocked && downloadMode == DownloadMode.ARCHIVE_ZIP
+                && status == Status.FAILED && failure == DownloadFailure.INVALID_DATA
+                && (archivePhase == ArchivePhase.TRANSFERRING
+                    || archivePhase == ArchivePhase.VALIDATING)
+                && archiveAttemptId != null && archiveStaging != null;
+        }
+    }
+
     public int getArchivePhaseLabelResource() {
         switch (archivePhase) {
             case REQUESTING_ARCHIVE: return R.string.cover_archive_requesting;
@@ -791,17 +801,46 @@ public class GalleryDownloaderV2 {
         if (previousAttempt == null) return false;
         synchronized (lifecycleLock) {
             if (status != Status.FAILED || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
+            if (!DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
+                Status.NOT_STARTED.name(), DownloadFailure.NONE.name(), ArchivePhase.QUEUED.name())) return false;
             archiveAttemptId = previousAttempt;
             status = Status.NOT_STARTED;
             failure = DownloadFailure.NONE;
             archivePhase = ArchivePhase.QUEUED;
             metadataAttempts = 0;
             pageAttempts = 0;
-            if (!DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
-                status.name(), failure.name(), archivePhase.name())) return false;
         }
         onPause();
         return true;
+    }
+
+    public boolean retryArchiveAfterInvalidResume() {
+        final String previousAttempt;
+        final String phase;
+        final String staging;
+        synchronized (lifecycleLock) {
+            if (!canRetryArchiveResume()) return false;
+            previousAttempt = archiveAttemptId;
+            phase = archivePhase.name();
+            staging = archiveStaging;
+        }
+        try {
+            ArchiveTransferClient.discardStaging(Global.DOWNLOADFOLDER, staging);
+        } catch (IOException exception) {
+            LogUtility.w("Unable to discard invalid archive staging for gallery " + id);
+            return false;
+        }
+        if (!DownloadTaskStore.markInvalidArchiveResumeUnknown(taskGeneration, id, taskId,
+            previousAttempt, phase)) return false;
+        synchronized (lifecycleLock) {
+            if (!archiveResumeBlocked || !previousAttempt.equals(archiveAttemptId)) return false;
+            archiveResumeBlocked = false;
+            archivePhase = ArchivePhase.REQUEST_OUTCOME_UNKNOWN;
+            status = Status.FAILED;
+            failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+            archiveVerifiedPages = 0;
+        }
+        return retryArchiveAfterUnknownOutcome();
     }
 
     public void cancel(boolean deleteFiles) {

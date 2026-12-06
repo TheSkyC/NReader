@@ -135,6 +135,23 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static boolean markInvalidArchiveResumeUnknown(long epoch, int id, String taskId,
+                                                          String attemptId, String phase) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        if (!"TRANSFERRING".equals(phase) && !"VALIDATING".equals(phase)) return false;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("state", "FAILED");
+            values.put("failure", "ARCHIVE_OUTCOME_UNKNOWN");
+            values.put("archive_state", "UNKNOWN");
+            values.put("archive_phase", "REQUEST_OUTCOME_UNKNOWN");
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='REQUESTING' AND archive_phase=?",
+                new String[]{Integer.toString(id), taskId, attemptId, phase}) == 1;
+        }
+    }
+
     public static boolean failArchiveAttempt(long epoch, int id, String taskId, String attemptId,
                                              String binding) {
         requireArchiveIdentity(id, taskId, attemptId);

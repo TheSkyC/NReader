@@ -82,6 +82,26 @@ public class ArchiveTransferClientTest {
         assertFalse(new File(staging, "archive.zip").exists());
     }
 
+    @Test public void discardStagingRemovesOnlyTheTaskDirectory() throws Exception {
+        File root = folder.newFolder("archive-root");
+        File staging = ArchiveTransferClient.stagingDirectory(root, "0123456789abcdef0123456789abcdef");
+        File nested = new File(staging, "nested");
+        assertTrue(nested.mkdirs());
+        assertTrue(new File(nested, "partial.bin").createNewFile());
+        File sibling = ArchiveTransferClient.stagingDirectory(root, "fedcba9876543210fedcba9876543210");
+        assertTrue(new File(sibling, "keep.bin").createNewFile());
+
+        ArchiveTransferClient.discardStaging(root, "0123456789abcdef0123456789abcdef");
+
+        assertFalse(staging.exists());
+        assertTrue(new File(sibling, "keep.bin").isFile());
+    }
+
+    @Test public void discardStagingRejectsTraversal() throws Exception {
+        File root = folder.newFolder("archive-root");
+        assertThrows(IOException.class, () -> ArchiveTransferClient.discardStaging(root, "../outside"));
+    }
+
     private File newFolder(String name) {
         try {
             return folder.newFolder(name);

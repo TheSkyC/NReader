@@ -70,6 +70,39 @@ public final class ArchiveTransferClient {
         return staging;
     }
 
+    static void discardStaging(File base, @NonNull String stagingId) throws IOException {
+        if (!stagingId.matches("[0-9a-f]{32}")) throw new IOException("Invalid archive staging identifier");
+        if (base == null) throw new IOException("Archive storage is unavailable");
+        File root = base.getCanonicalFile();
+        File archiveRoot = new File(root, ".nreader-archive");
+        if (java.nio.file.Files.isSymbolicLink(archiveRoot.toPath()))
+            throw new IOException("Archive staging directory is unsafe");
+        File canonicalArchiveRoot = archiveRoot.getCanonicalFile();
+        if (!canonicalArchiveRoot.getPath().equals(archiveRoot.getPath()))
+            throw new IOException("Archive staging directory is unsafe");
+        File staging = new File(canonicalArchiveRoot, stagingId);
+        if (!staging.exists()) return;
+        File canonicalStaging = staging.getCanonicalFile();
+        if (!canonicalStaging.getParentFile().equals(canonicalArchiveRoot)
+            || !canonicalStaging.getName().equals(stagingId))
+            throw new IOException("Archive staging directory is unsafe");
+        deleteStagingTree(canonicalStaging, canonicalStaging);
+    }
+
+    private static void deleteStagingTree(File file, File stagingRoot) throws IOException {
+        if (java.nio.file.Files.isSymbolicLink(file.toPath()))
+            throw new IOException("Archive staging contains an unsafe link");
+        File canonical = file.getCanonicalFile();
+        if (!canonical.equals(stagingRoot) && !canonical.getPath().startsWith(stagingRoot.getPath() + File.separator))
+            throw new IOException("Archive staging entry escapes its task directory");
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children == null) throw new IOException("Unable to inspect archive staging");
+            for (File child : children) deleteStagingTree(child, stagingRoot);
+        }
+        if (!file.delete() && file.exists()) throw new IOException("Unable to discard archive staging");
+    }
+
     public static File download(@NonNull HttpUrl url, @NonNull File staging,
                                 @NonNull Policy policy, @NonNull BooleanSupplier current) throws IOException {
         return download(url, staging, policy, current, null);
