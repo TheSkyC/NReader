@@ -300,6 +300,20 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static boolean queueExplicitArchiveRetry(long epoch, int id, String taskId, String attemptId) {
+        requireArchiveIdentity(id, taskId, attemptId);
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            ContentValues values = new ContentValues();
+            values.put("state", "NOT_STARTED");
+            values.put("failure", "NONE");
+            values.put("archive_phase", "QUEUED");
+            return Database.getDatabase().update(TABLE_NAME, values,
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN' AND archive_phase='REQUEST_OUTCOME_UNKNOWN'",
+                new String[]{Integer.toString(id), taskId, attemptId}) == 1;
+        }
+    }
+
     public static boolean completeArchiveAttempt(long epoch, int id, String taskId, String attemptId,
                                                  String binding) {
         requireArchiveIdentity(id, taskId, attemptId);

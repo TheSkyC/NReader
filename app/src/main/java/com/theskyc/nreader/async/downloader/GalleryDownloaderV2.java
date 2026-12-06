@@ -801,8 +801,8 @@ public class GalleryDownloaderV2 {
         if (previousAttempt == null) return false;
         synchronized (lifecycleLock) {
             if (status != Status.FAILED || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
-            if (!DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
-                Status.NOT_STARTED.name(), DownloadFailure.NONE.name(), ArchivePhase.QUEUED.name())) return false;
+            if (!DownloadTaskStore.queueExplicitArchiveRetry(taskGeneration, id, taskId,
+                previousAttempt)) return false;
             archiveAttemptId = previousAttempt;
             status = Status.NOT_STARTED;
             failure = DownloadFailure.NONE;
