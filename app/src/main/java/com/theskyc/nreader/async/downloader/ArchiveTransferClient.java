@@ -63,11 +63,24 @@ public final class ArchiveTransferClient {
         if (!stagingId.matches("[0-9a-f]{32}")) throw new IOException("Invalid archive staging identifier");
         if (base == null) throw new IOException("Archive storage is unavailable");
         File root = base.getCanonicalFile();
-        File staging = new File(root, ".nreader-archive" + File.separator + stagingId).getCanonicalFile();
-        String prefix = root.getPath() + File.separator;
-        if (!staging.getPath().startsWith(prefix) || !staging.mkdirs() && !staging.isDirectory())
+        File archiveRoot = new File(root, ".nreader-archive");
+        if (java.nio.file.Files.isSymbolicLink(archiveRoot.toPath()))
+            throw new IOException("Archive staging directory is unsafe");
+        if ((!archiveRoot.exists() && !archiveRoot.mkdirs()) || !archiveRoot.isDirectory())
             throw new IOException("Unable to create archive staging directory");
-        return staging;
+        File canonicalArchiveRoot = archiveRoot.getCanonicalFile();
+        if (!canonicalArchiveRoot.equals(archiveRoot))
+            throw new IOException("Archive staging directory is unsafe");
+        File staging = new File(canonicalArchiveRoot, stagingId);
+        if (java.nio.file.Files.isSymbolicLink(staging.toPath()))
+            throw new IOException("Archive staging directory is unsafe");
+        if ((!staging.exists() && !staging.mkdirs()) || !staging.isDirectory())
+            throw new IOException("Unable to create archive staging directory");
+        File canonicalStaging = staging.getCanonicalFile();
+        if (!canonicalStaging.getParentFile().equals(canonicalArchiveRoot)
+            || !canonicalStaging.getName().equals(stagingId))
+            throw new IOException("Archive staging directory is unsafe");
+        return canonicalStaging;
     }
 
     static void discardStaging(File base, @NonNull String stagingId) throws IOException {

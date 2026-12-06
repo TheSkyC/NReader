@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -19,6 +20,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSource;
 import okio.Okio;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -100,6 +102,28 @@ public class ArchiveTransferClientTest {
     @Test public void discardStagingRejectsTraversal() throws Exception {
         File root = folder.newFolder("archive-root");
         assertThrows(IOException.class, () -> ArchiveTransferClient.discardStaging(root, "../outside"));
+    }
+
+    @Test public void stagingDirectoryRejectsArchiveRootFile() throws Exception {
+        File root = folder.newFolder("archive-root");
+        assertTrue(new File(root, ".nreader-archive").createNewFile());
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.stagingDirectory(root,
+            "0123456789abcdef0123456789abcdef"));
+    }
+
+    @Test public void stagingDirectoryRejectsArchiveRootSymlink() throws Exception {
+        File root = folder.newFolder("archive-root");
+        File target = folder.newFolder("archive-target");
+        try {
+            Files.createSymbolicLink(new File(root, ".nreader-archive").toPath(), target.toPath());
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            Assume.assumeTrue("Symbolic links are unavailable", false);
+            return;
+        }
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.stagingDirectory(root,
+            "0123456789abcdef0123456789abcdef"));
     }
 
     private File newFolder(String name) {
