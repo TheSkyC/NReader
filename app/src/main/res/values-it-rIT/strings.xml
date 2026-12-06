@@ -775,4 +775,5 @@
     <string name="download_error_archive_outcome_unknown">Il server potrebbe aver accettato la richiesta dell’archivio, ma non è stato possibile verificarne il risultato.</string>
     <string name="download_archive_unknown_retry_confirm">La richiesta precedente potrebbe essere stata accettata. Riprovare invierà una nuova richiesta e potrebbe consumare un’altra quota di download. Continuare?</string>
     <string name="download_error_retry_unrepresentable">Il tempo di attesa non può essere verificato o pianificato. Interrompi questo download.</string>
+    <string name="download_queue_full">La coda dei download è piena. Completa o interrompi un’attività esistente prima di aggiungerne un’altra.</string>
 </resources>

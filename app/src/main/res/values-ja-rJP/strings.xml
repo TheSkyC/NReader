@@ -775,4 +775,5 @@
     <string name="download_error_archive_outcome_unknown">サーバーがアーカイブ要求を受け付けた可能性がありますが、結果を確認できませんでした。</string>
     <string name="download_archive_unknown_retry_confirm">前回の要求は受け付けられた可能性があります。再試行すると新しい要求を送り、ダウンロード枠を再度消費する場合があります。続行しますか？</string>
     <string name="download_error_retry_unrepresentable">再試行時刻を確認またはスケジュールできません。このダウンロードを停止してください。</string>
+    <string name="download_queue_full">ダウンロードキューがいっぱいです。新しいタスクを追加する前に、既存のタスクを完了または停止してください。</string>
 </resources>

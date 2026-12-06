@@ -775,4 +775,5 @@
     <string name="download_error_archive_outcome_unknown">Sunucu arşiv isteğini kabul etmiş olabilir ancak sonuç doğrulanamadı.</string>
     <string name="download_archive_unknown_retry_confirm">Önceki istek kabul edilmiş olabilir. Yeniden denemek yeni bir istek gönderir ve indirme kotasını tekrar kullanabilir. Devam edilsin mi?</string>
     <string name="download_error_retry_unrepresentable">Yeniden deneme süresi doğrulanamıyor veya zamanlanamıyor. Bu indirmeyi durdurun.</string>
+    <string name="download_queue_full">İndirme kuyruğu dolu. Yeni bir görev eklemeden önce mevcut bir görevi tamamlayın veya durdurun.</string>
 </resources>

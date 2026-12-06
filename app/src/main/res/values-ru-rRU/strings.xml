@@ -775,4 +775,5 @@
     <string name="download_error_archive_outcome_unknown">Возможно, сервер принял запрос архива, но подтвердить результат не удалось.</string>
     <string name="download_archive_unknown_retry_confirm">Предыдущий запрос мог быть принят. Повторная попытка отправит новый запрос и может расходовать квоту ещё раз. Продолжить?</string>
     <string name="download_error_retry_unrepresentable">Не удалось проверить или запланировать время повтора. Остановите эту загрузку.</string>
+    <string name="download_queue_full">Очередь загрузок заполнена. Завершите или остановите существующую задачу, прежде чем добавлять новую.</string>
 </resources>
