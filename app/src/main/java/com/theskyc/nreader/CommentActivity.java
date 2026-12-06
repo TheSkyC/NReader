@@ -39,6 +39,7 @@ import okhttp3.MediaType;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 
 public class CommentActivity extends BaseActivity {
@@ -48,6 +49,7 @@ public class CommentActivity extends BaseActivity {
     }
 
     private static final int MINIUM_MESSAGE_LENGHT = 10;
+    private static final long MAX_COMMENT_RESPONSE_BYTES = 64L * 1024;
     private CommentAdapter adapter;
     private CommentsFetcher.RequestHandle commentsRequest;
     private int commentsPage;
@@ -98,10 +100,9 @@ public class CommentActivity extends BaseActivity {
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                    try (JsonReader reader = new JsonReader(response.body().charStream())) {
-                        Comment comment = new Comment(reader);
-                        if (adapter != null)
-                            adapter.addComment(comment);
+                    try (response) {
+                        Comment comment = readCommentResponse(response);
+                        if (adapter != null) adapter.addComment(comment);
                     }
                 }
             });
@@ -120,6 +121,19 @@ public class CommentActivity extends BaseActivity {
 
     public void setAdapter(CommentAdapter adapter) {
         this.adapter = adapter;
+    }
+
+    static Comment readCommentResponse(Response response) throws IOException {
+        if (!response.isSuccessful()) throw new IOException("Comment submission failed");
+        ResponseBody body = response.body();
+        if (body == null) throw new IOException("Comment response body is unavailable");
+        if (body.contentLength() > MAX_COMMENT_RESPONSE_BYTES
+            || body.source().request(MAX_COMMENT_RESPONSE_BYTES + 1)
+                && body.source().getBuffer().size() > MAX_COMMENT_RESPONSE_BYTES)
+            throw new IOException("Comment response too large");
+        try (JsonReader reader = new JsonReader(body.charStream())) {
+            return new Comment(reader);
+        }
     }
 
     private void loadComments(int id, int page, boolean reset) {
