@@ -6,6 +6,7 @@ import android.content.Context;
 
 import androidx.work.ListenableWorker;
 import androidx.work.Configuration;
+import androidx.work.WorkManager;
 import androidx.work.testing.TestWorkerBuilder;
 import androidx.work.testing.WorkManagerTestInitHelper;
 
@@ -422,6 +423,23 @@ public class DownloadQueueRecoveryTest {
             org.robolectric.util.ReflectionHelpers.setStaticField(com.theskyc.nreader.settings.Database.class, "database", null);
             DownloadGalleryV2 worker = TestWorkerBuilder.from(context, DownloadGalleryV2.class, Runnable::run).build();
             assertEquals(ListenableWorker.Result.retry(), worker.doWork());
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(com.theskyc.nreader.settings.Database.class, "database", saved);
+        }
+    }
+
+    @Test
+    public void startupQueueLoadFailureSchedulesDownloadWorker() throws Exception {
+        android.database.sqlite.SQLiteDatabase saved = com.theskyc.nreader.settings.Database.getDatabase();
+        try {
+            org.robolectric.util.ReflectionHelpers.setStaticField(com.theskyc.nreader.settings.Database.class, "database", null);
+            DownloadGalleryV2.loadDownloads(context);
+            CountDownLatch storageDrained = new CountDownLatch(1);
+            DownloadTaskStore.execute(storageDrained::countDown);
+            assertTrue(storageDrained.await(5, TimeUnit.SECONDS));
+
+            assertFalse(WorkManager.getInstance(context)
+                .getWorkInfosByTag(DownloadGalleryV2.class.getName()).get(5, TimeUnit.SECONDS).isEmpty());
         } finally {
             org.robolectric.util.ReflectionHelpers.setStaticField(com.theskyc.nreader.settings.Database.class, "database", saved);
         }
