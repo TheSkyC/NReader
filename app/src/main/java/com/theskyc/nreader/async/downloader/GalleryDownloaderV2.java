@@ -104,6 +104,7 @@ public class GalleryDownloaderV2 {
     private boolean retryClockVerified;
     private boolean restoredStateChanged;
     private boolean archiveResumeBlocked;
+    private boolean yieldedForFairness;
     private long revision;
     private File repairFolder;
     private List<Integer> repairPages;
@@ -1034,9 +1035,14 @@ public class GalleryDownloaderV2 {
     }
 
     void runDownload(BooleanSupplier stopRequested) {
+        runDownload(stopRequested, () -> false);
+    }
+
+    void runDownload(BooleanSupplier stopRequested, BooleanSupplier yieldRequested) {
         synchronized (lifecycleLock) {
             if (!canBeFetched() || working || stopRequested.getAsBoolean()) return;
             working = true;
+            yieldedForFairness = false;
             status = Status.DOWNLOADING;
             retryAt = 0;
             retryElapsedUntil = 0;
@@ -1050,7 +1056,7 @@ public class GalleryDownloaderV2 {
         try {
             if (persistNow() && downloadGalleryData() && isRunning()) {
                 if (downloadMode == DownloadMode.ARCHIVE_ZIP) downloadArchive(stopRequested);
-                else download();
+                else download(yieldRequested);
             }
         } catch (RuntimeException exception) {
             failure = DownloadFailure.STORAGE;
@@ -1077,6 +1083,10 @@ public class GalleryDownloaderV2 {
             if (canceled) cleanupCanceled();
             else if (status == Status.DOWNLOADING) setStatus(Status.PAUSED);
         }
+    }
+
+    boolean wasYieldedForFairness() {
+        return yieldedForFairness;
     }
 
     private boolean isRunning() {
@@ -1138,6 +1148,10 @@ public class GalleryDownloaderV2 {
     }
 
     public void download() {
+        download(() -> false);
+    }
+
+    private void download(BooleanSupplier yieldRequested) {
         try {
             initDownload();
         } catch (IOException exception) {
@@ -1177,6 +1191,13 @@ public class GalleryDownloaderV2 {
             pageAttempts = 0;
             persist();
             onUpdate();
+            if (yieldRequested.getAsBoolean() && isRunning()) {
+                synchronized (lifecycleLock) {
+                    yieldedForFairness = true;
+                    restartRequested = true;
+                }
+                return;
+            }
         }
         if (isRunning()) onEnd();
     }

@@ -80,6 +80,23 @@ public class DownloadQueue {
         return null;
     }
 
+    static boolean hasOtherFetchable(GalleryDownloaderV2 current) {
+        synchronized (DownloadQueue.class) {
+            for (GalleryDownloaderManager manager : downloadQueue) {
+                GalleryDownloaderV2 candidate = manager.downloader();
+                if (candidate != current && candidate.canBeFetched()) return true;
+            }
+            return false;
+        }
+    }
+
+    static synchronized void rotate(GalleryDownloaderV2 downloader) {
+        GalleryDownloaderManager manager = findManagerFromDownloader(downloader);
+        if (manager == null || !hasOtherFetchable(downloader)) return;
+        downloadQueue.remove(manager);
+        downloadQueue.add(manager);
+    }
+
     public static CopyOnWriteArrayList<GalleryDownloaderV2> getDownloaders() {
         CopyOnWriteArrayList<GalleryDownloaderV2> downloaders = new CopyOnWriteArrayList<>();
         for (GalleryDownloaderManager manager : downloadQueue)

@@ -223,10 +223,14 @@ public class DownloadGalleryV2 extends Worker {
                 currentDownload = entry.downloader();
                 if (isStopped()) break;
                 scheduled.remove(currentDownload);
-                currentDownload.runDownload(this::isStopped);
+                currentDownload.runDownload(this::isStopped,
+                    () -> DownloadQueue.hasOtherFetchable(currentDownload));
                 GalleryDownloaderV2 completed = currentDownload;
                 currentDownload = null;
-                if (!isStopped() && completed.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED) {
+                if (!isStopped() && completed.wasYieldedForFairness())
+                    DownloadQueue.rotate(completed);
+                if (!isStopped() && !completed.wasYieldedForFairness()
+                    && completed.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED) {
                     if (!scheduleRetry(completed)) return Result.retry();
                     scheduled.add(completed);
                 }

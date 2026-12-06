@@ -362,6 +362,20 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
+    public void rotatedDownloadMovesBehindOtherFetchableTasks() {
+        saveTask(910);
+        saveTask(911);
+        DownloadTaskStore.loadIntoQueue(context, false);
+
+        GalleryDownloaderV2 first = DownloadQueue.fetch().downloader();
+        assertEquals(910, first.getId());
+
+        DownloadQueue.rotate(first);
+
+        assertEquals(911, DownloadQueue.fetch().downloader().getId());
+    }
+
+    @Test
     public void restoreInvalidatesLoadedQueueAndLoadsNewGeneration() throws IOException {
         saveTask(704);
         DownloadTaskStore.loadIntoQueue(context);
