@@ -4,11 +4,13 @@ package com.theskyc.nreader.async.downloader;
 import com.theskyc.nreader.api.ApiRateLimiter;
 
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongUnaryOperator;
 
 public final class DownloadRetryPolicy {
     public static final int MAX_ATTEMPTS = 4;
     public static final long MAX_DELAY_MILLIS = 30000;
+    public static final long MAX_AUTOMATIC_WAIT_MILLIS = TimeUnit.DAYS.toMillis(1);
 
     private DownloadRetryPolicy() {}
 

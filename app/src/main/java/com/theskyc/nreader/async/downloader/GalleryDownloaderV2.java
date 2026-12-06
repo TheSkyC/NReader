@@ -703,6 +703,19 @@ public class GalleryDownloaderV2 {
         return retryAt == Long.MAX_VALUE;
     }
 
+    boolean requireManualRetry() {
+        synchronized (lifecycleLock) {
+            if (status != Status.NOT_STARTED || !isWaitingForRetry()) return false;
+            status = Status.FAILED;
+            if (!persistNow()) {
+                status = Status.NOT_STARTED;
+                return false;
+            }
+        }
+        onPause();
+        return true;
+    }
+
     boolean persistRetryWait() {
         synchronized (lifecycleLock) {
             return !isWaitingForRetry() || persistNow();

@@ -288,7 +288,9 @@ public class DownloadGalleryV2 extends Worker {
 
     private boolean scheduleRetry(GalleryDownloaderV2 downloader) {
         if (!downloader.persistRetryWait()) return false;
-        long delay = Math.min(downloader.retryWaitMillis(), TimeUnit.DAYS.toMillis(1));
+        long delay = downloader.retryWaitMillis();
+        if (delay > DownloadRetryPolicy.MAX_AUTOMATIC_WAIT_MILLIS)
+            return downloader.requireManualRetry();
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(DownloadRetryWorker.class)
             .setInitialDelay(delay, TimeUnit.MILLISECONDS).build();
         try {

@@ -501,6 +501,38 @@ public class DownloadRetrySchedulingTest {
     }
 
     @Test
+    public void retryBeyondAutomaticWaitLimitRequiresManualRetryAndPreservesDeadline() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            requests.incrementAndGet();
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(429).message("Rate limited").header("Retry-After", "86401")
+                .body(ResponseBody.create(null, "{}")).build();
+        }).build();
+        GalleryDownloaderManager task = new GalleryDownloaderManager(context, "Long rate limit", null, 824);
+        assertTrue(DownloadQueue.add(task));
+        DownloadGalleryV2 worker = TestWorkerBuilder.from(context, DownloadGalleryV2.class, Runnable::run).build();
+
+        assertEquals(ListenableWorker.Result.success(), worker.doWork());
+        GalleryDownloaderV2 downloader = task.downloader();
+        assertEquals(1, requests.get());
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+        assertEquals(DownloadFailure.RATE_LIMIT, downloader.getFailure());
+        assertTrue(downloader.retryWaitMillis() > DownloadRetryPolicy.MAX_AUTOMATIC_WAIT_MILLIS);
+        assertTrue(WorkManager.getInstance(context).getWorkInfosForUniqueWork("download-retry-824")
+            .get(5, TimeUnit.SECONDS).isEmpty());
+
+        long deadline = downloader.snapshot().getAsLong("retry_at");
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertEquals(deadline, downloader.snapshot().getAsLong("retry_at").longValue());
+        assertTrue(downloader.isWaitingForRetry());
+        assertEquals(ListenableWorker.Result.success(), worker.doWork());
+        assertEquals(1, requests.get());
+        assertEquals(GalleryDownloaderV2.Status.FAILED, downloader.getStatus());
+    }
+
+    @Test
     public void undoStopPreservesRateLimitArrivingDuringCancellation() throws Exception {
         assertUndoPreservesRateLimit("60", false);
     }
