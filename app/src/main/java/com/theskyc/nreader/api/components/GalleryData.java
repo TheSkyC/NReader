@@ -35,9 +35,12 @@ import java.util.Objects;
 
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okio.BufferedSource;
 
 public class GalleryData implements Parcelable {
     private static final int MAX_INFERRED_LOCAL_PAGES = 10000;
+    private static final long MAX_DETAIL_RESPONSE_BYTES = 2L * 1024 * 1024;
     public static final Creator<GalleryData> CREATOR = new Creator<>() {
         @Override
         public GalleryData createFromParcel(Parcel in) {
@@ -420,8 +423,8 @@ public class GalleryData implements Parcelable {
             // Old entry, needs to be updated
             String detailUrl = Utility.getBaseUrl() + "api/v2/galleries/" + id;
             try (Response resp = Global.getClient(Objects.requireNonNull(context)).newCall(new Request.Builder().url(detailUrl).build()).execute()) {
-                String body = resp.body().string();
                 if (resp.code() == HttpURLConnection.HTTP_OK) {
+                    String body = readBoundedDetailResponse(resp.body());
                     JSONObject v2 = new JSONObject(body);
                     Gallery gallery = new Gallery(context, v2.toString(), null, false);
                     cover = new Page(ImageType.COVER, gallery.getCover());
@@ -448,6 +451,17 @@ public class GalleryData implements Parcelable {
         } catch (InterruptedException e) {
             LogUtility.w(e);
         }
+    }
+
+    static String readBoundedDetailResponse(@Nullable ResponseBody body) throws IOException {
+        if (body == null) throw new IOException("Gallery response body is unavailable");
+        if (body.contentLength() > MAX_DETAIL_RESPONSE_BYTES)
+            throw new IOException("Gallery response exceeds the supported size limit");
+        BufferedSource source = body.source();
+        if (source.request(MAX_DETAIL_RESPONSE_BYTES + 1)
+            && source.getBuffer().size() > MAX_DETAIL_RESPONSE_BYTES)
+            throw new IOException("Gallery response exceeds the supported size limit");
+        return source.getBuffer().readString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @NonNull
