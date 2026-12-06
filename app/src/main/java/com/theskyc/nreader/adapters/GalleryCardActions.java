@@ -313,7 +313,7 @@ final class GalleryCardActions {
         BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);
         boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
             || downloader.isWaitingForRetry();
-        if (!downloader.hasUnrepresentableRetry()) {
+        if (!downloader.hasUnrepresentableRetry() && downloader.canRetry()) {
             action(dialog, running ? R.string.pause_download : R.string.start_download, () -> {
                 if (running) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
                 else if (downloader.getFailure() == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) {
@@ -333,7 +333,8 @@ final class GalleryCardActions {
                 }
             });
         }
-        action(dialog, R.string.stop_download, () -> stopDownload(context, downloader));
+        if (downloader.canStop())
+            action(dialog, R.string.stop_download, () -> stopDownload(context, downloader));
         dialog.show();
     }
 

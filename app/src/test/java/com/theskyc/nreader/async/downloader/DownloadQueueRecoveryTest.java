@@ -467,12 +467,22 @@ public class DownloadQueueRecoveryTest {
         assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, values,
             "id_gallery=?", new String[]{"731"}));
 
-        assertTrue(DownloadTaskStore.load(context).isEmpty());
+        DownloadTaskStore.loadIntoQueue(context);
+        GalleryDownloaderV2 restored = DownloadQueue.getDownloaders().stream()
+            .filter(task -> task.getId() == 731).findFirst().orElseThrow(AssertionError::new);
+        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
+        assertEquals(DownloadFailure.INVALID_DATA, restored.getFailure());
+        assertFalse(restored.canRetry());
+        assertFalse(restored.canStop());
+        restored.retry();
+        assertEquals(GalleryDownloaderV2.Status.FAILED, restored.getStatus());
         try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
-                "SELECT archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=731", null)) {
+                "SELECT state, failure, archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=731", null)) {
             assertTrue(cursor.moveToFirst());
-            assertEquals("REQUESTING", cursor.getString(0));
-            assertEquals("PUBLISHING", cursor.getString(1));
+            assertEquals("FAILED", cursor.getString(0));
+            assertEquals("INVALID_DATA", cursor.getString(1));
+            assertEquals("REQUESTING", cursor.getString(2));
+            assertEquals("PUBLISHING", cursor.getString(3));
         }
     }
 

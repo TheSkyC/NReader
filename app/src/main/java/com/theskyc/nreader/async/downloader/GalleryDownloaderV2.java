@@ -103,6 +103,7 @@ public class GalleryDownloaderV2 {
     private String retryInstallation;
     private boolean retryClockVerified;
     private boolean restoredStateChanged;
+    private boolean archiveResumeBlocked;
     private long revision;
     private File repairFolder;
     private List<Integer> repairPages;
@@ -192,6 +193,10 @@ public class GalleryDownloaderV2 {
     public DownloadMode getDownloadMode() { return downloadMode; }
 
     public ArchivePhase getArchivePhase() { return archivePhase; }
+
+    public boolean canRetry() { return !archiveResumeBlocked; }
+
+    public boolean canStop() { return !archiveResumeBlocked; }
 
     public int getArchivePhaseLabelResource() {
         switch (archivePhase) {
@@ -358,17 +363,27 @@ public class GalleryDownloaderV2 {
         downloader.end = cursor.getInt(cursor.getColumnIndexOrThrow("range_end"));
         int modeColumn = cursor.getColumnIndex("download_mode");
         if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
+        int phaseColumn = cursor.getColumnIndex("archive_phase");
+        if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
         String json = cursor.getString(cursor.getColumnIndexOrThrow("metadata"));
         Gallery saved;
+        boolean invalidArchiveResume = false;
         if (json == null) {
             saved = Queries.GalleryTable.galleryFromId(context, id);
         } else {
             try {
                 saved = new Gallery(context, json, null, false);
             } catch (IOException | RuntimeException exception) {
-                if (downloader.downloadMode != DownloadMode.PAGES)
-                    throw new IllegalArgumentException("Invalid saved archive metadata", exception);
-                LogUtility.w("Saved download metadata is invalid for gallery " + id + "; fetching fresh metadata");
+                if (downloader.downloadMode == DownloadMode.ARCHIVE_ZIP
+                    && (downloader.archivePhase == ArchivePhase.TRANSFERRING
+                        || downloader.archivePhase == ArchivePhase.VALIDATING
+                        || downloader.archivePhase == ArchivePhase.PUBLISHING)) {
+                    invalidArchiveResume = true;
+                    LogUtility.w("Saved archive metadata is invalid for gallery " + id
+                        + "; preserving the task without resuming publication");
+                } else {
+                    LogUtility.w("Saved download metadata is invalid for gallery " + id + "; fetching fresh metadata");
+                }
                 saved = null;
             }
         }
@@ -398,8 +413,6 @@ public class GalleryDownloaderV2 {
         downloader.metadataAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("metadata_attempts"));
         downloader.retryPage = cursor.getInt(cursor.getColumnIndexOrThrow("page_number"));
         downloader.pageAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("page_attempts"));
-        int phaseColumn = cursor.getColumnIndex("archive_phase");
-        if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
         int archiveRetryColumn = cursor.getColumnIndex("archive_429_retries");
         if (archiveRetryColumn >= 0) downloader.archive429Retries = cursor.getInt(archiveRetryColumn);
         int archiveAttemptColumn = cursor.getColumnIndex("archive_attempt_id");
@@ -416,6 +429,12 @@ public class GalleryDownloaderV2 {
             downloader.archivePhase = ArchivePhase.REQUEST_OUTCOME_UNKNOWN;
             downloader.status = Status.FAILED;
             downloader.failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+            downloader.restoredStateChanged = true;
+        }
+        if (invalidArchiveResume) {
+            downloader.status = Status.FAILED;
+            downloader.failure = DownloadFailure.INVALID_DATA;
+            downloader.archiveResumeBlocked = true;
             downloader.restoredStateChanged = true;
         }
         int inFlight = cursor.getInt(cursor.getColumnIndexOrThrow("attempt_in_flight"));
@@ -740,7 +759,7 @@ public class GalleryDownloaderV2 {
         synchronized (lifecycleLock) {
             if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING
                 || status == Status.NOT_STARTED || hasUnrepresentableRetry()
-                || failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) return;
+                || failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN || archiveResumeBlocked) return;
             boolean waiting = retryWaitMillis() > 0;
             boolean failed = status == Status.FAILED;
             if (working) restartRequested = true;
