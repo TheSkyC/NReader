@@ -174,6 +174,61 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void anonymousAccountRead429CreatesServerCooldown() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                send(client, server, "/api/v2/favorites", false).close();
+                fail("Expected anonymous account read rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            try {
+                send(client, server, "/api/v2/favorites", false).close();
+                fail("Expected anonymous account read cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+        }
+    }
+
+    @Test public void anonymousAccountMutationUsesMutationFallbackWindow() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            server.retryAfter = "0";
+            try {
+                postMutation(client, server, "/api/v2/galleries/1/favorite", "POST", null).close();
+                fail("Expected anonymous account mutation rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            try {
+                postMutation(client, server, "/api/v2/galleries/1/favorite", "POST", null).close();
+                fail("Expected anonymous account mutation cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(60000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+        }
+    }
+
     @Test public void sessionRefresh429CreatesSeparateCooldown() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(

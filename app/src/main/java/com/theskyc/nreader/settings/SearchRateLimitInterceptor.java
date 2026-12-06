@@ -110,10 +110,11 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
         boolean anonymous = request.header("Authorization") == null;
-        if (operation.startsWith("account-") && anonymous) {
-            long localWait = limiter.cooldownRemaining("server-429:" + operation);
-            if (localWait > 0) throw new ApiRateLimitException(localWait, true);
-            return chain.proceed(request);
+        if (operation.startsWith("account-") && anonymous && !operation.endsWith("-mutation")) {
+            SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(
+                operation.substring("account-".length()));
+            if (accountLimit == null) throw new IOException("Missing account API rate-limit policy");
+            return proceedServerAuthoritative(chain, request, accountLimit.windowMillis, operation);
         }
         if ("archive".equals(operation)) {
             return proceedServerAuthoritative(chain, request, policy.archiveWindowMillis, operation);
