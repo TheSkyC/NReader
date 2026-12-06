@@ -39,6 +39,7 @@ import okhttp3.ResponseBody;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -235,6 +236,17 @@ public class InspectorResultTest {
             assertEquals(1, failed.get());
         } finally {
             Global.client = previous;
+        }
+    }
+
+    @Test public void nonStandardApiResponseTypesAreAlsoBounded() throws Exception {
+        StringBuilder oversized = new StringBuilder(1024 * 1024 + 1);
+        for (int index = 0; index <= 1024 * 1024; index++) oversized.append(' ');
+        try {
+            InspectorV3.readApiResponseBody(ApiRequestType.RELATED, ResponseBody.create(oversized.toString(), null));
+            fail("Expected oversized response rejection");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("size limit"));
         }
     }
 
