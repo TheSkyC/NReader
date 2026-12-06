@@ -59,6 +59,7 @@ import okio.BufferedSource;
 
 public class InspectorV3 extends Thread implements Parcelable {
     private static final long MAX_LIST_RESPONSE_BYTES = 1024L * 1024L;
+    private static final long MAX_DETAIL_RESPONSE_BYTES = 2L * 1024L * 1024L;
     public static final Creator<InspectorV3> CREATOR = new Creator<>() {
         @Override
         public InspectorV3 createFromParcel(Parcel in) {
@@ -629,6 +630,8 @@ public class InspectorV3 extends Thread implements Parcelable {
     private String readResponseBody(Response response) throws IOException {
         ResponseBody body = response.body();
         if (body == null) throw new IOException("API response body is unavailable");
+        if (requestType == ApiRequestType.BYSINGLE)
+            return readBoundedResponse(body, MAX_DETAIL_RESPONSE_BYTES, "Gallery detail response");
         if (requestType != ApiRequestType.FAVORITE && !isCacheableListRequest(requestType))
             return body.string();
         return readBoundedListResponse(body);
@@ -641,13 +644,17 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     private static String readBoundedListResponse(ResponseBody body) throws IOException {
-        if (body.contentLength() > MAX_LIST_RESPONSE_BYTES)
-            throw new IOException("List response exceeds the supported size limit");
+        return readBoundedResponse(body, MAX_LIST_RESPONSE_BYTES, "List response");
+    }
+
+    private static String readBoundedResponse(ResponseBody body, long maxBytes, String responseType)
+        throws IOException {
+        if (body.contentLength() > maxBytes)
+            throw new IOException(responseType + " exceeds the supported size limit");
 
         BufferedSource source = body.source();
-        if (source.request(MAX_LIST_RESPONSE_BYTES + 1)
-            && source.getBuffer().size() > MAX_LIST_RESPONSE_BYTES)
-            throw new IOException("List response exceeds the supported size limit");
+        if (source.request(maxBytes + 1) && source.getBuffer().size() > maxBytes)
+            throw new IOException(responseType + " exceeds the supported size limit");
         return ResponseBody.create(body.contentType(), source.getBuffer().readByteArray()).string();
     }
 
