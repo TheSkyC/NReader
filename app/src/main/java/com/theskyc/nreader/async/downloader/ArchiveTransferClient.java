@@ -187,7 +187,9 @@ public final class ArchiveTransferClient {
     }
 
     private static void validateUrl(HttpUrl url, Policy policy) throws IOException {
-        if (!"https".equals(url.scheme()) || url.port() != 443 || !policy.allowedHosts.contains(url.host().toLowerCase(java.util.Locale.US)))
+        if (!"https".equals(url.scheme()) || url.port() != 443
+            || !url.username().isEmpty() || !url.password().isEmpty() || url.fragment() != null
+            || !policy.allowedHosts.contains(url.host().toLowerCase(java.util.Locale.US)))
             throw new IOException("Archive host is not trusted");
     }
 

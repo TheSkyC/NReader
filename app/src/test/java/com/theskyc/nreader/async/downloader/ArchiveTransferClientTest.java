@@ -72,6 +72,27 @@ public class ArchiveTransferClientTest {
         assertFalse(new File(staging, "archive.zip").exists());
     }
 
+    @Test public void transferRejectsUrlCredentialsAndFragmentsBeforeOpeningCall() throws Exception {
+        File staging = newFolder("invalid-url");
+        AtomicBoolean opened = new AtomicBoolean();
+        HttpUrl withCredentials = url().newBuilder().username("user").password("secret").build();
+        HttpUrl withFragment = url().newBuilder().fragment("unexpected").build();
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(withCredentials, staging,
+            policy(32), () -> true, null, request -> {
+                opened.set(true);
+                return fakeCall(request, response(new byte[]{1}, 200, 1));
+            }));
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(withFragment, staging,
+            policy(32), () -> true, null, request -> {
+                opened.set(true);
+                return fakeCall(request, response(new byte[]{1}, 200, 1));
+            }));
+
+        assertFalse(opened.get());
+        assertFalse(new File(staging, "archive.zip.part").exists());
+    }
+
     @Test public void streamedSizeLimitFailureRemovesPartialArchive() {
         File staging = newFolder("oversized");
         ResponseBody unknownLength = new UnknownLengthBody(new byte[]{1, 2, 3, 4, 5});
