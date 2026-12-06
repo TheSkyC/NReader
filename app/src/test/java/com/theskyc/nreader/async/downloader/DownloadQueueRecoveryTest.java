@@ -444,4 +444,36 @@ public class DownloadQueueRecoveryTest {
             org.robolectric.util.ReflectionHelpers.setStaticField(com.theskyc.nreader.settings.Database.class, "database", saved);
         }
     }
+
+    @Test
+    public void invalidSavedMetadataKeepsTaskForFreshMetadataFetch() {
+        saveTask(714);
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put("metadata", "{invalid");
+        assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, values,
+            "id_gallery=?", new String[]{"714"}));
+
+        java.util.List<GalleryDownloaderManager> restored = DownloadTaskStore.load(context);
+        assertEquals(1, restored.size());
+        assertEquals(714, restored.get(0).downloader().getId());
+        assertFalse(restored.get(0).downloader().hasData());
+    }
+
+    @Test
+    public void invalidSavedArchiveMetadataIsNotReplacedBeforePublicationRecovery() {
+        insertPublishingArchiveAttempt();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put("metadata", "{invalid");
+        assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, values,
+            "id_gallery=?", new String[]{"731"}));
+
+        assertTrue(DownloadTaskStore.load(context).isEmpty());
+        try (android.database.Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT archive_state, archive_phase FROM DownloadTasks WHERE id_gallery=731", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("REQUESTING", cursor.getString(0));
+            assertEquals("PUBLISHING", cursor.getString(1));
+        }
+    }
+
 }

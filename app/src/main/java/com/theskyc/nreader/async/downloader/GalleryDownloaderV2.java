@@ -356,18 +356,28 @@ public class GalleryDownloaderV2 {
         downloader.taskId = cursor.getString(cursor.getColumnIndexOrThrow("task_id"));
         downloader.start = cursor.getInt(cursor.getColumnIndexOrThrow("range_start"));
         downloader.end = cursor.getInt(cursor.getColumnIndexOrThrow("range_end"));
+        int modeColumn = cursor.getColumnIndex("download_mode");
+        if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
         String json = cursor.getString(cursor.getColumnIndexOrThrow("metadata"));
-        try {
-            Gallery saved = json == null ? Queries.GalleryTable.galleryFromId(context, id) : new Gallery(context, json, null, false);
-            if (saved != null && saved.isValid() && saved.getId() == id
-                && saved.getPageCount() > 0 && saved.getPageCount() == saved.getGalleryData().getPages().size())
-                downloader.setGallery(saved);
-            // Gallery.jsonWrite intentionally omits page URLs. Keep the task ID-only when
-            // that compact metadata cannot resume page creation; the normal metadata fetch
-            // will repopulate the full Gallery before downloading.
-        } catch (IOException exception) {
-            throw new IllegalArgumentException("Invalid saved download metadata", exception);
+        Gallery saved;
+        if (json == null) {
+            saved = Queries.GalleryTable.galleryFromId(context, id);
+        } else {
+            try {
+                saved = new Gallery(context, json, null, false);
+            } catch (IOException | RuntimeException exception) {
+                if (downloader.downloadMode != DownloadMode.PAGES)
+                    throw new IllegalArgumentException("Invalid saved archive metadata", exception);
+                LogUtility.w("Saved download metadata is invalid for gallery " + id + "; fetching fresh metadata");
+                saved = null;
+            }
         }
+        if (saved != null && saved.isValid() && saved.getId() == id
+            && saved.getPageCount() > 0 && saved.getPageCount() == saved.getGalleryData().getPages().size())
+            downloader.setGallery(saved);
+        // Gallery.jsonWrite intentionally omits page URLs. Keep the task ID-only when
+        // that compact metadata cannot resume page creation; the normal metadata fetch
+        // will repopulate the full Gallery before downloading.
         Status savedStatus = Status.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("state")));
         downloader.status = savedStatus == Status.DOWNLOADING ? Status.NOT_STARTED : savedStatus;
         downloader.failure = DownloadFailure.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("failure")));
@@ -388,8 +398,6 @@ public class GalleryDownloaderV2 {
         downloader.metadataAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("metadata_attempts"));
         downloader.retryPage = cursor.getInt(cursor.getColumnIndexOrThrow("page_number"));
         downloader.pageAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("page_attempts"));
-        int modeColumn = cursor.getColumnIndex("download_mode");
-        if (modeColumn >= 0) downloader.downloadMode = DownloadMode.valueOf(cursor.getString(modeColumn));
         int phaseColumn = cursor.getColumnIndex("archive_phase");
         if (phaseColumn >= 0) downloader.archivePhase = ArchivePhase.valueOf(cursor.getString(phaseColumn));
         int archiveRetryColumn = cursor.getColumnIndex("archive_429_retries");
