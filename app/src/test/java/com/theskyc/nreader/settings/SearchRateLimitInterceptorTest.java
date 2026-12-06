@@ -443,6 +443,68 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void blacklistMutationCooldownIsSharedAcrossAuthenticationModes() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 15, 60, 8, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                postMutation(client, server, "/api/v2/blacklist", "POST", null).close();
+                fail("Expected anonymous blacklist mutation rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+
+            server.rateLimited = false;
+            try {
+                postMutation(client, server, "/api/v2/blacklist", "POST", "User fixture").close();
+                fail("Expected cooldown to span authentication changes");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+            clock.elapsed += 120000;
+            postMutation(client, server, "/api/v2/blacklist", "POST", "User fixture").close();
+            assertEquals(2, server.requests.get());
+        }
+    }
+
+    @Test public void commentMutationsShareCooldownAcrossMethodsAndGalleries() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60,
+                20, 30, 60, 30, 60, 60, 10, 7, 10, 300, 15, 60, 8, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                postMutation(client, server, "/api/v2/galleries/10/comments", "POST", "User fixture").close();
+                fail("Expected comment creation rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+
+            server.rateLimited = false;
+            try {
+                postMutation(client, server, "/api/v2/comments/42", "DELETE", null).close();
+                fail("Expected comment mutation cooldown across methods and auth modes");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+            clock.elapsed += 120000;
+            postMutation(client, server, "/api/v2/comments/42", "DELETE", "User fixture").close();
+            assertEquals(2, server.requests.get());
+        }
+    }
+
     @Test public void serverAuthoritativeOperationsUseFallbackForMissingOrInvalidRetryAfter() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
