@@ -31,6 +31,8 @@ import java.util.zip.ZipInputStream;
 public final class ArchiveZipInspector {
     private static final long MAX_ENTRY_BYTES = 64L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final long MAX_COMPRESSION_RATIO = 1000;
+    private static final long COMPRESSION_RATIO_SLACK_BYTES = 4096;
     private static final int MAX_ENTRIES = 10000;
     private static final int MAX_NAME_CHARS = 255;
     private static final java.util.regex.Pattern PAGE = java.util.regex.Pattern.compile("0*([1-9][0-9]{0,5})\\.(jpg|jpeg|png|gif|webp)$", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -59,7 +61,7 @@ public final class ArchiveZipInspector {
         Map<Integer, File> selectedPages = new HashMap<>();
         Map<Integer, String> selectedExtensions = new HashMap<>();
         Map<Integer, Integer> selectedRanks = new HashMap<>();
-        Map<String, Integer> centralEntries = readCentralDirectory(archive);
+        Map<String, Long> centralEntrySizes = readCentralDirectory(archive);
         Set<String> names = new HashSet<>();
         Set<String> outputNames = new HashSet<>();
         long total = 0;
@@ -70,10 +72,8 @@ public final class ArchiveZipInspector {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (++entries > MAX_ENTRIES) throw new IOException("Archive has too many entries");
-                Integer centralCount = centralEntries.get(entry.getName());
-                if (centralCount == null) throw new IOException("Archive directory does not match its entries");
-                if (centralCount == 1) centralEntries.remove(entry.getName());
-                else centralEntries.put(entry.getName(), centralCount - 1);
+                Long compressedSize = centralEntrySizes.remove(entry.getName());
+                if (compressedSize == null) throw new IOException("Archive directory does not match its entries");
                 if (entry.isDirectory()) throw new IOException("Archive contains an unexpected directory");
                 String raw = entry.getName();
                 if (raw == null || raw.length() > MAX_NAME_CHARS) throw new IOException("Archive entry name is invalid");
@@ -103,6 +103,8 @@ public final class ArchiveZipInspector {
                         written += count;
                         total += count;
                         if (written > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES) throw new IOException("Archive contents are too large");
+                        if (exceedsCompressionRatio(written, compressedSize))
+                            throw new IOException("Archive entry compression ratio is unsafe");
                         output.write(buffer, 0, count);
                     }
                 }
@@ -124,7 +126,7 @@ public final class ArchiveZipInspector {
                 }
             }
         }
-        if (!centralEntries.isEmpty() || !metaSeen || metadata == null || metadata.pages != expectedPages
+        if (!centralEntrySizes.isEmpty() || !metaSeen || metadata == null || metadata.pages != expectedPages
             || expectedGalleryId > 0 && metadata.galleryId != expectedGalleryId
             || selectedPages.size() != expectedPages
             || expectedExtensions != null && expectedExtensions.size() != expectedPages
@@ -139,19 +141,31 @@ public final class ArchiveZipInspector {
         return pages;
     }
 
-    private static Map<String, Integer> readCentralDirectory(File archive) throws IOException {
-        Map<String, Integer> entries = new HashMap<>();
+    private static Map<String, Long> readCentralDirectory(File archive) throws IOException {
+        Map<String, Long> entries = new HashMap<>();
         try (ZipFile zip = new ZipFile(archive)) {
             Enumeration<? extends ZipEntry> centralEntries = zip.entries();
             int count = 0;
             while (centralEntries.hasMoreElements()) {
                 ZipEntry entry = centralEntries.nextElement();
                 if (++count > MAX_ENTRIES) throw new IOException("Archive has too many entries");
-                Integer previous = entries.get(entry.getName());
-                entries.put(entry.getName(), previous == null ? 1 : previous + 1);
+                if (entries.put(entry.getName(), entry.getCompressedSize()) != null)
+                    throw new IOException("Archive contains duplicate entries");
             }
         }
         return entries;
+    }
+
+    private static boolean exceedsCompressionRatio(long uncompressedBytes, long compressedBytes) {
+        if (compressedBytes < 0) return false;
+        if (compressedBytes == 0) return uncompressedBytes > 0;
+        long allowed;
+        if (compressedBytes > (MAX_ENTRY_BYTES - COMPRESSION_RATIO_SLACK_BYTES) / MAX_COMPRESSION_RATIO) {
+            allowed = MAX_ENTRY_BYTES;
+        } else {
+            allowed = compressedBytes * MAX_COMPRESSION_RATIO + COMPRESSION_RATIO_SLACK_BYTES;
+        }
+        return uncompressedBytes > allowed;
     }
 
     private static ArchiveMetadata readMetadata(InputStream input) throws IOException {

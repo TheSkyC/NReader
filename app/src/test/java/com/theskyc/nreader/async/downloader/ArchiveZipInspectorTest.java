@@ -85,6 +85,22 @@ public class ArchiveZipInspectorTest {
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(archive, staging, 2, false));
     }
 
+    @Test public void rejectsExtremeCompressionRatio() throws Exception {
+        File archive = folder.newFile("compression-ratio.zip");
+        byte[] expanded = new byte[32 * 1024 * 1024];
+        try (ZipOutputStream output = new ZipOutputStream(new FileOutputStream(archive))) {
+            output.putNextEntry(new ZipEntry("meta.json"));
+            output.write("{\"id\":1,\"num_pages\":1}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.closeEntry();
+            output.putNextEntry(new ZipEntry("1.png"));
+            output.write(expanded);
+            output.closeEntry();
+        }
+
+        File staging = folder.newFolder("compression-ratio-staging");
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(archive, staging, 1, false));
+    }
+
     @Test public void rejectsPageNamesThatNormalizeToTheSameOutput() throws Exception {
         File staging = folder.newFolder("normalized-duplicates");
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(
