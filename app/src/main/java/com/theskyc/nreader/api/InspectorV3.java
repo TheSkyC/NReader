@@ -1131,7 +1131,8 @@ public class InspectorV3 extends Thread implements Parcelable {
                 LogUtility.w("Unable to load related gallery tags: HTTP " + response.code());
                 return;
             }
-            JSONArray tags = new JSONArray(response.body().string());
+            JSONArray tags = new JSONArray(readBoundedResponse(response.body(), MAX_LIST_RESPONSE_BYTES,
+                "Tag ID response"));
             for (int i = 0; i < tags.length(); i++) {
                 JSONObject json = tags.getJSONObject(i);
                 Tag tag = new Tag(json.getString("name"), json.optInt("count"), json.getInt("id"),

@@ -304,4 +304,34 @@ public class InspectorResultTest {
             Global.client = previous;
         }
     }
+
+    @Test public void oversizedRelatedTagResponseIsIgnoredBeforeParsing() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture")
+                .body(ResponseBody.create(" ".repeat(2 * 1024 * 1024 + 1), null)).build()).build();
+        try {
+            InspectorV3 inspector = InspectorV3.galleryInspector(app, 42,
+                new InspectorV3.DefaultInspectorResponse() {});
+            List<Tag> fetched = new ArrayList<>();
+            java.lang.reflect.Method fetch = InspectorV3.class.getDeclaredMethod("fetchTagBatch", List.class, List.class);
+            fetch.setAccessible(true);
+            Thread worker = new Thread(() -> {
+                try {
+                    fetch.invoke(inspector, Collections.singletonList(1), fetched);
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+            worker.start();
+            worker.join(5000);
+            assertTrue(!worker.isAlive());
+            assertTrue(fetched.isEmpty());
+        } finally {
+            Global.client = previous;
+        }
+    }
 }
