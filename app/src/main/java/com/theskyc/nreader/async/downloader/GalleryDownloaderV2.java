@@ -310,6 +310,8 @@ public class GalleryDownloaderV2 {
         if (!persistenceEnabled) return true;
         try {
             return DownloadTaskStore.createNow(taskGeneration, snapshot());
+        } catch (DownloadTaskStore.QueueFullException exception) {
+            throw exception;
         } catch (RuntimeException exception) {
             persistenceFailed(exception);
             return false;

@@ -631,6 +631,7 @@
     <string name="download_repair_unavailable">无法确认画廊标识、保存目录、元数据或来源，暂时无法修复页面。</string>
     <string name="download_error_network">已达到重试次数上限，下载已停止。请检查网络后重试。</string>
     <string name="download_conflicting_task">此画廊已有任务正在排队或停止中。请先在下载列表中完成或停止原任务，再选择其他页码范围。</string>
+    <string name="download_queue_full">下载队列已满，请先完成或停止已有任务后再添加。</string>
     <string name="state_local_favorite">本地收藏</string>
     <string name="state_custom_status">状态：%1$s</string>
     <string name="state_reading_page">已读到第 %1$d 页</string>

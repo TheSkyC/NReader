@@ -352,6 +352,16 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
+    public void newTaskIsRejectedWhenPersistentQueueReachesCapacity() {
+        for (int id = 900; id < 900 + DownloadTaskStore.MAX_QUEUED_TASKS; id++) saveTask(id);
+
+        assertThrows(DownloadTaskStore.QueueFullException.class,
+            () -> DownloadQueue.add(new GalleryDownloaderManager(context, "Queue full", null, 999)));
+        assertEquals(DownloadTaskStore.MAX_QUEUED_TASKS,
+            DownloadTaskStore.load(context).size());
+    }
+
+    @Test
     public void restoreInvalidatesLoadedQueueAndLoadsNewGeneration() throws IOException {
         saveTask(704);
         DownloadTaskStore.loadIntoQueue(context);

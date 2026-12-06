@@ -109,7 +109,9 @@ public class DownloadGalleryV2 extends Worker {
                 }
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to enqueue download", exception);
-                error = com.theskyc.nreader.R.string.download_error_storage;
+                error = exception instanceof DownloadTaskStore.QueueFullException
+                    ? com.theskyc.nreader.R.string.download_queue_full
+                    : com.theskyc.nreader.R.string.download_error_storage;
             }
             if (error != 0) {
                 int message = error;

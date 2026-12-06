@@ -21,6 +21,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class DownloadTaskStore {
+    public static final int MAX_QUEUED_TASKS = 32;
+    public static final class QueueFullException extends IllegalStateException {
+        public QueueFullException() {
+            super("Download queue is full");
+        }
+    }
     public static final String TABLE_NAME = "DownloadTasks";
     public static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS DownloadTasks ("
         + "id_gallery INTEGER NOT NULL PRIMARY KEY CHECK(id_gallery > 0),"
@@ -73,6 +79,16 @@ public final class DownloadTaskStore {
             SQLiteDatabase db = Database.getDatabase();
             if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
             requireIdentity(values);
+            String galleryId = values.getAsString("id_gallery");
+            try (Cursor existing = db.query(TABLE_NAME, new String[]{"id_gallery"},
+                "id_gallery=?", new String[]{galleryId}, null, null, null)) {
+                if (!existing.moveToFirst()) {
+                    try (Cursor count = db.rawQuery("SELECT COUNT(*) FROM " + TABLE_NAME, null)) {
+                        if (count.moveToFirst() && count.getLong(0) >= MAX_QUEUED_TASKS)
+                            throw new QueueFullException();
+                    }
+                }
+            }
             return db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1;
         }
     }
