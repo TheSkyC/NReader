@@ -133,10 +133,11 @@ public final class ArchiveRequestClient {
             if (!current.getAsBoolean()) throw unavailable();
             try {
                 consumer.accept(result.url, result.expiresAtSeconds, attempt, current);
-                if (consumer.completesAttempt()
+                boolean consumerCompleted = consumer.completesAttempt();
+                if (consumerCompleted
                     && (!current.getAsBoolean() || !DownloadTaskStore.completeArchiveAttempt(epoch, galleryId, taskId, attempt, binding)))
                     throw unavailable();
-                completed = consumer.completesAttempt();
+                completed = consumerCompleted;
             } catch (IOException error) {
                 if (error instanceof ArchiveRequestException) throw error;
                 throw new IOException("Archive response handling failed: " + error.getClass().getSimpleName());

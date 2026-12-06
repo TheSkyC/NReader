@@ -163,6 +163,30 @@ public class ArchiveRequestClientTest {
         assertEquals("NONE", state());
     }
 
+    @Test public void completionDecisionIsEvaluatedOnce() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> response(chain.request(), 200,
+                "{\"url\":\"https://example.test/file?signature=fixture\",\"expires_at\":"
+                    + (System.currentTimeMillis() / 1000 + 60) + "}"))
+            .build();
+        int[] completionChecks = {0};
+        ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+            new ArchiveRequestClient.ResponseConsumer() {
+                @Override
+                public void accept(okhttp3.HttpUrl url, long expiry, String attempt,
+                                   java.util.function.BooleanSupplier current) {
+                }
+
+                @Override
+                public boolean completesAttempt() {
+                    completionChecks[0]++;
+                    return completionChecks[0] == 1;
+                }
+            });
+        assertEquals(1, completionChecks[0]);
+        assertEquals("NONE", state());
+    }
+
     @Test public void accountSwitchDuringRequestDiscardsResponseAndRetainsUnknownOutcome() throws Exception {
         assertTrue(repository.putAccount(session("second", 43), repository.identityGeneration(), false));
         int[] requests = {0};
