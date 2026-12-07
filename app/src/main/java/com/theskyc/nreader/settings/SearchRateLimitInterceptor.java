@@ -59,9 +59,8 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     }
 
     private static boolean isEligible(Request request) {
-        return operation(request) != null
-            && (ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.ORIGINAL_URL)
-                || ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.getHost()));
+        return ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.ORIGINAL_URL)
+            || ApiAuthInterceptor.isTrustedApiRequest(request.url(), Utility.getHost());
     }
 
     private static String operation(Request request) {
@@ -107,10 +106,12 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         Request request = chain.request();
         if (!eligible.test(request)) return chain.proceed(request);
         String operation = operation(request);
-        if (operation == null) return chain.proceed(request);
-
         if (chain.call().isCanceled()) throw new IOException("API request canceled");
         SearchRatePolicy policy = policyProvider.get();
+        if (operation == null) {
+            return proceedServerAuthoritative(chain, request,
+                policy.mutation429FallbackWindowMillis, "unclassified-api");
+        }
         boolean anonymous = request.header("Authorization") == null;
         if (operation.startsWith("account-") && anonymous && !operation.endsWith("-mutation")) {
             SearchRatePolicy.OperationLimit accountLimit = policy.accountReadOperations.get(

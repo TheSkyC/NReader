@@ -320,6 +320,33 @@ public class SearchRateLimitInterceptorTest {
         }
     }
 
+    @Test public void unclassifiedTrustedApiUsesServerCooldownWithoutGuessedQuota() throws Exception {
+        FakeClock clock = new FakeClock();
+        OkHttpClient client = new OkHttpClient.Builder().addNetworkInterceptor(new SearchRateLimitInterceptor(
+            new ApiRateLimiter(clock), request -> true,
+            () -> new SearchRatePolicy(10, 20, 60, 20, 45, 60, 15, 30, 60, 20, 30, 60,
+                30, 60, 60, 10, 7, 10, 300, 6, "fixture"))).build();
+        try (FixtureServer server = new FixtureServer()) {
+            server.rateLimited = true;
+            try {
+                send(client, server, "/api/v2/future-operation", false).close();
+                fail("Expected server rate limit");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(false, expected.isLocal());
+            }
+            server.rateLimited = false;
+            try {
+                send(client, server, "/api/v2/future-operation", false).close();
+                fail("Expected shared server cooldown");
+            } catch (ApiRateLimitException expected) {
+                assertEquals(120000, expected.getRetryAfterMillis());
+                assertEquals(true, expected.isLocal());
+            }
+            assertEquals(1, server.requests.get());
+        }
+    }
+
     @Test public void anonymousRequestsStopAndResumeAtWindowBoundary() throws Exception {
         FakeClock clock = new FakeClock();
         OkHttpClient client = client(clock);
