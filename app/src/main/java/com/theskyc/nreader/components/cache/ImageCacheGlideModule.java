@@ -16,9 +16,7 @@ import com.theskyc.nreader.settings.Global;
 
 import java.io.InputStream;
 
-import okhttp3.OkHttpClient;
 import okhttp3.Call;
-import okhttp3.Request;
 
 @GlideModule
 public final class ImageCacheGlideModule extends AppGlideModule {
@@ -29,9 +27,8 @@ public final class ImageCacheGlideModule extends AppGlideModule {
 
     @Override
     public void registerComponents(@NonNull Context context, @NonNull Glide glide, @NonNull Registry registry) {
-        Call.Factory factory = request -> Global.applyProxy(context, new OkHttpClient.Builder())
-            .addNetworkInterceptor(new ReaderPrefetchByteLimitInterceptor())
-            .build().newCall(request);
+        Context appContext = context.getApplicationContext();
+        Call.Factory factory = new ProxyImageCallFactory(() -> Global.getProxyConfiguration(appContext));
         registry.replace(GlideUrl.class, InputStream.class, new OkHttpUrlLoader.Factory(factory));
     }
 }
