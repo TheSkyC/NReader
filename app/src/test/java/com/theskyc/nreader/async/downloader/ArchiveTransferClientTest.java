@@ -84,6 +84,19 @@ public class ArchiveTransferClientTest {
         assertFalse(new File(staging, "archive.zip.part").exists());
     }
 
+    @Test public void transferPreparationRemovesOldResultAndPartialFiles() throws Exception {
+        File staging = newFolder("reset-transfer");
+        File staleArchive = new File(staging, "archive.zip");
+        File partialArchive = new File(staging, "archive.zip.part");
+        Files.write(staleArchive.toPath(), new byte[]{'P', 'K', 3, 4});
+        Files.write(partialArchive.toPath(), new byte[]{1, 2});
+
+        ArchiveTransferClient.resetTransferFiles(staging);
+
+        assertFalse(staleArchive.exists());
+        assertFalse(partialArchive.exists());
+    }
+
     @Test public void transferRejectsUrlCredentialsAndFragmentsBeforeOpeningCall() throws Exception {
         File staging = newFolder("invalid-url");
         AtomicBoolean opened = new AtomicBoolean();

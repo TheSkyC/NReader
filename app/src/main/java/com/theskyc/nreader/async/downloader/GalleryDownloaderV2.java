@@ -1278,6 +1278,7 @@ public class GalleryDownloaderV2 {
                                 throw new IOException("Archive host is not trusted");
                             if (expiresAtSeconds <= System.currentTimeMillis() / 1000 + 5)
                                 throw new IOException("Archive URL expires too soon");
+                            ArchiveTransferClient.resetTransferFiles(staging);
                             if (!setArchivePhase(attemptId, ArchivePhase.TRANSFERRING, 0, gallery.getPageCount()))
                                 throw new IOException("Unable to persist archive transfer state");
                             ArchiveTransferClient.Policy policy = ArchiveTransferClient.Policy.of(hosts);

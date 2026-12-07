@@ -109,6 +109,15 @@ public final class ArchiveTransferClient {
         deleteStagingTree(canonicalStaging, canonicalStaging);
     }
 
+    static void resetTransferFiles(@NonNull File staging) throws IOException {
+        deleteTransferFile(new File(staging, "archive.zip.part"));
+        deleteTransferFile(new File(staging, "archive.zip"));
+    }
+
+    private static void deleteTransferFile(File file) throws IOException {
+        if (file.exists() && !file.delete()) throw new IOException("Unable to reset archive staging");
+    }
+
     private static void deleteStagingTree(File file, File stagingRoot) throws IOException {
         if (java.nio.file.Files.isSymbolicLink(file.toPath()))
             throw new IOException("Archive staging contains an unsafe link");
@@ -154,8 +163,7 @@ public final class ArchiveTransferClient {
         if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
         File temporary = new File(staging, "archive.zip.part");
         File result = new File(staging, "archive.zip");
-        if (temporary.exists() && !temporary.delete()) throw new IOException("Unable to reset archive staging");
-        if (result.exists() && !result.delete()) throw new IOException("Unable to reset archive staging");
+        resetTransferFiles(staging);
         Request request = new Request.Builder().url(url).get().build();
         Call call = callFactory.newCall(request);
         if (callObserver != null) callObserver.accept(call);
