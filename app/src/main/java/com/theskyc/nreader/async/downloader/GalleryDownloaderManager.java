@@ -43,9 +43,16 @@ public class GalleryDownloaderManager {
 
         @Override
         public void triggerEndDownload(GalleryDownloaderV2 downloader) {
-            endNotification();
-            addClickListener();
-            notificationUpdate();
+            // Android can throttle updates to the progress notification during archive publishing.
+            cancelNotification();
+            int completionId = NotificationSettings.getNotificationId();
+            NotificationCompat.Builder completion = new NotificationCompat.Builder(context, Global.CHANNEL_ID1)
+                .setSilent(true)
+                .setAutoCancel(true)
+                .setSmallIcon(R.drawable.ic_check)
+                .setContentTitle(context.getString(R.string.completed_format, gallery.getTitle()))
+                .setContentIntent(createCompletionIntent(completionId));
+            NotificationSettings.notify(context, completionId, completion.build());
             DownloadQueue.remove(downloader, false);
         }
 
@@ -93,39 +100,19 @@ public class GalleryDownloaderManager {
         NotificationSettings.cancel(notificationId);
     }
 
-    private void addClickListener() {
+    private PendingIntent createCompletionIntent(int completionId) {
         Intent notifyIntent = new Intent(context, GalleryActivity.class);
         notifyIntent.putExtra(context.getPackageName() + ".GALLERY", downloaderV2.localGallery());
         notifyIntent.putExtra(context.getPackageName() + ".ISLOCAL", true);
         notifyIntent.setAction(context.getPackageName() + ".DOWNLOAD_COMPLETE." + downloaderV2.getId());
-        // Create the PendingIntent
-
-        PendingIntent notifyPendingIntent = PendingIntent.getActivity(
-            context, notificationId, notifyIntent,
+        return PendingIntent.getActivity(
+            context, completionId, notifyIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        notification.setContentIntent(notifyPendingIntent);
     }
 
     public GalleryDownloaderV2 downloader() {
         return downloaderV2;
-    }
-
-    private void endNotification() {
-        //notification=new NotificationCompat.Builder(context.getApplicationContext(), Global.CHANNEL_ID1);
-        //notification.setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_check).setAutoCancel(true);
-        hidePercentage();
-        if (downloaderV2.getStatus() != GalleryDownloaderV2.Status.CANCELED) {
-            notification.setSmallIcon(R.drawable.ic_check);
-            notification.setContentTitle(String.format(Locale.US, context.getString(R.string.completed_format), gallery.getTitle()));
-        } else {
-            notification.setSmallIcon(R.drawable.ic_close);
-            notification.setContentTitle(String.format(Locale.US, context.getString(R.string.cancelled_format), gallery.getTitle()));
-        }
-    }
-
-    private void hidePercentage() {
-        setPercentage(0, 0);
     }
 
     private void setPercentage(int reach, int total) {

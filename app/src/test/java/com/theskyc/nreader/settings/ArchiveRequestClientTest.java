@@ -3,16 +3,27 @@ package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.*;
 
+import android.Manifest;
 import android.app.Application;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.database.Cursor;
+import android.service.notification.StatusBarNotification;
 
+import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.enums.TitleType;
+import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
 import com.theskyc.nreader.async.downloader.ArchiveRequestException;
+import com.theskyc.nreader.async.downloader.ArchiveTransferClient;
+import com.theskyc.nreader.async.downloader.DownloadObserver;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderManager;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
@@ -26,16 +37,22 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import okhttp3.OkHttpClient;
@@ -414,6 +431,84 @@ public class ArchiveRequestClientTest {
         assertEquals(429, error.statusCode);
         assertEquals("24", error.retryAfter);
         assertEquals("NONE", state());
+    }
+
+    @Test public void archiveCompletionReplacesProgressAndOpensPublishedGallery() throws Exception {
+        Shadows.shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        NotificationSettings.initializeNotificationManager(context);
+        NotificationManager notifications = context.getSystemService(NotificationManager.class);
+        notifications.createNotificationChannel(new NotificationChannel(Global.CHANNEL_ID1,
+            context.getString(R.string.channel1_name), NotificationManager.IMPORTANCE_DEFAULT));
+        Global.DOWNLOADFOLDER = folder.newFolder("completed-downloads");
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            throw new AssertionError("A staged archive must not make another request");
+        }).build();
+        Gallery gallery = new Gallery(context,
+            "{\"id\":926,\"num_pages\":1,\"title\":{\"pretty\":\"Test archive\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderV2 queued = new GalleryDownloaderManager(context, gallery, 0, 0, true).downloader();
+        ContentValues task = queued.snapshot();
+        assertTrue(DownloadTaskStore.createNow(epoch, task));
+        String binding = repository.ensureArchiveBinding(repository.identityGeneration());
+        String attempt = DownloadTaskStore.beginArchiveAttempt(epoch, gallery.getId(), task.getAsString("task_id"), binding);
+        assertNotNull(attempt);
+        assertTrue(DownloadTaskStore.updateArchivePhase(epoch, gallery.getId(), task.getAsString("task_id"), attempt,
+            binding, "VALIDATING", 0, 1, queued.getArchiveStaging()));
+        File staging = ArchiveTransferClient.stagingDirectory(Global.DOWNLOADFOLDER, queued.getArchiveStaging());
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(new File(staging, "archive.zip")))) {
+            zip.putNextEntry(new ZipEntry("meta.json"));
+            zip.write("{\"id\":926,\"num_pages\":1}".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("001.png"));
+            zip.write(Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p3sAAAAASUVORK5CYII="));
+            zip.closeEntry();
+        }
+
+        GalleryDownloaderV2 resumed = DownloadTaskStore.load(context).stream()
+            .map(GalleryDownloaderManager::downloader)
+            .filter(downloader -> downloader.getId() == gallery.getId()).findFirst().orElseThrow(AssertionError::new);
+        AtomicReference<StatusBarNotification> publishing = new AtomicReference<>();
+        resumed.addObserver(new DownloadObserver() {
+            @Override public void triggerStartDownload(GalleryDownloaderV2 downloader) {}
+            @Override public void triggerEndDownload(GalleryDownloaderV2 downloader) {}
+            @Override public void triggerCancelDownload(GalleryDownloaderV2 downloader) {}
+            @Override public void triggerPauseDownload(GalleryDownloaderV2 downloader) {}
+
+            @Override
+            public void triggerUpdateProgress(GalleryDownloaderV2 downloader, int reach, int total) {
+                if (downloader.getArchivePhase() == GalleryDownloaderV2.ArchivePhase.PUBLISHING) {
+                    StatusBarNotification[] active = notifications.getActiveNotifications();
+                    assertEquals(1, active.length);
+                    publishing.set(active[0]);
+                }
+            }
+        });
+        resumed.runDownload();
+
+        assertEquals(GalleryDownloaderV2.Status.FINISHED, resumed.getStatus());
+        assertNotNull(publishing.get());
+        assertEquals(context.getString(R.string.cover_archive_publishing),
+            publishing.get().getNotification().extras.getString(Notification.EXTRA_TEXT));
+        StatusBarNotification[] active = notifications.getActiveNotifications();
+        assertEquals(1, active.length);
+        assertNotEquals(publishing.get().getId(), active[0].getId());
+        Notification completed = active[0].getNotification();
+        assertEquals(context.getString(R.string.completed_format, gallery.getTitle()),
+            completed.extras.getString(Notification.EXTRA_TITLE));
+        assertNull(completed.extras.getCharSequence(Notification.EXTRA_TEXT));
+        assertEquals(0, completed.extras.getInt(Notification.EXTRA_PROGRESS_MAX));
+        assertFalse(completed.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE));
+        assertTrue((completed.flags & Notification.FLAG_AUTO_CANCEL) != 0);
+        assertNotNull(completed.contentIntent);
+        Intent open = Shadows.shadowOf(completed.contentIntent).getSavedIntent();
+        assertEquals(GalleryActivity.class.getName(), open.getComponent().getClassName());
+        assertTrue(open.getBooleanExtra(context.getPackageName() + ".ISLOCAL", false));
+        LocalGallery local = open.getParcelableExtra(context.getPackageName() + ".GALLERY");
+        assertNotNull(local);
+        assertEquals(gallery.getId(), local.getId());
+        assertTrue(new File(local.getDirectory(), "1.png").isFile());
     }
 
     @Test public void archive429FlowsIntoPersistedBoundedRetryState() throws Exception {

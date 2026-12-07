@@ -366,6 +366,9 @@ folder after the active writer has stopped. Undo restarts the same gallery and
 range, allowing the downloader to skip completed pages. Stopping does not remove
 favorites, custom statuses or reading positions.
 
+After a successful download, the completion notification replaces the progress
+notification and opens the local gallery when tapped. Tapping also dismisses it.
+
 Each metadata request and page has at most four attempts, with exponential
 backoff from one second capped at 30 seconds. A valid longer `Retry-After` is
 honored through delayed work. This policy applies to the existing page
