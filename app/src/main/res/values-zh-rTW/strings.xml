@@ -820,4 +820,12 @@
     <string name="download_added_to_queue">已加入下載佇列</string>
     <string name="download_zip_account_error">目前帳號無法整包下載，請檢查登入狀態和整包下載權限。</string>
     <string name="download_switch_to_pages">改為逐頁下載</string>
+    <string name="download_options">下載選項</string>
+    <string name="download_hide_options">不再顯示</string>
+    <string name="download_hide_options_summary">之後會使用預設下載方式，可在「%1$s → %2$s」中恢復彈窗。</string>
+    <string name="settings_download_behavior">下載行為</string>
+    <string name="settings_download_show_options">點選下載時顯示選項</string>
+    <string name="settings_download_show_options_summary">關閉後，點選下載將直接使用預設下載方式。</string>
+    <string name="settings_download_default_method">預設下載方式</string>
+    <string name="download_zip_fallback_queued">整包下載暫時無法使用，已加入逐頁下載佇列。</string>
 </resources>

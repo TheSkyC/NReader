@@ -259,6 +259,22 @@
         android:summary="@string/settings_downloads_summary"
         app:iconSpaceReserved="false">
         <PreferenceCategory
+            android:title="@string/settings_download_behavior"
+            app:iconSpaceReserved="false">
+            <SwitchPreferenceCompat
+                android:key="show_gallery_download_options"
+                android:persistent="false"
+                android:summary="@string/settings_download_show_options_summary"
+                android:title="@string/settings_download_show_options"
+                app:iconSpaceReserved="false" />
+            <ListPreference
+                android:key="default_gallery_download_method"
+                android:persistent="false"
+                android:title="@string/settings_download_default_method"
+                app:iconSpaceReserved="false"
+                app:useSimpleSummaryProvider="true" />
+        </PreferenceCategory>
+        <PreferenceCategory
             android:key="settings_storage_category"
             android:title="@string/settings_storage"
             app:iconSpaceReserved="false">

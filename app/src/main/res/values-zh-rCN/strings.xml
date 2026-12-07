@@ -820,4 +820,12 @@
     <string name="download_added_to_queue">已加入下载队列</string>
     <string name="download_zip_account_error">当前账号无法整包下载，请检查登录状态和整包下载权限。</string>
     <string name="download_switch_to_pages">改为逐页下载</string>
+    <string name="download_options">下载选项</string>
+    <string name="download_hide_options">不再显示</string>
+    <string name="download_hide_options_summary">以后将使用默认下载方式，可在「%1$s → %2$s」中恢复弹窗。</string>
+    <string name="settings_download_behavior">下载行为</string>
+    <string name="settings_download_show_options">点击下载时显示选项</string>
+    <string name="settings_download_show_options_summary">关闭后，点击下载将直接使用默认下载方式。</string>
+    <string name="settings_download_default_method">默认下载方式</string>
+    <string name="download_zip_fallback_queued">整包下载暂不可用，已加入逐页下载队列。</string>
 </resources>

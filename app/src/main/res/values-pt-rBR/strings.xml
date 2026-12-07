@@ -795,4 +795,12 @@
     <string name="download_added_to_queue">Adicionado à fila de downloads</string>
     <string name="download_zip_account_error">Esta conta não pode baixar o ZIP. Confira o login e as permissões de download.</string>
     <string name="download_switch_to_pages">Baixar página por página</string>
+    <string name="download_options">Opções de download</string>
+    <string name="download_hide_options">Não mostrar novamente</string>
+    <string name="download_hide_options_summary">Os próximos downloads usarão o método padrão. Você pode voltar a exibir as opções em %1$s → %2$s.</string>
+    <string name="settings_download_behavior">Comportamento do download</string>
+    <string name="settings_download_show_options">Mostrar opções ao baixar</string>
+    <string name="settings_download_show_options_summary">Desative para iniciar downloads com o método padrão.</string>
+    <string name="settings_download_default_method">Método de download padrão</string>
+    <string name="download_zip_fallback_queued">O ZIP está indisponível. O download por páginas foi adicionado à fila.</string>
 </resources>

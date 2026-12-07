@@ -969,15 +969,15 @@
     <string name="download_archive_unknown_retry_confirm">The server may have accepted the previous request. Retrying sends a new request and may count again toward your download limit. Continue?</string>
     <string name="download_error_retry_unrepresentable">Could not schedule the retry. Stop this download.</string>
     <plurals name="download_total_pages">
-        <item quantity="one">1 page in total</item>
+        <item quantity="one">%1$d page in total</item>
         <item quantity="other">%1$d pages in total</item>
     </plurals>
     <plurals name="download_all_count">
-        <item quantity="one">Download 1 page</item>
+        <item quantity="one">Download %1$d page</item>
         <item quantity="other">Download all %1$d pages</item>
     </plurals>
     <plurals name="download_selected_count">
-        <item quantity="one">Download 1 page</item>
+        <item quantity="one">Download %1$d page</item>
         <item quantity="other">Download %1$d pages</item>
     </plurals>
     <string name="download_save_default">Set as default download method</string>
@@ -985,4 +985,12 @@
     <string name="download_added_to_queue">Added to the download queue</string>
     <string name="download_zip_account_error">This account cannot download a ZIP. Check your sign-in and download permission.</string>
     <string name="download_switch_to_pages">Switch to page download</string>
+    <string name="download_options">Download options</string>
+    <string name="download_hide_options">Don\'t show again</string>
+    <string name="download_hide_options_summary">Future downloads use your default method. You can show these options again in %1$s → %2$s.</string>
+    <string name="settings_download_behavior">Download behavior</string>
+    <string name="settings_download_show_options">Show options when downloading</string>
+    <string name="settings_download_show_options_summary">Turn off to start downloads with the default method.</string>
+    <string name="settings_download_default_method">Default download method</string>
+    <string name="download_zip_fallback_queued">ZIP is unavailable. A page download was queued.</string>
 </resources>

@@ -65,6 +65,7 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
+import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
@@ -79,6 +80,7 @@ import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.GalleryTabSwipeLayout;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.DefaultDialogs;
+import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagLanguage;
@@ -1171,6 +1173,7 @@ public class GalleryActivity extends BaseActivity {
         onlineFavoriteItem.setVisible(isValidOnline && hasValidApiKey);
         menu.findItem(R.id.favorite_manager).setVisible(isValidOnline);
         menu.findItem(R.id.download_gallery).setVisible(isValidOnline);
+        menu.findItem(R.id.download_options).setVisible(isValidOnline && !DownloadPreferences.showOptions(this));
         menu.findItem(R.id.manage_status).setVisible(detailReady && gallery.isValid());
         menu.findItem(R.id.related).setVisible(false);
         menu.findItem(R.id.comments).setVisible(false);
@@ -1214,12 +1217,13 @@ public class GalleryActivity extends BaseActivity {
             resumeReading(automaticPosition);
         } else if (id == R.id.manual_bookmark) {
             resumeReading(new ReadingPosition(Queries.ResumeTable.pageFromId(gallery.getId()), 0f));
-        } else if (id == R.id.download_gallery) {
+        } else if (id == R.id.download_gallery || id == R.id.download_options) {
             if (!detailReady || !(gallery instanceof Gallery)) return true;
+            boolean forceOptions = id == R.id.download_options;
             if (Global.hasStoragePermission(this))
-                new RangeSelector(this, (Gallery) gallery).show();
+                startGalleryDownload(forceOptions);
             else
-                requestStorage();
+                requestStorage(forceOptions);
         } else if (id == R.id.add_online_gallery) addToFavorite();
         else if (id == R.id.change_view) updateColumnCount(true);
         else if (id == R.id.load_internet) toInternet();
@@ -1433,15 +1437,31 @@ public class GalleryActivity extends BaseActivity {
         }).start();
     }
 
-    private void requestStorage() {
-        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
+    private static final int DOWNLOAD_STORAGE_REQUEST = 1;
+    private static final int DOWNLOAD_OPTIONS_STORAGE_REQUEST = 2;
+
+    private void requestStorage(boolean forceOptions) {
+        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE},
+            forceOptions ? DOWNLOAD_OPTIONS_STORAGE_REQUEST : DOWNLOAD_STORAGE_REQUEST);
+    }
+
+    private void startGalleryDownload(boolean forceOptions) {
+        if (!detailReady || !(gallery instanceof Gallery)) return;
+        if (forceOptions || DownloadPreferences.showOptions(this)) {
+            RangeSelector sheet = new RangeSelector(this, (Gallery) gallery);
+            sheet.setOnDismissListener(dialog -> supportInvalidateOptionsMenu());
+            sheet.show();
+        } else {
+            DownloadGalleryV2.downloadFullGallery(this, gallery, DownloadPreferences.prefersZip(this));
+        }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         Global.initStorage(this);
-        if (requestCode == 1 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
-            new RangeSelector(this, (Gallery) gallery).show();
+        if ((requestCode == DOWNLOAD_STORAGE_REQUEST || requestCode == DOWNLOAD_OPTIONS_STORAGE_REQUEST)
+            && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+            startGalleryDownload(requestCode == DOWNLOAD_OPTIONS_STORAGE_REQUEST);
     }
 }

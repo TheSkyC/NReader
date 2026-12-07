@@ -27,6 +27,7 @@ import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.async.downloader.DownloadFailure;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
@@ -35,6 +36,7 @@ import com.theskyc.nreader.async.downloader.StoppedDownload;
 import com.theskyc.nreader.files.DownloadIntegrity;
 import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.List;
@@ -221,19 +223,35 @@ final class GalleryCardActions {
         return context.getString(R.string.api_rate_limited);
     }
 
-    static void download(View anchor, GenericGallery gallery, BooleanSupplier current, Runnable finished) {
-        if (!Global.hasStoragePermission(anchor.getContext())) {
+    static void download(View anchor, GenericGallery gallery, boolean forceOptions,
+                         BooleanSupplier current, Runnable finished) {
+        Context context = anchor.getContext();
+        if (!Global.hasStoragePermission(context)) {
             showFeedback(anchor, R.string.download_error_storage, "download-storage-permission",
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, 5000, 0, null);
             finished.run();
             return;
         }
         View host = feedbackAnchor(anchor);
-        RangeSelector preparing = new RangeSelector(anchor.getContext(), gallery.getTitle());
-        AtomicBoolean settled = new AtomicBoolean();
         Runnable refreshCard = () -> {
             if (current.getAsBoolean()) finished.run();
         };
+        if (!forceOptions && !DownloadPreferences.showOptions(context)) {
+            boolean preferZip = DownloadPreferences.prefersZip(context);
+            if (preferZip && ArchiveRequestClient.canRequestArchive(context)
+                && (!(gallery instanceof Gallery) || !gallery.isValid() || gallery.getGalleryData().isIncomplete())) {
+                resolve(host, gallery, () -> active(host), resolved -> {
+                    DownloadGalleryV2.downloadFullGallery(context, resolved, true);
+                    refreshCard.run();
+                }, refreshCard);
+            } else {
+                DownloadGalleryV2.downloadFullGallery(context, gallery, preferZip);
+                refreshCard.run();
+            }
+            return;
+        }
+        RangeSelector preparing = new RangeSelector(context, gallery.getTitle());
+        AtomicBoolean settled = new AtomicBoolean();
         Runnable complete = () -> {
             if (!settled.compareAndSet(false, true)) return;
             if (preparing.isShowing()) preparing.dismiss();

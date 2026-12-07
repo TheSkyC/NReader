@@ -2,7 +2,6 @@
 package com.theskyc.nreader.components.views;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -22,13 +21,9 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
+import com.theskyc.nreader.settings.DownloadPreferences;
 
 public final class RangeSelector extends BottomSheetDialog {
-    private static final String DEFAULT_METHOD = "default_gallery_download_method";
-    private static final String PAGES = "pages";
-    private static final String ZIP = "zip";
-
-    private final SharedPreferences preferences;
     private final TextView title;
     private final TextView detail;
     private final RadioGroup choices;
@@ -38,6 +33,7 @@ public final class RangeSelector extends BottomSheetDialog {
     private final TextInputEditText lastPage;
     private final TextView rangeError;
     private final MaterialCheckBox saveDefault;
+    private final MaterialCheckBox hideOptions;
     private final MaterialButton download;
     private Gallery gallery;
 
@@ -51,7 +47,6 @@ public final class RangeSelector extends BottomSheetDialog {
         setContentView(R.layout.range_selector);
         getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
         setTitle(R.string.download_gallery);
-        preferences = context.getSharedPreferences("Settings", Context.MODE_PRIVATE);
         title = findViewById(R.id.download_gallery_title);
         detail = findViewById(R.id.download_gallery_detail);
         choices = findViewById(R.id.download_choices);
@@ -61,6 +56,12 @@ public final class RangeSelector extends BottomSheetDialog {
         lastPage = findViewById(R.id.download_last_page);
         rangeError = findViewById(R.id.download_range_error);
         saveDefault = findViewById(R.id.download_save_default);
+        hideOptions = findViewById(R.id.download_hide_options);
+        TextView hideOptionsSummary = findViewById(R.id.download_hide_options_summary);
+        hideOptionsSummary.setText(context.getString(R.string.download_hide_options_summary,
+            context.getString(R.string.settings), context.getString(R.string.settings_downloads)));
+        hideOptions.setOnCheckedChangeListener((button, checked) ->
+            hideOptionsSummary.setVisibility(checked ? View.VISIBLE : View.GONE));
         download = findViewById(R.id.download_submit);
         title.setText(galleryTitle);
         findViewById(R.id.download_cancel).setOnClickListener(view -> cancel());
@@ -100,11 +101,12 @@ public final class RangeSelector extends BottomSheetDialog {
         lastPage.setText(context.getString(R.string.display_integer, pages));
         findViewById(R.id.download_scope_selected).setEnabled(pages > 1);
         archive.setEnabled(ArchiveRequestClient.canRequestArchive(context));
-        int defaultChoice = archive.isEnabled() && ZIP.equals(savedMethod())
+        int defaultChoice = archive.isEnabled() && DownloadPreferences.prefersZip(context)
             ? R.id.download_mode_archive : R.id.download_scope_all;
         choices.setVisibility(View.VISIBLE);
         choices.check(defaultChoice);
         download.setVisibility(View.VISIBLE);
+        hideOptions.setVisibility(DownloadPreferences.showOptions(context) ? View.VISIBLE : View.GONE);
         findViewById(R.id.download_loading).setVisibility(View.GONE);
         updateSelection();
     }
@@ -115,7 +117,7 @@ public final class RangeSelector extends BottomSheetDialog {
         boolean selectedRange = choice == R.id.download_scope_selected;
         boolean zip = choice == R.id.download_mode_archive;
         range.setVisibility(selectedRange ? View.VISIBLE : View.GONE);
-        saveDefault.setVisibility(selectedRange || method(zip).equals(savedMethod())
+        saveDefault.setVisibility(selectedRange || zip == DownloadPreferences.prefersZip(getContext())
             ? View.GONE : View.VISIBLE);
 
         Context context = getContext();
@@ -151,22 +153,11 @@ public final class RangeSelector extends BottomSheetDialog {
         int last = selectedRange ? page(lastPage) : gallery.getPageCount();
         if (!validRange(first, last, gallery.getPageCount())) return;
         if (!selectedRange && saveDefault.isShown() && saveDefault.isChecked())
-            preferences.edit().putString(DEFAULT_METHOD, method(zip)).apply();
+            DownloadPreferences.setDefaultMethod(context, zip ? DownloadPreferences.ZIP : DownloadPreferences.PAGES);
+        if (hideOptions.isShown() && hideOptions.isChecked()) DownloadPreferences.setShowOptions(context, false);
         if (zip) DownloadGalleryV2.downloadArchive(context, gallery);
         else DownloadGalleryV2.downloadRange(context, gallery, first - 1, last - 1);
         dismiss();
-    }
-
-    private static String method(boolean zip) {
-        return zip ? ZIP : PAGES;
-    }
-
-    private String savedMethod() {
-        try {
-            return preferences.getString(DEFAULT_METHOD, null);
-        } catch (ClassCastException exception) {
-            return null;
-        }
     }
 
     private static boolean validRange(int first, int last, int pages) {

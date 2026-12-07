@@ -62,6 +62,7 @@ import com.theskyc.nreader.components.cache.ManagedCacheStorage;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
@@ -510,6 +511,25 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         {
             Preference keyVersion = Objects.requireNonNull(findPreference(getString(R.string.preference_key_version)));
             keyVersion.setTitle(getString(R.string.app_version_format, BuildConfig.VERSION_NAME));
+        }
+        {
+            SwitchPreferenceCompat downloadOptions = Objects.requireNonNull(
+                findPreference(DownloadPreferences.SHOW_OPTIONS));
+            downloadOptions.setChecked(DownloadPreferences.showOptions(act));
+            downloadOptions.setOnPreferenceChangeListener((preference, newValue) -> {
+                DownloadPreferences.setShowOptions(act, (Boolean) newValue);
+                return true;
+            });
+            ListPreference downloadMethod = Objects.requireNonNull(findPreference(DownloadPreferences.DEFAULT_METHOD));
+            downloadMethod.setEntries(new CharSequence[] {
+                getString(R.string.download_scope_all), getString(R.string.download_mode_archive)
+            });
+            downloadMethod.setEntryValues(new CharSequence[] { DownloadPreferences.PAGES, DownloadPreferences.ZIP });
+            downloadMethod.setValue(DownloadPreferences.defaultMethod(act));
+            downloadMethod.setOnPreferenceChangeListener((preference, newValue) -> {
+                DownloadPreferences.setDefaultMethod(act, (String) newValue);
+                return true;
+            });
         }
         {
             ListPreference savePath = Objects.requireNonNull(findPreference(getString(R.string.preference_key_save_path)));

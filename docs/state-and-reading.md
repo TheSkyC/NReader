@@ -303,6 +303,18 @@ sheet selects all pages if the saved ZIP preference is temporarily unavailable.
 Server-side permission is checked when the ZIP task runs. An account-related
 failure offers an explicit switch to a page download.
 
+The Downloads and network screen in Settings controls whether a normal download
+action opens the sheet and which full-gallery method it selects by default.
+The sheet opens by default.
+The sheet's “Don't show again” checkbox applies when the user confirms a valid
+selection. Subsequent normal actions queue the saved full-gallery method, which
+defaults to page downloads. The separate default-method choice also applies when
+the user keeps the sheet enabled. A long press on a cover's download action or
+the gallery's Download options menu item can open the sheet on demand. Active and
+failed cover actions still open the corresponding task. Direct downloads use
+the same persisted queue and card progress. An unavailable ZIP default queues a
+page download with feedback and keeps the saved default for when ZIP is available.
+
 Database version 15 adds DownloadTasks independently of Gallery metadata. Enqueue
 is persisted before work is scheduled, including ID-only requests. State, failure,
 range, metadata, queue order and bounded attempt counters survive process death.

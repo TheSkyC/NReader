@@ -4,16 +4,22 @@ package com.theskyc.nreader.async.downloader;
 import android.app.Application;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.os.Looper;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.work.Configuration;
+import androidx.work.testing.WorkManagerTestInitHelper;
 
+import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.files.LocalDownloadState;
+import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
@@ -22,6 +28,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.json.JSONObject;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
@@ -1120,6 +1127,38 @@ public class DownloadLifecycleTest {
         } finally {
             DownloadQueue.remove(first.downloader(), false);
         }
+    }
+
+    @Test
+    public void directDownloadPersistsAnIdOnlyPageTaskWhenTheSavedZipIsUnavailable() throws Exception {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context, new Configuration.Builder().build());
+        SimpleGallery gallery = SimpleGallery.fromV2ListItem(context, new JSONObject()
+            .put("id", 125).put("media_id", "789").put("thumbnail", "abc/1.jpg")
+            .put("english_title", "Direct download").put("num_pages", 4));
+        DownloadPreferences.setDefaultMethod(context, DownloadPreferences.ZIP);
+        DownloadPreferences.setShowOptions(context, false);
+        AtomicBoolean stateChanged = new AtomicBoolean();
+        Runnable stateListener = () -> stateChanged.set(true);
+        GalleryStateRepository.observe(stateListener);
+        try {
+            DownloadGalleryV2.downloadFullGallery(context, gallery, DownloadPreferences.prefersZip(context));
+            DownloadGalleryV2.downloadFullGallery(context, gallery, DownloadPreferences.prefersZip(context));
+            CountDownLatch stored = new CountDownLatch(1);
+            DownloadTaskStore.execute(stored::countDown);
+            assertTrue(stored.await(5, TimeUnit.SECONDS));
+            org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(150, TimeUnit.MILLISECONDS);
+            assertTrue(stateChanged.get());
+        } finally {
+            GalleryStateRepository.removeObserver(stateListener);
+        }
+        var tasks = DownloadTaskStore.load(context);
+        assertEquals(1, tasks.size());
+        GalleryDownloaderV2 saved = tasks.get(0).downloader();
+        assertEquals(gallery.getId(), saved.getId());
+        assertEquals(GalleryDownloaderV2.DownloadMode.PAGES, saved.getDownloadMode());
+        assertNull(saved.getGallery());
+        assertTrue(DownloadPreferences.prefersZip(context));
+        assertFalse(DownloadPreferences.showOptions(context));
     }
 
     @Test

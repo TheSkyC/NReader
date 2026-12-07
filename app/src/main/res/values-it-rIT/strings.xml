@@ -779,15 +779,15 @@
     <string name="download_error_retry_unrepresentable">Impossibile pianificare un nuovo tentativo. Interrompi questo download.</string>
     <string name="download_queue_full">La coda dei download è piena. Completa o interrompi un’attività esistente prima di aggiungerne un’altra.</string>
     <plurals name="download_total_pages">
-        <item quantity="one">1 pagina in totale</item>
+        <item quantity="one">%1$d pagina in totale</item>
         <item quantity="other">%1$d pagine in totale</item>
     </plurals>
     <plurals name="download_all_count">
-        <item quantity="one">Scarica 1 pagina</item>
+        <item quantity="one">Scarica %1$d pagina</item>
         <item quantity="other">Scarica tutte le %1$d pagine</item>
     </plurals>
     <plurals name="download_selected_count">
-        <item quantity="one">Scarica 1 pagina</item>
+        <item quantity="one">Scarica %1$d pagina</item>
         <item quantity="other">Scarica %1$d pagine</item>
     </plurals>
     <string name="download_save_default">Imposta come metodo di download predefinito</string>
@@ -795,4 +795,12 @@
     <string name="download_added_to_queue">Aggiunto alla coda dei download</string>
     <string name="download_zip_account_error">Questo account non può scaricare lo ZIP. Controlla l’accesso e le autorizzazioni di download.</string>
     <string name="download_switch_to_pages">Passa al download pagina per pagina</string>
+    <string name="download_options">Opzioni di download</string>
+    <string name="download_hide_options">Non mostrare più</string>
+    <string name="download_hide_options_summary">I prossimi download useranno il metodo predefinito. Puoi mostrare di nuovo le opzioni in %1$s → %2$s.</string>
+    <string name="settings_download_behavior">Comportamento del download</string>
+    <string name="settings_download_show_options">Mostra le opzioni al download</string>
+    <string name="settings_download_show_options_summary">Disattiva questa opzione per avviare il download con il metodo predefinito.</string>
+    <string name="settings_download_default_method">Metodo di download predefinito</string>
+    <string name="download_zip_fallback_queued">ZIP non disponibile. Il download delle pagine è stato aggiunto alla coda.</string>
 </resources>

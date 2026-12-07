@@ -222,6 +222,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         downloadProgress.setVisibility(View.GONE);
         favorite.setOnClickListener(null);
         localFiles.setOnClickListener(null);
+        localFiles.setOnLongClickListener(null);
+        localFiles.setLongClickable(false);
         favorite.setEnabled(false);
         onlineFavorite.setVisibility(View.INVISIBLE);
         localFiles.setEnabled(false);
@@ -496,6 +498,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         int fileLabel = label;
         boolean allowRepair = repair;
         downloadProgress.setVisibility(View.GONE);
+        localFiles.setOnLongClickListener(null);
+        localFiles.setLongClickable(false);
         if (task != null) {
             GalleryDownloaderV2 downloader = task;
             label = GalleryCardActions.taskLabel(downloader);
@@ -518,7 +522,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
                     color = R.color.cover_unknown;
                     icon = R.drawable.ic_cover_clock;
             }
-        localFiles.setOnClickListener(view -> GalleryCardActions.task(view, downloader));
+            localFiles.setOnClickListener(view -> GalleryCardActions.task(view, downloader));
         } else if (state.hasLocalFiles || state.local == com.theskyc.nreader.files.LocalDownloadState.COMPLETE) {
             localFiles.setOnClickListener(view -> GalleryCardActions.files(item, gallery, fileLabel,
                 state.local == com.theskyc.nreader.files.LocalDownloadState.UNVERIFIED
@@ -527,7 +531,12 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         } else {
             localFiles.setOnClickListener(view -> {
                 localFiles.setEnabled(false);
-                GalleryCardActions.download(item, gallery, () -> binding == renderedBinding, this::refresh);
+                GalleryCardActions.download(item, gallery, false, () -> binding == renderedBinding, this::refresh);
+            });
+            localFiles.setOnLongClickListener(view -> {
+                localFiles.setEnabled(false);
+                GalleryCardActions.download(item, gallery, true, () -> binding == renderedBinding, this::refresh);
+                return true;
             });
         }
         localFiles.setEnabled(gallery != null && (id > 0 || state.hasLocalFiles) || task != null);

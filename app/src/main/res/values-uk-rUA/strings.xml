@@ -801,4 +801,12 @@
     <string name="download_added_to_queue">Додано до черги завантажень</string>
     <string name="download_zip_account_error">Цей обліковий запис не може завантажити ZIP. Перевірте вхід і дозвіл на завантаження.</string>
     <string name="download_switch_to_pages">Завантажити посторінково</string>
+    <string name="download_options">Параметри завантаження</string>
+    <string name="download_hide_options">Більше не показувати</string>
+    <string name="download_hide_options_summary">Наступні завантаження використовуватимуть типовий спосіб. Повернути параметри можна в розділі «%1$s → %2$s».</string>
+    <string name="settings_download_behavior">Поведінка завантаження</string>
+    <string name="settings_download_show_options">Показувати параметри під час завантаження</string>
+    <string name="settings_download_show_options_summary">Вимкніть, щоб починати завантаження типовим способом.</string>
+    <string name="settings_download_default_method">Типовий спосіб завантаження</string>
+    <string name="download_zip_fallback_queued">ZIP недоступний. Завантаження сторінок додано до черги.</string>
 </resources>

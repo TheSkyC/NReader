@@ -43,6 +43,11 @@
         android:orderInCategory="400"
         android:title="@string/download_gallery"
         app:showAsAction="ifRoom|collapseActionView" />
+    <item
+        android:id="@+id/download_options"
+        android:orderInCategory="401"
+        android:title="@string/download_options"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/add_online_gallery"

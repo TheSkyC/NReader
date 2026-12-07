@@ -13,6 +13,7 @@ import androidx.core.widget.NestedScrollView;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.enums.TitleType;
+import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.Before;
@@ -51,6 +52,9 @@ public class RangeSelectorTest {
                 assertEquals(View.GONE, submit.getVisibility());
                 sheet.bindGallery(gallery);
                 assertFalse(sheet.findViewById(R.id.download_mode_archive).isEnabled());
+                assertTrue(DownloadPreferences.showOptions(activity));
+                sheet.findViewById(R.id.download_hide_options).performClick();
+                assertEquals(View.VISIBLE, sheet.findViewById(R.id.download_hide_options_summary).getVisibility());
                 assertEquals(activity.getResources().getQuantityString(R.plurals.download_all_count, 54, 54),
                     submit.getText().toString());
                 sheet.findViewById(R.id.download_scope_selected).performClick();
@@ -69,6 +73,11 @@ public class RangeSelectorTest {
             } finally {
                 sheet.dismiss();
             }
+            assertTrue(DownloadPreferences.showOptions(activity));
+            DownloadPreferences.setShowOptions(activity, false);
+            RangeSelector explicitOptions = new RangeSelector(activity, gallery);
+            assertEquals(View.GONE, explicitOptions.findViewById(R.id.download_hide_options).getVisibility());
+            assertTrue(DownloadPreferences.prefersZip(activity));
         }
     }
 

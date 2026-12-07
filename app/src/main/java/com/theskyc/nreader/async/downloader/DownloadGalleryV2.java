@@ -23,6 +23,7 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -61,26 +62,21 @@ public class DownloadGalleryV2 extends Worker {
     }
 
     public static void downloadGallery(Context context, GenericGallery gallery) {
-        if (gallery.isValid() && gallery instanceof Gallery && !gallery.getGalleryData().isIncomplete())
-        {
-            downloadGallery(context, (Gallery) gallery);
-            return;
-        }
-        if (gallery.getId() > 0) {
-            if (gallery instanceof SimpleGallery) {
-                SimpleGallery simple = (SimpleGallery) gallery;
-                downloadGallery(context, gallery.getTitle(), simple.getThumbnail(), simple.getId());
-            } else downloadGallery(context, null, null, gallery.getId());
-        }
+        if (gallery.getId() > 0) enqueue(context, fullGalleryPages(context, gallery));
+    }
+
+    private static GalleryDownloaderManager fullGalleryPages(Context context, GenericGallery gallery) {
+        if (gallery instanceof Gallery && gallery.isValid() && !gallery.getGalleryData().isIncomplete())
+            return new GalleryDownloaderManager(context, (Gallery) gallery, 0, gallery.getPageCount() - 1);
+        if (gallery instanceof SimpleGallery)
+            return new GalleryDownloaderManager(context, gallery.getTitle(),
+                ((SimpleGallery) gallery).getThumbnail(), gallery.getId());
+        return new GalleryDownloaderManager(context, null, null, gallery.getId());
     }
 
     private static void downloadGallery(Context context, String title, Uri thumbnail, int id) {
         if (id < 1) return;
         enqueue(context, new GalleryDownloaderManager(context, title, thumbnail, id));
-    }
-
-    private static void downloadGallery(Context context, Gallery gallery) {
-        downloadGallery(context, gallery, 0, gallery.getPageCount() - 1);
     }
 
     private static void downloadGallery(Context context, Gallery gallery, int start, int end) {
@@ -93,17 +89,30 @@ public class DownloadGalleryV2 extends Worker {
 
     public static void downloadArchive(Context context, Gallery gallery) {
         if (gallery == null || !gallery.isValid() || gallery.getGalleryData().isIncomplete()
-            || gallery.getPageCount() <= 0) return;
+            || gallery.getPageCount() <= 0 || gallery.getPageCount() != gallery.getGalleryData().getPages().size()) {
+            showQueueFeedback(new WeakReference<>(findFeedbackHost(context)), R.string.download_error_invalid_data);
+            return;
+        }
         enqueue(context, new GalleryDownloaderManager(context, gallery, 0, gallery.getPageCount() - 1, true),
-            -1, true);
+            -1, R.string.download_added_to_queue);
+    }
+
+    public static void downloadFullGallery(Context context, GenericGallery gallery, boolean preferZip) {
+        if (gallery.getId() <= 0) return;
+        if (preferZip && ArchiveRequestClient.canRequestArchive(context)) {
+            downloadArchive(context, gallery instanceof Gallery ? (Gallery) gallery : null);
+            return;
+        }
+        enqueue(context, fullGalleryPages(context, gallery), -1,
+            preferZip ? R.string.download_zip_fallback_queued : R.string.download_added_to_queue);
     }
 
     static void enqueue(Context context, GalleryDownloaderManager manager, long expectedGeneration) {
-        enqueue(context, manager, expectedGeneration, false);
+        enqueue(context, manager, expectedGeneration, 0);
     }
 
     private static void enqueue(Context context, GalleryDownloaderManager manager, long expectedGeneration,
-                                boolean showQueued) {
+                                int queuedMessage) {
         Context application = context.getApplicationContext();
         WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(findFeedbackHost(context));
         DownloadTaskStore.execute(() -> {
@@ -113,10 +122,13 @@ public class DownloadGalleryV2 extends Worker {
                 synchronized (enqueueHandoff) {
                     if (scheduleRecovery(application) == null)
                         throw new IllegalStateException("Unable to protect queued download");
-                    queued = DownloadQueue.add(manager, expectedGeneration, !showQueued);
-                    if (queued) startWork(application);
-                    else if (expectedGeneration < 0 || expectedGeneration == DownloadTaskStore.generation())
+                    queued = DownloadQueue.add(manager, expectedGeneration, queuedMessage == 0);
+                    if (queued) {
+                        GalleryStateRepository.invalidate();
+                        startWork(application);
+                    } else if (expectedGeneration < 0 || expectedGeneration == DownloadTaskStore.generation()) {
                         error = com.theskyc.nreader.R.string.download_conflicting_task;
+                    }
                 }
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to enqueue download", exception);
@@ -125,7 +137,7 @@ public class DownloadGalleryV2 extends Worker {
                     : com.theskyc.nreader.R.string.download_error_storage;
             }
             if (error != 0) showQueueFeedback(feedbackHost, error);
-            else if (queued && showQueued) showQueueFeedback(feedbackHost, R.string.download_added_to_queue);
+            else if (queued && queuedMessage != 0) showQueueFeedback(feedbackHost, queuedMessage);
         });
     }
 
@@ -160,7 +172,7 @@ public class DownloadGalleryV2 extends Worker {
     }
 
     public static void downloadRange(Context context, Gallery gallery, int start, int end) {
-        enqueue(context, new GalleryDownloaderManager(context, gallery, start, end), -1, true);
+        enqueue(context, new GalleryDownloaderManager(context, gallery, start, end), -1, R.string.download_added_to_queue);
     }
 
     public static void repair(Context context, Gallery gallery, File folder, List<Integer> pages) {
@@ -221,7 +233,7 @@ public class DownloadGalleryV2 extends Worker {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             GeneralActivity activity = host.get();
             if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-            boolean queued = message == R.string.download_added_to_queue;
+            boolean queued = message == R.string.download_added_to_queue || message == R.string.download_zip_fallback_queued;
             FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(message),
                 queued ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
                 queued ? FeedbackMessage.Priority.ROUTINE : FeedbackMessage.Priority.IMPORTANT,

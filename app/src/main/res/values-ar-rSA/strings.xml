@@ -807,4 +807,12 @@
     <string name="download_added_to_queue">تمت الإضافة إلى قائمة انتظار التنزيلات</string>
     <string name="download_zip_account_error">لا يمكن لهذا الحساب تنزيل ملف ZIP. تحقق من تسجيل الدخول وإذن التنزيل.</string>
     <string name="download_switch_to_pages">التبديل إلى تنزيل الصفحات منفردة</string>
+    <string name="download_options">خيارات التنزيل</string>
+    <string name="download_hide_options">عدم الإظهار مرة أخرى</string>
+    <string name="download_hide_options_summary">ستستخدم التنزيلات التالية الطريقة الافتراضية. يمكنك إظهار الخيارات مجددًا من %1$s ← %2$s.</string>
+    <string name="settings_download_behavior">سلوك التنزيل</string>
+    <string name="settings_download_show_options">إظهار الخيارات عند التنزيل</string>
+    <string name="settings_download_show_options_summary">عطّل هذا الخيار لبدء التنزيل بالطريقة الافتراضية.</string>
+    <string name="settings_download_default_method">طريقة التنزيل الافتراضية</string>
+    <string name="download_zip_fallback_queued">التنزيل بصيغة ZIP غير متاح. أُضيف تنزيل الصفحات إلى قائمة الانتظار.</string>
 </resources>

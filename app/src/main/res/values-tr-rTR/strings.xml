@@ -795,4 +795,12 @@
     <string name="download_added_to_queue">İndirme kuyruğuna eklendi</string>
     <string name="download_zip_account_error">Bu hesap ZIP dosyasını indiremiyor. Oturum durumunu ve indirme iznini kontrol edin.</string>
     <string name="download_switch_to_pages">Sayfa sayfa indirmeye geç</string>
+    <string name="download_options">İndirme seçenekleri</string>
+    <string name="download_hide_options">Bir daha gösterme</string>
+    <string name="download_hide_options_summary">Sonraki indirmelerde varsayılan yöntem kullanılır. Seçenekleri %1$s → %2$s bölümünden yeniden gösterebilirsiniz.</string>
+    <string name="settings_download_behavior">İndirme davranışı</string>
+    <string name="settings_download_show_options">İndirirken seçenekleri göster</string>
+    <string name="settings_download_show_options_summary">Varsayılan yöntemle indirmeye başlamak için kapatın.</string>
+    <string name="settings_download_default_method">Varsayılan indirme yöntemi</string>
+    <string name="download_zip_fallback_queued">ZIP kullanılamıyor. Sayfa indirmesi kuyruğa eklendi.</string>
 </resources>

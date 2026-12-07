@@ -801,4 +801,12 @@
     <string name="download_added_to_queue">Добавлено в очередь загрузок</string>
     <string name="download_zip_account_error">Этот аккаунт не может скачать ZIP-архив. Проверьте вход и разрешение на скачивание.</string>
     <string name="download_switch_to_pages">Скачать постранично</string>
+    <string name="download_options">Параметры загрузки</string>
+    <string name="download_hide_options">Больше не показывать</string>
+    <string name="download_hide_options_summary">Для следующих загрузок будет использоваться способ по умолчанию. Вернуть параметры можно в разделе «%1$s → %2$s».</string>
+    <string name="settings_download_behavior">Поведение загрузки</string>
+    <string name="settings_download_show_options">Показывать параметры при загрузке</string>
+    <string name="settings_download_show_options_summary">Отключите, чтобы начать загрузку способом по умолчанию.</string>
+    <string name="settings_download_default_method">Способ загрузки по умолчанию</string>
+    <string name="download_zip_fallback_queued">Загрузка ZIP недоступна. Постраничная загрузка добавлена в очередь.</string>
 </resources>

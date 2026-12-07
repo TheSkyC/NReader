@@ -795,4 +795,12 @@
     <string name="download_added_to_queue">Ajouté à la file des téléchargements</string>
     <string name="download_zip_account_error">Ce compte ne peut pas télécharger le fichier ZIP. Vérifiez votre connexion au compte et les droits de téléchargement.</string>
     <string name="download_switch_to_pages">Télécharger page par page</string>
+    <string name="download_options">Options de téléchargement</string>
+    <string name="download_hide_options">Ne plus afficher</string>
+    <string name="download_hide_options_summary">Les prochains téléchargements utiliseront la méthode par défaut. Réaffichez ces options dans %1$s → %2$s.</string>
+    <string name="settings_download_behavior">Comportement du téléchargement</string>
+    <string name="settings_download_show_options">Afficher les options au téléchargement</string>
+    <string name="settings_download_show_options_summary">Désactivez cette option pour lancer les téléchargements avec la méthode par défaut.</string>
+    <string name="settings_download_default_method">Méthode de téléchargement par défaut</string>
+    <string name="download_zip_fallback_queued">Le format ZIP est indisponible. Le téléchargement par pages a été ajouté à la file d’attente.</string>
 </resources>
