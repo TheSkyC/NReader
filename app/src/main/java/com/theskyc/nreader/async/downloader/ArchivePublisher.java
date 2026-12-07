@@ -5,10 +5,10 @@ import androidx.annotation.NonNull;
 
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.files.GalleryMetadataWriter;
 import com.theskyc.nreader.settings.Global;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -51,7 +51,6 @@ final class ArchivePublisher {
         boolean identityMarkerCreated = false;
         boolean ownershipMarkerCreated = false;
         File ownershipMarker = null;
-        File metadataTemp = null;
         List<MovedPage> moved = new ArrayList<>();
         try {
             folder = findFolder(Global.DOWNLOADFOLDER, gallery.getPathTitle(), galleryId, ownershipId);
@@ -97,28 +96,21 @@ final class ArchivePublisher {
             }
             ensureCurrent(current);
             File nomedia = new File(folder, ".nomedia");
-            if (!nomedia.exists()) {
-                metadataTemp = File.createTempFile(".nomedia-", ".tmp", folder);
-                try (FileWriter writer = new FileWriter(metadataTemp)) {
-                    gallery.jsonWrite(writer);
-                }
-                move(metadataTemp, nomedia);
-                metadataTemp = null;
-            }
+            if (!nomedia.exists()) GalleryMetadataWriter.write(folder, gallery);
             return folder;
         } catch (ArchivePublicationException exception) {
             rollback(folder, moved, identityMarkerCreated, ownershipMarkerCreated, galleryId,
-                ownershipMarker, metadataTemp, folderCreated, exception);
+                ownershipMarker, folderCreated, exception);
             throw exception;
         } catch (IOException exception) {
             ArchivePublicationException failure = storage(exception.getMessage(), exception);
             rollback(folder, moved, identityMarkerCreated, ownershipMarkerCreated, galleryId,
-                ownershipMarker, metadataTemp, folderCreated, failure);
+                ownershipMarker, folderCreated, failure);
             throw failure;
         } catch (RuntimeException exception) {
             ArchivePublicationException failure = storage("Archive publication failed", exception);
             rollback(folder, moved, identityMarkerCreated, ownershipMarkerCreated, galleryId,
-                ownershipMarker, metadataTemp, folderCreated, failure);
+                ownershipMarker, folderCreated, failure);
             throw failure;
         }
     }
@@ -212,9 +204,8 @@ final class ArchivePublisher {
 
     private static void rollback(File folder, List<MovedPage> moved, boolean identityMarkerCreated,
                                  boolean ownershipMarkerCreated,
-                                 int galleryId, File ownershipMarker, File metadataTemp, boolean folderCreated,
+                                 int galleryId, File ownershipMarker, boolean folderCreated,
                                  ArchivePublicationException failure) {
-        if (metadataTemp != null) metadataTemp.delete();
         for (int index = moved.size() - 1; index >= 0; index--) {
             MovedPage page = moved.get(index);
             if (!page.target.exists() || page.source.exists()) continue;

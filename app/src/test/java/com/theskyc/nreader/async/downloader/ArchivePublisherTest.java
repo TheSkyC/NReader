@@ -70,6 +70,22 @@ public class ArchivePublisherTest {
     }
 
     @Test
+    public void writesNonAsciiGalleryMetadataAsUtf8WithoutLeavingTemporaryFiles() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 409, "归档发布测试");
+        File staging = folder.newFolder("utf8-staging");
+        File page = page(staging, "1.png");
+
+        File published = ArchivePublisher.publish(gallery, Collections.singletonList(page), 409);
+
+        String metadata = new String(java.nio.file.Files.readAllBytes(new File(published, ".nomedia").toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(metadata.contains("归档发布测试"));
+        String[] children = published.list();
+        assertNotNull(children);
+        assertFalse(java.util.Arrays.stream(children).anyMatch(name -> name.startsWith(".nomedia-") && name.endsWith(".tmp")));
+    }
+
+    @Test
     public void reportsProgressAfterEachPageIsPublished() throws Exception {
         Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 403);
         File staging = folder.newFolder("progress-staging");
@@ -219,8 +235,12 @@ public class ArchivePublisherTest {
     }
 
     private static Gallery gallery(Application application, int id) throws IOException {
+        return gallery(application, id, "Archive publisher test");
+    }
+
+    private static Gallery gallery(Application application, int id, String title) throws IOException {
         return new Gallery(application, "{\"id\":" + id + ",\"num_pages\":2,"
-            + "\"title\":{\"pretty\":\"Archive publisher test\"},"
+            + "\"title\":{\"pretty\":\"" + title + "\"},"
             + "\"cover\":{\"path\":\"galleries/1/cover.png\"},"
             + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
             + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1},"
