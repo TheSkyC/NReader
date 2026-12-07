@@ -1,15 +1,29 @@
-# NReader
+<p align="center">
+  <img src="docs/images/nreader-banner.svg" alt="NReader" width="100%">
+</p>
 
-English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
+<p align="center">
+  <a href="https://github.com/TheSkyC/NReader/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/TheSkyC/NReader/android.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
+  <a href="https://github.com/TheSkyC/NReader/releases/latest"><img src="https://img.shields.io/github/v/release/TheSkyC/NReader?include_prereleases&label=release&style=flat-square" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache License 2.0"></a>
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a>
+</p>
 
 NReader is an Android reader that currently supports nhentai. Browse and collect
-galleries, then read online or offline with a customizable reader. An offline
-tag directory and optional translation packs help you explore your collection.
+galleries, then read online or offline with a customizable reader.
+
+<p align="center">
+  <a href="https://github.com/TheSkyC/NReader/releases/latest"><strong>Download APK from Releases →</strong></a>
+</p>
 
 ## What you can do
 
-- **Find galleries:** browse, search by query or tag, and filter or hide tags.
-  An offline tag directory and optional translation packs help with discovery.
+- **Find galleries:** search by query or tag, filter or hide tags, and use the
+  offline tag directory and optional translation packs for discovery.
 - **Read your way:** use paged, double-page, or continuous reading; adjust the
   display, save bookmarks, and continue from your last position.
 - **Build a collection:** download galleries, manage local favorites and custom
@@ -22,8 +36,8 @@ tag directory and optional translation packs help you explore your collection.
 
 ## Install
 
-Open [NReader releases](https://github.com/TheSkyC/NReader/releases) and download
-the APK for your device from the release's **Assets**:
+In the [NReader releases](https://github.com/TheSkyC/NReader/releases) **Assets**,
+download the APK that matches your device's Android version:
 
 | APK | Android version |
 | --- | --- |

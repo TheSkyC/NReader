@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="240" viewBox="0 0 1280 240" role="img" aria-labelledby="title desc">
+    <title id="title">NReader</title>
+    <desc id="desc">An ivory N mark beside the NReader name on a deep violet banner.</desc>
+    <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0" stop-color="#2C2552"/>
+            <stop offset="0.55" stop-color="#221C3C"/>
+            <stop offset="1" stop-color="#151128"/>
+        </linearGradient>
+        <radialGradient id="glow" cx="0.13" cy="0.3" r="0.6">
+            <stop offset="0" stop-color="#8A6FF0" stop-opacity="0.32"/>
+            <stop offset="0.5" stop-color="#7B64D8" stop-opacity="0.09"/>
+            <stop offset="1" stop-color="#7B64D8" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#FAF6EF" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#FAF6EF" stop-opacity="0.06"/>
+            <stop offset="1" stop-color="#FAF6EF" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="frame">
+            <rect width="1280" height="240" rx="32"/>
+        </clipPath>
+    </defs>
+
+    <g clip-path="url(#frame)">
+        <rect width="1280" height="240" fill="url(#bg)"/>
+        <rect width="1280" height="240" fill="url(#glow)"/>
+
+        <path fill="#FAF6EF" opacity="0.045" transform="translate(692 -287) scale(8.2)"
+              d="M29 40C29 38.3 30 36.8 31.5 36L41.3 31.3C42.8 30.6 44.6 30.9 45.8 32.1L63 48.8V42.5C63 40.8 64 39.2 65.6 38.5L75.2 33.9C77 33 79 34.3 79 36.3V68C79 69.7 78 71.2 76.5 72L66.7 76.7C65.2 77.4 63.4 77.1 62.2 75.9L45 59.2V65.5C45 67.2 44 68.8 42.4 69.5L32.8 74.1C31 75 29 73.7 29 71.7Z"/>
+
+        <rect x="0" y="0" width="1280" height="2" fill="url(#sheen)"/>
+
+        <g transform="translate(1.7 -26.7) scale(2.7)">
+            <path fill="#FAF6EF"
+                  d="M29 40C29 38.3 30 36.8 31.5 36L41.3 31.3C42.8 30.6 44.6 30.9 45.8 32.1L63 48.8V42.5C63 40.8 64 39.2 65.6 38.5L75.2 33.9C77 33 79 34.3 79 36.3V68C79 69.7 78 71.2 76.5 72L66.7 76.7C65.2 77.4 63.4 77.1 62.2 75.9L45 59.2V65.5C45 67.2 44 68.8 42.4 69.5L32.8 74.1C31 75 29 73.7 29 71.7Z"/>
+        </g>
+
+        <text x="256" y="157" fill="#FAF6EF"
+              font-family="Inter, 'Segoe UI Variable Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+              font-size="104" font-weight="600" letter-spacing="-2.6">NReader</text>
+    </g>
+
+    <rect x="1" y="1" width="1278" height="238" rx="31" fill="none"
+          stroke="#FAF6EF" stroke-opacity="0.09" stroke-width="2"/>
+</svg>

@@ -1,14 +1,29 @@
-# NReader
+<p align="center">
+  <img src="docs/images/nreader-banner.svg" alt="NReader" width="100%">
+</p>
 
-[English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md)
+<p align="center">
+  <a href="https://github.com/TheSkyC/NReader/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/TheSkyC/NReader/android.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
+  <a href="https://github.com/TheSkyC/NReader/releases/latest"><img src="https://img.shields.io/github/v/release/TheSkyC/NReader?include_prereleases&label=release&style=flat-square" alt="最新版本"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 或更高版本">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache License 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a>
+</p>
 
 NReader 是一款 Android 阅读器，目前支持 nhentai。你可以浏览和收藏画廊，
-使用可自定义的阅读器在线或离线阅读，并借助离线标签目录和可选翻译包探索内容。
+并使用可自定义的阅读器在线或离线阅读。
+
+<p align="center">
+  <a href="https://github.com/TheSkyC/NReader/releases/latest"><strong>前往 Releases 下载 APK →</strong></a>
+</p>
 
 ## 功能
 
-- **发现画廊：** 浏览画廊，按关键词或标签搜索，并筛选或隐藏标签。离线标签目录和
-  可选翻译包可以帮助你查找内容。
+- **发现画廊：** 按关键词或标签搜索画廊，筛选或隐藏标签，并使用离线标签目录和
+  可选翻译包探索内容。
 - **按喜好阅读：** 使用分页、双页或连续阅读模式，调整显示效果、保存书签，
   并从上次的位置继续阅读。
 - **管理收藏：** 下载画廊，管理本地收藏和自定义状态，并在设备上保存阅读历史。
@@ -18,8 +33,8 @@ NReader 是一款 Android 阅读器，目前支持 nhentai。你可以浏览和�
 
 ## 安装
 
-打开 [NReader 发布页面](https://github.com/TheSkyC/NReader/releases)，在对应版本的
-**Assets** 中下载适合设备的 APK：
+在 [NReader 发布页面](https://github.com/TheSkyC/NReader/releases) 的 **Assets** 中，
+根据设备的 Android 版本下载对应 APK：
 
 | APK | Android 版本 |
 | --- | --- |
@@ -44,8 +59,6 @@ NReader 是一款 Android 阅读器，目前支持 nhentai。你可以浏览和�
 - [标签翻译指南](docs/tag-translation-contributions.md) — 通过 Pull Request 贡献翻译。
 - [更新日志](CHANGELOG.md) — NReader 的版本历史。
 - [安全政策](SECURITY.md) — 私下报告安全漏洞。
-
-以上文档目前为英文。
 
 ## 致谢与许可
 
