@@ -1,120 +1,183 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components.views;
 
 import android.content.Context;
-import android.content.Intent;
+import android.content.SharedPreferences;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.slider.Slider;
-import com.theskyc.nreader.AccountsActivity;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.textfield.TextInputEditText;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.async.downloader.ArchiveRequestClient;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
-import com.theskyc.nreader.components.feedback.FeedbackCenter;
-import com.theskyc.nreader.components.feedback.FeedbackMessage;
-import com.theskyc.nreader.settings.Global;
 
-public class RangeSelector extends MaterialAlertDialogBuilder {
-    private final Gallery gallery;
-    private Slider startSlider, endSlider;
+public final class RangeSelector extends BottomSheetDialog {
+    private static final String DEFAULT_METHOD = "default_gallery_download_method";
+    private static final String PAGES = "pages";
+    private static final String ZIP = "zip";
 
-    public RangeSelector(@NonNull Context context, Gallery gallery) {
+    private final SharedPreferences preferences;
+    private final TextView title;
+    private final TextView detail;
+    private final RadioGroup choices;
+    private final View archive;
+    private final View range;
+    private final TextInputEditText firstPage;
+    private final TextInputEditText lastPage;
+    private final TextView rangeError;
+    private final MaterialCheckBox saveDefault;
+    private final MaterialButton download;
+    private Gallery gallery;
+
+    public RangeSelector(@NonNull Context context, @NonNull Gallery gallery) {
+        this(context, gallery.getTitle());
+        bindGallery(gallery);
+    }
+
+    public RangeSelector(@NonNull Context context, @NonNull String galleryTitle) {
         super(context);
-        this.gallery = gallery;
-        View v = View.inflate(context, R.layout.range_selector, null);
-        setView(v);
-        if (Global.getTitleType() != null) setTitle(gallery.getTitle());
-        LinearLayout l1 = v.findViewById(R.id.layout1);
-        LinearLayout l2 = v.findViewById(R.id.layout2);
-        applyLogic(l1, true);
-        applyLogic(l2, false);
-        RadioGroup modes = v.findViewById(R.id.download_mode_group);
-        LinearLayout rangeGroup = v.findViewById(R.id.download_range_group);
-        TextView hint = v.findViewById(R.id.download_mode_hint);
-        RadioGroup scope = v.findViewById(R.id.download_scope_group);
-        View archiveMode = v.findViewById(R.id.download_mode_archive);
-        rangeGroup.setVisibility(View.GONE);
-        v.findViewById(R.id.download_manage_accounts).setOnClickListener(view -> {
-            Intent intent = new Intent(context, AccountsActivity.class);
-            if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
-        });
-        scope.setOnCheckedChangeListener((group, checkedId) -> {
-            boolean selectedRange = checkedId == R.id.download_scope_selected;
-            rangeGroup.setVisibility(selectedRange ? View.VISIBLE : View.GONE);
-            if (selectedRange) {
-                archiveMode.setEnabled(false);
-                if (modes.getCheckedRadioButtonId() == R.id.download_mode_archive)
-                    modes.check(R.id.download_mode_pages);
-                hint.setText(R.string.download_mode_range_hint);
-            } else {
-                archiveMode.setEnabled(true);
-                hint.setText(modes.getCheckedRadioButtonId() == R.id.download_mode_archive
-                    ? R.string.download_mode_archive_hint : R.string.download_mode_pages_hint);
+        setContentView(R.layout.range_selector);
+        getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        setTitle(R.string.download_gallery);
+        preferences = context.getSharedPreferences("Settings", Context.MODE_PRIVATE);
+        title = findViewById(R.id.download_gallery_title);
+        detail = findViewById(R.id.download_gallery_detail);
+        choices = findViewById(R.id.download_choices);
+        archive = findViewById(R.id.download_mode_archive);
+        range = findViewById(R.id.download_range_group);
+        firstPage = findViewById(R.id.download_first_page);
+        lastPage = findViewById(R.id.download_last_page);
+        rangeError = findViewById(R.id.download_range_error);
+        saveDefault = findViewById(R.id.download_save_default);
+        download = findViewById(R.id.download_submit);
+        title.setText(galleryTitle);
+        findViewById(R.id.download_cancel).setOnClickListener(view -> cancel());
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        choices.setOnCheckedChangeListener((group, checked) -> {
+            saveDefault.setChecked(false);
+            if (checked != R.id.download_scope_selected) {
+                View focused = range.findFocus();
+                if (focused != null) {
+                    InputMethodManager keyboard = getContext().getSystemService(InputMethodManager.class);
+                    if (keyboard != null) keyboard.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+                    focused.clearFocus();
+                }
             }
+            updateSelection();
         });
-        modes.setOnCheckedChangeListener((group, checkedId) -> {
-            boolean archiveSelected = checkedId == R.id.download_mode_archive;
-            if (scope.getCheckedRadioButtonId() == R.id.download_scope_all)
-                hint.setText(archiveSelected ? R.string.download_mode_archive_hint : R.string.download_mode_pages_hint);
-        });
-        scope.check(R.id.download_scope_all);
-        modes.check(R.id.download_mode_pages);
-        hint.setText(R.string.download_mode_pages_hint);
-        setPositiveButton(R.string.ok, (dialog, which) -> {
-            int start = Math.round(startSlider.getValue());
-            int end = Math.round(endSlider.getValue());
-            if (modes.getCheckedRadioButtonId() == R.id.download_mode_archive) {
-                DownloadGalleryV2.downloadArchive(context, gallery);
-            } else if (start <= end)
-                DownloadGalleryV2.downloadRange(context, gallery, start, end);
-            else
-                FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.invalid_range_selected),
-                    FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.ROUTINE,
-                    "download-range-invalid", 3000, false, null, null));
-        }).setNegativeButton(R.string.cancel, null);
-        setCancelable(true);
+        TextWatcher onPageChanged = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                updateSelection();
+            }
+            @Override public void afterTextChanged(Editable text) { }
+        };
+        firstPage.addTextChangedListener(onPageChanged);
+        lastPage.addTextChangedListener(onPageChanged);
+        download.setOnClickListener(view -> enqueue());
     }
 
-    private View.OnClickListener getPrevListener(Slider slider) {
-        return v -> slider.setValue(Math.max(0, Math.round(slider.getValue()) - 1));
+    public void bindGallery(@NonNull Gallery gallery) {
+        this.gallery = gallery;
+        Context context = getContext();
+        int pages = gallery.getPageCount();
+        title.setText(gallery.getTitle());
+        detail.setText(context.getResources().getQuantityString(R.plurals.download_total_pages, pages, pages));
+        firstPage.setText(context.getString(R.string.display_integer, 1));
+        lastPage.setText(context.getString(R.string.display_integer, pages));
+        findViewById(R.id.download_scope_selected).setEnabled(pages > 1);
+        archive.setEnabled(ArchiveRequestClient.canRequestArchive(context));
+        int defaultChoice = archive.isEnabled() && ZIP.equals(savedMethod())
+            ? R.id.download_mode_archive : R.id.download_scope_all;
+        choices.setVisibility(View.VISIBLE);
+        choices.check(defaultChoice);
+        download.setVisibility(View.VISIBLE);
+        findViewById(R.id.download_loading).setVisibility(View.GONE);
+        updateSelection();
     }
 
-    private View.OnClickListener getNextListener(Slider slider) {
-        return v -> slider.setValue(Math.min(gallery.getPageCount() - 1,
-            Math.round(slider.getValue()) + 1));
+    private void updateSelection() {
+        if (gallery == null) return;
+        int choice = choices.getCheckedRadioButtonId();
+        boolean selectedRange = choice == R.id.download_scope_selected;
+        boolean zip = choice == R.id.download_mode_archive;
+        range.setVisibility(selectedRange ? View.VISIBLE : View.GONE);
+        saveDefault.setVisibility(selectedRange || method(zip).equals(savedMethod())
+            ? View.GONE : View.VISIBLE);
+
+        Context context = getContext();
+        int pages = gallery.getPageCount();
+        int first = page(firstPage);
+        int last = page(lastPage);
+        boolean valid = !selectedRange || validRange(first, last, pages);
+        boolean showError = selectedRange && !valid && firstPage.length() > 0 && lastPage.length() > 0;
+        rangeError.setVisibility(showError ? View.VISIBLE : View.GONE);
+        if (showError) rangeError.setText(context.getString(R.string.download_invalid_pages, pages));
+        download.setEnabled(valid);
+        if (zip) download.setText(R.string.download_mode_archive);
+        else if (!valid) download.setText(R.string.start_download);
+        else {
+            int count = selectedRange ? last - first + 1 : pages;
+            download.setText(context.getResources().getQuantityString(
+                selectedRange ? R.plurals.download_selected_count : R.plurals.download_all_count, count, count));
+        }
     }
 
-    private Slider.OnChangeListener getSliderListener(TextView pages) {
-        return (slider, value, fromUser) -> pages.setText(getContext().getString(
-            R.string.page_format, Math.round(value) + 1, gallery.getPageCount()));
+    private void enqueue() {
+        if (gallery == null) return;
+        int choice = choices.getCheckedRadioButtonId();
+        boolean selectedRange = choice == R.id.download_scope_selected;
+        boolean zip = choice == R.id.download_mode_archive;
+        Context context = getContext();
+        if (zip && !ArchiveRequestClient.canRequestArchive(context)) {
+            archive.setEnabled(false);
+            choices.check(R.id.download_scope_all);
+            return;
+        }
+        int first = selectedRange ? page(firstPage) : 1;
+        int last = selectedRange ? page(lastPage) : gallery.getPageCount();
+        if (!validRange(first, last, gallery.getPageCount())) return;
+        if (!selectedRange && saveDefault.isShown() && saveDefault.isChecked())
+            preferences.edit().putString(DEFAULT_METHOD, method(zip)).apply();
+        if (zip) DownloadGalleryV2.downloadArchive(context, gallery);
+        else DownloadGalleryV2.downloadRange(context, gallery, first - 1, last - 1);
+        dismiss();
     }
 
-    private void applyLogic(LinearLayout layout, boolean start) {
-        ImageButton prev = layout.findViewById(R.id.prev);
-        ImageButton next = layout.findViewById(R.id.next);
-        TextView pages = layout.findViewById(R.id.pages);
-        Slider slider = layout.findViewById(R.id.page_slider);
-        int maxProgress = Math.max(0, gallery.getPageCount() - 1);
-        slider.setValueTo(Math.max(1, maxProgress));
-        slider.setEnabled(maxProgress > 0);
-        slider.setContentDescription(getContext().getString(
-            start ? R.string.start_page : R.string.end_page));
-        slider.setLabelFormatter(value -> getContext().getString(R.string.display_integer, Math.round(value) + 1));
-        slider.addOnChangeListener(getSliderListener(pages));
-        prev.setOnClickListener(getPrevListener(slider));
-        next.setOnClickListener(getNextListener(slider));
-        slider.setValue(start ? 0 : maxProgress);
-        pages.setText(getContext().getString(R.string.page_format,
-            Math.round(slider.getValue()) + 1, gallery.getPageCount()));
-        if (start) startSlider = slider;
-        else endSlider = slider;
+    private static String method(boolean zip) {
+        return zip ? ZIP : PAGES;
     }
 
+    private String savedMethod() {
+        try {
+            return preferences.getString(DEFAULT_METHOD, null);
+        } catch (ClassCastException exception) {
+            return null;
+        }
+    }
+
+    private static boolean validRange(int first, int last, int pages) {
+        return first >= 1 && first <= last && last <= pages;
+    }
+
+    private static int page(TextInputEditText input) {
+        try {
+            return Integer.parseInt(input.getText().toString());
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
+    }
 }

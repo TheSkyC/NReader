@@ -16,6 +16,10 @@ public class DownloadQueue {
     }
 
     static boolean add(GalleryDownloaderManager x, long expectedGeneration) {
+        return add(x, expectedGeneration, true);
+    }
+
+    static boolean add(GalleryDownloaderManager x, long expectedGeneration, boolean reuseExisting) {
         DownloadTaskStore.loadIntoQueue(x.downloader().getApplicationContext(), false);
         int id = x.downloader().getId();
         while (true) {
@@ -28,16 +32,16 @@ public class DownloadQueue {
             DeferredDownloadCleanup.beforeNewTask(id);
             synchronized (DownloadQueue.class) {
                 if (expectedGeneration >= 0 && expectedGeneration != DownloadTaskStore.generation()) return false;
-                if (!DeferredDownloadCleanup.hasPending(id)) return addLocked(x);
+                if (!DeferredDownloadCleanup.hasPending(id)) return addLocked(x, reuseExisting);
             }
         }
     }
 
-    private static boolean addLocked(GalleryDownloaderManager x) {
+    private static boolean addLocked(GalleryDownloaderManager x, boolean reuseExisting) {
         for (GalleryDownloaderManager manager : downloadQueue)
             if (x.downloader().getId() == manager.downloader().getId()) {
                 if (manager.downloader().getStatus() == GalleryDownloaderV2.Status.CANCELED) return false;
-                if (!manager.downloader().coversRequest(x.downloader())) return false;
+                if (!reuseExisting || !manager.downloader().coversRequest(x.downloader())) return false;
                 manager.downloader().retry();
                 givePriority(manager.downloader());
                 return true;
@@ -123,6 +127,13 @@ public class DownloadQueue {
             if (manager.downloader() == downloader)
                 return manager;
         return null;
+    }
+
+    static synchronized boolean replaceRejectedArchive(GalleryDownloaderV2 archive, GalleryDownloaderManager pages) {
+        GalleryDownloaderManager existing = findManagerFromDownloader(archive);
+        if (existing == null || !archive.replaceRejectedArchiveWith(pages.downloader())) return false;
+        downloadQueue.set(downloadQueue.indexOf(existing), pages);
+        return true;
     }
 
     public static void remove(GalleryDownloaderV2 downloader, boolean cancel) {

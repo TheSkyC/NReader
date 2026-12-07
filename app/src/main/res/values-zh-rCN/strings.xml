@@ -806,4 +806,18 @@
     <string name="download_error_archive_outcome_unknown">服务器可能已接受整包下载请求，但结果无法确认。</string>
     <string name="download_archive_unknown_retry_confirm">服务器可能已接受上一次请求。重试会发送新请求，可能再次计入下载次数上限。要继续吗？</string>
     <string name="download_error_retry_unrepresentable">无法安排重试时间，请停止此下载任务。</string>
+    <plurals name="download_total_pages">
+        <item quantity="other">共 %1$d 页</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="other">下载全部 %1$d 页</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="other">下载 %1$d 页</item>
+    </plurals>
+    <string name="download_save_default">设为默认下载方式</string>
+    <string name="download_invalid_pages">请输入 1 到 %1$d 之间的页码，起始页不能大于结束页。</string>
+    <string name="download_added_to_queue">已加入下载队列</string>
+    <string name="download_zip_account_error">当前账号无法整包下载，请检查登录状态和整包下载权限。</string>
+    <string name="download_switch_to_pages">改为逐页下载</string>
 </resources>

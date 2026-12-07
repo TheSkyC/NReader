@@ -3,6 +3,7 @@ package com.theskyc.nreader.async.downloader;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.net.Uri;
 
 import androidx.annotation.NonNull;
@@ -15,6 +16,8 @@ import androidx.work.WorkRequest;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
+import com.theskyc.nreader.LocalActivity;
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
@@ -91,19 +94,27 @@ public class DownloadGalleryV2 extends Worker {
     public static void downloadArchive(Context context, Gallery gallery) {
         if (gallery == null || !gallery.isValid() || gallery.getGalleryData().isIncomplete()
             || gallery.getPageCount() <= 0) return;
-        enqueue(context, new GalleryDownloaderManager(context, gallery, 0, gallery.getPageCount() - 1, true));
+        enqueue(context, new GalleryDownloaderManager(context, gallery, 0, gallery.getPageCount() - 1, true),
+            -1, true);
     }
 
     static void enqueue(Context context, GalleryDownloaderManager manager, long expectedGeneration) {
+        enqueue(context, manager, expectedGeneration, false);
+    }
+
+    private static void enqueue(Context context, GalleryDownloaderManager manager, long expectedGeneration,
+                                boolean showQueued) {
         Context application = context.getApplicationContext();
         WeakReference<GeneralActivity> feedbackHost = new WeakReference<>(findFeedbackHost(context));
         DownloadTaskStore.execute(() -> {
             int error = 0;
+            boolean queued = false;
             try {
                 synchronized (enqueueHandoff) {
                     if (scheduleRecovery(application) == null)
                         throw new IllegalStateException("Unable to protect queued download");
-                    if (DownloadQueue.add(manager, expectedGeneration)) startWork(application);
+                    queued = DownloadQueue.add(manager, expectedGeneration, !showQueued);
+                    if (queued) startWork(application);
                     else if (expectedGeneration < 0 || expectedGeneration == DownloadTaskStore.generation())
                         error = com.theskyc.nreader.R.string.download_conflicting_task;
                 }
@@ -113,16 +124,8 @@ public class DownloadGalleryV2 extends Worker {
                     ? com.theskyc.nreader.R.string.download_queue_full
                     : com.theskyc.nreader.R.string.download_error_storage;
             }
-            if (error != 0) {
-                int message = error;
-                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-                    GeneralActivity activity = feedbackHost.get();
-                    if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-                    FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(message),
-                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.IMPORTANT,
-                        "download-enqueue-" + message, 5000, false, null, null));
-                });
-            }
+            if (error != 0) showQueueFeedback(feedbackHost, error);
+            else if (queued && showQueued) showQueueFeedback(feedbackHost, R.string.download_added_to_queue);
         });
     }
 
@@ -157,7 +160,7 @@ public class DownloadGalleryV2 extends Worker {
     }
 
     public static void downloadRange(Context context, Gallery gallery, int start, int end) {
-        downloadGallery(context, gallery, start, end);
+        enqueue(context, new GalleryDownloaderManager(context, gallery, start, end), -1, true);
     }
 
     public static void repair(Context context, Gallery gallery, File folder, List<Integer> pages) {
@@ -177,7 +180,7 @@ public class DownloadGalleryV2 extends Worker {
             return;
         }
         if (gallery != null) {
-            downloadRange(context, gallery, downloader.getStart(), downloader.getEnd());
+            downloadGallery(context, gallery, downloader.getStart(), downloader.getEnd());
         } else if (downloader.getId() > 0) {
             downloadGallery(context, downloader.getPathTitle(), downloader.getThumbnail(), downloader.getId());
         }
@@ -185,6 +188,47 @@ public class DownloadGalleryV2 extends Worker {
 
     public static void restartAfterCancel(Context context, GalleryDownloaderV2 downloader) {
         downloader.cancel(false, () -> restart(context, downloader));
+    }
+
+    public static void switchRejectedArchiveToPages(Context context, GalleryDownloaderV2 archive) {
+        Context application = context.getApplicationContext();
+        WeakReference<GeneralActivity> host = new WeakReference<>(findFeedbackHost(context));
+        DownloadTaskStore.execute(() -> {
+            int message;
+            boolean queued = false;
+            try {
+                Gallery gallery = archive.getGallery();
+                GalleryDownloaderManager pages = gallery == null
+                    ? new GalleryDownloaderManager(application, archive.getTitle(), archive.getThumbnail(), archive.getId())
+                    : new GalleryDownloaderManager(application, gallery, 0, gallery.getPageCount() - 1);
+                synchronized (enqueueHandoff) {
+                    if (scheduleRecovery(application) == null)
+                        throw new IllegalStateException("Unable to protect the replacement download");
+                    queued = DownloadQueue.replaceRejectedArchive(archive, pages);
+                    if (queued) startWork(application);
+                }
+                message = queued ? R.string.download_added_to_queue : R.string.download_conflicting_task;
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to switch archive download to pages", exception);
+                message = R.string.download_error_storage;
+            }
+            if (queued) archive.onArchiveReplaced();
+            showQueueFeedback(host, message);
+        });
+    }
+
+    private static void showQueueFeedback(WeakReference<GeneralActivity> host, int message) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            GeneralActivity activity = host.get();
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+            boolean queued = message == R.string.download_added_to_queue;
+            FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(message),
+                queued ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                queued ? FeedbackMessage.Priority.ROUTINE : FeedbackMessage.Priority.IMPORTANT,
+                queued ? "download-queued" : "download-enqueue-" + message, queued ? 3500 : 5000, false,
+                queued ? activity.getString(R.string.downloads_title) : null,
+                queued ? current -> current.startActivity(new Intent(current, LocalActivity.class)) : null));
+        });
     }
 
     public static void startWork(@Nullable Context context) {

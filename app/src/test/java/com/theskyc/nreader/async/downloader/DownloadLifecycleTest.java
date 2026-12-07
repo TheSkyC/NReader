@@ -1121,4 +1121,45 @@ public class DownloadLifecycleTest {
             DownloadQueue.remove(first.downloader(), false);
         }
     }
+
+    @Test
+    public void aQueuedPageTaskCannotSatisfyAnArchiveRequest() throws Exception {
+        Gallery gallery = new Gallery(null, "{\"id\":124,\"num_pages\":1,\"title\":{\"pretty\":\"Mode test\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderManager pages = new GalleryDownloaderManager(context, gallery, 0, 0);
+        try {
+            assertTrue(DownloadQueue.add(pages));
+            assertFalse(DownloadQueue.add(new GalleryDownloaderManager(context, gallery, 0, 0, true)));
+            assertFalse(DownloadQueue.add(new GalleryDownloaderManager(context, gallery, 0, 0), -1, false));
+            assertSame(pages, DownloadQueue.fetch());
+        } finally {
+            DownloadQueue.remove(pages.downloader(), false);
+        }
+    }
+
+    @Test
+    public void switchingARejectedArchiveReplacesTheExactPersistedTask() throws Exception {
+        Gallery gallery = new Gallery(null, "{\"id\":124,\"num_pages\":1,\"title\":{\"pretty\":\"Mode test\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderManager archive = new GalleryDownloaderManager(context, gallery, 0, 0, true);
+        GalleryDownloaderManager pages = new GalleryDownloaderManager(context, gallery, 0, 0);
+        long generation = DownloadTaskStore.generation();
+        try {
+            assertTrue(DownloadQueue.add(archive));
+            assertFalse(DownloadQueue.replaceRejectedArchive(archive.downloader(), pages));
+            org.robolectric.util.ReflectionHelpers.setField(archive.downloader(), "status", GalleryDownloaderV2.Status.FAILED);
+            org.robolectric.util.ReflectionHelpers.setField(archive.downloader(), "failure", DownloadFailure.AUTHENTICATION);
+            assertTrue(DownloadTaskStore.saveNow(generation, archive.downloader().snapshot()));
+            assertTrue(DownloadQueue.replaceRejectedArchive(archive.downloader(), pages));
+            assertSame(pages, DownloadQueue.fetch());
+            GalleryDownloaderV2 saved = DownloadTaskStore.load(context).get(0).downloader();
+            assertEquals(GalleryDownloaderV2.DownloadMode.PAGES, saved.getDownloadMode());
+            assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, saved.getStatus());
+            assertEquals(pages.downloader().snapshot().getAsString("task_id"), saved.snapshot().getAsString("task_id"));
+            assertFalse(DownloadTaskStore.saveNow(generation, archive.downloader().snapshot()));
+        } finally {
+            DownloadQueue.remove(archive.downloader(), false);
+            DownloadQueue.remove(pages.downloader(), false);
+        }
+    }
 }

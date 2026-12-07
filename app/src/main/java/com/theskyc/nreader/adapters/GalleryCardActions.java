@@ -228,22 +228,25 @@ final class GalleryCardActions {
             finished.run();
             return;
         }
-        BottomSheetDialog preparing = sheet(anchor.getContext(), gallery.getTitle(),
-            anchor.getContext().getString(R.string.gallery_loading_details));
+        View host = feedbackAnchor(anchor);
+        RangeSelector preparing = new RangeSelector(anchor.getContext(), gallery.getTitle());
         AtomicBoolean settled = new AtomicBoolean();
+        Runnable refreshCard = () -> {
+            if (current.getAsBoolean()) finished.run();
+        };
         Runnable complete = () -> {
             if (!settled.compareAndSet(false, true)) return;
             if (preparing.isShowing()) preparing.dismiss();
-            finished.run();
+            refreshCard.run();
         };
-        preparing.setOnCancelListener(dialog -> complete.run());
+        preparing.setOnDismissListener(dialog -> complete.run());
         preparing.show();
 
-        BooleanSupplier requestCurrent = () -> !settled.get() && active(anchor) && current.getAsBoolean();
-        resolve(anchor, gallery, requestCurrent, resolved -> {
-            if (!requestCurrent.getAsBoolean()) return;
-            complete.run();
-            if (resolved.getPageCount() > 0) new RangeSelector(anchor.getContext(), resolved).show();
+        BooleanSupplier requestCurrent = () -> !settled.get() && preparing.isShowing() && active(host);
+        resolve(host, gallery, requestCurrent, resolved -> {
+            if (!requestCurrent.getAsBoolean() || !settled.compareAndSet(false, true)) return;
+            preparing.bindGallery(resolved);
+            refreshCard.run();
         }, complete);
     }
 
@@ -305,6 +308,10 @@ final class GalleryCardActions {
         Context context = anchor.getContext();
         String detail = taskDetail(context, downloader);
         BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);
+        if (canSwitchToPages(downloader)) {
+            action(dialog, R.string.download_switch_to_pages,
+                () -> DownloadGalleryV2.switchRejectedArchiveToPages(context, downloader));
+        }
         boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
             || downloader.isWaitingForRetry();
         boolean archiveResumeRetry = downloader.canRetryArchiveResume();
@@ -392,8 +399,15 @@ final class GalleryCardActions {
         return context.getString(R.string.download_waiting_retry_until, time);
     }
 
-    private static int failureMessage(GalleryDownloaderV2 downloader) {
+    static boolean canSwitchToPages(GalleryDownloaderV2 downloader) {
+        return downloader.getStatus() == GalleryDownloaderV2.Status.FAILED
+            && downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
+            && downloader.getFailure() == DownloadFailure.AUTHENTICATION;
+    }
+
+    static int failureMessage(GalleryDownloaderV2 downloader) {
         if (downloader.hasUnrepresentableRetry()) return R.string.download_error_retry_unrepresentable;
+        if (canSwitchToPages(downloader)) return R.string.download_zip_account_error;
         switch (downloader.getFailure()) {
             case ARCHIVE_OUTCOME_UNKNOWN: return R.string.download_error_archive_outcome_unknown;
             case AUTHENTICATION: return R.string.download_error_authentication;

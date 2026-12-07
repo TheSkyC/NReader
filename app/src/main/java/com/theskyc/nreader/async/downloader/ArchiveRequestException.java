@@ -3,7 +3,7 @@ package com.theskyc.nreader.async.downloader;
 
 import java.io.IOException;
 
-/** A non-success HTTP response from the archive request endpoint. */
+/** An archive request rejected by the account preflight or the download endpoint. */
 public final class ArchiveRequestException extends IOException {
     public final int statusCode;
     public final String retryAfter;

@@ -778,4 +778,21 @@
     <string name="download_archive_unknown_retry_confirm">Le serveur a peut-être accepté la demande précédente. Un nouvel essai envoie une nouvelle demande qui peut être décomptée une seconde fois de votre quota de téléchargement. Continuer ?</string>
     <string name="download_error_retry_unrepresentable">Impossible de planifier une nouvelle tentative. Arrêtez ce téléchargement.</string>
     <string name="download_queue_full">La file de téléchargements est pleine. Terminez ou arrêtez une tâche existante avant d’en ajouter une autre.</string>
+    <plurals name="download_total_pages">
+        <item quantity="one">%1$d page au total</item>
+        <item quantity="other">%1$d pages au total</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="one">Télécharger %1$d page</item>
+        <item quantity="other">Télécharger les %1$d pages</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="one">Télécharger %1$d page</item>
+        <item quantity="other">Télécharger %1$d pages</item>
+    </plurals>
+    <string name="download_save_default">Définir comme méthode de téléchargement par défaut</string>
+    <string name="download_invalid_pages">Saisissez les pages dans l’ordre croissant, de 1 à %1$d.</string>
+    <string name="download_added_to_queue">Ajouté à la file des téléchargements</string>
+    <string name="download_zip_account_error">Ce compte ne peut pas télécharger le fichier ZIP. Vérifiez votre connexion au compte et les droits de téléchargement.</string>
+    <string name="download_switch_to_pages">Télécharger page par page</string>
 </resources>

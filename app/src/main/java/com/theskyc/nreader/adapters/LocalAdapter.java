@@ -569,23 +569,17 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
     }
 
     private int failureMessage(GalleryDownloaderV2 downloader) {
-        if (downloader.hasUnrepresentableRetry()) return R.string.download_error_retry_unrepresentable;
-        switch (downloader.getFailure()) {
-            case AUTHENTICATION: return R.string.download_error_authentication;
-            case RATE_LIMIT: return R.string.download_error_rate_limit;
-            case STORAGE: return R.string.download_error_storage;
-            case ARCHIVE_PUBLICATION_CONFLICT: return R.string.download_error_archive_conflict;
-            case NOT_FOUND: return R.string.download_error_not_found;
-            case INVALID_DATA: return R.string.download_error_invalid_data;
-            default: return R.string.download_error_network;
-        }
+        return GalleryCardActions.failureMessage(downloader);
     }
 
     private void showFailure(GalleryDownloaderV2 downloader) {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.download_failed)
             .setMessage(failureMessage(downloader));
-        if (!downloader.hasUnrepresentableRetry()) {
+        if (GalleryCardActions.canSwitchToPages(downloader)) {
+            builder.setPositiveButton(R.string.download_switch_to_pages,
+                (dialog, which) -> DownloadGalleryV2.switchRejectedArchiveToPages(context, downloader));
+        } else if (!downloader.hasUnrepresentableRetry()) {
             builder.setPositiveButton(R.string.retry, (dialog, which) -> {
                 downloader.retry();
                 DownloadGalleryV2.startWork(context);

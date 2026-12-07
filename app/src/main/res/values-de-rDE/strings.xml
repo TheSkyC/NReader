@@ -778,4 +778,21 @@
     <string name="download_archive_unknown_retry_confirm">Der Server hat die vorige Anfrage möglicherweise angenommen. Beim erneuten Versuch wird eine neue Anfrage gesendet, die erneut auf dein Downloadlimit angerechnet werden kann. Fortfahren?</string>
     <string name="download_error_retry_unrepresentable">Der erneute Versuch konnte nicht geplant werden. Stoppe diesen Download.</string>
     <string name="download_queue_full">Die Download-Warteschlange ist voll. Schließen oder stoppen Sie eine vorhandene Aufgabe, bevor Sie eine weitere hinzufügen.</string>
+    <plurals name="download_total_pages">
+        <item quantity="one">Insgesamt 1 Seite</item>
+        <item quantity="other">Insgesamt %1$d Seiten</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="one">1 Seite herunterladen</item>
+        <item quantity="other">Alle %1$d Seiten herunterladen</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="one">1 Seite herunterladen</item>
+        <item quantity="other">%1$d Seiten herunterladen</item>
+    </plurals>
+    <string name="download_save_default">Als Standard-Downloadmethode festlegen</string>
+    <string name="download_invalid_pages">Gib Seitenzahlen von 1 bis %1$d in aufsteigender Reihenfolge ein.</string>
+    <string name="download_added_to_queue">Zur Download-Warteschlange hinzugefügt</string>
+    <string name="download_zip_account_error">Dieses Konto kann keine ZIP-Dateien herunterladen. Prüfe die Anmeldung und die Downloadberechtigung.</string>
+    <string name="download_switch_to_pages">Seiten einzeln herunterladen</string>
 </resources>

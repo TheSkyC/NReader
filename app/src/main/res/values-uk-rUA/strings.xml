@@ -778,4 +778,27 @@
     <string name="download_archive_unknown_retry_confirm">Сервер міг прийняти попередній запит. Повторна спроба надішле новий запит, який може знову зарахуватися до ліміту завантажень. Продовжити?</string>
     <string name="download_error_retry_unrepresentable">Не вдалося запланувати повторну спробу. Зупиніть завантаження.</string>
     <string name="download_queue_full">Черга завантажень заповнена. Завершіть або зупиніть наявне завдання, перш ніж додавати нове.</string>
+    <plurals name="download_total_pages">
+        <item quantity="one">Усього %1$d сторінка</item>
+        <item quantity="few">Усього %1$d сторінки</item>
+        <item quantity="many">Усього %1$d сторінок</item>
+        <item quantity="other">Усього %1$d сторінок</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="one">Завантажити всю %1$d сторінку</item>
+        <item quantity="few">Завантажити всі %1$d сторінки</item>
+        <item quantity="many">Завантажити всі %1$d сторінок</item>
+        <item quantity="other">Завантажити всі %1$d сторінок</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="one">Завантажити %1$d сторінку</item>
+        <item quantity="few">Завантажити %1$d сторінки</item>
+        <item quantity="many">Завантажити %1$d сторінок</item>
+        <item quantity="other">Завантажити %1$d сторінок</item>
+    </plurals>
+    <string name="download_save_default">Зробити типовим способом завантаження</string>
+    <string name="download_invalid_pages">Введіть номери сторінок від 1 до %1$d за зростанням.</string>
+    <string name="download_added_to_queue">Додано до черги завантажень</string>
+    <string name="download_zip_account_error">Цей обліковий запис не може завантажити ZIP. Перевірте вхід і дозвіл на завантаження.</string>
+    <string name="download_switch_to_pages">Завантажити посторінково</string>
 </resources>

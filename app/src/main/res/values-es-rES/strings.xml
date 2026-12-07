@@ -778,4 +778,21 @@
     <string name="download_archive_unknown_retry_confirm">Es posible que el servidor haya aceptado la solicitud anterior. Si reintentas, se enviará otra solicitud que podría volver a contar para tu límite de descargas. ¿Continuar?</string>
     <string name="download_error_retry_unrepresentable">No se pudo programar el siguiente intento. Detén esta descarga.</string>
     <string name="download_queue_full">La cola de descargas está llena. Completa o detén una tarea existente antes de añadir otra.</string>
+    <plurals name="download_total_pages">
+        <item quantity="one">1 página en total</item>
+        <item quantity="other">%1$d páginas en total</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="one">Descargar 1 página</item>
+        <item quantity="other">Descargar las %1$d páginas</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="one">Descargar 1 página</item>
+        <item quantity="other">Descargar %1$d páginas</item>
+    </plurals>
+    <string name="download_save_default">Establecer como método de descarga predeterminado</string>
+    <string name="download_invalid_pages">Introduce páginas entre 1 y %1$d en orden ascendente.</string>
+    <string name="download_added_to_queue">Se ha añadido a la cola de descargas</string>
+    <string name="download_zip_account_error">Esta cuenta no puede descargar el ZIP. Comprueba el inicio de sesión y los permisos de descarga.</string>
+    <string name="download_switch_to_pages">Cambiar a descarga por páginas</string>
 </resources>

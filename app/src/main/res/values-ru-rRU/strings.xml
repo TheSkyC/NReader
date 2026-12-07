@@ -778,4 +778,27 @@
     <string name="download_archive_unknown_retry_confirm">Сервер мог принять предыдущий запрос. При повторной попытке будет отправлен новый запрос, который может снова уменьшить доступный лимит скачиваний. Продолжить?</string>
     <string name="download_error_retry_unrepresentable">Не удалось запланировать повторную попытку. Остановите загрузку.</string>
     <string name="download_queue_full">Очередь загрузок заполнена. Завершите или остановите существующую задачу, прежде чем добавлять новую.</string>
+    <plurals name="download_total_pages">
+        <item quantity="one">Всего %1$d страница</item>
+        <item quantity="few">Всего %1$d страницы</item>
+        <item quantity="many">Всего %1$d страниц</item>
+        <item quantity="other">Всего %1$d страниц</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="one">Скачать всю %1$d страницу</item>
+        <item quantity="few">Скачать все %1$d страницы</item>
+        <item quantity="many">Скачать все %1$d страниц</item>
+        <item quantity="other">Скачать все %1$d страниц</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="one">Скачать %1$d страницу</item>
+        <item quantity="few">Скачать %1$d страницы</item>
+        <item quantity="many">Скачать %1$d страниц</item>
+        <item quantity="other">Скачать %1$d страниц</item>
+    </plurals>
+    <string name="download_save_default">Сделать способом загрузки по умолчанию</string>
+    <string name="download_invalid_pages">Введите номера страниц от 1 до %1$d по возрастанию.</string>
+    <string name="download_added_to_queue">Добавлено в очередь загрузок</string>
+    <string name="download_zip_account_error">Этот аккаунт не может скачать ZIP-архив. Проверьте вход и разрешение на скачивание.</string>
+    <string name="download_switch_to_pages">Скачать постранично</string>
 </resources>

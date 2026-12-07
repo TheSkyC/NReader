@@ -778,4 +778,18 @@
     <string name="download_archive_unknown_retry_confirm">サーバーが前回のリクエストを受け付けた可能性があります。再試行すると新しいリクエストが送信され、ダウンロード回数の上限に再度カウントされる場合があります。続行しますか？</string>
     <string name="download_error_retry_unrepresentable">再試行を予約できませんでした。このダウンロードを停止してください。</string>
     <string name="download_queue_full">ダウンロードキューがいっぱいです。新しいタスクを追加する前に、既存のタスクを完了または停止してください。</string>
+    <plurals name="download_total_pages">
+        <item quantity="other">全 %1$d ページ</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="other">全 %1$d ページをダウンロード</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="other">%1$d ページをダウンロード</item>
+    </plurals>
+    <string name="download_save_default">既定のダウンロード方法に設定</string>
+    <string name="download_invalid_pages">1 から %1$d までのページ番号を昇順で入力してください。</string>
+    <string name="download_added_to_queue">ダウンロードキューに追加しました</string>
+    <string name="download_zip_account_error">このアカウントでは ZIP をダウンロードできません。ログイン状態と権限を確認してください。</string>
+    <string name="download_switch_to_pages">ページごとのダウンロードに切り替える</string>
 </resources>

@@ -778,4 +778,33 @@
     <string name="download_archive_unknown_retry_confirm">ربما قبل الخادم الطلب السابق. تؤدي إعادة المحاولة إلى إرسال طلب جديد قد يُحتسب مرة أخرى من حد التنزيل. هل تريد المتابعة؟</string>
     <string name="download_error_retry_unrepresentable">تعذرت جدولة إعادة المحاولة. أوقف هذا التنزيل.</string>
     <string name="download_queue_full">قائمة التنزيل ممتلئة. أكمل مهمة موجودة أو أوقفها قبل إضافة مهمة أخرى.</string>
+    <plurals name="download_total_pages">
+        <item quantity="zero">إجمالي %1$d صفحة</item>
+        <item quantity="one">صفحة واحدة إجمالًا</item>
+        <item quantity="two">صفحتان إجمالًا</item>
+        <item quantity="few">إجمالي %1$d صفحات</item>
+        <item quantity="many">إجمالي %1$d صفحة</item>
+        <item quantity="other">إجمالي %1$d صفحة</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="zero">تنزيل كل الصفحات (%1$d)</item>
+        <item quantity="one">تنزيل الصفحة كاملة</item>
+        <item quantity="two">تنزيل الصفحتين</item>
+        <item quantity="few">تنزيل كل الصفحات (%1$d)</item>
+        <item quantity="many">تنزيل كل الصفحات (%1$d)</item>
+        <item quantity="other">تنزيل كل الصفحات (%1$d)</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="zero">تنزيل %1$d صفحة</item>
+        <item quantity="one">تنزيل صفحة واحدة</item>
+        <item quantity="two">تنزيل صفحتين</item>
+        <item quantity="few">تنزيل %1$d صفحات</item>
+        <item quantity="many">تنزيل %1$d صفحة</item>
+        <item quantity="other">تنزيل %1$d صفحة</item>
+    </plurals>
+    <string name="download_save_default">التعيين كطريقة التنزيل الافتراضية</string>
+    <string name="download_invalid_pages">أدخل الصفحات بالترتيب التصاعدي من 1 إلى %1$d.</string>
+    <string name="download_added_to_queue">تمت الإضافة إلى قائمة انتظار التنزيلات</string>
+    <string name="download_zip_account_error">لا يمكن لهذا الحساب تنزيل ملف ZIP. تحقق من تسجيل الدخول وإذن التنزيل.</string>
+    <string name="download_switch_to_pages">التبديل إلى تنزيل الصفحات منفردة</string>
 </resources>

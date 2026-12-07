@@ -20,6 +20,8 @@ import com.theskyc.nreader.utility.Utility;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -36,6 +38,15 @@ import okio.BufferedSink;
 /** Executes a single journaled archive request; response URLs are not yet trusted for transfer. */
 public final class ArchiveRequestClient {
     private ArchiveRequestClient() { }
+
+    public static boolean canRequestArchive(@NonNull Context context) {
+        return matchesActiveIdentity(AccountRuntime.activeAccount(), AuthStore.activeIdentity(context));
+    }
+
+    private static boolean matchesActiveIdentity(@Nullable AccountVault.Account account,
+                                                 @Nullable String identity) {
+        return account != null && !account.rejected && account.userId > 0 && account.id.equals(identity);
+    }
 
     public interface ResponseConsumer {
         /** The URL requires separate host validation; check current before any subsequent action. */
@@ -77,8 +88,8 @@ public final class ArchiveRequestClient {
             AccountVault.State state = repository.snapshot();
             AccountVault.Account account = state == null ? null : state.activeAccount();
             identity = AuthStore.activeIdentity(app);
-            if (authGeneration < 0 || accountGeneration < 0 || account == null || account.rejected
-                || account.userId <= 0 || identity == null || !identity.equals(account.id)) throw unavailable();
+            if (authGeneration < 0 || accountGeneration < 0 || !matchesActiveIdentity(account, identity))
+                throw new ArchiveRequestException(401, null, "No eligible active archive account");
             binding = repository.ensureArchiveBinding(accountGeneration);
             if (binding == null || authGeneration != AuthStore.identityGeneration()
                 || accountGeneration != repository.identityGeneration()) throw unavailable();
@@ -99,6 +110,8 @@ public final class ArchiveRequestClient {
             && DownloadTaskStore.isArchiveAttemptCurrent(epoch, galleryId, taskId, attempt, binding);
         boolean completed = false;
         boolean explicitRejection = false;
+        AtomicBoolean dispatched = new AtomicBoolean();
+        AtomicInteger accountRejection = new AtomicInteger();
         try {
             if (!current.getAsBoolean()) throw unavailable();
             HttpUrl url = base.newBuilder().addPathSegment("galleries").addPathSegment(Integer.toString(galleryId))
@@ -106,18 +119,34 @@ public final class ArchiveRequestClient {
             Request request = new Request.Builder().url(url)
                 .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(identity, current))
                 .post(ONE_SHOT_EMPTY_BODY).build();
-            OkHttpClient client = Global.getClient(app).newBuilder().cookieJar(CookieJar.NO_COOKIES)
+            OkHttpClient.Builder client = Global.getClient(app).newBuilder().cookieJar(CookieJar.NO_COOKIES)
                 .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
                 .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
                 .addNetworkInterceptor(chain -> {
                     if (chain.call().isCanceled() || !current.getAsBoolean()) throw unavailable();
                     return chain.proceed(chain.request());
                 })
-                .callTimeout(30, TimeUnit.SECONDS).build();
+                .callTimeout(30, TimeUnit.SECONDS);
+            // Account refresh can fail before the archive POST reaches the rest of the chain.
+            int afterAuth = 0;
+            for (int index = 0; index < client.interceptors().size(); index++) {
+                if (client.interceptors().get(index) instanceof ApiAuthInterceptor) {
+                    afterAuth = index + 1;
+                    break;
+                }
+            }
+            client.interceptors().add(afterAuth, chain -> {
+                dispatched.set(true);
+                Response response = chain.proceed(chain.request());
+                if (response.code() == 401 || response.code() == 403) accountRejection.set(response.code());
+                return response;
+            });
             ArchiveDownloadResponse result;
-            Call call = client.newCall(request);
+            Call call = client.build().newCall(request);
             if (callObserver != null) callObserver.accept(call);
             try (Response response = call.execute()) {
+                if (response.code() == 401 || response.code() == 403)
+                    accountRejection.set(response.code());
                 if (!current.getAsBoolean()) throw unavailable();
                 if (response.code() != 200 || response.body() == null) {
                     explicitRejection = isDefinitiveRejection(response.code());
@@ -127,6 +156,15 @@ public final class ArchiveRequestClient {
                 }
                 result = ArchiveDownloadResponse.read(response.body().byteStream(),
                     System.currentTimeMillis() / 1000);
+            } catch (IOException error) {
+                int rejection = accountRejection.get();
+                if (rejection != 0) {
+                    explicitRejection = true;
+                    throw new ArchiveRequestException(rejection, null, "Archive request rejected by the server");
+                }
+                if (!dispatched.get() && !identity.equals(AuthStore.activeIdentity(app)))
+                    throw new ArchiveRequestException(401, null, "Archive account is no longer signed in");
+                throw error;
             } finally {
                 if (callObserver != null) callObserver.accept(null);
             }
@@ -151,7 +189,8 @@ public final class ArchiveRequestClient {
                 "Archive request rate limited");
         } finally {
             if (!completed) {
-                if (explicitRejection) DownloadTaskStore.failArchiveAttempt(epoch, galleryId, taskId, attempt, binding);
+                if (explicitRejection || (previousAttempt == null && !dispatched.get()))
+                    DownloadTaskStore.failArchiveAttempt(epoch, galleryId, taskId, attempt, binding);
                 else DownloadTaskStore.markArchiveOutcomeUnknown(epoch, galleryId, taskId, attempt);
             }
         }

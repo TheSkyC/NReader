@@ -407,6 +407,41 @@ public class ArchiveRequestClientTest {
         assertEquals("NONE", state());
     }
 
+    @Test public void rejectedSessionRefreshDoesNotLeaveAnUnsentZipRequestUnknown() throws Exception {
+        long now = System.currentTimeMillis();
+        AccountVault.Account expiredAccess = new AccountVault.Account("first", AccountVault.Type.PASSWORD,
+            "first", null, null, "access", "refresh", now - 1, now + 600000, false, 42);
+        assertTrue(repository.putAndSelect(expiredAccess, repository.identityGeneration()));
+        assertTrue(ArchiveRequestClient.canRequestArchive(context));
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                assertEquals("/api/v2/auth/refresh", chain.request().url().encodedPath());
+                return response(chain.request(), 401, "");
+            }).build();
+
+        ArchiveRequestException error = assertThrows(ArchiveRequestException.class, () ->
+            ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+                (url, expiry, attempt, current) -> fail()));
+        assertEquals(401, error.statusCode);
+        assertEquals("NONE", state());
+        assertFalse(ArchiveRequestClient.canRequestArchive(context));
+    }
+
+    @Test public void definitiveZipDenialSurvivesAnIdentityChangeWhileDeliveringTheResponse() throws Exception {
+        assertTrue(repository.putAccount(session("second", 43), repository.identityGeneration(), false));
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> {
+                repository.select("second");
+                return response(chain.request(), 403, "");
+            }).build();
+
+        ArchiveRequestException error = assertThrows(ArchiveRequestException.class, () ->
+            ArchiveRequestClient.request(context, epoch, 923, taskId, null, () -> true,
+                (url, expiry, attempt, current) -> fail()));
+        assertEquals(403, error.statusCode);
+        assertEquals("NONE", state());
+    }
+
     @Test public void interceptorRateLimitIsRetryableAndDoesNotMarkUnknown() throws Exception {
         Global.client = new OkHttpClient.Builder()
             .addInterceptor(new ApiAuthInterceptor(context))

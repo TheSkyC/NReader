@@ -294,6 +294,15 @@ completion.
 
 ## Download lifecycle
 
+The download sheet offers all pages, a continuous page range, or a ZIP of the
+whole gallery. Range inputs use one-based page numbers and validate both ends
+against the gallery's page count before enqueueing. The user can save either
+full-gallery method as the default. A range applies only to the current
+request. ZIP is disabled without an eligible local account identity, and the
+sheet selects all pages if the saved ZIP preference is temporarily unavailable.
+Server-side permission is checked when the ZIP task runs. An account-related
+failure offers an explicit switch to a page download.
+
 Database version 15 adds DownloadTasks independently of Gallery metadata. Enqueue
 is persisted before work is scheduled, including ID-only requests. State, failure,
 range, metadata, queue order and bounded attempt counters survive process death.
@@ -318,8 +327,7 @@ portable archive task format is implemented, exporting a task with such a marker
 fails instead of silently restoring it as a page download. Import and snapshot
 restore also reject replacing tasks while a marker exists. Queue recovery marks
 an interrupted request as unknown and does not run it as a page download. This
-is storage groundwork; archive task UI, identity binding, cancellation and
-portable backup support must be implemented before archive requests are enabled.
+prevents recovery from issuing a second archive request automatically.
 The account vault may assign a random local archive binding to a verified account.
 It is preserved across session refresh and verified replacement of the same
 account, and discarded when that account is removed. This binding is not a
@@ -340,7 +348,6 @@ for a user-directed retry; redirects, request timeouts and server errors retain 
 unknown outcome because the endpoint may already have accepted the POST. Unknown
 outcomes are not automatically resent. The in-memory response URL still requires
 an independently validated transfer policy.
-The request boundary is not connected to the download queue or a user interface.
 
 Reader image requests are submitted independently to Glide, which owns request
 cancellation and activity cleanup. A failed or canceled first image must never

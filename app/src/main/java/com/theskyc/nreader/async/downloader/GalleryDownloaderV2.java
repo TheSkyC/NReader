@@ -116,6 +116,7 @@ public class GalleryDownloaderV2 {
     private DownloadMode downloadMode = DownloadMode.PAGES;
     private ArchivePhase archivePhase = ArchivePhase.NONE;
     private String archiveStaging;
+    private boolean archiveReplaced;
     private String archiveAttemptId;
     private int archiveVerifiedPages;
     private int archiveTotalPages;
@@ -652,11 +653,39 @@ public class GalleryDownloaderV2 {
 
     boolean coversRequest(GalleryDownloaderV2 request) {
         if (status == Status.CANCELED || status == Status.FINISHED) return false;
+        if (downloadMode != request.downloadMode) return false;
         if (!Objects.equals(repairFolder, request.repairFolder) || !Objects.equals(repairPages, request.repairPages)) return false;
         int requestedStart = Math.max(0, request.start);
         int requestedEnd = request.end >= 0 ? request.end
             : gallery == null ? Integer.MAX_VALUE : gallery.getPageCount() - 1;
         return Math.max(0, start) <= requestedStart && (end < 0 || end >= requestedEnd);
+    }
+
+    boolean replaceRejectedArchiveWith(GalleryDownloaderV2 pages) {
+        synchronized (lifecycleLock) {
+            if (status != Status.FAILED || downloadMode != DownloadMode.ARCHIVE_ZIP
+                || failure != DownloadFailure.AUTHENTICATION) return false;
+            pages.queueOrder = queueOrder;
+            if (!DownloadTaskStore.replaceRejectedArchive(taskGeneration, taskId, pages.snapshot())) return false;
+            pages.enablePersistence();
+            archiveReplaced = true;
+            status = Status.CANCELED;
+            restartRequested = false;
+            persistenceEnabled = false;
+            cancelRequests();
+            return true;
+        }
+    }
+
+    void onArchiveReplaced() {
+        if (archiveStaging != null) {
+            try {
+                ArchiveTransferClient.discardStaging(Global.DOWNLOADFOLDER, archiveStaging);
+            } catch (IOException exception) {
+                LogUtility.w("Unable to discard replaced archive staging for gallery " + id);
+            }
+        }
+        onCancel();
     }
 
     @NonNull
@@ -1122,7 +1151,7 @@ public class GalleryDownloaderV2 {
                 working = false;
                 metadataAttemptInFlight = false;
                 pageAttemptInFlight = false;
-                canceled = status == Status.CANCELED;
+                canceled = status == Status.CANCELED && !archiveReplaced;
                 if (!canceled && restartRequested) {
                     restartRequested = false;
                     status = Status.NOT_STARTED;

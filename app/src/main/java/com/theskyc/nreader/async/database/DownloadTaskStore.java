@@ -142,6 +142,20 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static boolean replaceRejectedArchive(long epoch, String taskId, ContentValues pages) {
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            requireIdentity(pages);
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
+            return db.update(TABLE_NAME, pages,
+                "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP' AND state='FAILED'"
+                    + " AND failure='AUTHENTICATION' AND archive_state='NONE'"
+                    + " AND archive_attempt_id IS NULL AND archive_binding IS NULL",
+                new String[]{pages.getAsString("id_gallery"), taskId}) == 1;
+        }
+    }
+
     public static boolean saveNow(long epoch, ContentValues values) {
         synchronized (storageLock) {
             if (epoch != generation.get()) return false;
