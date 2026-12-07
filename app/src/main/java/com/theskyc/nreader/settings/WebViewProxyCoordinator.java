@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import androidx.webkit.ProxyConfig;
 import androidx.webkit.ProxyController;
@@ -33,10 +34,16 @@ public final class WebViewProxyCoordinator {
     private WebViewProxyCoordinator() { }
 
     public static void apply(@NonNull Context context, @NonNull Consumer<Boolean> callback) {
+        apply(context, callback, MAIN_EXECUTOR);
+    }
+
+    @VisibleForTesting
+    static void apply(@NonNull Context context, @NonNull Consumer<Boolean> callback,
+                      @NonNull Executor callbackExecutor) {
         Context appContext = context.getApplicationContext();
         ProxyConfiguration configuration = Global.getProxyConfiguration(appContext);
         MAIN.post(() -> {
-            QUEUE.addLast(new Request(appContext, configuration, callback));
+            QUEUE.addLast(new Request(appContext, configuration, callback, callbackExecutor));
             applyNext();
         });
     }
@@ -93,10 +100,10 @@ public final class WebViewProxyCoordinator {
             ProxyController controller = ProxyController.getInstance();
             switch (configuration.mode) {
                 case FOLLOW_SYSTEM:
-                    controller.clearProxyOverride(MAIN_EXECUTOR, onApplied);
+                    controller.clearProxyOverride(request.callbackExecutor, onApplied);
                     break;
                 case DIRECT:
-                    controller.setProxyOverride(new ProxyConfig.Builder().addDirect().build(), MAIN_EXECUTOR, onApplied);
+                    controller.setProxyOverride(new ProxyConfig.Builder().addDirect().build(), request.callbackExecutor, onApplied);
                     break;
                 case HTTP:
                     String host = configuration.host.indexOf(':') >= 0
@@ -105,7 +112,7 @@ public final class WebViewProxyCoordinator {
                         .addProxyRule(host + ":" + configuration.port)
                         .removeImplicitRules()
                         .build();
-                    controller.setProxyOverride(proxy, MAIN_EXECUTOR, onApplied);
+                    controller.setProxyOverride(proxy, request.callbackExecutor, onApplied);
                     break;
                 default:
                     finish(request, false, true);
@@ -140,14 +147,16 @@ public final class WebViewProxyCoordinator {
         final Context context;
         final ProxyConfiguration configuration;
         final Consumer<Boolean> callback;
+        final Executor callbackExecutor;
         final AtomicBoolean reported = new AtomicBoolean();
         final AtomicBoolean operationCompleted = new AtomicBoolean();
         final AtomicBoolean timedOut = new AtomicBoolean();
 
-        Request(Context context, ProxyConfiguration configuration, Consumer<Boolean> callback) {
+        Request(Context context, ProxyConfiguration configuration, Consumer<Boolean> callback, Executor callbackExecutor) {
             this.context = context;
             this.configuration = configuration;
             this.callback = callback;
+            this.callbackExecutor = callbackExecutor;
         }
     }
 }

@@ -1,6 +1,7 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.settings;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
@@ -27,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
@@ -138,6 +140,55 @@ public class WebViewProxyDeviceTest {
             assertFalse("An outdated system route must not be released", ready.get());
         } finally {
             releaseMain.countDown();
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void timedOutOverrideBlocksUntilItsLateCallbackArrives() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        AtomicReference<WebView> view = new AtomicReference<>();
+        AtomicReference<Runnable> delayedCallback = new AtomicReference<>();
+        CountDownLatch callbackCaptured = new CountDownLatch(1);
+        CountDownLatch failed = new CountDownLatch(1);
+        CountDownLatch queuedCompleted = new CountDownLatch(1);
+        AtomicInteger reports = new AtomicInteger();
+        AtomicBoolean result = new AtomicBoolean(true);
+        AtomicBoolean queuedResult = new AtomicBoolean(true);
+        Handler main = new Handler(Looper.getMainLooper());
+        try {
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            instrumentation.runOnMainSync(() -> view.set(new WebView(context)));
+            WebViewProxyCoordinator.apply(context, success -> {
+                result.set(success);
+                reports.incrementAndGet();
+                failed.countDown();
+            }, command -> {
+                delayedCallback.set(command);
+                callbackCaptured.countDown();
+            });
+            assertTrue("WebView did not finish applying the override", callbackCaptured.await(10, TimeUnit.SECONDS));
+            WebViewProxyCoordinator.apply(context, success -> {
+                queuedResult.set(success);
+                queuedCompleted.countDown();
+            });
+            assertFalse("A queued verification must wait for the pending override",
+                queuedCompleted.await(1, TimeUnit.SECONDS));
+            assertTrue("The pending override did not time out", failed.await(20, TimeUnit.SECONDS));
+            assertFalse(result.get());
+            assertTrue(queuedCompleted.await(5, TimeUnit.SECONDS));
+            assertFalse("Queued verification must be blocked after timeout", queuedResult.get());
+            assertFalse("New verification must be blocked while the callback is pending", apply(context));
+            main.post(delayedCallback.getAndSet(null));
+            assertTrue("Verification should resume after the late callback", apply(context));
+            assertEquals("A timed-out request must only report once", 1, reports.get());
+        } finally {
+            Runnable pending = delayedCallback.getAndSet(null);
+            if (pending != null) main.post(pending);
+            if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
             Global.saveProxyConfiguration(context, previous);
         }
     }
