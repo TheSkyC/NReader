@@ -119,6 +119,41 @@ public class ProxyConfigurationTest {
         }
     }
 
+    @Test public void redirectBeforeProxyChallengeStillAuthenticates() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try (ServerSocket proxy = new ServerSocket(0)) {
+            proxy.setSoTimeout(5000);
+            Future<Boolean> receivedCredentials = worker.submit(() -> {
+                boolean authorized = false;
+                for (int attempt = 0; attempt < 3; attempt++) {
+                    try (Socket connection = proxy.accept()) {
+                        connection.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) {
+                            if (line.equalsIgnoreCase("Proxy-Authorization: Basic dXNlcjpwYXNz")) authorized = true;
+                        }
+                        String response = attempt == 0
+                            ? "HTTP/1.1 302 Found\r\nLocation: http://example.invalid/redirected\r\n"
+                            : attempt == 1 ? "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"test\"\r\n"
+                            : "HTTP/1.1 200 OK\r\n";
+                        connection.getOutputStream().write((response + "Content-Length: 0\r\nConnection: close\r\n\r\n")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    }
+                }
+                return authorized;
+            });
+            OkHttpClient client = ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "pass", 1L)
+                .applyTo(new OkHttpClient.Builder()).callTimeout(5, TimeUnit.SECONDS).build();
+            try (okhttp3.Response response = client.newCall(new Request.Builder().url("http://example.invalid/").build()).execute()) {
+                assertEquals(200, response.code());
+            }
+            assertTrue(receivedCredentials.get(5, TimeUnit.SECONDS));
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
     @Test public void originAuthenticationChallengeDoesNotSendProxyCredentials() throws Exception {
         ExecutorService worker = Executors.newSingleThreadExecutor();
         try (ServerSocket proxy = new ServerSocket(0)) {

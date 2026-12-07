@@ -159,7 +159,7 @@ public final class ProxyConfiguration {
         if (username == null || password == null) return Authenticator.NONE;
         return (Route route, Response response) -> {
             if (route == null || !configuredProxy.equals(route.proxy()) || response.code() != 407
-                || responseCount(response) >= 2) return null;
+                || proxyChallengeCount(response) >= 2) return null;
             Request request = response.request();
             return request.newBuilder()
                 .header("Proxy-Authorization", okhttp3.Credentials.basic(username, password))
@@ -167,9 +167,11 @@ public final class ProxyConfiguration {
         };
     }
 
-    private static int responseCount(Response response) {
-        int count = 1;
-        for (Response prior = response.priorResponse(); prior != null; prior = prior.priorResponse()) count++;
+    private static int proxyChallengeCount(Response response) {
+        int count = response.code() == 407 ? 1 : 0;
+        for (Response prior = response.priorResponse(); prior != null; prior = prior.priorResponse()) {
+            if (prior.code() == 407) count++;
+        }
         return count;
     }
 
