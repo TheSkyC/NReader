@@ -329,6 +329,20 @@ public final class DownloadTaskStore {
         }
     }
 
+    public static boolean hasUnsettledArchiveAttempt(long epoch, int id, String taskId) {
+        if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")) return false;
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            SQLiteDatabase db = Database.getDatabase();
+            if (db == null || !db.isOpen()) return false;
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery"},
+                "id_gallery=? AND task_id=? AND archive_state IN ('REQUESTING','UNKNOWN')",
+                new String[]{Integer.toString(id), taskId}, null, null, null)) {
+                return cursor.moveToFirst();
+            }
+        }
+    }
+
     @Nullable
     public static String archiveAttemptId(long epoch, int id, String taskId) {
         if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")) return null;

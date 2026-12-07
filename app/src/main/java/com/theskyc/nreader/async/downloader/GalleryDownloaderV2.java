@@ -810,6 +810,10 @@ public class GalleryDownloaderV2 {
             if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING
                 || status == Status.NOT_STARTED || hasUnrepresentableRetry()
                 || failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN || archiveResumeBlocked) return;
+            if (downloadMode == DownloadMode.ARCHIVE_ZIP
+                && (archivePhase == ArchivePhase.REQUESTING_ARCHIVE
+                    || archivePhase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN
+                    || DownloadTaskStore.hasUnsettledArchiveAttempt(taskGeneration, id, taskId))) return;
             boolean waiting = retryWaitMillis() > 0;
             boolean failed = status == Status.FAILED;
             if (working) restartRequested = true;

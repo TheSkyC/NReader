@@ -161,6 +161,26 @@ public class ArchiveAttemptStoreTest {
     }
 
     @Test
+    public void unsettledArchiveAttemptRemainsProtectedUntilItIsCleared() throws Exception {
+        GalleryDownloaderV2 downloader = DownloadTaskStore.load(context).get(0).downloader();
+        String attempt = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
+        assertNotNull(attempt);
+        downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.PAUSED, downloader.getStatus());
+        assertTrue(DownloadTaskStore.hasUnsettledArchiveAttempt(generation, 923, taskId()));
+
+        assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.PAUSED, downloader.getStatus());
+        assertTrue(DownloadTaskStore.hasUnsettledArchiveAttempt(generation, 923, taskId()));
+        String retryAttempt = DownloadTaskStore.beginExplicitArchiveRetry(generation, 923, taskId(), attempt, BINDING);
+        assertNotNull(retryAttempt);
+        assertTrue(DownloadTaskStore.failArchiveAttempt(generation, 923, taskId(), retryAttempt, BINDING));
+        assertFalse(DownloadTaskStore.hasUnsettledArchiveAttempt(generation, 923, taskId()));
+    }
+
+    @Test
     public void snapshotsCannotWriteAttemptFields() {
         task.put("archive_state", "NONE");
         assertThrows(IllegalArgumentException.class, () -> DownloadTaskStore.saveNow(generation, task));
