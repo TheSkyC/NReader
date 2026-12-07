@@ -17,6 +17,9 @@ privacy boundary for in-flight work. Proxy configuration changes rebuild the
 main client while preserving its cookie, API authentication, rate-limit, and
 dispatcher behavior. Independent clients retain their own cookies, redirect
 rules, limits, and timeouts while reading the same proxy configuration.
+The main client loads the stored configuration before it is first built. A
+context-free client created before configuration initialization fails closed;
+it does not assume system routing while the stored mode is unknown.
 
 WebView uses a separate process-wide AndroidX WebKit proxy override. NReader
 applies that override before loading its verification pages. If the WebView

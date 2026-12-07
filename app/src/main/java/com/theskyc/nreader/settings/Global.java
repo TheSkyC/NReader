@@ -88,7 +88,7 @@ public class Global {
     private static SortType sortType;
     private static LocalSortType localSortType;
     private static volatile boolean localPinDownloads;
-    private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.followSystem(0L);
+    private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.unavailable(0L);
     private static volatile ProxyStore proxyStore;
     private static volatile boolean proxyInitialized;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
@@ -450,6 +450,7 @@ public class Global {
     }
 
     public static synchronized void reloadHttpClient(@NonNull Context context) {
+        initProxyConfiguration(context);
         SharedPreferences preferences = context.getSharedPreferences("Login", 0);
         OkHttpClient.Builder builder = proxyConfiguration.applyTo(new OkHttpClient.Builder())
             .cookieJar(
