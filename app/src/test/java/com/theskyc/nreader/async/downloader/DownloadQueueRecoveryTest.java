@@ -492,6 +492,25 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
+    public void archiveSnapshotRetainsPagesForPublicationRecovery() throws Exception {
+        Gallery gallery = new Gallery(context,
+            "{\"id\":735,\"media_id\":\"735\",\"num_pages\":2,"
+                + "\"title\":{\"pretty\":\"Archive snapshot\"},"
+                + "\"pages\":[{\"path\":\"galleries/735/1.jpg\",\"width\":11,\"height\":12},"
+                + "{\"path\":\"galleries/735/2.jpg\",\"width\":13,\"height\":14}]}", null, false);
+        GalleryDownloaderV2 task = new GalleryDownloaderV2(context, gallery, 0, 1);
+        task.configureArchiveDownload();
+        String metadata = task.snapshot().getAsString("metadata");
+        Gallery restored = new Gallery(context, metadata, null, false);
+
+        assertNotNull(metadata);
+        assertEquals(2, restored.getPageCount());
+        assertEquals("https://i1." + com.theskyc.nreader.utility.Utility.getHost()
+            + "/galleries/735/1.jpg", restored.getHighPage(0).toString());
+        assertEquals(13, restored.getGalleryData().getPage(1).getSize().getWidth());
+    }
+
+    @Test
     public void unusableSavedArchiveMetadataBlocksPublicationRecovery() {
         String[] metadata = {
             "{invalid",

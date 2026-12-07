@@ -188,6 +188,7 @@ public class GalleryDownloaderV2 {
             archiveStaging = java.util.UUID.randomUUID().toString().replace("-", "");
             archiveVerifiedPages = 0;
             archiveTotalPages = gallery.getPageCount();
+            metadata = serializeMetadata(true);
         }
     }
 
@@ -245,19 +246,24 @@ public class GalleryDownloaderV2 {
             if (end == -1) end = gallery.getPageCount() - 1;
             start = Math.max(0, Math.min(start, gallery.getPageCount() - 1));
             end = Math.max(start, Math.min(end, gallery.getPageCount() - 1));
-            StringWriter writer = new StringWriter();
-            try {
-                gallery.jsonWrite(writer);
-            } catch (IOException exception) {
-                throw new IllegalArgumentException("Unable to serialize download metadata", exception);
-            }
-            metadata = writer.toString();
+            metadata = serializeMetadata(downloadMode == DownloadMode.ARCHIVE_ZIP);
             if (working) {
                 metadataAttempts = 0;
                 metadataAttemptInFlight = false;
                 persist();
             }
         }
+    }
+
+    private String serializeMetadata(boolean archiveSnapshot) {
+        StringWriter writer = new StringWriter();
+        try {
+            if (archiveSnapshot) gallery.archiveJsonWrite(writer);
+            else gallery.jsonWrite(writer);
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Unable to serialize download metadata", exception);
+        }
+        return writer.toString();
     }
 
     void persist() {
