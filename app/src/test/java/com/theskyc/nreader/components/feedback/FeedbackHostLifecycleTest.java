@@ -719,6 +719,97 @@ public class FeedbackHostLifecycleTest {
     }
 
     @Test
+    public void swipeAcrossActionDismissesWithoutInvokingActionAndDrainsQueue() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        layout(content);
+        AtomicInteger actions = new AtomicInteger();
+        AtomicInteger dismissals = new AtomicInteger();
+        FeedbackCenter.show(activity, new FeedbackMessage("Download stopped", FeedbackMessage.Category.WARNING,
+            FeedbackMessage.Priority.NORMAL, "stopped", 5000, false, "Undo",
+            ignored -> actions.incrementAndGet(), dismissals::incrementAndGet));
+        FeedbackCenter.show(activity, new FeedbackMessage("Next", FeedbackMessage.Category.NEUTRAL,
+            FeedbackMessage.Priority.NORMAL, "next", 5000, false, null, null));
+        layout(content);
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        Rect action = screenBounds(findAction(card));
+        Rect bounds = screenBounds(card);
+        float startX = action.centerX() - bounds.left;
+        float startY = action.centerY() - bounds.top;
+
+        float distance = -card.getWidth() * 0.6f;
+        dragCard(card, startX, startY, distance, distance, MotionEvent.ACTION_UP);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(0, actions.get());
+        assertEquals(1, dismissals.get());
+        assertNull(findText(host, "Download stopped"));
+        assertNotNull(findText(host, "Next"));
+    }
+
+    @Test
+    public void reversedAndCancelledSwipesSettleBeforeRightSwipeDismisses() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        layout(content);
+        FeedbackCenter.show(activity, new FeedbackMessage("Saved", FeedbackMessage.Category.SUCCESS,
+            FeedbackMessage.Priority.NORMAL, "saved", 5000, false, null, null));
+        layout(content);
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        float startX = card.getWidth() / 2f;
+        float startY = card.getHeight() / 2f;
+        float distance = card.getWidth() * 0.6f;
+
+        dragCard(card, startX, startY, distance, card.getWidth() / 16f, MotionEvent.ACTION_UP);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
+        assertEquals(0f, card.getTranslationX(), 0.01f);
+        assertNotNull(findText(host, "Saved"));
+
+        dragCard(card, startX, startY, distance, distance, MotionEvent.ACTION_CANCEL);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
+        assertEquals(0f, card.getTranslationX(), 0.01f);
+        assertNotNull(findText(host, "Saved"));
+
+        dragCard(card, startX, startY, distance, distance, MotionEvent.ACTION_UP);
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
+        assertEquals(0, host.getChildCount());
+    }
+
+    private static void dragCard(View card, float startX, float startY, float distance, float endDistance,
+                                 int terminalEvent) {
+        View host = (View) card.getParent();
+        startX += card.getX();
+        startY += card.getY();
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, startX, startY, 0);
+        MotionEvent firstMove = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_MOVE,
+            startX + distance / 2f, startY, 0);
+        MotionEvent secondMove = MotionEvent.obtain(now, now + 40, MotionEvent.ACTION_MOVE,
+            startX + distance, startY, 0);
+        MotionEvent end = MotionEvent.obtain(now, now + 60, terminalEvent, startX + endDistance, startY, 0);
+        try {
+            assertTrue(host.dispatchTouchEvent(down));
+            assertTrue(host.dispatchTouchEvent(firstMove));
+            assertTrue(host.dispatchTouchEvent(secondMove));
+            assertEquals(distance, card.getTranslationX(), 0.01f);
+            assertTrue(host.dispatchTouchEvent(end));
+        } finally {
+            down.recycle();
+            firstMove.recycle();
+            secondMove.recycle();
+            end.recycle();
+        }
+    }
+
+    @Test
     public void touchFromReplacedCardDoesNotPauseReplacementTimeout() {
         ActivityController<SlotFeedbackActivity> activityController =
             Robolectric.buildActivity(SlotFeedbackActivity.class);

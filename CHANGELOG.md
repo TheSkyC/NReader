@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Keep floating feedback anchored while scrolling and when page controls move.
+- Dismiss floating feedback with a horizontal swipe.
 - Refine onboarding, API checks, downloads, and cache and privacy settings
   across supported interface languages.
 - Reduce release APK size by removing unused PDF export dependency code and data.

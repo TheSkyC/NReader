@@ -364,6 +364,59 @@ public class FeedbackSearchDeviceTest {
         }
     }
 
+    @Test public void horizontalSwipeStartingOnActionDismissesWithoutInvokingIt() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicInteger actions = new AtomicInteger();
+        AtomicInteger dismissals = new AtomicInteger();
+        try {
+            instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity,
+                new FeedbackMessage("Swipe fixture", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                    "device-swipe", 30000, false, "Retry fixture", ignored -> actions.incrementAndGet(),
+                    dismissals::incrementAndGet)));
+            SystemClock.sleep(400);
+            Rect bounds = new Rect();
+            float distance = 160 * context.getResources().getDisplayMetrics().density;
+            instrumentation.runOnMainSync(() -> {
+                View action = findText(activity.findViewById(android.R.id.content), "Retry fixture");
+                assertNotNull(action);
+                assertTrue(action.getGlobalVisibleRect(bounds));
+                int[] root = new int[2];
+                action.getRootView().getLocationOnScreen(root);
+                bounds.offset(root[0], root[1]);
+            });
+            long now = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN,
+                bounds.centerX(), bounds.centerY(), 0);
+            MotionEvent move = MotionEvent.obtain(now, now + 100, MotionEvent.ACTION_MOVE,
+                bounds.centerX() - distance, bounds.centerY(), 0);
+            MotionEvent up = MotionEvent.obtain(now, now + 150, MotionEvent.ACTION_UP,
+                bounds.centerX() - distance, bounds.centerY(), 0);
+            try {
+                instrumentation.sendPointerSync(down);
+                instrumentation.sendPointerSync(move);
+                instrumentation.sendPointerSync(up);
+            } finally {
+                down.recycle();
+                move.recycle();
+                up.recycle();
+            }
+            SystemClock.sleep(250);
+            instrumentation.waitForIdleSync();
+            assertEquals(0, actions.get());
+            assertEquals(1, dismissals.get());
+            instrumentation.runOnMainSync(() ->
+                assertNull(findText(activity.findViewById(android.R.id.content), "Swipe fixture")));
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
     @Test public void actionIsTouchableInCompactSearchWindow() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();

@@ -13,7 +13,9 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.ViewPropertyAnimator;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
@@ -135,10 +137,64 @@ final class FeedbackHostView extends FrameLayout {
 
     private MaterialCardView createCard(FeedbackMessage message, Runnable action) {
         MaterialCardView cardView = new MaterialCardView(activity) {
+            private final int touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
+            private float downX;
+            private float downY;
+            private boolean trackingSwipe;
+            private boolean swiping;
+
             @Override
             public boolean dispatchTouchEvent(MotionEvent event) {
+                if (card != this) return false;
                 handleCardTouch(this, event);
-                return super.dispatchTouchEvent(event);
+                int type = event.getActionMasked();
+                float x = event.getX() + getX();
+                float y = event.getY() + getY();
+                if (type == MotionEvent.ACTION_DOWN) {
+                    downX = x;
+                    downY = y;
+                    trackingSwipe = true;
+                    swiping = false;
+                } else if (type == MotionEvent.ACTION_POINTER_DOWN) {
+                    trackingSwipe = false;
+                    if (swiping) settleSwipe(this);
+                }
+
+                float distance = x - downX;
+                if (type == MotionEvent.ACTION_MOVE && trackingSwipe) {
+                    if (!swiping) {
+                        float vertical = Math.abs(y - downY);
+                        if (vertical > touchSlop && vertical >= Math.abs(distance)) {
+                            trackingSwipe = false;
+                        } else if (Math.abs(distance) > touchSlop) {
+                            MotionEvent cancel = MotionEvent.obtain(event);
+                            cancel.setAction(MotionEvent.ACTION_CANCEL);
+                            super.dispatchTouchEvent(cancel);
+                            cancel.recycle();
+                            animate().withEndAction(null).cancel();
+                            setTranslationY(0f);
+                            swiping = true;
+                        }
+                    }
+                    if (swiping) {
+                        setTranslationX(distance);
+                        float traveled = Math.abs(distance) / Math.max(1, getWidth());
+                        setAlpha(1f - Math.min(0.55f, traveled));
+                    }
+                }
+                if (!swiping) return super.dispatchTouchEvent(event);
+
+                if (type == MotionEvent.ACTION_UP) {
+                    float threshold = Math.min(getWidth() / 3f, dp(96));
+                    if (trackingSwipe && Math.abs(distance) >= threshold) {
+                        dismiss(distance);
+                    } else {
+                        settleSwipe(this);
+                    }
+                } else if (type == MotionEvent.ACTION_CANCEL) {
+                    settleSwipe(this);
+                }
+                return true;
             }
         };
         cardView.setCardBackgroundColor(color(R.attr.colorSurfaceContainerHigh));
@@ -245,6 +301,19 @@ final class FeedbackHostView extends FrameLayout {
     }
 
     private void dismiss() {
+        dismiss(0f);
+    }
+
+    private void settleSwipe(MaterialCardView swipedCard) {
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            swipedCard.animate().translationX(0f).alpha(1f).setDuration(150).start();
+        } else {
+            swipedCard.setTranslationX(0f);
+            swipedCard.setAlpha(1f);
+        }
+    }
+
+    private void dismiss(float swipeDistance) {
         handler.removeCallbacks(timeout);
         getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
         MaterialCardView oldCard = card;
@@ -260,8 +329,15 @@ final class FeedbackHostView extends FrameLayout {
         if (oldCard != null) {
             if (ValueAnimator.areAnimatorsEnabled()) {
                 exitingCard = oldCard;
-                oldCard.animate().alpha(0f).translationY(animationOffset()).setDuration(120)
-                    .withEndAction(complete).start();
+                ViewPropertyAnimator exit = oldCard.animate().alpha(0f).setDuration(120)
+                    .withEndAction(complete);
+                if (swipeDistance == 0f) {
+                    exit.translationX(0f).translationY(animationOffset());
+                } else {
+                    float edge = swipeDistance < 0 ? -oldCard.getRight() : getWidth() - oldCard.getLeft();
+                    exit.translationX(edge);
+                }
+                exit.start();
             } else {
                 complete.run();
             }
