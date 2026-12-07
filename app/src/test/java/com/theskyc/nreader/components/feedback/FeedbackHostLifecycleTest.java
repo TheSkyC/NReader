@@ -302,7 +302,7 @@ public class FeedbackHostLifecycleTest {
         assertNotNull(message);
         assertTrue(message.getGlobalVisibleRect(visible));
         assertTrue(visible.height() >= message.getCompoundPaddingTop() + message.getLayout().getLineBottom(0));
-        ScrollView messageScroll = findScrollView((View) message.getParent().getParent());
+        ScrollView messageScroll = findScrollView((View) message.getParent());
         assertNotNull(messageScroll);
         messageScroll.fullScroll(View.FOCUS_DOWN);
         assertTrue(action.getGlobalVisibleRect(visible));
@@ -316,7 +316,8 @@ public class FeedbackHostLifecycleTest {
         }
         assertTrue(action.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(action), visible);
-        View card = (View) messageScroll.getParent().getParent();
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
         int expandedHeight = Math.round(800 * density);
         for (int pass = 0; pass < 4; pass++) {
             layout(content, width, expandedHeight);
@@ -338,7 +339,7 @@ public class FeedbackHostLifecycleTest {
         ViewGroup content = activity.findViewById(android.R.id.content);
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(300 * density);
-        int height = Math.round(60 * density);
+        int height = Math.round(36 * density);
         String message = "One\nTwo\nThree\nFour\nFive\nSix";
         FeedbackCenter.show(activity, new FeedbackMessage(message, FeedbackMessage.Category.NEUTRAL,
             FeedbackMessage.Priority.NORMAL, "tiny-notice", 5000, false, null, null));
@@ -581,16 +582,79 @@ public class FeedbackHostLifecycleTest {
         assertTrue(action.getHeight() >= action.getLayout().getHeight()
             + action.getCompoundPaddingTop() + action.getCompoundPaddingBottom());
         assertEquals(label.length(), action.getLayout().getLineEnd(action.getLayout().getLineCount() - 1));
-        ScrollView scroll = (ScrollView) action.getParent().getParent().getParent();
-        scroll.fullScroll(View.FOCUS_DOWN);
         TextView message = findText(content, "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
+        ScrollView scroll = findScrollView((View) message.getParent());
+        ScrollView outerScroll = findScrollView(content);
+        if (outerScroll.canScrollVertically(1)) scroll = outerScroll;
+        assertTrue(scroll.canScrollVertically(1));
+        scroll.scrollTo(0, scroll.getChildAt(0).getHeight());
         Rect visible = new Rect();
         assertTrue(message.getGlobalVisibleRect(visible));
         assertEquals(screenBounds(message).bottom, visible.bottom);
-        scroll.fullScroll(View.FOCUS_UP);
+        scroll.scrollTo(0, 0);
         assertTrue(action.getGlobalVisibleRect(visible));
         action.performClick();
         assertEquals(1, actionCalls.get());
+    }
+
+    @Test
+    public void actionableFeedbackAdaptsToWidthWithoutReplacingItsControls() {
+        ActivityController<TestFeedbackActivity> activityController =
+            Robolectric.buildActivity(TestFeedbackActivity.class);
+        controller = activityController;
+        TestFeedbackActivity activity = activityController.setup().get();
+        ViewGroup content = activity.findViewById(android.R.id.content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int wide = Math.round(400 * density);
+        int narrow = Math.round(240 * density);
+        int height = Math.round(600 * density);
+        String label = "Download stopped";
+        FeedbackCenter.show(activity, new FeedbackMessage(label, FeedbackMessage.Category.WARNING,
+            FeedbackMessage.Priority.NORMAL, "stopped", 5000, false, "Undo", ignored -> { }));
+        layout(content, wide, height);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(content, wide, height);
+
+        ViewGroup host = (ViewGroup) content.getChildAt(content.getChildCount() - 1);
+        View card = host.getChildAt(0);
+        TextView message = findText(card, label);
+        MaterialButton action = findAction(card);
+        View close = findDescription(card, activity.getString(R.string.feedback_dismiss));
+        assertEquals(1, message.getLayout().getLineCount());
+        assertEquals(screenBounds(close).centerY(), screenBounds(action).centerY(), 1);
+        assertTrue(screenBounds(action).right <= screenBounds(close).left);
+        assertTrue(action.getHeight() >= Math.round(48 * density));
+        assertTrue(action.requestFocus());
+        int inlineHeight = card.getHeight();
+
+        layout(content, narrow, height);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(content, narrow, height);
+        assertTrue(screenBounds(action).top >= screenBounds(close).bottom);
+        assertTrue(screenBounds(action).top >= screenBounds(message).bottom);
+        assertTrue(card.getHeight() > inlineHeight);
+        assertTrue(action.hasFocus());
+
+        int textWidth = message.getWidth() - message.getCompoundPaddingLeft() - message.getCompoundPaddingRight();
+        int lineCount = message.getLineCount();
+        int shorter = Math.round(400 * density);
+        layout(content, narrow, shorter);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(content, narrow, shorter);
+        assertEquals(textWidth, message.getLayout().getWidth());
+        assertEquals(lineCount, message.getLineCount());
+
+        layout(content, wide, height);
+        content.getViewTreeObserver().dispatchOnGlobalLayout();
+        layout(content, wide, height);
+        assertEquals(inlineHeight, card.getHeight());
+        assertEquals(screenBounds(close).centerY(), screenBounds(action).centerY(), 1);
+        assertTrue(action.hasFocus());
+
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        layout(content, wide, height);
+        assertTrue(screenBounds(close).right <= screenBounds(action).left);
+        assertTrue(screenBounds(action).right <= screenBounds(message).left);
     }
 
     @Test

@@ -12,6 +12,7 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -108,10 +109,16 @@ public class FeedbackSearchDeviceTest {
         AtomicInteger calls = new AtomicInteger();
         AtomicInteger downs = new AtomicInteger();
         AtomicInteger cancels = new AtomicInteger();
+        int duration = 3000;
+        AccessibilityManager accessibility = context.getSystemService(AccessibilityManager.class);
+        int timeout = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && accessibility != null
+            ? accessibility.getRecommendedTimeoutMillis(duration,
+                AccessibilityManager.FLAG_CONTENT_TEXT | AccessibilityManager.FLAG_CONTENT_CONTROLS)
+            : duration;
         try {
             instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(
                 "Unable to load tags", FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
-                "device-cancel-action", 3000, false, "Retry fixture", ignored -> calls.incrementAndGet())));
+                "device-cancel-action", duration, false, "Retry fixture", ignored -> calls.incrementAndGet())));
             SystemClock.sleep(1500);
             Rect bounds = new Rect();
             int[] root = new int[2];
@@ -132,7 +139,7 @@ public class FeedbackSearchDeviceTest {
             MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
             try {
                 instrumentation.sendPointerSync(down);
-                SystemClock.sleep(3500);
+                SystemClock.sleep(timeout + 500L);
                 instrumentation.runOnMainSync(() -> assertNotNull("Pressed feedback must remain visible",
                     findText(activity.findViewById(android.R.id.content), "Unable to load tags")));
                 MotionEvent cancel = MotionEvent.obtain(now, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, y, 0);
@@ -148,7 +155,7 @@ public class FeedbackSearchDeviceTest {
             assertEquals("Action must receive the press", 1, downs.get());
             assertEquals("Action must receive cancellation", 1, cancels.get());
             assertEquals("Cancelled action must not run", 0, calls.get());
-            SystemClock.sleep(3500);
+            SystemClock.sleep(timeout + 500L);
             instrumentation.runOnMainSync(() -> assertNull("Feedback should expire after cancellation",
                 findText(activity.findViewById(android.R.id.content), "Unable to load tags")));
         } finally {
@@ -412,6 +419,56 @@ public class FeedbackSearchDeviceTest {
             assertEquals(1, dismissals.get());
             instrumentation.runOnMainSync(() ->
                 assertNull(findText(activity.findViewById(android.R.id.content), "Swipe fixture")));
+        } finally {
+            instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
+    @Test public void shortActionSharesMessageRowAndLongMessageWrapsAboveAction() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        Database.setDatabase(new DatabaseHelper(context).getWritableDatabase());
+        Global.initFromShared(context);
+        SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
+            new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        String shortMessage = "Stopped";
+        String longMessage = "Too many requests.\nTry again on or after December 7 at 12:16 PM.";
+        try {
+            instrumentation.runOnMainSync(() -> FeedbackCenter.show(activity, new FeedbackMessage(shortMessage,
+                FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.NORMAL, "device-layout",
+                30000, false, "Undo", ignored -> { })));
+            SystemClock.sleep(400);
+            instrumentation.runOnMainSync(() -> {
+                View content = activity.findViewById(android.R.id.content);
+                TextView message = (TextView) findText(content, shortMessage);
+                View action = findText(content, "Undo");
+                assertNotNull(message);
+                assertNotNull(action);
+                Rect textBounds = new Rect();
+                Rect actionBounds = new Rect();
+                assertTrue(message.getGlobalVisibleRect(textBounds));
+                assertTrue(action.getGlobalVisibleRect(actionBounds));
+                assertEquals(1, message.getLineCount());
+                assertEquals(textBounds.centerY(), actionBounds.centerY(), 2);
+                assertTrue(textBounds.right <= actionBounds.left);
+                FeedbackCenter.show(activity, new FeedbackMessage(longMessage, FeedbackMessage.Category.ERROR,
+                    FeedbackMessage.Priority.NORMAL, "device-layout", 30000, false, "Retry fixture", ignored -> { }));
+            });
+            SystemClock.sleep(400);
+            instrumentation.runOnMainSync(() -> {
+                View content = activity.findViewById(android.R.id.content);
+                TextView message = (TextView) findText(content, longMessage);
+                View action = findText(content, "Retry fixture");
+                assertNotNull(message);
+                assertNotNull(action);
+                Rect textBounds = new Rect();
+                Rect actionBounds = new Rect();
+                assertTrue(message.getGlobalVisibleRect(textBounds));
+                assertTrue(action.getGlobalVisibleRect(actionBounds));
+                assertTrue(message.getLineCount() > 1);
+                assertTrue(actionBounds.top >= textBounds.bottom);
+            });
         } finally {
             instrumentation.runOnMainSync(activity::finishAndRemoveTask);
         }
