@@ -16,6 +16,7 @@ import com.theskyc.nreader.files.LocalDownloadState;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -112,6 +113,39 @@ public class DownloadLifecycleTest {
             continueActivation.countDown();
             worker.join(5000);
         }
+    }
+
+    @Test
+    public void pageDownloadRejectsSymlinkedTemporaryFile() throws Exception {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Symlink page", null, 126);
+        File pageFolder = new File(root, "symlink-page");
+        assertTrue(pageFolder.mkdirs());
+        File externalTarget = new File(root, "external-page.bin");
+        byte[] original = new byte[]{4, 5, 6};
+        Files.write(externalTarget.toPath(), original);
+        File temporary = new File(pageFolder, "001.png.part");
+        try {
+            Files.createSymbolicLink(temporary.toPath(), externalTarget.toPath());
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            Assume.assumeTrue("Symbolic links are unavailable", false);
+            return;
+        }
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "folder", pageFolder);
+        AtomicInteger calls = new AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            calls.incrementAndGet();
+            throw new IOException("Unexpected request");
+        }).build();
+
+        boolean saved = org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "savePage",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(GalleryDownloaderV2.PageContainer.class,
+                new GalleryDownloaderV2.PageContainer(1, android.net.Uri.parse("https://example.invalid/1.png"))));
+
+        assertFalse(saved);
+        assertEquals(DownloadFailure.STORAGE, downloader.getFailure());
+        assertEquals(0, calls.get());
+        assertTrue(Files.isSymbolicLink(temporary.toPath()));
+        assertArrayEquals(original, Files.readAllBytes(externalTarget.toPath()));
     }
 
     @Test

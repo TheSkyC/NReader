@@ -31,8 +31,9 @@ import java.io.StringWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.FileOutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
@@ -1453,8 +1454,17 @@ public class GalleryDownloaderV2 {
             PageFile existing = new GalleryFolder(folder).getPage(page.page);
             if (existing != null) filePath = existing;
         }
+        if (Files.isSymbolicLink(filePath.toPath())) {
+            failure = DownloadFailure.STORAGE;
+            return false;
+        }
         if (repairPages == null && filePath.exists() && !isCorrupted(filePath)) return true;
         File temporaryFile = new File(folder, filePath.getName() + ".part");
+        if (Files.isSymbolicLink(temporaryFile.toPath())
+            || temporaryFile.exists() && !temporaryFile.delete()) {
+            failure = DownloadFailure.STORAGE;
+            return false;
+        }
         Call call = Global.getClient(context).newCall(new Request.Builder().url(page.url.toString()).build());
         synchronized (lifecycleLock) {
             if (!isRunning()) return false;
@@ -1474,7 +1484,8 @@ public class GalleryDownloaderV2 {
             long written = 0;
             OutputStream output;
             try {
-                output = new FileOutputStream(temporaryFile);
+                output = Files.newOutputStream(temporaryFile.toPath(), StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE);
             } catch (IOException exception) {
                 failure = DownloadFailure.STORAGE;
                 return false;
@@ -1552,14 +1563,22 @@ public class GalleryDownloaderV2 {
 
     private void createFolder() throws IOException {
         if (Global.DOWNLOADFOLDER == null) throw new IOException("Download storage is unavailable");
+        Path root = Global.DOWNLOADFOLDER.getCanonicalFile().toPath();
         if (repairFolder != null) {
-            String root = Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator;
-            String target = repairFolder.getCanonicalPath();
-            if (!target.startsWith(root) || !repairFolder.isDirectory()
+            Path target = repairFolder.getCanonicalFile().toPath();
+            if (Files.isSymbolicLink(repairFolder.toPath()) || !target.startsWith(root) || target.equals(root) || !repairFolder.isDirectory()
                 || !new File(repairFolder, "." + id).isFile()) throw new IOException("Repair target is unavailable");
             folder = repairFolder;
         } else folder = findFolder(Global.DOWNLOADFOLDER, pathTitle, id);
+        Path target = folder.getCanonicalFile().toPath();
+        if (Files.isSymbolicLink(folder.toPath()) || !target.startsWith(root) || target.equals(root))
+            throw new IOException("Download folder is unsafe");
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Unable to create download folder");
+        File[] children = folder.listFiles();
+        if (children == null) throw new IOException("Unable to inspect download folder");
+        for (File child : children) {
+            if (Files.isSymbolicLink(child.toPath())) throw new IOException("Download folder contains an unsafe link");
+        }
         writeNoMedia();
         createIdFile();
     }
