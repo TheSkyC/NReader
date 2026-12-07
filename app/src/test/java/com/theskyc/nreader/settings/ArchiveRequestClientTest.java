@@ -43,10 +43,18 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -178,6 +186,45 @@ public class ArchiveRequestClientTest {
         assertEquals(1, requests[0]);
         assertEquals(1, delivered[0]);
         assertEquals("NONE", state());
+    }
+
+    @Test public void archiveConnectRespondsToProxyAuthenticationWithoutReplayingPost() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try (ServerSocket proxy = new ServerSocket(0)) {
+            proxy.setSoTimeout(5000);
+            Future<Boolean> authenticatedConnect = worker.submit(() -> {
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try (Socket connection = proxy.accept()) {
+                        connection.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
+                        String firstLine = input.readLine();
+                        if (firstLine == null || !firstLine.startsWith("CONNECT nhentai.net:443 ")) return false;
+                        boolean authorized = false;
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) {
+                            if (line.equalsIgnoreCase("Proxy-Authorization: Basic dXNlcjpwYXNz")) authorized = true;
+                        }
+                        if (attempt == 0) {
+                            connection.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                                + "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                                .getBytes(StandardCharsets.US_ASCII));
+                        } else {
+                            return authorized;
+                        }
+                    }
+                }
+                return false;
+            });
+            Global.client = ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "pass", 1L)
+                .applyTo(new OkHttpClient.Builder()).addInterceptor(new ApiAuthInterceptor(context)).build();
+            assertThrows(IOException.class, () -> ArchiveRequestClient.request(context, epoch, 923, taskId,
+                null, () -> true, (url, expiry, attempt, current) -> fail("No archive response should be delivered")));
+            assertTrue(authenticatedConnect.get(5, TimeUnit.SECONDS));
+            proxy.setSoTimeout(300);
+            assertThrows(SocketTimeoutException.class, proxy::accept);
+        } finally {
+            worker.shutdownNow();
+        }
     }
 
     @Test public void completionDecisionIsEvaluatedOnce() throws Exception {

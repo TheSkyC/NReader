@@ -120,7 +120,7 @@ public final class ArchiveRequestClient {
                 .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(identity, current))
                 .post(ONE_SHOT_EMPTY_BODY).build();
             OkHttpClient.Builder client = Global.getClient(app).newBuilder().cookieJar(CookieJar.NO_COOKIES)
-                .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
+                .authenticator(Authenticator.NONE)
                 .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
                 .addNetworkInterceptor(chain -> {
                     if (chain.call().isCanceled() || !current.getAsBoolean()) throw unavailable();
