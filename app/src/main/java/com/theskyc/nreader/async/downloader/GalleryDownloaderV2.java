@@ -283,10 +283,26 @@ public class GalleryDownloaderV2 {
             ContentValues values = snapshot();
             if (downloadMode == DownloadMode.ARCHIVE_ZIP
                 && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED) {
+                final ArchivePhase savedPhase = archivePhase;
+                final String savedAttempt = archiveAttemptId;
+                final String savedStatus = values.getAsString("state");
+                final String savedFailure = values.getAsString("failure");
                 DownloadTaskStore.execute(() -> {
-                    if (!DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
-                        status.name(), failure.name(), archivePhase.name()))
-                        persistenceFailed(new IllegalStateException("Unable to save archive task state"));
+                    try {
+                        boolean saved;
+                        if (archivePhaseNeedsAttempt(savedPhase)) {
+                            String binding = savedAttempt == null ? null
+                                : DownloadTaskStore.archiveAttemptBinding(taskGeneration, id, taskId, savedAttempt);
+                            saved = DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id,
+                                taskId, savedAttempt, binding, savedStatus, savedFailure, savedPhase.name(),
+                                savedPhase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN ? "UNKNOWN" : "REQUESTING");
+                        } else {
+                            saved = DownloadTaskStore.saveNow(taskGeneration, values);
+                        }
+                        if (!saved) persistenceFailed(new IllegalStateException("Unable to save archive task state"));
+                    } catch (RuntimeException exception) {
+                        persistenceFailed(exception);
+                    }
                 });
                 return;
             }
@@ -311,8 +327,11 @@ public class GalleryDownloaderV2 {
                 && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED
                 && archivePhase != ArchivePhase.WAITING_QUOTA && archivePhase != ArchivePhase.FAILED
                 && archivePhase != ArchivePhase.PAUSED) {
+                String binding = archiveAttemptId == null ? null
+                    : DownloadTaskStore.archiveAttemptBinding(taskGeneration, id, taskId, archiveAttemptId);
                 return DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId,
-                    status.name(), failure.name(), archivePhase.name());
+                    archiveAttemptId, binding, status.name(), failure.name(), archivePhase.name(),
+                    archivePhase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN ? "UNKNOWN" : "REQUESTING");
             }
             return DownloadTaskStore.saveNow(taskGeneration, snapshot());
         } catch (RuntimeException exception) {
@@ -1422,13 +1441,13 @@ public class GalleryDownloaderV2 {
             archiveVerifiedPages = Math.max(0, verifiedPages);
             archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
         }
-        boolean saved = persistNow();
-        if (saved) onUpdate();
-        return saved;
+        onUpdate();
+        return true;
     }
 
     private boolean setArchivePhase(String attemptId, ArchivePhase phase, int verifiedPages, int totalPages) {
         synchronized (lifecycleLock) {
+            archiveAttemptId = attemptId;
             archivePhase = phase;
             archiveVerifiedPages = Math.max(0, verifiedPages);
             archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
@@ -1437,6 +1456,12 @@ public class GalleryDownloaderV2 {
             currentArchiveBinding(), phase.name(), archiveVerifiedPages, archiveTotalPages, archiveStaging);
         if (saved) onUpdate();
         return saved;
+    }
+
+    private static boolean archivePhaseNeedsAttempt(ArchivePhase phase) {
+        return phase == ArchivePhase.REQUESTING_ARCHIVE || phase == ArchivePhase.TRANSFERRING
+            || phase == ArchivePhase.VALIDATING || phase == ArchivePhase.PUBLISHING
+            || phase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN;
     }
 
     @Nullable

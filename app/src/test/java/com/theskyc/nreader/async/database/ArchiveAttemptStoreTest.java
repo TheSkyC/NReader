@@ -181,6 +181,34 @@ public class ArchiveAttemptStoreTest {
     }
 
     @Test
+    public void staleAttemptStatusCannotOverwriteExplicitRetry() {
+        String first = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
+        assertNotNull(first);
+        assertTrue(DownloadTaskStore.updateArchivePhase(generation, 923, taskId(), first, BINDING,
+            "TRANSFERRING", 0, 1, "abcdef0123456789abcdef0123456789"));
+        assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), first));
+
+        String second = DownloadTaskStore.beginExplicitArchiveRetry(generation, 923, taskId(), first, BINDING);
+        assertNotNull(second);
+        assertFalse(DownloadTaskStore.updateArchiveTaskStatus(generation, 923, taskId(), first, BINDING,
+            "PAUSED", "NONE", "TRANSFERRING", "UNKNOWN"));
+        assertTrue(DownloadTaskStore.updateArchivePhase(generation, 923, taskId(), second, BINDING,
+            "REQUESTING_ARCHIVE", 0, 1, "0123456789abcdef0123456789abcdef"));
+
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT state, failure, archive_phase, archive_attempt_id, archive_state, archive_binding "
+                    + "FROM DownloadTasks WHERE id_gallery=923", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("NOT_STARTED", cursor.getString(0));
+            assertEquals("NONE", cursor.getString(1));
+            assertEquals("REQUESTING_ARCHIVE", cursor.getString(2));
+            assertEquals(second, cursor.getString(3));
+            assertEquals("REQUESTING", cursor.getString(4));
+            assertEquals(BINDING, cursor.getString(5));
+        }
+    }
+
+    @Test
     public void snapshotsCannotWriteAttemptFields() {
         task.put("archive_state", "NONE");
         assertThrows(IllegalArgumentException.class, () -> DownloadTaskStore.saveNow(generation, task));

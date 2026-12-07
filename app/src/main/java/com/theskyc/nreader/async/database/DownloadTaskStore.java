@@ -259,7 +259,7 @@ public final class DownloadTaskStore {
             SQLiteDatabase db = Database.getDatabase();
             if (db == null || !db.isOpen()) return null;
             try (Cursor cursor = db.query(TABLE_NAME, new String[]{"archive_binding"},
-                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='REQUESTING'",
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state IN ('REQUESTING','UNKNOWN')",
                 new String[]{Integer.toString(id), taskId, attemptId}, null, null, null)) {
                 if (!cursor.moveToFirst() || cursor.isNull(0)) return null;
                 String binding = cursor.getString(0);
@@ -362,9 +362,15 @@ public final class DownloadTaskStore {
         }
     }
 
-    public static boolean updateArchiveTaskStatus(long epoch, int id, String taskId, String state,
-                                                  String failure, String phase) {
+    public static boolean updateArchiveTaskStatus(long epoch, int id, String taskId,
+                                                  String attemptId, String binding, String state,
+                                                  String failure, String phase,
+                                                  String expectedArchiveState) {
         if (id <= 0 || taskId == null || !taskId.matches("[0-9a-f]{32}")
+            || attemptId == null || !attemptId.matches("[0-9a-f]{32}")
+            || (binding != null && !binding.matches("[0-9a-f]{32}"))
+            || !("REQUESTING".equals(expectedArchiveState) || "UNKNOWN".equals(expectedArchiveState))
+            || (binding == null && !"UNKNOWN".equals(expectedArchiveState))
             || !java.util.Arrays.asList("NOT_STARTED", "DOWNLOADING", "PAUSED", "FAILED", "CANCELED").contains(state)
             || failure == null || phase == null) return false;
         synchronized (storageLock) {
@@ -373,9 +379,13 @@ public final class DownloadTaskStore {
             values.put("state", state);
             values.put("failure", failure);
             values.put("archive_phase", phase);
+            String bindingClause = binding == null ? " AND archive_binding IS NULL" : " AND archive_binding=?";
+            String[] identity = binding == null
+                ? new String[]{Integer.toString(id), taskId, attemptId, expectedArchiveState}
+                : new String[]{Integer.toString(id), taskId, attemptId, binding, expectedArchiveState};
             return Database.getDatabase().update(TABLE_NAME, values,
-                "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP'",
-                new String[]{Integer.toString(id), taskId}) == 1;
+                "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP'"
+                    + " AND archive_attempt_id=?" + bindingClause + " AND archive_state=?", identity) == 1;
         }
     }
 
