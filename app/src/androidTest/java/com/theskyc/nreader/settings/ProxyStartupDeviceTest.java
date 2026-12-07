@@ -15,6 +15,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
@@ -29,6 +31,44 @@ import okhttp3.Request;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStartupDeviceTest {
+    @Test public void damagedStoredConfigurationBlocksStartupUntilExplicitRecovery() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        java.lang.reflect.Field initialized = Global.class.getDeclaredField("proxyInitialized");
+        initialized.setAccessible(true);
+        assumeFalse("Run this test in a fresh instrumentation process", initialized.getBoolean(null));
+        ProxyStore store = new ProxyStore(context);
+        ProxyConfiguration previous = store.load();
+        try (ServerSocket origin = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            origin.setSoTimeout(300);
+            store.save(ProxyConfiguration.http("proxy.invalid", 8080, null, null, 42));
+            try (FileOutputStream output = new FileOutputStream(new File(context.getNoBackupFilesDir(), "proxy.v1"))) {
+                output.write(new byte[] { 'N', 'R', 'P', 1, 0 });
+            }
+            String url = "https://127.0.0.1:" + origin.getLocalPort() + "/startup";
+            OkHttpClient blocked = Global.getClient(context);
+            assertEquals(ProxyConfiguration.Mode.UNAVAILABLE, Global.getProxyConfiguration(context).mode);
+            IOException failure = assertThrows(IOException.class,
+                () -> blocked.newCall(new Request.Builder().url(url).build()).execute());
+            assertEquals("Proxy configuration unavailable", failure.getMessage());
+            assertThrows(SocketTimeoutException.class, origin::accept);
+
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0));
+            okhttp3.Call call = Global.getClient(context).newCall(new Request.Builder().url(url).build());
+            call.enqueue(new okhttp3.Callback() {
+                @Override public void onFailure(okhttp3.Call ignored, IOException exception) { }
+                @Override public void onResponse(okhttp3.Call ignored, okhttp3.Response response) { response.close(); }
+            });
+            origin.setSoTimeout(5000);
+            try (Socket connection = origin.accept()) {
+                assertTrue(connection.isConnected());
+                call.cancel();
+            }
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
     @Test public void firstClientLoadsStoredRouteAndUninitializedClientsFailClosed() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
