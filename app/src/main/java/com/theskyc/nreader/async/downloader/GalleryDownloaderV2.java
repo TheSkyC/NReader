@@ -22,6 +22,9 @@ import com.theskyc.nreader.files.GalleryMetadataWriter;
 import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
+import com.theskyc.nreader.settings.AccountRepository;
+import com.theskyc.nreader.settings.AccountRuntime;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
@@ -1279,13 +1282,31 @@ public class GalleryDownloaderV2 {
             if (resumeProcessing) {
                 String attemptBinding = archiveAttemptId == null ? null
                     : DownloadTaskStore.archiveAttemptBinding(taskGeneration, id, taskId, archiveAttemptId);
+                AccountRepository repository = AccountRuntime.repository();
+                long authGeneration = AuthStore.identityGeneration();
+                long accountGeneration = repository == null ? -1 : repository.identityGeneration();
                 String currentBinding = currentArchiveBinding();
                 if (archiveAttemptId == null || attemptBinding == null || currentBinding == null
                     || !attemptBinding.equals(currentBinding)
                     || !DownloadTaskStore.isArchiveAttemptCurrent(taskGeneration, id, taskId,
-                        archiveAttemptId, attemptBinding))
+                        archiveAttemptId, attemptBinding) || repository == null)
                     throw new IOException("Archive publication attempt is no longer available");
-                publishArchiveFromStaging(staging, archiveAttemptId, current);
+                final String expectedBinding = attemptBinding;
+                final String expectedAttempt = archiveAttemptId;
+                BooleanSupplier resumeCurrent = ArchiveResumeGuard.capture(current, authGeneration,
+                    AuthStore::identityGeneration, accountGeneration,
+                    repository::identityGeneration, expectedBinding, () -> {
+                        synchronized (repository) {
+                            try {
+                                return repository.ensureArchiveBinding(accountGeneration);
+                            } catch (IOException exception) {
+                                return null;
+                            }
+                        }
+                    }, () -> AccountRuntime.repository() == repository
+                        && DownloadTaskStore.isArchiveAttemptCurrent(taskGeneration, id, taskId,
+                            expectedAttempt, expectedBinding));
+                publishArchiveFromStaging(staging, archiveAttemptId, resumeCurrent);
                 published[0] = true;
             } else {
                 String previousAttempt = DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId)
