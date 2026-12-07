@@ -13,6 +13,7 @@ import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -69,5 +70,55 @@ public class ProxyConnectionProbeTest {
         Call call = ProxyConnectionProbe.newCall(ProxyConfiguration.unavailable(1),
             HttpUrl.get("https://example.invalid/"));
         assertThrows(IOException.class, call::execute);
+    }
+
+    @Test public void authenticatedDraftUsesOnlyConfiguredProxy() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket proxy = new ServerSocket(0, 1, loopback);
+             ServerSocket origin = new ServerSocket(0, 1, loopback)) {
+            proxy.setSoTimeout(5000);
+            origin.setSoTimeout(300);
+            Future<Boolean> authenticated = worker.submit(() -> {
+                try (Socket first = proxy.accept()) {
+                    first.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(first.getInputStream(), StandardCharsets.US_ASCII));
+                    if (!input.readLine().startsWith("CONNECT 127.0.0.1:" + origin.getLocalPort() + " ")) return false;
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) {
+                        if (line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)
+                            && !line.equalsIgnoreCase("Proxy-Authorization: Basic dXNlcjpwYXNz")) return false;
+                        if (line.regionMatches(true, 0, "Cookie:", 0, 7)
+                            || line.regionMatches(true, 0, "Authorization:", 0, 14)) return false;
+                    }
+                    first.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                        + "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                }
+                try (Socket second = proxy.accept()) {
+                    second.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(second.getInputStream(), StandardCharsets.US_ASCII));
+                    if (!input.readLine().startsWith("CONNECT 127.0.0.1:" + origin.getLocalPort() + " ")) return false;
+                    boolean hasCredentials = false;
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) {
+                        if (line.equalsIgnoreCase("Proxy-Authorization: Basic dXNlcjpwYXNz")) hasCredentials = true;
+                        if (line.regionMatches(true, 0, "Cookie:", 0, 7)
+                            || line.regionMatches(true, 0, "Authorization:", 0, 14)) return false;
+                    }
+                    second.getOutputStream().write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                    return hasCredentials;
+                }
+            });
+            ProxyConfiguration draft = ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "pass", 7);
+            Call call = ProxyConnectionProbe.newCall(draft,
+                HttpUrl.get("https://127.0.0.1:" + origin.getLocalPort() + "/check"));
+            assertThrows(IOException.class, call::execute);
+            assertTrue(authenticated.get(5, TimeUnit.SECONDS));
+            assertThrows(SocketTimeoutException.class, origin::accept);
+        } finally {
+            worker.shutdownNow();
+        }
     }
 }
