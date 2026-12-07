@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -134,5 +135,25 @@ public class ArchiveZipInspectorTest {
         File staging = folder.newFolder("wrong-gallery");
         assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(
             zip("meta.json", "1.png", "2.png"), staging, 2, 42, java.util.Arrays.asList("png", "png")));
+    }
+
+    @Test public void rejectsSymlinkedPageTargetWithoutChangingExternalFile() throws Exception {
+        File staging = folder.newFolder("symlink-target");
+        File external = folder.newFile("external-page.png");
+        byte[] original = new byte[]{11, 12, 13};
+        Files.write(external.toPath(), original);
+        File target = new File(staging, "1.png");
+        try {
+            Files.createSymbolicLink(target.toPath(), external.toPath());
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            Assume.assumeTrue("Symbolic links are unavailable", false);
+            return;
+        }
+
+        assertThrows(IOException.class, () -> ArchiveZipInspector.extractPages(
+            zipWithPageCount(1, "meta.json", "1.png"), staging, 1, false));
+
+        org.junit.Assert.assertTrue(Files.isSymbolicLink(target.toPath()));
+        org.junit.Assert.assertArrayEquals(original, Files.readAllBytes(external.toPath()));
     }
 }

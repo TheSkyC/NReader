@@ -5,7 +5,6 @@ import androidx.annotation.NonNull;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
@@ -17,6 +16,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import android.util.JsonReader;
 import android.util.JsonToken;
 import java.io.ByteArrayInputStream;
@@ -92,11 +94,14 @@ public final class ArchiveZipInspector {
                 if (!names.add(normalized.toLowerCase(Locale.US))) throw new IOException("Archive contains duplicate entries");
                 if (!outputNames.add(page + "." + extension))
                     throw new IOException("Archive pages collide after normalization");
-                File target = new File(staging, page + "." + extension).getCanonicalFile();
-                String prefix = staging.getCanonicalPath() + File.separator;
-                if (!target.getPath().startsWith(prefix)) throw new IOException("Archive entry escapes staging");
+                File targetFile = new File(staging, page + "." + extension);
+                if (Files.isSymbolicLink(targetFile.toPath())) throw new IOException("Archive staging contains an unsafe link");
+                Path target = targetFile.getCanonicalFile().toPath();
+                if (!target.startsWith(staging.getCanonicalFile().toPath())) throw new IOException("Archive entry escapes staging");
+                if (targetFile.exists() && !targetFile.delete()) throw new IOException("Unable to reset staged archive page");
                 long written = 0;
-                try (FileOutputStream output = new FileOutputStream(target)) {
+                try (java.io.OutputStream output = Files.newOutputStream(targetFile.toPath(),
+                        StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                     byte[] buffer = new byte[32768];
                     int count;
                     while ((count = zip.read(buffer)) != -1) {
@@ -109,19 +114,19 @@ public final class ArchiveZipInspector {
                     }
                 }
                 if (written == 0) throw new IOException("Archive contains an empty page");
-                if (validateImages) ArchiveImageValidator.validate(target);
+                if (validateImages) ArchiveImageValidator.validate(targetFile);
                 String expectedExtension = expectedExtensions != null && page <= expectedExtensions.size()
                     ? expectedExtensions.get(page - 1) : null;
                 int rank = expectedExtension == null ? extensionRank(extension)
                     : expectedExtension.equals(extension) ? 100 : 0;
                 Integer previousRank = selectedRanks.get(page);
                 if (previousRank == null || rank > previousRank) {
-                    File previous = selectedPages.put(page, target);
+                    File previous = selectedPages.put(page, targetFile);
                     selectedExtensions.put(page, extension);
                     selectedRanks.put(page, rank);
                     if (previous != null && previous.exists() && !previous.delete())
                         throw new IOException("Unable to discard duplicate archive page");
-                } else if (!target.delete()) {
+                } else if (!targetFile.delete()) {
                     throw new IOException("Unable to discard duplicate archive page");
                 }
             }
