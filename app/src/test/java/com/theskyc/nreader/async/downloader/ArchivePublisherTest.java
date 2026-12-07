@@ -15,6 +15,7 @@ import com.theskyc.nreader.api.enums.TitleType;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -209,6 +210,33 @@ public class ArchivePublisherTest {
         assertEquals(java.util.Arrays.asList(1, 2), progress);
         assertFalse(first.exists());
         assertFalse(second.exists());
+    }
+
+    @Test
+    public void rejectsSymlinkedPageDuringPublicationRecovery() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 411);
+        String stagingId = "0123456789abcdef0123456789abcdef";
+        File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(targetFolder.mkdirs());
+        assertTrue(new File(targetFolder, ".nreader-publish-" + stagingId).createNewFile());
+        File externalPage = page(folder.getRoot(), "external-page.png");
+        try {
+            java.nio.file.Files.createSymbolicLink(new File(targetFolder, "1.png").toPath(), externalPage.toPath());
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            Assume.assumeTrue("Symbolic links are unavailable", false);
+            return;
+        }
+        File staging = folder.newFolder("symlink-recovery-staging");
+        File stagedPage = page(staging, "1.png");
+
+        ArchivePublicationException error = assertThrows(ArchivePublicationException.class, () ->
+            ArchivePublisher.publish(gallery, Collections.singletonList(stagedPage), 411,
+                () -> true, ignored -> { }, stagingId));
+
+        assertEquals(ArchivePublicationException.Kind.CONFLICT, error.kind);
+        assertTrue(java.nio.file.Files.isSymbolicLink(new File(targetFolder, "1.png").toPath()));
+        assertArrayEquals(PNG, java.nio.file.Files.readAllBytes(externalPage.toPath()));
+        assertTrue(stagedPage.isFile());
     }
 
     @Test

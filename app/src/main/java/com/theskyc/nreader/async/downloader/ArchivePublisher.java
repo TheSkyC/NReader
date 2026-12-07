@@ -54,6 +54,8 @@ final class ArchivePublisher {
         List<MovedPage> moved = new ArrayList<>();
         try {
             folder = findFolder(Global.DOWNLOADFOLDER, gallery.getPathTitle(), galleryId, ownershipId);
+            if (Files.isSymbolicLink(folder.toPath()))
+                throw storage("Download folder is unsafe", null);
             if (!folder.isDirectory()) {
                 if (!folder.mkdirs() && !folder.isDirectory())
                     throw storage("Unable to create download folder", null);
@@ -140,6 +142,7 @@ final class ArchivePublisher {
         File[] children = folder.listFiles();
         if (children == null) throw storage("Unable to inspect download folder", null);
         for (File child : children) {
+            if (Files.isSymbolicLink(child.toPath())) throw conflict();
             String name = child.getName();
             if (child.isFile() && (name.equals(".nomedia") || name.equals("." + galleryId))) continue;
             if (isOwnershipMarker(name)) {
