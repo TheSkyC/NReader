@@ -146,20 +146,42 @@ public class ArchivePublisherTest {
     }
 
     @Test
-    public void ignoresAValidInterruptedPublicationMarkerDuringLaterPublication() throws Exception {
+    public void resumesOnlyTheMatchingInterruptedPublicationMarker() throws Exception {
         Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 408);
+        String stagingId = "0123456789abcdef0123456789abcdef";
         File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
         assertTrue(targetFolder.mkdirs());
         assertTrue(new File(targetFolder, ".408").createNewFile());
-        assertTrue(new File(targetFolder, ".nreader-publish-0123456789abcdef0123456789abcdef").createNewFile());
+        assertTrue(new File(targetFolder, ".nreader-publish-" + stagingId).createNewFile());
         File staging = folder.newFolder("marker-staging");
         File page = page(staging, "1.png");
 
-        File published = ArchivePublisher.publish(gallery, Collections.singletonList(page), 408);
+        File published = ArchivePublisher.publish(gallery, Collections.singletonList(page), 408,
+            () -> true, ignored -> { }, stagingId);
 
         assertEquals(targetFolder.getCanonicalPath(), published.getCanonicalPath());
         assertTrue(new File(targetFolder, "1.png").isFile());
-        assertTrue(new File(targetFolder, ".nreader-publish-0123456789abcdef0123456789abcdef").isFile());
+        assertTrue(new File(targetFolder, ".nreader-publish-" + stagingId).isFile());
+    }
+
+    @Test
+    public void rejectsMarkerOwnedByAnotherArchiveAttempt() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 410);
+        File targetFolder = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(targetFolder.mkdirs());
+        assertTrue(new File(targetFolder, ".410").createNewFile());
+        String foreignId = "fedcba9876543210fedcba9876543210";
+        assertTrue(new File(targetFolder, ".nreader-publish-" + foreignId).createNewFile());
+        File staging = folder.newFolder("foreign-marker-staging");
+        File page = page(staging, "1.png");
+
+        ArchivePublicationException error = assertThrows(ArchivePublicationException.class, () ->
+            ArchivePublisher.publish(gallery, Collections.singletonList(page), 410,
+                () -> true, ignored -> { }, "0123456789abcdef0123456789abcdef"));
+
+        assertEquals(ArchivePublicationException.Kind.CONFLICT, error.kind);
+        assertTrue(page.isFile());
+        assertTrue(new File(targetFolder, ".nreader-publish-" + foreignId).isFile());
     }
 
     @Test

@@ -142,7 +142,10 @@ final class ArchivePublisher {
         for (File child : children) {
             String name = child.getName();
             if (child.isFile() && (name.equals(".nomedia") || name.equals("." + galleryId))) continue;
-            if (isOwnershipMarker(name)) continue;
+            if (isOwnershipMarker(name)) {
+                if (ownershipMarker != null && child.getCanonicalFile().equals(ownershipMarker.getCanonicalFile())) continue;
+                throw conflict();
+            }
             if (allowExistingPages && ownershipMarker != null && isExpectedPage(child, gallery)) continue;
             throw conflict();
         }
