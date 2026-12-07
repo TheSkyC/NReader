@@ -72,6 +72,18 @@ public class ArchiveTransferClientTest {
         assertFalse(new File(staging, "archive.zip").exists());
     }
 
+    @Test public void failedNewTransferRemovesArchiveFromPreviousAttempt() throws Exception {
+        File staging = newFolder("stale-archive");
+        File staleArchive = new File(staging, "archive.zip");
+        Files.write(staleArchive.toPath(), new byte[]{'P', 'K', 3, 4});
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(url(), staging, policy(32),
+            () -> true, null, request -> fakeCall(request, response(new byte[]{1, 2}, 503, 2))));
+
+        assertFalse(staleArchive.exists());
+        assertFalse(new File(staging, "archive.zip.part").exists());
+    }
+
     @Test public void transferRejectsUrlCredentialsAndFragmentsBeforeOpeningCall() throws Exception {
         File staging = newFolder("invalid-url");
         AtomicBoolean opened = new AtomicBoolean();

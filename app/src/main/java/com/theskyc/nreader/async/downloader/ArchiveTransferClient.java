@@ -155,6 +155,7 @@ public final class ArchiveTransferClient {
         File temporary = new File(staging, "archive.zip.part");
         File result = new File(staging, "archive.zip");
         if (temporary.exists() && !temporary.delete()) throw new IOException("Unable to reset archive staging");
+        if (result.exists() && !result.delete()) throw new IOException("Unable to reset archive staging");
         Request request = new Request.Builder().url(url).get().build();
         Call call = callFactory.newCall(request);
         if (callObserver != null) callObserver.accept(call);
