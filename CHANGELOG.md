@@ -2,17 +2,23 @@
 
 ## Unreleased
 
-- Keep floating feedback anchored while scrolling and when page controls move.
-- Dismiss floating feedback with a horizontal swipe.
-- Fit short feedback and its action on one row when space allows and tighten longer cards.
+## 1.0.0-beta.8 — 2026-12-07
+
+- Add official ZIP downloads for eligible accounts, with account selection,
+  transfer and extraction progress, and safeguards for interrupted requests.
+- Redesign download options and support one-tap downloads with a configurable
+  default. Improve queue fairness, retry deadlines, and recovery after failures.
+- Coordinate API request limits and server cooldowns across browsing, account
+  actions, and downloads, with clearer retry information.
+- Add first-launch setup, optional screen capture protection, and refreshed
+  launcher and lock-screen branding.
+- Download updates directly from the startup prompt, with progress and an option
+  to continue in the background.
+- Keep floating feedback anchored during scrolling, support swipe dismissal,
+  and adapt action layout to available space.
+- Reduce release APK size and memory use during large PDF exports.
 - Refine onboarding, API checks, downloads, and cache and privacy settings
   across supported interface languages.
-- Reduce release APK size by removing unused PDF export dependency code and data.
-- Reduce memory growth during large PDF exports by buffering document streams on disk.
-- Add an optional screen capture protection setting, disabled by default.
-- Refresh the NReader launcher and lock-screen branding, and use a neutral
-  placeholder for missing gallery and reader images. The calculator disguise
-  keeps its separate icon and label.
 
 ## 1.0.0-beta.7 — 2026-12-03
 
