@@ -55,6 +55,59 @@ import kotlin.coroutines.EmptyCoroutineContext;
 
 @RunWith(AndroidJUnit4.class)
 public class UpdateProxyDeviceTest {
+    @Test public void httpsDownloadReachesProxyAndDoesNotFallBackWhenRejected() throws Exception {
+        Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
+        String prefix = "proxy-update-https-test-" + UUID.randomUUID() + "-";
+        Context context = new ContextWrapper(target) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences(prefix + name, mode);
+            }
+        };
+        ProxyConfiguration previous = Global.getProxyConfiguration(target);
+        File previousFolder = Global.UPDATEFOLDER;
+        File folder = new File(target.getCacheDir(), prefix);
+        assertTrue(folder.mkdir());
+        Global.UPDATEFOLDER = folder;
+        UpdateStateStore store = new UpdateStateStore(context);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            proxy.setSoTimeout(5000);
+            origin.setSoTimeout(500);
+            Global.saveProxyConfiguration(target,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            UpdateDownloadRecord record = downloadRecord(folder,
+                "https://127.0.0.1:" + origin.getLocalPort() + "/update.apk");
+            store.save(UpdateState.available(record.getVersion(), 1L));
+            assertTrue(store.claimScheduledDownload(record, 1L));
+            Future<String> routed = worker.submit(() -> {
+                try (Socket socket = proxy.accept()) {
+                    socket.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                    return request;
+                }
+            });
+            assertEquals(ListenableWorker.Result.failure(), downloadWorker(context, record.getId()).doWork());
+            assertTrue(routed.get(5, TimeUnit.SECONDS).startsWith("CONNECT 127.0.0.1:" + origin.getLocalPort() + " "));
+            assertEquals(UpdatePhase.ERROR, store.load().getPhase());
+            assertThrows(SocketTimeoutException.class, origin::accept);
+        } finally {
+            worker.shutdownNow();
+            store.clear();
+            Global.UPDATEFOLDER = previousFolder;
+            Global.saveProxyConfiguration(target, previous);
+            assertTrue(folder.delete());
+        }
+    }
+
     @Test public void updateDownloadWorkerUsesProxyAndFailsClosed() throws Exception {
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
