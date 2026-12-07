@@ -1,0 +1,35 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import androidx.annotation.NonNull;
+
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.Authenticator;
+import okhttp3.Call;
+import okhttp3.CookieJar;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+
+/** Creates an isolated, cancellable request for an unsaved proxy configuration. */
+public final class ProxyConnectionProbe {
+    private ProxyConnectionProbe() { }
+
+    @NonNull
+    public static Call newCall(@NonNull ProxyConfiguration draft, @NonNull HttpUrl endpoint) {
+        if (!endpoint.isHttps() || !endpoint.username().isEmpty() || !endpoint.password().isEmpty()
+            || endpoint.fragment() != null) {
+            throw new IllegalArgumentException("Invalid proxy test endpoint");
+        }
+        OkHttpClient client = draft.applyTo(new OkHttpClient.Builder())
+            .cookieJar(CookieJar.NO_COOKIES)
+            .authenticator(Authenticator.NONE)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .build();
+        return client.newCall(new Request.Builder().url(endpoint).get().build());
+    }
+}
