@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.view.ViewCompat;
@@ -287,8 +288,7 @@ public class FeedbackSearchDeviceTest {
             SystemClock.sleep(1500);
             instrumentation.runOnMainSync(() -> {
                 View input = ((InlineSearchBar) activity.findViewById(R.id.toolbar)).getEditText();
-                assertEquals("The compact fallback must be active", View.INVISIBLE,
-                    activity.findViewById(R.id.search_feedback_space).getVisibility());
+                assertNotNull(findText(activity.findViewById(android.R.id.content), "Unable to load tags"));
                 assertTrue("Feedback must preserve accessibility focus", input.isAccessibilityFocused());
             });
         } finally {
@@ -296,7 +296,7 @@ public class FeedbackSearchDeviceTest {
         }
     }
 
-    @Test public void draggingFeedbackScrollsCompactSearchPage() {
+    @Test public void draggingLongFeedbackScrollsOnlyTheCard() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
@@ -304,12 +304,14 @@ public class FeedbackSearchDeviceTest {
         Global.initFromShared(context);
         SearchActivity activity = (SearchActivity) instrumentation.startActivitySync(
             new Intent(context, SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        String message = "One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight\nNine\nTen\nEleven\nTwelve";
         try {
             instrumentation.runOnMainSync(() -> {
-                activity.getWindow().setLayout(800, 600);
+                float density = activity.getResources().getDisplayMetrics().density;
+                activity.getWindow().setLayout(Math.round(300 * density), Math.round(230 * density));
                 activity.findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
-                ((InlineSearchBar) activity.findViewById(R.id.toolbar)).show();
-                FeedbackCenter.show(activity, new FeedbackMessage("Unable to load tags",
+                activity.findViewById(R.id.search_page).setMinimumHeight(Math.round(480 * density));
+                FeedbackCenter.show(activity, new FeedbackMessage(message,
                     FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "device-scroll-error",
                     30000, false, "Retry fixture", ignored -> { }));
             });
@@ -317,11 +319,18 @@ public class FeedbackSearchDeviceTest {
             instrumentation.waitForIdleSync();
             NestedScrollView page = activity.findViewById(R.id.search_page_scroll);
             AtomicReference<Rect> target = new AtomicReference<>();
+            AtomicReference<ScrollView> scroll = new AtomicReference<>();
             instrumentation.runOnMainSync(() -> {
-                View text = findText(activity.findViewById(android.R.id.content), "Unable to load tags");
+                View text = findText(activity.findViewById(android.R.id.content), message);
                 assertNotNull(text);
-                assertEquals(View.INVISIBLE, activity.findViewById(R.id.search_feedback_space).getVisibility());
-                assertTrue("Search page must be scrollable", page.canScrollVertically(1));
+                View parent = text;
+                while (parent.getParent() instanceof View && !(parent instanceof ScrollView)) {
+                    parent = (View) parent.getParent();
+                }
+                assertTrue(parent instanceof ScrollView);
+                scroll.set((ScrollView) parent);
+                assertTrue(scroll.get().canScrollVertically(1));
+                assertTrue(page.canScrollVertically(1));
                 Rect bounds = new Rect();
                 assertTrue(text.getGlobalVisibleRect(bounds));
                 int[] root = new int[2];
@@ -346,8 +355,10 @@ public class FeedbackSearchDeviceTest {
                 up.recycle();
             }
             instrumentation.waitForIdleSync();
-            instrumentation.runOnMainSync(() -> assertTrue("Dragging the feedback should scroll the page",
-                page.getScrollY() > 0));
+            instrumentation.runOnMainSync(() -> {
+                assertTrue(scroll.get().getScrollY() > 0);
+                assertEquals(0, page.getScrollY());
+            });
         } finally {
             instrumentation.runOnMainSync(activity::finishAndRemoveTask);
         }

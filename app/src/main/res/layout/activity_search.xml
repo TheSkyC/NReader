@@ -31,12 +31,6 @@
                     android:hint="@string/search_keyword_hint" />
             </com.google.android.material.appbar.AppBarLayout>
 
-            <View
-                android:id="@+id/search_feedback_space"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:visibility="gone" />
-
             <androidx.core.widget.NestedScrollView
                 android:id="@+id/search_results_scroll"
                 android:layout_width="match_parent"
@@ -49,12 +43,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-
-                    <View
-                        android:id="@+id/search_results_feedback_space"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
 
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/search_content"

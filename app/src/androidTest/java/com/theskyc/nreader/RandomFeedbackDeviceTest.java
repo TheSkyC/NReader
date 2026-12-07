@@ -1,7 +1,6 @@
 package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -29,14 +28,15 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 @RunWith(AndroidJUnit4.class)
 public class RandomFeedbackDeviceTest {
-    @Test public void feedbackKeepsRandomControlsClearAndShuffleTouchable() {
+    @Test public void feedbackIsAnchoredUnderRandomToolbar() {
         verifyRandomControls(false);
     }
 
-    @Test public void compactWindowKeepsRandomControlsClearAndShuffleTouchable() {
+    @Test public void compactWindowKeepsRetryTouchable() {
         verifyRandomControls(true);
     }
 
@@ -60,8 +60,6 @@ public class RandomFeedbackDeviceTest {
                     "device-random-error", 30000, false, "Retry fixture", ignored -> retries.incrementAndGet()));
             });
             SystemClock.sleep(1500);
-            Rect shuffleBounds = new Rect();
-            int[] root = new int[2];
             instrumentation.runOnMainSync(() -> {
                 if (compact) {
                     assertEquals(800, activity.getWindow().getDecorView().getWidth());
@@ -76,54 +74,43 @@ public class RandomFeedbackDeviceTest {
                 assertTrue(card instanceof MaterialCardView);
                 Rect cardBounds = new Rect();
                 assertTrue(card.getGlobalVisibleRect(cardBounds));
-                for (int id : new int[]{R.id.shuffle, R.id.favorite, R.id.share}) {
-                    Rect bounds = new Rect();
-                    assertTrue(activity.findViewById(id).getGlobalVisibleRect(bounds));
-                    assertFalse("Feedback must not cover random controls", Rect.intersects(cardBounds, bounds));
-                }
-                View shuffle = activity.findViewById(R.id.shuffle);
-                assertTrue(shuffle.getGlobalVisibleRect(shuffleBounds));
-                shuffle.getRootView().getLocationOnScreen(root);
+                Rect toolbarBounds = new Rect();
+                assertTrue(activity.findViewById(R.id.toolbar).getGlobalVisibleRect(toolbarBounds));
+                assertTrue(cardBounds.top >= toolbarBounds.bottom);
             });
-            float x = shuffleBounds.centerX() + root[0];
-            float y = shuffleBounds.centerY() + root[1];
-            long now = SystemClock.uptimeMillis();
-            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
-            MotionEvent up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, x, y, 0);
-            try {
-                instrumentation.sendPointerSync(down);
-                instrumentation.sendPointerSync(up);
-            } finally {
-                down.recycle();
-                up.recycle();
-            }
-            SystemClock.sleep(300);
-            assertEquals(1, clicks.get());
-            Rect retryBounds = new Rect();
-            instrumentation.runOnMainSync(() -> {
-                View retry = findText(activity.findViewById(android.R.id.content), "Retry fixture");
-                assertNotNull(retry);
-                assertTrue(retry.getGlobalVisibleRect(retryBounds));
-                assertEquals("Retry must not be clipped horizontally", retry.getWidth(), retryBounds.width());
-                assertEquals("Retry must not be clipped vertically", retry.getHeight(), retryBounds.height());
-                retry.getRootView().getLocationOnScreen(root);
-            });
-            x = retryBounds.centerX() + root[0];
-            y = retryBounds.centerY() + root[1];
-            now = SystemClock.uptimeMillis();
-            down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
-            up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, x, y, 0);
-            try {
-                instrumentation.sendPointerSync(down);
-                instrumentation.sendPointerSync(up);
-            } finally {
-                down.recycle();
-                up.recycle();
-            }
+            tap(instrumentation, () ->
+                findText(activity.findViewById(android.R.id.content), "Retry fixture"));
             SystemClock.sleep(300);
             assertEquals(1, retries.get());
+            tap(instrumentation, () -> activity.findViewById(R.id.shuffle));
+            instrumentation.waitForIdleSync();
+            assertEquals(1, clicks.get());
         } finally {
             instrumentation.runOnMainSync(activity::finishAndRemoveTask);
+        }
+    }
+
+    private static void tap(Instrumentation instrumentation, Supplier<View> target) {
+        Rect bounds = new Rect();
+        instrumentation.runOnMainSync(() -> {
+            View view = target.get();
+            assertNotNull(view);
+            assertTrue(view.getGlobalVisibleRect(bounds));
+            assertEquals(view.getWidth(), bounds.width());
+            assertEquals(view.getHeight(), bounds.height());
+            int[] root = new int[2];
+            view.getRootView().getLocationOnScreen(root);
+            bounds.offset(root[0], root[1]);
+        });
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY(), 0);
+        MotionEvent up = MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, bounds.centerX(), bounds.centerY(), 0);
+        try {
+            instrumentation.sendPointerSync(down);
+            instrumentation.sendPointerSync(up);
+        } finally {
+            down.recycle();
+            up.recycle();
         }
     }
 

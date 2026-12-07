@@ -34,7 +34,7 @@ public final class FeedbackMessage {
     @Nullable public final Action action;
     public final long lifetimeMillis;
     public final boolean deliverAfterNavigation;
-    public final boolean overlay;
+    public final boolean atBottom;
     @Nullable private final Completion completion;
 
     public FeedbackMessage(@NonNull String text, @NonNull Category category,
@@ -55,21 +55,21 @@ public final class FeedbackMessage {
             actionLabel, action, onDismissWithoutAction, false);
     }
 
-    /** Creates feedback that floats over the current screen instead of using a reserved slot. */
+    /** Creates feedback with an explicit bottom placement. */
     public FeedbackMessage(@NonNull String text, @NonNull Category category,
                            @NonNull Priority priority, @Nullable String deduplicationKey,
                            long lifetimeMillis, boolean deliverAfterNavigation,
                            @Nullable String actionLabel, @Nullable Action action,
-                           boolean overlay) {
+                           boolean atBottom) {
         this(text, category, priority, deduplicationKey, lifetimeMillis, deliverAfterNavigation,
-            actionLabel, action, null, overlay);
+            actionLabel, action, null, atBottom);
     }
 
     private FeedbackMessage(@NonNull String text, @NonNull Category category,
                             @NonNull Priority priority, @Nullable String deduplicationKey,
                             long lifetimeMillis, boolean deliverAfterNavigation,
                             @Nullable String actionLabel, @Nullable Action action,
-                            @Nullable Runnable onDismissWithoutAction, boolean overlay) {
+                            @Nullable Runnable onDismissWithoutAction, boolean atBottom) {
         if (text.trim().isEmpty()) throw new IllegalArgumentException("Feedback text must not be empty");
         if (lifetimeMillis <= 0) throw new IllegalArgumentException("Feedback lifetime must be positive");
         if ((actionLabel == null) != (action == null)) {
@@ -88,7 +88,7 @@ public final class FeedbackMessage {
         this.actionLabel = actionLabel;
         this.action = action;
         this.completion = onDismissWithoutAction == null ? null : new Completion(onDismissWithoutAction);
-        this.overlay = overlay;
+        this.atBottom = atBottom;
     }
 
     public boolean isActionable() {

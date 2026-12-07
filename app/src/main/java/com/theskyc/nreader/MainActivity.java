@@ -1073,7 +1073,7 @@ public class MainActivity extends BaseActivity
         showError(text, listener, false);
     }
 
-    private void showError(@Nullable String text, @Nullable View.OnClickListener listener, boolean overlay) {
+    private void showError(@Nullable String text, @Nullable View.OnClickListener listener, boolean atBottom) {
         if (text == null) {
             hideError();
             return;
@@ -1085,7 +1085,7 @@ public class MainActivity extends BaseActivity
                 FeedbackMessage.Priority.IMPORTANT, REQUEST_ERROR_KEY, 8000, false,
                 listener == null ? null : getString(R.string.retry),
                 listener == null ? null : activity -> ((MainActivity) activity).retryRequestError(),
-                overlay));
+                atBottom));
         });
     }
 
