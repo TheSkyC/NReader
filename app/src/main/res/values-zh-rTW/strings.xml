@@ -854,6 +854,8 @@
     <string name="proxy_invalid_host">請輸入不含 URL 或路徑的主機名稱、IPv4 或 IPv6 位址。</string>
     <string name="proxy_invalid_port">請輸入 1 到 65535 之間的連接埠。</string>
     <string name="proxy_invalid_credentials">請輸入使用者名稱和密碼，或同時留白。</string>
+    <string name="proxy_invalid_username_format">請輸入不超過 255 個可列印 ASCII 字元，且不能包含冒號。</string>
+    <string name="proxy_invalid_password_format">請輸入不超過 1024 個可列印 ASCII 字元。</string>
     <string name="proxy_password_kept">除非替換密碼或關閉驗證，否則已儲存的密碼會保留。</string>
     <string name="proxy_privacy_summary">HTTP 代理可能看到目標主機和連線中繼資料。代理密碼會單獨儲存，不會寫入備份。</string>
     <string name="proxy_effective_summary">新請求使用此設定；已開始的請求可能繼續使用之前的路徑。</string>

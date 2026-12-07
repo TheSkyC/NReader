@@ -1020,6 +1020,8 @@
     <string name="proxy_invalid_host">Enter a host name, IPv4 address, or IPv6 address without a URL or path.</string>
     <string name="proxy_invalid_port">Enter a port from 1 to 65535.</string>
     <string name="proxy_invalid_credentials">Enter both a username and password, or leave both blank.</string>
+    <string name="proxy_invalid_username_format">Use up to 255 printable ASCII characters, without a colon.</string>
+    <string name="proxy_invalid_password_format">Use up to 1024 printable ASCII characters.</string>
     <string name="proxy_password_kept">A saved password is kept unless you replace it or clear authentication.</string>
     <string name="proxy_privacy_summary">HTTP proxy traffic can expose the destination host and connection metadata. Proxy passwords are stored separately and are not included in backups.</string>
     <string name="proxy_effective_summary">New requests use this setting. Requests already in progress may finish with the previous route.</string>

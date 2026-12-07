@@ -854,6 +854,8 @@
     <string name="proxy_invalid_host">请输入不带 URL 或路径的主机名、IPv4 或 IPv6 地址。</string>
     <string name="proxy_invalid_port">请输入 1 到 65535 之间的端口。</string>
     <string name="proxy_invalid_credentials">请输入用户名和密码，或同时留空。</string>
+    <string name="proxy_invalid_username_format">请输入不超过 255 个可打印 ASCII 字符，且不能包含冒号。</string>
+    <string name="proxy_invalid_password_format">请输入不超过 1024 个可打印 ASCII 字符。</string>
     <string name="proxy_password_kept">除非替换密码或关闭认证，否则已保存的密码会保留。</string>
     <string name="proxy_privacy_summary">HTTP 代理可能看到目标主机和连接元数据。代理密码单独保存，不会写入备份。</string>
     <string name="proxy_effective_summary">新请求使用此设置；已经开始的请求可能继续使用之前的路径。</string>

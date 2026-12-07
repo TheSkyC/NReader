@@ -52,6 +52,19 @@ public class ProxyConfigurationTest {
         assertThrows(IllegalArgumentException.class, () -> ProxyConfiguration.http("proxy.example", 8080, "u\n", "pass", 0));
     }
 
+    @Test public void validationIdentifiesInvalidField() {
+        assertEquals(ProxyConfiguration.InvalidField.HOST, assertThrows(ProxyConfiguration.ValidationException.class,
+            () -> ProxyConfiguration.http("bad/path", 8080, null, null, 0)).field);
+        assertEquals(ProxyConfiguration.InvalidField.PORT, assertThrows(ProxyConfiguration.ValidationException.class,
+            () -> ProxyConfiguration.http("proxy.example", 65536, null, null, 0)).field);
+        assertEquals(ProxyConfiguration.InvalidField.CREDENTIALS, assertThrows(ProxyConfiguration.ValidationException.class,
+            () -> ProxyConfiguration.http("proxy.example", 8080, "user", null, 0)).field);
+        assertEquals(ProxyConfiguration.InvalidField.USERNAME, assertThrows(ProxyConfiguration.ValidationException.class,
+            () -> ProxyConfiguration.http("proxy.example", 8080, "user:name", "pass", 0)).field);
+        assertEquals(ProxyConfiguration.InvalidField.PASSWORD, assertThrows(ProxyConfiguration.ValidationException.class,
+            () -> ProxyConfiguration.http("proxy.example", 8080, "user", "p\n", 0)).field);
+    }
+
     @Test public void unavailableConfigurationNeverFallsBackToDirect() throws Exception {
         try (ServerSocket directObserver = new ServerSocket(0)) {
             directObserver.setSoTimeout(300);

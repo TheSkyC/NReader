@@ -22,6 +22,21 @@ import okhttp3.Route;
 
 /** Immutable routing settings captured when a network client is created. */
 public final class ProxyConfiguration {
+    public enum InvalidField { HOST, PORT, USERNAME, PASSWORD, CREDENTIALS }
+
+    public static final class ValidationException extends IllegalArgumentException {
+        public final InvalidField field;
+
+        private ValidationException(InvalidField field, String message) {
+            super(message);
+            this.field = field;
+        }
+
+        private ValidationException(InvalidField field, String message, Throwable cause) {
+            super(message, cause);
+            this.field = field;
+        }
+    }
     public enum Mode { FOLLOW_SYSTEM, DIRECT, HTTP, UNAVAILABLE }
 
     public final Mode mode;
@@ -62,13 +77,13 @@ public final class ProxyConfiguration {
                                           long version) {
         String normalizedHost = normalizeHost(host);
         validatePort(port);
-        String normalizedUsername = normalizeCredential(username, "username", 255);
-        String normalizedPassword = normalizeCredential(password, "password", 1024);
+        String normalizedUsername = normalizeCredential(username, InvalidField.USERNAME, 255);
+        String normalizedPassword = normalizeCredential(password, InvalidField.PASSWORD, 1024);
         if ((normalizedUsername == null) != (normalizedPassword == null)) {
-            throw new IllegalArgumentException("Proxy username and password must both be provided");
+            throw new ValidationException(InvalidField.CREDENTIALS, "Proxy username and password must both be provided");
         }
         if (normalizedUsername != null && normalizedUsername.indexOf(':') >= 0) {
-            throw new IllegalArgumentException("Proxy username cannot contain a colon");
+            throw new ValidationException(InvalidField.USERNAME, "Proxy username cannot contain a colon");
         }
         if (version < 0) throw new IllegalArgumentException("Invalid proxy configuration version");
         return new ProxyConfiguration(Mode.HTTP, normalizedHost, port,
@@ -160,35 +175,35 @@ public final class ProxyConfiguration {
 
     @NonNull
     private static String normalizeHost(String value) {
-        if (value == null) throw new IllegalArgumentException("Proxy host is required");
+        if (value == null) throw new ValidationException(InvalidField.HOST, "Proxy host is required");
         String host = value.trim();
         if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
         if (host.isEmpty() || host.length() > 253 || host.indexOf('/') >= 0 || host.indexOf('@') >= 0
             || host.indexOf('?') >= 0 || host.indexOf('#') >= 0 || host.indexOf(':') >= 0 && host.indexOf(']') >= 0) {
-            throw new IllegalArgumentException("Invalid proxy host");
+            throw new ValidationException(InvalidField.HOST, "Invalid proxy host");
         }
         if (host.chars().anyMatch(Character::isWhitespace) || host.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("Invalid proxy host");
+            throw new ValidationException(InvalidField.HOST, "Invalid proxy host");
         }
         try {
             new okhttp3.HttpUrl.Builder().scheme("http").host(host).port(80).build();
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Invalid proxy host", exception);
+            throw new ValidationException(InvalidField.HOST, "Invalid proxy host", exception);
         }
         return host;
     }
 
     private static void validatePort(int port) {
-        if (port < 1 || port > 65535) throw new IllegalArgumentException("Proxy port must be between 1 and 65535");
+        if (port < 1 || port > 65535) throw new ValidationException(InvalidField.PORT, "Proxy port must be between 1 and 65535");
     }
 
     @Nullable
-    private static String normalizeCredential(@Nullable String value, String name, int maxLength) {
+    private static String normalizeCredential(@Nullable String value, InvalidField field, int maxLength) {
         if (value == null) return null;
-        if (value.isEmpty() || value.length() > maxLength) throw new IllegalArgumentException("Invalid proxy " + name);
+        if (value.isEmpty() || value.length() > maxLength) throw new ValidationException(field, "Invalid proxy credential");
         for (int i = 0; i < value.length(); i++) {
             char character = value.charAt(i);
-            if (character < 0x20 || character > 0x7e) throw new IllegalArgumentException("Invalid proxy " + name);
+            if (character < 0x20 || character > 0x7e) throw new ValidationException(field, "Invalid proxy credential");
         }
         return value;
     }

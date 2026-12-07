@@ -1033,15 +1033,32 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             return ProxyConfiguration.http(hostValue, portValue,
                 usernameValue.isEmpty() ? null : usernameValue,
                 passwordValue.isEmpty() ? null : passwordValue, version);
-        } catch (IllegalArgumentException exception) {
-            String message = exception.getMessage() != null && exception.getMessage().contains("port")
-                ? getString(R.string.proxy_invalid_port)
-                : exception.getMessage() != null && exception.getMessage().contains("credential")
-                ? getString(R.string.proxy_invalid_credentials)
-                : getString(R.string.proxy_invalid_host);
-            EditText invalidField = exception.getMessage() != null && exception.getMessage().contains("credential")
-                ? password : host;
-            invalidField.setError(message);
+        } catch (ProxyConfiguration.ValidationException exception) {
+            EditText invalidField;
+            int message;
+            switch (exception.field) {
+                case PORT:
+                    invalidField = port;
+                    message = R.string.proxy_invalid_port;
+                    break;
+                case USERNAME:
+                    invalidField = username;
+                    message = R.string.proxy_invalid_username_format;
+                    break;
+                case PASSWORD:
+                    invalidField = password;
+                    message = R.string.proxy_invalid_password_format;
+                    break;
+                case CREDENTIALS:
+                    invalidField = usernameValue.isEmpty() ? username : password;
+                    message = R.string.proxy_invalid_credentials;
+                    break;
+                default:
+                    invalidField = host;
+                    message = R.string.proxy_invalid_host;
+                    break;
+            }
+            invalidField.setError(getString(message));
             invalidField.requestFocus();
             return null;
         }
