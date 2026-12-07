@@ -20,6 +20,8 @@ rules, limits, and timeouts while reading the same proxy configuration.
 The main client loads the stored configuration before it is first built. A
 context-free client created before configuration initialization fails closed;
 it does not assume system routing while the stored mode is unknown.
+Proxy authentication responds only to challenges from the configured HTTP
+proxy, including when a client derived from it changes its proxy.
 
 WebView uses a separate process-wide AndroidX WebKit proxy override. NReader
 applies that override before loading its verification pages. If the WebView

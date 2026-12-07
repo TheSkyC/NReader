@@ -116,9 +116,9 @@ public final class ProxyConfiguration {
                 builder.proxy(Proxy.NO_PROXY).proxyAuthenticator(Authenticator.NONE);
                 break;
             case HTTP:
-                builder.proxy(new Proxy(Proxy.Type.HTTP,
-                    InetSocketAddress.createUnresolved(Objects.requireNonNull(host), port)))
-                    .proxyAuthenticator(proxyAuthenticator());
+                Proxy configuredProxy = new Proxy(Proxy.Type.HTTP,
+                    InetSocketAddress.createUnresolved(Objects.requireNonNull(host), port));
+                builder.proxy(configuredProxy).proxyAuthenticator(proxyAuthenticator(configuredProxy));
                 break;
             case UNAVAILABLE:
                 builder.addInterceptor(chain -> {
@@ -140,10 +140,10 @@ public final class ProxyConfiguration {
     }
 
     @NonNull
-    private Authenticator proxyAuthenticator() {
+    private Authenticator proxyAuthenticator(@NonNull Proxy configuredProxy) {
         if (username == null || password == null) return Authenticator.NONE;
         return (Route route, Response response) -> {
-            if (route == null || route.proxy().type() != Proxy.Type.HTTP || response.code() != 407
+            if (route == null || !configuredProxy.equals(route.proxy()) || response.code() != 407
                 || responseCount(response) >= 2) return null;
             Request request = response.request();
             return request.newBuilder()

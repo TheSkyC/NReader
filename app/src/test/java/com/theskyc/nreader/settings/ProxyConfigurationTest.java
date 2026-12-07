@@ -138,6 +138,51 @@ public class ProxyConfigurationTest {
         }
     }
 
+    @Test public void credentialsAreNotSentToAnotherProxyOnDerivedClient() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try (ServerSocket configuredProxy = new ServerSocket(0); ServerSocket otherProxy = new ServerSocket(0)) {
+            otherProxy.setSoTimeout(5000);
+            Future<Boolean> credentialsSeen = worker.submit(() -> {
+                try (Socket first = otherProxy.accept()) {
+                    first.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(first.getInputStream(), StandardCharsets.US_ASCII));
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) {
+                        if (line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) return true;
+                    }
+                    first.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                        + "Proxy-Authenticate: Basic realm=\"other\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                }
+                otherProxy.setSoTimeout(1000);
+                try (Socket second = otherProxy.accept()) {
+                    second.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(second.getInputStream(), StandardCharsets.US_ASCII));
+                    boolean seen = false;
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) {
+                        if (line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) seen = true;
+                    }
+                    second.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                    return seen;
+                } catch (SocketTimeoutException expected) {
+                    return false;
+                }
+            });
+            OkHttpClient original = ProxyConfiguration.http("127.0.0.1", configuredProxy.getLocalPort(), "user", "pass", 1L)
+                .applyTo(new OkHttpClient.Builder()).callTimeout(5, TimeUnit.SECONDS).build();
+            OkHttpClient derived = original.newBuilder().proxy(new Proxy(Proxy.Type.HTTP,
+                new InetSocketAddress("127.0.0.1", otherProxy.getLocalPort()))).build();
+            try (okhttp3.Response response = derived.newCall(new Request.Builder().url("http://example.invalid/").build()).execute()) {
+                assertEquals(407, response.code());
+            }
+            assertFalse(credentialsSeen.get(5, TimeUnit.SECONDS));
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
     @Test public void rejectedProxyCredentialsDoNotRetryIndefinitelyOrFallBack() throws Exception {
         ExecutorService worker = Executors.newSingleThreadExecutor();
         try (ServerSocket proxy = new ServerSocket(0); ServerSocket origin = new ServerSocket(0)) {
