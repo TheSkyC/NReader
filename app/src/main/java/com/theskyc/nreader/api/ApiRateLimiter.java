@@ -168,13 +168,13 @@ public final class ApiRateLimiter {
         try {
             long date = ZonedDateTime.parse(trimmed, DateTimeFormatter.RFC_1123_DATE_TIME)
                 .toInstant().toEpochMilli();
-            return remaining(date, wallMillis);
+            return date < wallMillis ? -1 : remaining(date, wallMillis);
         } catch (DateTimeParseException | ArithmeticException exception) {
             long date = parseLegacyHttpDate(trimmed, wallMillis,
                 "EEEE, dd-MMM-yy HH:mm:ss zzz", true);
             if (date < 0) date = parseLegacyHttpDate(trimmed, wallMillis,
                 "EEE MMM d HH:mm:ss yyyy", false);
-            return date < 0 ? -1 : remaining(date, wallMillis);
+            return date < 0 || date < wallMillis ? -1 : remaining(date, wallMillis);
         }
     }
 

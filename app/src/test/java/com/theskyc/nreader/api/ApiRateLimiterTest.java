@@ -106,6 +106,7 @@ public class ApiRateLimiterTest {
         assertEquals(3000, ApiRateLimiter.parseRetryAfter("Sun, 06 Nov 1994 08:49:40 GMT", 784111777000L));
         assertEquals(3000, ApiRateLimiter.parseRetryAfter("Sunday, 06-Nov-94 08:49:40 GMT", 784111777000L));
         assertEquals(3000, ApiRateLimiter.parseRetryAfter("Sun Nov  6 08:49:40 1994", 784111777000L));
+        assertEquals(-1, ApiRateLimiter.parseRetryAfter("Sun, 06 Nov 1994 08:49:40 GMT", 784111781000L));
         assertEquals(-1, ApiRateLimiter.parseRetryAfter("Sunday, 31-Feb-94 08:49:40 GMT", 784111777000L));
         assertEquals(Long.MAX_VALUE, ApiRateLimiter.parseRetryAfter("999999999999999999999999", 0));
         assertEquals(-1, ApiRateLimiter.parseRetryAfter("-1", 0));
