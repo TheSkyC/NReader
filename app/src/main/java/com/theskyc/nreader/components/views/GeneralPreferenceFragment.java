@@ -41,6 +41,8 @@ import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 import androidx.biometric.BiometricManager;
 import androidx.core.content.ContextCompat;
 import androidx.core.os.LocaleListCompat;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -111,9 +113,35 @@ import okhttp3.HttpUrl;
 import okhttp3.Response;
 
 public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
+    public static class ProxyDraftModel extends ViewModel {
+        boolean open;
+        boolean saving;
+        boolean failed;
+        long dialogGeneration;
+        int mode;
+        String host;
+        String port;
+        String username;
+        String password;
+        boolean clearAuthentication;
+        @Nullable Runnable listener;
+
+        void clear() {
+            open = false;
+            saving = false;
+            failed = false;
+            host = port = username = password = null;
+            listener = null;
+        }
+
+        @Override protected void onCleared() { clear(); }
+    }
+
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final ExecutorService FAVORITE_PAGE_CACHE_WORKER = Executors.newSingleThreadExecutor();
     private SettingsActivity act;
+    @Nullable private androidx.appcompat.app.AlertDialog proxyDialog;
+    @Nullable private Runnable retainProxyDraft;
     private final AtomicInteger snapshotCheckGeneration = new AtomicInteger();
     private final AtomicInteger favoritePageCacheGeneration = new AtomicInteger();
     private final AtomicInteger favoritePageMetricsGeneration = new AtomicInteger();
@@ -911,6 +939,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
 
     private void showProxyDialog(@NonNull Preference preference) {
         Context context = requireContext();
+        ProxyDraftModel draftModel = new ViewModelProvider(requireActivity()).get(ProxyDraftModel.class);
+        boolean restoring = draftModel.open;
+        draftModel.open = true;
+        long dialogGeneration = ++draftModel.dialogGeneration;
         ProxyConfiguration current = Global.getProxyConfiguration(context);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -945,6 +977,14 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             host.setText(current.host);
             port.setText(String.format(Locale.ROOT, "%d", current.port));
             if (current.username() != null) username.setText(current.username());
+        }
+        if (restoring) {
+            mode.setSelection(draftModel.mode);
+            host.setText(draftModel.host);
+            port.setText(draftModel.port);
+            username.setText(draftModel.username);
+            password.setText(draftModel.password);
+            clearAuthentication.setChecked(draftModel.clearAuthentication);
         }
         content.addView(host);
         content.addView(port);
@@ -981,7 +1021,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         username.addTextChangedListener(draftWatcher);
         password.addTextChangedListener(draftWatcher);
 
-        boolean[] saving = { false };
+        boolean[] saving = { draftModel.saving };
         Runnable updateFields = () -> {
             boolean visible = mode.getSelectedItemPosition() == 2;
             int visibility = visible ? android.view.View.VISIBLE : android.view.View.GONE;
@@ -1021,10 +1061,58 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             .setPositiveButton(R.string.proxy_save, null);
         if (testAvailable) builder.setNeutralButton(R.string.proxy_test, null);
         androidx.appcompat.app.AlertDialog dialog = builder.create();
-        dialog.setOnDismissListener(ignored -> cancelTest.run());
+        proxyDialog = dialog;
+        boolean[] preserveDraft = { false };
+        Runnable[] dialogListener = { null };
+        retainProxyDraft = () -> {
+            preserveDraft[0] = true;
+            draftModel.mode = mode.getSelectedItemPosition();
+            draftModel.host = host.getText().toString();
+            draftModel.port = port.getText().toString();
+            draftModel.username = username.getText().toString();
+            draftModel.password = password.getText().toString();
+            draftModel.clearAuthentication = clearAuthentication.isChecked();
+        };
+        dialog.setOnDismissListener(ignored -> {
+            cancelTest.run();
+            if (draftModel.listener == dialogListener[0]) draftModel.listener = null;
+            if (!preserveDraft[0] && draftModel.dialogGeneration == dialogGeneration) draftModel.clear();
+            if (proxyDialog == dialog) {
+                proxyDialog = null;
+                retainProxyDraft = null;
+            }
+        });
         dialog.setOnShowListener(ignored -> {
             android.widget.Button testButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
             testButtonRef[0] = testButton;
+            android.widget.Button saveButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+            Runnable updateSaving = () -> {
+                saving[0] = draftModel.saving;
+                saveButton.setEnabled(!saving[0]);
+                cancelButton.setEnabled(!saving[0]);
+                if (testButton != null) testButton.setEnabled(!saving[0]);
+                mode.setEnabled(!saving[0]);
+                host.setEnabled(!saving[0]);
+                port.setEnabled(!saving[0]);
+                clearAuthentication.setEnabled(!saving[0]);
+                updateFields.run();
+                dialog.setCancelable(!saving[0]);
+            };
+            dialogListener[0] = () -> {
+                if (!dialog.isShowing()) return;
+                updateSaving.run();
+                if (!draftModel.open) {
+                    updateProxySummary(preference);
+                    dialog.dismiss();
+                } else if (draftModel.failed) {
+                    draftModel.failed = false;
+                    Toast.makeText(context, R.string.proxy_save_failed, Toast.LENGTH_LONG).show();
+                }
+            };
+            draftModel.listener = dialogListener[0];
+            updateSaving.run();
+            if (draftModel.failed) draftModel.listener.run();
             if (testButton != null) testButton.setOnClickListener(view -> {
                 if (testCall[0] != null) {
                     cancelTest.run();
@@ -1074,42 +1162,22 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 ProxyConfiguration draft = readProxyDraft(mode, host, port, username, password,
                     clearAuthentication, current);
                 if (draft == null) return;
-                android.widget.Button saveButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
-                android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
                 cancelTest.run();
                 if (testButton != null) {
                     testButton.setText(R.string.proxy_test);
                     testButton.setEnabled(false);
                 }
-                saving[0] = true;
-                saveButton.setEnabled(false);
-                cancelButton.setEnabled(false);
-                mode.setEnabled(false);
-                host.setEnabled(false);
-                port.setEnabled(false);
-                username.setEnabled(false);
-                password.setEnabled(false);
-                clearAuthentication.setEnabled(false);
-                dialog.setCancelable(false);
-                Global.saveProxyConfigurationAsync(context, draft, failure -> {
-                    if (!dialog.isShowing()) return;
-                    saving[0] = false;
-                    saveButton.setEnabled(true);
-                    cancelButton.setEnabled(true);
-                    if (testButton != null) testButton.setEnabled(true);
-                    mode.setEnabled(true);
-                    host.setEnabled(true);
-                    port.setEnabled(true);
-                    clearAuthentication.setEnabled(true);
-                    updateFields.run();
-                    dialog.setCancelable(true);
-                    if (failure == null) {
-                        updateProxySummary(preference);
-                        dialog.dismiss();
-                    } else {
+                draftModel.saving = true;
+                updateSaving.run();
+                Global.saveProxyConfigurationAsync(context.getApplicationContext(), draft, failure -> {
+                    draftModel.saving = false;
+                    Runnable listener = draftModel.listener;
+                    if (failure == null) draftModel.clear();
+                    else {
                         LogUtility.w("Unable to save proxy settings", failure);
-                        Toast.makeText(context, R.string.proxy_save_failed, Toast.LENGTH_LONG).show();
+                        draftModel.failed = true;
                     }
+                    if (listener != null) listener.run();
                 });
             });
         });
@@ -1212,6 +1280,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     public void onResume() {
         super.onResume();
         if (act == null) return;
+        ProxyDraftModel proxyDraft = new ViewModelProvider(requireActivity()).get(ProxyDraftModel.class);
+        Preference proxyPreference = findPreference(getString(R.string.preference_key_proxy));
+        if (proxyPreference != null && proxyDialog == null) {
+            updateProxySummary(proxyPreference);
+            if (proxyDraft.open) showProxyDialog(proxyPreference);
+        }
         updateCacheClearSummaries();
         updateManagedCacheUsage();
         OnlineFavoriteClient.observe(act, favoriteCacheObserver);
@@ -1956,6 +2030,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     @Override
     public void onDestroy() {
         snapshotCheckGeneration.incrementAndGet();
+        if (proxyDialog != null) {
+            if (requireActivity().isChangingConfigurations() && retainProxyDraft != null) retainProxyDraft.run();
+            proxyDialog.dismiss();
+        }
         super.onDestroy();
     }
 

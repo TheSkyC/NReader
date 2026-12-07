@@ -2,6 +2,7 @@
 package com.theskyc.nreader;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -40,6 +41,61 @@ import java.util.concurrent.TimeUnit;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class ProxyDialogSaveTest {
+    @Test public void recreationKeepsDraftUntilCanceled() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        Intent intent = new Intent(app, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_downloads");
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            Preference preference = controller.get().fragment.findPreference(
+                app.getString(R.string.preference_key_proxy));
+            assertNotNull(preference);
+            preference.performClick();
+            AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+            List<View> views = new ArrayList<>();
+            collect(dialog.getWindow().getDecorView(), views);
+            Spinner mode = null;
+            List<EditText> fields = new ArrayList<>();
+            for (View view : views) {
+                if (view instanceof Spinner) mode = (Spinner) view;
+                if (view instanceof EditText) fields.add((EditText) view);
+            }
+            assertNotNull(mode);
+            assertEquals(4, fields.size());
+            mode.setSelection(2);
+            fields.get(0).setText("proxy.example");
+            fields.get(1).setText("8080");
+            fields.get(2).setText("user");
+            fields.get(3).setText("test-password");
+            controller.recreate();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            AlertDialog restored = (AlertDialog) ShadowDialog.getLatestDialog();
+            assertTrue(restored.isShowing());
+            views.clear();
+            fields.clear();
+            collect(restored.getWindow().getDecorView(), views);
+            for (View view : views) {
+                if (view instanceof Spinner) mode = (Spinner) view;
+                if (view instanceof EditText) fields.add((EditText) view);
+            }
+            assertEquals(2, mode.getSelectedItemPosition());
+            assertEquals(4, fields.size());
+            assertEquals("proxy.example", fields.get(0).getText().toString());
+            assertEquals("8080", fields.get(1).getText().toString());
+            assertEquals("user", fields.get(2).getText().toString());
+            assertEquals("test-password", fields.get(3).getText().toString());
+            restored.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            controller.recreate();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertFalse(restored.isShowing());
+            assertFalse(((AlertDialog) ShadowDialog.getLatestDialog()).isShowing());
+        } finally {
+            SettingsTestSupport.awaitDatabaseWork();
+        }
+    }
+
     @Test public void delayedSelectionDoesNotUnlockFieldsAndFailedSaveRestoresThem() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
@@ -97,6 +153,21 @@ public class ProxyDialogSaveTest {
                 for (EditText field : fields) assertFalse(field.isEnabled());
                 mode.getOnItemSelectedListener().onItemSelected(mode, null, 2, 2);
                 for (EditText field : fields) assertFalse(field.isEnabled());
+                controller.recreate();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+                assertTrue(dialog.isShowing());
+                views.clear();
+                fields.clear();
+                collect(dialog.getWindow().getDecorView(), views);
+                for (View view : views) {
+                    if (view instanceof Spinner) mode = (Spinner) view;
+                    if (view instanceof CheckBox) clear = (CheckBox) view;
+                    if (view instanceof EditText) fields.add((EditText) view);
+                }
+                assertFalse(mode.isEnabled());
+                for (EditText field : fields) assertFalse(field.isEnabled());
+                assertEquals("proxy.example", fields.get(0).getText().toString());
                 release.countDown();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!mode.isEnabled() && System.nanoTime() < deadline) {
