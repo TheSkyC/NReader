@@ -511,6 +511,16 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
+    public void archiveConfigurationRejectsIncompleteGallery() throws Exception {
+        Gallery gallery = new Gallery(context,
+            "{\"id\":736,\"num_pages\":2,\"title\":{\"pretty\":\"Incomplete archive\"},"
+                + "\"pages\":[{\"path\":\"galleries/736/1.jpg\",\"width\":1,\"height\":1}]}", null, false);
+        GalleryDownloaderV2 task = new GalleryDownloaderV2(context, gallery, 0, 0);
+
+        assertThrows(IllegalStateException.class, task::configureArchiveDownload);
+    }
+
+    @Test
     public void unusableSavedArchiveMetadataBlocksPublicationRecovery() {
         String[] metadata = {
             "{invalid",

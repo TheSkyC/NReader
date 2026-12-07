@@ -181,7 +181,10 @@ public class GalleryDownloaderV2 {
 
     public void configureArchiveDownload() {
         synchronized (lifecycleLock) {
-            if (gallery == null || isRepairTask()) throw new IllegalStateException("Archive download requires a complete gallery");
+            if (gallery == null || isRepairTask() || !gallery.isValid()
+                || gallery.getGalleryData().isIncomplete() || gallery.getPageCount() <= 0
+                || gallery.getPageCount() != gallery.getGalleryData().getPages().size())
+                throw new IllegalStateException("Archive download requires a complete gallery");
             if (status != Status.NOT_STARTED) throw new IllegalStateException("Archive download can only be configured before starting");
             downloadMode = DownloadMode.ARCHIVE_ZIP;
             archivePhase = ArchivePhase.QUEUED;
