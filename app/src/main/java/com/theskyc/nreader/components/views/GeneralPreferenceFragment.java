@@ -1041,8 +1041,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             return null;
         }
         String usernameValue = clearAuthentication.isChecked() ? "" : username.getText().toString();
-        String passwordValue = password.getText().toString();
-        if (passwordValue.isEmpty() && current.mode == ProxyConfiguration.Mode.HTTP
+        String passwordValue = clearAuthentication.isChecked() ? "" : password.getText().toString();
+        if (!clearAuthentication.isChecked() && passwordValue.isEmpty() && current.mode == ProxyConfiguration.Mode.HTTP
             && Objects.equals(current.username(), usernameValue)) passwordValue = current.password();
         try {
             return ProxyConfiguration.http(hostValue, portValue,
