@@ -48,10 +48,18 @@ download the APK that matches your device's Android version:
 
 Use JDK 17 or newer, Android SDK platform 36, and the included Gradle wrapper.
 Configure `JAVA_HOME` and `ANDROID_HOME` or an ignored `local.properties` file.
-On Windows, build both debug variants with:
+Build both debug variants:
+
+**Windows (PowerShell)**
 
 ```powershell
 .\gradlew.bat assembleDebug
+```
+
+**Linux**
+
+```sh
+./gradlew assembleDebug
 ```
 
 APKs are saved under `app/build/outputs/apk/`. Debug builds mask gallery covers

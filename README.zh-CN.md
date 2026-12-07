@@ -45,10 +45,18 @@ NReader 是一款 Android 阅读器，目前支持 nhentai。你可以浏览和�
 
 使用 JDK 17 或更高版本、Android SDK 平台 36 和仓库附带的 Gradle Wrapper。
 配置 `JAVA_HOME`，并通过 `ANDROID_HOME` 或已忽略的 `local.properties` 配置 SDK。
-在 Windows 上，可使用以下命令构建两个调试版本：
+构建两个调试版本：
+
+**Windows（PowerShell）**
 
 ```powershell
 .\gradlew.bat assembleDebug
+```
+
+**Linux**
+
+```sh
+./gradlew assembleDebug
 ```
 
 调试行为、签名、测试和发布配置请参阅[开发指南](docs/development.md)。
