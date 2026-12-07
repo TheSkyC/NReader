@@ -945,6 +945,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         content.addView(clearAuthentication);
         content.addView(passwordNotice);
 
+        boolean[] saving = { false };
         Runnable updateFields = () -> {
             boolean visible = mode.getSelectedItemPosition() == 2;
             int visibility = visible ? android.view.View.VISIBLE : android.view.View.GONE;
@@ -956,8 +957,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 ? android.view.View.VISIBLE : android.view.View.GONE);
             passwordNotice.setVisibility(visible && current.username() != null
                 ? android.view.View.VISIBLE : android.view.View.GONE);
-            username.setEnabled(!clearAuthentication.isChecked());
-            password.setEnabled(!clearAuthentication.isChecked());
+            username.setEnabled(!saving[0] && !clearAuthentication.isChecked());
+            password.setEnabled(!saving[0] && !clearAuthentication.isChecked());
         };
         mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) { updateFields.run(); }
@@ -982,6 +983,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 if (draft == null) return;
                 android.widget.Button saveButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
                 android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+                saving[0] = true;
                 saveButton.setEnabled(false);
                 cancelButton.setEnabled(false);
                 mode.setEnabled(false);
@@ -993,6 +995,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 dialog.setCancelable(false);
                 Global.saveProxyConfigurationAsync(context, draft, failure -> {
                     if (!dialog.isShowing()) return;
+                    saving[0] = false;
                     saveButton.setEnabled(true);
                     cancelButton.setEnabled(true);
                     mode.setEnabled(true);
