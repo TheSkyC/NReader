@@ -185,14 +185,14 @@ public final class SearchRateLimitInterceptor implements Interceptor {
     }
 
     private Response proceedWithLimits(Chain chain, Request request, List<ApiRateLimiter.Rule> rules,
-                                       long zeroRetryAfterFallbackMillis) throws IOException {
+                                       long invalidRetryAfterFallbackMillis) throws IOException {
         long wait = limiter.tryAcquire(rules);
         if (wait > 0) throw new ApiRateLimitException(wait, true);
         Response response = chain.proceed(request);
         if (response.code() == 429) {
             String retryAfterHeader = response.header("Retry-After");
-            if (zeroRetryAfterFallbackMillis > 0
-                && ApiRateLimiter.parseRetryAfter(retryAfterHeader, System.currentTimeMillis()) <= 0)
+            if (invalidRetryAfterFallbackMillis > 0
+                && ApiRateLimiter.parseRetryAfter(retryAfterHeader, System.currentTimeMillis()) < 0)
                 retryAfterHeader = null;
             long retryAfter = limiter.onRateLimited(rules, retryAfterHeader);
             response.close();

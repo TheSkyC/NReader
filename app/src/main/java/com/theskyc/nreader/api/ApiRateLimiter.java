@@ -123,7 +123,7 @@ public final class ApiRateLimiter {
         if (key == null || key.isEmpty() || fallbackWindowMillis < 1)
             throw new IllegalArgumentException("Invalid server cooldown");
         long delay = parseRetryAfter(retryAfter, clock.wallMillis());
-        if (delay <= 0) delay = fallbackWindowMillis;
+        if (delay < 0) delay = fallbackWindowMillis;
         delay = Math.max(1000, delay);
         long now = clock.elapsedMillis();
         Bucket bucket = buckets.computeIfAbsent(key, ignored -> new Bucket());
