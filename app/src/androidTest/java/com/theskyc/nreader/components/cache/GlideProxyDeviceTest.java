@@ -9,12 +9,18 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.security.NetworkSecurityPolicy;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.FutureTarget;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.ProxyConfiguration;
 
@@ -32,6 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class GlideProxyDeviceTest {
@@ -60,6 +67,58 @@ public class GlideProxyDeviceTest {
         } finally {
             server.shutdownNow();
             Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void cachedImageRemainsAvailableAfterRouteSwitch() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("127.0.0.1"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        ExecutorService server = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            origin.setSoTimeout(10000);
+            String url = "http://127.0.0.1:" + origin.getLocalPort() + "/image-"
+                + java.util.UUID.randomUUID() + ".png";
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            Future<String> directRequest = server.submit(() -> respond(origin));
+            assertEquals(DataSource.REMOTE, loadWithDiskCache(context, url));
+            assertTrue(directRequest.get(10, TimeUnit.SECONDS).startsWith("GET /image-"));
+
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            assertEquals(DataSource.DATA_DISK_CACHE, loadWithDiskCache(context, url));
+        } finally {
+            server.shutdownNow();
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    private static DataSource loadWithDiskCache(Context context, String url) throws Exception {
+        AtomicReference<DataSource> source = new AtomicReference<>();
+        FutureTarget<Bitmap> target = Glide.with(context).asBitmap().load(url)
+            .skipMemoryCache(true).diskCacheStrategy(DiskCacheStrategy.DATA)
+            .listener(new RequestListener<Bitmap>() {
+                @Override public boolean onLoadFailed(@Nullable GlideException exception, Object model,
+                                                       @NonNull Target<Bitmap> target, boolean first) {
+                    return false;
+                }
+
+                @Override public boolean onResourceReady(@NonNull Bitmap resource, @NonNull Object model,
+                                                          Target<Bitmap> target, @NonNull DataSource dataSource,
+                                                          boolean first) {
+                    source.set(dataSource);
+                    return false;
+                }
+            }).submit();
+        try {
+            Bitmap bitmap = target.get(10, TimeUnit.SECONDS);
+            assertEquals(1, bitmap.getWidth());
+            return source.get();
+        } finally {
+            Glide.with(context).clear(target);
         }
     }
 
