@@ -1,0 +1,89 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
+
+import android.app.Instrumentation;
+import android.content.Context;
+import android.webkit.WebView;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.webkit.WebViewFeature;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+@RunWith(AndroidJUnit4.class)
+public class WebViewProxyDeviceTest {
+    @Test public void webViewUsesHttpProxyForHttpsConnection() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        AtomicReference<WebView> view = new AtomicReference<>();
+        try (ServerSocket proxy = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            proxy.setSoTimeout(15000);
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            CountDownLatch applied = new CountDownLatch(1);
+            AtomicBoolean ready = new AtomicBoolean();
+            instrumentation.runOnMainSync(() -> {
+                WebView webView = new WebView(context);
+                view.set(webView);
+                WebViewProxyCoordinator.apply(context, success -> {
+                    ready.set(success);
+                    if (success) webView.loadUrl("https://proxy-test.invalid/");
+                    applied.countDown();
+                });
+            });
+            assertTrue("WebView proxy application timed out", applied.await(20, TimeUnit.SECONDS));
+            assertTrue("WebView proxy was not applied", ready.get());
+            try (Socket connection = proxy.accept()) {
+                connection.setSoTimeout(5000);
+                BufferedReader request = new BufferedReader(new InputStreamReader(
+                    connection.getInputStream(), StandardCharsets.US_ASCII));
+                assertTrue("Expected an HTTPS CONNECT through the proxy",
+                    request.readLine().startsWith("CONNECT proxy-test.invalid:443 "));
+            }
+        } finally {
+            if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void authenticatedProxyBlocksWebViewVerification() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        try {
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", 8877, "testuser", "testpass", 0L));
+            CountDownLatch applied = new CountDownLatch(1);
+            AtomicBoolean ready = new AtomicBoolean(true);
+            WebViewProxyCoordinator.apply(context, success -> {
+                ready.set(success);
+                applied.countDown();
+            });
+            assertTrue("WebView proxy application timed out", applied.await(20, TimeUnit.SECONDS));
+            assertFalse("Authentication must block WebView verification", ready.get());
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+}
