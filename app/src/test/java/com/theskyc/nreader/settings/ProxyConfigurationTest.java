@@ -9,8 +9,13 @@ import org.junit.Test;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.ServerSocket;
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
 
 public class ProxyConfigurationTest {
     @Test public void defaultModesHaveDistinctRouting() {
@@ -36,5 +41,21 @@ public class ProxyConfigurationTest {
         assertThrows(IllegalArgumentException.class, () -> ProxyConfiguration.http("proxy.example", 8080, null, "pass", 0));
         assertThrows(IllegalArgumentException.class, () -> ProxyConfiguration.http("proxy.example", 8080, "user:name", "pass", 0));
         assertThrows(IllegalArgumentException.class, () -> ProxyConfiguration.http("proxy.example", 8080, "u\n", "pass", 0));
+    }
+
+    @Test public void unavailableConfigurationNeverFallsBackToDirect() throws Exception {
+        try (ServerSocket directObserver = new ServerSocket(0)) {
+            directObserver.setSoTimeout(300);
+            OkHttpClient client = ProxyConfiguration.unavailable(3L)
+                .applyTo(new OkHttpClient.Builder())
+                .callTimeout(2L, TimeUnit.SECONDS)
+                .build();
+            Request request = new Request.Builder()
+                .url("http://127.0.0.1:" + directObserver.getLocalPort() + "/")
+                .build();
+
+            assertThrows(IOException.class, () -> client.newCall(request).execute());
+            assertThrows(SocketTimeoutException.class, directObserver::accept);
+        }
     }
 }

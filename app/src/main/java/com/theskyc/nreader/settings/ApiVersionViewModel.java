@@ -55,7 +55,7 @@ public final class ApiVersionViewModel extends AndroidViewModel {
     private boolean cleared;
 
     public ApiVersionViewModel(@NonNull Application application) {
-        this(application, new ApiVersionCheck());
+        this(application, new ApiVersionCheck(application));
     }
 
     ApiVersionViewModel(@NonNull Application application, ApiVersionCheck check) {

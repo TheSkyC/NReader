@@ -6,6 +6,11 @@ import androidx.annotation.Nullable;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.SocketAddress;
+import java.net.URI;
+import java.io.IOException;
+import java.util.Collections;
 import java.util.Objects;
 
 import okhttp3.Authenticator;
@@ -17,7 +22,7 @@ import okhttp3.Route;
 
 /** Immutable routing settings captured when a network client is created. */
 public final class ProxyConfiguration {
-    public enum Mode { FOLLOW_SYSTEM, DIRECT, HTTP }
+    public enum Mode { FOLLOW_SYSTEM, DIRECT, HTTP, UNAVAILABLE }
 
     public final Mode mode;
     @Nullable public final String host;
@@ -44,6 +49,11 @@ public final class ProxyConfiguration {
     @NonNull
     public static ProxyConfiguration direct(long version) {
         return new ProxyConfiguration(Mode.DIRECT, null, 0, null, null, version);
+    }
+
+    @NonNull
+    public static ProxyConfiguration unavailable(long version) {
+        return new ProxyConfiguration(Mode.UNAVAILABLE, null, 0, null, null, version);
     }
 
     @NonNull
@@ -78,6 +88,8 @@ public final class ProxyConfiguration {
             case HTTP:
                 if (host == null) throw new IllegalArgumentException("Proxy host is required");
                 return http(host, port, username, password, version);
+            case UNAVAILABLE:
+                return unavailable(version);
             default:
                 throw new IllegalArgumentException("Unsupported proxy mode");
         }
@@ -107,6 +119,19 @@ public final class ProxyConfiguration {
                 builder.proxy(new Proxy(Proxy.Type.HTTP,
                     InetSocketAddress.createUnresolved(Objects.requireNonNull(host), port)))
                     .proxyAuthenticator(proxyAuthenticator());
+                break;
+            case UNAVAILABLE:
+                builder.addInterceptor(chain -> {
+                    throw new IOException("Proxy configuration unavailable");
+                }).proxy(null).proxyAuthenticator(Authenticator.NONE).proxySelector(new ProxySelector() {
+                    @Override
+                    public java.util.List<Proxy> select(URI uri) {
+                        return Collections.emptyList();
+                    }
+
+                    @Override
+                    public void connectFailed(URI uri, SocketAddress address, IOException exception) { }
+                });
                 break;
             default:
                 throw new IllegalStateException("Unsupported proxy mode");

@@ -42,7 +42,9 @@ public final class ProxyStore {
     @NonNull
     public ProxyConfiguration load() throws IOException {
         synchronized (LOCK) {
-            if (!file.getBaseFile().exists()) return ProxyConfiguration.followSystem(0L);
+            File base = file.getBaseFile();
+            if (!base.exists() && !new File(base.getPath() + ".bak").exists())
+                return ProxyConfiguration.followSystem(0L);
             try (FileInputStream input = file.openRead(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[1024];
                 int read;

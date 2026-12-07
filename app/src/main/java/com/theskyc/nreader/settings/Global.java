@@ -15,6 +15,8 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -53,6 +55,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 import me.zhanghai.android.fastscroll.FastScrollerBuilder;
 import me.zhanghai.android.fastscroll.PopupTextProvider;
@@ -70,7 +75,7 @@ public class Global {
     private static final String ZIPFOLDER_NAME = "ZIP";
     private static final String BACKUPFOLDER_NAME = "Backup";
     private static final DisplayMetrics lastDisplay = new DisplayMetrics();
-    public static OkHttpClient client = null;
+    public static volatile OkHttpClient client = null;
     public static File MAINFOLDER;
     public static File DOWNLOADFOLDER;
     public static File SCREENFOLDER;
@@ -85,6 +90,9 @@ public class Global {
     private static volatile boolean localPinDownloads;
     private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.followSystem(0L);
     private static volatile ProxyStore proxyStore;
+    private static volatile boolean proxyInitialized;
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static final ExecutorService PROXY_WORKER = Executors.newSingleThreadExecutor();
     private static boolean buttonChangePage, hideMultitask, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
     private static DataUsageType usageMobile, usageWifi;
     private static String lastVersion;
@@ -194,7 +202,7 @@ public class Global {
     }
 
     @NonNull
-    public static OkHttpClient getClient(@NonNull Context context) {
+    public static synchronized OkHttpClient getClient(@NonNull Context context) {
         if (client == null) initHttpClient(context);
         return client;
     }
@@ -441,7 +449,7 @@ public class Global {
         return zoomOneColumn;
     }
 
-    public static void reloadHttpClient(@NonNull Context context) {
+    public static synchronized void reloadHttpClient(@NonNull Context context) {
         SharedPreferences preferences = context.getSharedPreferences("Login", 0);
         OkHttpClient.Builder builder = proxyConfiguration.applyTo(new OkHttpClient.Builder())
             .cookieJar(
@@ -458,19 +466,22 @@ public class Global {
         Login.isLogged(context);
     }
 
-    private static void initProxyConfiguration(@NonNull Context context) {
-        proxyStore = new ProxyStore(context.getApplicationContext());
+    private static synchronized void initProxyConfiguration(@NonNull Context context) {
+        if (proxyInitialized) return;
         try {
-            proxyConfiguration = proxyStore.load();
-        } catch (IOException exception) {
+            ProxyStore store = new ProxyStore(context.getApplicationContext());
+            proxyConfiguration = store.load();
+            proxyStore = store;
+        } catch (IOException | RuntimeException exception) {
             LogUtility.w("Unable to load proxy settings; network clients remain unavailable", exception);
-            proxyConfiguration = ProxyConfiguration.direct(0L);
+            proxyConfiguration = ProxyConfiguration.unavailable(proxyConfiguration.version + 1L);
         }
+        proxyInitialized = true;
     }
 
     @NonNull
     public static ProxyConfiguration getProxyConfiguration(@NonNull Context context) {
-        if (proxyStore == null) initProxyConfiguration(context);
+        if (!proxyInitialized) initProxyConfiguration(context);
         return proxyConfiguration;
     }
 
@@ -480,6 +491,24 @@ public class Global {
         proxyStore.save(configuration);
         proxyConfiguration = configuration;
         reloadHttpClient(context.getApplicationContext());
+    }
+
+    /** Persists and publishes a proxy snapshot away from the UI thread. */
+    public static void saveProxyConfigurationAsync(@NonNull Context context,
+                                                   @NonNull ProxyConfiguration configuration,
+                                                   @NonNull Consumer<IOException> callback) {
+        Context appContext = context.getApplicationContext();
+        PROXY_WORKER.execute(() -> {
+            IOException failure = null;
+            try {
+                saveProxyConfiguration(appContext, configuration);
+            } catch (IOException | RuntimeException exception) {
+                failure = exception instanceof IOException ? (IOException) exception
+                    : new IOException("Unable to save proxy settings", exception);
+            }
+            IOException result = failure;
+            MAIN_HANDLER.post(() -> callback.accept(result));
+        });
     }
 
     @NonNull

@@ -24,15 +24,22 @@ public final class ApiVersionCheck {
     public static final String SOURCE = "https://nhentai.net/api/v2/openapi.json";
     private static final int MAX_BYTES = 4 * 1024 * 1024;
     private final OkHttpClient client;
+    private final Context context;
 
-    public ApiVersionCheck() {
+    ApiVersionCheck() {
         this(new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(30, TimeUnit.SECONDS).build());
     }
 
+    public ApiVersionCheck(Context context) {
+        this.context = context.getApplicationContext();
+        this.client = null;
+    }
+
     ApiVersionCheck(OkHttpClient client) {
         this.client = client;
+        this.context = null;
     }
 
     public static String bundledVersion(Context context) throws IOException {
@@ -48,7 +55,14 @@ public final class ApiVersionCheck {
     }
 
     public Call newCall() {
-        return client.newCall(new Request.Builder().url(SOURCE).header("Accept", "application/json").build());
+        OkHttpClient requestClient = client;
+        if (requestClient == null) {
+            requestClient = Global.applyProxy(context, new OkHttpClient.Builder())
+                .followRedirects(false).followSslRedirects(false)
+                .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS).build();
+        }
+        return requestClient.newCall(new Request.Builder().url(SOURCE).header("Accept", "application/json").build());
     }
 
     public String execute(Call call) throws IOException {

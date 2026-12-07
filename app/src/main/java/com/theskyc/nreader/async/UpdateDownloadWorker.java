@@ -46,7 +46,7 @@ public final class UpdateDownloadWorker extends Worker {
     UpdateDownloadWorker(@NonNull Context context, @NonNull WorkerParameters parameters, @NonNull BooleanSupplier sourceEnabled) {
         super(context, parameters);
         this.sourceEnabled = sourceEnabled;
-        this.client = Global.applyProxy(context, new OkHttpClient.Builder())
+        this.client = new OkHttpClient.Builder()
             .connectTimeout(15L, TimeUnit.SECONDS)
             .readTimeout(60L, TimeUnit.SECONDS)
             .writeTimeout(60L, TimeUnit.SECONDS)
@@ -100,8 +100,9 @@ public final class UpdateDownloadWorker extends Worker {
                     throw new IOException("Existing update artifact failed verification");
                 }
             } else {
-                OkHttpClient requestClient = record.getUrl().regionMatches(true, 0, "http:", 0, 5)
-                    ? client.newBuilder().followRedirects(false).build() : client;
+                OkHttpClient.Builder requestBuilder = Global.applyProxy(context, client.newBuilder());
+                if (record.getUrl().regionMatches(true, 0, "http:", 0, 5)) requestBuilder.followRedirects(false);
+                OkHttpClient requestClient = requestBuilder.build();
                 call = requestClient.newCall(new Request.Builder().url(record.getUrl())
                     .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME).build());
                 if (isStopped()) call.cancel();

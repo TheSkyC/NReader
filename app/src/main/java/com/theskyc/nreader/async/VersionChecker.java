@@ -110,7 +110,7 @@ public class VersionChecker {
                            boolean startCheck, @Nullable AvailablePrompt availablePrompt) {
         boolean withPrerelease = Global.isEnableBeta();
         this.context = context;
-        this.updateClient = Global.applyProxy(context, new OkHttpClient.Builder())
+        this.updateClient = new OkHttpClient.Builder()
             .connectTimeout(15L, TimeUnit.SECONDS)
             .readTimeout(60L, TimeUnit.SECONDS)
             .writeTimeout(60L, TimeUnit.SECONDS)
@@ -151,7 +151,7 @@ public class VersionChecker {
             .header("Accept", "application/json")
             .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME);
         if (conditional && cache.etag != null) request.header("If-None-Match", cache.etag);
-        metadataCall = UpdateRequestClient.newCall(updateClient, request.build());
+        metadataCall = UpdateRequestClient.newCall(context, updateClient, request.build());
         metadataCall.enqueue(new Callback() {
             @Override public void onFailure(@NonNull Call call, @NonNull IOException exception) {
                 if (call.isCanceled() || call != metadataCall || cancelled || !UpdateCheckCoordinator.isCurrent(checkGeneration)) return;
@@ -206,7 +206,7 @@ public class VersionChecker {
         if (useConditionalRequest && cache.etag != null) {
             request.header("If-None-Match", cache.etag);
         }
-        metadataCall = UpdateRequestClient.newCall(updateClient, request.build());
+        metadataCall = UpdateRequestClient.newCall(context, updateClient, request.build());
         metadataCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
@@ -286,7 +286,7 @@ public class VersionChecker {
             return;
         }
         if (manifestCall != null) manifestCall.cancel();
-        manifestCall = UpdateRequestClient.newCall(updateClient, new Request.Builder()
+        manifestCall = UpdateRequestClient.newCall(context, updateClient, new Request.Builder()
             .url(apiRelease.manifestUrl)
             .header("Accept", "application/json")
             .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME)
