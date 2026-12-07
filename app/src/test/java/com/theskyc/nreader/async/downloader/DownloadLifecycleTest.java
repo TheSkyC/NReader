@@ -3,6 +3,7 @@ package com.theskyc.nreader.async.downloader;
 
 import android.app.Application;
 import android.content.Context;
+import android.graphics.Bitmap;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -29,6 +30,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
@@ -146,6 +148,39 @@ public class DownloadLifecycleTest {
         assertEquals(0, calls.get());
         assertTrue(Files.isSymbolicLink(temporary.toPath()));
         assertArrayEquals(original, Files.readAllBytes(externalTarget.toPath()));
+    }
+
+    @Test
+    public void ordinaryPageDownloadDoesNotOverwriteValidTargetCreatedDuringRequest() throws Exception {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Racing page", null, 127);
+        File pageFolder = new File(root, "racing-page");
+        assertTrue(pageFolder.mkdirs());
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "folder", pageFolder);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "status", GalleryDownloaderV2.Status.DOWNLOADING);
+        byte[] existing = encodedPixel(0xffff0000);
+        byte[] response = encodedPixel(0xff0000ff);
+        File target = new File(pageFolder, "001.png");
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            Files.write(target.toPath(), existing);
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(ResponseBody.create(null, response)).build();
+        }).build();
+
+        boolean saved = org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "savePage",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(GalleryDownloaderV2.PageContainer.class,
+                new GalleryDownloaderV2.PageContainer(1, android.net.Uri.parse("https://example.invalid/1.png"))));
+
+        assertTrue(saved);
+        assertArrayEquals(existing, Files.readAllBytes(target.toPath()));
+    }
+
+    private static byte[] encodedPixel(int color) {
+        Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        bitmap.setPixel(0, 0, color);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+        bitmap.recycle();
+        return output.toByteArray();
     }
 
     @Test

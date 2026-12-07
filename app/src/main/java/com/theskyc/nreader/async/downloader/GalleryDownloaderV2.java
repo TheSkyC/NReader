@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
@@ -1479,12 +1480,26 @@ public class GalleryDownloaderV2 {
             failure = DownloadFailure.STORAGE;
             return false;
         }
-        if (repairPages == null && filePath.exists() && !isCorrupted(filePath)) return true;
+        boolean replaceCorruptTarget = false;
+        if (repairPages == null && filePath.exists()) {
+            if (!isCorrupted(filePath)) return true;
+            replaceCorruptTarget = true;
+        }
         File temporaryFile = new File(folder, filePath.getName() + ".part");
         if (Files.isSymbolicLink(temporaryFile.toPath())
             || temporaryFile.exists() && !temporaryFile.delete()) {
             failure = DownloadFailure.STORAGE;
             return false;
+        }
+        if (replaceCorruptTarget && filePath.exists()) {
+            if (Files.isSymbolicLink(filePath.toPath())) {
+                failure = DownloadFailure.STORAGE;
+                return false;
+            }
+            if (isCorrupted(filePath) && !filePath.delete()) {
+                failure = DownloadFailure.STORAGE;
+                return false;
+            }
         }
         Call call = Global.getClient(context).newCall(new Request.Builder().url(page.url.toString()).build());
         synchronized (lifecycleLock) {
@@ -1530,7 +1545,18 @@ public class GalleryDownloaderV2 {
                 return false;
             }
             try {
-                Files.move(temporaryFile.toPath(), filePath.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                if (repairPages != null) {
+                    Files.move(temporaryFile.toPath(), filePath.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    Files.move(temporaryFile.toPath(), filePath.toPath());
+                }
+            } catch (FileAlreadyExistsException exception) {
+                if (repairPages == null && filePath.isFile() && !isCorrupted(filePath)) {
+                    failure = DownloadFailure.NONE;
+                    return true;
+                }
+                failure = DownloadFailure.STORAGE;
+                return false;
             } catch (IOException exception) {
                 failure = DownloadFailure.STORAGE;
                 return false;
