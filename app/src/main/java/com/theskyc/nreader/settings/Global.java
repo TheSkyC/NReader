@@ -487,9 +487,13 @@ public class Global {
 
     public static synchronized void saveProxyConfiguration(@NonNull Context context,
                                                             @NonNull ProxyConfiguration configuration) throws IOException {
+        if (!proxyInitialized) initProxyConfiguration(context);
+        if (proxyConfiguration.version == Long.MAX_VALUE) throw new IOException("Proxy configuration version exhausted");
+        ProxyConfiguration saved = ProxyConfiguration.fromStored(configuration.mode, configuration.host,
+            configuration.port, configuration.username(), configuration.password(), proxyConfiguration.version + 1L);
         if (proxyStore == null) proxyStore = new ProxyStore(context.getApplicationContext());
-        proxyStore.save(configuration);
-        proxyConfiguration = configuration;
+        proxyStore.save(saved);
+        proxyConfiguration = saved;
         reloadHttpClient(context.getApplicationContext());
     }
 

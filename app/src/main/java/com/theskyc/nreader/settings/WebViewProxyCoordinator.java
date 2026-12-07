@@ -79,9 +79,7 @@ public final class WebViewProxyCoordinator {
                 return;
             }
             if (activeRequest != request) return;
-            ProxyConfiguration active = Global.getProxyConfiguration(request.context);
-            boolean current = active.version == configuration.version && active.mode == configuration.mode;
-            finish(request, current, true);
+            finish(request, true, true);
         };
         MAIN.postDelayed(() -> {
             if (request.operationCompleted.get() || activeRequest != request) return;
@@ -130,7 +128,7 @@ public final class WebViewProxyCoordinator {
     }
 
     private static void finish(@NonNull Request request, boolean success, boolean continueQueue) {
-        report(request, success);
+        report(request, success && Global.getProxyConfiguration(request.context) == request.configuration);
         if (continueQueue && activeRequest == request) {
             activeRequest = null;
             applying = false;
