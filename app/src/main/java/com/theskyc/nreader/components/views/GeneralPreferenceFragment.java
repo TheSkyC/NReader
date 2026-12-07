@@ -984,11 +984,22 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
                 saveButton.setEnabled(false);
                 cancelButton.setEnabled(false);
+                mode.setEnabled(false);
+                host.setEnabled(false);
+                port.setEnabled(false);
+                username.setEnabled(false);
+                password.setEnabled(false);
+                clearAuthentication.setEnabled(false);
                 dialog.setCancelable(false);
                 Global.saveProxyConfigurationAsync(context, draft, failure -> {
                     if (!dialog.isShowing()) return;
                     saveButton.setEnabled(true);
                     cancelButton.setEnabled(true);
+                    mode.setEnabled(true);
+                    host.setEnabled(true);
+                    port.setEnabled(true);
+                    clearAuthentication.setEnabled(true);
+                    updateFields.run();
                     dialog.setCancelable(true);
                     if (failure == null) {
                         updateProxySummary(preference);
