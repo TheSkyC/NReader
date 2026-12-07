@@ -7,6 +7,9 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.SharedPreferences;
+import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -17,6 +20,7 @@ import org.junit.runner.RunWith;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.export.Exporter;
+import com.theskyc.nreader.async.database.export.Importer;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -28,11 +32,57 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
+import java.util.Comparator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStoreDeviceTest {
+    @Test public void manualRestorePreservesCurrentProxy() throws Exception {
+        Context base = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(base.getPackageName().endsWith(".tagbenchmark"));
+        File directory = Files.createTempDirectory(base.getCacheDir().toPath(), "proxy-restore-test-").toFile();
+        String prefix = "proxy-restore-test-" + UUID.randomUUID() + "-";
+        Context context = new ContextWrapper(base) {
+            @Override public File getCacheDir() { return directory; }
+            @Override public File getNoBackupFilesDir() { return directory; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                return base.getSharedPreferences(prefix + name, mode);
+            }
+            @Override public Context getApplicationContext() { return this; }
+        };
+        File backup = new File(directory, "backup.zip");
+        try (SQLiteDatabase database = SQLiteDatabase.create(null);
+             DatabaseHelper helper = new DatabaseHelper(context)) {
+            helper.onCreate(database);
+            ProxyStore store = new ProxyStore(context);
+            store.save(ProxyConfiguration.http("old-proxy.invalid", 8080, "old-user", "old-password", 1L));
+            assertTrue(context.getSharedPreferences("Settings", 0).edit().putString("proxy_test_marker", "before").commit());
+            Exporter.exportData(context, Uri.fromFile(backup));
+
+            store.save(ProxyConfiguration.http("current-proxy.invalid", 9090, "current-user", "current-password", 2L));
+            assertTrue(context.getSharedPreferences("Settings", 0).edit().putString("proxy_test_marker", "after").commit());
+            Importer.importData(context, Uri.fromFile(backup));
+
+            ProxyConfiguration restored = new ProxyStore(context).load();
+            assertEquals(ProxyConfiguration.Mode.HTTP, restored.mode);
+            assertEquals("current-proxy.invalid", restored.host);
+            assertEquals(9090, restored.port);
+            assertEquals("current-user", restored.username());
+            assertEquals("current-password", restored.password());
+            assertEquals(2L, restored.version);
+            assertEquals("before", context.getSharedPreferences("Settings", 0).getString("proxy_test_marker", null));
+        } finally {
+            base.deleteSharedPreferences(prefix + "Settings");
+            base.deleteSharedPreferences(prefix + "ScrapedTags");
+            try (java.util.stream.Stream<java.nio.file.Path> paths = Files.walk(directory.toPath())) {
+                for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths.sorted(Comparator.reverseOrder())::iterator)
+                    Files.deleteIfExists(path);
+            }
+        }
+    }
+
     @Test public void manualBackupExcludesProxySettingsAndCredentials() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
