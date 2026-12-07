@@ -38,11 +38,17 @@ public final class ProxyConnectionProbe {
 
     @NonNull
     public static Call newCall(@NonNull ProxyConfiguration draft, @NonNull HttpUrl endpoint) {
+        return newCall(draft, endpoint, new OkHttpClient.Builder());
+    }
+
+    @NonNull
+    static Call newCall(@NonNull ProxyConfiguration draft, @NonNull HttpUrl endpoint,
+                        @NonNull OkHttpClient.Builder builder) {
         if (!endpoint.isHttps() || !endpoint.username().isEmpty() || !endpoint.password().isEmpty()
             || endpoint.fragment() != null) {
             throw new IllegalArgumentException("Invalid proxy test endpoint");
         }
-        OkHttpClient client = draft.applyTo(new OkHttpClient.Builder())
+        OkHttpClient client = draft.applyTo(builder)
             .cookieJar(CookieJar.NO_COOKIES)
             .authenticator(Authenticator.NONE)
             .followRedirects(false)

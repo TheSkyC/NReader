@@ -11,20 +11,99 @@ import org.junit.Test;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyStore;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
+
 import okhttp3.Call;
 import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+import okhttp3.Response;
 
 public class ProxyConnectionProbeTest {
+    @Test public void isolatedProbeCompletesTrustedHttpsRequest() throws Exception {
+        Path directory = Files.createTempDirectory("nreader-proxy-tls-");
+        Path storePath = directory.resolve("fixture.p12");
+        Path outputPath = directory.resolve("keytool.log");
+        char[] password = "test-only".toCharArray();
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            Path keytool = Path.of(System.getProperty("java.home"), "bin",
+                System.getProperty("os.name").startsWith("Windows") ? "keytool.exe" : "keytool");
+            Process process = new ProcessBuilder(keytool.toString(), "-genkeypair", "-alias", "fixture",
+                "-keyalg", "RSA", "-storetype", "PKCS12", "-keystore", storePath.toString(),
+                "-storepass", "test-only", "-keypass", "test-only", "-dname", "CN=localhost",
+                "-ext", "SAN=dns:localhost", "-validity", "1", "-noprompt")
+                .redirectErrorStream(true).redirectOutput(outputPath.toFile()).start();
+            if (!process.waitFor(20, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                throw new AssertionError("Test certificate generation timed out");
+            }
+            assertEquals(0, process.exitValue());
+
+            KeyStore store = KeyStore.getInstance("PKCS12");
+            try (InputStream input = Files.newInputStream(storePath)) { store.load(input, password); }
+            KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            keys.init(store, password);
+            TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trust.init(store);
+            X509TrustManager trustManager = (X509TrustManager) trust.getTrustManagers()[0];
+            SSLContext serverContext = SSLContext.getInstance("TLS");
+            serverContext.init(keys.getKeyManagers(), null, null);
+            SSLContext clientContext = SSLContext.getInstance("TLS");
+            clientContext.init(null, new javax.net.ssl.TrustManager[] { trustManager }, null);
+
+            try (SSLServerSocket server = (SSLServerSocket) serverContext.getServerSocketFactory()
+                .createServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+                server.setSoTimeout(5000);
+                Future<Boolean> received = worker.submit(() -> {
+                    try (SSLSocket socket = (SSLSocket) server.accept()) {
+                        socket.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                        if (!input.readLine().startsWith("GET /check ")) return false;
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) {
+                            if (line.regionMatches(true, 0, "Cookie:", 0, 7)
+                                || line.regionMatches(true, 0, "Authorization:", 0, 14)
+                                || line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) return false;
+                        }
+                        socket.getOutputStream().write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                        return true;
+                    }
+                });
+                OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                    .sslSocketFactory(clientContext.getSocketFactory(), trustManager);
+                Call call = ProxyConnectionProbe.newCall(ProxyConfiguration.direct(1),
+                    HttpUrl.get("https://localhost:" + server.getLocalPort() + "/check"), builder);
+                try (Response response = call.execute()) { assertEquals(204, response.code()); }
+                assertTrue(received.get(5, TimeUnit.SECONDS));
+            }
+        } finally {
+            worker.shutdownNow();
+            Files.deleteIfExists(storePath);
+            Files.deleteIfExists(outputPath);
+            Files.deleteIfExists(directory);
+        }
+    }
+
     @Test public void classifiesWrappedNetworkFailuresWithoutUsingMessages() {
         assertEquals(ProxyConnectionProbe.Failure.DNS, ProxyConnectionProbe.classifyFailure(
             new IOException("network error", new java.net.UnknownHostException())));
