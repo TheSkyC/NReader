@@ -41,8 +41,15 @@ Imported settings do not change the proxy configuration. After installation on
 another device, the proxy defaults to following system settings; users must
 re-enter their proxy configuration.
 
-The connection test is not available until NReader defines an app-owned HTTPS
-test endpoint. No third-party endpoint is contacted for proxy diagnostics.
+The connection test is available only when the build supplies an app-owned HTTPS
+test endpoint and its expected success status. Without both, no diagnostic
+request is made. It uses the unsaved draft, excludes account credentials and
+cookies, and does not follow redirects. A successful test only establishes that
+the configured endpoint responded through that route.
+Build maintainers may supply `nreaderProxyTestEndpoint` and
+`nreaderProxyTestStatus` together as Gradle properties. The endpoint must be an
+app-owned HTTPS URL without credentials or a fragment; the status must be an
+exact 2xx response code. Both properties default to empty.
 Ordinary HTTP proxy authentication does not encrypt the connection between the
 device and proxy. An HTTPS destination protects its content from the proxy, but
 the proxy can still observe the destination host and connection metadata.

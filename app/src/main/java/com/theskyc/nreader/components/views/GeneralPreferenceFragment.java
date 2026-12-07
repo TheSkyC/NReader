@@ -20,6 +20,8 @@ import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.JsonWriter;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -72,6 +74,7 @@ import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.ProxyConfiguration;
+import com.theskyc.nreader.settings.ProxyConnectionProbe;
 import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
@@ -101,6 +104,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.IntConsumer;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.HttpUrl;
+import okhttp3.Response;
 
 public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
@@ -944,6 +952,34 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         content.addView(password);
         content.addView(clearAuthentication);
         content.addView(passwordNotice);
+        TextView testStatus = new TextView(context);
+        testStatus.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        testStatus.setVisibility(View.GONE);
+        content.addView(testStatus);
+
+        HttpUrl testEndpoint = HttpUrl.parse(BuildConfig.PROXY_TEST_ENDPOINT);
+        boolean testAvailable = testEndpoint != null && testEndpoint.isHttps()
+            && testEndpoint.username().isEmpty() && testEndpoint.password().isEmpty()
+            && testEndpoint.fragment() == null && BuildConfig.PROXY_TEST_STATUS >= 200
+            && BuildConfig.PROXY_TEST_STATUS < 300;
+        Call[] testCall = { null };
+        android.widget.Button[] testButtonRef = { null };
+        Runnable cancelTest = () -> {
+            Call call = testCall[0];
+            testCall[0] = null;
+            if (call != null) call.cancel();
+            testStatus.setVisibility(View.GONE);
+            if (testButtonRef[0] != null) testButtonRef[0].setText(R.string.proxy_test);
+        };
+        TextWatcher draftWatcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { cancelTest.run(); }
+            @Override public void afterTextChanged(Editable text) { }
+        };
+        host.addTextChangedListener(draftWatcher);
+        port.addTextChangedListener(draftWatcher);
+        username.addTextChangedListener(draftWatcher);
+        password.addTextChangedListener(draftWatcher);
 
         boolean[] saving = { false };
         Runnable updateFields = () -> {
@@ -960,11 +996,19 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             username.setEnabled(!saving[0] && !clearAuthentication.isChecked());
             password.setEnabled(!saving[0] && !clearAuthentication.isChecked());
         };
+        int[] lastMode = { mode.getSelectedItemPosition() };
         mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) { updateFields.run(); }
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (lastMode[0] != position) cancelTest.run();
+                lastMode[0] = position;
+                updateFields.run();
+            }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { updateFields.run(); }
         });
-        clearAuthentication.setOnCheckedChangeListener((button, checked) -> updateFields.run());
+        clearAuthentication.setOnCheckedChangeListener((button, checked) -> {
+            cancelTest.run();
+            updateFields.run();
+        });
         updateFields.run();
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(context);
@@ -975,14 +1019,66 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             .setView(scroll)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.proxy_save, null);
+        if (testAvailable) builder.setNeutralButton(R.string.proxy_test, null);
         androidx.appcompat.app.AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(ignored -> cancelTest.run());
         dialog.setOnShowListener(ignored -> {
+            android.widget.Button testButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+            testButtonRef[0] = testButton;
+            if (testButton != null) testButton.setOnClickListener(view -> {
+                if (testCall[0] != null) {
+                    cancelTest.run();
+                    testButton.setText(R.string.proxy_test);
+                    return;
+                }
+                ProxyConfiguration draft = readProxyDraft(mode, host, port, username, password,
+                    clearAuthentication, current);
+                if (draft == null) return;
+                Call call = ProxyConnectionProbe.newCall(draft, Objects.requireNonNull(testEndpoint));
+                testCall[0] = call;
+                testStatus.setText(R.string.proxy_test_running);
+                testStatus.setVisibility(View.VISIBLE);
+                testButton.setText(R.string.proxy_test_cancel);
+                call.enqueue(new Callback() {
+                    @Override public void onFailure(@NonNull Call completed, @NonNull IOException exception) {
+                        MAIN_HANDLER.post(() -> {
+                            if (!dialog.isShowing() || testCall[0] != completed) return;
+                            testCall[0] = null;
+                            testButton.setText(R.string.proxy_test);
+                            int message = exception instanceof java.io.InterruptedIOException
+                                ? R.string.proxy_test_timeout
+                                : exception instanceof java.net.UnknownHostException ? R.string.proxy_test_dns_failed
+                                : exception instanceof javax.net.ssl.SSLException ? R.string.proxy_test_tls_failed
+                                : exception instanceof java.net.ConnectException ? R.string.proxy_test_connect_failed
+                                : R.string.proxy_test_failed;
+                            testStatus.setText(message);
+                        });
+                    }
+
+                    @Override public void onResponse(@NonNull Call completed, @NonNull Response response) {
+                        int code = response.code();
+                        response.close();
+                        MAIN_HANDLER.post(() -> {
+                            if (!dialog.isShowing() || testCall[0] != completed) return;
+                            testCall[0] = null;
+                            testButton.setText(R.string.proxy_test);
+                            testStatus.setText(code == BuildConfig.PROXY_TEST_STATUS
+                                ? R.string.proxy_test_success : R.string.proxy_test_failed);
+                        });
+                    }
+                });
+            });
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
                 ProxyConfiguration draft = readProxyDraft(mode, host, port, username, password,
                     clearAuthentication, current);
                 if (draft == null) return;
                 android.widget.Button saveButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
                 android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+                cancelTest.run();
+                if (testButton != null) {
+                    testButton.setText(R.string.proxy_test);
+                    testButton.setEnabled(false);
+                }
                 saving[0] = true;
                 saveButton.setEnabled(false);
                 cancelButton.setEnabled(false);
@@ -998,6 +1094,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     saving[0] = false;
                     saveButton.setEnabled(true);
                     cancelButton.setEnabled(true);
+                    if (testButton != null) testButton.setEnabled(true);
                     mode.setEnabled(true);
                     host.setEnabled(true);
                     port.setEnabled(true);

@@ -849,6 +849,15 @@
     <string name="proxy_clear_authentication">清除已儲存的驗證資訊</string>
     <string name="proxy_choose_mode">請選擇代理模式以恢復網路存取。</string>
     <string name="proxy_save">儲存</string>
+    <string name="proxy_test">測試</string>
+    <string name="proxy_test_cancel">停止測試</string>
+    <string name="proxy_test_running">正在測試連線…</string>
+    <string name="proxy_test_success">測試端點連線成功。</string>
+    <string name="proxy_test_timeout">連線逾時。</string>
+    <string name="proxy_test_dns_failed">無法解析主機位址。</string>
+    <string name="proxy_test_tls_failed">安全連線失敗。</string>
+    <string name="proxy_test_connect_failed">無法建立連線。</string>
+    <string name="proxy_test_failed">連線測試失敗。</string>
     <string name="proxy_test_unavailable">設定應用程式自有的測試端點後，才能測試連線。</string>
     <string name="proxy_webview_blocked">此 WebView 無法使用或確認所選代理路徑，因此無法啟動網站驗證。</string>
     <string name="proxy_invalid_host">請輸入不含 URL 或路徑的主機名稱、IPv4 或 IPv6 位址。</string>

@@ -849,6 +849,15 @@
     <string name="proxy_clear_authentication">清除已保存的认证信息</string>
     <string name="proxy_choose_mode">请选择代理模式以恢复网络访问。</string>
     <string name="proxy_save">保存</string>
+    <string name="proxy_test">测试</string>
+    <string name="proxy_test_cancel">停止测试</string>
+    <string name="proxy_test_running">正在测试连接…</string>
+    <string name="proxy_test_success">测试端点连接成功。</string>
+    <string name="proxy_test_timeout">连接超时。</string>
+    <string name="proxy_test_dns_failed">无法解析主机地址。</string>
+    <string name="proxy_test_tls_failed">安全连接失败。</string>
+    <string name="proxy_test_connect_failed">无法建立连接。</string>
+    <string name="proxy_test_failed">连接测试失败。</string>
     <string name="proxy_test_unavailable">配置应用自有的测试端点后，才能测试连接。</string>
     <string name="proxy_webview_blocked">此 WebView 无法使用或确认所选代理线路，无法启动站点验证。</string>
     <string name="proxy_invalid_host">请输入不带 URL 或路径的主机名、IPv4 或 IPv6 地址。</string>

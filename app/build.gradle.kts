@@ -3,6 +3,8 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
 import org.gradle.internal.extensions.stdlib.capitalized
 import java.io.File
+import java.net.URI
+import java.net.URISyntaxException
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.Collections
@@ -48,6 +50,24 @@ val updateEndpoint = providers.gradleProperty("nreaderUpdateEndpoint").orNull ?:
 val updateEndpointConfig = updateEndpoint
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
+val proxyTestEndpoint = providers.gradleProperty("nreaderProxyTestEndpoint").orNull ?: ""
+val proxyTestStatusText = providers.gradleProperty("nreaderProxyTestStatus").orNull ?: ""
+require(proxyTestEndpoint.isEmpty() == proxyTestStatusText.isEmpty()) {
+    "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
+}
+if (proxyTestEndpoint.isNotEmpty()) {
+    val endpoint = try { URI(proxyTestEndpoint) } catch (_: URISyntaxException) { null }
+    require(endpoint != null && endpoint.scheme == "https" && !endpoint.host.isNullOrEmpty()
+        && endpoint.userInfo == null && endpoint.fragment == null) {
+        "nreaderProxyTestEndpoint must be an HTTPS URL without credentials or a fragment"
+    }
+}
+val proxyTestStatus = if (proxyTestStatusText.isEmpty()) 0 else proxyTestStatusText.toIntOrNull()
+    ?: error("nreaderProxyTestStatus must be a 2xx HTTP status")
+require(proxyTestEndpoint.isEmpty() || proxyTestStatus in 200..299) {
+    "nreaderProxyTestStatus must be a 2xx HTTP status"
+}
+val proxyTestEndpointConfig = proxyTestEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")
 val configuredTagCatalogManifestUrl = providers.gradleProperty("nreaderTagCatalogManifestUrl").orNull
 val tagCatalogManifestUrl = configuredTagCatalogManifestUrl
     ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json"
@@ -128,6 +148,8 @@ android {
         buildConfigField("String", "UPDATE_REPOSITORY", "\"TheSkyC/NReader\"")
         buildConfigField("String", "UPDATE_ENDPOINT", "\"\"")
         buildConfigField("String", "ISSUE_TRACKER_URL", "\"\"")
+        buildConfigField("String", "PROXY_TEST_ENDPOINT", "\"$proxyTestEndpointConfig\"")
+        buildConfigField("int", "PROXY_TEST_STATUS", "$proxyTestStatus")
         buildConfigField("String", "TAG_CATALOG_MANIFEST_URL", "\"$tagCatalogManifestUrlConfig\"")
         buildConfigField("String", "TAG_TRANSLATION_MANIFEST_URL", "\"$tagTranslationManifestUrlConfig\"")
         // Format: MmPPbb

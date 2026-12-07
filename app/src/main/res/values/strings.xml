@@ -1015,6 +1015,15 @@
     <string name="proxy_clear_authentication">Clear saved authentication</string>
     <string name="proxy_choose_mode">Choose a proxy mode to restore network access.</string>
     <string name="proxy_save">Save</string>
+    <string name="proxy_test">Test</string>
+    <string name="proxy_test_cancel">Stop test</string>
+    <string name="proxy_test_running">Testing connection…</string>
+    <string name="proxy_test_success">Test endpoint reached.</string>
+    <string name="proxy_test_timeout">Connection timed out.</string>
+    <string name="proxy_test_dns_failed">Could not resolve the host.</string>
+    <string name="proxy_test_tls_failed">Secure connection failed.</string>
+    <string name="proxy_test_connect_failed">Could not establish a connection.</string>
+    <string name="proxy_test_failed">Connection test failed.</string>
     <string name="proxy_test_unavailable">Connection testing is unavailable until an app-owned test endpoint is configured.</string>
     <string name="proxy_webview_blocked">Site verification cannot start because this WebView cannot use or confirm the selected proxy route.</string>
     <string name="proxy_invalid_host">Enter a host name, IPv4 address, or IPv6 address without a URL or path.</string>
