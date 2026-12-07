@@ -1,0 +1,170 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.settings;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.util.Objects;
+
+import okhttp3.Authenticator;
+import okhttp3.ConnectionPool;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.Route;
+
+/** Immutable routing settings captured when a network client is created. */
+public final class ProxyConfiguration {
+    public enum Mode { FOLLOW_SYSTEM, DIRECT, HTTP }
+
+    public final Mode mode;
+    @Nullable public final String host;
+    public final int port;
+    @Nullable private final String username;
+    @Nullable private final String password;
+    public final long version;
+
+    private ProxyConfiguration(Mode mode, @Nullable String host, int port,
+                               @Nullable String username, @Nullable String password, long version) {
+        this.mode = mode;
+        this.host = host;
+        this.port = port;
+        this.username = username;
+        this.password = password;
+        this.version = version;
+    }
+
+    @NonNull
+    public static ProxyConfiguration followSystem(long version) {
+        return new ProxyConfiguration(Mode.FOLLOW_SYSTEM, null, 0, null, null, version);
+    }
+
+    @NonNull
+    public static ProxyConfiguration direct(long version) {
+        return new ProxyConfiguration(Mode.DIRECT, null, 0, null, null, version);
+    }
+
+    @NonNull
+    public static ProxyConfiguration http(@NonNull String host, int port,
+                                          @Nullable String username, @Nullable String password,
+                                          long version) {
+        String normalizedHost = normalizeHost(host);
+        validatePort(port);
+        String normalizedUsername = normalizeCredential(username, "username", 255);
+        String normalizedPassword = normalizeCredential(password, "password", 1024);
+        if ((normalizedUsername == null) != (normalizedPassword == null)) {
+            throw new IllegalArgumentException("Proxy username and password must both be provided");
+        }
+        if (normalizedUsername != null && normalizedUsername.indexOf(':') >= 0) {
+            throw new IllegalArgumentException("Proxy username cannot contain a colon");
+        }
+        if (version < 0) throw new IllegalArgumentException("Invalid proxy configuration version");
+        return new ProxyConfiguration(Mode.HTTP, normalizedHost, port,
+            normalizedUsername, normalizedPassword, version);
+    }
+
+    @NonNull
+    public static ProxyConfiguration fromStored(Mode mode, @Nullable String host, int port,
+                                                @Nullable String username, @Nullable String password,
+                                                long version) {
+        if (mode == null || version < 0) throw new IllegalArgumentException("Invalid proxy configuration");
+        switch (mode) {
+            case FOLLOW_SYSTEM:
+                return followSystem(version);
+            case DIRECT:
+                return direct(version);
+            case HTTP:
+                if (host == null) throw new IllegalArgumentException("Proxy host is required");
+                return http(host, port, username, password, version);
+            default:
+                throw new IllegalArgumentException("Unsupported proxy mode");
+        }
+    }
+
+    @Nullable
+    public String username() {
+        return username;
+    }
+
+    @Nullable
+    public String password() {
+        return password;
+    }
+
+    @NonNull
+    public OkHttpClient.Builder applyTo(@NonNull OkHttpClient.Builder builder) {
+        builder.connectionPool(new ConnectionPool());
+        switch (mode) {
+            case FOLLOW_SYSTEM:
+                builder.proxy(null).proxyAuthenticator(Authenticator.NONE);
+                break;
+            case DIRECT:
+                builder.proxy(Proxy.NO_PROXY).proxyAuthenticator(Authenticator.NONE);
+                break;
+            case HTTP:
+                builder.proxy(new Proxy(Proxy.Type.HTTP,
+                    InetSocketAddress.createUnresolved(Objects.requireNonNull(host), port)))
+                    .proxyAuthenticator(proxyAuthenticator());
+                break;
+            default:
+                throw new IllegalStateException("Unsupported proxy mode");
+        }
+        return builder;
+    }
+
+    @NonNull
+    private Authenticator proxyAuthenticator() {
+        if (username == null || password == null) return Authenticator.NONE;
+        return (Route route, Response response) -> {
+            if (route == null || route.proxy().type() != Proxy.Type.HTTP || response.code() != 407
+                || responseCount(response) >= 2) return null;
+            Request request = response.request();
+            return request.newBuilder()
+                .header("Proxy-Authorization", okhttp3.Credentials.basic(username, password))
+                .build();
+        };
+    }
+
+    private static int responseCount(Response response) {
+        int count = 1;
+        for (Response prior = response.priorResponse(); prior != null; prior = prior.priorResponse()) count++;
+        return count;
+    }
+
+    @NonNull
+    private static String normalizeHost(String value) {
+        if (value == null) throw new IllegalArgumentException("Proxy host is required");
+        String host = value.trim();
+        if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
+        if (host.isEmpty() || host.length() > 253 || host.indexOf('/') >= 0 || host.indexOf('@') >= 0
+            || host.indexOf('?') >= 0 || host.indexOf('#') >= 0 || host.indexOf(':') >= 0 && host.indexOf(']') >= 0) {
+            throw new IllegalArgumentException("Invalid proxy host");
+        }
+        if (host.chars().anyMatch(Character::isWhitespace) || host.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Invalid proxy host");
+        }
+        try {
+            new okhttp3.HttpUrl.Builder().scheme("http").host(host).port(80).build();
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Invalid proxy host", exception);
+        }
+        return host;
+    }
+
+    private static void validatePort(int port) {
+        if (port < 1 || port > 65535) throw new IllegalArgumentException("Proxy port must be between 1 and 65535");
+    }
+
+    @Nullable
+    private static String normalizeCredential(@Nullable String value, String name, int maxLength) {
+        if (value == null) return null;
+        if (value.isEmpty() || value.length() > maxLength) throw new IllegalArgumentException("Invalid proxy " + name);
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (character < 0x20 || character > 0x7e) throw new IllegalArgumentException("Invalid proxy " + name);
+        }
+        return value;
+    }
+}

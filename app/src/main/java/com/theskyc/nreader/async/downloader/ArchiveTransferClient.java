@@ -3,6 +3,8 @@ package com.theskyc.nreader.async.downloader;
 
 import androidx.annotation.NonNull;
 
+import com.theskyc.nreader.settings.Global;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -151,7 +153,7 @@ public final class ArchiveTransferClient {
                                 Consumer<Call> callObserver) throws IOException {
         validateUrl(url, policy);
         if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
-        OkHttpClient client = new OkHttpClient.Builder()
+        OkHttpClient client = Global.applyProxy(new OkHttpClient.Builder())
             .cookieJar(CookieJar.NO_COOKIES)
             .followRedirects(false)
             .followSslRedirects(false)

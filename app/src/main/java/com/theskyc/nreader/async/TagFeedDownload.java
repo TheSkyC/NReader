@@ -15,19 +15,16 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import com.theskyc.nreader.settings.Global;
 
 /** An account-free downloader for tag data. Each instance runs one request at a time. */
 final class TagFeedDownload {
-    private static final class PublicClient {
-        static final OkHttpClient INSTANCE = new OkHttpClient.Builder()
+    static OkHttpClient publicClient() {
+        return Global.applyProxy(new OkHttpClient.Builder())
             .callTimeout(60, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
             .build();
-    }
-
-    static OkHttpClient publicClient() {
-        return PublicClient.INSTANCE;
     }
 
     private final Call.Factory client;

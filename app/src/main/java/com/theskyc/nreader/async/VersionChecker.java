@@ -73,12 +73,7 @@ public class VersionChecker {
     private final AppCompatActivity context;
     private final UpdateStateStore stateStore;
     private final UpdateMetadataStore metadataStore;
-    private final OkHttpClient updateClient = new OkHttpClient.Builder()
-        .connectTimeout(15L, TimeUnit.SECONDS)
-        .readTimeout(60L, TimeUnit.SECONDS)
-        .writeTimeout(60L, TimeUnit.SECONDS)
-        .callTimeout(15L, TimeUnit.MINUTES)
-        .build();
+    private final OkHttpClient updateClient;
     @Nullable private final Listener listener;
     @Nullable private final AvailablePrompt availablePrompt;
     @Nullable private InstallLauncher installLauncher;
@@ -115,6 +110,12 @@ public class VersionChecker {
                            boolean startCheck, @Nullable AvailablePrompt availablePrompt) {
         boolean withPrerelease = Global.isEnableBeta();
         this.context = context;
+        this.updateClient = Global.applyProxy(context, new OkHttpClient.Builder())
+            .connectTimeout(15L, TimeUnit.SECONDS)
+            .readTimeout(60L, TimeUnit.SECONDS)
+            .writeTimeout(60L, TimeUnit.SECONDS)
+            .callTimeout(15L, TimeUnit.MINUTES)
+            .build();
         this.stateStore = new UpdateStateStore(context);
         this.metadataStore = new UpdateMetadataStore(context);
         this.listener = listener;

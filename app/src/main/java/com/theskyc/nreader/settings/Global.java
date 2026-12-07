@@ -83,6 +83,8 @@ public class Global {
     private static SortType sortType;
     private static LocalSortType localSortType;
     private static volatile boolean localPinDownloads;
+    private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.followSystem(0L);
+    private static volatile ProxyStore proxyStore;
     private static boolean buttonChangePage, hideMultitask, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
     private static DataUsageType usageMobile, usageWifi;
     private static String lastVersion;
@@ -271,6 +273,7 @@ public class Global {
 
     public static void initFromShared(@NonNull Context context) {
         SharedPreferences shared = context.getSharedPreferences("Settings", 0);
+        initProxyConfiguration(context);
         shared.edit().remove("local_sort").apply();
         localSortType = new LocalSortType(getIntPreference(shared, context.getString(R.string.key_local_sort), 0));
         localPinDownloads = getBooleanPreference(shared, context.getString(R.string.key_local_pin_downloads), false);
@@ -440,7 +443,7 @@ public class Global {
 
     public static void reloadHttpClient(@NonNull Context context) {
         SharedPreferences preferences = context.getSharedPreferences("Login", 0);
-        OkHttpClient.Builder builder = new OkHttpClient.Builder()
+        OkHttpClient.Builder builder = proxyConfiguration.applyTo(new OkHttpClient.Builder())
             .cookieJar(
                 new CustomCookieJar(
                     new SetCookieCache(),
@@ -453,6 +456,41 @@ public class Global {
         client.dispatcher().setMaxRequests(25);
         client.dispatcher().setMaxRequestsPerHost(25);
         Login.isLogged(context);
+    }
+
+    private static void initProxyConfiguration(@NonNull Context context) {
+        proxyStore = new ProxyStore(context.getApplicationContext());
+        try {
+            proxyConfiguration = proxyStore.load();
+        } catch (IOException exception) {
+            LogUtility.w("Unable to load proxy settings; network clients remain unavailable", exception);
+            proxyConfiguration = ProxyConfiguration.direct(0L);
+        }
+    }
+
+    @NonNull
+    public static ProxyConfiguration getProxyConfiguration(@NonNull Context context) {
+        if (proxyStore == null) initProxyConfiguration(context);
+        return proxyConfiguration;
+    }
+
+    public static synchronized void saveProxyConfiguration(@NonNull Context context,
+                                                            @NonNull ProxyConfiguration configuration) throws IOException {
+        if (proxyStore == null) proxyStore = new ProxyStore(context.getApplicationContext());
+        proxyStore.save(configuration);
+        proxyConfiguration = configuration;
+        reloadHttpClient(context.getApplicationContext());
+    }
+
+    @NonNull
+    public static OkHttpClient.Builder applyProxy(@NonNull OkHttpClient.Builder builder) {
+        return proxyConfiguration.applyTo(builder);
+    }
+
+    @NonNull
+    public static OkHttpClient.Builder applyProxy(@NonNull Context context, @NonNull OkHttpClient.Builder builder) {
+        getProxyConfiguration(context.getApplicationContext());
+        return proxyConfiguration.applyTo(builder);
     }
 
     private static void initHttpClient(@NonNull Context context) {

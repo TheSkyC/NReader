@@ -45,12 +45,7 @@ public final class UpdateCheckWorker extends Worker {
     @Nullable private final String feedUrl;
     private final Object lifecycleLock = new Object();
     @Nullable private volatile Call activeCall;
-    private final OkHttpClient client = new OkHttpClient.Builder()
-        .connectTimeout(15L, TimeUnit.SECONDS)
-        .readTimeout(60L, TimeUnit.SECONDS)
-        .writeTimeout(60L, TimeUnit.SECONDS)
-        .callTimeout(15L, TimeUnit.MINUTES)
-        .build();
+    private final OkHttpClient client;
 
     public UpdateCheckWorker(@NonNull Context context, @NonNull WorkerParameters parameters) {
         this(context, parameters, () -> !BuildConfig.UPDATE_REPOSITORY.isEmpty() || !BuildConfig.UPDATE_ENDPOINT.isEmpty(),
@@ -78,6 +73,12 @@ public final class UpdateCheckWorker extends Worker {
         this.shouldCheck = shouldCheck;
         this.releaseUrl = releaseUrl;
         this.feedUrl = feedUrl;
+        this.client = Global.applyProxy(context, new OkHttpClient.Builder())
+            .connectTimeout(15L, TimeUnit.SECONDS)
+            .readTimeout(60L, TimeUnit.SECONDS)
+            .writeTimeout(60L, TimeUnit.SECONDS)
+            .callTimeout(15L, TimeUnit.MINUTES)
+            .build();
     }
 
     public static void schedule(@NonNull Context context) {
