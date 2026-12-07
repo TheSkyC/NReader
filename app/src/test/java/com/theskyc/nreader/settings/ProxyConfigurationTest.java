@@ -2,6 +2,7 @@
 package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -100,6 +101,74 @@ public class ProxyConfigurationTest {
                 assertEquals(200, response.code());
             }
             assertTrue(receivedCredentials.get(5, TimeUnit.SECONDS));
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    @Test public void originAuthenticationChallengeDoesNotSendProxyCredentials() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try (ServerSocket proxy = new ServerSocket(0)) {
+            proxy.setSoTimeout(5000);
+            Future<Boolean> credentialsSeen = worker.submit(() -> {
+                try (Socket connection = proxy.accept()) {
+                    connection.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
+                    boolean seen = false;
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) {
+                        if (line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) seen = true;
+                    }
+                    connection.getOutputStream().write(("HTTP/1.1 401 Unauthorized\r\n"
+                        + "WWW-Authenticate: Basic realm=\"origin\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                    return seen;
+                }
+            });
+            OkHttpClient client = ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "pass", 1L)
+                .applyTo(new OkHttpClient.Builder()).callTimeout(5, TimeUnit.SECONDS).build();
+            try (okhttp3.Response response = client.newCall(new Request.Builder().url("http://example.invalid/").build()).execute()) {
+                assertEquals(401, response.code());
+            }
+            assertFalse(credentialsSeen.get(5, TimeUnit.SECONDS));
+            proxy.setSoTimeout(300);
+            assertThrows(SocketTimeoutException.class, proxy::accept);
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    @Test public void rejectedProxyCredentialsDoNotRetryIndefinitelyOrFallBack() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try (ServerSocket proxy = new ServerSocket(0); ServerSocket origin = new ServerSocket(0)) {
+            proxy.setSoTimeout(5000);
+            origin.setSoTimeout(300);
+            Future<Integer> requests = worker.submit(() -> {
+                int count = 0;
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try (Socket connection = proxy.accept()) {
+                        connection.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                        count++;
+                        connection.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                            + "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    }
+                }
+                return count;
+            });
+            OkHttpClient client = ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "wrong", 1L)
+                .applyTo(new OkHttpClient.Builder()).callTimeout(5, TimeUnit.SECONDS).build();
+            try (okhttp3.Response response = client.newCall(new Request.Builder()
+                .url("http://127.0.0.1:" + origin.getLocalPort() + "/").build()).execute()) {
+                assertEquals(407, response.code());
+            }
+            assertEquals(2, (int) requests.get(5, TimeUnit.SECONDS));
+            assertThrows(SocketTimeoutException.class, origin::accept);
+            proxy.setSoTimeout(300);
+            assertThrows(SocketTimeoutException.class, proxy::accept);
         } finally {
             worker.shutdownNow();
         }
