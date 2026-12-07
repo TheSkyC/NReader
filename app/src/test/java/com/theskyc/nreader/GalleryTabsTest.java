@@ -5,8 +5,10 @@ import android.app.Application;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Looper;
+import android.text.format.DateUtils;
 import android.util.JsonReader;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -155,12 +157,17 @@ public class GalleryTabsTest {
                 Constructor<?> constructor = callbackClass.getDeclaredConstructor(GalleryActivity.class, int.class);
                 constructor.setAccessible(true);
                 CommentsFetcher.Callback callback = (CommentsFetcher.Callback) constructor.newInstance(activity, 2);
-                callback.onResult(new ArrayList<>(), 0, false, new ApiRateLimitException(60000, true));
+                long retryAfterMillis = TimeUnit.MINUTES.toMillis(1);
+                long retryAtMillis = System.currentTimeMillis() + retryAfterMillis;
+                callback.onResult(new ArrayList<>(), 0, false, new ApiRateLimitException(retryAfterMillis, true));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(1, adapter.getItemCount());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.comments_retry).getVisibility());
-                android.widget.TextView message = activity.findViewById(R.id.comments_message);
-                assertTrue(message.getText().toString().startsWith("Too many requests. Try again after"));
+                TextView message = activity.findViewById(R.id.comments_message);
+                String retryTime = DateUtils.formatDateTime(activity, retryAtMillis,
+                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+                assertEquals(View.VISIBLE, message.getVisibility());
+                assertEquals(activity.getString(R.string.api_rate_limited_until, retryTime), message.getText().toString());
             }
         }
     }
