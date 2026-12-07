@@ -22,6 +22,8 @@ public final class UpdateNotification {
     private static final String PREFERENCES = "UpdateNotification";
     private static final String NOTIFIED_AVAILABLE = "notified_available";
     private static final String NOTIFIED_AVAILABLE_REMIND_AFTER = "notified_available_remind_after";
+    private static final String PROMPTED_AVAILABLE = "prompted_available";
+    private static final String PROMPTED_AVAILABLE_REMIND_AFTER = "prompted_available_remind_after";
     private static final String NOTIFIED_READY = "notified_ready";
 
     private UpdateNotification() {}
@@ -116,10 +118,18 @@ public final class UpdateNotification {
 
     public static synchronized void showAvailablePrompt(@NonNull Context context, @NonNull String version,
                                                         @NonNull Runnable show) {
-        long remindAfter = new UpdateReminderStore(context).getRemindAfter();
-        if (!shouldNotifyAvailable(context, version, System.currentTimeMillis(), remindAfter)) return;
+        UpdateReminderStore reminder = new UpdateReminderStore(context);
+        if (reminder.suppresses(version, System.currentTimeMillis())) return;
+        long remindAfter = reminder.getRemindAfter();
+        SharedPreferences preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+        if (version.equals(preferences.getString(PROMPTED_AVAILABLE, null))
+            && remindAfter == preferences.getLong(PROMPTED_AVAILABLE_REMIND_AFTER, 0L)) return;
         show.run();
         clear(context);
+        preferences.edit()
+            .putString(PROMPTED_AVAILABLE, version)
+            .putLong(PROMPTED_AVAILABLE_REMIND_AFTER, remindAfter)
+            .apply();
         markAvailable(context, version, remindAfter);
     }
 
@@ -132,6 +142,8 @@ public final class UpdateNotification {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .remove(NOTIFIED_AVAILABLE)
             .remove(NOTIFIED_AVAILABLE_REMIND_AFTER)
+            .remove(PROMPTED_AVAILABLE)
+            .remove(PROMPTED_AVAILABLE_REMIND_AFTER)
             .apply();
     }
 

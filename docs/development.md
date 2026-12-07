@@ -152,6 +152,12 @@ check time. The release workflow updates the feed after uploading the release;
 rerun it after resolving a publication failure. A stale CDN response can delay
 discovery. `nreaderUpdateEndpoint` supplies an API-shaped fixture for debug builds.
 
+The startup update prompt starts the selected APK download directly. It shows
+progress and lets the user continue in the background or cancel the download.
+Closing the prompt during a download leaves the WorkManager task running.
+The download notification and the update center in Settings show the same task.
+When the APK is ready, installation still starts from an explicit user action.
+
 The tag catalog is bundled and updated independently of the app. Debug and
 release builds default to the signed catalog and Simplified Chinese translation
 feeds. `nreaderTagCatalogManifestUrl` overrides the catalog URL; an empty value

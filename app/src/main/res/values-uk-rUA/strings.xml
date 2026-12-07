@@ -809,4 +809,7 @@
     <string name="settings_download_show_options_summary">Вимкніть, щоб починати завантаження типовим способом.</string>
     <string name="settings_download_default_method">Типовий спосіб завантаження</string>
     <string name="download_zip_fallback_queued">ZIP недоступний. Завантаження сторінок додано до черги.</string>
+    <string name="update_continue_in_background">Продовжити у фоновому режимі</string>
+    <string name="update_verifying">Перевірка оновлення…</string>
+    <string name="update_close">Закрити</string>
 </resources>

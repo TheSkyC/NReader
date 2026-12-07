@@ -800,4 +800,7 @@
     <string name="settings_download_show_options_summary">オフにすると既定の方法でダウンロードを開始します。</string>
     <string name="settings_download_default_method">既定のダウンロード方法</string>
     <string name="download_zip_fallback_queued">ZIPを利用できないため、ページごとのダウンロードをキューに追加しました。</string>
+    <string name="update_continue_in_background">バックグラウンドで続行</string>
+    <string name="update_verifying">アップデートを検証中…</string>
+    <string name="update_close">閉じる</string>
 </resources>

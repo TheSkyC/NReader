@@ -803,4 +803,7 @@
     <string name="settings_download_show_options_summary">Deaktivieren, um Downloads mit der Standardmethode zu starten.</string>
     <string name="settings_download_default_method">Standard-Downloadmethode</string>
     <string name="download_zip_fallback_queued">ZIP ist nicht verfügbar. Der Seiten-Download wurde zur Warteschlange hinzugefügt.</string>
+    <string name="update_continue_in_background">Im Hintergrund fortsetzen</string>
+    <string name="update_verifying">Update wird überprüft…</string>
+    <string name="update_close">Schließen</string>
 </resources>

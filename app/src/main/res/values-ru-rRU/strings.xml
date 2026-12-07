@@ -809,4 +809,7 @@
     <string name="settings_download_show_options_summary">Отключите, чтобы начать загрузку способом по умолчанию.</string>
     <string name="settings_download_default_method">Способ загрузки по умолчанию</string>
     <string name="download_zip_fallback_queued">Загрузка ZIP недоступна. Постраничная загрузка добавлена в очередь.</string>
+    <string name="update_continue_in_background">Продолжить в фоне</string>
+    <string name="update_verifying">Проверка обновления…</string>
+    <string name="update_close">Закрыть</string>
 </resources>

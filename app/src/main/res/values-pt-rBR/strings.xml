@@ -803,4 +803,7 @@
     <string name="settings_download_show_options_summary">Desative para iniciar downloads com o método padrão.</string>
     <string name="settings_download_default_method">Método de download padrão</string>
     <string name="download_zip_fallback_queued">O ZIP está indisponível. O download por páginas foi adicionado à fila.</string>
+    <string name="update_continue_in_background">Continuar em segundo plano</string>
+    <string name="update_verifying">Verificando a atualização…</string>
+    <string name="update_close">Fechar</string>
 </resources>

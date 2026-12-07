@@ -993,4 +993,7 @@
     <string name="settings_download_show_options_summary">Turn off to start downloads with the default method.</string>
     <string name="settings_download_default_method">Default download method</string>
     <string name="download_zip_fallback_queued">ZIP is unavailable. A page download was queued.</string>
+    <string name="update_continue_in_background">Continue in background</string>
+    <string name="update_verifying">Verifying update…</string>
+    <string name="update_close">Close</string>
 </resources>

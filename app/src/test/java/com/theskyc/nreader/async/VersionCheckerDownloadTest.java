@@ -128,6 +128,22 @@ public class VersionCheckerDownloadTest {
     }
 
     @Test
+    public void retryFromThePromptUsesPersistedReleaseAndClaimsOneTask() {
+        store.save(UpdateState.error("99.0.0", null, "download", 2L));
+        checker.startSelectedDownload("99.0.1");
+        assertEquals(UpdatePhase.ERROR, store.load().getPhase());
+
+        checker.startSelectedDownload("99.0.0");
+        UpdateDownloadRecord record = store.loadDownloadRecord();
+        assertNotNull(record);
+        assertEquals("http://127.0.0.1/update.apk", record.getUrl());
+        assertEquals(TEST_DIGEST, record.getSha256());
+
+        checker.startSelectedDownload("99.0.0");
+        assertEquals(record.getId(), store.loadDownloadRecord().getId());
+    }
+
+    @Test
     public void loopbackHttpDownloadDoesNotFollowRedirects() throws Exception {
         try (ServerSocket origin = new ServerSocket(0); ServerSocket destination = new ServerSocket(0)) {
             destination.setSoTimeout(1000);

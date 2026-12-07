@@ -828,4 +828,7 @@
     <string name="settings_download_show_options_summary">關閉後，點選下載將直接使用預設下載方式。</string>
     <string name="settings_download_default_method">預設下載方式</string>
     <string name="download_zip_fallback_queued">整包下載暫時無法使用，已加入逐頁下載佇列。</string>
+    <string name="update_continue_in_background">轉到背景</string>
+    <string name="update_verifying">正在驗證更新…</string>
+    <string name="update_close">關閉</string>
 </resources>

@@ -815,4 +815,7 @@
     <string name="settings_download_show_options_summary">عطّل هذا الخيار لبدء التنزيل بالطريقة الافتراضية.</string>
     <string name="settings_download_default_method">طريقة التنزيل الافتراضية</string>
     <string name="download_zip_fallback_queued">التنزيل بصيغة ZIP غير متاح. أُضيف تنزيل الصفحات إلى قائمة الانتظار.</string>
+    <string name="update_continue_in_background">المتابعة في الخلفية</string>
+    <string name="update_verifying">جارٍ التحقق من التحديث…</string>
+    <string name="update_close">إغلاق</string>
 </resources>

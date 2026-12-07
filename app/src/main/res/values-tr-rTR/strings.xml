@@ -803,4 +803,7 @@
     <string name="settings_download_show_options_summary">Varsayılan yöntemle indirmeye başlamak için kapatın.</string>
     <string name="settings_download_default_method">Varsayılan indirme yöntemi</string>
     <string name="download_zip_fallback_queued">ZIP kullanılamıyor. Sayfa indirmesi kuyruğa eklendi.</string>
+    <string name="update_continue_in_background">Arka planda devam et</string>
+    <string name="update_verifying">Güncelleme doğrulanıyor…</string>
+    <string name="update_close">Kapat</string>
 </resources>

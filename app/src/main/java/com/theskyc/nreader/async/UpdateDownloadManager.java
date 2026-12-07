@@ -50,10 +50,13 @@ public final class UpdateDownloadManager {
     }
 
     public static void cancel(@NonNull Context context) {
+        cancel(context, new UpdateStateStore(context).loadDownloadRecord());
+    }
+
+    public static void cancel(@NonNull Context context, @Nullable UpdateDownloadRecord record) {
+        if (record == null) return;
         Context app = context.getApplicationContext();
         UpdateStateStore store = new UpdateStateStore(app);
-        UpdateDownloadRecord record = store.loadDownloadRecord();
-        if (record == null) return;
         if (store.runIfScheduledDownload(record.getId(), () -> {
             store.recordCancellation(record);
             store.save(UpdateState.available(record.getVersion(), System.currentTimeMillis()));

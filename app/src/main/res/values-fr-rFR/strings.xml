@@ -803,4 +803,7 @@
     <string name="settings_download_show_options_summary">Désactivez cette option pour lancer les téléchargements avec la méthode par défaut.</string>
     <string name="settings_download_default_method">Méthode de téléchargement par défaut</string>
     <string name="download_zip_fallback_queued">Le format ZIP est indisponible. Le téléchargement par pages a été ajouté à la file d’attente.</string>
+    <string name="update_continue_in_background">Continuer en arrière-plan</string>
+    <string name="update_verifying">Vérification de la mise à jour…</string>
+    <string name="update_close">Fermer</string>
 </resources>

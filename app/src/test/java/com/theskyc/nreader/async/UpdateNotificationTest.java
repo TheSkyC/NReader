@@ -39,6 +39,7 @@ import java.io.File;
 import java.util.Collections;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import kotlin.coroutines.EmptyCoroutineContext;
 
@@ -84,6 +85,24 @@ public class UpdateNotificationTest {
         assertEquals(1, manager.getActiveNotifications().length);
         UpdateNotification.clear(context);
         UpdateNotification.publish(context, state);
+        assertEquals(0, manager.getActiveNotifications().length);
+    }
+
+    @Test
+    public void postedNotificationDoesNotSuppressTheStartupPrompt() {
+        enableChannel();
+        UpdateState state = UpdateState.available("1.1.0", 1L);
+        UpdateNotification.publish(context, state);
+        assertEquals(1, manager.getActiveNotifications().length);
+
+        AtomicInteger shown = new AtomicInteger();
+        UpdateNotification.showAvailablePrompt(context, state.getVersion(), shown::incrementAndGet);
+        assertEquals(1, shown.get());
+        assertEquals(0, manager.getActiveNotifications().length);
+
+        UpdateNotification.showAvailablePrompt(context, state.getVersion(), shown::incrementAndGet);
+        UpdateNotification.publish(context, state);
+        assertEquals(1, shown.get());
         assertEquals(0, manager.getActiveNotifications().length);
     }
 

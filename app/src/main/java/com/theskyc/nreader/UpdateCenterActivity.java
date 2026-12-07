@@ -296,7 +296,7 @@ public class UpdateCenterActivity extends GeneralActivity implements VersionChec
                 secondary.setVisibility(View.GONE);
                 errorCard.setVisibility(View.VISIBLE);
                 errorDetail.setVisibility(View.VISIBLE);
-                errorDetail.setText(errorMessage(state.getErrorCode()));
+                errorDetail.setText(UpdateUi.errorMessage(state.getErrorCode()));
                 break;
             case AVAILABLE:
                 status.setText(R.string.update_available);
@@ -425,19 +425,4 @@ public class UpdateCenterActivity extends GeneralActivity implements VersionChec
         statusIcon.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(statusIcon, tint)));
     }
 
-    private String errorMessage(String errorCode) {
-        if ("metadata".equals(errorCode) || "background_metadata".equals(errorCode)) {
-            return getString(R.string.update_error_metadata);
-        }
-        if ("download".equals(errorCode) || "interrupted_download".equals(errorCode)) {
-            return getString(R.string.update_error_download);
-        }
-        if ("missing_file".equals(errorCode)) {
-            return getString(R.string.update_error_missing_file);
-        }
-        if ("install_validation".equals(errorCode)) {
-            return getString(R.string.update_error_install_validation);
-        }
-        return getString(R.string.update_error_retry_hint);
-    }
 }
