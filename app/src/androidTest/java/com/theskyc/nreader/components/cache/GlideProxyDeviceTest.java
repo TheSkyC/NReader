@@ -1,0 +1,96 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.components.cache;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.security.NetworkSecurityPolicy;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.request.FutureTarget;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.ProxyConfiguration;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+@RunWith(AndroidJUnit4.class)
+public class GlideProxyDeviceTest {
+    @Test public void glideLoadsThroughTheCurrentRoute() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("127.0.0.1"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        ExecutorService server = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            origin.setSoTimeout(10000);
+            proxy.setSoTimeout(10000);
+            String url = "http://127.0.0.1:" + origin.getLocalPort() + "/image.png";
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            Future<String> directRequest = server.submit(() -> respond(origin));
+            load(context, url);
+            assertTrue(directRequest.get(10, TimeUnit.SECONDS).startsWith("GET /image.png "));
+
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            Future<String> proxyRequest = server.submit(() -> respond(proxy));
+            load(context, url);
+            assertTrue(proxyRequest.get(10, TimeUnit.SECONDS).startsWith("GET " + url + " "));
+        } finally {
+            server.shutdownNow();
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    private static void load(Context context, String url) throws Exception {
+        FutureTarget<Bitmap> target = Glide.with(context).asBitmap().load(url)
+            .skipMemoryCache(true).diskCacheStrategy(DiskCacheStrategy.NONE).submit();
+        try {
+            Bitmap bitmap = target.get(10, TimeUnit.SECONDS);
+            assertEquals(1, bitmap.getWidth());
+            assertEquals(1, bitmap.getHeight());
+        } finally {
+            Glide.with(context).clear(target);
+        }
+    }
+
+    private static String respond(ServerSocket server) throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, encoded));
+        bitmap.recycle();
+        byte[] image = encoded.toByteArray();
+        try (Socket socket = server.accept()) {
+            socket.setSoTimeout(5000);
+            BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            String request = input.readLine();
+            String line;
+            while ((line = input.readLine()) != null && !line.isEmpty()) { }
+            socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: "
+                + image.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().write(image);
+            return request;
+        }
+    }
+}
