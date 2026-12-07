@@ -2,14 +2,14 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="api_rate_limited">Çok fazla istek gönderildi. Yeniden denemeden önce bekleyin.</string>
-    <string name="api_rate_limited_until">Çok fazla istek gönderildi. %1$s sonrasında yeniden deneyin.</string>
+    <string name="api_rate_limited_until">Çok fazla istek gönderildi. %1$s ve sonrasında yeniden deneyebilirsiniz.</string>
     <string name="onboarding_welcome_title">NReader’a hoş geldiniz</string>
     <string name="onboarding_welcome_copy">İçerikleri keşfedin, koleksiyonunuza ekleyin ve kaldığınız yerden okumaya devam edin.</string>
-    <string name="onboarding_appearance_title">Uygulama görünümünü seçin</string>
-    <string name="onboarding_appearance_copy">Tercih ettiğiniz stili seçin. Bunu istediğiniz zaman değiştirebilirsiniz.</string>
+    <string name="onboarding_appearance_title">Tema seçin</string>
+    <string name="onboarding_appearance_copy">Temayı daha sonra ayarlardan değiştirebilirsiniz.</string>
     <string name="onboarding_tags_title">Etiket çevirileri</string>
     <string name="onboarding_tags_copy">Gezinirken etiket çevirilerini görmek için bir dil paketi yükleyin.</string>
-    <string name="onboarding_tag_languages_copy">Dil paketlerini daha sonra ayarlardan da yükleyebilirsiniz.</string>
+    <string name="onboarding_tag_languages_copy">Dil paketlerini daha sonra ayarlardan yükleyebilirsiniz.</string>
     <string name="onboarding_browse_tag_languages">Dil paketlerine göz at</string>
     <string name="onboarding_start_browsing">Göz atmaya başla</string>
     <string name="onboarding_import_backup">Yedeği içe aktar</string>
@@ -18,6 +18,7 @@
     <string name="onboarding_system_default">Sistem varsayılanı</string>
     <string name="onboarding_original">Orijinal</string>
     <string name="onboarding_translated">Çeviri</string>
+    <string name="onboarding_tag_example_language">Türkçe örnek</string>
     <string name="onboarding_sample_translated">tam renkli</string>
     <string name="onboarding_sample_translated_glasses">gözlük</string>
     <string name="onboarding_sample_translated_ponytail">at kuyruğu</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">Yüklemeden bu yana geçen süre</string>
     <string name="search_upload_range_conflict">Yüklemeden bu yana geçen en az süre en çok süreyi aşamaz. Değerlerden birini değiştirin veya temizleyin.</string>
     <string name="auto_reauthenticate_title">Oturumu otomatik olarak geri yükle</string>
-    <string name="auto_reauthenticate_summary">Kayıtlı parolası olan oturumun süresi dolduğunda doğrulama ön planda başlar. Tamamlamanız gerekebilir.</string>
+    <string name="auto_reauthenticate_summary">Oturumun süresi dolmuşsa ve parola kayıtlıysa uygulamayı kullanırken doğrulama başlar. Doğrulamayı tamamlamanız gerekebilir.</string>
     <string name="gallery_loading_details">Galeri ayrıntıları yükleniyor</string>
     <string name="setting_on_ignore_tags">Diğer etiketler galeri menüsünden bir etiket seçildiğinde listelenmeyecek (dil hariç)</string>
     <string name="setting_off_ignore_tags">Diğer etiketler galeri menüsünden bir etiket seçildiğinde listelenecek</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">Seçili sayfalar</string>
     <string name="download_mode_title">İndirme yöntemi</string>
     <string name="download_mode_pages">Sayfa sayfa indir</string>
-    <string name="download_mode_archive">Tam arşiv olarak indir</string>
-    <string name="download_mode_archive_hint">Arşiv indirmeleri desteklenen bir hesap ve ek geçici depolama alanı gerektirir. Seçili sayfa aralığı sayfa sayfa indirilir.</string>
-    <string name="download_mode_pages_hint">Seçili sayfaları devam ettirilebilir sayfa sayfa aktarımlarla indirin.</string>
-    <string name="download_mode_range_hint">Seçili sayfalar yalnızca sayfa sayfa indirilebilir. Seçili aralıklar için tam arşiv indirme kullanılamaz.</string>
+    <string name="download_mode_archive">ZIP olarak indir</string>
+    <string name="download_mode_archive_hint">Tüm sayfaları tek bir ZIP dosyasında indirir. İndirme yetkisi olan bir hesap ve ek geçici depolama alanı gerekir.</string>
+    <string name="download_mode_pages_hint">Sayfalar sırayla indirilir. İndirme kesilirse kalan sayfalardan devam edebilirsiniz.</string>
+    <string name="download_mode_range_hint">Bir sayfa aralığını indirmek için sayfa sayfa indirme yöntemini kullanın.</string>
     <string name="send_with_title">Görüntüyü paylaş</string>
     <string name="caption_send_with_title">Görüntü paylaşılırken sayfanın bağlantısı da eklensin mi?</string>
     <string name="history_size">Geçmiş boyutu</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">Daha eski bir kararlı sürüme dönmek için uygulamayı kaldırmanız gerekebilir. Sürüm değiştirmeden önce verilerinizi dışa aktarın.</string>
     <string name="navigation_settings_per_screen">Her ekran için navigasyon ayarları</string>
     <string name="downloaded_update_at" formatted="true">Güncelleme %s konumuna indirildi</string>
-    <string name="summary_offscreen_limit">Yakındaki kaç sayfa görünümünün etkin kalacağını belirler; görsel ön yükleme ayrı ayarlanır</string>
-    <string name="title_offscreen_limit">Ekran dışında tutulacak sayfalar</string>
+    <string name="summary_offscreen_limit">Geçerli sayfanın öncesinde ve sonrasında belirtilen sayıda sayfayı görüntülenmeye hazır tutar. Görsellerin önceden yüklenmesi ayrı ayarlanır.</string>
+    <string name="title_offscreen_limit">Ekran dışındaki sayfa sınırı</string>
     <string name="sort_popoular_month">Ayın en popülerleri</string>
     <string name="random">Rastgele</string>
     <string name="summary_fetch_metadata">2.3.0\'dan önce indirilen galerilerde etiketler gibi metaveriler yoktu. Bu galeriler için metaverileri indirebilirsiniz</string>
@@ -772,9 +773,9 @@
     <string name="status_viewer_no_matches">Aramanıza uyan galeri yok.</string>
     <string name="download_tasks_first">İndirme görevlerini önce göster</string>
     <string name="download_waiting_retry">Yeniden denemek için bekleniyor</string>
-    <string name="download_waiting_retry_until">%1$s sonrasında yeniden denenecek.</string>
+    <string name="download_waiting_retry_until">%1$s ve sonrasında yeniden denenecek.</string>
     <string name="download_error_archive_outcome_unknown">Sunucu arşiv isteğini kabul etmiş olabilir ancak sonuç doğrulanamadı.</string>
-    <string name="download_archive_unknown_retry_confirm">Önceki istek kabul edilmiş olabilir. Yeniden denemek yeni bir istek gönderir ve indirme kotasını tekrar kullanabilir. Devam edilsin mi?</string>
-    <string name="download_error_retry_unrepresentable">Yeniden deneme süresi doğrulanamıyor veya zamanlanamıyor. Bu indirmeyi durdurun.</string>
+    <string name="download_archive_unknown_retry_confirm">Sunucu önceki isteği kabul etmiş olabilir. Yeniden denerseniz yeni bir istek gönderilir ve indirme hakkınızdan bir kez daha düşülebilir. Devam edilsin mi?</string>
+    <string name="download_error_retry_unrepresentable">Yeniden deneme planlanamadı. Bu indirmeyi durdurun.</string>
     <string name="download_queue_full">İndirme kuyruğu dolu. Yeni bir görev eklemeden önce mevcut bir görevi tamamlayın veya durdurun.</string>
 </resources>

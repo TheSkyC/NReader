@@ -25,8 +25,8 @@
     <string name="settings_appearance_summary">Theme and app language</string>
     <string name="settings_privacy">Privacy and security</string>
     <string name="secure_window_title">Block screen capture</string>
-    <string name="secure_window_summary">Prevent screenshots and screen recording and hide content in recent apps.</string>
-    <string name="settings_privacy_summary">Account cache, device authentication and launcher disguise</string>
+    <string name="secure_window_summary">Block screenshots and screen recording. Hide this app’s preview in Recent apps.</string>
+    <string name="settings_privacy_summary">Screen protection, account cache, app unlock, and disguise</string>
     <string name="settings_data_maintenance">Data and maintenance</string>
     <string name="settings_data_summary">Backups, cache and compatibility</string>
     <string name="settings_backup">Backup and restore</string>

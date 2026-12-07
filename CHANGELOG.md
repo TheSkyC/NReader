@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refine onboarding, API checks, downloads, and cache and privacy settings
+  across supported interface languages.
 - Reduce release APK size by removing unused PDF export dependency code and data.
 - Reduce memory growth during large PDF exports by buffering document streams on disk.
 - Add an optional screen capture protection setting, disabled by default.

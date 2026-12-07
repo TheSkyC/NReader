@@ -12,7 +12,7 @@
     <string name="title_reader_prefetch_metered">Allow prefetch on metered networks</string>
     <string name="summary_reader_prefetch_metered">Keeps the current page priority and limits background work to two images</string>
     <string name="title_reader_prefetch_byte_budget">Reader prefetch byte budget</string>
-    <string name="summary_reader_prefetch_byte_budget">Per-session prefetch limit; current-page loads are excluded.</string>
+    <string name="summary_reader_prefetch_byte_budget">Limits image data prefetched during each reading session. The current page is outside this limit.</string>
     <string name="title_reader_prefetch_metrics">Prefetch activity</string>
     <string name="summary_reader_prefetch_metrics_checking">Loading prefetch activity…</string>
     <string name="summary_reader_prefetch_metrics_empty">No prefetch data or canceled requests recorded yet.</string>

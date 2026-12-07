@@ -3,7 +3,7 @@
     <string name="summary_cached_fallbacks">刷新失败后保留的缓存页面：%1$d。</string>
     <string name="title_managed_cache_usage">缓存占用</string>
     <string name="managed_cache_usage_checking">正在统计缓存占用…</string>
-    <string name="summary_managed_cache_usage">受管缓存合计：%1$s</string>
+    <string name="summary_managed_cache_usage">缓存共占用 %1$s</string>
     <string name="cache_clear_never">从未清理</string>
     <string name="cache_clear_just_now">刚刚</string>
     <string name="summary_cache_last_cleared">上次：%1$s</string>
@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">每个账号上限：%1$s。较久未访问的页面优先淘汰。</string>
     <string name="online_favorite_page_limit_default">50 页</string>
     <string name="title_online_favorite_page_quota">收藏列表缓存容量</string>
-    <string name="summary_online_favorite_page_quota">所有账号共用数据上限：%1$s。数据库可能占用更多空间，优先清除较旧页面。</string>
+    <string name="summary_online_favorite_page_quota">所有账号共用 %1$s 的列表缓存数据上限。数据库文件可能占用更多空间，较旧的页面会优先清除。</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">已缓存的收藏列表页</string>
     <string name="online_favorite_page_usage_checking">正在检查当前账号的缓存…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">正在刷新，暂时显示 %1$s 的较旧浏览结果</string>
     <string name="search_page_cache_refresh_failed">无法刷新浏览结果，正在显示已保存的结果。</string>
     <string name="clear_managed_caches">清除受管缓存</string>
-    <string name="message_clear_managed_caches">清除本设备受管的图片、收藏列表页、浏览列表页、作品详情和阅读器快照缓存？正在使用的阅读器快照可能会跳过。已下载作品、账号数据、单本收藏状态、恢复快照、阅读进度和书签会保留。</string>
+    <string name="message_clear_managed_caches">清除此设备的图片、收藏列表页、浏览结果页、画廊详情和阅读器快照缓存？正在使用的阅读器快照可能会跳过。已下载内容、账号数据、收藏状态、恢复快照、阅读进度和书签会保留。</string>
     <string name="title_managed_cache_clear_result">缓存清理结果</string>
     <string name="managed_cache_clear_result">图片：%1$s\n收藏列表页：%2$s\n浏览列表页：%3$s\n阅读器快照：%4$s\n作品详情：%5$s</string>
     <string name="managed_cache_clear_cleared">已清除</string>
@@ -113,7 +113,7 @@
     <string name="settings_image_cache">图片缓存</string>
     <string name="summary_image_cache_management">设置图片缓存上限并清除已缓存图片。</string>
     <string name="settings_online_favorite_cache">在线收藏缓存</string>
-    <string name="summary_online_favorite_cache_management">管理账号收藏状态和已缓存的收藏列表页。</string>
+    <string name="summary_online_favorite_cache_management">管理已缓存的在线收藏状态和收藏列表页。</string>
     <string name="summary_search_page_cache_management">管理已缓存的主页、标签和搜索结果页。</string>
     <string name="summary_gallery_detail_cache_management">管理近期浏览过的画廊详情缓存。</string>
     <string name="cached_content_status_title">缓存内容</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">缓存结果同步于 %1$s。</string>
     <string name="settings_web_data">网页数据</string>
     <string name="clear_departed_account_cache_title">切换账号时清除账号缓存</string>
-    <string name="clear_departed_account_cache_summary">切换时清除原账号的专属缓存，保留共享数据与下载。</string>
+    <string name="clear_departed_account_cache_summary">切换账号时清除原账号的专属缓存，保留共用数据和已下载内容。</string>
     <string name="account_cache_clear_before_switch_failed">无法清除原账号的缓存，账号未切换。</string>
     <string name="account_cache_identity_history_full">历史 API 密钥过多。请检查重复账号，开启账号缓存清理并切换到其他账号后重试。</string>
 </resources>

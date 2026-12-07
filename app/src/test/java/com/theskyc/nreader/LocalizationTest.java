@@ -111,7 +111,8 @@ public class LocalizationTest {
             "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
         int[] messages = {R.string.random_gallery_load_failed, R.string.random_gallery_retry,
             R.string.bookmarks_empty, R.string.history_empty, R.string.tag_rules_empty,
-            R.string.title_reader_wait_metrics, R.string.update_release_notes_title};
+            R.string.title_reader_wait_metrics, R.string.update_release_notes_title,
+            R.string.onboarding_tag_example_language};
         Resources english = resources("en-US");
         for (String languageTag : locales) {
             Resources localized = resources(languageTag);
@@ -138,6 +139,8 @@ public class LocalizationTest {
             for (int message : messages) {
                 assertFalse(languageTag, english.getString(message).equals(localized.getString(message)));
             }
+            String progress = localized.getString(R.string.cover_download_archive_running, 37);
+            assertTrue(languageTag, progress.contains(String.format(Locale.forLanguageTag(languageTag), "%d%%", 37)));
         }
     }
 

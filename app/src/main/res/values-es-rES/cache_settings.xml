@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Límite por cuenta: %1$s. Se eliminan primero las páginas menos usadas recientemente.</string>
     <string name="online_favorite_page_limit_default">50 páginas</string>
     <string name="title_online_favorite_page_quota">Límite de caché de favoritos</string>
-    <string name="summary_online_favorite_page_quota">Límite compartido entre cuentas: %1$s. La base de datos puede ocupar más; se eliminan primero las páginas más antiguas.</string>
+    <string name="summary_online_favorite_page_quota">Todas las cuentas comparten un límite de %1$s para los datos de las listas en caché. La base de datos puede ocupar más espacio. Se eliminan primero las páginas más antiguas.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Páginas de favoritos en caché</string>
     <string name="online_favorite_page_usage_checking">Comprobando la caché de la cuenta actual…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">Mostrando resultados de exploración guardados antiguos del %1$s mientras se actualizan</string>
     <string name="search_page_cache_refresh_failed">No se pudieron actualizar los resultados. Se muestran los resultados guardados.</string>
     <string name="clear_managed_caches">Borrar cachés administradas</string>
-    <string name="message_clear_managed_caches">¿Borrar las cachés administradas de imágenes, páginas favoritas, páginas de navegación y capturas del lector en este dispositivo? Es posible que se omitan las capturas del lector que estén en uso. Se conservarán las galerías descargadas, los datos de la cuenta, los estados de favoritos, las capturas de restauración, el progreso de lectura y los marcadores. También se borrará la caché de detalles de galerías.</string>
+    <string name="message_clear_managed_caches">¿Borrar las imágenes, páginas de listas de favoritos, páginas de navegación, detalles de galerías e instantáneas del lector en caché en este dispositivo? Es posible que se omitan las instantáneas del lector en uso. Se conservarán las descargas, los datos de la cuenta, el estado de los favoritos, las instantáneas de restauración, el progreso de lectura y los marcadores.</string>
     <string name="title_managed_cache_clear_result">Resultado de la limpieza de caché</string>
     <string name="managed_cache_clear_result">Imágenes: %1$s\nPáginas favoritas: %2$s\nPáginas de navegación: %3$s\nCapturas del lector: %4$s\nDetalles de galerías: %5$s</string>
     <string name="managed_cache_clear_cleared">Borrada</string>
@@ -113,7 +113,7 @@
     <string name="settings_image_cache">Caché de imágenes</string>
     <string name="summary_image_cache_management">Configura el límite y borra las imágenes guardadas.</string>
     <string name="settings_online_favorite_cache">Caché de favoritos en línea</string>
-    <string name="summary_online_favorite_cache_management">Gestiona los estados de la cuenta y las páginas de favoritos guardadas.</string>
+    <string name="summary_online_favorite_cache_management">Gestiona el estado de los favoritos en caché y las listas de favoritos en línea.</string>
     <string name="summary_search_page_cache_management">Gestiona las páginas guardadas de inicio, etiquetas y resultados de búsqueda.</string>
     <string name="summary_gallery_detail_cache_management">Gestiona la caché de detalles de las galerías consultadas recientemente.</string>
     <string name="cached_content_status_title">Contenido en caché</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">Resultados en caché sincronizados: %1$s.</string>
     <string name="settings_web_data">Datos web</string>
     <string name="clear_departed_account_cache_title">Borrar caché de la cuenta al cambiar</string>
-    <string name="clear_departed_account_cache_summary">Al cambiar de cuenta, borra la caché de la anterior; conserva los datos compartidos y las descargas.</string>
+    <string name="clear_departed_account_cache_summary">Al cambiar de cuenta, se borra la caché propia de la cuenta anterior. Se conservan los datos compartidos y las descargas.</string>
     <string name="account_cache_clear_before_switch_failed">No se pudo borrar la caché de la cuenta anterior. No se cambió de cuenta.</string>
     <string name="account_cache_identity_history_full">Hay demasiadas claves API anteriores. Revisa las cuentas duplicadas, activa el borrado de caché de cuenta y cambia de cuenta antes de volver a intentarlo.</string>
 </resources>

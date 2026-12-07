@@ -24,7 +24,7 @@
     <string name="settings_appearance">Apariencia e idioma</string>
     <string name="settings_appearance_summary">Tema e idioma de la aplicación</string>
     <string name="settings_privacy">Privacidad y seguridad</string>
-    <string name="settings_privacy_summary">Autenticación del dispositivo y disfraz de la aplicación</string>
+    <string name="settings_privacy_summary">Protección de pantalla, caché de la cuenta, desbloqueo y modo calculadora</string>
     <string name="settings_data_maintenance">Datos y mantenimiento</string>
     <string name="settings_data_summary">Copias de seguridad, caché y compatibilidad</string>
     <string name="settings_backup">Copia de seguridad y restauración</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">Borrar cookies web</string>
     <string name="settings_clear_web_cookies_summary">Borra las cookies del navegador integrado. Es posible que debas verificarte de nuevo en el sitio.</string>
     <string name="settings_account_tags_unavailable">Inicia sesión o añade una clave de API para usar las preferencias de etiquetas de tu cuenta.</string>
-    <string name="secure_window_title">Bloquear capturas de pantalla</string>
-    <string name="secure_window_summary">Impide las capturas y grabaciones de pantalla y oculta el contenido en las aplicaciones recientes.</string>
+    <string name="secure_window_title">Proteger el contenido de la pantalla</string>
+    <string name="secure_window_summary">Bloquea las capturas y grabaciones de pantalla y oculta la vista previa de la app en la lista de aplicaciones recientes.</string>
 </resources>

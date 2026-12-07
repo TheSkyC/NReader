@@ -4,13 +4,13 @@
     <string name="api_rate_limited">リクエストが多すぎます。しばらく待ってから再試行してください。</string>
     <string name="api_rate_limited_until">リクエストが多すぎます。%1$s 以降に再試行してください。</string>
     <string name="onboarding_welcome_title">NReaderへようこそ</string>
-    <string name="onboarding_welcome_copy">作品を見つけて集め、前回の続きから読めます。</string>
-    <string name="onboarding_appearance_title">アプリの外観を選択</string>
-    <string name="onboarding_appearance_copy">お好みのスタイルを選んでください。設定からいつでも変更できます。</string>
+    <string name="onboarding_welcome_copy">作品を探したり、お気に入りに追加したり、前回の続きから読んだりできます。</string>
+    <string name="onboarding_appearance_title">テーマを選択</string>
+    <string name="onboarding_appearance_copy">テーマは後から設定で変更できます。</string>
     <string name="onboarding_tags_title">タグの翻訳</string>
     <string name="onboarding_tags_copy">言語パックをインストールすると、閲覧時にタグの訳名を表示できます。</string>
     <string name="onboarding_tag_languages_copy">言語パックは後から設定でインストールできます。</string>
-    <string name="onboarding_browse_tag_languages">言語パックをオンラインで探す</string>
+    <string name="onboarding_browse_tag_languages">言語パックを探す</string>
     <string name="onboarding_start_browsing">ブラウズを開始</string>
     <string name="onboarding_import_backup">バックアップをインポート</string>
     <string name="onboarding_language_accessibility">アプリの言語を選択</string>
@@ -18,6 +18,7 @@
     <string name="onboarding_system_default">システムのデフォルト</string>
     <string name="onboarding_original">原文</string>
     <string name="onboarding_translated">訳名</string>
+    <string name="onboarding_tag_example_language">日本語の例</string>
     <string name="onboarding_sample_translated">フルカラー</string>
     <string name="onboarding_sample_translated_glasses">メガネ</string>
     <string name="onboarding_sample_translated_ponytail">ポニーテール</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">アップロードからの経過時間</string>
     <string name="search_upload_range_conflict">最短の経過時間は最長の経過時間以下にしてください。いずれかを変更またはクリアしてください。</string>
     <string name="auto_reauthenticate_title">ログインを自動的に復元</string>
-    <string name="auto_reauthenticate_summary">パスワードを保存したアカウントのセッションが期限切れになると、フォアグラウンドで認証を開始します。操作が必要な場合があります。</string>
+    <string name="auto_reauthenticate_summary">パスワードが保存されていてセッションの有効期限が切れている場合、アプリの使用中に認証を開始します。操作が必要な場合があります。</string>
     <string name="gallery_loading_details">ギャラリーの詳細を読み込み中</string>
     <string name="setting_on_ignore_tags">ギャラリーメニューからタグを選択した場合、他のタグは照会されません（言語を除く）</string>
     <string name="setting_off_ignore_tags">ギャラリーメニューからタグを選択すると、他のタグが照会されます</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">選択したページ</string>
     <string name="download_mode_title">ダウンロード方法</string>
     <string name="download_mode_pages">ページごとにダウンロード</string>
-    <string name="download_mode_archive">完全なアーカイブとしてダウンロード</string>
-    <string name="download_mode_archive_hint">アーカイブのダウンロードには対応アカウントと追加の一時ストレージが必要です。ページ範囲を選択した場合はページごとにダウンロードします。</string>
-    <string name="download_mode_pages_hint">選択したページを再開可能なページ単位の転送でダウンロードします。</string>
-    <string name="download_mode_range_hint">選択したページはページ単位のダウンロードのみ利用できます。選択範囲では完全なアーカイブをダウンロードできません。</string>
+    <string name="download_mode_archive">ZIP でダウンロード</string>
+    <string name="download_mode_archive_hint">全ページを1つの ZIP でダウンロードします。利用条件を満たすアカウントと、追加の一時保存領域が必要です。</string>
+    <string name="download_mode_pages_hint">ページを1枚ずつダウンロードします。中断した場合は、残りのページから再開できます。</string>
+    <string name="download_mode_range_hint">ページ範囲を指定する場合は、ページ単位でダウンロードします。</string>
     <string name="send_with_title">画像を共有</string>
     <string name="caption_send_with_title">画像の共有時にページのリンクを添付しますか？</string>
     <string name="history_size">読書履歴の上限</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">古い安定版に戻すには、アプリのアンインストールが必要になる場合があります。切り替える前にデータをエクスポートしてください。</string>
     <string name="navigation_settings_per_screen">画面ごとのナビゲーションを設定</string>
     <string name="downloaded_update_at" formatted="true">%sでダウンロードされた更新</string>
-    <string name="summary_offscreen_limit">近くのページ表示をいくつ保持するか設定します。画像の先読みは別に設定できます。</string>
-    <string name="title_offscreen_limit">画面外に保持するページ</string>
+    <string name="summary_offscreen_limit">現在のページの前後にそれぞれ指定した枚数を保持します。画像の先読みは別の設定で調整できます。</string>
+    <string name="title_offscreen_limit">画面外に保持するページ数</string>
     <string name="sort_popoular_month">今月の人気順</string>
     <string name="random">ランダム</string>
     <string name="summary_fetch_metadata">タグなどのメタデータが含まれていない2.3.0より前にダウンロードされたギャラリーのメタデータをダウンロード</string>
@@ -774,7 +775,7 @@
     <string name="download_waiting_retry">再試行を待機中</string>
     <string name="download_waiting_retry_until">%1$s 以降に再試行します。</string>
     <string name="download_error_archive_outcome_unknown">サーバーがアーカイブ要求を受け付けた可能性がありますが、結果を確認できませんでした。</string>
-    <string name="download_archive_unknown_retry_confirm">前回の要求は受け付けられた可能性があります。再試行すると新しい要求を送り、ダウンロード枠を再度消費する場合があります。続行しますか？</string>
-    <string name="download_error_retry_unrepresentable">再試行時刻を確認またはスケジュールできません。このダウンロードを停止してください。</string>
+    <string name="download_archive_unknown_retry_confirm">サーバーが前回のリクエストを受け付けた可能性があります。再試行すると新しいリクエストが送信され、ダウンロード回数の上限に再度カウントされる場合があります。続行しますか？</string>
+    <string name="download_error_retry_unrepresentable">再試行を予約できませんでした。このダウンロードを停止してください。</string>
     <string name="download_queue_full">ダウンロードキューがいっぱいです。新しいタスクを追加する前に、既存のタスクを完了または停止してください。</string>
 </resources>

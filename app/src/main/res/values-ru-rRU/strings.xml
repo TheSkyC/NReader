@@ -2,11 +2,11 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="api_rate_limited">Слишком много запросов. Подождите перед повторной попыткой.</string>
-    <string name="api_rate_limited_until">Слишком много запросов. Повторите попытку после %1$s.</string>
+    <string name="api_rate_limited_until">Слишком много запросов. Повторите попытку не ранее %1$s.</string>
     <string name="onboarding_welcome_title">Добро пожаловать в NReader</string>
     <string name="onboarding_welcome_copy">Находите и сохраняйте материалы, а затем продолжайте чтение с того же места.</string>
-    <string name="onboarding_appearance_title">Выберите оформление приложения</string>
-    <string name="onboarding_appearance_copy">Выберите подходящий стиль. Его можно изменить в любое время.</string>
+    <string name="onboarding_appearance_title">Выберите тему</string>
+    <string name="onboarding_appearance_copy">Тему можно изменить позже в настройках.</string>
     <string name="onboarding_tags_title">Перевод тегов</string>
     <string name="onboarding_tags_copy">Установите языковой пакет, чтобы видеть переводы тегов при просмотре.</string>
     <string name="onboarding_tag_languages_copy">Языковые пакеты можно установить позже в настройках.</string>
@@ -18,6 +18,7 @@
     <string name="onboarding_system_default">Как в системе</string>
     <string name="onboarding_original">Оригинал</string>
     <string name="onboarding_translated">Перевод</string>
+    <string name="onboarding_tag_example_language">Пример на русском</string>
     <string name="onboarding_sample_translated">в цвете</string>
     <string name="onboarding_sample_translated_glasses">очки</string>
     <string name="onboarding_sample_translated_ponytail">конский хвост</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">Время с момента загрузки</string>
     <string name="search_upload_range_conflict">Минимальное время с момента загрузки не может превышать максимальное. Измените или очистите одно из значений.</string>
     <string name="auto_reauthenticate_title">Автоматически восстанавливать вход</string>
-    <string name="auto_reauthenticate_summary">При истечении сеанса с сохранённым паролем проверка начнётся на экране приложения. Возможно, её потребуется завершить вручную.</string>
+    <string name="auto_reauthenticate_summary">Если срок сеанса истёк и пароль сохранён, проверка начнётся при использовании приложения. Возможно, её потребуется завершить вручную.</string>
     <string name="gallery_loading_details">Загрузка сведений о галерее</string>
     <string name="setting_on_ignore_tags">Другие тэги не будут применены, когда тэг выбран из меню галереи(кроме языка)</string>
     <string name="setting_off_ignore_tags">Другие тэги будут применены, когда тэг выбран из меню галереи</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">Выбранные страницы</string>
     <string name="download_mode_title">Способ загрузки</string>
     <string name="download_mode_pages">Загружать по одной странице</string>
-    <string name="download_mode_archive">Загрузить полный архив</string>
-    <string name="download_mode_archive_hint">Для загрузки архива требуется поддерживаемая учётная запись и дополнительное временное место. Выбранный диапазон страниц загружается по одной странице.</string>
-    <string name="download_mode_pages_hint">Загружайте выбранные страницы с возможностью возобновления передачи.</string>
-    <string name="download_mode_range_hint">Выбранные страницы доступны только для постраничной загрузки. Полный архив нельзя загрузить для выбранного диапазона.</string>
+    <string name="download_mode_archive">Скачать ZIP-архив</string>
+    <string name="download_mode_archive_hint">Все страницы загружаются одним ZIP-архивом. Нужны аккаунт с правом скачивания и дополнительное место для временных файлов.</string>
+    <string name="download_mode_pages_hint">Страницы загружаются по одной. После прерывания можно продолжить загрузку оставшихся страниц.</string>
+    <string name="download_mode_range_hint">Выбранный диапазон можно скачать только постранично.</string>
     <string name="send_with_title">Поделиться изображением</string>
     <string name="caption_send_with_title">Прикрепить ссылку на страницу к изображению?</string>
     <string name="history_size">Размер истории</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">Для возврата к более старой стабильной версии может потребоваться удаление приложения. Экспортируйте данные перед сменой версии.</string>
     <string name="navigation_settings_per_screen">Настройки навигации для каждого экрана</string>
     <string name="downloaded_update_at" formatted="true">Обновление загружено в %s</string>
-    <string name="summary_offscreen_limit">Определяет число активных представлений соседних страниц; предзагрузка изображений настраивается отдельно</string>
-    <string name="title_offscreen_limit">Страницы вне экрана</string>
+    <string name="summary_offscreen_limit">Подготавливает указанное число страниц до и после текущей. Предзагрузка изображений настраивается отдельно.</string>
+    <string name="title_offscreen_limit">Лимит страниц за пределами экрана</string>
     <string name="sort_popoular_month">Популярные за месяц</string>
     <string name="random">Случайная</string>
     <string name="summary_fetch_metadata">Загрузить метаданные для галерей, загруженных до 2.3.0, которые не имеют метаданных, по типу применённых тэгов</string>
@@ -772,9 +773,9 @@
     <string name="status_viewer_no_matches">По вашему запросу галерей не найдено.</string>
     <string name="download_tasks_first">Показывать задачи загрузки первыми</string>
     <string name="download_waiting_retry">Ожидание повторной попытки</string>
-    <string name="download_waiting_retry_until">Повторная попытка ожидается после %1$s.</string>
+    <string name="download_waiting_retry_until">Повторная попытка не ранее %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Возможно, сервер принял запрос архива, но подтвердить результат не удалось.</string>
-    <string name="download_archive_unknown_retry_confirm">Предыдущий запрос мог быть принят. Повторная попытка отправит новый запрос и может расходовать квоту ещё раз. Продолжить?</string>
-    <string name="download_error_retry_unrepresentable">Не удалось проверить или запланировать время повтора. Остановите эту загрузку.</string>
+    <string name="download_archive_unknown_retry_confirm">Сервер мог принять предыдущий запрос. При повторной попытке будет отправлен новый запрос, который может снова уменьшить доступный лимит скачиваний. Продолжить?</string>
+    <string name="download_error_retry_unrepresentable">Не удалось запланировать повторную попытку. Остановите загрузку.</string>
     <string name="download_queue_full">Очередь загрузок заполнена. Завершите или остановите существующую задачу, прежде чем добавлять новую.</string>
 </resources>

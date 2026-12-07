@@ -2,14 +2,14 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="api_rate_limited">Demasiadas solicitudes. Espera antes de volver a intentarlo.</string>
-    <string name="api_rate_limited_until">Demasiadas solicitudes. Vuelve a intentarlo después de %1$s.</string>
+    <string name="api_rate_limited_until">Demasiadas solicitudes. Vuelve a intentarlo a partir del %1$s.</string>
     <string name="onboarding_welcome_title">Te damos la bienvenida a NReader</string>
     <string name="onboarding_welcome_copy">Descubre y guarda contenido, y retoma la lectura donde la dejaste.</string>
-    <string name="onboarding_appearance_title">Elige el aspecto de la aplicación</string>
-    <string name="onboarding_appearance_copy">Elige el estilo que prefieras. Puedes cambiarlo cuando quieras.</string>
+    <string name="onboarding_appearance_title">Elige un tema</string>
+    <string name="onboarding_appearance_copy">Puedes cambiar el tema más tarde en Ajustes.</string>
     <string name="onboarding_tags_title">Traducción de etiquetas</string>
     <string name="onboarding_tags_copy">Instala un paquete de idioma para ver las etiquetas traducidas al explorar.</string>
-    <string name="onboarding_tag_languages_copy">También puedes instalar paquetes más tarde en Ajustes.</string>
+    <string name="onboarding_tag_languages_copy">Puedes instalar paquetes de idiomas más tarde en Ajustes.</string>
     <string name="onboarding_browse_tag_languages">Explorar paquetes de idiomas</string>
     <string name="onboarding_start_browsing">Empezar a explorar</string>
     <string name="onboarding_import_backup">Importar copia de seguridad</string>
@@ -18,6 +18,7 @@
     <string name="onboarding_system_default">Predeterminado del sistema</string>
     <string name="onboarding_original">Original</string>
     <string name="onboarding_translated">Traducción</string>
+    <string name="onboarding_tag_example_language">Ejemplo en español</string>
     <string name="onboarding_sample_translated">a todo color</string>
     <string name="onboarding_sample_translated_glasses">gafas</string>
     <string name="onboarding_sample_translated_ponytail">coleta</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">Tiempo desde la subida</string>
     <string name="search_upload_range_conflict">El tiempo mínimo desde la subida no puede superar el máximo. Ajusta o borra uno de los valores.</string>
     <string name="auto_reauthenticate_title">Restablecer la sesión automáticamente</string>
-    <string name="auto_reauthenticate_summary">Cuando caduque una sesión con contraseña guardada, se iniciará la verificación en primer plano. Puede que debas completarla.</string>
+    <string name="auto_reauthenticate_summary">Si la sesión ha caducado y la contraseña está guardada, la verificación comienza cuando usas la app. Puede que tengas que completarla.</string>
     <string name="gallery_loading_details">Cargando detalles de la galería</string>
     <string name="setting_on_ignore_tags">Al seleccionar una etiqueta desde el menú de la galería, no se aplicarán las demás condiciones de etiquetas (excepto el idioma).</string>
     <string name="setting_off_ignore_tags">Al seleccionar una etiqueta desde el menú de la galería, también se aplicarán las demás condiciones de etiquetas.</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">Páginas seleccionadas</string>
     <string name="download_mode_title">Método de descarga</string>
     <string name="download_mode_pages">Descargar página por página</string>
-    <string name="download_mode_archive">Descargar como archivo completo</string>
-    <string name="download_mode_archive_hint">Las descargas de archivos requieren una cuenta compatible y espacio temporal adicional. Un intervalo seleccionado usa descargas página por página.</string>
-    <string name="download_mode_pages_hint">Descarga las páginas seleccionadas con transferencias reanudables página por página.</string>
-    <string name="download_mode_range_hint">Las páginas seleccionadas solo están disponibles con descargas página por página. Las descargas de archivos completos no están disponibles para un intervalo.</string>
+    <string name="download_mode_archive">Descargar como ZIP</string>
+    <string name="download_mode_archive_hint">Descarga todas las páginas en un solo ZIP. Requiere una cuenta con permiso de descarga y espacio temporal adicional.</string>
+    <string name="download_mode_pages_hint">Descarga las páginas una a una. Si se interrumpe la descarga, puedes reanudarla con las páginas pendientes.</string>
+    <string name="download_mode_range_hint">Para descargar un intervalo, usa la descarga página a página.</string>
     <string name="send_with_title">Compartir imagen</string>
     <string name="caption_send_with_title">¿Incluir el enlace de la página al compartir esta imagen?</string>
     <string name="history_size">Tamaño del historial</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">Volver a una versión estable anterior puede requerir desinstalar la aplicación. Exporta tus datos antes de cambiar de versión.</string>
     <string name="navigation_settings_per_screen">Opciones de navegación por pantalla</string>
     <string name="downloaded_update_at" formatted="true">Actualización descargada en la ruta: %s</string>
-    <string name="summary_offscreen_limit">Controla cuántas vistas de páginas cercanas permanecen activas; la precarga de imágenes se configura por separado</string>
-    <string name="title_offscreen_limit">Páginas que mantener fuera de pantalla</string>
+    <string name="summary_offscreen_limit">Mantiene este número de páginas antes y después de la actual listas para mostrarse. La precarga de imágenes se configura por separado.</string>
+    <string name="title_offscreen_limit">Límite de páginas fuera de pantalla</string>
     <string name="sort_popoular_month">Populares por mes</string>
     <string name="random">Aleatorio</string>
     <string name="summary_fetch_metadata">Recuperar las etiquetas y otros metadatos que faltan en las galerías descargadas antes de la versión 2.3.0.</string>
@@ -772,9 +773,9 @@
     <string name="status_viewer_no_matches">No hay galerías que coincidan con tu búsqueda.</string>
     <string name="download_tasks_first">Mostrar primero las tareas de descarga</string>
     <string name="download_waiting_retry">Esperando para reintentar</string>
-    <string name="download_waiting_retry_until">Esperando para reintentar después de %1$s.</string>
+    <string name="download_waiting_retry_until">El próximo intento será a partir del %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Es posible que el servidor aceptara la solicitud del archivo, pero no se pudo confirmar el resultado.</string>
-    <string name="download_archive_unknown_retry_confirm">Es posible que se aceptara la solicitud anterior. Al reintentar se enviará otra y podría consumirse otra cuota de descarga. ¿Continuar?</string>
-    <string name="download_error_retry_unrepresentable">No se puede verificar ni programar el tiempo de espera. Detén esta descarga.</string>
+    <string name="download_archive_unknown_retry_confirm">Es posible que el servidor haya aceptado la solicitud anterior. Si reintentas, se enviará otra solicitud que podría volver a contar para tu límite de descargas. ¿Continuar?</string>
+    <string name="download_error_retry_unrepresentable">No se pudo programar el siguiente intento. Detén esta descarga.</string>
     <string name="download_queue_full">La cola de descargas está llena. Completa o detén una tarea existente antes de añadir otra.</string>
 </resources>

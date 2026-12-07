@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Limit pro Konto: %1$s. Am längsten nicht verwendete Seiten werden zuerst entfernt.</string>
     <string name="online_favorite_page_limit_default">50 Seiten</string>
     <string name="title_online_favorite_page_quota">Cachelimit für Favoritenseiten</string>
-    <string name="summary_online_favorite_page_quota">Gemeinsames Datenlimit: %1$s. Die Datenbank kann größer sein; ältere Seiten werden zuerst entfernt.</string>
+    <string name="summary_online_favorite_page_quota">Für die gespeicherten Listendaten aller Konten gilt ein gemeinsames Limit von %1$s. Die Datenbank kann mehr Speicherplatz belegen. Ältere Seiten werden zuerst entfernt.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Gespeicherte Favoritenseiten</string>
     <string name="online_favorite_page_usage_checking">Cache des aktuellen Kontos wird geprüft…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">Ältere gespeicherte Listenergebnisse von %1$s werden während der Aktualisierung angezeigt</string>
     <string name="search_page_cache_refresh_failed">Listenergebnisse konnten nicht aktualisiert werden. Gespeicherte Ergebnisse werden angezeigt.</string>
     <string name="clear_managed_caches">Verwaltete Caches leeren</string>
-    <string name="message_clear_managed_caches">Die verwalteten Bild-, Favoriten-, Übersichtsseiten- und Lesesnapshot-Caches auf diesem Gerät leeren? Aktive Lesesnapshots werden möglicherweise übersprungen. Heruntergeladene Galerien, Kontodaten, Favoritenstatus, Wiederherstellungssnapshots, Lesefortschritt und Lesezeichen bleiben erhalten. Der Cache für Galeriedetails wird ebenfalls geleert.</string>
+    <string name="message_clear_managed_caches">Zwischengespeicherte Bilder, Favoritenlisten, Übersichtsseiten, Galeriedetails und Lesesnapshots auf diesem Gerät löschen? Lesesnapshots, die gerade verwendet werden, können übersprungen werden. Downloads, Kontodaten, Favoritenstatus, Wiederherstellungssnapshots, Lesefortschritt und Lesezeichen bleiben erhalten.</string>
     <string name="title_managed_cache_clear_result">Ergebnis der Cache-Bereinigung</string>
     <string name="managed_cache_clear_result">Bilder: %1$s\nFavoritenseiten: %2$s\nÜbersichtsseiten: %3$s\nLesesnapshots: %4$s\nGaleriedetails: %5$s</string>
     <string name="managed_cache_clear_cleared">Geleert</string>
@@ -113,16 +113,16 @@
     <string name="settings_image_cache">Bild-Cache</string>
     <string name="summary_image_cache_management">Bildlimit festlegen und gespeicherte Bilder löschen.</string>
     <string name="settings_online_favorite_cache">Online-Favoriten-Cache</string>
-    <string name="summary_online_favorite_cache_management">Kontostatus und gespeicherte Favoritenseiten verwalten.</string>
+    <string name="summary_online_favorite_cache_management">Gespeicherten Favoritenstatus und Online-Favoritenlisten verwalten.</string>
     <string name="summary_search_page_cache_management">Gespeicherte Start-, Tag- und Suchergebnisseiten verwalten.</string>
-    <string name="summary_gallery_detail_cache_management">Gespeicherte Details zuletzt angesehener Galerien verwalten.</string>
+    <string name="summary_gallery_detail_cache_management">Zwischengespeicherte Details zuletzt angesehener Galerien verwalten.</string>
     <string name="cached_content_status_title">Gespeicherte Inhalte</string>
     <string name="cached_content_status_refreshing">Gespeicherte Inhalte werden aktualisiert</string>
     <string name="cached_content_status_failed">Aktualisierung gespeicherter Inhalte fehlgeschlagen</string>
     <string name="cached_content_status_saved_at">Gespeicherte Ergebnisse synchronisiert um %1$s.</string>
     <string name="settings_web_data">Webdaten</string>
     <string name="clear_departed_account_cache_title">Kontocache beim Wechseln leeren</string>
-    <string name="clear_departed_account_cache_summary">Beim Wechsel den Cache des vorherigen Kontos löschen; gemeinsame Daten und Downloads bleiben erhalten.</string>
+    <string name="clear_departed_account_cache_summary">Beim Kontowechsel wird der kontospezifische Cache des vorherigen Kontos gelöscht. Gemeinsame Daten und Downloads bleiben erhalten.</string>
     <string name="account_cache_clear_before_switch_failed">Der Cache des bisherigen Kontos konnte nicht geleert werden. Das Konto wurde nicht gewechselt.</string>
     <string name="account_cache_identity_history_full">Zu viele frühere API-Schlüssel. Prüfe doppelte Konten, aktiviere das Leeren des Kontocaches und wechsle das Konto, bevor du es erneut versuchst.</string>
 </resources>

@@ -24,7 +24,7 @@
     <string name="settings_appearance">Внешний вид и язык</string>
     <string name="settings_appearance_summary">Тема и язык приложения</string>
     <string name="settings_privacy">Конфиденциальность и безопасность</string>
-    <string name="settings_privacy_summary">Аутентификация устройства и маскировка приложения</string>
+    <string name="settings_privacy_summary">Защита экрана, кэш аккаунта, разблокировка и маскировка</string>
     <string name="settings_data_maintenance">Данные и обслуживание</string>
     <string name="settings_data_summary">Резервные копии, кеш и совместимость</string>
     <string name="settings_backup">Резервное копирование и восстановление</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">Очистить веб-cookie</string>
     <string name="settings_clear_web_cookies_summary">Удаляет cookie встроенного браузера. Может потребоваться повторная проверка на сайте.</string>
     <string name="settings_account_tags_unavailable">Чтобы использовать настройки тегов аккаунта, войдите или добавьте ключ API.</string>
-    <string name="secure_window_title">Запретить захват экрана</string>
-    <string name="secure_window_summary">Запрещает снимки и запись экрана и скрывает содержимое в списке недавних приложений.</string>
+    <string name="secure_window_title">Блокировать захват экрана</string>
+    <string name="secure_window_summary">Запрещает снимки и запись экрана и скрывает миниатюру приложения в списке недавних приложений.</string>
 </resources>

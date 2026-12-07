@@ -2,14 +2,14 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="api_rate_limited">طلبات كثيرة جدًا. يُرجى الانتظار قبل المحاولة مجددًا.</string>
-    <string name="api_rate_limited_until">طلبات كثيرة جدًا. حاول مجددًا بعد %1$s.</string>
+    <string name="api_rate_limited_until">طلبات كثيرة جدًا. يمكنك المحاولة مجددًا في %1$s أو بعد ذلك.</string>
     <string name="onboarding_welcome_title">مرحبًا بك في NReader</string>
     <string name="onboarding_welcome_copy">اكتشف المحتوى واجمعه وتابع القراءة من حيث توقفت.</string>
     <string name="onboarding_appearance_title">اختر مظهر التطبيق</string>
-    <string name="onboarding_appearance_copy">اختر المظهر الذي يناسبك. يمكنك تغييره في أي وقت.</string>
+    <string name="onboarding_appearance_copy">يمكنك تغيير المظهر لاحقًا في الإعدادات.</string>
     <string name="onboarding_tags_title">ترجمة الوسوم</string>
     <string name="onboarding_tags_copy">ثبّت حزمة لغة لعرض أسماء الوسوم المترجمة أثناء التصفّح.</string>
-    <string name="onboarding_tag_languages_copy">يمكنك أيضًا تثبيت الحزم لاحقًا من الإعدادات.</string>
+    <string name="onboarding_tag_languages_copy">يمكنك تثبيت حزم اللغات لاحقًا من الإعدادات.</string>
     <string name="onboarding_browse_tag_languages">تصفّح حزم اللغات</string>
     <string name="onboarding_start_browsing">ابدأ التصفح</string>
     <string name="onboarding_language_accessibility">اختيار لغة التطبيق</string>
@@ -17,7 +17,8 @@
     <string name="onboarding_system_default">الافتراضي للنظام</string>
     <string name="onboarding_original">الأصلي</string>
     <string name="onboarding_translated">الترجمة</string>
-    <string name="onboarding_sample_translated">ألوان كاملة</string>
+    <string name="onboarding_tag_example_language">مثال بالعربية</string>
+    <string name="onboarding_sample_translated">بالألوان</string>
     <string name="onboarding_sample_translated_glasses">نظارات</string>
     <string name="onboarding_sample_translated_ponytail">ذيل الحصان</string>
     <string name="onboarding_theme_light">فاتح</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">الوقت منذ الرفع</string>
     <string name="search_upload_range_conflict">لا يمكن أن يتجاوز الحد الأدنى للوقت منذ الرفع الحد الأقصى. عدّل إحدى القيمتين أو امسحها.</string>
     <string name="auto_reauthenticate_title">استعادة تسجيل الدخول تلقائيًا</string>
-    <string name="auto_reauthenticate_summary">عند انتهاء جلسة حساب ذي كلمة مرور محفوظة، يبدأ التحقق أثناء استخدام التطبيق. قد تحتاج إلى إكماله.</string>
+    <string name="auto_reauthenticate_summary">إذا كانت كلمة المرور محفوظة وكانت الجلسة قد انتهت، يبدأ التحقق أثناء استخدام التطبيق. قد تحتاج إلى إكماله.</string>
     <string name="gallery_loading_details">جارٍ تحميل تفاصيل المعرض</string>
     <string name="setting_on_ignore_tags">لن يُستعلم عن الوسوم الأخرى إذا اختير وسام من قائمة الأعمال (باستثناء اللغة)</string>
     <string name="setting_off_ignore_tags">سيُستعلم عن الوسوم الأخرى إذا اختير وسام من قائمة الأعمال</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">الصفحات المحددة</string>
     <string name="download_mode_title">طريقة التنزيل</string>
     <string name="download_mode_pages">تنزيل صفحةً تلو الأخرى</string>
-    <string name="download_mode_archive">تنزيل كأرشيف كامل</string>
-    <string name="download_mode_archive_hint">تتطلب تنزيلات الأرشيف حسابًا يدعم التنزيل ومساحة تخزين مؤقتة إضافية. يستخدم النطاق المحدد تنزيل الصفحات واحدةً تلو الأخرى.</string>
-    <string name="download_mode_pages_hint">نزّل الصفحات المحددة بنقل قابل للاستئناف صفحةً تلو الأخرى.</string>
-    <string name="download_mode_range_hint">الصفحات المحددة متاحة عبر تنزيل الصفحات فقط. لا يتوفر تنزيل الأرشيف الكامل لنطاق محدد.</string>
+    <string name="download_mode_archive">تنزيل بصيغة ZIP</string>
+    <string name="download_mode_archive_hint">نزّل كل الصفحات في ملف ZIP واحد. يلزم حساب مؤهل ومساحة تخزين مؤقتة إضافية.</string>
+    <string name="download_mode_pages_hint">نزّل الصفحات واحدة تلو الأخرى. إذا توقف التنزيل، يمكنك استئناف تنزيل الصفحات المتبقية.</string>
+    <string name="download_mode_range_hint">لتنزيل نطاق من الصفحات، استخدم التنزيل صفحةً تلو الأخرى.</string>
     <string name="send_with_title">مشاركة الصورة</string>
     <string name="caption_send_with_title">هل تريد إرفاق رابط الصفحة عند مشاركة هذه الصورة؟</string>
     <string name="history_size">حجم التأريخ</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">قد تتطلب العودة إلى إصدار مستقر أقدم إلغاء تثبيت التطبيق. صدّر بياناتك قبل تبديل الإصدار.</string>
     <string name="navigation_settings_per_screen">إعدادات التنقُّل حسب الشاشة</string>
     <string name="downloaded_update_at" formatted="true">نُزِّل التحديث في %s</string>
-    <string name="summary_offscreen_limit">يحدد عدد صفحات القارئ القريبة النشطة؛ يُضبط التحميل المسبق للصور بشكل منفصل</string>
-    <string name="title_offscreen_limit">صفحات للاحتفاظ بها خارج الشاشة</string>
+    <string name="summary_offscreen_limit">يبقي هذا العدد من الصفحات قبل الصفحة الحالية وبعدها جاهزًا للعرض. للتحميل المسبق للصور إعداد مستقل.</string>
+    <string name="title_offscreen_limit">حد الصفحات المحتفظ بها خارج الشاشة</string>
     <string name="sort_popoular_month">الأكثر رواجًا هذا الشهر</string>
     <string name="random">عشوائي</string>
     <string name="summary_fetch_metadata">نزِّل البيانات الوصفية للأعمال المُنزَّلة قبل 2.3.0 والتي لا تحوي بيانات وصفية كالوسوم</string>
@@ -772,9 +773,9 @@
     <string name="status_viewer_no_matches">لا توجد معارض تطابق بحثك.</string>
     <string name="download_tasks_first">عرض مهام التنزيل أولًا</string>
     <string name="download_waiting_retry">في انتظار إعادة المحاولة</string>
-    <string name="download_waiting_retry_until">في انتظار إعادة المحاولة بعد %1$s.</string>
+    <string name="download_waiting_retry_until">ستتم إعادة المحاولة في %1$s أو بعد ذلك.</string>
     <string name="download_error_archive_outcome_unknown">ربما قبل الخادم طلب الأرشيف، لكن تعذر تأكيد النتيجة.</string>
-    <string name="download_archive_unknown_retry_confirm">ربما قُبل الطلب السابق. ستُرسل المحاولة طلباً جديداً وقد تستهلك حصة تنزيل أخرى. هل تريد المتابعة؟</string>
-    <string name="download_error_retry_unrepresentable">تعذر التحقق من وقت إعادة المحاولة أو جدولته. أوقف هذا التنزيل.</string>
+    <string name="download_archive_unknown_retry_confirm">ربما قبل الخادم الطلب السابق. تؤدي إعادة المحاولة إلى إرسال طلب جديد قد يُحتسب مرة أخرى من حد التنزيل. هل تريد المتابعة؟</string>
+    <string name="download_error_retry_unrepresentable">تعذرت جدولة إعادة المحاولة. أوقف هذا التنزيل.</string>
     <string name="download_queue_full">قائمة التنزيل ممتلئة. أكمل مهمة موجودة أو أوقفها قبل إضافة مهمة أخرى.</string>
 </resources>

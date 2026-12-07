@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Ліміт для кожного облікового запису: %1$s. Спочатку видаляються сторінки, до яких давно не зверталися.</string>
     <string name="online_favorite_page_limit_default">50 сторінок</string>
     <string name="title_online_favorite_page_quota">Ліміт кешу сторінок обраного</string>
-    <string name="summary_online_favorite_page_quota">Спільний ліміт даних для облікових записів: %1$s. База може займати більше місця; старі сторінки видаляються першими.</string>
+    <string name="summary_online_favorite_page_quota">Для кешованих даних списків усіх облікових записів діє спільний ліміт %1$s. База даних може займати більше місця. Найстаріші сторінки видаляються першими.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Сторінки обраного в кеші</string>
     <string name="online_favorite_page_usage_checking">Перевіряємо кеш поточного облікового запису…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">Під час оновлення показано старі збережені результати перегляду від %1$s</string>
     <string name="search_page_cache_refresh_failed">Не вдалося оновити результати перегляду. Показано збережені результати.</string>
     <string name="clear_managed_caches">Очистити керований кеш</string>
-    <string name="message_clear_managed_caches">Очистити керований кеш зображень, сторінок обраного, сторінок перегляду та знімків читача на цьому пристрої? Активні знімки читача можуть бути пропущені. Завантажені галереї, дані облікового запису, стани обраного, знімки відновлення, прогрес читання та закладки буде збережено. Кеш відомостей про галереї також буде очищено.</string>
+    <string name="message_clear_managed_caches">Очистити кеш зображень, сторінок списків обраного, сторінок перегляду, відомостей про галереї та знімків читання на цьому пристрої? Знімки, які зараз використовує читач, можуть бути пропущені. Завантаження, дані облікового запису, стани обраного, знімки для відновлення, прогрес читання й закладки буде збережено.</string>
     <string name="title_managed_cache_clear_result">Результат очищення кешу</string>
     <string name="managed_cache_clear_result">Зображення: %1$s\nСторінки обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки читача: %4$s\nВідомості про галереї: %5$s</string>
     <string name="managed_cache_clear_cleared">Очищено</string>
@@ -113,7 +113,7 @@
     <string name="settings_image_cache">Кеш зображень</string>
     <string name="summary_image_cache_management">Налаштуйте ліміт і видаляйте збережені зображення.</string>
     <string name="settings_online_favorite_cache">Кеш онлайн-обраного</string>
-    <string name="summary_online_favorite_cache_management">Керуйте станами облікового запису та збереженими сторінками обраного.</string>
+    <string name="summary_online_favorite_cache_management">Керуйте кешованими станами обраного й списками онлайн-обраного.</string>
     <string name="summary_search_page_cache_management">Керуйте збереженими головними сторінками, тегами й результатами пошуку.</string>
     <string name="summary_gallery_detail_cache_management">Керуйте кешем відомостей про нещодавно переглянуті галереї.</string>
     <string name="cached_content_status_title">Кешований вміст</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">Кешовані результати синхронізовано: %1$s.</string>
     <string name="settings_web_data">Вебдані</string>
     <string name="clear_departed_account_cache_title">Очищати кеш під час зміни облікового запису</string>
-    <string name="clear_departed_account_cache_summary">Під час зміни облікового запису очистити кеш попереднього; спільні дані та завантаження зберігаються.</string>
+    <string name="clear_departed_account_cache_summary">Під час зміни облікового запису очищається кеш попереднього облікового запису. Спільні дані та завантаження зберігаються.</string>
     <string name="account_cache_clear_before_switch_failed">Не вдалося очистити кеш попереднього облікового запису. Обліковий запис не змінено.</string>
     <string name="account_cache_identity_history_full">Забагато попередніх ключів API. Перевірте дублікати облікових записів, увімкніть очищення кешу та змініть обліковий запис перед повторною спробою.</string>
 </resources>

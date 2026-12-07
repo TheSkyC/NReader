@@ -2,14 +2,14 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="api_rate_limited">Забагато запитів. Зачекайте перед повторною спробою.</string>
-    <string name="api_rate_limited_until">Забагато запитів. Повторіть спробу після %1$s.</string>
+    <string name="api_rate_limited_until">Забагато запитів. Повторіть спробу не раніше %1$s.</string>
     <string name="onboarding_welcome_title">Ласкаво просимо до NReader</string>
     <string name="onboarding_welcome_copy">Знаходьте й зберігайте матеріали та продовжуйте читати з місця, де зупинилися.</string>
-    <string name="onboarding_appearance_title">Виберіть вигляд застосунку</string>
-    <string name="onboarding_appearance_copy">Оберіть стиль до вподоби. Його можна змінити будь-коли.</string>
+    <string name="onboarding_appearance_title">Виберіть тему</string>
+    <string name="onboarding_appearance_copy">Тему можна змінити пізніше в налаштуваннях.</string>
     <string name="onboarding_tags_title">Переклад тегів</string>
     <string name="onboarding_tags_copy">Установіть мовний пакет, щоб бачити переклади тегів під час перегляду.</string>
-    <string name="onboarding_tag_languages_copy">Мовні пакети також можна встановити пізніше в налаштуваннях.</string>
+    <string name="onboarding_tag_languages_copy">Мовні пакети можна встановити пізніше в налаштуваннях.</string>
     <string name="onboarding_browse_tag_languages">Переглянути мовні пакети</string>
     <string name="onboarding_start_browsing">Почати перегляд</string>
     <string name="onboarding_import_backup">Імпортувати резервну копію</string>
@@ -18,7 +18,8 @@
     <string name="onboarding_system_default">Мова системи</string>
     <string name="onboarding_original">Оригінал</string>
     <string name="onboarding_translated">Переклад</string>
-    <string name="onboarding_sample_translated">повний колір</string>
+    <string name="onboarding_tag_example_language">Приклад українською</string>
+    <string name="onboarding_sample_translated">у кольорі</string>
     <string name="onboarding_sample_translated_glasses">окуляри</string>
     <string name="onboarding_sample_translated_ponytail">кінський хвіст</string>
     <string name="onboarding_theme_light">Світла</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">Час від завантаження</string>
     <string name="search_upload_range_conflict">Мінімальний час від завантаження не може перевищувати максимальний. Змініть або очистіть одне зі значень.</string>
     <string name="auto_reauthenticate_title">Автоматично відновлювати вхід</string>
-    <string name="auto_reauthenticate_summary">Коли сеанс зі збереженим паролем завершиться, перевірка почнеться на екрані застосунку. Можливо, її потрібно буде завершити вручну.</string>
+    <string name="auto_reauthenticate_summary">Якщо сеанс завершився й пароль збережено, перевірка почнеться під час роботи із застосунком. Можливо, її доведеться завершити вручну.</string>
     <string name="gallery_loading_details">Завантаження відомостей про галерею</string>
     <string name="setting_on_ignore_tags">Інші теги не будуть використані, якщо тег вибрано з меню галереї(окрім мови)</string>
     <string name="setting_off_ignore_tags">Інші теги будуть використані, якщо тег вибрано з меню галереї</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">Вибрані сторінки</string>
     <string name="download_mode_title">Спосіб завантаження</string>
     <string name="download_mode_pages">Завантажувати сторінка за сторінкою</string>
-    <string name="download_mode_archive">Завантажити повний архів</string>
-    <string name="download_mode_archive_hint">Для завантаження архіву потрібен підтримуваний обліковий запис і додаткове тимчасове місце. Вибраний діапазон завантажується сторінка за сторінкою.</string>
-    <string name="download_mode_pages_hint">Завантажуйте вибрані сторінки з можливістю відновлення передачі.</string>
-    <string name="download_mode_range_hint">Вибрані сторінки доступні лише для посторінкового завантаження. Повний архів недоступний для вибраного діапазону.</string>
+    <string name="download_mode_archive">Завантажити ZIP-архів</string>
+    <string name="download_mode_archive_hint">Усі сторінки завантажуються одним ZIP-архівом. Потрібні обліковий запис із правом завантаження й додаткове місце для тимчасових файлів.</string>
+    <string name="download_mode_pages_hint">Сторінки завантажуються по одній. Після переривання можна продовжити завантаження решти сторінок.</string>
+    <string name="download_mode_range_hint">Вибраний діапазон можна завантажити лише посторінково.</string>
     <string name="send_with_title">Поділитися зображенням</string>
     <string name="caption_send_with_title">Додати посилання на сторінку до зображення?</string>
     <string name="history_size">Розмір історії</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">Для повернення до старішої стабільної версії може знадобитися видалення застосунку. Експортуйте дані перед зміною версії.</string>
     <string name="navigation_settings_per_screen">Налаштування навігації для кожного екрана</string>
     <string name="downloaded_update_at" formatted="true">Завантажене оновлення %s</string>
-    <string name="summary_offscreen_limit">Визначає кількість активних подань сусідніх сторінок; попереднє завантаження зображень налаштовується окремо</string>
-    <string name="title_offscreen_limit">Сторінки поза екраном</string>
+    <string name="summary_offscreen_limit">Готує до показу вказану кількість сторінок перед поточною та після неї. Попереднє завантаження зображень налаштовується окремо.</string>
+    <string name="title_offscreen_limit">Ліміт сторінок поза екраном</string>
     <string name="sort_popoular_month">Популярні за місяць</string>
     <string name="random">Випадкова</string>
     <string name="summary_fetch_metadata">Завантажити метадані для галерей, завантажених до 2.3.0 які не мали метаданих, таких як теги що включені</string>
@@ -687,9 +688,9 @@
     <string name="reader_status_battery_charging_description">Заряджання, батарея: %1$d%%</string>
     <string name="reader_status_progress_count_description">Сторінка %1$d з %2$d</string>
     <string name="reader_status_progress_percent_description">Прогрес читання: %1$d%%</string>
-    <string name="reader_status_title">Індикатори в читачі</string>
+    <string name="reader_status_title">Індикатори читання</string>
     <string name="reader_status_summary">Час, заряд і прогрес</string>
-    <string name="reader_status_show">Показувати індикатори в читачі</string>
+    <string name="reader_status_show">Показувати індикатори читання</string>
     <string name="reader_status_items">Елементи</string>
     <string name="reader_status_time">Час</string>
     <string name="reader_status_battery">Заряд батареї</string>
@@ -772,9 +773,9 @@
     <string name="status_viewer_no_matches">За вашим запитом галерей не знайдено.</string>
     <string name="download_tasks_first">Показувати завдання завантаження першими</string>
     <string name="download_waiting_retry">Очікування повторної спроби</string>
-    <string name="download_waiting_retry_until">Повторна спроба очікується після %1$s.</string>
+    <string name="download_waiting_retry_until">Повторна спроба не раніше %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Сервер міг прийняти запит архіву, але підтвердити результат не вдалося.</string>
-    <string name="download_archive_unknown_retry_confirm">Попередній запит міг бути прийнятий. Повторна спроба надішле новий запит і може ще раз використати квоту завантаження. Продовжити?</string>
-    <string name="download_error_retry_unrepresentable">Не вдалося перевірити або запланувати час повторної спроби. Зупиніть це завантаження.</string>
+    <string name="download_archive_unknown_retry_confirm">Сервер міг прийняти попередній запит. Повторна спроба надішле новий запит, який може знову зарахуватися до ліміту завантажень. Продовжити?</string>
+    <string name="download_error_retry_unrepresentable">Не вдалося запланувати повторну спробу. Зупиніть завантаження.</string>
     <string name="download_queue_full">Черга завантажень заповнена. Завершіть або зупиніть наявне завдання, перш ніж додавати нове.</string>
 </resources>

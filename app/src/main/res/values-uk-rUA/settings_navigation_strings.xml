@@ -24,7 +24,7 @@
     <string name="settings_appearance">Вигляд і мова</string>
     <string name="settings_appearance_summary">Тема та мова застосунку</string>
     <string name="settings_privacy">Приватність і безпека</string>
-    <string name="settings_privacy_summary">Автентифікація пристрою та маскування застосунку</string>
+    <string name="settings_privacy_summary">Захист екрана, кеш облікового запису, розблокування й маскування</string>
     <string name="settings_data_maintenance">Дані та обслуговування</string>
     <string name="settings_data_summary">Резервні копії, кеш і сумісність</string>
     <string name="settings_backup">Резервне копіювання та відновлення</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">Очистити веб-cookie</string>
     <string name="settings_clear_web_cookies_summary">Видаляє cookie вбудованого браузера. Може знадобитися повторна перевірка на сайті.</string>
     <string name="settings_account_tags_unavailable">Щоб використовувати налаштування тегів облікового запису, увійдіть або додайте ключ API.</string>
-    <string name="secure_window_title">Заборонити захоплення екрана</string>
-    <string name="secure_window_summary">Забороняє знімки й запис екрана та приховує вміст у списку нещодавніх застосунків.</string>
+    <string name="secure_window_title">Заблокувати захоплення екрана</string>
+    <string name="secure_window_summary">Блокує знімки й запис екрана та приховує мініатюру застосунку в списку нещодавніх застосунків.</string>
 </resources>

@@ -1,28 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="api_management_title">API</string>
-    <string name="api_management_summary">النسخة والتحقق من التحديثات</string>
+    <string name="api_management_summary">التحقق من إصدار المواصفات الرسمية لواجهة API</string>
     <string name="api_source_title">المصدر</string>
     <string name="api_source_value">واجهة nhentai.net الرسمية</string>
-    <string name="api_baseline_title">نسخة API المضمنة</string>
-    <string name="api_policy_title">نسخة السياسة المضمنة</string>
-    <string name="api_check_title">التحقق من نسخة API</string>
+    <string name="api_baseline_title">إصدار مواصفات API المرفق بالتطبيق</string>
+    <string name="api_policy_title">إصدار القواعد المرفقة بالتطبيق</string>
+    <string name="api_check_title">التحقق من إصدار API</string>
     <string name="api_cancel_check">إلغاء التحقق من API</string>
     <string name="api_check_help">تحقق من المواصفات الرسمية دون تغيير إعدادات التطبيق.</string>
     <string name="api_status_title">حالة التحقق</string>
     <string name="api_history_title">آخر تحقق ناجح</string>
-    <string name="api_difference_help">يتطلب اختلاف نسخة المواصفات المراجعة، ولا يعني وحده عدم توافق التطبيق.</string>
+    <string name="api_difference_help">يتطلب اختلاف إصدار المواصفات مراجعةً للتأكد من توافق التطبيق.</string>
     <string name="api_unknown">غير معروف</string>
     <string name="api_loading">جار التحميل</string>
     <string name="api_not_checked">لم يتم التحقق</string>
     <string name="api_checking">جار التحقق</string>
-    <string name="api_same">النسخة تطابق النسخة المضمنة</string>
-    <string name="api_different">تم العثور على نسخة مختلفة</string>
+    <string name="api_same">يطابق الإصدار المرفق بالتطبيق</string>
+    <string name="api_different">يختلف عن الإصدار المرفق بالتطبيق</string>
     <string name="api_invalid">المواصفات المستلمة غير صالحة</string>
-    <string name="api_baseline_unavailable">النسخة المضمنة غير متاحة</string>
+    <string name="api_baseline_unavailable">إصدار المواصفات المرفق بالتطبيق غير متاح</string>
     <string name="api_failed">فشل التحقق؛ تحقق من الاتصال وحاول مجدداً</string>
-    <string name="api_failed_timeout">انتهت مهلة التحقق؛ حاول مجدداً</string>
+    <string name="api_failed_timeout">انتهت مهلة التحقق. حاول مجددًا.</string>
     <string name="api_failed_http">أعاد الخادم HTTP %1$d</string>
-    <string name="api_history_value">النسخة %1$s · %2$s %3$s</string>
-    <string name="api_history_future">النسخة %1$s · %2$s %3$s (ربما تغير وقت الجهاز)</string>
+    <string name="api_history_value">الإصدار %1$s · %2$s %3$s</string>
+    <string name="api_history_future">الإصدار %1$s · %2$s %3$s (ربما تغيّر وقت الجهاز)</string>
 </resources>

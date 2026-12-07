@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">アカウントごとの閲覧済みページの上限は %1$s です。使用日時の古いページから削除します。</string>
     <string name="online_favorite_page_limit_default">50 ページ</string>
     <string name="title_online_favorite_page_quota">お気に入り一覧キャッシュ容量</string>
-    <string name="summary_online_favorite_page_quota">全アカウント共通のデータ上限: %1$s。データベースはさらに容量を使う場合があります。古いページから削除します。</string>
+    <string name="summary_online_favorite_page_quota">一覧データのキャッシュ上限は全アカウント共通で %1$s です。データベースはさらに容量を使う場合があります。古いページから削除します。</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">お気に入り一覧のキャッシュ</string>
     <string name="online_favorite_page_usage_checking">現在のアカウントのキャッシュを確認中…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">更新中: %1$s の古い閲覧結果を表示しています</string>
     <string name="search_page_cache_refresh_failed">閲覧結果を更新できませんでした。保存済みの結果を表示しています。</string>
     <string name="clear_managed_caches">管理対象のキャッシュを消去</string>
-    <string name="message_clear_managed_caches">この端末の画像、お気に入りページ、閲覧ページ、リーダースナップショットの管理対象キャッシュを消去しますか？使用中のリーダースナップショットはスキップされる場合があります。ダウンロード済み作品、アカウントデータ、お気に入り状態、復元用スナップショット、読書位置、ブックマークは保持されます。 作品詳細のキャッシュも消去されます。</string>
+    <string name="message_clear_managed_caches">この端末の画像、お気に入り一覧、閲覧ページ、作品詳細、リーダーのスナップショットのキャッシュを消去しますか？使用中のリーダーのスナップショットは消去を見送る場合があります。ダウンロード済み作品、アカウントデータ、お気に入りの登録状態、復元用スナップショット、読書位置、ブックマークは保持されます。</string>
     <string name="title_managed_cache_clear_result">キャッシュ消去結果</string>
     <string name="managed_cache_clear_result">画像: %1$s\nお気に入りページ: %2$s\n閲覧ページ: %3$s\nリーダースナップショット: %4$s\n作品の詳細: %5$s</string>
     <string name="managed_cache_clear_cleared">消去済み</string>
@@ -113,7 +113,7 @@
     <string name="settings_image_cache">画像キャッシュ</string>
     <string name="summary_image_cache_management">画像キャッシュの上限設定と保存画像の削除を行います。</string>
     <string name="settings_online_favorite_cache">オンラインお気に入りキャッシュ</string>
-    <string name="summary_online_favorite_cache_management">アカウントの状態と保存済みお気に入りページを管理します。</string>
+    <string name="summary_online_favorite_cache_management">キャッシュしたお気に入り登録状態とオンラインのお気に入り一覧を管理します。</string>
     <string name="summary_search_page_cache_management">保存済みのホーム、タグ、検索結果ページを管理します。</string>
     <string name="summary_gallery_detail_cache_management">最近閲覧した作品の詳細キャッシュを管理します。</string>
     <string name="cached_content_status_title">キャッシュ済みコンテンツ</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">キャッシュ済みの結果を %1$s に同期しました。</string>
     <string name="settings_web_data">ウェブデータ</string>
     <string name="clear_departed_account_cache_title">アカウント切り替え時にキャッシュを消去</string>
-    <string name="clear_departed_account_cache_summary">切り替え時に元のアカウント専用キャッシュを消去します。共有データとダウンロードは保持します。</string>
+    <string name="clear_departed_account_cache_summary">アカウント切り替え時に、切り替え前のアカウント専用キャッシュを消去します。共有データとダウンロードは保持します。</string>
     <string name="account_cache_clear_before_switch_failed">切り替え前のアカウントのキャッシュを消去できませんでした。アカウントは切り替わっていません。</string>
     <string name="account_cache_identity_history_full">過去の API キーが多すぎます。重複するアカウントを確認し、アカウントのキャッシュ消去を有効にして別のアカウントに切り替えてから、再試行してください。</string>
 </resources>

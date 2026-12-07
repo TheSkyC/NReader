@@ -24,7 +24,7 @@
     <string name="settings_appearance">Aspetto e lingua</string>
     <string name="settings_appearance_summary">Tema e lingua dell’app</string>
     <string name="settings_privacy">Privacy e sicurezza</string>
-    <string name="settings_privacy_summary">Autenticazione del dispositivo e camuffamento</string>
+    <string name="settings_privacy_summary">Protezione dello schermo, cache dell’account, sblocco e camuffamento</string>
     <string name="settings_data_maintenance">Dati e manutenzione</string>
     <string name="settings_data_summary">Backup, cache e compatibilità</string>
     <string name="settings_backup">Backup e ripristino</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">Cancella cookie web</string>
     <string name="settings_clear_web_cookies_summary">Cancella i cookie del browser integrato. Potrebbe essere necessario ripetere la verifica sul sito.</string>
     <string name="settings_account_tags_unavailable">Accedi o aggiungi una chiave API per usare le preferenze dei tag del tuo account.</string>
-    <string name="secure_window_title">Blocca acquisizione schermo</string>
-    <string name="secure_window_summary">Impedisce screenshot e registrazioni dello schermo e nasconde i contenuti nelle app recenti.</string>
+    <string name="secure_window_title">Proteggi i contenuti sullo schermo</string>
+    <string name="secure_window_summary">Blocca screenshot e registrazioni dello schermo e nasconde l’anteprima di NReader nelle app recenti.</string>
 </resources>

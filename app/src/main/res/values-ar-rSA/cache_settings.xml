@@ -3,7 +3,7 @@
     <string name="summary_cached_fallbacks">صفحات مخبأة عُرضت بعد فشل التحديث: %1$d.</string>
     <string name="title_managed_cache_usage">استخدام ذاكرة التخزين المؤقت المُدارة</string>
     <string name="managed_cache_usage_checking">جارٍ حساب استخدام ذاكرة التخزين المؤقت…</string>
-    <string name="summary_managed_cache_usage">الإجمالي عبر الذاكرات المُدارة: %1$s</string>
+    <string name="summary_managed_cache_usage">إجمالي استخدام ذاكرة التخزين المؤقت المُدارة %1$s</string>
     <string name="cache_clear_never">لم يتم المسح مطلقًا</string>
     <string name="cache_clear_just_now">الآن</string>
     <string name="summary_cache_last_cleared">آخر: %1$s</string>
@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">الحد الأقصى للصفحات المحفوظة لكل حساب هو %1$s. تُحذف الصفحات الأقل استخدامًا مؤخرًا أولاً.</string>
     <string name="online_favorite_page_limit_default">٥٠ صفحة</string>
     <string name="title_online_favorite_page_quota">حصة ذاكرة صفحات المفضلة</string>
-    <string name="summary_online_favorite_page_quota">حد البيانات المشترك بين الحسابات: %1$s. قد تكون قاعدة البيانات أكبر؛ تُحذف الصفحات الأقدم أولاً.</string>
+    <string name="summary_online_favorite_page_quota">تشترك كل الحسابات في حد قدره %1$s لبيانات قوائم المفضلة المخزنة مؤقتًا. قد تشغل قاعدة البيانات مساحة أكبر. تُحذف الصفحات الأقدم أولًا.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">صفحات قائمة المفضلة المخزنة</string>
     <string name="online_favorite_page_usage_checking">جارٍ فحص ذاكرة الحساب الحالي…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">عرض نتائج تصفح مخزنة أقدم من %1$s أثناء التحديث</string>
     <string name="search_page_cache_refresh_failed">تعذر تحديث نتائج التصفح. يتم عرض النتائج المحفوظة.</string>
     <string name="clear_managed_caches">مسح ذاكرات التخزين المُدارة</string>
-    <string name="message_clear_managed_caches">هل تريد مسح ذاكرات الصور وصفحات المفضلة وصفحات التصفح ولقطات القارئ المُدارة على هذا الجهاز؟ قد يتم تخطي لقطات القارئ النشطة. ستبقى المعارض التي تم تنزيلها وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدم القراءة والإشارات المرجعية. سيتم أيضًا مسح ذاكرة تفاصيل المعارض المؤقتة.</string>
+    <string name="message_clear_managed_caches">هل تريد مسح ذاكرة التخزين المؤقت للصور وصفحات قوائم المفضلة وصفحات التصفح وتفاصيل المعارض ولقطات القارئ على هذا الجهاز؟ قد يتم تخطي لقطات القارئ قيد الاستخدام. ستبقى التنزيلات وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدّم القراءة والإشارات المرجعية محفوظة.</string>
     <string name="title_managed_cache_clear_result">نتيجة مسح ذاكرة التخزين</string>
     <string name="managed_cache_clear_result">الصور: %1$s\nصفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات القارئ: %4$s\nتفاصيل المعارض: %5$s</string>
     <string name="managed_cache_clear_cleared">تم المسح</string>
@@ -113,16 +113,16 @@
     <string name="settings_image_cache">ذاكرة الصور المؤقتة</string>
     <string name="summary_image_cache_management">اضبط حد الصور وامسح الصور المحفوظة.</string>
     <string name="settings_online_favorite_cache">ذاكرة المفضلة عبر الإنترنت</string>
-    <string name="summary_online_favorite_cache_management">أدر حالات الحساب وصفحات المفضلة المحفوظة.</string>
+    <string name="summary_online_favorite_cache_management">أدر بيانات حالة المفضلة المخزنة مؤقتًا وقوائم المفضلة على الإنترنت.</string>
     <string name="summary_search_page_cache_management">أدر صفحات الرئيسية والوسوم ونتائج البحث المحفوظة.</string>
-    <string name="summary_gallery_detail_cache_management">إدارة تفاصيل المعارض التي عُرضت مؤخرًا والمحفوظة مؤقتًا.</string>
+    <string name="summary_gallery_detail_cache_management">أدر تفاصيل المعارض التي تصفّحتها مؤخرًا والمحفوظة في ذاكرة التخزين المؤقت.</string>
     <string name="cached_content_status_title">المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_refreshing">جارٍ تحديث المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_failed">تعذر تحديث المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_saved_at">تمت مزامنة النتائج المخزنة مؤقتًا في %1$s.</string>
     <string name="settings_web_data">بيانات الويب</string>
     <string name="clear_departed_account_cache_title">مسح ذاكرة الحساب المؤقتة عند التبديل</string>
-    <string name="clear_departed_account_cache_summary">عند التبديل، امسح ذاكرة الحساب السابق المؤقتة؛ تبقى البيانات المشتركة والتنزيلات.</string>
+    <string name="clear_departed_account_cache_summary">يمسح ذاكرة التخزين المؤقت الخاصة بالحساب السابق عند التبديل بين الحسابات. تبقى البيانات المشتركة والتنزيلات محفوظة.</string>
     <string name="account_cache_clear_before_switch_failed">تعذر مسح ذاكرة الحساب السابق المؤقتة. لم يتم تبديل الحساب.</string>
     <string name="account_cache_identity_history_full">يوجد عدد كبير من مفاتيح API السابقة. راجع الحسابات المكررة، وفعّل مسح ذاكرة الحساب المؤقتة، ثم بدّل الحساب قبل إعادة المحاولة.</string>
 </resources>

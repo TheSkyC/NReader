@@ -13,10 +13,10 @@
     <string name="cover_undo">Annuler</string>
     <string name="cover_download_queued">Téléchargement en attente</string>
     <string name="cover_download_running">Téléchargement : %1$d%%</string>
-    <string name="cover_download_archive_running">Téléchargement de l’archive : %1$d%%</string>
+    <string name="cover_download_archive_running">Téléchargement du ZIP : %1$d%%</string>
     <string name="cover_download_paused">Téléchargement en pause</string>
-    <string name="cover_archive_requesting">Demande d’archive</string>
-    <string name="cover_archive_transferring">Téléchargement de l’archive</string>
-    <string name="cover_archive_validating">Vérification de l’archive</string>
+    <string name="cover_archive_requesting">Demande du ZIP</string>
+    <string name="cover_archive_transferring">Téléchargement du ZIP</string>
+    <string name="cover_archive_validating">Vérification du ZIP</string>
     <string name="cover_archive_publishing">Enregistrement des pages</string>
 </resources>

@@ -17,10 +17,10 @@
     <string name="cover_undo">Undo</string>
     <string name="cover_download_queued">Download queued</string>
     <string name="cover_download_running">Downloading: %1$d%%</string>
-    <string name="cover_download_archive_running">Downloading archive: %1$d%%</string>
+    <string name="cover_download_archive_running">Downloading ZIP: %1$d%%</string>
     <string name="cover_download_paused">Download paused</string>
-    <string name="cover_archive_requesting">Requesting archive</string>
-    <string name="cover_archive_transferring">Downloading archive</string>
-    <string name="cover_archive_validating">Checking archive</string>
+    <string name="cover_archive_requesting">Requesting ZIP</string>
+    <string name="cover_archive_transferring">Downloading ZIP</string>
+    <string name="cover_archive_validating">Checking ZIP</string>
     <string name="cover_archive_publishing">Saving pages</string>
 </resources>

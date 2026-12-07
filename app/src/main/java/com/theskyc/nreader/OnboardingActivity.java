@@ -513,10 +513,6 @@ public final class OnboardingActivity extends GeneralActivity {
     private void buildTagsPage(LinearLayout content) {
         LayoutInflater.from(this).inflate(R.layout.content_onboarding_tags, content, true);
         ViewCompat.setAccessibilityHeading(content.findViewById(R.id.onboarding_tags_heading), true);
-        Locale locale = getResources().getConfiguration().getLocales().get(0);
-        if (Locale.ENGLISH.getLanguage().equals(locale.getLanguage())) {
-            content.findViewById(R.id.onboarding_tag_example_language).setVisibility(View.VISIBLE);
-        }
         View browse = content.findViewById(R.id.onboarding_browse_tag_languages);
         if (!TagTranslationFeedDialog.isAvailable()) {
             browse.setVisibility(View.GONE);

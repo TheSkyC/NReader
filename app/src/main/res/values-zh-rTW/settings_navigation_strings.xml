@@ -24,9 +24,9 @@
     <string name="settings_appearance">外觀與語言</string>
     <string name="settings_appearance_summary">主題和應用程式語言</string>
     <string name="settings_privacy">隱私與安全</string>
-    <string name="secure_window_title">禁止螢幕擷取</string>
-    <string name="secure_window_summary">禁止截圖和錄影，並在最近使用的應用程式中隱藏內容。</string>
-    <string name="settings_privacy_summary">帳號快取、裝置驗證和啟動器偽裝</string>
+    <string name="secure_window_title">保護螢幕內容</string>
+    <string name="secure_window_summary">禁止截圖與螢幕錄影，並隱藏最近使用的應用程式清單中的預覽。</string>
+    <string name="settings_privacy_summary">螢幕保護、帳號快取、應用程式解鎖與偽裝</string>
     <string name="settings_data_maintenance">資料與維護</string>
     <string name="settings_data_summary">備份、快取和相容性</string>
     <string name="settings_backup">備份與還原</string>

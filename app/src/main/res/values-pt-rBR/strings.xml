@@ -2,14 +2,14 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="api_rate_limited">Muitas solicitações. Aguarde antes de tentar novamente.</string>
-    <string name="api_rate_limited_until">Muitas solicitações. Tente novamente após %1$s.</string>
+    <string name="api_rate_limited_until">Muitas solicitações. Tente novamente a partir de %1$s.</string>
     <string name="onboarding_welcome_title">Boas-vindas ao NReader</string>
     <string name="onboarding_welcome_copy">Descubra e salve conteúdo e continue lendo de onde parou.</string>
-    <string name="onboarding_appearance_title">Escolha a aparência do app</string>
-    <string name="onboarding_appearance_copy">Escolha seu estilo preferido. Você pode alterá-lo quando quiser.</string>
+    <string name="onboarding_appearance_title">Escolha um tema</string>
+    <string name="onboarding_appearance_copy">Você pode mudar o tema depois nas configurações.</string>
     <string name="onboarding_tags_title">Tradução de tags</string>
     <string name="onboarding_tags_copy">Instale um pacote de idioma para ver as tags traduzidas enquanto navega.</string>
-    <string name="onboarding_tag_languages_copy">Você também pode instalar pacotes depois nas configurações.</string>
+    <string name="onboarding_tag_languages_copy">Você pode instalar pacotes de idiomas depois nas configurações.</string>
     <string name="onboarding_browse_tag_languages">Ver pacotes de idiomas</string>
     <string name="onboarding_start_browsing">Começar a explorar</string>
     <string name="onboarding_import_backup">Importar backup</string>
@@ -18,6 +18,7 @@
     <string name="onboarding_system_default">Padrão do sistema</string>
     <string name="onboarding_original">Original</string>
     <string name="onboarding_translated">Tradução</string>
+    <string name="onboarding_tag_example_language">Exemplo em português</string>
     <string name="onboarding_sample_translated">colorido</string>
     <string name="onboarding_sample_translated_glasses">óculos</string>
     <string name="onboarding_sample_translated_ponytail">rabo de cavalo</string>
@@ -65,7 +66,7 @@
     <string name="search_range_relative_time">Tempo desde o envio</string>
     <string name="search_upload_range_conflict">O tempo mínimo desde o envio não pode ser maior que o máximo. Ajuste ou limpe um dos valores.</string>
     <string name="auto_reauthenticate_title">Restaurar login automaticamente</string>
-    <string name="auto_reauthenticate_summary">Quando uma sessão com senha salva expirar, iniciar a verificação em primeiro plano. Talvez você precise concluí-la.</string>
+    <string name="auto_reauthenticate_summary">Se a sessão tiver expirado e a senha estiver salva, a verificação começa enquanto você usa o app. Talvez você precise concluí-la.</string>
     <string name="gallery_loading_details">Carregando detalhes da galeria</string>
     <string name="setting_on_ignore_tags">Outras tags não serão consultadas quando uma etiqueta for selecionada no menu da galeria (exceto o idioma)</string>
     <string name="setting_off_ignore_tags">Outras tags serão consultadas quando uma etiqueta for selecionada no menu da galeria</string>
@@ -337,10 +338,10 @@
     <string name="download_scope_selected">Páginas selecionadas</string>
     <string name="download_mode_title">Método de download</string>
     <string name="download_mode_pages">Baixar página por página</string>
-    <string name="download_mode_archive">Baixar como arquivo completo</string>
-    <string name="download_mode_archive_hint">Downloads de arquivos exigem uma conta compatível e espaço temporário adicional. Um intervalo selecionado usa downloads página por página.</string>
-    <string name="download_mode_pages_hint">Baixe as páginas selecionadas com transferências retomáveis página por página.</string>
-    <string name="download_mode_range_hint">Páginas selecionadas estão disponíveis apenas em downloads página por página. Downloads de arquivos completos não estão disponíveis para um intervalo.</string>
+    <string name="download_mode_archive">Baixar como ZIP</string>
+    <string name="download_mode_archive_hint">Baixa todas as páginas em um único ZIP. É preciso ter uma conta habilitada e espaço temporário extra.</string>
+    <string name="download_mode_pages_hint">Baixa as páginas uma por uma. Se o download for interrompido, você pode retomá-lo pelas páginas restantes.</string>
+    <string name="download_mode_range_hint">Para baixar um intervalo, use o download página por página.</string>
     <string name="send_with_title">Compartilhar imagem</string>
     <string name="caption_send_with_title">Incluir o link da página ao compartilhar esta imagem?</string>
     <string name="history_size">Tamanho do histórico</string>
@@ -448,8 +449,8 @@
     <string name="summary_beta">Voltar a uma versão estável anterior pode exigir a desinstalação do aplicativo. Exporte seus dados antes de trocar de versão.</string>
     <string name="navigation_settings_per_screen">Configurações de navegação por tela</string>
     <string name="downloaded_update_at" formatted="true">Atualização baixada está em %s</string>
-    <string name="summary_offscreen_limit">Controla quantas visualizações de páginas próximas permanecem ativas; o pré-carregamento de imagens é configurado separadamente</string>
-    <string name="title_offscreen_limit">Páginas mantidas fora da tela</string>
+    <string name="summary_offscreen_limit">Mantém essa quantidade de páginas prontas para exibição antes e depois da página atual. O pré-carregamento de imagens tem um ajuste próprio.</string>
+    <string name="title_offscreen_limit">Limite de páginas fora da tela</string>
     <string name="sort_popoular_month">Mais populares do mês</string>
     <string name="random">Aleatório</string>
     <string name="summary_fetch_metadata">Baixe os metadados das galerias baixadas antes da versão 2.3.0 que não incluíam metadados como tags</string>
@@ -737,17 +738,17 @@
     <string name="reader_status_position_corners">Posição rápida</string>
     <string name="reader_status_position_horizontal_value">Posição horizontal: %1$d%%</string>
     <string name="reader_status_position_vertical_value">Posição vertical: %1$d%%</string>
-    <string name="settings_reader_snapshot_cache">Instantâneos do leitor</string>
+    <string name="settings_reader_snapshot_cache">Cópias temporárias do leitor</string>
     <string name="summary_reader_snapshot_cache_management">Imagens temporárias de páginas salvas durante a leitura.</string>
     <string name="title_reader_snapshot_usage">Espaço usado</string>
     <string name="reader_snapshot_usage_checking">Verificando o armazenamento…</string>
     <string name="summary_reader_snapshot_usage">%1$s usados</string>
-    <string name="clear_reader_snapshots">Limpar instantâneos do leitor</string>
-    <string name="clear_reader_snapshots_action">Limpar instantâneos</string>
-    <string name="message_clear_reader_snapshots">Somente instantâneos de páginas sem uso serão removidos. Os usados por uma leitura ativa serão mantidos.</string>
-    <string name="reader_snapshots_cleared">Instantâneos do leitor limpos.</string>
-    <string name="reader_snapshots_skipped">Os instantâneos estão em uso. Feche o leitor e tente novamente.</string>
-    <string name="reader_snapshots_clear_failed">Não foi possível limpar todos os instantâneos do leitor.</string>
+    <string name="clear_reader_snapshots">Limpar cópias temporárias do leitor</string>
+    <string name="clear_reader_snapshots_action">Limpar cópias temporárias</string>
+    <string name="message_clear_reader_snapshots">As cópias temporárias das páginas serão removidas. As que estão em uso no leitor serão mantidas.</string>
+    <string name="reader_snapshots_cleared">Cópias temporárias do leitor removidas.</string>
+    <string name="reader_snapshots_skipped">Há cópias temporárias em uso. Feche o leitor e tente novamente.</string>
+    <string name="reader_snapshots_clear_failed">Não foi possível remover todas as cópias temporárias do leitor. Alguns arquivos podem continuar no dispositivo.</string>
     <string name="random_gallery_loading">Carregando uma galeria aleatória…</string>
     <string name="random_gallery_load_failed">Não foi possível carregar uma galeria. Toque no botão de seleção aleatória para tentar de novo.</string>
     <string name="random_gallery_retry">Não foi possível carregar outra galeria.</string>
@@ -772,9 +773,9 @@
     <string name="status_viewer_no_matches">Nenhuma galeria corresponde à sua pesquisa.</string>
     <string name="download_tasks_first">Mostrar tarefas de download primeiro</string>
     <string name="download_waiting_retry">Aguardando nova tentativa</string>
-    <string name="download_waiting_retry_until">Aguardando nova tentativa após %1$s.</string>
+    <string name="download_waiting_retry_until">Nova tentativa a partir de %1$s.</string>
     <string name="download_error_archive_outcome_unknown">O servidor pode ter aceitado a solicitação do arquivo, mas não foi possível confirmar o resultado.</string>
-    <string name="download_archive_unknown_retry_confirm">A solicitação anterior pode ter sido aceita. Tentar novamente enviará outra solicitação e poderá consumir outra cota de download. Continuar?</string>
-    <string name="download_error_retry_unrepresentable">O tempo de espera não pode ser verificado ou agendado. Pare este download.</string>
+    <string name="download_archive_unknown_retry_confirm">O servidor pode ter aceitado a solicitação anterior. Uma nova tentativa envia outro pedido que pode contar novamente para o seu limite de downloads. Continuar?</string>
+    <string name="download_error_retry_unrepresentable">Não foi possível agendar outra tentativa. Pare este download.</string>
     <string name="download_queue_full">A fila de downloads está cheia. Conclua ou pare uma tarefa existente antes de adicionar outra.</string>
 </resources>

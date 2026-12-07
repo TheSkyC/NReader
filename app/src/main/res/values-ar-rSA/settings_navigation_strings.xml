@@ -24,7 +24,7 @@
     <string name="settings_appearance">المظهر واللغة</string>
     <string name="settings_appearance_summary">السمة ولغة التطبيق</string>
     <string name="settings_privacy">الخصوصية والأمان</string>
-    <string name="settings_privacy_summary">مصادقة الجهاز وتمويه التطبيق</string>
+    <string name="settings_privacy_summary">حماية الشاشة وذاكرة الحساب المؤقتة وفتح قفل التطبيق وتمويهه</string>
     <string name="settings_data_maintenance">البيانات والصيانة</string>
     <string name="settings_data_summary">النسخ الاحتياطي والذاكرة المؤقتة والتوافق</string>
     <string name="settings_backup">النسخ الاحتياطي والاستعادة</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">مسح ملفات تعريف ارتباط الويب</string>
     <string name="settings_clear_web_cookies_summary">يمسح ملفات تعريف الارتباط في المتصفح المدمج. قد يلزم التحقق من الموقع مجدداً.</string>
     <string name="settings_account_tags_unavailable">سجّل الدخول أو أضف مفتاح API لاستخدام تفضيلات الوسوم في حسابك.</string>
-    <string name="secure_window_title">حظر التقاط الشاشة</string>
-    <string name="secure_window_summary">يمنع لقطات الشاشة وتسجيلها ويخفي المحتوى في التطبيقات الأخيرة.</string>
+    <string name="secure_window_title">منع التقاط الشاشة</string>
+    <string name="secure_window_summary">يمنع أخذ لقطات الشاشة وتسجيلها ويخفي معاينة التطبيق في قائمة التطبيقات الأخيرة.</string>
 </resources>

@@ -9,7 +9,8 @@ should read naturally rather than follow English word order.
 - Keep resource names, preference values, array order, format argument positions
   and argument types stable. Translate display text, not stored identifiers.
 - `strings.xml` contains the main catalog. Feature catalogs, quantity resources,
-  cache settings and gallery language names also have their own files.
+  cache settings, API version checks and gallery language names also have their
+  own files.
   `crowdin.yml` maps each of these catalogs.
 - Quota choices that consist only of a number and the fixed unit symbols MiB
   or GiB are shared resources. Localize labels that contain words, such as a
@@ -59,6 +60,15 @@ should read naturally rather than follow English word order.
   reading position. Describe the background choices by what they show.
 - Format displayed counts with the locale of the resource context. Preserve
   invariant digits in filenames, identifiers, and search syntax.
+- Retry messages with a deadline receive a formatted calendar date and time.
+  Use wording that works with both parts of an absolute timestamp.
+- The first-run tag preview shows original English tags and example translations.
+  Its caption identifies the example language, including Simplified Chinese in
+  the default English resources.
+- Describe ZIP and page-by-page downloads using the selected scope. A ZIP
+  covers the full gallery and may consume account download quota.
+- Distinguish the API specification version check from application updates,
+  and distinguish cached favorite status from account or session status.
 
 ## Validation
 

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="api_management_title">API</string>
-    <string name="api_management_summary">Версія та перевірка оновлень</string>
+    <string name="api_management_summary">Перевірте версію офіційної специфікації API</string>
     <string name="api_source_title">Джерело</string>
     <string name="api_source_value">Офіційний API nhentai.net</string>
-    <string name="api_baseline_title">Вбудована базова версія API</string>
+    <string name="api_baseline_title">Версія специфікації API в застосунку</string>
     <string name="api_policy_title">Версія вбудованих правил</string>
     <string name="api_check_title">Перевірити версію API</string>
     <string name="api_cancel_check">Скасувати перевірку API</string>
@@ -16,12 +16,12 @@
     <string name="api_loading">Завантаження</string>
     <string name="api_not_checked">Не перевірено</string>
     <string name="api_checking">Перевірка</string>
-    <string name="api_same">Версія збігається з вбудованою базовою</string>
-    <string name="api_different">Знайдено іншу версію</string>
+    <string name="api_same">Збігається з версією в застосунку</string>
+    <string name="api_different">Відрізняється від версії в застосунку</string>
     <string name="api_invalid">Отримана специфікація недійсна</string>
-    <string name="api_baseline_unavailable">Вбудована базова версія недоступна</string>
+    <string name="api_baseline_unavailable">Версія специфікації в застосунку недоступна</string>
     <string name="api_failed">Перевірка не вдалася; перевірте з’єднання та повторіть спробу</string>
-    <string name="api_failed_timeout">Час очікування перевірки минув; спробуйте ще раз</string>
+    <string name="api_failed_timeout">Час очікування відповіді минув. Спробуйте ще раз.</string>
     <string name="api_failed_http">Сервер відповів кодом HTTP %1$d</string>
     <string name="api_history_value">Версія %1$s · %2$s %3$s</string>
     <string name="api_history_future">Версія %1$s · %2$s %3$s (час пристрою міг змінитися)</string>

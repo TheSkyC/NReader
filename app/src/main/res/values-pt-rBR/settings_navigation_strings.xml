@@ -24,7 +24,7 @@
     <string name="settings_appearance">Aparência e idioma</string>
     <string name="settings_appearance_summary">Tema e idioma do aplicativo</string>
     <string name="settings_privacy">Privacidade e segurança</string>
-    <string name="settings_privacy_summary">Autenticação do dispositivo e disfarce do aplicativo</string>
+    <string name="settings_privacy_summary">Proteção da tela, cache da conta, desbloqueio e disfarce</string>
     <string name="settings_data_maintenance">Dados e manutenção</string>
     <string name="settings_data_summary">Backups, cache e compatibilidade</string>
     <string name="settings_backup">Backup e restauração</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">Limpar cookies da web</string>
     <string name="settings_clear_web_cookies_summary">Limpa os cookies do navegador integrado. Talvez seja necessário verificar o site novamente.</string>
     <string name="settings_account_tags_unavailable">Entre na sua conta ou adicione uma chave de API para usar as preferências de tags da conta.</string>
-    <string name="secure_window_title">Bloquear captura de tela</string>
-    <string name="secure_window_summary">Impede capturas e gravações de tela e oculta o conteúdo nos aplicativos recentes.</string>
+    <string name="secure_window_title">Proteger o conteúdo da tela</string>
+    <string name="secure_window_summary">Bloqueia capturas e gravações de tela e oculta a prévia do app na lista de aplicativos recentes.</string>
 </resources>

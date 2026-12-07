@@ -3,7 +3,7 @@
     <string name="summary_cached_fallbacks">刷新失敗後保留的快取頁面：%1$d。</string>
     <string name="title_managed_cache_usage">快取用量</string>
     <string name="managed_cache_usage_checking">正在計算快取用量…</string>
-    <string name="summary_managed_cache_usage">受管理快取總計：%1$s</string>
+    <string name="summary_managed_cache_usage">快取共占用 %1$s</string>
     <string name="cache_clear_never">尚未清理</string>
     <string name="cache_clear_just_now">剛剛</string>
     <string name="summary_cache_last_cleared">上次：%1$s</string>
@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">每個帳號上限：%1$s。較久未瀏覽的頁面會優先淘汰。</string>
     <string name="online_favorite_page_limit_default">50 頁</string>
     <string name="title_online_favorite_page_quota">收藏清單快取容量</string>
-    <string name="summary_online_favorite_page_quota">所有帳號共用資料上限：%1$s。資料庫可能佔用更多空間，優先清除較舊頁面。</string>
+    <string name="summary_online_favorite_page_quota">所有帳號共用 %1$s 的清單快取資料上限。資料庫檔案可能占用更多空間，較舊的頁面會優先清除。</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">已快取的收藏清單頁</string>
     <string name="online_favorite_page_usage_checking">正在檢查目前帳號的快取…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">正在刷新，暫時顯示 %1$s 的較舊瀏覽結果</string>
     <string name="search_page_cache_refresh_failed">無法刷新瀏覽結果，正在顯示已儲存的結果。</string>
     <string name="clear_managed_caches">清除受管理快取</string>
-    <string name="message_clear_managed_caches">清除此裝置受管理的圖片、收藏清單頁、瀏覽清單頁、作品詳情和閱讀器快照快取？正在使用的閱讀器快照可能會略過。已下載作品、帳號資料、單本收藏狀態、還原快照、閱讀進度和書籤會保留。</string>
+    <string name="message_clear_managed_caches">清除此裝置的圖片、收藏清單頁、瀏覽結果頁、圖庫詳細資料和閱讀器快照快取？正在使用的閱讀器快照可能會略過。已下載內容、帳號資料、收藏狀態、還原快照、閱讀進度與書籤會保留。</string>
     <string name="title_managed_cache_clear_result">快取清理結果</string>
     <string name="managed_cache_clear_result">圖片：%1$s\n收藏清單頁：%2$s\n瀏覽清單頁：%3$s\n閱讀器快照：%4$s\n作品詳情：%5$s</string>
     <string name="managed_cache_clear_cleared">已清除</string>
@@ -113,7 +113,7 @@
     <string name="settings_image_cache">圖片快取</string>
     <string name="summary_image_cache_management">設定圖片快取上限並清除已快取圖片。</string>
     <string name="settings_online_favorite_cache">線上收藏快取</string>
-    <string name="summary_online_favorite_cache_management">管理帳號收藏狀態和已快取的收藏清單頁面。</string>
+    <string name="summary_online_favorite_cache_management">管理已快取的線上收藏狀態與收藏清單頁面。</string>
     <string name="summary_search_page_cache_management">管理已快取的首頁、標籤和搜尋結果頁面。</string>
     <string name="summary_gallery_detail_cache_management">管理最近瀏覽過的圖庫詳細資料快取。</string>
     <string name="cached_content_status_title">快取內容</string>
@@ -122,7 +122,7 @@
     <string name="cached_content_status_saved_at">快取結果同步於 %1$s。</string>
     <string name="settings_web_data">網頁資料</string>
     <string name="clear_departed_account_cache_title">切換帳號時清除帳號快取</string>
-    <string name="clear_departed_account_cache_summary">切換時清除原帳號的專屬快取，保留共用資料和下載。</string>
+    <string name="clear_departed_account_cache_summary">切換帳號時清除原帳號的專屬快取，保留共用資料與已下載內容。</string>
     <string name="account_cache_clear_before_switch_failed">無法清除原帳號的快取，帳號未切換。</string>
     <string name="account_cache_identity_history_full">歷史 API 金鑰過多。請檢查重複帳號，開啟帳號快取清理並切換至其他帳號後重試。</string>
 </resources>

@@ -19,8 +19,8 @@
     <string name="cover_download_running">正在下載：%1$d%%</string>
     <string name="cover_download_archive_running">正在下載整包：%1$d%%</string>
     <string name="cover_download_paused">下載已暫停</string>
-    <string name="cover_archive_requesting">正在申請整包</string>
+    <string name="cover_archive_requesting">正在請求整包</string>
     <string name="cover_archive_transferring">正在下載整包</string>
-    <string name="cover_archive_validating">正在檢查整包</string>
+    <string name="cover_archive_validating">正在驗證整包</string>
     <string name="cover_archive_publishing">正在儲存頁面</string>
 </resources>

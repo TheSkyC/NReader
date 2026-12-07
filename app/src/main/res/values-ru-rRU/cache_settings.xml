@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Лимит на аккаунт: %1$s. Сначала удаляются страницы, к которым давно не обращались.</string>
     <string name="online_favorite_page_limit_default">50 страниц</string>
     <string name="title_online_favorite_page_quota">Лимит кэша страниц избранного</string>
-    <string name="summary_online_favorite_page_quota">Общий лимит данных для аккаунтов: %1$s. База может занимать больше места; старые страницы удаляются первыми.</string>
+    <string name="summary_online_favorite_page_quota">Для кэша списков всех аккаунтов действует общий лимит %1$s. База данных может занимать больше места. Старые страницы удаляются первыми.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Страницы избранного в кэше</string>
     <string name="online_favorite_page_usage_checking">Проверка кэша текущего аккаунта…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">Во время обновления показаны старые сохранённые результаты просмотра от %1$s</string>
     <string name="search_page_cache_refresh_failed">Не удалось обновить результаты просмотра. Показаны сохранённые результаты.</string>
     <string name="clear_managed_caches">Очистить управляемый кэш</string>
-    <string name="message_clear_managed_caches">Очистить управляемый кэш изображений, страниц избранного, страниц просмотра и снимков чтения на этом устройстве? Активные снимки чтения могут быть пропущены. Загруженные галереи, данные аккаунта, состояния избранного, снимки восстановления, прогресс чтения и закладки сохраняются. Кэш сведений о галереях также будет очищен.</string>
+    <string name="message_clear_managed_caches">Очистить кэш изображений, списков избранного, страниц просмотра, сведений о галереях и снимков чтения на этом устройстве? Снимки, которые сейчас использует читалка, могут быть пропущены. Загрузки, данные аккаунта, статус избранного, снимки для восстановления, прогресс чтения и закладки сохранятся.</string>
     <string name="title_managed_cache_clear_result">Результат очистки кэша</string>
     <string name="managed_cache_clear_result">Изображения: %1$s\nСтраницы избранного: %2$s\nСтраницы просмотра: %3$s\nСнимки чтения: %4$s\nСведения о галереях: %5$s</string>
     <string name="managed_cache_clear_cleared">Очищено</string>
@@ -113,16 +113,16 @@
     <string name="settings_image_cache">Кэш изображений</string>
     <string name="summary_image_cache_management">Настройте лимит и удаляйте сохранённые изображения.</string>
     <string name="settings_online_favorite_cache">Кэш избранного онлайн</string>
-    <string name="summary_online_favorite_cache_management">Управляйте состояниями аккаунта и сохранёнными страницами избранного.</string>
+    <string name="summary_online_favorite_cache_management">Управляйте кэшем статуса и списков онлайн-избранного.</string>
     <string name="summary_search_page_cache_management">Управляйте сохранёнными главными страницами, тегами и результатами поиска.</string>
-    <string name="summary_gallery_detail_cache_management">Управление кэшем сведений о недавно просмотренных галереях.</string>
+    <string name="summary_gallery_detail_cache_management">Управляйте кэшем сведений о недавно просмотренных галереях.</string>
     <string name="cached_content_status_title">Кэшированное содержимое</string>
     <string name="cached_content_status_refreshing">Обновление кэшированного содержимого</string>
     <string name="cached_content_status_failed">Не удалось обновить кэшированное содержимое</string>
     <string name="cached_content_status_saved_at">Кэшированные результаты синхронизированы: %1$s.</string>
     <string name="settings_web_data">Веб-данные</string>
     <string name="clear_departed_account_cache_title">Очищать кэш при смене аккаунта</string>
-    <string name="clear_departed_account_cache_summary">При смене аккаунта очистить кэш прежнего аккаунта; общие данные и загрузки сохраняются.</string>
+    <string name="clear_departed_account_cache_summary">При смене аккаунта очищается кэш предыдущего аккаунта. Общие данные и загрузки сохраняются.</string>
     <string name="account_cache_clear_before_switch_failed">Не удалось очистить кэш предыдущего аккаунта. Аккаунт не переключён.</string>
     <string name="account_cache_identity_history_full">Слишком много прежних ключей API. Проверьте дубликаты аккаунтов, включите очистку кэша аккаунта и переключитесь на другой аккаунт перед повторной попыткой.</string>
 </resources>

@@ -40,7 +40,7 @@
     <string name="summary_online_favorite_page_limit">Limite par compte : %1$s. Les pages les moins récemment utilisées sont supprimées en premier.</string>
     <string name="online_favorite_page_limit_default">50 pages</string>
     <string name="title_online_favorite_page_quota">Quota du cache des favoris</string>
-    <string name="summary_online_favorite_page_quota">Limite partagée entre les comptes : %1$s. La base peut occuper plus d’espace ; les pages anciennes sont supprimées en premier.</string>
+    <string name="summary_online_favorite_page_quota">Tous les comptes partagent une limite de %1$s pour les données des listes en cache. La base de données peut occuper plus d’espace. Les pages les plus anciennes sont supprimées en premier.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Pages de favoris en cache</string>
     <string name="online_favorite_page_usage_checking">Vérification du cache du compte actuel…</string>
@@ -82,7 +82,7 @@
     <string name="search_page_cache_showing_stale">Affichage d’anciens résultats de navigation enregistrés du %1$s pendant l’actualisation</string>
     <string name="search_page_cache_refresh_failed">Impossible d’actualiser les résultats. Les résultats enregistrés sont affichés.</string>
     <string name="clear_managed_caches">Effacer les caches gérés</string>
-    <string name="message_clear_managed_caches">Effacer les caches gérés des images, des pages de favoris, des pages de navigation et des instantanés du lecteur sur cet appareil ? Les instantanés du lecteur en cours d’utilisation peuvent être ignorés. Les galeries téléchargées, les données de compte, les états des favoris, les instantanés de restauration, la progression de lecture et les signets sont conservés. Le cache des détails des galeries sera également effacé.</string>
+    <string name="message_clear_managed_caches">Effacer les images, les pages des listes de favoris, les pages de navigation, les détails des galeries et les instantanés du lecteur mis en cache sur cet appareil ? Les instantanés du lecteur en cours d’utilisation peuvent être ignorés. Les téléchargements, les données du compte, le statut des favoris, les instantanés de restauration, la progression de lecture et les signets sont conservés.</string>
     <string name="title_managed_cache_clear_result">Résultat du nettoyage du cache</string>
     <string name="managed_cache_clear_result">Images : %1$s\nPages de favoris : %2$s\nPages de navigation : %3$s\nInstantanés du lecteur : %4$s\nDétails des galeries: %5$s</string>
     <string name="managed_cache_clear_cleared">Effacé</string>
@@ -113,16 +113,16 @@
     <string name="settings_image_cache">Cache des images</string>
     <string name="summary_image_cache_management">Définissez la limite et supprimez les images enregistrées.</string>
     <string name="settings_online_favorite_cache">Cache des favoris en ligne</string>
-    <string name="summary_online_favorite_cache_management">Gérez les états du compte et les pages de favoris enregistrées.</string>
+    <string name="summary_online_favorite_cache_management">Gérez le statut des favoris mis en cache et les listes de favoris en ligne.</string>
     <string name="summary_search_page_cache_management">Gérez les pages d’accueil, de tags et de recherche enregistrées.</string>
-    <string name="summary_gallery_detail_cache_management">Gérez le cache des galeries consultées récemment.</string>
+    <string name="summary_gallery_detail_cache_management">Gérez les détails mis en cache des galeries consultées récemment.</string>
     <string name="cached_content_status_title">Contenu en cache</string>
     <string name="cached_content_status_refreshing">Actualisation du contenu en cache</string>
     <string name="cached_content_status_failed">Échec de l’actualisation du contenu en cache</string>
     <string name="cached_content_status_saved_at">Résultats en cache synchronisés le %1$s.</string>
     <string name="settings_web_data">Données web</string>
     <string name="clear_departed_account_cache_title">Vider le cache du compte au changement</string>
-    <string name="clear_departed_account_cache_summary">Au changement de compte, effacer le cache du compte précédent ; conserver les données partagées et les téléchargements.</string>
+    <string name="clear_departed_account_cache_summary">Lors d’un changement de compte, efface le cache propre au compte précédent. Les données partagées et les téléchargements sont conservés.</string>
     <string name="account_cache_clear_before_switch_failed">Impossible de vider le cache du compte précédent. Le compte reste inchangé.</string>
     <string name="account_cache_identity_history_full">Trop de clés API précédentes. Vérifiez les comptes en double, activez le nettoyage du cache et changez de compte avant de réessayer.</string>
 </resources>

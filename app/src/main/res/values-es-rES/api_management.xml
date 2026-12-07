@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="api_management_title">API</string>
-    <string name="api_management_summary">Versión y comprobación de actualizaciones</string>
+    <string name="api_management_summary">Comprueba la versión de la especificación oficial de la API</string>
     <string name="api_source_title">Fuente</string>
     <string name="api_source_value">API oficial de nhentai.net</string>
-    <string name="api_baseline_title">Versión base de API incluida</string>
+    <string name="api_baseline_title">Versión de la especificación de la API incluida en la app</string>
     <string name="api_policy_title">Versión de reglas incluida</string>
     <string name="api_check_title">Comprobar versión de API</string>
     <string name="api_cancel_check">Cancelar comprobación de API</string>
@@ -16,12 +16,12 @@
     <string name="api_loading">Cargando</string>
     <string name="api_not_checked">Sin comprobar</string>
     <string name="api_checking">Comprobando</string>
-    <string name="api_same">La versión coincide con la base incluida</string>
-    <string name="api_different">Se encontró una versión diferente</string>
+    <string name="api_same">Coincide con la versión incluida en la app</string>
+    <string name="api_different">Difiere de la versión incluida en la app</string>
     <string name="api_invalid">La especificación recibida no es válida</string>
-    <string name="api_baseline_unavailable">La versión base incluida no está disponible</string>
+    <string name="api_baseline_unavailable">No está disponible la versión de la especificación incluida en la app</string>
     <string name="api_failed">Falló la comprobación; revisa la conexión e inténtalo de nuevo</string>
-    <string name="api_failed_timeout">Se agotó el tiempo de espera; inténtalo de nuevo</string>
+    <string name="api_failed_timeout">Se agotó el tiempo de espera de la comprobación. Inténtalo de nuevo.</string>
     <string name="api_failed_http">El servidor respondió con HTTP %1$d</string>
     <string name="api_history_value">Versión %1$s · %2$s %3$s</string>
     <string name="api_history_future">Versión %1$s · %2$s %3$s (la hora del dispositivo puede haber cambiado)</string>

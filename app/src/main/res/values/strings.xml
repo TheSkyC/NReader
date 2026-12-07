@@ -4,11 +4,11 @@
 <resources>
     <string name="onboarding_welcome_title">Welcome to NReader</string>
     <string name="onboarding_welcome_copy">Discover, collect, and pick up where you left off.</string>
-    <string name="onboarding_appearance_title">Choose your appearance</string>
-    <string name="onboarding_appearance_copy">Make NReader feel at home. You can change this any time.</string>
+    <string name="onboarding_appearance_title">Choose a theme</string>
+    <string name="onboarding_appearance_copy">You can change the theme later in Settings.</string>
     <string name="onboarding_tags_title">Tag translations</string>
     <string name="onboarding_tags_copy">Install a language pack to show translated tags while browsing.</string>
-    <string name="onboarding_tag_languages_copy">You can also install packs later in Settings.</string>
+    <string name="onboarding_tag_languages_copy">You can install language packs later in Settings.</string>
     <string name="onboarding_browse_tag_languages">Browse language packs</string>
     <string name="onboarding_start_browsing">Start browsing</string>
     <string name="onboarding_import_backup">Import backup</string>
@@ -17,7 +17,7 @@
     <string name="onboarding_system_default">System default</string>
     <string name="onboarding_original">Original</string>
     <string name="onboarding_translated">Translation</string>
-    <string name="onboarding_tag_example_language" translatable="false">Example in Simplified Chinese</string>
+    <string name="onboarding_tag_example_language">Example in Simplified Chinese</string>
     <string name="onboarding_sample_original" translatable="false">full color</string>
     <string name="onboarding_sample_translated">全彩</string>
     <string name="onboarding_sample_original_glasses" translatable="false">glasses</string>
@@ -73,7 +73,7 @@
     <string name="account_remember_password">Remember password on this device</string>
     <string name="preference_key_auto_reauthenticate" translatable="false">auto_reauthenticate</string>
     <string name="auto_reauthenticate_title">Automatically restore sign-in</string>
-    <string name="auto_reauthenticate_summary">Verify expired sessions in the foreground if a password is saved; manual verification may be needed.</string>
+    <string name="auto_reauthenticate_summary">If your password is saved and your session has expired, the app starts verification while you’re using it. You may need to complete verification.</string>
     <string name="account_storage_error">Could not save the account. Please try again.</string>
     <string name="account_login_description">Sign in to use online favorites and tags. You can choose whether to remember your password on this device.</string>
     <string name="account_remove_message">Remove this account and its saved credentials from this device?</string>
@@ -144,7 +144,7 @@
     <string name="comment_session_expired">Sign in again to post a comment.</string>
     <string name="comment_rate_limited">Too many requests. Please try again later.</string>
     <string name="api_rate_limited">Too many requests. Please wait before trying again.</string>
-    <string name="api_rate_limited_until">Too many requests. Try again after %1$s.</string>
+    <string name="api_rate_limited_until">Too many requests. Try again on or after %1$s.</string>
     <string name="comment_disabled">Comments are temporarily unavailable.</string>
     <string name="comment_rejected">The comment could not be posted. Check your text and try again.</string>
     <string name="comment_unknown">The result could not be confirmed. Refresh the comments before trying again.</string>
@@ -602,10 +602,10 @@
     <string name="download_scope_selected">Selected pages</string>
     <string name="download_mode_title">Download method</string>
     <string name="download_mode_pages">Download page by page</string>
-    <string name="download_mode_archive">Download as a complete archive</string>
-    <string name="download_mode_archive_hint">Archive downloads require a supported account and extra temporary storage. A selected page range uses page-by-page downloads.</string>
-    <string name="download_mode_pages_hint">Download selected pages with resumable page-by-page transfers.</string>
-    <string name="download_mode_range_hint">Selected pages are available with page-by-page downloads only. Complete archive downloads are not available for a selected range.</string>
+    <string name="download_mode_archive">Download as ZIP</string>
+    <string name="download_mode_archive_hint">Download all pages in one ZIP. Requires an eligible account and extra temporary storage.</string>
+    <string name="download_mode_pages_hint">Download pages one at a time. If interrupted, resume from the pages that remain.</string>
+    <string name="download_mode_range_hint">To download a page range, use page-by-page downloading.</string>
     <string name="send_with_title">Share image</string>
     <string name="caption_send_with_title">Include the page link when sharing this image?</string>
     <string name="history_size">Reading history limit</string>
@@ -737,8 +737,8 @@
     <string name="summary_beta">Returning to an older stable version may require uninstalling the app. Export your data before switching versions.</string>
     <string name="navigation_settings_per_screen">Navigation settings per screen</string>
     <string name="downloaded_update_at" formatted="true">Downloaded update at %s</string>
-    <string name="summary_offscreen_limit">Nearby page views kept active; image prefetch is separate</string>
-    <string name="title_offscreen_limit">Pages to keep offscreen</string>
+    <string name="summary_offscreen_limit">Keep this many pages on either side of the current page ready to display. Image prefetch has its own setting.</string>
+    <string name="title_offscreen_limit">Offscreen page limit</string>
     <string name="sort_popoular_month">Monthly popular</string>
     <string name="random">Random</string>
     <string name="summary_fetch_metadata">Retrieve tags and other missing metadata for galleries downloaded before version 2.3.0.</string>
@@ -964,8 +964,8 @@
     <string name="reader_snapshots_skipped">Reader snapshots are in use. Close the reader and try again.</string>
     <string name="reader_snapshots_clear_failed">Could not clear reader snapshots. Some files may remain.</string>
     <string name="download_waiting_retry">Waiting to retry</string>
-    <string name="download_waiting_retry_until">Waiting to retry after %1$s.</string>
+    <string name="download_waiting_retry_until">Retry scheduled for %1$s or later.</string>
     <string name="download_error_archive_outcome_unknown">The archive request may have been accepted, but its result could not be confirmed.</string>
-    <string name="download_archive_unknown_retry_confirm">The previous request may have been accepted. Retrying makes a new request and may use another download allowance. Continue?</string>
-    <string name="download_error_retry_unrepresentable">The retry time cannot be verified or scheduled. Stop this download.</string>
+    <string name="download_archive_unknown_retry_confirm">The server may have accepted the previous request. Retrying sends a new request and may count again toward your download limit. Continue?</string>
+    <string name="download_error_retry_unrepresentable">Could not schedule the retry. Stop this download.</string>
 </resources>

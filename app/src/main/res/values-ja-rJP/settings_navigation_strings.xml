@@ -24,7 +24,7 @@
     <string name="settings_appearance">外観と言語</string>
     <string name="settings_appearance_summary">テーマとアプリの言語</string>
     <string name="settings_privacy">プライバシーとセキュリティ</string>
-    <string name="settings_privacy_summary">端末認証とランチャーの偽装</string>
+    <string name="settings_privacy_summary">画面保護、アカウントのキャッシュ、ロック解除、電卓への偽装</string>
     <string name="settings_data_maintenance">データとメンテナンス</string>
     <string name="settings_data_summary">バックアップ、キャッシュ、互換性</string>
     <string name="settings_backup">バックアップと復元</string>
@@ -39,5 +39,5 @@
     <string name="settings_clear_web_cookies_summary">内蔵ブラウザーに保存されたCookieを削除します。サイトの認証が再び必要になる場合があります。</string>
     <string name="settings_account_tags_unavailable">アカウントのタグ設定を使うには、ログインするか API キーを追加してください。</string>
     <string name="secure_window_title">画面のキャプチャを禁止</string>
-    <string name="secure_window_summary">スクリーンショットと画面録画を防ぎ、最近使ったアプリの一覧で内容を非表示にします。</string>
+    <string name="secure_window_summary">スクリーンショットと画面録画を防ぎ、最近使ったアプリの一覧でプレビューを非表示にします。</string>
 </resources>

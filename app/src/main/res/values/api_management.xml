@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="api_management_title">API</string>
-    <string name="api_management_summary">Version and update checks</string>
+    <string name="api_management_summary">Check the official API specification version</string>
     <string name="api_source_title">Source</string>
     <string name="api_source_value">nhentai.net official API</string>
-    <string name="api_baseline_title">Bundled API baseline</string>
+    <string name="api_baseline_title">Bundled API specification version</string>
     <string name="api_policy_title">Bundled policy version</string>
     <string name="api_check_title">Check API version</string>
     <string name="api_cancel_check">Cancel API check</string>
@@ -16,12 +16,12 @@
     <string name="api_loading">Loading</string>
     <string name="api_not_checked">Not checked</string>
     <string name="api_checking">Checking</string>
-    <string name="api_same">Version matches the bundled baseline</string>
-    <string name="api_different">A different version was found</string>
+    <string name="api_same">Matches the bundled version</string>
+    <string name="api_different">Differs from the bundled version</string>
     <string name="api_invalid">The returned specification is invalid</string>
-    <string name="api_baseline_unavailable">The bundled baseline is unavailable</string>
+    <string name="api_baseline_unavailable">The bundled specification version is unavailable</string>
     <string name="api_failed">Check failed; verify your connection and try again</string>
-    <string name="api_failed_timeout">The check timed out; try again</string>
+    <string name="api_failed_timeout">The check timed out. Try again.</string>
     <string name="api_failed_http">The server returned HTTP %1$d</string>
     <string name="api_history_value">Version %1$s · %2$s %3$s</string>
     <string name="api_history_future">Version %1$s · %2$s %3$s (device clock may have changed)</string>

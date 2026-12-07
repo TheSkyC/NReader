@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="api_management_title">API</string>
-    <string name="api_management_summary">版本與更新檢查</string>
+    <string name="api_management_summary">檢查官方 API 規範的版本</string>
     <string name="api_source_title">來源</string>
     <string name="api_source_value">nhentai.net 官方 API</string>
-    <string name="api_baseline_title">應用程式內 API 基準版本</string>
+    <string name="api_baseline_title">內建 API 規範版本</string>
     <string name="api_policy_title">應用程式內規則版本</string>
     <string name="api_check_title">檢查 API 版本</string>
     <string name="api_cancel_check">取消 API 檢查</string>
@@ -16,12 +16,12 @@
     <string name="api_loading">正在載入</string>
     <string name="api_not_checked">尚未檢查</string>
     <string name="api_checking">正在檢查</string>
-    <string name="api_same">版本與應用程式內基準一致</string>
-    <string name="api_different">發現不同版本</string>
+    <string name="api_same">與內建版本相符</string>
+    <string name="api_different">與內建版本不同</string>
     <string name="api_invalid">回傳的規範無效</string>
-    <string name="api_baseline_unavailable">應用程式內基準無法使用</string>
+    <string name="api_baseline_unavailable">無法讀取內建的規範版本</string>
     <string name="api_failed">檢查失敗，請檢查網路後重試</string>
-    <string name="api_failed_timeout">檢查逾時，請重試</string>
+    <string name="api_failed_timeout">檢查逾時，請重試。</string>
     <string name="api_failed_http">伺服器回傳 HTTP %1$d</string>
     <string name="api_history_value">版本 %1$s · %2$s %3$s</string>
     <string name="api_history_future">版本 %1$s · %2$s %3$s（裝置時間可能已變更）</string>

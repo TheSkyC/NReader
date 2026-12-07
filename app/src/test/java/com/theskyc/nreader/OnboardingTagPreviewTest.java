@@ -21,10 +21,7 @@ import org.robolectric.annotation.Config;
 public class OnboardingTagPreviewTest {
     @Test
     public void showsThreeOriginalAndTranslatedTagPairs() {
-        ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
-            R.style.AppTheme_Material3);
-        LinearLayout content = new LinearLayout(context);
-        LayoutInflater.from(context).inflate(R.layout.content_onboarding_tags, content, true);
+        LinearLayout content = inflatePreview();
 
         assertPreview(content.findViewById(R.id.onboarding_tag_original), "full color");
         assertPreview(content.findViewById(R.id.onboarding_tag_translation), "全彩");
@@ -32,6 +29,26 @@ public class OnboardingTagPreviewTest {
         assertPreview(content.findViewById(R.id.onboarding_tag_translation_glasses), "眼镜");
         assertPreview(content.findViewById(R.id.onboarding_tag_original_ponytail), "ponytail");
         assertPreview(content.findViewById(R.id.onboarding_tag_translation_ponytail), "马尾");
+        assertPreview(content.findViewById(R.id.onboarding_tag_example_language),
+            "Example in Simplified Chinese");
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-w320dp")
+    public void displaysTheExampleLanguageAndTranslatedTagInArabic() {
+        LinearLayout content = inflatePreview();
+
+        assertPreview(content.findViewById(R.id.onboarding_tag_original), "full color");
+        assertPreview(content.findViewById(R.id.onboarding_tag_translation), "بالألوان");
+        assertPreview(content.findViewById(R.id.onboarding_tag_example_language), "مثال بالعربية");
+    }
+
+    private LinearLayout inflatePreview() {
+        ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
+            R.style.AppTheme_Material3);
+        LinearLayout content = new LinearLayout(context);
+        LayoutInflater.from(context).inflate(R.layout.content_onboarding_tags, content, true);
+        return content;
     }
 
     private void assertPreview(TextView tag, String name) {

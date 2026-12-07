@@ -24,7 +24,7 @@
     <string name="settings_appearance">Görünüm ve dil</string>
     <string name="settings_appearance_summary">Tema ve uygulama dili</string>
     <string name="settings_privacy">Gizlilik ve güvenlik</string>
-    <string name="settings_privacy_summary">Cihaz doğrulaması ve uygulama gizleme</string>
+    <string name="settings_privacy_summary">Ekran koruması, hesap önbelleği, uygulama kilidi ve kamuflaj</string>
     <string name="settings_data_maintenance">Veriler ve bakım</string>
     <string name="settings_data_summary">Yedekler, önbellek ve uyumluluk</string>
     <string name="settings_backup">Yedekleme ve geri yükleme</string>
@@ -38,6 +38,6 @@
     <string name="settings_clear_web_cookies">Web çerezlerini temizle</string>
     <string name="settings_clear_web_cookies_summary">Yerleşik tarayıcının çerezlerini temizler. Site doğrulaması yeniden gerekebilir.</string>
     <string name="settings_account_tags_unavailable">Hesabınızın etiket tercihlerini kullanmak için giriş yapın veya bir API anahtarı ekleyin.</string>
-    <string name="secure_window_title">Ekran görüntüsü almayı engelle</string>
-    <string name="secure_window_summary">Ekran görüntülerini ve ekran kayıtlarını engeller, son uygulamalarda içeriği gizler.</string>
+    <string name="secure_window_title">Ekran içeriğini koru</string>
+    <string name="secure_window_summary">Ekran görüntüsü almayı ve ekran kaydını engeller. Son kullanılan uygulamalar listesinde uygulama önizlemesini gizler.</string>
 </resources>
