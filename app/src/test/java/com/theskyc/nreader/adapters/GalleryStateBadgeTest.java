@@ -26,6 +26,7 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.settings.AuthStore;
@@ -332,6 +333,20 @@ public class GalleryStateBadgeTest {
         assertTrue(card.findViewById(R.id.gallery_online_favorite).getRight()
             <= card.findViewById(R.id.gallery_favorite).getRight());
         assertEquals(activity.getString(R.string.state_reading_page_total, 9999, 10000), progress.getContentDescription());
+    }
+
+    @Test
+    public void downloadRetryDetailShowsThePersistedEarliestRetryTime() {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(activity, "Retry", null, 190);
+        long deadline = System.currentTimeMillis() + 60_000;
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "status",
+            GalleryDownloaderV2.Status.NOT_STARTED);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", deadline);
+
+        String expectedTime = android.text.format.DateUtils.formatDateTime(activity, deadline,
+            android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+        assertEquals(activity.getString(R.string.download_waiting_retry_until, expectedTime),
+            GalleryCardActions.retryDetail(activity, downloader));
     }
 
     @Test

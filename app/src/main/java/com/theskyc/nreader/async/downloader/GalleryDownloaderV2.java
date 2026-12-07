@@ -740,6 +740,10 @@ public class GalleryDownloaderV2 {
             remaining(retryElapsedUntil, android.os.SystemClock.elapsedRealtime()));
     }
 
+    public long getRetryWaitMillis() {
+        return retryWaitMillis();
+    }
+
     private static long remaining(long deadline, long now) {
         if (deadline <= now) return 0;
         long difference = deadline - now;

@@ -541,7 +541,10 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
                 break;
         }
         holder.progress.setText(context.getString(R.string.percentage_format, percentage));
-        if (downloader.isWaitingForRetry()) holder.progress.setText(R.string.download_waiting_retry);
+        if (downloader.isWaitingForRetry()) holder.progress.setText(GalleryCardActions.retryDetail(context, downloader));
+        else if (downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
+            && downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP)
+            holder.progress.setText(downloader.getArchivePhaseLabelResource());
         if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED) {
             holder.progress.setText(R.string.download_failed);
             holder.progress.setContentDescription(context.getString(failureMessage(downloader)));

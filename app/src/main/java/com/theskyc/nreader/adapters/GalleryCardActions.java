@@ -303,13 +303,7 @@ final class GalleryCardActions {
 
     static void task(View anchor, GalleryDownloaderV2 downloader) {
         Context context = anchor.getContext();
-        String detail = context.getString(taskLabel(downloader));
-        if (downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING)
-            detail = downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
-                ? context.getString(downloader.getArchivePhaseLabelResource())
-                : context.getString(R.string.cover_download_running, downloader.getPercentage());
-        if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED)
-            detail = context.getString(failureMessage(downloader));
+        String detail = taskDetail(context, downloader);
         BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);
         boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
             || downloader.isWaitingForRetry();
@@ -375,6 +369,27 @@ final class GalleryCardActions {
             case FAILED: return R.string.download_failed;
             default: return R.string.cover_download_queued;
         }
+    }
+
+    static String taskDetail(Context context, GalleryDownloaderV2 downloader) {
+        if (downloader.isWaitingForRetry()) return retryDetail(context, downloader);
+        if (downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING)
+            return downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
+                ? context.getString(downloader.getArchivePhaseLabelResource())
+                : context.getString(R.string.cover_download_running, downloader.getPercentage());
+        if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED)
+            return context.getString(failureMessage(downloader));
+        return context.getString(taskLabel(downloader));
+    }
+
+    static String retryDetail(Context context, GalleryDownloaderV2 downloader) {
+        long wait = downloader.getRetryWaitMillis();
+        long now = System.currentTimeMillis();
+        if (wait <= 0 || wait >= Long.MAX_VALUE - now)
+            return context.getString(R.string.download_waiting_retry);
+        String time = DateUtils.formatDateTime(context, now + wait,
+            DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+        return context.getString(R.string.download_waiting_retry_until, time);
     }
 
     private static int failureMessage(GalleryDownloaderV2 downloader) {
