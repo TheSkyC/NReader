@@ -996,4 +996,32 @@
     <string name="update_continue_in_background">Continue in background</string>
     <string name="update_verifying">Verifying update…</string>
     <string name="update_close">Close</string>
+    <string name="preference_key_proxy" translatable="false">proxy_settings</string>
+    <string name="proxy_title">Network proxy</string>
+    <string name="proxy_summary_follow_system">Follow system settings</string>
+    <string name="proxy_summary_direct">Direct connection</string>
+    <string name="proxy_summary_http">HTTP proxy: %1$s:%2$d</string>
+    <string name="proxy_configuration_unavailable">Proxy settings could not be read. Save a valid configuration to restore network access.</string>
+    <string name="proxy_dialog_title">Network proxy</string>
+    <string name="proxy_mode">Mode</string>
+    <string name="proxy_mode_follow_system">Follow system</string>
+    <string name="proxy_mode_direct">Direct connection</string>
+    <string name="proxy_mode_http">HTTP proxy</string>
+    <string name="proxy_mode_unavailable">Configuration unavailable — choose a mode</string>
+    <string name="proxy_host">Host</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_username">Username (optional)</string>
+    <string name="proxy_password">Password (optional)</string>
+    <string name="proxy_clear_authentication">Clear saved authentication</string>
+    <string name="proxy_choose_mode">Choose a proxy mode to restore network access.</string>
+    <string name="proxy_save">Save</string>
+    <string name="proxy_test_unavailable">Connection testing is unavailable until an app-owned test endpoint is configured.</string>
+    <string name="proxy_webview_blocked">Site verification cannot start because this WebView cannot use or confirm the selected proxy route.</string>
+    <string name="proxy_invalid_host">Enter a host name, IPv4 address, or IPv6 address without a URL or path.</string>
+    <string name="proxy_invalid_port">Enter a port from 1 to 65535.</string>
+    <string name="proxy_invalid_credentials">Enter both a username and password, or leave both blank.</string>
+    <string name="proxy_password_kept">A saved password is kept unless you replace it or clear authentication.</string>
+    <string name="proxy_privacy_summary">HTTP proxy traffic can expose the destination host and connection metadata. Proxy passwords are stored separately and are not included in backups.</string>
+    <string name="proxy_effective_summary">New requests use this setting. Requests already in progress may finish with the previous route.</string>
+    <string name="proxy_save_failed">Could not save proxy settings. The previous configuration is still in use.</string>
 </resources>

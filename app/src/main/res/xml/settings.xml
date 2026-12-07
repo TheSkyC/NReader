@@ -290,6 +290,11 @@
                 android:key="@string/preference_key_data_screen"
                 android:title="@string/data_usage_settings"
                 app:iconSpaceReserved="false" />
+            <Preference
+                android:key="@string/preference_key_proxy"
+                android:title="@string/proxy_title"
+                android:summary="@string/proxy_summary_follow_system"
+                app:iconSpaceReserved="false" />
             <ListPreference
                 android:defaultValue="nhentai.net"
                 android:entries="@array/site_mirrors"

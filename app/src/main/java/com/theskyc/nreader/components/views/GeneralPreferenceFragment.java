@@ -19,9 +19,18 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
+import android.text.InputType;
 import android.util.JsonWriter;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.view.Gravity;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -62,6 +71,7 @@ import com.theskyc.nreader.components.cache.ManagedCacheStorage;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.ProxyConfiguration;
 import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
@@ -342,6 +352,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             act.startActivity(new Intent(act, AccountsActivity.class));
             return true;
         });
+        configureProxyPreference();
         Preference translationPacks = Objects.requireNonNull(findPreference(getString(R.string.preference_key_tag_translation_packs)));
         translationPacks.setOnPreferenceClickListener(preference -> {
             act.manageTranslationPacks();
@@ -860,6 +871,204 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+    }
+
+    private void configureProxyPreference() {
+        Preference preference = Objects.requireNonNull(findPreference(getString(R.string.preference_key_proxy)));
+        updateProxySummary(preference);
+        preference.setOnPreferenceClickListener(ignored -> {
+            showProxyDialog(preference);
+            return true;
+        });
+    }
+
+    private void updateProxySummary(@NonNull Preference preference) {
+        ProxyConfiguration configuration = Global.getProxyConfiguration(requireContext());
+        switch (configuration.mode) {
+            case DIRECT:
+                preference.setSummary(R.string.proxy_summary_direct);
+                break;
+            case HTTP:
+                preference.setSummary(getString(R.string.proxy_summary_http, configuration.host, configuration.port));
+                break;
+            case UNAVAILABLE:
+                preference.setSummary(R.string.proxy_configuration_unavailable);
+                break;
+            case FOLLOW_SYSTEM:
+            default:
+                preference.setSummary(R.string.proxy_summary_follow_system);
+                break;
+        }
+    }
+
+    private void showProxyDialog(@NonNull Preference preference) {
+        Context context = requireContext();
+        ProxyConfiguration current = Global.getProxyConfiguration(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int horizontal = (int) (24f * getResources().getDisplayMetrics().density + 0.5f);
+        content.setPadding(horizontal, 0, horizontal, 0);
+
+        Spinner mode = new Spinner(context);
+        mode.setPromptId(R.string.proxy_mode);
+        List<String> modes = new ArrayList<>(Arrays.asList(getString(R.string.proxy_mode_follow_system),
+            getString(R.string.proxy_mode_direct), getString(R.string.proxy_mode_http)));
+        if (current.mode == ProxyConfiguration.Mode.UNAVAILABLE)
+            modes.add(getString(R.string.proxy_mode_unavailable));
+        mode.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
+            modes));
+        mode.setSelection(current.mode == ProxyConfiguration.Mode.DIRECT ? 1
+            : current.mode == ProxyConfiguration.Mode.HTTP ? 2
+            : current.mode == ProxyConfiguration.Mode.UNAVAILABLE ? 3 : 0);
+        content.addView(mode, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText host = proxyField(context, R.string.proxy_host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText port = proxyField(context, R.string.proxy_port, InputType.TYPE_CLASS_NUMBER);
+        EditText username = proxyField(context, R.string.proxy_username, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL);
+        EditText password = proxyField(context, R.string.proxy_password, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        CheckBox clearAuthentication = new CheckBox(context);
+        clearAuthentication.setText(R.string.proxy_clear_authentication);
+        clearAuthentication.setVisibility(current.username() == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        TextView passwordNotice = new TextView(context);
+        passwordNotice.setText(R.string.proxy_password_kept);
+        passwordNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        passwordNotice.setVisibility(current.username() == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        if (current.mode == ProxyConfiguration.Mode.HTTP) {
+            host.setText(current.host);
+            port.setText(String.format(Locale.ROOT, "%d", current.port));
+            if (current.username() != null) username.setText(current.username());
+        }
+        content.addView(host);
+        content.addView(port);
+        content.addView(username);
+        content.addView(password);
+        content.addView(clearAuthentication);
+        content.addView(passwordNotice);
+
+        TextView testNotice = new TextView(context);
+        testNotice.setText(R.string.proxy_test_unavailable);
+        testNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        content.addView(testNotice, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView privacyNotice = new TextView(context);
+        privacyNotice.setText(R.string.proxy_privacy_summary);
+        privacyNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        content.addView(privacyNotice, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView effectiveNotice = new TextView(context);
+        effectiveNotice.setText(R.string.proxy_effective_summary);
+        effectiveNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        content.addView(effectiveNotice, new LinearLayout.LayoutParams(-1, -2));
+
+        Runnable updateFields = () -> {
+            boolean visible = mode.getSelectedItemPosition() == 2;
+            int visibility = visible ? android.view.View.VISIBLE : android.view.View.GONE;
+            host.setVisibility(visibility);
+            port.setVisibility(visibility);
+            username.setVisibility(visibility);
+            password.setVisibility(visibility);
+            clearAuthentication.setVisibility(visible && current.username() != null
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+            passwordNotice.setVisibility(visible && current.username() != null
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+            username.setEnabled(!clearAuthentication.isChecked());
+            password.setEnabled(!clearAuthentication.isChecked());
+        };
+        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) { updateFields.run(); }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { updateFields.run(); }
+        });
+        clearAuthentication.setOnCheckedChangeListener((button, checked) -> updateFields.run());
+        updateFields.run();
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.proxy_dialog_title)
+            .setView(scroll)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.proxy_save, null);
+        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                ProxyConfiguration draft = readProxyDraft(mode, host, port, username, password,
+                    clearAuthentication, current);
+                if (draft == null) return;
+                android.widget.Button saveButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+                android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+                saveButton.setEnabled(false);
+                cancelButton.setEnabled(false);
+                dialog.setCancelable(false);
+                Global.saveProxyConfigurationAsync(context, draft, failure -> {
+                    if (!dialog.isShowing()) return;
+                    saveButton.setEnabled(true);
+                    cancelButton.setEnabled(true);
+                    dialog.setCancelable(true);
+                    if (failure == null) {
+                        updateProxySummary(preference);
+                        dialog.dismiss();
+                    } else {
+                        LogUtility.w("Unable to save proxy settings", failure);
+                        Toast.makeText(context, R.string.proxy_save_failed, Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+        });
+        dialog.show();
+    }
+
+    @Nullable
+    private ProxyConfiguration readProxyDraft(@NonNull Spinner mode, @NonNull EditText host, @NonNull EditText port,
+                                              @NonNull EditText username, @NonNull EditText password,
+                                              @NonNull CheckBox clearAuthentication,
+                                              @NonNull ProxyConfiguration current) {
+        long version = current.version + 1L;
+        int selected = mode.getSelectedItemPosition();
+        if (selected == 0) return ProxyConfiguration.followSystem(version);
+        if (selected == 1) return ProxyConfiguration.direct(version);
+        if (selected == 3) {
+            Toast.makeText(requireContext(), R.string.proxy_choose_mode, Toast.LENGTH_LONG).show();
+            return null;
+        }
+        String hostValue = host.getText().toString().trim();
+        int portValue;
+        try {
+            portValue = Integer.parseInt(port.getText().toString().trim());
+        } catch (NumberFormatException exception) {
+            port.setError(getString(R.string.proxy_invalid_port));
+            port.requestFocus();
+            return null;
+        }
+        String usernameValue = clearAuthentication.isChecked() ? "" : username.getText().toString();
+        String passwordValue = password.getText().toString();
+        if (passwordValue.isEmpty() && current.mode == ProxyConfiguration.Mode.HTTP
+            && Objects.equals(current.username(), usernameValue)) passwordValue = current.password();
+        try {
+            return ProxyConfiguration.http(hostValue, portValue,
+                usernameValue.isEmpty() ? null : usernameValue,
+                passwordValue.isEmpty() ? null : passwordValue, version);
+        } catch (IllegalArgumentException exception) {
+            String message = exception.getMessage() != null && exception.getMessage().contains("port")
+                ? getString(R.string.proxy_invalid_port)
+                : exception.getMessage() != null && exception.getMessage().contains("credential")
+                ? getString(R.string.proxy_invalid_credentials)
+                : getString(R.string.proxy_invalid_host);
+            EditText invalidField = exception.getMessage() != null && exception.getMessage().contains("credential")
+                ? password : host;
+            invalidField.setError(message);
+            invalidField.requestFocus();
+            return null;
+        }
+    }
+
+    private EditText proxyField(@NonNull Context context, int hint, int inputType) {
+        EditText field = new EditText(context);
+        field.setHint(hint);
+        field.setInputType(inputType);
+        field.setSingleLine(true);
+        field.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        return field;
     }
 
     private void updateImageCacheSummary(@NonNull Preference cache, long bytes, @Nullable Exception error) {
