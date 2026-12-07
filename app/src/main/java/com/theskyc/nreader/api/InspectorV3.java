@@ -687,6 +687,11 @@ public class InspectorV3 extends Thread implements Parcelable {
         jsonResponse = null;
     }
 
+    private void ensureRequestCurrent() throws IOException {
+        if (canceled || !resultCurrent.getAsBoolean())
+            throw new IOException("API operation expired");
+    }
+
     @Override
     public synchronized void start() {
         if (getState() != State.NEW) return;
@@ -768,7 +773,7 @@ public class InspectorV3 extends Thread implements Parcelable {
                     hydrateRelatedTags(related);
                     if (!canceled && resultCurrent.getAsBoolean() && isFavoriteIdentityCurrent())
                         deferredRelatedResponse.accept(related);
-                } catch (RuntimeException error) {
+                } catch (IOException | RuntimeException error) {
                     if (!canceled) LogUtility.w("Unable to prepare related galleries", error);
                 }
             }
@@ -1051,12 +1056,14 @@ public class InspectorV3 extends Thread implements Parcelable {
 
         // Random endpoint returns only {"id": N} — fetch full gallery detail
         if (!v2.has("title") && v2.has("id")) {
+            ensureRequestCurrent();
             int galleryId = v2.getInt("id");
             String detailUrl = Utility.getBaseUrl() + "api/v2/galleries/" + galleryId + "?include=related,favorite";
             okhttp3.Call call = Global.getClient(context.get()).newCall(new Request.Builder().url(detailUrl).build());
             activeCall = call;
             if (canceled) call.cancel();
             try (Response resp = call.execute()) {
+                ensureRequestCurrent();
                 ResponseBody detailBody = resp.body();
                 if (detailBody == null) throw new IOException("Gallery detail response body is unavailable");
                 String body = readBoundedResponse(detailBody, MAX_DETAIL_RESPONSE_BYTES, "Gallery detail response");
@@ -1098,7 +1105,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         return result;
     }
 
-    private void hydrateRelatedTags(List<SimpleGallery> related) {
+    private void hydrateRelatedTags(List<SimpleGallery> related) throws IOException {
         Set<Integer> missingIds = new LinkedHashSet<>();
         for (SimpleGallery gallery : related) missingIds.addAll(gallery.getTagIds());
         if (missingIds.isEmpty() || context.get() == null) return;
@@ -1106,7 +1113,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         ArrayList<Integer> batch = new ArrayList<>(100);
         ArrayList<Tag> fetched = new ArrayList<>();
         for (int id : missingIds) {
-            if (canceled) return;
+            ensureRequestCurrent();
             batch.add(id);
             if (batch.size() == 100) {
                 fetchTagBatch(batch, fetched);
@@ -1117,8 +1124,8 @@ public class InspectorV3 extends Thread implements Parcelable {
         for (SimpleGallery gallery : related) gallery.replaceTagsFromLookup(fetched);
     }
 
-    private void fetchTagBatch(List<Integer> ids, List<Tag> destination) {
-        if (canceled) return;
+    private void fetchTagBatch(List<Integer> ids, List<Tag> destination) throws IOException {
+        ensureRequestCurrent();
         StringBuilder query = new StringBuilder();
         for (int id : ids) {
             if (query.length() > 0) query.append(',');
@@ -1129,6 +1136,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         activeCall = call;
         if (canceled) call.cancel();
         try (Response response = call.execute()) {
+            ensureRequestCurrent();
             if (!response.isSuccessful() || response.body() == null) {
                 LogUtility.w("Unable to load related gallery tags: HTTP " + response.code());
                 return;
@@ -1143,7 +1151,9 @@ public class InspectorV3 extends Thread implements Parcelable {
                 destination.add(tag);
             }
         } catch (IOException | JSONException e) {
-            if (!canceled) LogUtility.w("Unable to load missing related gallery tags", e);
+            if (!canceled && resultCurrent.getAsBoolean())
+                LogUtility.w("Unable to load missing related gallery tags", e);
+            if (!canceled && !resultCurrent.getAsBoolean()) throw new IOException("API operation expired");
         } finally {
             activeCall = null;
         }

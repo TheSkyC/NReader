@@ -239,6 +239,46 @@ public class InspectorResultTest {
         }
     }
 
+    @Test public void staleRandomResponseDoesNotStartDetailRequest() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        AtomicBoolean current = new AtomicBoolean(true);
+        AtomicInteger requests = new AtomicInteger();
+        AtomicInteger published = new AtomicInteger(), failed = new AtomicInteger();
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            requests.incrementAndGet();
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("fixture")
+                .body(ResponseBody.create("{\"id\":117}", null)).build();
+        }).build();
+        try {
+            InspectorV3 inspector = InspectorV3.randomInspector(app,
+                new InspectorV3.DefaultInspectorResponse() {
+                    @Override public void onSuccess(List<GenericGallery> galleries) { published.incrementAndGet(); }
+                    @Override public void onFailure(Exception exception) { failed.incrementAndGet(); }
+                }, false);
+            inspector.setResultCurrent(() -> current.get());
+            Thread request = new Thread(() -> {
+                try {
+                    inspector.createDocument();
+                    current.set(false);
+                    inspector.parseDocument();
+                } catch (Exception ignored) {
+                    // The stale result is expected to stop parsing before the detail request.
+                }
+            });
+            request.start();
+            request.join(5000);
+            assertTrue(!request.isAlive());
+            assertEquals(1, requests.get());
+            assertEquals(0, published.get());
+            assertEquals(0, failed.get());
+        } finally {
+            Global.client = previous;
+        }
+    }
+
     @Test public void nonStandardApiResponseTypesAreAlsoBounded() throws Exception {
         StringBuilder oversized = new StringBuilder(1024 * 1024 + 1);
         for (int index = 0; index <= 1024 * 1024; index++) oversized.append(' ');
