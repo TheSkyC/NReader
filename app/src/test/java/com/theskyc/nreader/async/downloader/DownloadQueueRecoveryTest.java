@@ -137,6 +137,28 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
+    public void startupReconcilesArchivePublishedBeforeTaskRemoval() {
+        GalleryDownloaderV2 completed = new GalleryDownloaderV2(context, "Archive complete", null, 732);
+        android.content.ContentValues values = completed.snapshot();
+        values.put("download_mode", "ARCHIVE_ZIP");
+        values.put("archive_phase", "FINISHED");
+        assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), values));
+        android.content.ContentValues settled = new android.content.ContentValues();
+        settled.put("archive_state", "NONE");
+        settled.putNull("archive_attempt_id");
+        settled.putNull("archive_binding");
+        settled.put("state", "DOWNLOADING");
+        assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, settled,
+            "id_gallery=?", new String[]{"732"}));
+
+        DownloadTaskStore.loadIntoQueue(context);
+
+        assertEquals(0, database.getReadableDatabase().compileStatement(
+            "SELECT COUNT(*) FROM DownloadTasks WHERE id_gallery=732").simpleQueryForLong());
+        assertTrue(DownloadQueue.getDownloaders().stream().noneMatch(task -> task.getId() == 732));
+    }
+
+    @Test
     public void archiveManagerQueuesWholeGalleryAsArchiveTask() throws Exception {
         Gallery gallery = new Gallery(context, "{\"id\":730,\"num_pages\":3,"
             + "\"title\":{\"pretty\":\"Archive queue test\"},"

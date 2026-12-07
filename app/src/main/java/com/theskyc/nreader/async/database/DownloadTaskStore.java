@@ -453,6 +453,7 @@ public final class DownloadTaskStore {
                 && (!recoverInFlightArchiveAttempts || recoveredGeneration == currentGeneration)) return;
             List<GalleryDownloaderManager> tasks;
             synchronized (storageLock) {
+                if (recoverInFlightArchiveAttempts) reconcileFinishedArchiveTasks();
                 if (recoverInFlightArchiveAttempts && recoveredGeneration != currentGeneration) {
                     Database.getDatabase().execSQL("UPDATE DownloadTasks SET archive_state='UNKNOWN', archive_phase='REQUEST_OUTCOME_UNKNOWN'"
                         + " WHERE archive_state='REQUESTING' AND archive_phase NOT IN ('TRANSFERRING','VALIDATING','PUBLISHING')");
@@ -466,6 +467,35 @@ public final class DownloadTaskStore {
             for (GalleryDownloaderManager task : tasks) DownloadQueue.addRestored(task);
             loadedGeneration = currentGeneration;
             if (recoverInFlightArchiveAttempts) recoveredGeneration = currentGeneration;
+        }
+    }
+
+    private static void reconcileFinishedArchiveTasks() {
+        SQLiteDatabase db = Database.getDatabase();
+        if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
+        db.beginTransaction();
+        try {
+            List<String[]> completedTasks = new ArrayList<>();
+            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery", "task_id"},
+                "download_mode='ARCHIVE_ZIP' AND archive_phase='FINISHED' AND archive_state='NONE'"
+                    + " AND archive_attempt_id IS NULL AND archive_binding IS NULL",
+                null, null, null, null)) {
+                while (cursor.moveToNext()) {
+                    int id = cursor.getInt(0);
+                    String taskId = cursor.getString(1);
+                    if (taskId == null || !taskId.matches("[0-9a-f]{32}")) continue;
+                    completedTasks.add(new String[]{Integer.toString(id), taskId});
+                }
+            }
+            for (String[] task : completedTasks) {
+                if (db.delete(TABLE_NAME, "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP'"
+                        + " AND archive_phase='FINISHED' AND archive_state='NONE'"
+                        + " AND archive_attempt_id IS NULL AND archive_binding IS NULL", task) == 1)
+                    Queries.DownloadTable.removeGallery(Integer.parseInt(task[0]));
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
         }
     }
 
