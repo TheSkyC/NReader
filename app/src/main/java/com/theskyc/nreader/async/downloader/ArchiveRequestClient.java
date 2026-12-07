@@ -135,7 +135,7 @@ public final class ArchiveRequestClient {
                 consumer.accept(result.url, result.expiresAtSeconds, attempt, current);
                 boolean consumerCompleted = consumer.completesAttempt();
                 if (consumerCompleted
-                    && (!current.getAsBoolean() || !DownloadTaskStore.completeArchiveAttempt(epoch, galleryId, taskId, attempt, binding)))
+                    && !DownloadTaskStore.completeArchiveAttempt(epoch, galleryId, taskId, attempt, binding))
                     throw unavailable();
                 completed = consumerCompleted;
             } catch (IOException error) {

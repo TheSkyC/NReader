@@ -187,6 +187,38 @@ public class ArchiveRequestClientTest {
         assertEquals("NONE", state());
     }
 
+    @Test public void completedPublicationSettlesAttemptWhenCancellationRacesAfterPublish() throws Exception {
+        Global.client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
+            .addInterceptor(chain -> response(chain.request(), 200,
+                "{\"url\":\"https://example.test/file?signature=fixture\",\"expires_at\":"
+                    + (System.currentTimeMillis() / 1000 + 60) + "}"))
+            .build();
+        AtomicBoolean active = new AtomicBoolean(true);
+        ArchiveRequestClient.request(context, epoch, 923, taskId, null, active::get,
+            new ArchiveRequestClient.ResponseConsumer() {
+                @Override
+                public void accept(okhttp3.HttpUrl url, long expiry, String attempt,
+                                   java.util.function.BooleanSupplier current) {
+                    assertTrue(current.getAsBoolean());
+                    active.set(false);
+                }
+
+                @Override
+                public boolean completesAttempt() {
+                    return true;
+                }
+            });
+
+        assertEquals("NONE", state());
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+            "SELECT archive_phase, archive_attempt_id, archive_binding FROM DownloadTasks WHERE id_gallery=923", null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("FINISHED", cursor.getString(0));
+            assertNull(cursor.getString(1));
+            assertNull(cursor.getString(2));
+        }
+    }
+
     @Test public void accountSwitchDuringRequestDiscardsResponseAndRetainsUnknownOutcome() throws Exception {
         assertTrue(repository.putAccount(session("second", 43), repository.identityGeneration(), false));
         int[] requests = {0};
