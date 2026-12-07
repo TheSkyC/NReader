@@ -945,21 +945,6 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         content.addView(clearAuthentication);
         content.addView(passwordNotice);
 
-        TextView testNotice = new TextView(context);
-        testNotice.setText(R.string.proxy_test_unavailable);
-        testNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        content.addView(testNotice, new LinearLayout.LayoutParams(-1, -2));
-
-        TextView privacyNotice = new TextView(context);
-        privacyNotice.setText(R.string.proxy_privacy_summary);
-        privacyNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        content.addView(privacyNotice, new LinearLayout.LayoutParams(-1, -2));
-
-        TextView effectiveNotice = new TextView(context);
-        effectiveNotice.setText(R.string.proxy_effective_summary);
-        effectiveNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        content.addView(effectiveNotice, new LinearLayout.LayoutParams(-1, -2));
-
         Runnable updateFields = () -> {
             boolean visible = mode.getSelectedItemPosition() == 2;
             int visibility = visible ? android.view.View.VISIBLE : android.view.View.GONE;
