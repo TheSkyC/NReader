@@ -8,9 +8,11 @@ import android.database.sqlite.SQLiteDatabase;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.async.downloader.DownloadQueue;
+import com.theskyc.nreader.async.downloader.ArchiveTransferClient;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderManager;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.settings.Database;
+import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -473,24 +475,39 @@ public final class DownloadTaskStore {
     private static void reconcileFinishedArchiveTasks() {
         SQLiteDatabase db = Database.getDatabase();
         if (db == null || !db.isOpen()) throw new IllegalStateException("Download task database is unavailable");
-        db.beginTransaction();
-        try {
-            List<String[]> completedTasks = new ArrayList<>();
-            try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery", "task_id"},
-                "download_mode='ARCHIVE_ZIP' AND archive_phase='FINISHED' AND archive_state='NONE'"
-                    + " AND archive_attempt_id IS NULL AND archive_binding IS NULL",
-                null, null, null, null)) {
-                while (cursor.moveToNext()) {
-                    int id = cursor.getInt(0);
-                    String taskId = cursor.getString(1);
-                    if (taskId == null || !taskId.matches("[0-9a-f]{32}")) continue;
-                    completedTasks.add(new String[]{Integer.toString(id), taskId});
+        List<String[]> candidates = new ArrayList<>();
+        try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id_gallery", "task_id", "archive_staging"},
+            "download_mode='ARCHIVE_ZIP' AND archive_phase='FINISHED' AND archive_state='NONE'"
+                + " AND archive_attempt_id IS NULL AND archive_binding IS NULL",
+            null, null, null, null)) {
+            while (cursor.moveToNext()) {
+                String taskId = cursor.getString(1);
+                if (taskId == null || !taskId.matches("[0-9a-f]{32}")) continue;
+                String staging = cursor.isNull(2) ? null : cursor.getString(2);
+                if (staging != null && !staging.matches("[0-9a-f]{32}")) continue;
+                candidates.add(new String[]{Integer.toString(cursor.getInt(0)), taskId, staging});
+            }
+        }
+        List<String[]> completedTasks = new ArrayList<>();
+        for (String[] candidate : candidates) {
+            if (candidate[2] != null) {
+                try {
+                    ArchiveTransferClient.discardStaging(Global.DOWNLOADFOLDER, candidate[2]);
+                } catch (IOException exception) {
+                    LogUtility.w("Unable to clean completed archive staging: "
+                        + exception.getClass().getSimpleName());
+                    continue;
                 }
             }
+            completedTasks.add(candidate);
+        }
+        db.beginTransaction();
+        try {
             for (String[] task : completedTasks) {
                 if (db.delete(TABLE_NAME, "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP'"
                         + " AND archive_phase='FINISHED' AND archive_state='NONE'"
-                        + " AND archive_attempt_id IS NULL AND archive_binding IS NULL", task) == 1)
+                        + " AND archive_attempt_id IS NULL AND archive_binding IS NULL",
+                    new String[]{task[0], task[1]}) == 1)
                     Queries.DownloadTable.removeGallery(Integer.parseInt(task[0]));
             }
             db.setTransactionSuccessful();

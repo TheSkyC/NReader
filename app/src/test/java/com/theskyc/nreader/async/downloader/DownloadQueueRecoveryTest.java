@@ -159,6 +159,32 @@ public class DownloadQueueRecoveryTest {
     }
 
     @Test
+    public void startupReconciliationRemovesCompletedArchiveStagingBeforeTaskDeletion() throws Exception {
+        GalleryDownloaderV2 completed = new GalleryDownloaderV2(context, "Archive staging", null, 733);
+        android.content.ContentValues values = completed.snapshot();
+        values.put("download_mode", "ARCHIVE_ZIP");
+        values.put("archive_phase", "FINISHED");
+        String stagingId = "0123456789abcdef0123456789abcdef";
+        values.put("archive_staging", stagingId);
+        assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), values));
+        java.io.File staging = ArchiveTransferClient.stagingDirectory(Global.DOWNLOADFOLDER, stagingId);
+        assertTrue(new java.io.File(staging, "archive.zip").createNewFile());
+        android.content.ContentValues settled = new android.content.ContentValues();
+        settled.put("archive_state", "NONE");
+        settled.putNull("archive_attempt_id");
+        settled.putNull("archive_binding");
+        settled.put("state", "DOWNLOADING");
+        assertEquals(1, database.getWritableDatabase().update(DownloadTaskStore.TABLE_NAME, settled,
+            "id_gallery=?", new String[]{"733"}));
+
+        DownloadTaskStore.loadIntoQueue(context);
+
+        assertFalse(staging.exists());
+        assertEquals(0, database.getReadableDatabase().compileStatement(
+            "SELECT COUNT(*) FROM DownloadTasks WHERE id_gallery=733").simpleQueryForLong());
+    }
+
+    @Test
     public void archiveManagerQueuesWholeGalleryAsArchiveTask() throws Exception {
         Gallery gallery = new Gallery(context, "{\"id\":730,\"num_pages\":3,"
             + "\"title\":{\"pretty\":\"Archive queue test\"},"

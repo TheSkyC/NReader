@@ -89,7 +89,7 @@ public final class ArchiveTransferClient {
         return canonicalStaging;
     }
 
-    static void discardStaging(File base, @NonNull String stagingId) throws IOException {
+    public static void discardStaging(File base, @NonNull String stagingId) throws IOException {
         if (!stagingId.matches("[0-9a-f]{32}")) throw new IOException("Invalid archive staging identifier");
         if (base == null) throw new IOException("Archive storage is unavailable");
         File root = base.getCanonicalFile();
