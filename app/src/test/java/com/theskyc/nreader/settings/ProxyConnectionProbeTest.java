@@ -2,6 +2,7 @@
 package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -24,6 +25,19 @@ import okhttp3.Call;
 import okhttp3.HttpUrl;
 
 public class ProxyConnectionProbeTest {
+    @Test public void classifiesWrappedNetworkFailuresWithoutUsingMessages() {
+        assertEquals(ProxyConnectionProbe.Failure.DNS, ProxyConnectionProbe.classifyFailure(
+            new IOException("network error", new java.net.UnknownHostException())));
+        assertEquals(ProxyConnectionProbe.Failure.TLS, ProxyConnectionProbe.classifyFailure(
+            new IOException("network error", new javax.net.ssl.SSLException("handshake"))));
+        assertEquals(ProxyConnectionProbe.Failure.CONNECT, ProxyConnectionProbe.classifyFailure(
+            new IOException("network error", new java.net.ConnectException())));
+        assertEquals(ProxyConnectionProbe.Failure.TIMEOUT, ProxyConnectionProbe.classifyFailure(
+            new IOException("network error", new SocketTimeoutException())));
+        assertEquals(ProxyConnectionProbe.Failure.OTHER, ProxyConnectionProbe.classifyFailure(
+            new IOException("Failed to authenticate with proxy")));
+    }
+
     @Test public void rejectsUnsafeEndpoints() {
         ProxyConfiguration draft = ProxyConfiguration.direct(1);
         assertThrows(IllegalArgumentException.class, () -> ProxyConnectionProbe.newCall(draft,

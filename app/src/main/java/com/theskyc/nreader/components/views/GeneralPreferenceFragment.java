@@ -1045,12 +1045,14 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                             if (!dialog.isShowing() || testCall[0] != completed) return;
                             testCall[0] = null;
                             testButton.setText(R.string.proxy_test);
-                            int message = exception instanceof java.io.InterruptedIOException
-                                ? R.string.proxy_test_timeout
-                                : exception instanceof java.net.UnknownHostException ? R.string.proxy_test_dns_failed
-                                : exception instanceof javax.net.ssl.SSLException ? R.string.proxy_test_tls_failed
-                                : exception instanceof java.net.ConnectException ? R.string.proxy_test_connect_failed
-                                : R.string.proxy_test_failed;
+                            int message;
+                            switch (ProxyConnectionProbe.classifyFailure(exception)) {
+                                case TIMEOUT: message = R.string.proxy_test_timeout; break;
+                                case DNS: message = R.string.proxy_test_dns_failed; break;
+                                case TLS: message = R.string.proxy_test_tls_failed; break;
+                                case CONNECT: message = R.string.proxy_test_connect_failed; break;
+                                default: message = R.string.proxy_test_failed; break;
+                            }
                             testStatus.setText(message);
                         });
                     }
