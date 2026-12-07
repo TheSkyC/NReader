@@ -144,6 +144,23 @@ public class ArchiveAttemptStoreTest {
     }
 
     @Test
+    public void pausedUnknownArchiveCanBeExplicitlyRetried() throws Exception {
+        String attempt = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
+        assertNotNull(attempt);
+        assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
+        DownloadTaskStore.restore(null, () -> { });
+        DownloadTaskStore.loadIntoQueue(context);
+        GalleryDownloaderV2 downloader = DownloadQueue.getDownloaders().get(0);
+        downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+        downloader.retry();
+        assertEquals(GalleryDownloaderV2.Status.PAUSED, downloader.getStatus());
+
+        assertTrue(downloader.retryArchiveAfterUnknownOutcome());
+        assertEquals(GalleryDownloaderV2.Status.NOT_STARTED, downloader.getStatus());
+        assertEquals(GalleryDownloaderV2.ArchivePhase.QUEUED, downloader.getArchivePhase());
+    }
+
+    @Test
     public void snapshotsCannotWriteAttemptFields() {
         task.put("archive_state", "NONE");
         assertThrows(IllegalArgumentException.class, () -> DownloadTaskStore.saveNow(generation, task));

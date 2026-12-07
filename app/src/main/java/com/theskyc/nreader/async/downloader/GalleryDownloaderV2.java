@@ -833,18 +833,21 @@ public class GalleryDownloaderV2 {
     }
 
     public boolean retryArchiveAfterUnknownOutcome() {
-        if (downloadMode != DownloadMode.ARCHIVE_ZIP || status != Status.FAILED
+        if (downloadMode != DownloadMode.ARCHIVE_ZIP
+            || (status != Status.FAILED && status != Status.PAUSED)
             || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
         String previousAttempt = DownloadTaskStore.archiveAttemptId(taskGeneration, id, taskId);
         if (previousAttempt == null) return false;
         synchronized (lifecycleLock) {
-            if (status != Status.FAILED || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
+            if ((status != Status.FAILED && status != Status.PAUSED)
+                || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
             if (!DownloadTaskStore.queueExplicitArchiveRetry(taskGeneration, id, taskId,
                 previousAttempt)) return false;
             archiveAttemptId = previousAttempt;
             status = Status.NOT_STARTED;
             failure = DownloadFailure.NONE;
             archivePhase = ArchivePhase.QUEUED;
+            if (working) restartRequested = true;
             metadataAttempts = 0;
             pageAttempts = 0;
         }
