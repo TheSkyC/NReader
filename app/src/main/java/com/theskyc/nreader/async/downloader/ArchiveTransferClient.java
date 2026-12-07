@@ -4,12 +4,11 @@ package com.theskyc.nreader.async.downloader;
 import androidx.annotation.NonNull;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -115,6 +114,7 @@ public final class ArchiveTransferClient {
     }
 
     private static void deleteTransferFile(File file) throws IOException {
+        if (Files.isSymbolicLink(file.toPath())) throw new IOException("Archive staging contains an unsafe link");
         if (file.exists() && !file.delete()) throw new IOException("Unable to reset archive staging");
     }
 
@@ -174,7 +174,8 @@ public final class ArchiveTransferClient {
             if (declared >= 0 && !hasEnoughSpace(staging.getUsableSpace(), declared))
                 throw new InsufficientStorageException();
             long written = 0;
-            try (InputStream input = response.body().byteStream(); OutputStream output = new FileOutputStream(temporary)) {
+            try (InputStream input = response.body().byteStream(); OutputStream output = Files.newOutputStream(
+                    temporary.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                 byte[] buffer = new byte[32768];
                 int count;
                 while (current.getAsBoolean() && (count = input.read(buffer)) != -1) {
@@ -187,7 +188,7 @@ public final class ArchiveTransferClient {
             }
             if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
             if (written == 0 || declared >= 0 && written != declared) throw new IOException("Archive transfer incomplete");
-            Files.move(temporary.toPath(), result.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            Files.move(temporary.toPath(), result.toPath());
             return result;
         } finally {
             if (callObserver != null) callObserver.accept(null);

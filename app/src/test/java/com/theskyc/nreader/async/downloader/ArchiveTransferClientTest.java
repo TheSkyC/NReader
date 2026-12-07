@@ -97,6 +97,31 @@ public class ArchiveTransferClientTest {
         assertFalse(partialArchive.exists());
     }
 
+    @Test public void transferRejectsSymlinkedPartialFileWithoutChangingExternalTarget() throws Exception {
+        File staging = newFolder("symlink-partial");
+        File externalTarget = new File(folder.getRoot(), "external-archive.bin");
+        byte[] original = new byte[]{7, 8, 9};
+        Files.write(externalTarget.toPath(), original);
+        File partial = new File(staging, "archive.zip.part");
+        try {
+            Files.createSymbolicLink(partial.toPath(), externalTarget.toPath());
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            Assume.assumeTrue("Symbolic links are unavailable", false);
+            return;
+        }
+        AtomicBoolean opened = new AtomicBoolean();
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(url(), staging, policy(32),
+            () -> true, null, request -> {
+                opened.set(true);
+                return fakeCall(request, response(new byte[]{'P', 'K', 3, 4}, 200, 4));
+            }));
+
+        assertFalse(opened.get());
+        assertTrue(Files.isSymbolicLink(partial.toPath()));
+        assertArrayEquals(original, Files.readAllBytes(externalTarget.toPath()));
+    }
+
     @Test public void transferRejectsUrlCredentialsAndFragmentsBeforeOpeningCall() throws Exception {
         File staging = newFolder("invalid-url");
         AtomicBoolean opened = new AtomicBoolean();
