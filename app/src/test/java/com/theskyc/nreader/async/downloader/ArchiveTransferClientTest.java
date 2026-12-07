@@ -122,6 +122,47 @@ public class ArchiveTransferClientTest {
         assertArrayEquals(original, Files.readAllBytes(externalTarget.toPath()));
     }
 
+    @Test public void transferRejectsSymlinkedStagingDirectoryBeforeOpeningRequest() throws Exception {
+        File externalStaging = newFolder("external-staging");
+        File externalTarget = new File(externalStaging, "archive.zip");
+        byte[] original = new byte[]{7, 8, 9};
+        Files.write(externalTarget.toPath(), original);
+        File stagingLink = new File(folder.getRoot(), "staging-link");
+        try {
+            Files.createSymbolicLink(stagingLink.toPath(), externalStaging.toPath());
+        } catch (UnsupportedOperationException | IOException | SecurityException exception) {
+            Assume.assumeTrue("Symbolic links are unavailable", false);
+            return;
+        }
+        AtomicBoolean opened = new AtomicBoolean();
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(url(), stagingLink, policy(32),
+            () -> true, null, request -> {
+                opened.set(true);
+                return fakeCall(request, response(new byte[]{'P', 'K', 3, 4}, 200, 4));
+            }));
+
+        assertFalse(opened.get());
+        assertArrayEquals(original, Files.readAllBytes(externalTarget.toPath()));
+        assertFalse(new File(externalStaging, "archive.zip.part").exists());
+    }
+
+    @Test public void transferRejectsNonDirectoryStagingBeforeOpeningRequest() throws Exception {
+        File stagingFile = new File(folder.getRoot(), "staging-file");
+        byte[] original = new byte[]{7, 8, 9};
+        Files.write(stagingFile.toPath(), original);
+        AtomicBoolean opened = new AtomicBoolean();
+
+        assertThrows(IOException.class, () -> ArchiveTransferClient.download(url(), stagingFile, policy(32),
+            () -> true, null, request -> {
+                opened.set(true);
+                return fakeCall(request, response(new byte[]{'P', 'K', 3, 4}, 200, 4));
+            }));
+
+        assertFalse(opened.get());
+        assertArrayEquals(original, Files.readAllBytes(stagingFile.toPath()));
+    }
+
     @Test public void transferRejectsUrlCredentialsAndFragmentsBeforeOpeningCall() throws Exception {
         File staging = newFolder("invalid-url");
         AtomicBoolean opened = new AtomicBoolean();

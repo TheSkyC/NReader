@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.HashSet;
@@ -109,8 +110,16 @@ public final class ArchiveTransferClient {
     }
 
     static void resetTransferFiles(@NonNull File staging) throws IOException {
+        validateStagingDirectory(staging);
         deleteTransferFile(new File(staging, "archive.zip.part"));
         deleteTransferFile(new File(staging, "archive.zip"));
+    }
+
+    private static void validateStagingDirectory(File staging) throws IOException {
+        if (Files.isSymbolicLink(staging.toPath())
+            || !Files.isDirectory(staging.toPath(), LinkOption.NOFOLLOW_LINKS)
+            || !staging.getCanonicalFile().equals(staging.toPath().toAbsolutePath().normalize().toFile()))
+            throw new IOException("Archive staging directory is unsafe");
     }
 
     private static void deleteTransferFile(File file) throws IOException {
@@ -174,6 +183,7 @@ public final class ArchiveTransferClient {
             if (declared >= 0 && !hasEnoughSpace(staging.getUsableSpace(), declared))
                 throw new InsufficientStorageException();
             long written = 0;
+            validateStagingDirectory(staging);
             try (InputStream input = response.body().byteStream(); OutputStream output = Files.newOutputStream(
                     temporary.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
                 byte[] buffer = new byte[32768];
@@ -188,6 +198,7 @@ public final class ArchiveTransferClient {
             }
             if (!current.getAsBoolean()) throw new IOException("Archive transfer canceled");
             if (written == 0 || declared >= 0 && written != declared) throw new IOException("Archive transfer incomplete");
+            validateStagingDirectory(staging);
             Files.move(temporary.toPath(), result.toPath());
             return result;
         } finally {
