@@ -43,7 +43,7 @@ public class ProxyConnectionProbeTest {
         Path storePath = directory.resolve("fixture.p12");
         Path outputPath = directory.resolve("keytool.log");
         char[] password = "test-only".toCharArray();
-        ExecutorService worker = Executors.newSingleThreadExecutor();
+        ExecutorService worker = Executors.newCachedThreadPool();
         try {
             Path keytool = Path.of(System.getProperty("java.home"), "bin",
                 System.getProperty("os.name").startsWith("Windows") ? "keytool.exe" : "keytool");
@@ -96,13 +96,33 @@ public class ProxyConnectionProbeTest {
                 try (Response response = call.execute()) { assertEquals(204, response.code()); }
                 assertTrue(received.get(5, TimeUnit.SECONDS));
             }
-            try (ServerSocket proxy = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
+            try (SSLServerSocket origin = (SSLServerSocket) serverContext.getServerSocketFactory()
+                    .createServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+                 ServerSocket proxy = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
                 proxy.setSoTimeout(5000);
+                origin.setSoTimeout(5000);
                 Future<Boolean> received = worker.submit(() -> {
+                    try (SSLSocket tls = (SSLSocket) origin.accept()) {
+                        tls.setSoTimeout(5000);
+                        BufferedReader request = new BufferedReader(new InputStreamReader(tls.getInputStream(), StandardCharsets.US_ASCII));
+                        if (!request.readLine().startsWith("GET /check ")) return false;
+                        String line;
+                        while ((line = request.readLine()) != null && !line.isEmpty()) {
+                            if (line.regionMatches(true, 0, "Cookie:", 0, 7)
+                                || line.regionMatches(true, 0, "Authorization:", 0, 14)
+                                || line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) return false;
+                        }
+                        tls.getOutputStream().write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                        tls.getOutputStream().flush();
+                        return true;
+                    }
+                });
+                Future<Boolean> forwarded = worker.submit(() -> {
                     try (Socket first = proxy.accept()) {
                         first.setSoTimeout(5000);
                         BufferedReader input = new BufferedReader(new InputStreamReader(first.getInputStream(), StandardCharsets.US_ASCII));
-                        if (!input.readLine().startsWith("CONNECT localhost:443 ")) return false;
+                        if (!input.readLine().startsWith("CONNECT localhost:" + origin.getLocalPort() + " ")) return false;
                         String line;
                         while ((line = input.readLine()) != null && !line.isEmpty()) { }
                         first.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
@@ -112,29 +132,26 @@ public class ProxyConnectionProbeTest {
                     try (Socket connection = proxy.accept()) {
                         connection.setSoTimeout(5000);
                         BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
-                        if (!input.readLine().startsWith("CONNECT localhost:443 ")) return false;
+                        if (!input.readLine().startsWith("CONNECT localhost:" + origin.getLocalPort() + " ")) return false;
                         boolean authorized = false;
                         String line;
                         while ((line = input.readLine()) != null && !line.isEmpty()) {
                             if (line.equalsIgnoreCase("Proxy-Authorization: Basic dXNlcjpwYXNz")) authorized = true;
                         }
                         if (!authorized) return false;
-                        connection.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n"
-                            .getBytes(StandardCharsets.US_ASCII));
-                        connection.getOutputStream().flush();
-                        try (SSLSocket tls = (SSLSocket) serverContext.getSocketFactory()
-                            .createSocket(connection, "localhost", 443, false)) {
-                            tls.setUseClientMode(false);
-                            BufferedReader request = new BufferedReader(new InputStreamReader(tls.getInputStream(), StandardCharsets.US_ASCII));
-                            if (!request.readLine().startsWith("GET /check ")) return false;
-                            while ((line = request.readLine()) != null && !line.isEmpty()) {
-                                if (line.regionMatches(true, 0, "Cookie:", 0, 7)
-                                    || line.regionMatches(true, 0, "Authorization:", 0, 14)
-                                    || line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) return false;
-                            }
-                            tls.getOutputStream().write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                        try (Socket upstream = new Socket("127.0.0.1", origin.getLocalPort())) {
+                            upstream.setSoTimeout(5000);
+                            connection.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n"
                                 .getBytes(StandardCharsets.US_ASCII));
-                            tls.getOutputStream().flush();
+                            connection.getOutputStream().flush();
+                            Future<?> upload = worker.submit(() -> {
+                                try {
+                                    connection.getInputStream().transferTo(upstream.getOutputStream());
+                                    upstream.shutdownOutput();
+                                } catch (IOException ignored) { }
+                            });
+                            upstream.getInputStream().transferTo(connection.getOutputStream());
+                            upload.get(5, TimeUnit.SECONDS);
                             return true;
                         }
                     }
@@ -143,9 +160,10 @@ public class ProxyConnectionProbeTest {
                     .sslSocketFactory(clientContext.getSocketFactory(), trustManager);
                 Call call = ProxyConnectionProbe.newCall(
                     ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "pass", 2),
-                    HttpUrl.get("https://localhost/check"), builder);
+                    HttpUrl.get("https://localhost:" + origin.getLocalPort() + "/check"), builder);
                 try (Response response = call.execute()) { assertEquals(204, response.code()); }
                 assertTrue(received.get(5, TimeUnit.SECONDS));
+                assertTrue(forwarded.get(5, TimeUnit.SECONDS));
             }
         } finally {
             worker.shutdownNow();
