@@ -8,6 +8,7 @@ The documents below cover development and the contracts behind specific features
 - [Build, test, and release](development.md)
 - [Localization](localization.md)
 - [State, reading, downloads, and backups](state-and-reading.md)
+- [Network proxy](network-proxy.md) — routing, WebView behavior, and credential storage.
 - [API key creation research](api-key-creation-research.md) — research for a
   possible future workflow, not a description of an implemented feature.
 - [Upstream credits and libraries](credits.md)

@@ -324,6 +324,7 @@ dependencies {
     annotationProcessor("com.github.bumptech.glide:compiler:5.0.7")
     // For Http Connection
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.4.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     // Used to store the cookies between runs
     implementation("com.github.franmontiel:PersistentCookieJar:v1.0.1")
     // To parse HTML

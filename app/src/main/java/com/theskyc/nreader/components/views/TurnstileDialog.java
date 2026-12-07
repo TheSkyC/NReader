@@ -13,9 +13,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.settings.WebViewProxyCoordinator;
 import com.theskyc.nreader.utility.LogUtility;
 
 import org.json.JSONObject;
@@ -64,7 +66,7 @@ public final class TurnstileDialog {
         AtomicBoolean finished = new AtomicBoolean();
         AtomicBoolean scriptReady = new AtomicBoolean();
         Handler main = new Handler(Looper.getMainLooper());
-        Dialog dialog = new MaterialAlertDialogBuilder(context).setTitle(title)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(context).setTitle(title)
             .setMessage(R.string.account_verify_message).setView(view)
             .setNegativeButton(R.string.cancel, (ignored, which) -> { }).create();
         Runnable[] poll = new Runnable[1];
@@ -137,9 +139,17 @@ public final class TurnstileDialog {
             view.destroy();
         });
         dialog.show();
-        view.loadDataWithBaseURL("https://nhentai.net/", html, "text/html", "UTF-8", null);
-        main.post(poll[0]);
-        main.postDelayed(timeout, 60000);
+        WebViewProxyCoordinator.apply(context, applied -> {
+            if (!dialog.isShowing() || finished.get()) return;
+            if (!applied) {
+                if (finished.compareAndSet(false, true)) callback.onFailure();
+                dialog.setMessage(context.getString(R.string.proxy_webview_blocked));
+                return;
+            }
+            view.loadDataWithBaseURL("https://nhentai.net/", html, "text/html", "UTF-8", null);
+            main.post(poll[0]);
+            main.postDelayed(timeout, 60000);
+        });
         return dialog;
     }
 
