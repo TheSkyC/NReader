@@ -772,6 +772,7 @@
     <string name="status_viewer_no_matches">Keine Galerien entsprechen deiner Suche.</string>
     <string name="download_tasks_first">Downloads zuerst anzeigen</string>
     <string name="download_waiting_retry">Warten auf erneuten Versuch</string>
+    <string name="download_waiting_retry_until">Warten auf erneuten Versuch nach %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Der Server hat die Archiv-Anfrage möglicherweise angenommen, das Ergebnis ließ sich aber nicht bestätigen.</string>
     <string name="download_archive_unknown_retry_confirm">Die vorherige Anfrage wurde möglicherweise angenommen. Beim erneuten Versuch wird eine neue Anfrage gesendet, die ein weiteres Downloadkontingent verbrauchen kann. Fortfahren?</string>
     <string name="download_error_retry_unrepresentable">Die Wartezeit kann nicht überprüft oder geplant werden. Stoppe diesen Download.</string>

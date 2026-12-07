@@ -772,6 +772,7 @@
     <string name="status_viewer_no_matches">Nessuna galleria corrisponde alla ricerca.</string>
     <string name="download_tasks_first">Mostra prima le attività di download</string>
     <string name="download_waiting_retry">In attesa di riprovare</string>
+    <string name="download_waiting_retry_until">In attesa di riprovare dopo le %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Il server potrebbe aver accettato la richiesta dell’archivio, ma non è stato possibile verificarne il risultato.</string>
     <string name="download_archive_unknown_retry_confirm">La richiesta precedente potrebbe essere stata accettata. Riprovare invierà una nuova richiesta e potrebbe consumare un’altra quota di download. Continuare?</string>
     <string name="download_error_retry_unrepresentable">Il tempo di attesa non può essere verificato o pianificato. Interrompi questo download.</string>

@@ -772,6 +772,7 @@
     <string name="status_viewer_no_matches">Aucune galerie ne correspond à votre recherche.</string>
     <string name="download_tasks_first">Afficher les tâches de téléchargement en premier</string>
     <string name="download_waiting_retry">En attente d’une nouvelle tentative</string>
+    <string name="download_waiting_retry_until">Nouvelle tentative après %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Le serveur a peut-être accepté la demande d’archive, mais son résultat n’a pas pu être confirmé.</string>
     <string name="download_archive_unknown_retry_confirm">La demande précédente a peut-être été acceptée. Réessayer enverra une nouvelle demande et peut consommer un autre quota de téléchargement. Continuer ?</string>
     <string name="download_error_retry_unrepresentable">Le délai ne peut pas être vérifié ou planifié. Arrêtez ce téléchargement.</string>

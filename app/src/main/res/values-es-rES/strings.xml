@@ -772,6 +772,7 @@
     <string name="status_viewer_no_matches">No hay galerías que coincidan con tu búsqueda.</string>
     <string name="download_tasks_first">Mostrar primero las tareas de descarga</string>
     <string name="download_waiting_retry">Esperando para reintentar</string>
+    <string name="download_waiting_retry_until">Esperando para reintentar después de %1$s.</string>
     <string name="download_error_archive_outcome_unknown">Es posible que el servidor aceptara la solicitud del archivo, pero no se pudo confirmar el resultado.</string>
     <string name="download_archive_unknown_retry_confirm">Es posible que se aceptara la solicitud anterior. Al reintentar se enviará otra y podría consumirse otra cuota de descarga. ¿Continuar?</string>
     <string name="download_error_retry_unrepresentable">No se puede verificar ni programar el tiempo de espera. Detén esta descarga.</string>
