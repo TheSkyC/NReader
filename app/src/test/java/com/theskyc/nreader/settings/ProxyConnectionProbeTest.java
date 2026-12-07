@@ -96,6 +96,57 @@ public class ProxyConnectionProbeTest {
                 try (Response response = call.execute()) { assertEquals(204, response.code()); }
                 assertTrue(received.get(5, TimeUnit.SECONDS));
             }
+            try (ServerSocket proxy = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
+                proxy.setSoTimeout(5000);
+                Future<Boolean> received = worker.submit(() -> {
+                    try (Socket first = proxy.accept()) {
+                        first.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(first.getInputStream(), StandardCharsets.US_ASCII));
+                        if (!input.readLine().startsWith("CONNECT localhost:443 ")) return false;
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                        first.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                            + "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    }
+                    try (Socket connection = proxy.accept()) {
+                        connection.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
+                        if (!input.readLine().startsWith("CONNECT localhost:443 ")) return false;
+                        boolean authorized = false;
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) {
+                            if (line.equalsIgnoreCase("Proxy-Authorization: Basic dXNlcjpwYXNz")) authorized = true;
+                        }
+                        if (!authorized) return false;
+                        connection.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                        connection.getOutputStream().flush();
+                        try (SSLSocket tls = (SSLSocket) serverContext.getSocketFactory()
+                            .createSocket(connection, "localhost", 443, false)) {
+                            tls.setUseClientMode(false);
+                            BufferedReader request = new BufferedReader(new InputStreamReader(tls.getInputStream(), StandardCharsets.US_ASCII));
+                            if (!request.readLine().startsWith("GET /check ")) return false;
+                            while ((line = request.readLine()) != null && !line.isEmpty()) {
+                                if (line.regionMatches(true, 0, "Cookie:", 0, 7)
+                                    || line.regionMatches(true, 0, "Authorization:", 0, 14)
+                                    || line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) return false;
+                            }
+                            tls.getOutputStream().write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                                .getBytes(StandardCharsets.US_ASCII));
+                            tls.getOutputStream().flush();
+                            return true;
+                        }
+                    }
+                });
+                OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                    .sslSocketFactory(clientContext.getSocketFactory(), trustManager);
+                Call call = ProxyConnectionProbe.newCall(
+                    ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "user", "pass", 2),
+                    HttpUrl.get("https://localhost/check"), builder);
+                try (Response response = call.execute()) { assertEquals(204, response.code()); }
+                assertTrue(received.get(5, TimeUnit.SECONDS));
+            }
         } finally {
             worker.shutdownNow();
             Files.deleteIfExists(storePath);
