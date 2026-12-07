@@ -7,6 +7,8 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.Instrumentation;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.WebView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -85,5 +87,69 @@ public class WebViewProxyDeviceTest {
         } finally {
             Global.saveProxyConfiguration(context, previous);
         }
+    }
+
+    @Test public void unsupportedWebViewBlocksExplicitRoutes() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        try {
+            Global.saveProxyConfiguration(context, ProxyConfiguration.followSystem(0L));
+            assertTrue(apply(context));
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            assertFalse(apply(context));
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", 8877, null, null, 0L));
+            assertFalse(apply(context));
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void unsupportedWebViewRejectsAnOutdatedSystemRoute() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        CountDownLatch mainBlocked = new CountDownLatch(1);
+        CountDownLatch releaseMain = new CountDownLatch(1);
+        CountDownLatch completed = new CountDownLatch(1);
+        AtomicBoolean ready = new AtomicBoolean(true);
+        try {
+            Global.saveProxyConfiguration(context, ProxyConfiguration.followSystem(0L));
+            new Handler(Looper.getMainLooper()).post(() -> {
+                mainBlocked.countDown();
+                try {
+                    releaseMain.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            assertTrue(mainBlocked.await(5, TimeUnit.SECONDS));
+            WebViewProxyCoordinator.apply(context, success -> {
+                ready.set(success);
+                completed.countDown();
+            });
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", 8877, null, null, 0L));
+            releaseMain.countDown();
+            assertTrue(completed.await(20, TimeUnit.SECONDS));
+            assertFalse("An outdated system route must not be released", ready.get());
+        } finally {
+            releaseMain.countDown();
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    private static boolean apply(Context context) throws InterruptedException {
+        CountDownLatch completed = new CountDownLatch(1);
+        AtomicBoolean result = new AtomicBoolean();
+        WebViewProxyCoordinator.apply(context, success -> {
+            result.set(success);
+            completed.countDown();
+        });
+        assertTrue("WebView proxy application timed out", completed.await(20, TimeUnit.SECONDS));
+        return result.get();
     }
 }
