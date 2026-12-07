@@ -73,13 +73,16 @@ public class ProxyConfigurationTest {
             proxy.setSoTimeout(5000);
             Future<Boolean> receivedCredentials = worker.submit(() -> {
                 try (Socket first = proxy.accept()) {
+                    first.setSoTimeout(5000);
                     BufferedReader input = new BufferedReader(new InputStreamReader(first.getInputStream(), StandardCharsets.US_ASCII));
-                    while (!input.readLine().isEmpty()) { }
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
                     first.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
                         + "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                         .getBytes(StandardCharsets.US_ASCII));
                 }
                 try (Socket second = proxy.accept()) {
+                    second.setSoTimeout(5000);
                     BufferedReader input = new BufferedReader(new InputStreamReader(second.getInputStream(), StandardCharsets.US_ASCII));
                     boolean authorized = false;
                     String line;
