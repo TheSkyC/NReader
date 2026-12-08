@@ -39,6 +39,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -46,6 +47,33 @@ import okhttp3.Request;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStartupDeviceTest {
+    @Test public void lostKeyBlocksUntilExplicitRecovery() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        java.lang.reflect.Field initialized = Global.class.getDeclaredField("proxyInitialized");
+        initialized.setAccessible(true);
+        assumeFalse("Run this test in a fresh instrumentation process", initialized.getBoolean(null));
+        ProxyStore store = new ProxyStore(context);
+        ProxyConfiguration previous = store.load();
+        try {
+            store.save(ProxyConfiguration.http("proxy.invalid", 8080, "user", "test-password", 42));
+            KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
+            keys.load(null);
+            assertTrue(keys.containsAlias("nreader.proxy.v1"));
+            keys.deleteEntry("nreader.proxy.v1");
+            assertThrows(IOException.class, store::load);
+
+            assertEquals(ProxyConfiguration.Mode.UNAVAILABLE, Global.getProxyConfiguration(context).mode);
+            IOException blocked = assertThrows(IOException.class, () -> Global.getClient(context)
+                .newCall(new Request.Builder().url("https://example.invalid/").build()).execute());
+            assertEquals("Proxy configuration unavailable", blocked.getMessage());
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0));
+            assertEquals(ProxyConfiguration.Mode.DIRECT, new ProxyStore(context).load().mode);
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
     @Test public void damagedConfigurationCanBeRecoveredInSettings() throws Exception {
         android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
