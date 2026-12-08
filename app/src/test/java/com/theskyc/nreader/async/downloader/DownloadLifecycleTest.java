@@ -770,7 +770,8 @@ public class DownloadLifecycleTest {
 
             if (id == 142) {
                 assertTrue(DownloadTaskStore.markArchiveCancellation(generation, id, taskId));
-                DownloadTaskStore.restore(context, () -> { });
+                DownloadTaskStore.restore(null, () -> { });
+                DownloadTaskStore.loadIntoQueue(context);
                 assertNull(DownloadQueue.fetch());
             } else if (id == 141) {
                 DownloadQueue.remove(task, true);
@@ -782,7 +783,7 @@ public class DownloadLifecycleTest {
             ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
                 GalleryDownloaderV2.class, "cleanupExecutor");
             cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-            assertFalse(staging.exists());
+            assertFalse("Archive staging remains for gallery " + id, staging.exists());
             assertArrayEquals(new byte[]{2}, Files.readAllBytes(existingPage.toPath()));
             assertTrue(DownloadQueue.getDownloaders().isEmpty());
             assertTrue(DownloadTaskStore.load(context).isEmpty());
