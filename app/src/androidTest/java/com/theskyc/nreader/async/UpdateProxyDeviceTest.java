@@ -61,6 +61,8 @@ import kotlin.coroutines.EmptyCoroutineContext;
 
 @RunWith(AndroidJUnit4.class)
 public class UpdateProxyDeviceTest {
+    private static final int ANDROID_SYSTEM_PROXY_TEST_PORT = 18765;
+
     @Test public void httpsDownloadSucceedsThroughForwardingProxy() throws Exception {
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
@@ -463,6 +465,39 @@ public class UpdateProxyDeviceTest {
             for (String name : new String[]{"UpdateMetadata", "UpdateState"}) {
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
             }
+        }
+    }
+
+    @Test public void followSystemUsesAndroidGlobalProxyForHttpsRequests() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        ExecutorService proxyExecutor = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket proxy = new ServerSocket(ANDROID_SYSTEM_PROXY_TEST_PORT, 1, loopback)) {
+            proxy.setSoTimeout(5000);
+            Global.saveProxyConfiguration(context, ProxyConfiguration.followSystem(0L));
+            Future<String> observed = proxyExecutor.submit(() -> {
+                try (Socket socket = proxy.accept()) {
+                    socket.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                    return request;
+                }
+            });
+            OkHttpClient client = Global.applyProxy(context,
+                new OkHttpClient.Builder().callTimeout(5, TimeUnit.SECONDS)).build();
+            assertThrows(IOException.class, () -> client.newCall(new Request.Builder()
+                .url("https://system-proxy-observation.invalid/route-check").build()).execute());
+            assertTrue(observed.get(5, TimeUnit.SECONDS)
+                .startsWith("CONNECT system-proxy-observation.invalid:443 "));
+        } finally {
+            proxyExecutor.shutdownNow();
+            Global.saveProxyConfiguration(context, previous);
         }
     }
 
