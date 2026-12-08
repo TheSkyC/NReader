@@ -978,6 +978,11 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         passwordNotice.setText(R.string.proxy_password_kept);
         passwordNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         passwordNotice.setVisibility(current.username() == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        Runnable updatePasswordNotice = () -> passwordNotice.setVisibility(
+            mode.getSelectedItemPosition() == 2 && !clearAuthentication.isChecked()
+                && password.getText().length() == 0
+                && canKeepProxyPassword(current, host.getText().toString(), port.getText().toString(),
+                    username.getText().toString()) ? View.VISIBLE : View.GONE);
         if (current.mode == ProxyConfiguration.Mode.HTTP) {
             host.setText(current.host);
             port.setText(String.format(Locale.ROOT, "%d", current.port));
@@ -1018,7 +1023,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         };
         TextWatcher draftWatcher = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { cancelTest.run(); }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                cancelTest.run();
+                updatePasswordNotice.run();
+            }
             @Override public void afterTextChanged(Editable text) { }
         };
         host.addTextChangedListener(draftWatcher);
@@ -1036,8 +1044,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             password.setVisibility(visibility);
             clearAuthentication.setVisibility(visible && current.username() != null
                 ? android.view.View.VISIBLE : android.view.View.GONE);
-            passwordNotice.setVisibility(visible && current.username() != null
-                ? android.view.View.VISIBLE : android.view.View.GONE);
+            updatePasswordNotice.run();
             username.setEnabled(!saving[0] && !clearAuthentication.isChecked());
             password.setEnabled(!saving[0] && !clearAuthentication.isChecked());
         };
@@ -1189,6 +1196,17 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         dialog.show();
     }
 
+    private static boolean canKeepProxyPassword(ProxyConfiguration current, String host, String port, String username) {
+        if (current.mode != ProxyConfiguration.Mode.HTTP || current.password() == null
+            || !Objects.equals(current.username(), username)) return false;
+        try {
+            ProxyConfiguration endpoint = ProxyConfiguration.http(host, Integer.parseInt(port.trim()), null, null, 0L);
+            return Objects.equals(current.host, endpoint.host) && current.port == endpoint.port;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
     @Nullable
     private ProxyConfiguration readProxyDraft(@NonNull Spinner mode, @NonNull EditText host, @NonNull EditText port,
                                               @NonNull EditText username, @NonNull EditText password,
@@ -1202,7 +1220,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             Toast.makeText(requireContext(), R.string.proxy_choose_mode, Toast.LENGTH_LONG).show();
             return null;
         }
-        String hostValue = host.getText().toString().trim();
+        String hostValue = host.getText().toString();
         int portValue;
         try {
             portValue = Integer.parseInt(port.getText().toString().trim());
@@ -1213,8 +1231,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         }
         String usernameValue = clearAuthentication.isChecked() ? "" : username.getText().toString();
         String passwordValue = clearAuthentication.isChecked() ? "" : password.getText().toString();
-        if (!clearAuthentication.isChecked() && passwordValue.isEmpty() && current.mode == ProxyConfiguration.Mode.HTTP
-            && Objects.equals(current.username(), usernameValue)) passwordValue = current.password();
+        if (!clearAuthentication.isChecked() && passwordValue.isEmpty()
+            && canKeepProxyPassword(current, hostValue, port.getText().toString(), usernameValue))
+            passwordValue = current.password();
         try {
             return ProxyConfiguration.http(hostValue, portValue,
                 usernameValue.isEmpty() ? null : usernameValue,

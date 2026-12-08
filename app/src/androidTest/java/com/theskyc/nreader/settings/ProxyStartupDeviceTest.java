@@ -185,13 +185,27 @@ public class ProxyStartupDeviceTest {
             instrumentation.waitForIdleSync();
             instrumentation.runOnMainSync(() -> {
                 assertEquals(2, findSpinner(opened.get().getWindow().getDecorView()).getSelectedItemPosition());
+                java.util.List<EditText> fields = new java.util.ArrayList<>();
+                collectFields(opened.get().getWindow().getDecorView(), fields);
+                opened.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertTrue(opened.get().isShowing());
+                assertTrue(fields.get(3).getError() != null);
+                assertEquals("proxy.invalid", Global.getProxyConfiguration(context).host);
+                fields.get(0).setText("PROXY.INVALID");
+                fields.get(1).setText("8081");
+                opened.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertTrue(opened.get().isShowing());
+                assertEquals(8080, Global.getProxyConfiguration(context).port);
+                fields.get(1).setText("8080");
                 opened.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             });
             long deadline = SystemClock.elapsedRealtime() + 10000;
-            while (!"other-proxy.invalid".equals(Global.getProxyConfiguration(context).host)
-                && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
+            while (opened.get().isShowing() && SystemClock.elapsedRealtime() < deadline) {
+                instrumentation.waitForIdleSync();
+                SystemClock.sleep(20);
+            }
             ProxyConfiguration retained = new ProxyStore(context).load();
-            assertEquals("other-proxy.invalid", retained.host);
+            assertEquals("proxy.invalid", retained.host);
             assertEquals("fixture-user", retained.username());
             assertEquals("fixture-password", retained.password());
             deadline = SystemClock.elapsedRealtime() + 10000;
@@ -229,7 +243,7 @@ public class ProxyStartupDeviceTest {
             while (Global.getProxyConfiguration(context).username() != null
                 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
             ProxyConfiguration cleared = new ProxyStore(context).load();
-            assertEquals("other-proxy.invalid", cleared.host);
+            assertEquals("proxy.invalid", cleared.host);
             assertNull(cleared.username());
             assertNull(cleared.password());
         } finally {
