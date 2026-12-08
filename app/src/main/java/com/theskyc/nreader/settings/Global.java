@@ -451,16 +451,17 @@ public class Global {
 
     public static synchronized void reloadHttpClient(@NonNull Context context) {
         initProxyConfiguration(context);
-        client = buildHttpClient(context, proxyConfiguration);
+        client = buildHttpClient(context, proxyConfiguration, null);
         Login.isLogged(context);
     }
 
     private static OkHttpClient buildHttpClient(@NonNull Context context,
-                                                @NonNull ProxyConfiguration configuration) {
+                                                @NonNull ProxyConfiguration configuration,
+                                                @Nullable okhttp3.CookieJar cookies) {
         SharedPreferences preferences = context.getSharedPreferences("Login", 0);
         OkHttpClient.Builder builder = configuration.applyTo(new OkHttpClient.Builder())
             .cookieJar(
-                new CustomCookieJar(
+                cookies != null ? cookies : new CustomCookieJar(
                     new SetCookieCache(),
                     new SharedPrefsCookiePersistor(preferences)
                 )
@@ -499,7 +500,7 @@ public class Global {
         ProxyConfiguration saved = ProxyConfiguration.fromStored(configuration.mode, configuration.host,
             configuration.port, configuration.username(), configuration.password(), proxyConfiguration.version + 1L);
         Context appContext = context.getApplicationContext();
-        OkHttpClient nextClient = buildHttpClient(appContext, saved);
+        OkHttpClient nextClient = buildHttpClient(appContext, saved, client == null ? null : client.cookieJar());
         if (proxyStore == null) proxyStore = new ProxyStore(context.getApplicationContext());
         proxyStore.save(saved);
         client = nextClient;

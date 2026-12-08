@@ -51,6 +51,31 @@ import okhttp3.tls.HeldCertificate;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxySwitchDeviceTest {
+    @Test public void proxySwitchPreservesSessionCookiesAndLateResponses() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        okhttp3.HttpUrl url = okhttp3.HttpUrl.get("https://proxy-cookie-fixture.invalid/");
+        try {
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            OkHttpClient oldClient = Global.getClient(context);
+            okhttp3.Cookie session = new okhttp3.Cookie.Builder().name("session").value("fixture")
+                .hostOnlyDomain(url.host()).build();
+            oldClient.cookieJar().saveFromResponse(url, Collections.singletonList(session));
+            Global.saveProxyConfiguration(context, ProxyConfiguration.http("proxy.invalid", 8080, null, null, 0L));
+            OkHttpClient newClient = Global.getClient(context);
+            assertNotSame(oldClient.connectionPool(), newClient.connectionPool());
+            assertSame(oldClient.cookieJar(), newClient.cookieJar());
+            assertTrue(newClient.cookieJar().loadForRequest(url).contains(session));
+            okhttp3.Cookie late = new okhttp3.Cookie.Builder().name("late").value("fixture")
+                .hostOnlyDomain(url.host()).build();
+            oldClient.cookieJar().saveFromResponse(url, Collections.singletonList(late));
+            assertTrue(newClient.cookieJar().loadForRequest(url).contains(late));
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
     @Test public void followSystemUsesDefaultProxySelectorAndDirectBypassesIt() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
