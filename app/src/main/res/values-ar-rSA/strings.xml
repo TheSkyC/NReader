@@ -474,6 +474,7 @@
         <item>عمودي</item>
     </string-array>
     <string-array name="theme">
+        <item>اتباع النظام</item>
         <item>فاتح</item>
         <item>داكن</item>
         <item>أسود خالص</item>

@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.XmlResourceParser;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -43,8 +42,8 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
-import com.theskyc.nreader.components.activities.CrashApplication;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.settings.ThemeSettings;
 
 import org.xmlpull.v1.XmlPullParser;
 
@@ -63,7 +62,6 @@ public final class OnboardingActivity extends GeneralActivity {
     private static final int PAGE_COUNT = 3;
     private static final int PROGRESS_MAX_LEVEL = 10_000;
     private static final long PAGE_TRANSITION_DURATION_MS = 320;
-    private static final String[] THEMES = {"light", "dark", "black"};
     private static final int[][] PAGE_ENTRANCE_TARGETS = {
         {R.id.onboarding_welcome_mark},
         {R.id.onboarding_appearance_choices},
@@ -90,14 +88,13 @@ public final class OnboardingActivity extends GeneralActivity {
     @Override
     protected void attachBaseContext(Context newBase) {
         draftTheme = OnboardingState.draftTheme(newBase);
-        getDelegate().setLocalNightMode("light".equals(draftTheme)
-            ? AppCompatDelegate.MODE_NIGHT_NO : AppCompatDelegate.MODE_NIGHT_YES);
+        getDelegate().setLocalNightMode(ThemeSettings.previewNightMode(newBase, draftTheme));
         super.attachBaseContext(newBase);
     }
 
     @Override
     protected boolean isBlackThemeSelected() {
-        return "black".equals(draftTheme);
+        return ThemeSettings.BLACK.equals(draftTheme);
     }
 
     static Intent createIntent(Context context, Intent mainIntent) {
@@ -480,13 +477,10 @@ public final class OnboardingActivity extends GeneralActivity {
         LinearLayout.LayoutParams choicesParams = new LinearLayout.LayoutParams(-1, -2);
         choicesParams.topMargin = dp(compact ? 0 : 8);
         content.addView(choices, choicesParams);
-        String[] labels = new String[]{
-            getString(R.string.onboarding_theme_light),
-            getString(R.string.onboarding_theme_dark),
-            getString(R.string.onboarding_theme_black)
-        };
-        for (int index = 0; index < THEMES.length; index++) {
-            String value = THEMES[index];
+        String[] labels = getResources().getStringArray(R.array.theme);
+        String[] values = getResources().getStringArray(R.array.theme_data);
+        for (int index = 0; index < values.length; index++) {
+            String value = values[index];
             MaterialCardView choice = card();
             RadioButton radio = new RadioButton(this);
             radio.setText(labels[index]);
@@ -661,7 +655,7 @@ public final class OnboardingActivity extends GeneralActivity {
         if (finishing) return;
         finishing = true;
         SharedPreferences settings = getSharedPreferences("Settings", MODE_PRIVATE);
-        applyTheme(settings.getString(getString(R.string.preference_key_theme_select), "light"));
+        ThemeSettings.apply(this, ThemeSettings.selected(this));
         String language = settings.getString(getString(R.string.preference_key_language),
             getString(R.string.key_default_value));
         AppCompatDelegate.setApplicationLocales(getString(R.string.key_default_value).equals(language)
@@ -688,21 +682,11 @@ public final class OnboardingActivity extends GeneralActivity {
     @SuppressLint("ApplySharedPref")
     private void persistTheme(String theme) {
         SharedPreferences settings = getSharedPreferences("Settings", MODE_PRIVATE);
-        boolean black = "black".equals(theme);
+        boolean black = ThemeSettings.BLACK.equals(theme);
         settings.edit()
             .putString(getString(R.string.preference_key_theme_select), theme)
             .putBoolean(getString(R.string.preference_key_black_theme), black)
             .commit();
-        applyTheme(theme);
-    }
-
-    private void applyTheme(String theme) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            android.app.UiModeManager manager = getSystemService(android.app.UiModeManager.class);
-            manager.setApplicationNightMode("light".equals(theme)
-                ? android.app.UiModeManager.MODE_NIGHT_NO : android.app.UiModeManager.MODE_NIGHT_YES);
-        } else {
-            CrashApplication.setDarkLightTheme(theme, this);
-        }
+        ThemeSettings.apply(this, theme);
     }
 }

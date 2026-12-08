@@ -13,6 +13,7 @@ import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.core.graphics.ColorUtils;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.settings.ThemeSettings;
 
 import org.junit.After;
 import org.junit.Test;
@@ -37,15 +38,14 @@ public class MaterialThemeTest {
     @Test
     public void applicationNightModeMatchesDefaultAndSavedTheme() {
         String key = application.getString(R.string.preference_key_theme_select);
-        String[] themes = application.getResources().getStringArray(R.array.theme_data);
         application.getSharedPreferences("Settings", 0).edit().remove(key).commit();
-        assertEquals(UiModeManager.MODE_NIGHT_NO, CrashApplication.resolveApplicationNightMode(application));
-
-        for (int index = 0; index < themes.length; index++) {
-            application.getSharedPreferences("Settings", 0).edit().putString(key, themes[index]).commit();
-            assertEquals(index == 0 ? UiModeManager.MODE_NIGHT_NO : UiModeManager.MODE_NIGHT_YES,
-                CrashApplication.resolveApplicationNightMode(application));
-        }
+        assertEquals(ThemeSettings.SYSTEM, ThemeSettings.selected(application));
+        assertEquals(UiModeManager.MODE_NIGHT_AUTO, ThemeSettings.applicationNightMode(ThemeSettings.SYSTEM));
+        assertEquals(UiModeManager.MODE_NIGHT_NO, ThemeSettings.applicationNightMode(ThemeSettings.LIGHT));
+        assertEquals(UiModeManager.MODE_NIGHT_YES, ThemeSettings.applicationNightMode(ThemeSettings.DARK));
+        assertEquals(UiModeManager.MODE_NIGHT_YES, ThemeSettings.applicationNightMode(ThemeSettings.BLACK));
+        application.getSharedPreferences("Settings", 0).edit().putString(key, "black").commit();
+        assertEquals(ThemeSettings.BLACK, ThemeSettings.selected(application));
     }
 
     @Test

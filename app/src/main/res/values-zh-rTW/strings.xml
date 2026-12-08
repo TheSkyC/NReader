@@ -600,6 +600,7 @@
         <item>垂直</item>
     </string-array>
     <string-array name="theme">
+        <item>跟隨系統</item>
         <item>淺色</item>
         <item>深色</item>
         <item>純黑</item>

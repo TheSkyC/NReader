@@ -5,7 +5,6 @@ import static androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK;
 import static androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 
 import android.annotation.SuppressLint;
-import android.app.UiModeManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -68,7 +67,7 @@ import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.async.MetadataFetcher;
 import com.theskyc.nreader.async.VersionChecker;
 import com.theskyc.nreader.async.database.export.Importer;
-import com.theskyc.nreader.components.activities.CrashApplication;
+import com.theskyc.nreader.settings.ThemeSettings;
 import com.theskyc.nreader.components.cache.CacheClearHistory;
 import com.theskyc.nreader.components.cache.ImageCacheManager;
 import com.theskyc.nreader.components.cache.ManagedCacheStorage;
@@ -469,35 +468,21 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             Preference themeSelect = Objects.requireNonNull(findPreference(getString(R.string.preference_key_theme_select)));
             themeSelect.setOnPreferenceChangeListener((preference, newValue) -> {
                 String newTheme = (String) newValue;
-                String[] availableThemes = getResources().getStringArray(R.array.theme_data);
-                assert availableThemes.length == 3;
-                if (Arrays.stream(availableThemes).noneMatch(newTheme::equals)) {
+                if (!ThemeSettings.isValid(newTheme)) {
                     return false;
                 }
                 SharedPreferences settings = act.getSharedPreferences("Settings", 0);
-                String oldTheme = settings.getString(getString(R.string.preference_key_theme_select), availableThemes[0]);
+                String oldTheme = ThemeSettings.selected(act);
+                boolean black = ThemeSettings.BLACK.equals(newTheme);
                 boolean blackChanged = settings.getBoolean(getString(R.string.preference_key_black_theme), false)
-                    != newTheme.equals(availableThemes[2]);
+                    != black;
                 settings
                     .edit()
-                    .putBoolean(getString(R.string.preference_key_black_theme), newTheme.equals(availableThemes[2])) // black
+                    .putString(getString(R.string.preference_key_theme_select), newTheme)
+                    .putBoolean(getString(R.string.preference_key_black_theme), black)
                     .apply();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    int theme;
-                    if (newTheme.equals(availableThemes[0])) { // light
-                        theme = UiModeManager.MODE_NIGHT_NO;
-                    } else if (newTheme.equals(availableThemes[1]) || newTheme.equals(availableThemes[2])) { // dark / black
-                        theme = UiModeManager.MODE_NIGHT_YES;
-                    } else {
-                        return false;
-                    }
-                    UiModeManager uim = (UiModeManager) act.getSystemService(Context.UI_MODE_SERVICE);
-                    uim.setApplicationNightMode(theme);
-                } else {
-                    CrashApplication.setDarkLightTheme(newTheme, act);
-                }
-                if (blackChanged && !availableThemes[0].equals(oldTheme)
-                    && !availableThemes[0].equals(newTheme)) {
+                ThemeSettings.apply(act, newTheme);
+                if (blackChanged && !ThemeSettings.LIGHT.equals(oldTheme) && !ThemeSettings.LIGHT.equals(newTheme)) {
                     act.getWindow().getDecorView().post(act::recreate);
                 }
                 return true;

@@ -474,6 +474,7 @@
         <item>Dikey</item>
     </string-array>
     <string-array name="theme">
+        <item>Sistemi izle</item>
         <item>Açık</item>
         <item>Koyu</item>
         <item>Tam siyah</item>
