@@ -3,18 +3,27 @@ package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.Instrumentation;
+import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.WebView;
+import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.webkit.WebViewFeature;
+
+import com.theskyc.nreader.AccountLoginActivity;
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.views.TurnstileDialog;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -24,6 +33,7 @@ import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -33,6 +43,93 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class WebViewProxyDeviceTest {
+    @Test public void authenticatedProxyShowsBlockedVerificationWithoutLoading() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        Activity activity = instrumentation.startActivitySync(new Intent(context, AccountLoginActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicReference<Dialog> dialog = new AtomicReference<>();
+        CountDownLatch blocked = new CountDownLatch(1);
+        AtomicInteger cancelled = new AtomicInteger();
+        AtomicInteger failures = new AtomicInteger();
+        try (ServerSocket proxy = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            proxy.setSoTimeout(2000);
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), "test-user", "test-pass", 0L));
+            instrumentation.runOnMainSync(() -> dialog.set(TurnstileDialog.show(activity, "test-site-key",
+                new TurnstileDialog.Callback() {
+                    @Override public void onToken(String token, String userAgent, String cookies) { }
+                    @Override public void onCancelled() { cancelled.incrementAndGet(); }
+                    @Override public void onFailure() { failures.incrementAndGet(); blocked.countDown(); }
+                })));
+            assertTrue("Verification was not blocked", blocked.await(10, TimeUnit.SECONDS));
+            instrumentation.runOnMainSync(() -> {
+                TextView message = dialog.get().findViewById(android.R.id.message);
+                assertTrue(dialog.get().isShowing());
+                assertEquals(context.getString(R.string.proxy_webview_blocked), message.getText().toString());
+                dialog.get().dismiss();
+            });
+            assertEquals(1, failures.get());
+            assertEquals(0, cancelled.get());
+            assertThrows(SocketTimeoutException.class, proxy::accept);
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                if (dialog.get() != null) dialog.get().dismiss();
+                activity.finish();
+            });
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void dismissedVerificationDoesNotLoadAfterDelayedProxyOverride() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        Activity activity = instrumentation.startActivitySync(new Intent(context, AccountLoginActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        AtomicReference<Runnable> delayed = new AtomicReference<>();
+        CountDownLatch captured = new CountDownLatch(1);
+        CountDownLatch drained = new CountDownLatch(1);
+        AtomicInteger cancelled = new AtomicInteger();
+        AtomicInteger failed = new AtomicInteger();
+        AtomicInteger tokens = new AtomicInteger();
+        Handler main = new Handler(Looper.getMainLooper());
+        try (ServerSocket proxy = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            proxy.setSoTimeout(2000);
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            WebViewProxyCoordinator.apply(context, ignored -> { }, command -> {
+                delayed.set(command);
+                captured.countDown();
+            });
+            assertTrue("Initial proxy override did not complete", captured.await(10, TimeUnit.SECONDS));
+            instrumentation.runOnMainSync(() -> {
+                Dialog dialog = TurnstileDialog.show(activity, "test-site-key", new TurnstileDialog.Callback() {
+                    @Override public void onToken(String token, String userAgent, String cookies) { tokens.incrementAndGet(); }
+                    @Override public void onCancelled() { cancelled.incrementAndGet(); }
+                    @Override public void onFailure() { failed.incrementAndGet(); }
+                });
+                dialog.dismiss();
+            });
+            WebViewProxyCoordinator.apply(context, ignored -> drained.countDown());
+            main.post(delayed.getAndSet(null));
+            assertTrue("Queued proxy overrides did not complete", drained.await(15, TimeUnit.SECONDS));
+            assertEquals(1, cancelled.get());
+            assertEquals(0, failed.get());
+            assertEquals(0, tokens.get());
+            assertThrows(SocketTimeoutException.class, proxy::accept);
+        } finally {
+            Runnable pending = delayed.getAndSet(null);
+            if (pending != null) main.post(pending);
+            instrumentation.runOnMainSync(activity::finish);
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
     @Test public void webViewUsesHttpProxyForHttpsConnection() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
