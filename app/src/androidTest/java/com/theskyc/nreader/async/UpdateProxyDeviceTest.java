@@ -356,6 +356,136 @@ public class UpdateProxyDeviceTest {
         }
     }
 
+    @Test public void updateCheckWorkerFetchesFeedThroughConfiguredProxy() throws Exception {
+        Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue("The test package does not permit a local cleartext fixture",
+            NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("127.0.0.1"));
+        String prefix = "proxy-update-check-" + UUID.randomUUID() + "-";
+        Context context = new ContextWrapper(target) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences(prefix + name, mode);
+            }
+        };
+        ProxyConfiguration previous = Global.getProxyConfiguration(target);
+        ExecutorService workerExecutor = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            origin.setSoTimeout(500);
+            proxy.setSoTimeout(5000);
+            Global.saveProxyConfiguration(target,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            String feedUrl = "http://127.0.0.1:" + origin.getLocalPort() + "/feed";
+            String assetUrl = "http://127.0.0.1:" + origin.getLocalPort() + "/NReader-99.0.0-"
+                + BuildConfig.FLAVOR + "-fixture.apk";
+            String digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+            String manifest = "{\"schemaVersion\":1,\"versionName\":\"99.0.0\",\"versionCode\":999999999,"
+                + "\"channel\":\"stable\",\"assets\":[{\"id\":\"fixture\",\"flavor\":\""
+                + BuildConfig.FLAVOR + "\",\"packageName\":\"" + context.getPackageName()
+                + "\",\"url\":\"" + assetUrl + "\",\"sha256\":\"" + digest
+                + "\",\"minSdk\":26,\"sizeBytes\":3}] }";
+            String feedBody = "{\"schemaVersion\":1,\"stable\":" + manifest + ",\"beta\":null}";
+            Future<String> proxyRequest = workerExecutor.submit(() -> {
+                try (Socket socket = proxy.accept()) {
+                    socket.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    byte[] body = feedBody.getBytes(StandardCharsets.UTF_8);
+                    socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                        + body.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    socket.getOutputStream().write(body);
+                    return request;
+                }
+            });
+            assertEquals(ListenableWorker.Result.success(), updateCheckWorker(context, feedUrl).doWork());
+            assertTrue(proxyRequest.get(5, TimeUnit.SECONDS).startsWith("GET " + feedUrl + " "));
+            assertEquals("99.0.0", new UpdateMetadataStore(context).getSelectedVersion());
+            assertEquals(UpdatePhase.AVAILABLE, new UpdateStateStore(context).load().getPhase());
+            assertThrows(SocketTimeoutException.class, origin::accept);
+        } finally {
+            workerExecutor.shutdownNow();
+            Global.saveProxyConfiguration(target, previous);
+            for (String name : new String[]{"UpdateMetadata", "UpdateState"}) {
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
+            }
+        }
+    }
+
+    @Test public void updateCheckWorkerRoutesHttpsFailuresThroughProxyWithoutDirectFallback() throws Exception {
+        Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
+        String prefix = "proxy-update-check-https-" + UUID.randomUUID() + "-";
+        Context context = new ContextWrapper(target) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences(prefix + name, mode);
+            }
+        };
+        ProxyConfiguration previous = Global.getProxyConfiguration(target);
+        ExecutorService workerExecutor = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+             ServerSocket proxy = new ServerSocket(0, 2, loopback)) {
+            origin.setSoTimeout(500);
+            proxy.setSoTimeout(5000);
+            Global.saveProxyConfiguration(target,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            String feedUrl = "https://localhost:" + origin.getLocalPort() + "/feed";
+            String fallbackUrl = "https://localhost:" + origin.getLocalPort() + "/releases";
+            Future<String> proxyRequests = workerExecutor.submit(() -> {
+                StringBuilder requests = new StringBuilder();
+                for (int index = 0; index < 2; index++) {
+                    try (Socket socket = proxy.accept()) {
+                        socket.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                        if (index > 0) requests.append('\n');
+                        requests.append(input.readLine());
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                        socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                    }
+                }
+                return requests.toString();
+            });
+            assertEquals(ListenableWorker.Result.retry(), updateCheckWorker(context, feedUrl, fallbackUrl).doWork());
+            String observed = proxyRequests.get(5, TimeUnit.SECONDS);
+            assertTrue(observed.contains("CONNECT localhost:" + origin.getLocalPort() + " "));
+            assertTrue(observed.contains("localhost:" + origin.getLocalPort()));
+            assertThrows(SocketTimeoutException.class, origin::accept);
+        } finally {
+            workerExecutor.shutdownNow();
+            Global.saveProxyConfiguration(target, previous);
+            for (String name : new String[]{"UpdateMetadata", "UpdateState"}) {
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit();
+            }
+        }
+    }
+
+    private static UpdateCheckWorker updateCheckWorker(Context context, String feedUrl) {
+        return updateCheckWorker(context, feedUrl, "http://127.0.0.1:1/releases");
+    }
+
+    private static UpdateCheckWorker updateCheckWorker(Context context, String feedUrl, String fallbackUrl) {
+        Executor executor = Runnable::run;
+        WorkerFactory factory = new WorkerFactory() {
+            @Override public ListenableWorker createWorker(Context context, String name, WorkerParameters parameters) {
+                return null;
+            }
+        };
+        WorkerParameters parameters = new WorkerParameters(UUID.randomUUID(), Data.EMPTY, Collections.emptyList(),
+            new WorkerParameters.RuntimeExtras(), 0, 0, executor, EmptyCoroutineContext.INSTANCE,
+            new WorkManagerTaskExecutor(executor), factory,
+            (ignored, uuid, data) -> immediateFuture(),
+            (ignored, uuid, info) -> immediateFuture());
+        return new UpdateCheckWorker(context, parameters, () -> true, () -> true, () -> true,
+            () -> fallbackUrl, feedUrl);
+    }
+
     private static String respond(ServerSocket listener) throws Exception {
         try (Socket socket = listener.accept()) {
             socket.setSoTimeout(5000);
