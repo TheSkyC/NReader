@@ -129,14 +129,8 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
                     }
                 });
         });
-        boolean useDefaultAvatar = c.getAvatarUrl() == null || Global.getDownloadPolicy() != Global.DataUsageType.FULL;
-        holder.userImage.setScaleType(useDefaultAvatar ? ImageButton.ScaleType.FIT_CENTER : ImageButton.ScaleType.CENTER_CROP);
-        holder.userImage.setPadding(useDefaultAvatar ? dp(4) : 0, useDefaultAvatar ? dp(4) : 0,
-            useDefaultAvatar ? dp(4) : 0, useDefaultAvatar ? dp(4) : 0);
-        if (useDefaultAvatar)
-            ImageDownloadUtility.loadImage(R.drawable.ic_person, holder.userImage);
-        else
-            ImageDownloadUtility.loadAvatarImage(context, c.getAvatarUrl(), holder.userImage);
+        ImageDownloadUtility.loadAvatarImage(context,
+            Global.getDownloadPolicy() == Global.DataUsageType.FULL ? c.getAvatarUrl() : null, holder.userImage);
     }
 
     static boolean deleteConfirmed(@NonNull Response response) throws IOException {
@@ -150,10 +144,6 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         } catch (JSONException exception) {
             return false;
         }
-    }
-
-    private int dp(int value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
     @Override
