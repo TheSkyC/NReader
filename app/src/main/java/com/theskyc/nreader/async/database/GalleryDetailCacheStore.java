@@ -135,6 +135,16 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
 
     @NonNull
     public static Request beginRequest(@NonNull String source, @Nullable String identity, int galleryId) {
+        return begin(source, identity, galleryId, true);
+    }
+
+    /** Reads a scoped cache entry without superseding an in-flight refresh. */
+    @NonNull
+    public static Request beginRead(@NonNull String source, @Nullable String identity, int galleryId) {
+        return begin(source, identity, galleryId, false);
+    }
+
+    private static Request begin(String source, @Nullable String identity, int galleryId, boolean refresh) {
         if (source.isEmpty() || galleryId <= 0) throw new IllegalArgumentException("Invalid detail cache identity");
         String sourceHash = hash(source);
         String identityHash = hash(identity == null ? "guest" : "account:" + identity);
@@ -148,7 +158,7 @@ public final class GalleryDetailCacheStore implements AutoCloseable {
                 state = new RequestState();
                 requests.put(key, new StateReference(key, state));
             }
-            state.latestToken = ++nextToken;
+            if (refresh) state.latestToken = ++nextToken;
             return new Request(state, sourceHash, identityHash, galleryId, state.latestToken, generation);
         }
     }

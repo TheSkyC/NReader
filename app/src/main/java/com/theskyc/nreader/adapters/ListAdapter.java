@@ -122,7 +122,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         if (holderPos < 0 || holderPos >= mDataset.size()) return;
         final SimpleGallery ent = mDataset.get(holderPos);
         if (ent == null) return;
-        if (context instanceof HistoryActivity && ent.getTags() == null)
+        if (context instanceof HistoryActivity && !ent.hasCompleteHistoryMetadata())
             ((HistoryActivity) context).resolveMetadata(ent);
         if (!Global.showTitles()) {
             holder.title.setAlpha(0f);

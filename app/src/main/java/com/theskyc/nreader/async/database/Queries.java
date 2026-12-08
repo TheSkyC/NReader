@@ -922,6 +922,7 @@ public class Queries {
     }
 
     public static class HistoryTable {
+        private static long generation;
         public static final String ID = "id";
         public static final String MEDIAID = "mediaId";
         public static final String TITLE = "title";
@@ -942,28 +943,53 @@ public class Queries {
             "`tags` TEXT" +
             ");";
 
-        public static void addGallery(SimpleGallery gallery) {
-            if (gallery.getId() <= 0) return;
+        public static synchronized long addGallery(SimpleGallery gallery) {
+            if (gallery.getId() <= 0) return 0;
             ContentValues values = new ContentValues(5);
             values.put(ID, gallery.getId());
             values.put(MEDIAID, gallery.getMediaId());
             values.put(TITLE, gallery.getTitle());
             values.put(THUMB, gallery.getThumbnail().toString());
-            values.put(TIME, new Date().getTime());
+            long openedAt = System.currentTimeMillis();
+            values.put(TIME, openedAt);
             String metadata = gallery.historyTagsJson();
             if (db.update(TABLE_NAME, values, ID + "=?", new String[]{String.valueOf(gallery.getId())}) == 0) {
                 if (metadata != null) values.put(TAGS, metadata);
                 db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE);
-            }
+            } else if (metadata != null) updateMetadata(gallery, generation, null);
             cleanHistory();
+            return openedAt;
         }
 
-        public static void updateMetadata(SimpleGallery gallery) {
-            String metadata = gallery.historyTagsJson();
-            if (metadata == null) return;
-            ContentValues values = new ContentValues(1);
-            values.put(TAGS, metadata);
-            db.update(TABLE_NAME, values, ID + "=?", new String[]{String.valueOf(gallery.getId())});
+        public static synchronized long generation() {
+            return generation;
+        }
+
+        public static synchronized boolean updateMetadata(SimpleGallery gallery, long expectedGeneration,
+                                                          @Nullable Long openedAt) {
+            if (expectedGeneration != generation || gallery.historyTagsJson() == null) return false;
+            String where = ID + "=?";
+            String[] args = {String.valueOf(gallery.getId())};
+            if (openedAt != null) {
+                where += " AND " + TIME + "=?";
+                args = new String[]{args[0], String.valueOf(openedAt)};
+            }
+            db.beginTransaction();
+            try {
+                SimpleGallery existing;
+                try (Cursor cursor = db.query(TABLE_NAME, null, where, args, null, null, null)) {
+                    if (!cursor.moveToFirst()) return false;
+                    existing = new SimpleGallery(cursor);
+                }
+                existing.applyHistoryMetadata(gallery);
+                ContentValues values = new ContentValues(1);
+                values.put(TAGS, existing.historyTagsJson());
+                boolean updated = db.update(TABLE_NAME, values, where, args) == 1;
+                db.setTransactionSuccessful();
+                return updated;
+            } finally {
+                db.endTransaction();
+            }
         }
 
         public static List<SimpleGallery> getHistory() {
@@ -979,8 +1005,9 @@ public class Queries {
             return galleries;
         }
 
-        public static void emptyHistory() {
+        public static synchronized void emptyHistory() {
             db.delete(TABLE_NAME, null, null);
+            generation++;
         }
 
         private static void cleanHistory() {

@@ -168,6 +168,8 @@ public class GalleryActivity extends BaseActivity {
     private boolean positionReady;
     private boolean readerOpened;
     private boolean initialReaderLaunched;
+    private long historyGeneration;
+    private long historyOpenedAt;
     private boolean restoringPosition;
     private ReadingPosition pendingPosition;
     private boolean scrollDirty;
@@ -227,9 +229,12 @@ public class GalleryActivity extends BaseActivity {
         this.gallery = gal;
         if (gal instanceof SimpleGallery && !gal.getTitle().trim().isEmpty()) entryTitle = gal.getTitle();
         isLocal = gallery.isLocal() || getIntent().getBooleanExtra(getPackageName() + ".ISLOCAL", false);
+        historyGeneration = Queries.HistoryTable.generation();
         if (!isLocal) {
-            if (gallery instanceof Gallery) Queries.HistoryTable.addGallery(((Gallery) gallery).toSimpleGallery());
-            else if (gallery instanceof SimpleGallery) Queries.HistoryTable.addGallery((SimpleGallery) gallery);
+            if (gallery instanceof Gallery)
+                historyOpenedAt = Queries.HistoryTable.addGallery(((Gallery) gallery).toSimpleGallery());
+            else if (gallery instanceof SimpleGallery)
+                historyOpenedAt = Queries.HistoryTable.addGallery((SimpleGallery) gallery);
         }
         LogUtility.d("" + gallery);
         if (Global.useRtl()) {
@@ -242,9 +247,9 @@ public class GalleryActivity extends BaseActivity {
         zoom = getIntent().getIntExtra(getPackageName() + ".ZOOM", 0);
         initialReaderLaunched = savedInstanceState != null && savedInstanceState.getBoolean("initialReaderLaunched");
         if (initialReaderLaunched) zoom = 0;
+        skipFirstCommentsPrefetch = zoom > 0;
         refresher.setEnabled(false);
         recycler.setLayoutManager(new CustomGridLayoutManager(this, Global.getColumnCount()));
-        skipFirstCommentsPrefetch = zoom > 0;
 
         if (gallery instanceof SimpleGallery) loadShell((SimpleGallery) gallery);
         else loadGallery(gallery, zoom);//if already has gallery
@@ -351,12 +356,8 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void loadGallery(GenericGallery gall, int zoom) {
-        loadGallery(gall, zoom, true);
-    }
-
-    private void loadGallery(GenericGallery gall, int zoom, boolean updateHistory) {
-        if (updateHistory && !isLocal && gall instanceof Gallery)
-            Queries.HistoryTable.updateMetadata(((Gallery) gall).toSimpleGallery());
+        if (historyOpenedAt > 0 && gall instanceof Gallery)
+            Queries.HistoryTable.updateMetadata(((Gallery) gall).toSimpleGallery(), historyGeneration, historyOpenedAt);
         ImageView retainedCover = currentDetailCover();
         this.gallery = gall;
         detailReady = gall instanceof Gallery || gall.isLocal();
@@ -470,7 +471,7 @@ public class GalleryActivity extends BaseActivity {
                         || cached.getPageCount() <= 0
                         || zoom > cached.getPageCount()
                         || cached.getPageCount() != cached.getGalleryData().getPages().size()) return;
-                    loadGallery(cached, zoom, false);
+                    loadGallery(cached, zoom);
                     applyLoadedPosition();
                     detailLoadingState(false);
                     if (detailRefreshFailed) detailsAdapter.setRefreshFailed();

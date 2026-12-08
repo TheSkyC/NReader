@@ -1,10 +1,13 @@
 package com.theskyc.nreader.async.database;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 
 import com.theskyc.nreader.api.SimpleGallery;
+import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagType;
@@ -36,6 +39,33 @@ public class HistoryMetadataTest {
             SimpleGallery restored = Queries.HistoryTable.getHistory().get(0);
             assertEquals(Language.CHINESE, restored.getLanguage());
             assertEquals("Artist, Name", restored.getTags().getTag(TagType.ARTIST, 0).getName());
+        }
+    }
+
+    @Test
+    public void confirmedEmptyMetadataPersistsAndClearedRowsRejectLateResults() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            helper.getWritableDatabase();
+            Global.initFromShared(context);
+            SimpleGallery shell = SimpleGallery.fromV2ListItem(context,
+                new JSONObject("{\"id\":123,\"media_id\":\"1\",\"english_title\":\"Title\"}"));
+            String detail = "{\"id\":123,\"media_id\":1,\"num_pages\":1,\"title\":{\"pretty\":\"Title\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+                + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}],\"tags\":[]}";
+            SimpleGallery confirmed = new Gallery(context, detail, null, false).toSimpleGallery();
+            Queries.HistoryTable.addGallery(shell);
+            long generation = Queries.HistoryTable.generation();
+            SimpleGallery oldRow = Queries.HistoryTable.getHistory().get(0);
+            assertFalse(oldRow.hasCompleteHistoryMetadata());
+            assertTrue(Queries.HistoryTable.updateMetadata(confirmed, generation, oldRow.getHistoryOpenedAt()));
+            assertTrue(Queries.HistoryTable.getHistory().get(0).hasCompleteHistoryMetadata());
+            Queries.HistoryTable.emptyHistory();
+            Queries.HistoryTable.addGallery(shell);
+            assertFalse(Queries.HistoryTable.updateMetadata(confirmed, generation, oldRow.getHistoryOpenedAt()));
+            assertFalse(Queries.HistoryTable.getHistory().get(0).hasCompleteHistoryMetadata());
         }
     }
 }

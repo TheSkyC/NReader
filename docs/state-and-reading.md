@@ -166,6 +166,12 @@ the attempt budget as if an unfinished reservation had been returned.
 
 ## Database and backups
 
+History stores author, group, and language metadata with each entry. When an
+entry needs more metadata, the history screen checks the current source and
+account's detail cache before requesting it online. Successful lookups can
+record empty metadata. Clearing or reopening an entry invalidates callbacks
+for the earlier entry.
+
 Upgrading version 13 preserves favorites, history, downloads, bookmarks, tags
 and custom statuses. Older supported migrations still run in order. Initialization
 must not query tables before their migration has created them.
