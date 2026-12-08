@@ -34,6 +34,8 @@ route. A WebView override can affect other WebViews in the app process. Existing
 WebView requests are not guaranteed to stop immediately when the setting
 changes. If applying an override times out, subsequent verification attempts
 are blocked until the pending operation completes or the app process restarts.
+Closing the Activity that owns cookie verification destroys its WebView. Pending
+proxy callbacks cannot start a page load after that owner has been destroyed.
 
 Proxy settings and credentials are stored together in an AES-GCM encrypted
 file under Android's no-backup files directory, with its key held by Android

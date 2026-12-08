@@ -37,7 +37,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     CFTokenView getLastCFView() {
         if (lastActivity == null) return null;
         GeneralActivity activity = lastActivity.get();
-        if (activity != null) {
+        if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
             activity.runOnUiThread(activity::inflateWebView);
             return activity.tokenView;
         }
@@ -45,6 +45,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     }
 
     private void inflateWebView() {
+        if (isFinishing() || isDestroyed()) return;
         if (tokenView == null) {
             FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.fetching_cloudflare_token),
                 FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.ROUTINE,
@@ -77,6 +78,8 @@ public abstract class GeneralActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         getSharedPreferences("Settings", 0).unregisterOnSharedPreferenceChangeListener(secureWindowListener);
+        if (tokenView != null) tokenView.destroy();
+        if (lastActivity != null && lastActivity.get() == this) lastActivity.clear();
         super.onDestroy();
     }
 

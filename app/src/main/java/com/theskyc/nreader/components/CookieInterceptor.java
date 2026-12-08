@@ -1,3 +1,4 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components;
 
 import android.view.View;
@@ -43,8 +44,8 @@ public class CookieInterceptor {
         if (!webViewRouteRequested) {
             webViewRouteRequested = true;
             tokenView.post(() -> WebViewProxyCoordinator.apply(tokenView.getWebView().getContext(), applied -> {
-                webViewRouteReady = applied;
-                if (applied) tokenView.getWebView().loadUrl(Utility.getBaseUrl());
+                webViewRouteReady = applied && !tokenView.isDestroyed();
+                if (webViewRouteReady) tokenView.getWebView().loadUrl(Utility.getBaseUrl());
                 else LogUtility.w("Cloudflare cookie WebView blocked because its proxy route is unavailable");
             }));
         }
@@ -55,12 +56,14 @@ public class CookieInterceptor {
     private CFTokenView getWebView() {
         long deadline = System.currentTimeMillis() + 16000L;
         while (web == null) {
+            if (manager.endInterceptor()) return null;
             Utility.threadSleep(100);
             web = setupWebView();
             if (System.currentTimeMillis() >= deadline) return null;
         }
-        while (webViewRouteReady == null && System.currentTimeMillis() < deadline) Utility.threadSleep(100);
-        if (!Boolean.TRUE.equals(webViewRouteReady)) return null;
+        while (webViewRouteReady == null && !web.isDestroyed() && !manager.endInterceptor()
+            && System.currentTimeMillis() < deadline) Utility.threadSleep(100);
+        if (web.isDestroyed() || !Boolean.TRUE.equals(webViewRouteReady)) return null;
         return web;
     }
 
@@ -75,6 +78,7 @@ public class CookieInterceptor {
         HashMap<String, String> cookiesMap = new HashMap<>();
         do {
             Utility.threadSleep(100);
+            if (web.isDestroyed()) return false;
             cookies = manager.getCookie(Utility.getBaseUrl());
             if (cookies == null)
                 return true;
@@ -107,7 +111,7 @@ public class CookieInterceptor {
             intercepting = false;
             if (blocked) break;
         }
-        if (blocked) this.manager.onBlocked();
+        if (blocked && !manager.endInterceptor()) this.manager.onBlocked();
         else this.manager.onFinish();
     }
 
