@@ -21,7 +21,10 @@ The main client loads the stored configuration before it is first built. A
 context-free client created before configuration initialization fails closed;
 it does not assume system routing while the stored mode is unknown.
 Proxy authentication responds only to challenges from the configured HTTP
-proxy, including when a client derived from it changes its proxy.
+proxy, including when a client derived from it changes its proxy. Credentials
+are sent only after a Basic challenge, at most once per authentication exchange.
+HTTPS destination responses cannot request proxy credentials. Forwarded HTTP
+credentials are removed before HTTPS redirects or requests through another route.
 
 WebView uses a separate process-wide AndroidX WebKit proxy override. NReader
 applies that override before loading its verification pages. If the WebView

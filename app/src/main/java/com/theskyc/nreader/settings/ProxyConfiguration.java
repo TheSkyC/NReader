@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.Objects;
 
 import okhttp3.Authenticator;
+import okhttp3.Challenge;
 import okhttp3.ConnectionPool;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -134,6 +135,15 @@ public final class ProxyConfiguration {
                 Proxy configuredProxy = new Proxy(Proxy.Type.HTTP,
                     InetSocketAddress.createUnresolved(Objects.requireNonNull(host), port));
                 builder.proxy(configuredProxy).proxyAuthenticator(proxyAuthenticator(configuredProxy));
+                builder.addNetworkInterceptor(chain -> {
+                    Request request = chain.request();
+                    // Redirects may retain a forwarding proxy's header inside a TLS tunnel.
+                    if (request.header("Proxy-Authorization") != null && (request.url().isHttps()
+                        || chain.connection() == null || !configuredProxy.equals(chain.connection().route().proxy()))) {
+                        request = request.newBuilder().removeHeader("Proxy-Authorization").build();
+                    }
+                    return chain.proceed(request);
+                });
                 break;
             case UNAVAILABLE:
                 builder.addInterceptor(chain -> {
@@ -161,6 +171,14 @@ public final class ProxyConfiguration {
             if (route == null || !configuredProxy.equals(route.proxy()) || response.code() != 407
                 || proxyChallengeCount(response) >= 2) return null;
             Request request = response.request();
+            if (request.header("Proxy-Authorization") != null
+                || request.url().isHttps() && !"CONNECT".equals(request.method())) return null;
+            boolean basic = false;
+            for (Challenge challenge : response.challenges()) {
+                if ("Basic".equalsIgnoreCase(challenge.scheme())) basic = true;
+            }
+            // Decline synthetic pre-authentication and unsupported challenge schemes.
+            if (!basic) return null;
             return request.newBuilder()
                 .header("Proxy-Authorization", okhttp3.Credentials.basic(username, password))
                 .build();
@@ -178,6 +196,9 @@ public final class ProxyConfiguration {
     @NonNull
     private static String normalizeHost(String value) {
         if (value == null) throw new ValidationException(InvalidField.HOST, "Proxy host is required");
+        if (value.indexOf('%') >= 0 || value.chars().anyMatch(Character::isISOControl)) {
+            throw new ValidationException(InvalidField.HOST, "Invalid proxy host");
+        }
         String host = value.trim();
         if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
         if (host.isEmpty() || host.length() > 253 || host.indexOf('/') >= 0 || host.indexOf('@') >= 0
@@ -188,11 +209,10 @@ public final class ProxyConfiguration {
             throw new ValidationException(InvalidField.HOST, "Invalid proxy host");
         }
         try {
-            new okhttp3.HttpUrl.Builder().scheme("http").host(host).port(80).build();
+            return new okhttp3.HttpUrl.Builder().scheme("http").host(host).port(80).build().host();
         } catch (IllegalArgumentException exception) {
             throw new ValidationException(InvalidField.HOST, "Invalid proxy host", exception);
         }
-        return host;
     }
 
     private static void validatePort(int port) {
