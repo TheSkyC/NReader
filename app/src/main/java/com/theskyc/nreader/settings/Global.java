@@ -93,7 +93,6 @@ public class Global {
     private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.unavailable(0L);
     private static volatile ProxyStore proxyStore;
     private static volatile boolean proxyInitialized;
-    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final ExecutorService PROXY_WORKER = Executors.newSingleThreadExecutor();
     private static boolean buttonChangePage, hideMultitask, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
     private static DataUsageType usageMobile, usageWifi;
@@ -530,7 +529,7 @@ public class Global {
                     : new IOException("Unable to save proxy settings", exception);
             }
             IOException result = failure;
-            MAIN_HANDLER.post(() -> callback.accept(result));
+            new Handler(Looper.getMainLooper()).post(() -> callback.accept(result));
         });
     }
 
