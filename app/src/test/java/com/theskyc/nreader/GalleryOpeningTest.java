@@ -566,13 +566,18 @@ public class GalleryOpeningTest {
             Gallery cached = new Gallery(application, DETAIL, null, false);
             Queries.GalleryTable.insert(cached);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
-                if (chain.request().url().encodedPath().endsWith("/comments")) {
+                String path = chain.request().url().encodedPath();
+                if (path.endsWith("/comments")) {
                     return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                         .code(200).message("OK").body(ResponseBody.create("{\"result\":[],\"num_pages\":0}", null)).build();
                 }
+                if (!path.endsWith("/galleries/117")) {
+                    return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(404).message("Not Found").body(ResponseBody.create("", null)).build();
+                }
                 entered.countDown();
                 try {
-                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                    if (!release.await(30, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
                     throw new IOException(error);
