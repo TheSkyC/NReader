@@ -8,6 +8,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
+import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
@@ -23,6 +24,8 @@ import androidx.preference.Preference;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.SettingsActivity;
@@ -45,12 +48,102 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStartupDeviceTest {
+    @Test public void proxyDialogDraftSurvivesSettingsActivityRecreation() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        SQLiteDatabase previousDatabase = Database.getDatabase();
+        SQLiteDatabase database = SQLiteDatabase.create(null);
+        DatabaseHelper helper = new DatabaseHelper(context);
+        SettingsActivity[] initial = { null };
+        AtomicReference<AlertDialog> firstDialog = new AtomicReference<>();
+        AtomicReference<SettingsActivity> resumedActivity = new AtomicReference<>();
+        try {
+            helper.onCreate(database);
+            Database.setDatabase(database);
+            Global.initFromShared(context);
+            initial[0] = (SettingsActivity) instrumentation.startActivitySync(new Intent(context, SettingsActivity.class)
+                .putExtra("settings_screen", "settings_screen_downloads").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            instrumentation.runOnMainSync(() -> {
+                GeneralPreferenceFragment fragment = (GeneralPreferenceFragment) initial[0].getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment);
+                fragment.findPreference(context.getString(R.string.preference_key_proxy)).performClick();
+                try {
+                    java.lang.reflect.Field field = GeneralPreferenceFragment.class.getDeclaredField("proxyDialog");
+                    field.setAccessible(true);
+                    AlertDialog dialog = (AlertDialog) field.get(fragment);
+                    firstDialog.set(dialog);
+                    findSpinner(dialog.getWindow().getDecorView()).setSelection(2);
+                    java.util.List<EditText> fields = new java.util.ArrayList<>();
+                    collectFields(dialog.getWindow().getDecorView(), fields);
+                    fields.get(0).setText("draft-proxy.invalid");
+                    fields.get(1).setText("8123");
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(initial[0]::recreate);
+
+            long deadline = SystemClock.elapsedRealtime() + 10000;
+            while (resumedActivity.get() == null && SystemClock.elapsedRealtime() < deadline) {
+                instrumentation.runOnMainSync(() -> {
+                    for (android.app.Activity candidate : ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)) {
+                        if (candidate instanceof SettingsActivity) resumedActivity.set((SettingsActivity) candidate);
+                    }
+                });
+                SystemClock.sleep(25);
+            }
+            assertTrue("SettingsActivity was not recreated", resumedActivity.get() != null);
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                GeneralPreferenceFragment fragment = (GeneralPreferenceFragment) resumedActivity.get()
+                    .getSupportFragmentManager().findFragmentById(R.id.fragment);
+                try {
+                    java.lang.reflect.Field field = GeneralPreferenceFragment.class.getDeclaredField("proxyDialog");
+                    field.setAccessible(true);
+                    AlertDialog dialog = (AlertDialog) field.get(fragment);
+                    assertTrue("Proxy dialog was not restored", dialog != null && dialog.isShowing());
+                    assertEquals(2, findSpinner(dialog.getWindow().getDecorView()).getSelectedItemPosition());
+                    java.util.List<EditText> fields = new java.util.ArrayList<>();
+                    collectFields(dialog.getWindow().getDecorView(), fields);
+                    assertEquals("draft-proxy.invalid", fields.get(0).getText().toString());
+                    assertEquals("8123", fields.get(1).getText().toString());
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+            assertEquals(previous.mode, Global.getProxyConfiguration(context).mode);
+            if (previous.mode == ProxyConfiguration.Mode.HTTP) {
+                assertEquals(previous.host, Global.getProxyConfiguration(context).host);
+                assertEquals(previous.port, Global.getProxyConfiguration(context).port);
+            }
+        } finally {
+            SettingsActivity screen = resumedActivity.get() == null ? initial[0] : resumedActivity.get();
+            instrumentation.runOnMainSync(() -> {
+                if (firstDialog.get() != null && firstDialog.get().isShowing()) firstDialog.get().dismiss();
+                screen.finishAndRemoveTask();
+            });
+            Global.saveProxyConfiguration(context, previous);
+            java.lang.reflect.Field databaseField = Database.class.getDeclaredField("database");
+            databaseField.setAccessible(true);
+            databaseField.set(null, previousDatabase);
+            Queries.setDb(previousDatabase);
+            helper.close();
+            database.close();
+        }
+    }
+
     @Test public void settingsRetainsAndClearsSavedProxyAuthentication() throws Exception {
         android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
