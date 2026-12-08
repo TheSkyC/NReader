@@ -451,8 +451,14 @@ public class Global {
 
     public static synchronized void reloadHttpClient(@NonNull Context context) {
         initProxyConfiguration(context);
+        client = buildHttpClient(context, proxyConfiguration);
+        Login.isLogged(context);
+    }
+
+    private static OkHttpClient buildHttpClient(@NonNull Context context,
+                                                @NonNull ProxyConfiguration configuration) {
         SharedPreferences preferences = context.getSharedPreferences("Login", 0);
-        OkHttpClient.Builder builder = proxyConfiguration.applyTo(new OkHttpClient.Builder())
+        OkHttpClient.Builder builder = configuration.applyTo(new OkHttpClient.Builder())
             .cookieJar(
                 new CustomCookieJar(
                     new SetCookieCache(),
@@ -461,10 +467,10 @@ public class Global {
             );
         builder.addInterceptor(new ApiAuthInterceptor(context.getApplicationContext()));
         builder.addNetworkInterceptor(new SearchRateLimitInterceptor(context.getApplicationContext()));
-        client = builder.build();
-        client.dispatcher().setMaxRequests(25);
-        client.dispatcher().setMaxRequestsPerHost(25);
-        Login.isLogged(context);
+        OkHttpClient result = builder.build();
+        result.dispatcher().setMaxRequests(25);
+        result.dispatcher().setMaxRequestsPerHost(25);
+        return result;
     }
 
     private static synchronized void initProxyConfiguration(@NonNull Context context) {
@@ -492,10 +498,13 @@ public class Global {
         if (proxyConfiguration.version == Long.MAX_VALUE) throw new IOException("Proxy configuration version exhausted");
         ProxyConfiguration saved = ProxyConfiguration.fromStored(configuration.mode, configuration.host,
             configuration.port, configuration.username(), configuration.password(), proxyConfiguration.version + 1L);
+        Context appContext = context.getApplicationContext();
+        OkHttpClient nextClient = buildHttpClient(appContext, saved);
+        Login.isLogged(appContext);
         if (proxyStore == null) proxyStore = new ProxyStore(context.getApplicationContext());
         proxyStore.save(saved);
+        client = nextClient;
         proxyConfiguration = saved;
-        reloadHttpClient(context.getApplicationContext());
     }
 
     /** Persists and publishes a proxy snapshot away from the UI thread. */

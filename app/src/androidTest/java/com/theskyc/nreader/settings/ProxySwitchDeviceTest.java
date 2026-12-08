@@ -3,9 +3,13 @@ package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.SharedPreferences;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -32,6 +36,35 @@ import okhttp3.Response;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxySwitchDeviceTest {
+    @Test public void clientPreparationFailurePreservesStoredAndActiveProxy() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        try {
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            ProxyConfiguration active = Global.getProxyConfiguration(context);
+            OkHttpClient activeClient = Global.getClient(context);
+            Context failingContext = new ContextWrapper(context) {
+                @Override public Context getApplicationContext() { return this; }
+
+                @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                    if ("Login".equals(name)) throw new IllegalStateException("Client setup failed");
+                    return super.getSharedPreferences(name, mode);
+                }
+            };
+
+            assertThrows(IllegalStateException.class, () -> Global.saveProxyConfiguration(failingContext,
+                ProxyConfiguration.http("proxy.invalid", 8080, null, null, 0L)));
+            assertSame(active, Global.getProxyConfiguration(context));
+            assertSame(activeClient, Global.getClient(context));
+            ProxyConfiguration stored = new ProxyStore(context).load();
+            assertEquals(ProxyConfiguration.Mode.DIRECT, stored.mode);
+            assertEquals(active.version, stored.version);
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
     @Test public void newClientUsesNewRouteWhilePreviousClientKeepsItsRoute() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
