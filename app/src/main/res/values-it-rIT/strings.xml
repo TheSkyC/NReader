@@ -872,6 +872,7 @@
     <string name="instant_page_turn">Cambio pagina immediato</string>
     <string name="instant_page_turn_summary">Salta l\'animazione usando i pulsanti o passando a una pagina. Gli scorrimenti restano invariati.</string>
     <string name="download_stopped">Download interrotto</string>
+    <string name="download_cleanup_failed">Impossibile rimuovere il download. Verifica l’accesso alla memoria e riprova.</string>
     <string name="download_repair">Controlla e ripara le pagine</string>
     <string name="download_repair_start">Ripara pagine</string>
     <string name="download_repair_pages">Mancanti (%1$d): %2$s\nDanneggiate (%3$d): %4$s</string>

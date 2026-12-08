@@ -622,6 +622,7 @@
     <string name="pause_download">暫停下載</string>
     <string name="download_failed">下載失敗</string>
     <string name="download_stopped">已停止下載</string>
+    <string name="download_cleanup_failed">無法移除下載。請檢查儲存空間存取權限後再試一次。</string>
     <string name="download_error_authentication">存取遭拒，請檢查登入狀態和 API 金鑰後重試。</string>
     <string name="download_error_rate_limit">伺服器限制了請求，請稍後手動重試。</string>
     <string name="download_error_storage">無法寫入頁面，請檢查剩餘空間和儲存權限後重試。</string>

@@ -884,6 +884,7 @@
     <string name="instant_page_turn">تقليب الصفحات فوراً</string>
     <string name="instant_page_turn_summary">تخطي حركة التقليب عند استخدام الأزرار أو الانتقال إلى صفحة. لا يتغير السحب بالإصبع.</string>
     <string name="download_stopped">توقف التنزيل</string>
+    <string name="download_cleanup_failed">تعذّرت إزالة التنزيل. تحقّق من إمكانية الوصول إلى مساحة التخزين وحاول مرة أخرى.</string>
     <string name="download_repair">فحص الصفحات وإصلاحها</string>
     <string name="download_repair_start">إصلاح الصفحات</string>
     <string name="download_repair_pages">مفقودة (%1$d): %2$s\nتالفة (%3$d): %4$s</string>

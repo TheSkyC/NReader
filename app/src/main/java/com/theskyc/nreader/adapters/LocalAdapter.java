@@ -200,7 +200,21 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
 
         @Override
         public void triggerPauseDownload(GalleryDownloaderV2 downloader) {
-            updatePosition(downloader);
+            if (!downloader.isArchiveCancellationPending()) {
+                updatePosition(downloader);
+                return;
+            }
+            context.runOnUiThread(() -> {
+                if (!galleryDownloaders.contains(downloader)) galleryDownloaders.add(downloader);
+                listRevision.incrementAndGet();
+                if (getMode() == Mode.SELECTING) {
+                    refreshAfterSelection = true;
+                    updatePosition(downloader);
+                } else {
+                    sortElements();
+                    notifyDataSetChanged();
+                }
+            });
         }
     };
 
@@ -579,6 +593,9 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
         if (GalleryCardActions.canSwitchToPages(downloader)) {
             builder.setPositiveButton(R.string.download_switch_to_pages,
                 (dialog, which) -> DownloadGalleryV2.switchRejectedArchiveToPages(context, downloader));
+        } else if (downloader.isArchiveCancellationPending()) {
+            builder.setPositiveButton(R.string.stop_download, (dialog, which) ->
+                GalleryCardActions.stopDownload(context, downloader));
         } else if (!downloader.hasUnrepresentableRetry()) {
             builder.setPositiveButton(R.string.retry, (dialog, which) -> {
                 downloader.retry();
@@ -607,30 +624,56 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
     }
 
     private void showDialogDelete() {
+        ArrayList<Object> selected = new ArrayList<>(getSelected());
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-        builder.setTitle(R.string.delete_galleries).setMessage(getAllGalleries());
+        builder.setTitle(R.string.delete_galleries).setMessage(getGalleryTitles(selected));
         builder.setPositiveButton(R.string.yes, (dialog, which) -> {
-            ArrayList<Object> coll = new ArrayList<>(getSelected());
             deselectAll();
-            for (Object o : coll) {
-                filter.remove(o);
+            ArrayList<LocalGallery> local = new ArrayList<>();
+            for (Object o : selected) {
                 if (o instanceof LocalGallery) {
-                    dataset.remove(o);
-                    Global.recursiveDelete(((LocalGallery) o).getDirectory());
+                    local.add((LocalGallery) o);
                 } else if (o instanceof GalleryDownloaderV2) {
-                    DownloadQueue.remove((GalleryDownloaderV2) o, true);
+                    GalleryDownloaderV2 task = (GalleryDownloaderV2) o;
+                    DownloadQueue.remove(task, true);
+                    task.observeCancellation(completed -> {
+                        if (!completed && task.getStatus() != GalleryDownloaderV2.Status.FINISHED) showDeleteFailed();
+                    });
                 }
             }
-            listRevision.incrementAndGet();
-            com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
-            context.runOnUiThread(this::notifyDataSetChanged);
+            if (!local.isEmpty()) new Thread(() -> {
+                ArrayList<LocalGallery> deleted = new ArrayList<>();
+                for (LocalGallery gallery : local)
+                    if (Global.deleteLocalGallery(gallery.getDirectory())) deleted.add(gallery);
+                com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
+                context.runOnUiThread(() -> {
+                    if (context.isFinishing() || context.isDestroyed()) return;
+                    dataset.removeAll(deleted);
+                    filter.removeAll(deleted);
+                    listRevision.incrementAndGet();
+                    notifyDataSetChanged();
+                    if (deleted.size() != local.size()) showDeleteFailed();
+                });
+            }, "delete-local-galleries").start();
         }).setNegativeButton(R.string.no, null).setCancelable(true);
         builder.show();
     }
 
+    private void showDeleteFailed() {
+        com.theskyc.nreader.components.feedback.FeedbackCenter.show(context,
+            new com.theskyc.nreader.components.feedback.FeedbackMessage(context.getString(R.string.download_cleanup_failed),
+                com.theskyc.nreader.components.feedback.FeedbackMessage.Category.ERROR,
+                com.theskyc.nreader.components.feedback.FeedbackMessage.Priority.IMPORTANT,
+                "delete-local-galleries", 5000, false, null, null));
+    }
+
     private String getAllGalleries() {
+        return getGalleryTitles(getSelected());
+    }
+
+    private String getGalleryTitles(Iterable<Object> galleries) {
         StringBuilder builder = new StringBuilder();
-        for (Object o : getSelected()) {
+        for (Object o : galleries) {
             if (o instanceof LocalGallery) builder.append(((LocalGallery) o).getTitle());
             else builder.append(((GalleryDownloaderV2) o).getTitle());
             builder.append('\n');

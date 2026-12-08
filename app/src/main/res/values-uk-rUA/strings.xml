@@ -878,6 +878,7 @@
     <string name="instant_page_turn">Миттєве гортання сторінок</string>
     <string name="instant_page_turn_summary">Пропускати анімацію під час використання кнопок і переходу до сторінки. Гортання жестами не змінюється.</string>
     <string name="download_stopped">Завантаження зупинено</string>
+    <string name="download_cleanup_failed">Не вдалося видалити завантаження. Перевірте доступ до сховища й повторіть спробу.</string>
     <string name="download_repair">Перевірити та відновити сторінки</string>
     <string name="download_repair_start">Відновити сторінки</string>
     <string name="download_repair_pages">Відсутні (%1$d): %2$s\nПошкоджені (%3$d): %4$s</string>

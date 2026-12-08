@@ -622,6 +622,7 @@
     <string name="pause_download">暂停下载</string>
     <string name="download_failed">下载失败</string>
     <string name="download_stopped">已停止下载</string>
+    <string name="download_cleanup_failed">无法移除下载。请检查存储访问权限后重试。</string>
     <string name="download_error_authentication">访问被拒绝，请检查登录状态和 API 密钥后重试。</string>
     <string name="download_error_rate_limit">请求过于频繁，请稍后手动重试。</string>
     <string name="download_error_storage">无法写入页面，请检查剩余空间和存储权限后重试。</string>

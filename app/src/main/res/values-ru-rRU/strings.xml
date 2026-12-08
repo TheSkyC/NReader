@@ -878,6 +878,7 @@
     <string name="instant_page_turn">Мгновенное перелистывание</string>
     <string name="instant_page_turn_summary">Пропускать анимацию при использовании кнопок и переходе к странице. Перелистывание жестами не меняется.</string>
     <string name="download_stopped">Загрузка остановлена</string>
+    <string name="download_cleanup_failed">Не удалось удалить загрузку. Проверьте доступ к хранилищу и повторите попытку.</string>
     <string name="download_repair">Проверить и восстановить страницы</string>
     <string name="download_repair_start">Восстановить страницы</string>
     <string name="download_repair_pages">Отсутствуют (%1$d): %2$s\nПовреждены (%3$d): %4$s</string>

@@ -872,6 +872,7 @@
     <string name="instant_page_turn">Anında sayfa değiştirme</string>
     <string name="instant_page_turn_summary">Düğmelerle veya sayfaya atlayarak geçişte animasyonu atla. Kaydırma hareketleri değişmez.</string>
     <string name="download_stopped">İndirme durduruldu</string>
+    <string name="download_cleanup_failed">İndirme kaldırılamadı. Depolama erişimini kontrol edip tekrar deneyin.</string>
     <string name="download_repair">Sayfaları kontrol et ve onar</string>
     <string name="download_repair_start">Sayfaları onar</string>
     <string name="download_repair_pages">Eksik (%1$d): %2$s\nHasarlı (%3$d): %4$s</string>

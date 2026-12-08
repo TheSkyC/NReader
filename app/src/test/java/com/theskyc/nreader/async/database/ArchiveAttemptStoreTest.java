@@ -106,6 +106,36 @@ public class ArchiveAttemptStoreTest {
     }
 
     @Test
+    public void cancelingDetachedZipKeepsItsRetryGuardAcrossRecoveryAndPageDownloads() throws Exception {
+        String attempt = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
+        assertNotNull(attempt);
+        assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
+        assertTrue(DownloadTaskStore.removeCanceledArchive(generation, 923, taskId()));
+        assertFalse(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
+
+        DownloadTaskStore.restore(null, () -> { });
+        generation = DownloadTaskStore.generation();
+        DownloadTaskStore.loadIntoQueue(context);
+        assertTrue(DownloadQueue.getDownloaders().isEmpty());
+        ContentValues pageTask = new GalleryDownloaderV2(context, "Page download", null, 923).snapshot();
+        assertTrue(DownloadTaskStore.createNow(generation, pageTask));
+        assertAttempt("NONE", null);
+        assertTrue(DownloadTaskStore.removeNow(generation, 923, pageTask.getAsString("task_id")));
+
+        ContentValues zipTask = new GalleryDownloaderV2(context, "ZIP download", null, 923).snapshot();
+        zipTask.put("download_mode", "ARCHIVE_ZIP");
+        zipTask.put("archive_phase", "QUEUED");
+        assertTrue(DownloadTaskStore.createNow(generation, zipTask));
+        assertEquals("FAILED", zipTask.getAsString("state"));
+        assertEquals("ARCHIVE_OUTCOME_UNKNOWN", zipTask.getAsString("failure"));
+        assertAttempt("UNKNOWN", attempt);
+        String replacementId = zipTask.getAsString("task_id");
+        assertNull(DownloadTaskStore.beginArchiveAttempt(generation, 923, replacementId, BINDING));
+        assertNull(DownloadTaskStore.beginExplicitArchiveRetry(generation, 923, replacementId, attempt, OTHER_BINDING));
+        assertNotNull(DownloadTaskStore.beginExplicitArchiveRetry(generation, 923, replacementId, attempt, BINDING));
+    }
+
+    @Test
     public void queueRecoveryMarksInterruptedRequestUnknownWithoutRunningPages() throws Exception {
         String attempt = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
         assertNotNull(attempt);

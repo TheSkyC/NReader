@@ -173,7 +173,7 @@ public class Importer {
                     if (tableName.equals(Queries.ReaderBookmarkTable.TABLE_NAME)) validateReaderBookmark(values);
                     if (tableName.equals(DownloadTaskStore.TABLE_NAME)) {
                         if (values.containsKey("archive_state") || values.containsKey("archive_attempt_id")
-                            || values.containsKey("archive_binding"))
+                            || values.containsKey("archive_binding") || values.containsKey("archive_cancel_requested"))
                             throw new IOException("Unsupported archive task in backup");
                         values.remove("task_id");
                         values.remove("retry_duration");

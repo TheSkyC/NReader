@@ -872,6 +872,7 @@
     <string name="instant_page_turn">Cambio de página instantáneo</string>
     <string name="instant_page_turn_summary">Omitir la animación al usar botones o saltar a una página. Los deslizamientos no cambian.</string>
     <string name="download_stopped">Descarga detenida</string>
+    <string name="download_cleanup_failed">No se pudo eliminar la descarga. Comprueba el acceso al almacenamiento e inténtalo de nuevo.</string>
     <string name="download_repair">Comprobar y reparar páginas</string>
     <string name="download_repair_start">Reparar páginas</string>
     <string name="download_repair_pages">Ausentes (%1$d): %2$s\nDañadas (%3$d): %4$s</string>

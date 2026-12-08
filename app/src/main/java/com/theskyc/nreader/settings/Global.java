@@ -821,6 +821,34 @@ public class Global {
         loadNotificationChannels(context);
     }
 
+    public static boolean deleteLocalGallery(File folder) {
+        if (folder == null) return true;
+        java.nio.file.Path root = folder.toPath();
+        if (java.nio.file.Files.notExists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return true;
+        try {
+            java.nio.file.Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
+                    java.nio.file.attribute.BasicFileAttributes attributes) throws IOException {
+                    java.nio.file.Files.deleteIfExists(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult postVisitDirectory(java.nio.file.Path directory,
+                    IOException error) throws IOException {
+                    if (error != null) throw error;
+                    java.nio.file.Files.deleteIfExists(directory);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+            return true;
+        } catch (IOException | SecurityException error) {
+            LogUtility.w("Unable to delete local gallery files: " + error.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     public static void recursiveDelete(File file) {
         if (file == null || !file.exists()) return;
         if (file.isDirectory()) {

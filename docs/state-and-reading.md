@@ -363,7 +363,14 @@ marker. An explicit retry must match the recorded binding; a missing binding on
 an older unresolved attempt is not silently assigned to the current account.
 Page-download snapshots cannot update a task with an archive marker or binding.
 Portable backup, normal task deletion and page-queue recovery must not discard
-or reinterpret a row containing an archive binding.
+or reinterpret a row containing an archive binding. Explicitly stopping or
+deleting a ZIP task detaches its unresolved attempt to a device-local record and
+removes the task from the queue. Adding a ZIP task for that gallery restores the
+record as a failed task awaiting explicit retry under the original account
+binding. Page downloads remain available. ZIP cancellation cleans only its own
+staging and incomplete publication and preserves existing completed galleries.
+For older publications whose marker does not establish page ownership,
+cancellation preserves the existing directory contents and removes the task.
 The archive request boundary binds a single POST to the verified active account,
 task instance and current storage generation. It journals the attempt before
 sending, disables redirects and automatic connection retries, and uses a

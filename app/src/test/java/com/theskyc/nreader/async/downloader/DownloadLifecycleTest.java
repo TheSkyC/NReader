@@ -744,6 +744,52 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    public void stoppingAndDeletingUnsettledArchivesCleansStagingAndKeepsExistingPages() throws Exception {
+        for (int id : new int[]{140, 141, 142}) {
+            Gallery gallery = new Gallery(context, "{\"id\":" + id + ",\"num_pages\":1,\"title\":{\"pretty\":\"Archive " + id + "\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+            GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, 0, true);
+            assertTrue(DownloadQueue.add(manager));
+            GalleryDownloaderV2 task = manager.downloader();
+            String taskId = task.snapshot().getAsString("task_id");
+            long generation = DownloadTaskStore.generation();
+            String binding = "0123456789abcdef0123456789abcdef";
+            String attempt = DownloadTaskStore.beginArchiveAttempt(generation, id, taskId, binding);
+            assertNotNull(attempt);
+            assertTrue(DownloadTaskStore.updateArchivePhase(generation, id, taskId, attempt, binding,
+                "TRANSFERRING", 0, 1, task.getArchiveStaging()));
+            assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, id, taskId, attempt));
+            File staging = ArchiveTransferClient.stagingDirectory(root, task.getArchiveStaging());
+            Files.write(new File(staging, "archive.zip.part").toPath(), new byte[]{1});
+            File existing = new File(root, gallery.getPathTitle());
+            assertTrue(existing.mkdirs());
+            assertTrue(new File(existing, "." + id).createNewFile());
+            File existingPage = new File(existing, "1.png");
+            Files.write(existingPage.toPath(), new byte[]{2});
+
+            if (id == 142) {
+                assertTrue(DownloadTaskStore.markArchiveCancellation(generation, id, taskId));
+                DownloadTaskStore.restore(context, () -> { });
+                assertNull(DownloadQueue.fetch());
+            } else if (id == 141) {
+                DownloadQueue.remove(task, true);
+            } else {
+                StoppedDownload stopped = DownloadQueue.stopForUndo(task);
+                assertNotNull(stopped);
+                stopped.dismiss();
+            }
+            ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+                GalleryDownloaderV2.class, "cleanupExecutor");
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            assertFalse(staging.exists());
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(existingPage.toPath()));
+            assertTrue(DownloadQueue.getDownloaders().isEmpty());
+            assertTrue(DownloadTaskStore.load(context).isEmpty());
+        }
+    }
+
+    @Test
     public void undoingStopResumesRangeAndSkipsCompletedPages() throws Exception {
         Gallery gallery = new Gallery(null, "{\"id\":126,\"num_pages\":2,\"title\":{\"pretty\":\"Resume test\"},"
             + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"

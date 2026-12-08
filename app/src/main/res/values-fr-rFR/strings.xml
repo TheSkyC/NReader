@@ -872,6 +872,7 @@
     <string name="instant_page_turn">Changement de page instantané</string>
     <string name="instant_page_turn_summary">Ignorer l\'animation lors des changements par bouton ou par saut de page. Le balayage reste inchangé.</string>
     <string name="download_stopped">Téléchargement arrêté</string>
+    <string name="download_cleanup_failed">Impossible de supprimer le téléchargement. Vérifiez l’accès au stockage et réessayez.</string>
     <string name="download_repair">Vérifier et réparer les pages</string>
     <string name="download_repair_start">Réparer les pages</string>
     <string name="download_repair_pages">Manquantes (%1$d) : %2$s\nEndommagées (%3$d) : %4$s</string>

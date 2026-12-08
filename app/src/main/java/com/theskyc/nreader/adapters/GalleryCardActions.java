@@ -373,10 +373,15 @@ final class GalleryCardActions {
     static void stopDownload(Context context, GalleryDownloaderV2 downloader) {
         StoppedDownload stopped = DownloadQueue.stopForUndo(downloader);
         if (stopped == null) return;
-        FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.download_stopped),
-            FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.NORMAL,
-            "download-stop-" + downloader.getId(), 5000, false,
-            context.getString(R.string.cover_undo), stopped::undo, stopped::dismiss));
+        downloader.observeCancellation(completed -> {
+            boolean undo = completed && stopped.canUndo();
+            FeedbackCenter.show(context, new FeedbackMessage(
+                context.getString(completed ? R.string.download_stopped : R.string.download_cleanup_failed),
+                completed ? FeedbackMessage.Category.NEUTRAL : FeedbackMessage.Category.ERROR,
+                completed ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.IMPORTANT,
+                "download-stop-" + downloader.getId(), 5000, false,
+                undo ? context.getString(R.string.cover_undo) : null, undo ? stopped::undo : null, stopped::dismiss));
+        });
     }
 
     static void task(Context context, GalleryDownloaderV2 downloader) {
@@ -424,6 +429,7 @@ final class GalleryCardActions {
     }
 
     static int failureMessage(GalleryDownloaderV2 downloader) {
+        if (downloader.isArchiveCancellationPending()) return R.string.download_cleanup_failed;
         if (downloader.hasUnrepresentableRetry()) return R.string.download_error_retry_unrepresentable;
         if (canSwitchToPages(downloader)) return R.string.download_zip_account_error;
         switch (downloader.getFailure()) {

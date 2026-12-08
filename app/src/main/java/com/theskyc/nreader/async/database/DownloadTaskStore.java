@@ -30,6 +30,11 @@ public final class DownloadTaskStore {
         }
     }
     public static final String TABLE_NAME = "DownloadTasks";
+    private static final String CANCELED_ARCHIVES = "CanceledArchiveAttempts";
+    static final String CREATE_CANCELED_ARCHIVES = "CREATE TABLE IF NOT EXISTS " + CANCELED_ARCHIVES
+        + " (id_gallery INTEGER PRIMARY KEY CHECK(id_gallery > 0),"
+        + " archive_attempt_id TEXT NOT NULL CHECK(length(archive_attempt_id)=32),"
+        + " archive_binding TEXT CHECK(archive_binding IS NULL OR length(archive_binding)=32));";
     public static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS DownloadTasks ("
         + "id_gallery INTEGER NOT NULL PRIMARY KEY CHECK(id_gallery > 0),"
         + "task_id TEXT NOT NULL DEFAULT '' CHECK(length(task_id) IN (0, 32)),"
@@ -52,6 +57,7 @@ public final class DownloadTaskStore {
         + "archive_state TEXT NOT NULL DEFAULT 'NONE' CHECK(archive_state IN ('NONE','REQUESTING','UNKNOWN')),"
         + "archive_attempt_id TEXT CHECK(archive_attempt_id IS NULL OR length(archive_attempt_id)=32),"
         + "archive_binding TEXT CHECK(archive_binding IS NULL OR length(archive_binding)=32),"
+        + "archive_cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK(archive_cancel_requested IN (0,1)),"
         + "retry_at INTEGER NOT NULL DEFAULT 0 CHECK(retry_at >= 0),"
         + "retry_duration INTEGER NOT NULL DEFAULT 0 CHECK(retry_duration >= 0),"
         + "retry_elapsed_start INTEGER NOT NULL DEFAULT 0 CHECK(retry_elapsed_start >= 0),"
@@ -91,7 +97,29 @@ public final class DownloadTaskStore {
                     }
                 }
             }
-            return db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1;
+            if (!"ARCHIVE_ZIP".equals(values.getAsString("download_mode")))
+                return db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1;
+            db.beginTransaction();
+            try {
+                try (Cursor canceled = db.query(CANCELED_ARCHIVES, new String[]{"archive_attempt_id", "archive_binding"},
+                    "id_gallery=?", new String[]{galleryId}, null, null, null)) {
+                    if (canceled.moveToFirst()) {
+                        values.put("archive_attempt_id", canceled.getString(0));
+                        values.put("archive_binding", canceled.getString(1));
+                        values.put("archive_state", "UNKNOWN");
+                        values.put("archive_phase", "REQUEST_OUTCOME_UNKNOWN");
+                        values.put("state", "FAILED");
+                        values.put("failure", "ARCHIVE_OUTCOME_UNKNOWN");
+                    }
+                }
+                if (db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1)
+                    return false;
+                db.delete(CANCELED_ARCHIVES, "id_gallery=?", new String[]{galleryId});
+                db.setTransactionSuccessful();
+                return true;
+            } finally {
+                db.endTransaction();
+            }
         }
     }
 
@@ -195,7 +223,7 @@ public final class DownloadTaskStore {
             values.put("archive_binding", binding);
             values.put("archive_phase", "REQUESTING_ARCHIVE");
             return Database.getDatabase().update(TABLE_NAME, values,
-                "id_gallery=? AND task_id=? AND archive_state='NONE' AND archive_attempt_id IS NULL"
+                "id_gallery=? AND task_id=? AND archive_cancel_requested=0 AND archive_state='NONE' AND archive_attempt_id IS NULL"
                     + " AND (archive_binding IS NULL OR archive_binding=?)",
                 new String[]{Integer.toString(id), taskId, binding}) == 1 ? attemptId : null;
         }
@@ -295,7 +323,8 @@ public final class DownloadTaskStore {
             values.put("archive_attempt_id", attemptId);
             values.put("archive_phase", "REQUESTING_ARCHIVE");
             return Database.getDatabase().update(TABLE_NAME, values,
-                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN' AND archive_binding=?",
+                "id_gallery=? AND task_id=? AND archive_attempt_id=? AND archive_state='UNKNOWN' AND archive_binding=?"
+                    + " AND archive_cancel_requested=0",
                 new String[]{Integer.toString(id), taskId, previousAttemptId, binding}) == 1 ? attemptId : null;
         }
     }
@@ -439,15 +468,48 @@ public final class DownloadTaskStore {
     }
 
     public static boolean removeNow(long epoch, int id, String taskId) {
+        return removeNow(epoch, id, taskId, false);
+    }
+
+    public static boolean removeCanceledArchive(long epoch, int id, String taskId) {
+        return removeNow(epoch, id, taskId, true);
+    }
+
+    public static boolean markArchiveCancellation(long epoch, int id, String taskId) {
+        synchronized (storageLock) {
+            if (epoch != generation.get()) return false;
+            try {
+                ContentValues values = new ContentValues();
+                values.put("archive_cancel_requested", 1);
+                return Database.getDatabase().update(TABLE_NAME, values,
+                    "id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP'",
+                    new String[]{Integer.toString(id), taskId}) == 1;
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to record archive cancellation", exception);
+                return false;
+            }
+        }
+    }
+
+    private static boolean removeNow(long epoch, int id, String taskId, boolean canceledArchive) {
         synchronized (storageLock) {
             if (epoch != generation.get()) return false;
             try {
                 SQLiteDatabase db = Database.getDatabase();
                 db.beginTransaction();
                 try {
-                    int removed = db.delete(TABLE_NAME, "id_gallery=? AND task_id=?"
-                            + " AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL",
-                        new String[]{Integer.toString(id), taskId});
+                    String[] identity = {Integer.toString(id), taskId};
+                    if (canceledArchive) {
+                        db.execSQL("INSERT OR REPLACE INTO " + CANCELED_ARCHIVES
+                            + " (id_gallery,archive_attempt_id,archive_binding)"
+                            + " SELECT id_gallery,archive_attempt_id,archive_binding FROM " + TABLE_NAME
+                            + " WHERE id_gallery=? AND task_id=? AND download_mode='ARCHIVE_ZIP' AND archive_cancel_requested=1"
+                            + " AND archive_state IN ('REQUESTING','UNKNOWN')", identity);
+                    }
+                    int removed = db.delete(TABLE_NAME, "id_gallery=? AND task_id=?" + (canceledArchive
+                        ? " AND download_mode='ARCHIVE_ZIP' AND archive_cancel_requested=1"
+                        : " AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL"),
+                        identity);
                     if (removed != 1) return false;
                     Queries.DownloadTable.removeGallery(id);
                     db.setTransactionSuccessful();
@@ -490,9 +552,11 @@ public final class DownloadTaskStore {
                         throw new IllegalStateException("Unable to persist restored download state");
                 }
             }
-            for (GalleryDownloaderManager task : tasks) DownloadQueue.addRestored(task);
             loadedGeneration = currentGeneration;
             if (recoverInFlightArchiveAttempts) recoveredGeneration = currentGeneration;
+            for (GalleryDownloaderManager task : tasks) {
+                if (DownloadQueue.addRestored(task)) task.downloader().recoverArchiveCancellation();
+            }
         }
     }
 
@@ -544,7 +608,8 @@ public final class DownloadTaskStore {
         List<GalleryDownloaderManager> tasks = new ArrayList<>();
         Database.getDatabase().execSQL("UPDATE DownloadTasks SET task_id=lower(hex(randomblob(16))) WHERE task_id='' ");
         try (Cursor cursor = Database.getDatabase().query(TABLE_NAME, null,
-                "(download_mode='PAGES' AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL)"
+                "archive_cancel_requested=1"
+                    + " OR (download_mode='PAGES' AND archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL)"
                     + " OR (download_mode='ARCHIVE_ZIP' AND (archive_state='UNKNOWN'"
                     + " OR (archive_state='REQUESTING' AND archive_phase IN ('TRANSFERRING','VALIDATING','PUBLISHING'))"
                     + " OR (archive_state='NONE' AND archive_attempt_id IS NULL AND archive_binding IS NULL"
@@ -635,6 +700,13 @@ public final class DownloadTaskStore {
             while (cursor.moveToNext()) if (column.equals(cursor.getString(name))) return true;
         }
         return false;
+    }
+
+    static void addArchiveCancellation(SQLiteDatabase db) {
+        if (!hasColumn(db, TABLE_NAME, "archive_cancel_requested"))
+            db.execSQL("ALTER TABLE DownloadTasks ADD COLUMN archive_cancel_requested INTEGER NOT NULL DEFAULT 0"
+                + " CHECK(archive_cancel_requested IN (0,1))");
+        db.execSQL(CREATE_CANCELED_ARCHIVES);
     }
 
     public static void restore(Context context, ReadingProgress.RestoreAction action) throws IOException {

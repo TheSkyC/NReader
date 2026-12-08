@@ -260,6 +260,45 @@ public class ArchivePublisherTest {
     }
 
     @Test
+    public void discardIncompleteOnlyRemovesPagesFromItsOwnPublication() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 411);
+        String token = "0123456789abcdef0123456789abcdef";
+        File existing = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(existing.mkdirs());
+        File existingPage = page(existing, "1.png");
+        File incomplete = new File(Global.DOWNLOADFOLDER,
+            gallery.getPathTitle() + GalleryDownloaderV2.DUPLICATE_EXTENSION + 1);
+        assertTrue(incomplete.mkdirs());
+        assertTrue(new File(incomplete, "." + gallery.getId()).createNewFile());
+        java.nio.file.Files.write(new File(incomplete, ".nreader-publish-" + token).toPath(), new byte[]{2});
+        File incompletePage = page(incomplete, "1.png");
+        File unrelated = page(incomplete, "notes.png");
+
+        ArchivePublisher.discardIncomplete(gallery.getId(), token);
+
+        assertTrue(existingPage.isFile());
+        assertFalse(incompletePage.exists());
+        assertTrue(new File(incomplete, "." + gallery.getId()).isFile());
+        assertTrue(unrelated.isFile());
+    }
+
+    @Test
+    public void discardLegacyMarkerPreservesPagesOfUnverifiedOwnership() throws Exception {
+        Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 412);
+        String token = "0123456789abcdef0123456789abcdef";
+        File existing = new File(Global.DOWNLOADFOLDER, gallery.getPathTitle());
+        assertTrue(existing.mkdirs());
+        File existingPage = page(existing, "1.png");
+        File marker = new File(existing, ".nreader-publish-" + token);
+        assertTrue(marker.createNewFile());
+
+        ArchivePublisher.discardIncomplete(gallery.getId(), token);
+
+        assertTrue(existingPage.isFile());
+        assertFalse(marker.exists());
+    }
+
+    @Test
     public void progressCallbackFailureRollsBackPublishedPages() throws Exception {
         Gallery gallery = gallery(RuntimeEnvironment.getApplication(), 406);
         File staging = folder.newFolder("callback-staging");

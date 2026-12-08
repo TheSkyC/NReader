@@ -597,7 +597,7 @@ public class DownloadQueueRecoveryTest {
             assertEquals(DownloadFailure.INVALID_DATA, restored.getFailure());
             assertFalse(restored.hasData());
             assertFalse(restored.canRetry());
-            assertFalse(restored.canStop());
+            assertTrue(restored.canStop());
             boolean canRetryResume = galleryId < 733;
             assertEquals("archive recovery retry state for " + galleryId,
                 canRetryResume, restored.canRetryArchiveResume());

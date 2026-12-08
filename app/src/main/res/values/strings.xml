@@ -825,6 +825,7 @@
     <string name="pause_download">Pause download</string>
     <string name="download_failed">Failed</string>
     <string name="download_stopped">Download stopped</string>
+    <string name="download_cleanup_failed">Could not remove the download. Check storage access and try again.</string>
     <string name="download_error_authentication">Access was denied. Check your sign-in and API key before retrying.</string>
     <string name="download_error_rate_limit">The server limited requests. Wait before retrying this task.</string>
     <string name="download_error_storage">Unable to write pages. Check free space and storage access before retrying.</string>

@@ -872,6 +872,7 @@
     <string name="instant_page_turn">Virada de página instantânea</string>
     <string name="instant_page_turn_summary">Pular a animação ao usar botões ou saltar para uma página. Os gestos de deslizar permanecem iguais.</string>
     <string name="download_stopped">Download interrompido</string>
+    <string name="download_cleanup_failed">Não foi possível remover o download. Verifique o acesso ao armazenamento e tente novamente.</string>
     <string name="download_repair">Verificar e reparar páginas</string>
     <string name="download_repair_start">Reparar páginas</string>
     <string name="download_repair_pages">Ausentes (%1$d): %2$s\nDanificadas (%3$d): %4$s</string>

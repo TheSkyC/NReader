@@ -52,16 +52,16 @@ public class DownloadQueue {
         return true;
     }
 
-    public static void addRestored(GalleryDownloaderManager task) {
+    public static boolean addRestored(GalleryDownloaderManager task) {
         int id = task.downloader().getId();
         while (true) {
             DeferredDownloadCleanup.beforeNewTask(id);
             synchronized (DownloadQueue.class) {
                 if (DeferredDownloadCleanup.hasPending(id)) continue;
                 for (GalleryDownloaderManager current : downloadQueue)
-                    if (current.downloader().getId() == id) return;
+                    if (current.downloader().getId() == id) return false;
                 downloadQueue.add(task);
-                return;
+                return true;
             }
         }
     }

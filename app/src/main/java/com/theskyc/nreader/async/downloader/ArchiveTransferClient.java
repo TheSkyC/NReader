@@ -103,7 +103,9 @@ public final class ArchiveTransferClient {
         if (!canonicalArchiveRoot.getPath().equals(archiveRoot.getPath()))
             throw new IOException("Archive staging directory is unsafe");
         File staging = new File(canonicalArchiveRoot, stagingId);
-        if (!staging.exists()) return;
+        if (java.nio.file.Files.notExists(staging.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+        if (!java.nio.file.Files.isDirectory(staging.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Archive staging directory is inaccessible or unsafe");
         File canonicalStaging = staging.getCanonicalFile();
         if (!canonicalStaging.getParentFile().equals(canonicalArchiveRoot)
             || !canonicalStaging.getName().equals(stagingId))

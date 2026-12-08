@@ -872,6 +872,7 @@
     <string name="instant_page_turn">Sofortiger Seitenwechsel</string>
     <string name="instant_page_turn_summary">Animation beim Seitenwechsel über Schaltflächen oder Seitensprünge überspringen. Wischgesten bleiben unverändert.</string>
     <string name="download_stopped">Download angehalten</string>
+    <string name="download_cleanup_failed">Download konnte nicht entfernt werden. Prüfe den Speicherzugriff und versuche es erneut.</string>
     <string name="download_repair">Seiten prüfen und reparieren</string>
     <string name="download_repair_start">Seiten reparieren</string>
     <string name="download_repair_pages">Fehlend (%1$d): %2$s\nBeschädigt (%3$d): %4$s</string>

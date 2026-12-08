@@ -869,6 +869,7 @@
     <string name="instant_page_turn">ページを即座に切り替える</string>
     <string name="instant_page_turn_summary">ボタンやページ移動時のアニメーションを省略します。スワイプ操作には影響しません。</string>
     <string name="download_stopped">ダウンロードを停止しました</string>
+    <string name="download_cleanup_failed">ダウンロードを削除できませんでした。ストレージへのアクセスを確認して、もう一度お試しください。</string>
     <string name="download_repair">ページを確認して修復</string>
     <string name="download_repair_start">ページを修復</string>
     <string name="download_repair_pages">不足（%1$d）：%2$s\n破損（%3$d）：%4$s</string>
