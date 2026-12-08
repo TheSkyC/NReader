@@ -2,7 +2,6 @@
 package com.theskyc.nreader.settings;
 
 import android.content.Context;
-import android.util.AtomicFile;
 
 import androidx.annotation.NonNull;
 
@@ -14,6 +13,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 
@@ -29,23 +30,22 @@ public final class ProxyStore {
     private static final int IV_LENGTH = 12;
     private static final int MAX_FILE_BYTES = 32 * 1024;
     private static final Object LOCK = new Object();
-    private final AtomicFile file;
+    private final File file;
     private final KeyProvider keys;
 
     public ProxyStore(@NonNull Context context) {
         File directory = context.getNoBackupFilesDir();
         if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("Unable to create proxy storage");
-        file = new AtomicFile(new File(directory, "proxy.v1"));
+        file = new File(directory, "proxy.v1");
         keys = ProxyStore::androidKey;
     }
 
     @NonNull
     public ProxyConfiguration load() throws IOException {
         synchronized (LOCK) {
-            File base = file.getBaseFile();
-            if (!base.exists() && !new File(base.getPath() + ".bak").exists())
-                return ProxyConfiguration.followSystem(0L);
-            try (FileInputStream input = file.openRead(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            recoverLegacyBackup();
+            if (!file.exists()) return ProxyConfiguration.followSystem(0L);
+            try (FileInputStream input = new FileInputStream(file); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[1024];
                 int read;
                 while ((read = input.read(buffer)) != -1) {
@@ -92,20 +92,31 @@ public final class ProxyStore {
                 byte[] iv = cipher.getIV();
                 cipher.updateAAD(HEADER);
                 byte[] encrypted = cipher.doFinal(plain);
-                FileOutputStream output = null;
+                recoverLegacyBackup();
+                File pending = new File(file.getPath() + ".new");
                 try {
-                    output = file.startWrite();
-                    output.write(HEADER);
-                    output.write(iv);
-                    output.write(encrypted);
-                    file.finishWrite(output);
-                } catch (IOException exception) {
-                    if (output != null) file.failWrite(output);
-                    throw exception;
+                    try (FileOutputStream output = new FileOutputStream(pending)) {
+                        output.write(HEADER);
+                        output.write(iv);
+                        output.write(encrypted);
+                        output.getFD().sync();
+                    }
+                    Files.move(pending.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+                } finally {
+                    Files.deleteIfExists(pending.toPath());
                 }
             } catch (GeneralSecurityException | org.json.JSONException exception) {
                 throw new IOException("Unable to save proxy settings", exception);
             }
+        }
+    }
+
+    private void recoverLegacyBackup() throws IOException {
+        File backup = new File(file.getPath() + ".bak");
+        if (backup.exists()) {
+            Files.move(backup.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

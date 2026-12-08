@@ -39,6 +39,43 @@ import java.util.zip.ZipInputStream;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStoreDeviceTest {
+    @Test public void failedWritePreservesCommittedSnapshotAndLegacyBackupRecovers() throws Exception {
+        Context base = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File directory = Files.createTempDirectory(base.getCacheDir().toPath(), "proxy-commit-test-").toFile();
+        Context context = new ContextWrapper(base) {
+            @Override public File getNoBackupFilesDir() { return directory; }
+        };
+        File pending = new File(directory, "proxy.v1.new");
+        File committed = new File(directory, "proxy.v1");
+        try {
+            ProxyStore store = new ProxyStore(context);
+            store.save(ProxyConfiguration.http("proxy.invalid", 8080, "user", "secret", 1L));
+            byte[] previous = Files.readAllBytes(committed.toPath());
+            assertTrue(pending.mkdir());
+            assertTrue(new File(pending, "block-write").createNewFile());
+            assertThrows(IOException.class, () -> store.save(ProxyConfiguration.direct(2L)));
+            assertTrue(Arrays.equals(previous, Files.readAllBytes(committed.toPath())));
+            assertEquals(ProxyConfiguration.Mode.HTTP, store.load().mode);
+            Files.delete(new File(pending, "block-write").toPath());
+            Files.delete(pending.toPath());
+            Files.move(committed.toPath(), new File(directory, "proxy.v1.bak").toPath());
+            Files.write(committed.toPath(), new byte[] { 0 });
+            assertEquals(1L, new ProxyStore(context).load().version);
+            store.save(ProxyConfiguration.direct(2L));
+            assertEquals(ProxyConfiguration.Mode.DIRECT, new ProxyStore(context).load().mode);
+            Files.delete(committed.toPath());
+            assertTrue(committed.mkdir());
+            assertTrue(new File(committed, "block-rename").createNewFile());
+            assertThrows(IOException.class, () -> store.save(ProxyConfiguration.direct(3L)));
+            assertFalse(pending.exists());
+        } finally {
+            try (java.util.stream.Stream<java.nio.file.Path> paths = Files.walk(directory.toPath())) {
+                for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths.sorted(Comparator.reverseOrder())::iterator)
+                    Files.deleteIfExists(path);
+            }
+        }
+    }
+
     @Test public void manualRestorePreservesCurrentProxy() throws Exception {
         Context base = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(base.getPackageName().endsWith(".tagbenchmark"));
