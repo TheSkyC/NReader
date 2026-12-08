@@ -487,7 +487,7 @@ public class Global {
     }
 
     @NonNull
-    public static ProxyConfiguration getProxyConfiguration(@NonNull Context context) {
+    public static synchronized ProxyConfiguration getProxyConfiguration(@NonNull Context context) {
         if (!proxyInitialized) initProxyConfiguration(context);
         return proxyConfiguration;
     }
@@ -531,12 +531,12 @@ public class Global {
     }
 
     @NonNull
-    public static OkHttpClient.Builder applyProxy(@NonNull OkHttpClient.Builder builder) {
+    public static synchronized OkHttpClient.Builder applyProxy(@NonNull OkHttpClient.Builder builder) {
         return proxyConfiguration.applyTo(builder);
     }
 
     @NonNull
-    public static OkHttpClient.Builder applyProxy(@NonNull Context context, @NonNull OkHttpClient.Builder builder) {
+    public static synchronized OkHttpClient.Builder applyProxy(@NonNull Context context, @NonNull OkHttpClient.Builder builder) {
         getProxyConfiguration(context.getApplicationContext());
         return proxyConfiguration.applyTo(builder);
     }
