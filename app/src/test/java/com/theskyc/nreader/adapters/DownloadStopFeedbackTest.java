@@ -99,6 +99,7 @@ public class DownloadStopFeedbackTest {
         assertNotNull(findAction(content));
 
         FeedbackCenter.detach(activity);
+        shadowOf(Looper.getMainLooper()).idle();
         awaitCleanup();
 
         assertFalse(page.exists());
