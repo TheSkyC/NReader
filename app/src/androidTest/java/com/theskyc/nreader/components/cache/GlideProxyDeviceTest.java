@@ -15,9 +15,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader;
 import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.load.model.GlideUrl;
 import com.bumptech.glide.request.FutureTarget;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
@@ -29,8 +31,12 @@ import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -40,8 +46,85 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import javax.net.ssl.SSLServerSocket;
+
+import okhttp3.OkHttpClient;
+import okhttp3.tls.HandshakeCertificates;
+import okhttp3.tls.HeldCertificate;
+
 @RunWith(AndroidJUnit4.class)
 public class GlideProxyDeviceTest {
+    @Test public void httpsGlideLoadsThroughCurrentRoute() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        HeldCertificate certificate = new HeldCertificate.Builder().addSubjectAlternativeName("localhost").build();
+        HandshakeCertificates serverCertificates = new HandshakeCertificates.Builder().heldCertificate(certificate).build();
+        HandshakeCertificates clientCertificates = new HandshakeCertificates.Builder()
+            .addTrustedCertificate(certificate.certificate()).build();
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        ExecutorService server = Executors.newCachedThreadPool();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        Glide glide = Glide.get(context);
+        glide.getRegistry().replace(GlideUrl.class, InputStream.class,
+            new OkHttpUrlLoader.Factory(new ProxyImageCallFactory(() -> Global.getProxyConfiguration(context),
+                () -> new OkHttpClient.Builder().sslSocketFactory(clientCertificates.sslSocketFactory(),
+                    clientCertificates.trustManager()))));
+        try (SSLServerSocket origin = (SSLServerSocket) serverCertificates.sslContext()
+                 .getServerSocketFactory().createServerSocket();
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            origin.bind(new InetSocketAddress(loopback, 0));
+            origin.setSoTimeout(10000);
+            proxy.setSoTimeout(10000);
+            String url = "https://localhost:" + origin.getLocalPort() + "/image.png";
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            Future<String> direct = server.submit(() -> respond(origin));
+            load(context, url);
+            assertTrue(direct.get(10, TimeUnit.SECONDS).startsWith("GET /image.png "));
+
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            Future<String> originRequest = server.submit(() -> respond(origin));
+            Future<String> proxyRequest = server.submit(() -> {
+                try (Socket downstream = proxy.accept()) {
+                    downstream.setSoTimeout(10000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(downstream.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    try (Socket upstream = new Socket(loopback, origin.getLocalPort())) {
+                        upstream.setSoTimeout(10000);
+                        downstream.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                        downstream.getOutputStream().flush();
+                        server.submit(() -> {
+                            try { copy(downstream.getInputStream(), upstream.getOutputStream()); }
+                            catch (IOException ignored) { }
+                        });
+                        copy(upstream.getInputStream(), downstream.getOutputStream());
+                    }
+                    return request;
+                }
+            });
+            load(context, url);
+            assertTrue(proxyRequest.get(10, TimeUnit.SECONDS).startsWith("CONNECT localhost:" + origin.getLocalPort() + " "));
+            assertTrue(originRequest.get(10, TimeUnit.SECONDS).startsWith("GET /image.png "));
+        } finally {
+            glide.getRegistry().replace(GlideUrl.class, InputStream.class,
+                new OkHttpUrlLoader.Factory(new ProxyImageCallFactory(() -> Global.getProxyConfiguration(context))));
+            server.shutdownNow();
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    private static void copy(InputStream input, OutputStream output) throws IOException {
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+            output.flush();
+        }
+    }
+
     @Test public void glideLoadsThroughTheCurrentRoute() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));

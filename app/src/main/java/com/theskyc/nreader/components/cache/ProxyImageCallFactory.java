@@ -13,11 +13,17 @@ import okhttp3.Request;
 
 final class ProxyImageCallFactory implements Call.Factory {
     private final Supplier<ProxyConfiguration> configurations;
+    private final Supplier<OkHttpClient.Builder> builders;
     private ProxyConfiguration configuration;
     private OkHttpClient client;
 
     ProxyImageCallFactory(Supplier<ProxyConfiguration> configurations) {
+        this(configurations, OkHttpClient.Builder::new);
+    }
+
+    ProxyImageCallFactory(Supplier<ProxyConfiguration> configurations, Supplier<OkHttpClient.Builder> builders) {
         this.configurations = configurations;
+        this.builders = builders;
     }
 
     @NonNull
@@ -28,7 +34,7 @@ final class ProxyImageCallFactory implements Call.Factory {
 
     synchronized OkHttpClient clientFor(ProxyConfiguration current) {
         if (current != configuration) {
-            client = current.applyTo(new OkHttpClient.Builder())
+            client = current.applyTo(builders.get())
                 .addNetworkInterceptor(new ReaderPrefetchByteLimitInterceptor())
                 .build();
             configuration = current;
