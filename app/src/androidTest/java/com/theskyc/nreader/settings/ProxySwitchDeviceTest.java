@@ -19,11 +19,19 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
+import java.net.Proxy;
+import java.net.ProxySelector;
 import java.net.ServerSocket;
+import java.net.SocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,6 +45,61 @@ import okhttp3.Response;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxySwitchDeviceTest {
+    @Test public void followSystemUsesDefaultProxySelectorAndDirectBypassesIt() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        ProxySelector oldSelector = ProxySelector.getDefault();
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (ServerSocket systemProxy = new ServerSocket(0, 1, loopback)) {
+            systemProxy.setSoTimeout(5000);
+            ProxySelector.setDefault(new ProxySelector() {
+                @Override public List<Proxy> select(URI uri) {
+                    return Collections.singletonList(new Proxy(Proxy.Type.HTTP,
+                        new java.net.InetSocketAddress("127.0.0.1", systemProxy.getLocalPort())));
+                }
+
+                @Override public void connectFailed(URI uri, SocketAddress address, IOException exception) { }
+            });
+            Global.saveProxyConfiguration(context, ProxyConfiguration.followSystem(0L));
+            OkHttpClient followSystem = Global.getClient(context);
+            Future<String> observed = worker.submit(() -> readAndRespond(systemProxy));
+            assertThrows(IOException.class, () -> followSystem.newCall(new Request.Builder()
+                .url("https://system-proxy-fixture.invalid/resource").build()).execute());
+            assertTrue(observed.get(5, TimeUnit.SECONDS).startsWith(
+                "CONNECT system-proxy-fixture.invalid:443 "));
+
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            OkHttpClient direct = Global.getClient(context);
+            assertEquals(java.net.Proxy.NO_PROXY, direct.proxy());
+            Request directRequest = new Request.Builder().url("https://system-proxy-fixture.invalid/resource").build();
+            try {
+                direct.newCall(directRequest).execute().close();
+                throw new AssertionError("Direct mode unexpectedly reached the system proxy");
+            } catch (IOException expected) { }
+            systemProxy.setSoTimeout(500);
+            assertThrows(SocketTimeoutException.class, systemProxy::accept);
+        } finally {
+            worker.shutdownNow();
+            Global.saveProxyConfiguration(context, previous);
+            ProxySelector.setDefault(oldSelector);
+        }
+    }
+
+    private static String readAndRespond(ServerSocket proxy) throws Exception {
+        try (Socket socket = proxy.accept()) {
+            socket.setSoTimeout(5000);
+            BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            String firstLine = input.readLine();
+            String line;
+            while ((line = input.readLine()) != null && !line.isEmpty()) { }
+            socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                .getBytes(StandardCharsets.US_ASCII));
+            return firstLine;
+        }
+    }
+
     @Test public void accountInitializationFailureDoesNotUndoSavedProxy() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
