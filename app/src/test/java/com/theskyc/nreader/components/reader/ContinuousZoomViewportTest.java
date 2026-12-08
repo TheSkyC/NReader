@@ -5,9 +5,12 @@ import android.app.Activity;
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
@@ -21,6 +24,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
@@ -31,6 +35,38 @@ import static org.junit.Assert.assertTrue;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class ContinuousZoomViewportTest {
+    @Test
+    public void tappingTheViewportKeepsAutoScrollActiveButDraggingPausesIt() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ContinuousZoomViewport viewport = new ContinuousZoomViewport(activity, null);
+        viewport.setLayoutManager(new LinearLayoutManager(activity));
+        activity.setContentView(viewport);
+        layoutViewport(viewport);
+        java.util.concurrent.atomic.AtomicInteger taps = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger pauses = new java.util.concurrent.atomic.AtomicInteger();
+        viewport.setOnAutoScrollTapListener(taps::incrementAndGet);
+        viewport.setOnManualGestureListener(() -> {
+            pauses.incrementAndGet();
+            viewport.setOnAutoScrollTapListener(null);
+        });
+        long now = SystemClock.uptimeMillis();
+        dispatchPointers(viewport, now, MotionEvent.ACTION_DOWN, 300, 200, 0, 0, 1);
+        dispatchPointers(viewport, now + 10, MotionEvent.ACTION_UP, 300, 200, 0, 0, 1);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(ViewConfiguration.getDoubleTapTimeout(),
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(1, taps.get());
+        assertEquals(0, pauses.get());
+
+        now = SystemClock.uptimeMillis() + 20;
+        dispatchPointers(viewport, now, MotionEvent.ACTION_DOWN, 300, 200, 0, 0, 1);
+        dispatchPointers(viewport, now + 30, MotionEvent.ACTION_MOVE, 300, 360, 0, 0, 1);
+        dispatchPointers(viewport, now + 60, MotionEvent.ACTION_UP, 300, 360, 0, 0, 1);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(ViewConfiguration.getDoubleTapTimeout(),
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(1, taps.get());
+        assertEquals(1, pauses.get());
+    }
+
     @Test
     public void resizingKeepsImagePointUnderTheFocus() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
