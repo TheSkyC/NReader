@@ -34,8 +34,8 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
@@ -66,9 +66,8 @@ public class DownloadStopFeedbackTest {
     @After
     public void tearDown() throws Exception {
         FeedbackCenter.onProcessBackground();
-        shadowOf(Looper.getMainLooper()).idle();
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        awaitStopFeedback();
+        awaitCleanup();
         controller.pause().stop().destroy();
         database.close();
         Global.recursiveDelete(root);
@@ -82,9 +81,8 @@ public class DownloadStopFeedbackTest {
         FeedbackCenter.onProcessBackground();
 
         GalleryCardActions.stopDownload(activity, manager.downloader());
-        shadowOf(Looper.getMainLooper()).idle();
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        awaitStopFeedback();
+        awaitCleanup();
 
         assertFalse(page.exists());
     }
@@ -94,15 +92,14 @@ public class DownloadStopFeedbackTest {
         GalleryDownloaderManager manager = managerWithPage(136);
         File page = new File(manager.downloader().getFolder(), "001.png");
         GalleryCardActions.stopDownload(activity, manager.downloader());
+        awaitStopFeedback();
         View content = activity.findViewById(android.R.id.content);
         assertNotNull(com.theskyc.nreader.FeedbackTestSupport.findText(
             content, activity.getString(R.string.download_stopped)));
         assertNotNull(findAction(content));
 
         FeedbackCenter.detach(activity);
-        shadowOf(Looper.getMainLooper()).idle();
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+        awaitCleanup();
 
         assertFalse(page.exists());
     }
@@ -120,14 +117,13 @@ public class DownloadStopFeedbackTest {
             GalleryDownloaderManager manager = managerWithPage(137);
             File page = new File(manager.downloader().getFolder(), "001.png");
             GalleryCardActions.stopDownload(activity, manager.downloader());
+            awaitStopFeedback();
             MaterialButton action = findAction(activity.findViewById(android.R.id.content));
             assertNotNull(action);
 
             action.performClick();
             action.performClick();
-            shadowOf(Looper.getMainLooper()).idle();
-            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
-            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            awaitCleanup();
             CountDownLatch stored = new CountDownLatch(1);
             DownloadTaskStore.execute(stored::countDown);
             assertTrue(stored.await(5, TimeUnit.SECONDS));
@@ -140,6 +136,15 @@ public class DownloadStopFeedbackTest {
             workerLock.unlock();
             workExecutor.shutdownNow();
         }
+    }
+
+    private void awaitStopFeedback() throws Exception {
+        awaitCleanup();
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private void awaitCleanup() throws Exception {
+        cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
     }
 
     private GalleryDownloaderManager managerWithPage(int id) throws Exception {
