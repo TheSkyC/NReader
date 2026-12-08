@@ -629,27 +629,35 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
         builder.setTitle(R.string.delete_galleries).setMessage(getGalleryTitles(selected));
         builder.setPositiveButton(R.string.yes, (dialog, which) -> {
             deselectAll();
-            ArrayList<LocalGallery> local = new ArrayList<>();
+            Set<File> local = new HashSet<>();
             for (Object o : selected) {
                 if (o instanceof LocalGallery) {
-                    local.add((LocalGallery) o);
+                    local.add(((LocalGallery) o).getDirectory().getAbsoluteFile());
                 } else if (o instanceof GalleryDownloaderV2) {
                     GalleryDownloaderV2 task = (GalleryDownloaderV2) o;
                     DownloadQueue.remove(task, true);
-                    task.observeCancellation(completed -> {
-                        if (!completed && task.getStatus() != GalleryDownloaderV2.Status.FINISHED) showDeleteFailed();
-                    });
+                    if (task.getStatus() == GalleryDownloaderV2.Status.FINISHED) {
+                        if (task.getDownloadMode() == GalleryDownloaderV2.DownloadMode.PAGES
+                            && task.getFolder() != null) {
+                            local.add(task.getFolder().getAbsoluteFile());
+                        }
+                    } else {
+                        task.observeCancellation(completed -> {
+                            if (!completed) showDeleteFailed();
+                        });
+                    }
                 }
             }
             if (!local.isEmpty()) new Thread(() -> {
-                ArrayList<LocalGallery> deleted = new ArrayList<>();
-                for (LocalGallery gallery : local)
-                    if (Global.deleteLocalGallery(gallery.getDirectory())) deleted.add(gallery);
+                Set<File> deleted = new HashSet<>();
+                for (File folder : local)
+                    if (Global.deleteLocalGallery(folder)) deleted.add(folder);
                 com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
                 context.runOnUiThread(() -> {
                     if (context.isFinishing() || context.isDestroyed()) return;
-                    dataset.removeAll(deleted);
-                    filter.removeAll(deleted);
+                    dataset.removeIf(gallery -> deleted.contains(gallery.getDirectory().getAbsoluteFile()));
+                    filter.removeIf(item -> item instanceof LocalGallery
+                        && deleted.contains(((LocalGallery) item).getDirectory().getAbsoluteFile()));
                     listRevision.incrementAndGet();
                     notifyDataSetChanged();
                     if (deleted.size() != local.size()) showDeleteFailed();

@@ -371,6 +371,10 @@ binding. Page downloads remain available. ZIP cancellation cleans only its own
 staging and incomplete publication and preserves existing completed galleries.
 For older publications whose marker does not establish page ownership,
 cancellation preserves the existing directory contents and removes the task.
+Batch delete keeps the selection from the confirmation dialog. If a selected
+page download finishes before confirmation, its completed folder is deleted.
+If a selected ZIP task finishes before confirmation, its published gallery is
+kept and can be deleted by selecting the gallery itself.
 The archive request boundary binds a single POST to the verified active account,
 task instance and current storage generation. It journals the attempt before
 sending, disables redirects and automatic connection retries, and uses a

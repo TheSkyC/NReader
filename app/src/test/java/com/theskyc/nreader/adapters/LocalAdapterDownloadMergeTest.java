@@ -41,6 +41,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -534,6 +535,14 @@ public class LocalAdapterDownloadMergeTest {
     }
 
     @Test public void completingDuringDeleteConfirmationDeletesOnlySelectedGallery() throws Exception {
+        confirmDeletionAfterCompletion(GalleryDownloaderV2.DownloadMode.PAGES);
+    }
+
+    @Test public void archiveCompletingDuringDeleteConfirmationKeepsPublishedGallery() throws Exception {
+        confirmDeletionAfterCompletion(GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP);
+    }
+
+    private void confirmDeletionAfterCompletion(GalleryDownloaderV2.DownloadMode mode) throws Exception {
         LocalActivity activity = Robolectric.buildActivity(LocalActivity.class).get();
         activity.setTheme(R.style.AppTheme_Material3);
         Global.initFromShared(activity);
@@ -543,6 +552,7 @@ public class LocalAdapterDownloadMergeTest {
         assertTrue(new File(survivor, "1.jpg").createNewFile());
         GalleryDownloaderV2 task = new GalleryDownloaderV2(activity, "delete-completed", null, 111);
         ReflectionHelpers.setField(task, "folder", target);
+        ReflectionHelpers.setField(task, "downloadMode", mode);
         LocalGallery other = new LocalGallery(survivor, true);
         LocalAdapter adapter = new LocalAdapter(activity, new java.util.ArrayList<>(Collections.singletonList(other)));
         try {
@@ -562,12 +572,22 @@ public class LocalAdapterDownloadMergeTest {
             assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
             Shadows.shadowOf(Looper.getMainLooper()).idle();
 
-            assertFalse(target.exists());
             assertTrue(survivor.exists());
             assertTrue(adapter.getSelected().isEmpty());
             assertEquals(MultichoiceAdapter.Mode.NORMAL, adapter.getMode());
-            assertEquals(1, adapter.getItemCount());
-            assertEquals(other, adapter.getItemAt(0));
+            if (mode == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP) {
+                assertTrue(target.exists());
+                assertEquals(2, adapter.getItemCount());
+            } else {
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (adapter.getItemCount() != 1 && System.nanoTime() < deadline) {
+                    Thread.sleep(10);
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                }
+                assertFalse(target.exists());
+                assertEquals(1, adapter.getItemCount());
+                assertEquals(other, adapter.getItemAt(0));
+            }
         } finally {
             adapter.removeObserver();
         }
