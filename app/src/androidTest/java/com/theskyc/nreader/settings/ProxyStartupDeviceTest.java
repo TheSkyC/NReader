@@ -2,6 +2,8 @@
 package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
@@ -13,6 +15,8 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Spinner;
+import android.widget.CheckBox;
+import android.widget.EditText;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
@@ -47,6 +51,129 @@ import okhttp3.Request;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStartupDeviceTest {
+    @Test public void settingsRetainsAndClearsSavedProxyAuthentication() throws Exception {
+        android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        SQLiteDatabase previousDatabase = Database.getDatabase();
+        SQLiteDatabase database = SQLiteDatabase.create(null);
+        DatabaseHelper helper = new DatabaseHelper(context);
+        SettingsActivity activity = null;
+        try {
+            helper.onCreate(database);
+            Database.setDatabase(database);
+            Global.initFromShared(context);
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("proxy.invalid", 8080, "fixture-user", "fixture-password", 0));
+            activity = (SettingsActivity) instrumentation.startActivitySync(new Intent(context, SettingsActivity.class)
+                .putExtra("settings_screen", "settings_screen_downloads").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SettingsActivity screen = activity;
+            java.util.concurrent.atomic.AtomicReference<AlertDialog> opened = new java.util.concurrent.atomic.AtomicReference<>();
+            instrumentation.runOnMainSync(() -> {
+                GeneralPreferenceFragment fragment = (GeneralPreferenceFragment) screen.getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment);
+                fragment.findPreference(context.getString(R.string.preference_key_proxy)).performClick();
+                try {
+                    java.lang.reflect.Field field = GeneralPreferenceFragment.class.getDeclaredField("proxyDialog");
+                    field.setAccessible(true);
+                    AlertDialog dialog = (AlertDialog) field.get(fragment);
+                    opened.set(dialog);
+                    java.util.List<EditText> fields = new java.util.ArrayList<>();
+                    collectFields(dialog.getWindow().getDecorView(), fields);
+                    assertEquals(4, fields.size());
+                    assertEquals("fixture-user", fields.get(2).getText().toString());
+                    assertEquals("", fields.get(3).getText().toString());
+                    fields.get(0).setText("other-proxy.invalid");
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                assertEquals(2, findSpinner(opened.get().getWindow().getDecorView()).getSelectedItemPosition());
+                opened.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            long deadline = SystemClock.elapsedRealtime() + 10000;
+            while (!"other-proxy.invalid".equals(Global.getProxyConfiguration(context).host)
+                && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
+            ProxyConfiguration retained = new ProxyStore(context).load();
+            assertEquals("other-proxy.invalid", retained.host);
+            assertEquals("fixture-user", retained.username());
+            assertEquals("fixture-password", retained.password());
+            deadline = SystemClock.elapsedRealtime() + 10000;
+            while (opened.get().isShowing() && SystemClock.elapsedRealtime() < deadline) {
+                instrumentation.waitForIdleSync();
+                SystemClock.sleep(20);
+            }
+            assertFalse(opened.get().isShowing());
+            instrumentation.runOnMainSync(() -> {
+                GeneralPreferenceFragment fragment = (GeneralPreferenceFragment) screen.getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment);
+                fragment.findPreference(context.getString(R.string.preference_key_proxy)).performClick();
+                try {
+                    java.lang.reflect.Field field = GeneralPreferenceFragment.class.getDeclaredField("proxyDialog");
+                    field.setAccessible(true);
+                    AlertDialog dialog = (AlertDialog) field.get(fragment);
+                    opened.set(dialog);
+                    CheckBox clear = findCheckBox(dialog.getWindow().getDecorView());
+                    assertTrue(clear.isShown());
+                    clear.setChecked(true);
+                    java.util.List<EditText> fields = new java.util.ArrayList<>();
+                    collectFields(dialog.getWindow().getDecorView(), fields);
+                    assertFalse(fields.get(2).isEnabled());
+                    assertFalse(fields.get(3).isEnabled());
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                assertEquals(2, findSpinner(opened.get().getWindow().getDecorView()).getSelectedItemPosition());
+                opened.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            deadline = SystemClock.elapsedRealtime() + 10000;
+            while (Global.getProxyConfiguration(context).username() != null
+                && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
+            ProxyConfiguration cleared = new ProxyStore(context).load();
+            assertEquals("other-proxy.invalid", cleared.host);
+            assertNull(cleared.username());
+            assertNull(cleared.password());
+        } finally {
+            if (activity != null) {
+                SettingsActivity screen = activity;
+                instrumentation.runOnMainSync(screen::finishAndRemoveTask);
+            }
+            Global.saveProxyConfiguration(context, previous);
+            java.lang.reflect.Field databaseField = Database.class.getDeclaredField("database");
+            databaseField.setAccessible(true);
+            databaseField.set(null, previousDatabase);
+            Queries.setDb(previousDatabase);
+            helper.close();
+            database.close();
+        }
+    }
+
+    private static void collectFields(View view, java.util.List<EditText> fields) {
+        if (view instanceof EditText) fields.add((EditText) view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) collectFields(group.getChildAt(i), fields);
+        }
+    }
+
+    private static CheckBox findCheckBox(View view) {
+        if (view instanceof CheckBox) return (CheckBox) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                CheckBox found = findCheckBox(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Test public void lostKeyBlocksUntilExplicitRecovery() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
