@@ -731,9 +731,15 @@ public class Global {
 
     private static synchronized void loadNotificationChannels(@NonNull Context context) {
         LocaleList locales = context.getResources().getConfiguration().getLocales();
-        if (locales.equals(notificationChannelLocales)) return;
         NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
         if (notificationManager == null) return;
+        if (locales.equals(notificationChannelLocales)) {
+            List<String> channelIds = new ArrayList<>(4);
+            for (NotificationChannel channel : notificationManager.getNotificationChannels()) {
+                channelIds.add(channel.getId());
+            }
+            if (channelIds.containsAll(Arrays.asList(CHANNEL_ID1, CHANNEL_ID2, CHANNEL_ID3, CHANNEL_ID4))) return;
+        }
         NotificationChannel channel1 = new NotificationChannel(CHANNEL_ID1, context.getString(R.string.channel1_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel2 = new NotificationChannel(CHANNEL_ID2, context.getString(R.string.channel2_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel3 = new NotificationChannel(CHANNEL_ID3, context.getString(R.string.channel3_name), NotificationManager.IMPORTANCE_DEFAULT);
@@ -742,10 +748,7 @@ public class Global {
         channel2.setDescription(context.getString(R.string.channel2_description));
         channel3.setDescription(context.getString(R.string.channel3_description));
         channel4.setDescription(context.getString(R.string.channel4_description));
-        notificationManager.createNotificationChannel(channel1);
-        notificationManager.createNotificationChannel(channel2);
-        notificationManager.createNotificationChannel(channel3);
-        notificationManager.createNotificationChannel(channel4);
+        notificationManager.createNotificationChannels(Arrays.asList(channel1, channel2, channel3, channel4));
         notificationChannelLocales = locales;
     }
 
