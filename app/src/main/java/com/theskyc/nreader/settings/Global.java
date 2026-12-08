@@ -500,11 +500,16 @@ public class Global {
             configuration.port, configuration.username(), configuration.password(), proxyConfiguration.version + 1L);
         Context appContext = context.getApplicationContext();
         OkHttpClient nextClient = buildHttpClient(appContext, saved);
-        Login.isLogged(appContext);
         if (proxyStore == null) proxyStore = new ProxyStore(context.getApplicationContext());
         proxyStore.save(saved);
         client = nextClient;
         proxyConfiguration = saved;
+        try {
+            Login.isLogged(appContext);
+        } catch (RuntimeException exception) {
+            LogUtility.w("Unable to initialize account after proxy settings changed: "
+                + exception.getClass().getSimpleName());
+        }
     }
 
     /** Persists and publishes a proxy snapshot away from the UI thread. */

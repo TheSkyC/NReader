@@ -3,6 +3,7 @@ package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -36,6 +37,49 @@ import okhttp3.Response;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxySwitchDeviceTest {
+    @Test public void accountInitializationFailureDoesNotUndoSavedProxy() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assertNull(AccountRuntime.repository());
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        boolean[] accountAccessed = { false };
+        ProxyConfiguration.Mode[] modeDuringAccountSetup = { null };
+        OkHttpClient[] clientDuringAccountSetup = { null };
+        try {
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            OkHttpClient oldClient = Global.getClient(context);
+            Context failingContext = new ContextWrapper(context) {
+                @Override public Context getApplicationContext() { return this; }
+
+                @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                    if ("Auth".equals(name)) {
+                        accountAccessed[0] = true;
+                        modeDuringAccountSetup[0] = Global.getProxyConfiguration(context).mode;
+                        clientDuringAccountSetup[0] = Global.getClient(context);
+                        throw new IllegalStateException("Account setup failed");
+                    }
+                    return super.getSharedPreferences(name, mode);
+                }
+            };
+
+            Global.saveProxyConfiguration(failingContext,
+                ProxyConfiguration.http("proxy.invalid", 8080, null, null, 0L));
+            assertTrue(accountAccessed[0]);
+            ProxyConfiguration active = Global.getProxyConfiguration(context);
+            assertEquals(ProxyConfiguration.Mode.HTTP, active.mode);
+            assertEquals("proxy.invalid", active.host);
+            assertNotSame(oldClient, Global.getClient(context));
+            assertEquals(ProxyConfiguration.Mode.HTTP, modeDuringAccountSetup[0]);
+            assertSame(Global.getClient(context), clientDuringAccountSetup[0]);
+            ProxyConfiguration stored = new ProxyStore(context).load();
+            assertEquals(active.mode, stored.mode);
+            assertEquals(active.host, stored.host);
+            assertEquals(active.version, stored.version);
+        } finally {
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
     @Test public void clientPreparationFailurePreservesStoredAndActiveProxy() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
