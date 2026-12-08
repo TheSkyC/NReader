@@ -783,9 +783,9 @@ public class GalleryActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        skipFirstCommentsPrefetch = false;
         NetworkUtil.observe(imageNetworkObserver);
         onImageNetworkChanged(NetworkUtil.getType());
+        skipFirstCommentsPrefetch = false;
     }
 
     @Override
@@ -796,13 +796,13 @@ public class GalleryActivity extends BaseActivity {
 
     private void onImageNetworkChanged(NetworkUtil.ConnectionType type) {
         Global.DataUsageType currentPolicy = Global.getDownloadPolicy(type);
+        Global.DataUsageType previousPolicy = lastImagePolicy;
+        lastImagePolicy = currentPolicy;
         if (!skipFirstCommentsPrefetch && gallery != null && gallery.getId() > 0
             && currentPolicy != Global.DataUsageType.NONE) {
             if (commentsWaitingForNetwork) loadComments(commentsRequestedPage);
             else loadInitialComments();
         }
-        Global.DataUsageType previousPolicy = lastImagePolicy;
-        lastImagePolicy = currentPolicy;
         if (previousPolicy != Global.DataUsageType.NONE || currentPolicy == Global.DataUsageType.NONE
             || Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
         if (detailsAdapter != null) detailsAdapter.reloadAttachedImages(detailsList);
@@ -962,9 +962,9 @@ public class GalleryActivity extends BaseActivity {
             commentsAdapter = new CommentAdapter(this, previous.comments, true);
             commentsList.setAdapter(commentsAdapter);
             commentsList.getLayoutManager().onRestoreInstanceState(previous.layoutState);
-            commentsInitialLoadStarted = true;
             updateCommentActions();
             commentsLoaded = true;
+            commentsInitialLoadStarted = true;
             commentsPage = previous.page;
             commentsPages = previous.pages;
             commentsRestoredPendingPage = previous.pendingPage;
@@ -1042,6 +1042,8 @@ public class GalleryActivity extends BaseActivity {
         applyPendingDetailRefresh();
         if (index == 2) loadInitialComments();
         supportInvalidateOptionsMenu();
+    }
+
     private void loadInitialComments() {
         if (commentsLoading) return;
         if (commentsRestoredPendingPage > 0 && displayedTab == 2) {
@@ -1053,12 +1055,10 @@ public class GalleryActivity extends BaseActivity {
         }
     }
 
-    }
-
-        commentsInitialLoadStarted = true;
-        commentsWaitingForNetwork = false;
     private void loadComments(int page) {
         if (commentsLoading) return;
+        commentsInitialLoadStarted = true;
+        commentsWaitingForNetwork = false;
         TextView message = findViewById(R.id.comments_message);
         View retry = findViewById(R.id.comments_retry);
         if (gallery.getId() <= 0) {
@@ -1087,10 +1087,12 @@ public class GalleryActivity extends BaseActivity {
     private static final class CommentsResultCallback implements CommentsFetcher.Callback {
         private final WeakReference<GalleryActivity> activity;
         private final int page;
+        private final long generation;
 
         CommentsResultCallback(GalleryActivity activity, int page, long generation) {
             this.activity = new WeakReference<>(activity);
             this.page = page;
+            this.generation = generation;
         }
 
         @Override
