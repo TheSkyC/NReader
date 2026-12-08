@@ -7,9 +7,24 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
 import android.content.Context;
+import android.content.Intent;
+import android.database.sqlite.SQLiteDatabase;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Spinner;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.preference.Preference;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.SettingsActivity;
+import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.components.views.GeneralPreferenceFragment;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -31,6 +46,87 @@ import okhttp3.Request;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxyStartupDeviceTest {
+    @Test public void damagedConfigurationCanBeRecoveredInSettings() throws Exception {
+        android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        java.lang.reflect.Field initialized = Global.class.getDeclaredField("proxyInitialized");
+        initialized.setAccessible(true);
+        assumeFalse("Run this test in a fresh instrumentation process", initialized.getBoolean(null));
+        ProxyStore store = new ProxyStore(context);
+        ProxyConfiguration previous = store.load();
+        SQLiteDatabase previousDatabase = Database.getDatabase();
+        SettingsActivity activity = null;
+        SQLiteDatabase database = SQLiteDatabase.create(null);
+        DatabaseHelper helper = new DatabaseHelper(context);
+        try {
+            helper.onCreate(database);
+            Database.setDatabase(database);
+            store.save(ProxyConfiguration.http("proxy.invalid", 8080, null, null, 42));
+            try (FileOutputStream output = new FileOutputStream(new File(context.getNoBackupFilesDir(), "proxy.v1"))) {
+                output.write(new byte[] { 'N', 'R', 'P', 1, 0 });
+            }
+            Global.initFromShared(context);
+            assertEquals(ProxyConfiguration.Mode.UNAVAILABLE, Global.getProxyConfiguration(context).mode);
+            activity = (SettingsActivity) instrumentation.startActivitySync(new Intent(context, SettingsActivity.class)
+                .putExtra("settings_screen", "settings_screen_downloads").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SettingsActivity screen = activity;
+            java.util.concurrent.atomic.AtomicReference<AlertDialog> opened = new java.util.concurrent.atomic.AtomicReference<>();
+            instrumentation.runOnMainSync(() -> {
+                GeneralPreferenceFragment fragment = (GeneralPreferenceFragment) screen.getSupportFragmentManager()
+                    .findFragmentById(R.id.fragment);
+                Preference preference = fragment.findPreference(context.getString(R.string.preference_key_proxy));
+                assertEquals(context.getString(R.string.proxy_configuration_unavailable), preference.getSummary().toString());
+                preference.performClick();
+                try {
+                    java.lang.reflect.Field field = GeneralPreferenceFragment.class.getDeclaredField("proxyDialog");
+                    field.setAccessible(true);
+                    AlertDialog dialog = (AlertDialog) field.get(fragment);
+                    opened.set(dialog);
+                    Spinner mode = findSpinner(dialog.getWindow().getDecorView());
+                    assertEquals(3, mode.getSelectedItemPosition());
+                    mode.setSelection(1);
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                assertEquals(1, findSpinner(opened.get().getWindow().getDecorView()).getSelectedItemPosition());
+                opened.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            long deadline = SystemClock.elapsedRealtime() + 10000;
+            while (Global.getProxyConfiguration(context).mode != ProxyConfiguration.Mode.DIRECT
+                && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
+            assertEquals(ProxyConfiguration.Mode.DIRECT, Global.getProxyConfiguration(context).mode);
+            assertEquals(ProxyConfiguration.Mode.DIRECT, new ProxyStore(context).load().mode);
+        } finally {
+            if (activity != null) {
+                SettingsActivity screen = activity;
+                instrumentation.runOnMainSync(screen::finishAndRemoveTask);
+            }
+            Global.saveProxyConfiguration(context, previous);
+            java.lang.reflect.Field databaseField = Database.class.getDeclaredField("database");
+            databaseField.setAccessible(true);
+            databaseField.set(null, previousDatabase);
+            Queries.setDb(previousDatabase);
+            helper.close();
+            database.close();
+        }
+    }
+
+    private static Spinner findSpinner(View view) {
+        if (view instanceof Spinner) return (Spinner) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                Spinner found = findSpinner(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Test public void damagedStoredConfigurationBlocksStartupUntilExplicitRecovery() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
