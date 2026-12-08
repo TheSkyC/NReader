@@ -79,6 +79,12 @@ public class UpdateProxyDeviceTest {
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager())
             .callTimeout(15, TimeUnit.SECONDS).followSslRedirects(false).build();
         ProxyConfiguration previous = Global.getProxyConfiguration(target);
+        java.lang.reflect.Field proxyInitialized = Global.class.getDeclaredField("proxyInitialized");
+        proxyInitialized.setAccessible(true);
+        java.lang.reflect.Field globalClient = Global.class.getDeclaredField("client");
+        globalClient.setAccessible(true);
+        boolean previousProxyInitialized = proxyInitialized.getBoolean(null);
+        OkHttpClient previousClient = (OkHttpClient) globalClient.get(null);
         File previousFolder = Global.UPDATEFOLDER;
         File folder = new File(target.getCacheDir(), prefix);
         assertTrue(folder.mkdir());
@@ -94,6 +100,9 @@ public class UpdateProxyDeviceTest {
             proxy.setSoTimeout(10000);
             Global.saveProxyConfiguration(target,
                 ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            // Simulate a new worker process loading the persisted route on first use.
+            proxyInitialized.setBoolean(null, false);
+            globalClient.set(null, null);
             UpdateDownloadRecord record = downloadRecord(folder,
                 "https://localhost:" + origin.getLocalPort() + "/update.apk");
             store.save(UpdateState.available(record.getVersion(), 1L));
@@ -132,6 +141,8 @@ public class UpdateProxyDeviceTest {
             store.clear();
             Global.UPDATEFOLDER = previousFolder;
             Global.saveProxyConfiguration(target, previous);
+            globalClient.set(null, previousClient);
+            proxyInitialized.setBoolean(null, previousProxyInitialized);
             assertTrue(folder.delete());
         }
     }
