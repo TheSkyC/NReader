@@ -110,6 +110,8 @@ public class ArchiveAttemptStoreTest {
         String attempt = DownloadTaskStore.beginArchiveAttempt(generation, 923, taskId(), BINDING);
         assertNotNull(attempt);
         assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
+        assertFalse(DownloadTaskStore.removeCanceledArchive(generation, 923, taskId()));
+        assertTrue(DownloadTaskStore.markArchiveCancellation(generation, 923, taskId()));
         assertTrue(DownloadTaskStore.removeCanceledArchive(generation, 923, taskId()));
         assertFalse(DownloadTaskStore.markArchiveOutcomeUnknown(generation, 923, taskId(), attempt));
 
