@@ -6,6 +6,8 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
@@ -13,8 +15,13 @@ import android.security.NetworkSecurityPolicy;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.work.Configuration;
 import androidx.work.Data;
+import androidx.work.ExistingWorkPolicy;
 import androidx.work.ListenableWorker;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 import androidx.work.WorkerFactory;
 import androidx.work.WorkerParameters;
 import androidx.work.impl.utils.taskexecutor.WorkManagerTaskExecutor;
@@ -42,13 +49,16 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Collections;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.net.ssl.SSLServerSocket;
 
@@ -498,6 +508,88 @@ public class UpdateProxyDeviceTest {
         } finally {
             proxyExecutor.shutdownNow();
             Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void workManagerCancellationStopsUpdateProxyRequestAndKeepsQueuedState() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        File previousFolder = Global.UPDATEFOLDER;
+        File folder = new File(context.getCacheDir(), "proxy-update-workmanager-" + UUID.randomUUID());
+        assertTrue(folder.mkdir());
+        Global.UPDATEFOLDER = folder;
+        ExecutorService proxyExecutor = Executors.newSingleThreadExecutor();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        UpdateStateStore store = new UpdateStateStore(context);
+        UUID id = UUID.randomUUID();
+        WorkManager manager = null;
+        String uniqueWorkName = "proxy-update-cancel-" + id;
+        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            origin.setSoTimeout(500);
+            proxy.setSoTimeout(5000);
+            NotificationManager notifications = context.getSystemService(NotificationManager.class);
+            assertTrue(notifications != null);
+            notifications.createNotificationChannel(new NotificationChannel(Global.CHANNEL_ID4,
+                context.getString(com.theskyc.nreader.R.string.channel4_name), NotificationManager.IMPORTANCE_DEFAULT));
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            try {
+                manager = WorkManager.getInstance(context);
+            } catch (IllegalStateException notInitialized) {
+                WorkManager.initialize(context, new Configuration.Builder().build());
+                manager = WorkManager.getInstance(context);
+            }
+            UpdateDownloadRecord record = downloadRecord(folder,
+                "https://localhost:" + origin.getLocalPort() + "/update.apk");
+            // Keep the WorkManager UUID and durable task identity identical.
+            id = record.getId();
+            store.save(UpdateState.available(record.getVersion(), 1L));
+            assertTrue(store.claimScheduledDownload(record, 1L));
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(UpdateDownloadWorker.class)
+                .setId(id).build();
+            CountDownLatch proxyAccepted = new CountDownLatch(1);
+            AtomicReference<String> observedRequest = new AtomicReference<>();
+            Future<String> proxyRequest = proxyExecutor.submit(() -> {
+                try (Socket socket = proxy.accept()) {
+                    socket.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(
+                        socket.getInputStream(), StandardCharsets.US_ASCII));
+                    String requestLine = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    observedRequest.set(requestLine);
+                    proxyAccepted.countDown();
+                    while (input.read() != -1) { }
+                    return requestLine;
+                }
+            });
+            manager.enqueueUniqueWork(uniqueWorkName, ExistingWorkPolicy.KEEP, request)
+                .getResult().get(10, TimeUnit.SECONDS);
+            assertTrue("Update request never reached the configured proxy", proxyAccepted.await(15, TimeUnit.SECONDS));
+            assertTrue(observedRequest.get().startsWith("CONNECT localhost:" + origin.getLocalPort() + " "));
+            assertEquals(WorkInfo.State.RUNNING, manager.getWorkInfoById(id).get(10, TimeUnit.SECONDS).getState());
+            manager.cancelWorkById(id).getResult().get(10, TimeUnit.SECONDS);
+            assertTrue("Canceled proxy request did not close", proxyRequest.get(10, TimeUnit.SECONDS)
+                .startsWith("CONNECT localhost:" + origin.getLocalPort() + " "));
+            long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(15);
+            WorkInfo info;
+            do {
+                info = manager.getWorkInfoById(id).get(5, TimeUnit.SECONDS);
+                if (info.getState() == WorkInfo.State.CANCELLED) break;
+                Thread.sleep(100);
+            } while (System.currentTimeMillis() < deadline);
+            assertEquals(WorkInfo.State.CANCELLED, info.getState());
+            assertEquals(UpdatePhase.QUEUED, store.load().getPhase());
+            assertThrows(SocketTimeoutException.class, origin::accept);
+        } finally {
+            proxyExecutor.shutdownNow();
+            if (manager != null) manager.cancelUniqueWork(uniqueWorkName).getResult().get(10, TimeUnit.SECONDS);
+            store.clear();
+            Global.saveProxyConfiguration(context, previous);
+            Global.UPDATEFOLDER = previousFolder;
+            if (folder.exists()) Files.deleteIfExists(folder.toPath());
         }
     }
 
