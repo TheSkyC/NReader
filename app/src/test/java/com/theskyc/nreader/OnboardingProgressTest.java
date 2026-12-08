@@ -37,4 +37,20 @@ public class OnboardingProgressTest {
         segment.setLevel(10_000);
         assertEquals(new Rect(0, 0, 80, 4), fill.getDrawable().getBounds());
     }
+
+    @Test
+    public void emptySegmentHidesFillEvenWhenItsBoundsWerePreviouslyFull() {
+        ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
+            R.style.AppTheme_Material3);
+        LayerDrawable segment = (LayerDrawable) context.getDrawable(R.drawable.onboarding_progress_segment).mutate();
+        segment.setBounds(0, 0, 80, 4);
+
+        OnboardingActivity.setProgressLevel(segment, 10_000);
+        OnboardingActivity.setProgressLevel(segment, 0);
+        assertEquals(0, segment.getDrawable(1).getAlpha());
+        assertEquals(255, segment.getDrawable(0).getAlpha());
+
+        OnboardingActivity.setProgressLevel(segment, 5_000);
+        assertEquals(255, segment.getDrawable(1).getAlpha());
+    }
 }

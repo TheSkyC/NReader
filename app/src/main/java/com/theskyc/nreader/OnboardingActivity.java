@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.XmlResourceParser;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -155,7 +156,8 @@ public final class OnboardingActivity extends GeneralActivity {
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
-                if (ValueAnimator.areAnimatorsEnabled()) {
+                if (ValueAnimator.areAnimatorsEnabled()
+                    && pager.getScrollState() != ViewPager2.SCROLL_STATE_IDLE) {
                     float pagePosition = position + positionOffset;
                     updateProgress(pagePosition);
                     updateHeader(pagePosition);
@@ -308,7 +310,7 @@ public final class OnboardingActivity extends GeneralActivity {
             View segment = new View(this);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(4), 1);
             if (index > 0) params.setMarginStart(dp(6));
-            segment.setBackgroundResource(R.drawable.onboarding_progress_segment);
+            segment.setBackground(getDrawable(R.drawable.onboarding_progress_segment).mutate());
             progress.addView(segment, params);
         }
     }
@@ -316,8 +318,14 @@ public final class OnboardingActivity extends GeneralActivity {
     private void updateProgress(float pagePosition) {
         for (int index = 0; index < PAGE_COUNT; index++) {
             float fill = Math.max(0f, Math.min(1f, pagePosition + 1f - index));
-            progress.getChildAt(index).getBackground().setLevel(Math.round(fill * PROGRESS_MAX_LEVEL));
+            LayerDrawable segment = (LayerDrawable) progress.getChildAt(index).getBackground();
+            setProgressLevel(segment, Math.round(fill * PROGRESS_MAX_LEVEL));
         }
+    }
+
+    static void setProgressLevel(LayerDrawable segment, int level) {
+        segment.setLevel(level);
+        segment.findDrawableByLayerId(R.id.onboarding_progress_fill).setAlpha(level == 0 ? 0 : 255);
     }
 
     private void initializeHeader() {
