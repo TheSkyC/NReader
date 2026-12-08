@@ -514,10 +514,17 @@ public class MainActivityRequestTest {
         com.theskyc.nreader.settings.Login.initLogin(app);
         OkHttpClient previous = Global.client;
         CountDownLatch loadEntered = new CountDownLatch(1), releaseLoad = new CountDownLatch(1);
+        CountDownLatch initialFeed = new CountDownLatch(1);
         CountDownLatch feedAfterMutation = new CountDownLatch(1);
         AtomicInteger feedCalls = new AtomicInteger();
+        com.theskyc.nreader.api.components.Tag tag = new com.theskyc.nreader.api.components.Tag(
+            "fixture", 1, 2_000_004_251, com.theskyc.nreader.api.enums.TagType.TAG,
+            com.theskyc.nreader.api.enums.TagStatus.DEFAULT);
+        String expectedFilter = tag.toQueryTag(com.theskyc.nreader.api.enums.TagStatus.AVOIDED);
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
-            boolean blacklist = chain.request().url().encodedPath().endsWith("/blacklist");
+            okhttp3.HttpUrl url = chain.request().url();
+            String path = url.encodedPath();
+            boolean blacklist = path.endsWith("/blacklist");
             if (blacklist) {
                 loadEntered.countDown();
                 try {
@@ -526,7 +533,14 @@ public class MainActivityRequestTest {
                     Thread.currentThread().interrupt();
                     throw new java.io.IOException(exception);
                 }
-            } else if (feedCalls.incrementAndGet() > 1) feedAfterMutation.countDown();
+            } else if ("/api/v2/galleries".equals(path) || "/api/v2/search".equals(path)) {
+                feedCalls.incrementAndGet();
+                String query = url.queryParameter("query");
+                if (query != null && query.contains(expectedFilter)) feedAfterMutation.countDown();
+                else initialFeed.countDown();
+            } else {
+                throw new java.io.IOException("Unexpected test request");
+            }
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("fixture").body(ResponseBody.create(blacklist
                     ? "{\"count\":0,\"tags\":[]}"
@@ -545,16 +559,23 @@ public class MainActivityRequestTest {
             try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
                      Robolectric.buildActivity(MainActivity.class).setup()) {
                 MainActivity activity = controller.get();
-                java.lang.reflect.Field field = MainActivity.class.getDeclaredField("inspector");
-                field.setAccessible(true);
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!initialFeed.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                }
+                assertEquals("Initial gallery request did not start", 0, initialFeed.getCount());
+                InspectorV3 inspector = (InspectorV3) fieldValue(activity, "inspector");
+                inspector.join(5000);
+                assertFalse(inspector.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 java.lang.reflect.Method load = MainActivity.class.getDeclaredMethod("loadInitialOnlineTags", InspectorV3.class);
                 load.setAccessible(true);
-                load.invoke(activity, field.get(activity));
+                load.invoke(activity, inspector);
                 assertTrue(loadEntered.await(5, TimeUnit.SECONDS));
                 long operation = com.theskyc.nreader.settings.Login.beginOnlineTagMutation(app, identity);
                 assertTrue(operation > 0);
                 releaseLoad.countDown();
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (fieldValue(activity, "blacklistLoadingInspector") != null && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.yield();
@@ -562,16 +583,14 @@ public class MainActivityRequestTest {
                 assertNull(fieldValue(activity, "blacklistLoadingInspector"));
                 assertTrue(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
                 assertNotEquals(android.view.View.VISIBLE, activity.findViewById(R.id.content_state).getVisibility());
-                com.theskyc.nreader.api.components.Tag tag = new com.theskyc.nreader.api.components.Tag(
-                    "fixture", 1, 4251, com.theskyc.nreader.api.enums.TagType.TAG,
-                    com.theskyc.nreader.api.enums.TagStatus.DEFAULT);
+                assertEquals("Feed restarted while the mutation was pending", 1, feedCalls.get());
                 assertTrue(com.theskyc.nreader.settings.Login.finishOnlineTagMutation(app, identity, operation, tag, true));
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (feedAfterMutation.getCount() != 0 && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
-                    Thread.yield();
+                    Thread.sleep(10);
                 }
-                assertEquals(0, feedAfterMutation.getCount());
+                assertEquals("Feed did not resume with the updated blacklist", 0, feedAfterMutation.getCount());
             }
         } finally {
             releaseLoad.countDown();
