@@ -111,6 +111,29 @@ public class ImageDownloadUtilityTest {
     }
 
     @Test
+    public void missingAvatarReplacesThePreviousImageWithACenteredPerson() {
+        try (ActivityController<AppCompatActivity> controller = Robolectric.buildActivity(AppCompatActivity.class)) {
+            AppCompatActivity activity = controller.get();
+            activity.setTheme(R.style.AppTheme_Material3);
+            controller.setup();
+            ImageView avatar = new ImageView(activity);
+            avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatar.setImageDrawable(new ColorDrawable(Color.RED));
+            avatar.layout(0, 0, 96, 96);
+            ImageDownloadUtility.loadAvatarImage(activity, null, avatar);
+
+            LayerDrawable placeholder = (LayerDrawable) avatar.getDrawable();
+            Bitmap rendered = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
+            avatar.draw(new Canvas(rendered));
+            Rect icon = placeholder.getDrawable(0).getBounds();
+            assertEquals(48f, icon.exactCenterX(), 1f);
+            assertEquals(48f, icon.exactCenterY(), 1f);
+            assertEquals(Color.TRANSPARENT, rendered.getPixel(0, 0));
+            assertEquals(ImageView.ScaleType.CENTER_CROP, avatar.getScaleType());
+        }
+    }
+
+    @Test
     public void blackThemeCoverPlaceholdersRemainDistinctFromThePage() {
         try (ActivityController<AppCompatActivity> controller = Robolectric.buildActivity(AppCompatActivity.class)) {
             AppCompatActivity activity = controller.get();
