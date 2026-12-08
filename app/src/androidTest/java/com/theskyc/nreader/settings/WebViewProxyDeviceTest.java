@@ -48,6 +48,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
 public class WebViewProxyDeviceTest {
+    private static final int SYSTEM_PROXY_OBSERVATION_PORT = 18766;
+
     @Test public void authenticatedProxyShowsBlockedVerificationWithoutLoading() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
@@ -290,6 +292,77 @@ public class WebViewProxyDeviceTest {
             if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
             Global.saveProxyConfiguration(context, previous);
         }
+    }
+
+    @Test public void followSystemClearsWebViewOverrideAndUsesAndroidProxy() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        assumeTrue(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("127.0.0.1"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        AtomicReference<WebView> view = new AtomicReference<>();
+        CountDownLatch proxiedApplied = new CountDownLatch(1);
+        CountDownLatch systemApplied = new CountDownLatch(1);
+        try (ServerSocket origin = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+             ServerSocket appProxy = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+             ServerSocket systemProxy = new ServerSocket(SYSTEM_PROXY_OBSERVATION_PORT, 1, InetAddress.getByName("127.0.0.1"))) {
+            origin.setSoTimeout(1000);
+            appProxy.setSoTimeout(5000);
+            systemProxy.setSoTimeout(5000);
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", appProxy.getLocalPort(), null, null, 0L));
+            instrumentation.runOnMainSync(() -> {
+                WebView webView = new WebView(context);
+                view.set(webView);
+                WebViewProxyCoordinator.apply(context, success -> {
+                    if (success) webView.loadUrl("http://127.0.0.1:" + origin.getLocalPort() + "/app-proxy");
+                    proxiedApplied.countDown();
+                });
+            });
+            assertTrue("Application proxy override did not complete", proxiedApplied.await(10, TimeUnit.SECONDS));
+            try (Socket socket = appProxy.accept()) {
+                socket.setSoTimeout(5000);
+                BufferedReader input = new BufferedReader(new InputStreamReader(
+                    socket.getInputStream(), StandardCharsets.US_ASCII));
+                assertTrue(input.readLine().startsWith("GET http://127.0.0.1:" + origin.getLocalPort() + "/app-proxy "));
+                readHeaders(input);
+                socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .getBytes(StandardCharsets.US_ASCII));
+            }
+
+            Global.saveProxyConfiguration(context, ProxyConfiguration.followSystem(0L));
+            AtomicBoolean restored = new AtomicBoolean();
+            instrumentation.runOnMainSync(() -> WebViewProxyCoordinator.apply(context, success -> {
+                restored.set(success);
+                if (success) view.get().loadUrl("https://webview-system-proxy-observation.invalid/system-proxy");
+                systemApplied.countDown();
+            }));
+            assertTrue("System route application did not complete", systemApplied.await(10, TimeUnit.SECONDS));
+            assertTrue("WebView system route was not restored", restored.get());
+            boolean targetReached = false;
+            while (!targetReached) {
+                try (Socket socket = systemProxy.accept()) {
+                    socket.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(
+                        socket.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    targetReached = request.startsWith("CONNECT webview-system-proxy-observation.invalid:443 ");
+                    readHeaders(input);
+                    socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .getBytes(StandardCharsets.US_ASCII));
+                }
+            }
+            assertThrows(SocketTimeoutException.class, origin::accept);
+        } finally {
+            if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    private static void readHeaders(BufferedReader input) throws Exception {
+        String line;
+        while ((line = input.readLine()) != null && !line.isEmpty()) { }
     }
 
     @Test public void authenticatedProxyBlocksWebViewVerification() throws Exception {
