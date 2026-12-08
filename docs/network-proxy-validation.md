@@ -19,6 +19,8 @@ establish production service availability.
 | WebView | API 26's installed WebView lacks proxy override support: explicit modes and stale system callbacks are blocked. API 37: direct/proxy switching, delayed callbacks, timeout blocking, and dismissal passed. Authenticated proxy verification remains blocked on both APIs. | Live concurrent site challenges and every WebView provider are not covered. |
 | Verification lifecycle | API 37: Turnstile and the legacy cookie verification implementation concurrently reach the selected local proxy; changing configuration while both wait blocks their old snapshots. Destroying the cookie owner prevents delayed loading and detaches its WebView. Both APIs block the two implementations with proxy authentication. | The fixture invokes the legacy cookie interceptor directly: it currently has no production caller. CONNECT receives a deliberate 502; this is not a successful live challenge. |
 | Client coverage | Earlier API 26/API 37 checks observed main/API, account, comments, Glide, tag-feed, archive, update-check and update-download traffic at controlled proxies. | Success and rejection fixtures differ by path; proxy hits do not prove production endpoint availability. |
+| Public HTTPS transport | API 26 and API 37 reached Cloudflare through a host HTTP proxy with Android's normal TLS trust. The main-client transport fixture observed the selected HTTP proxy and a verified certificate chain. | Opt-in HEAD request with account interceptors, cookies and origin authentication excluded; it does not exercise signed-in business traffic or a physical phone's LAN route. |
+| Default connection test | Both APIs: the actual dialog's draft test reached `https://cp.cloudflare.com/gen` and received 204 through the supplied HTTP proxy. Stop and draft edits closed a held CONNECT socket and reset the test state without publishing the draft. | Success is endpoint reachability, not bandwidth. Cancellation assertions do not establish ordering against a subsequently started request's callbacks. |
 | Backups | Manual export/restore checks preserve the active proxy and exclude proxy credentials. Local Android backup/restore on API 26/API 37 excluded the encrypted store. | Cloud transport and device-to-device transfer were not exercised. |
 | Settings UI | API 26 and API 37 each passed 12 combinations: English, Simplified Chinese and Traditional Chinese, light/dark, portrait/landscape. Each input can scroll fully into view; actions remain visible; Cancel discards edited drafts. Typed passwords are masked and exposed as password fields to accessibility. | API 26 used 1.0 font scale; API 37 used 1.5. Window captures were inspected for representative layouts. This does not establish spoken TalkBack behavior, every display size, keyboard overlap, or live site availability. |
 
@@ -49,6 +51,16 @@ and lint were rerun after the fixes; the intermediate combined lint command
 timed out, followed by successful focused checks. The reported warning counts
 remain 199/183, with no unfiltered errors. These fixtures use isolated
 `tagbenchmark` packages and do not clear the normal or debug application's data.
+
+After enabling the public default, both APIs repeated all 12 presentation
+combinations with Test, Cancel and Save visible. The dialog contains no target
+hint. The final runs also passed three draft probe cases and the separate
+external transport case on each API. An initial API 37 activity-readiness failure
+and an API 26 capture before layout completed are excluded from the passing
+counts; the fixture now checks theme readiness and attached, nonzero bounds.
+Final builds and both lint checks passed with the same warning counts above.
+Build configuration checks confirmed the default HTTPS/204 pair, disabled testing
+with two empty overrides, and rejection of either override supplied alone.
 
 ## Reproduce process recovery
 
@@ -89,11 +101,26 @@ Its captures are stored under the test target's external files `proxy-ui/`
 directory. Select font scale on a dedicated emulator before running it; the
 fixture does not change the system font setting.
 
+The presentation fixture also accepts `proxyProbe=stop` or `proxyProbe=edit` to
+check cancellation using an on-device CONNECT listener. `proxyProbe=external`
+requires explicit `externalProxyHost` and `externalProxyPort`; it presses the
+dialog's actual Test button against the configured default endpoint. The public
+endpoint is contacted only when this opt-in argument is supplied.
+
+`ExternalProxyDeviceTest` separately verifies main-client routing and platform
+TLS trust. It requires a signed-out isolated benchmark package and all four
+arguments: `externalProxyHost`, `externalProxyPort`, `externalProxyUrl` and
+`externalProxyStatus`. It skips without them. The December 8 runs used the
+emulator host alias `10.0.2.2`, port `7650`, `https://www.cloudflare.com/` and
+status `200`. That listener belongs to the local test environment; it is not a
+proxy distributed with NReader or a verified physical-phone LAN address.
+
 ## Remaining environment coverage
 
-No application-owned HTTPS diagnostic endpoint is configured. The connection
-test stays unavailable and makes no diagnostic request. Physical Wi-Fi/mobile
-transitions, LAN proxy deployments, packet-level DNS behavior, cloud backup,
-device transfer, and live concurrent verification challenges remain unverified.
+The public default replaces the earlier application-owned endpoint prerequisite.
+Its availability was observed on December 8, 2026, without a service guarantee.
+Physical Wi-Fi/mobile transitions, LAN proxy deployments, packet-level DNS
+behavior, cloud backup, device transfer, and live concurrent verification
+challenges remain unverified.
 No remote-DNS or DNS-leak protection claim is made. These limitations must not
 be inferred as passing from compilation or local-loopback results.
