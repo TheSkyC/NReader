@@ -35,6 +35,8 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -48,13 +50,101 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import javax.net.ssl.SSLServerSocket;
+
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.tls.HandshakeCertificates;
+import okhttp3.tls.HeldCertificate;
 import kotlin.coroutines.EmptyCoroutineContext;
 
 @RunWith(AndroidJUnit4.class)
 public class UpdateProxyDeviceTest {
+    @Test public void httpsDownloadSucceedsThroughForwardingProxy() throws Exception {
+        Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
+        String prefix = "proxy-update-tls-test-" + UUID.randomUUID() + "-";
+        Context context = new ContextWrapper(target) {
+            @Override public Context getApplicationContext() { return this; }
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                return super.getSharedPreferences(prefix + name, mode);
+            }
+        };
+        HeldCertificate certificate = new HeldCertificate.Builder().addSubjectAlternativeName("localhost").build();
+        HandshakeCertificates serverCertificates = new HandshakeCertificates.Builder().heldCertificate(certificate).build();
+        HandshakeCertificates clientCertificates = new HandshakeCertificates.Builder()
+            .addTrustedCertificate(certificate.certificate()).build();
+        OkHttpClient client = new OkHttpClient.Builder()
+            .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager())
+            .callTimeout(15, TimeUnit.SECONDS).followSslRedirects(false).build();
+        ProxyConfiguration previous = Global.getProxyConfiguration(target);
+        File previousFolder = Global.UPDATEFOLDER;
+        File folder = new File(target.getCacheDir(), prefix);
+        assertTrue(folder.mkdir());
+        Global.UPDATEFOLDER = folder;
+        UpdateStateStore store = new UpdateStateStore(context);
+        ExecutorService server = Executors.newCachedThreadPool();
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try (SSLServerSocket origin = (SSLServerSocket) serverCertificates.sslContext()
+                 .getServerSocketFactory().createServerSocket();
+             ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
+            origin.bind(new java.net.InetSocketAddress(loopback, 0));
+            origin.setSoTimeout(10000);
+            proxy.setSoTimeout(10000);
+            Global.saveProxyConfiguration(target,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            UpdateDownloadRecord record = downloadRecord(folder,
+                "https://localhost:" + origin.getLocalPort() + "/update.apk");
+            store.save(UpdateState.available(record.getVersion(), 1L));
+            assertTrue(store.claimScheduledDownload(record, 1L));
+            Future<String> originRequest = server.submit(() -> respondWithArtifact(origin));
+            Future<String> proxyRequest = server.submit(() -> {
+                try (Socket downstream = proxy.accept()) {
+                    downstream.setSoTimeout(10000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(downstream.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    try (Socket upstream = new Socket(loopback, origin.getLocalPort())) {
+                        upstream.setSoTimeout(10000);
+                        downstream.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                        downstream.getOutputStream().flush();
+                        server.submit(() -> {
+                            try { copy(downstream.getInputStream(), upstream.getOutputStream()); }
+                            catch (IOException ignored) { }
+                        });
+                        copy(upstream.getInputStream(), downstream.getOutputStream());
+                    }
+                    return request;
+                }
+            });
+            assertEquals(ListenableWorker.Result.success(), downloadWorker(context, record.getId(), client).doWork());
+            assertTrue(proxyRequest.get(10, TimeUnit.SECONDS).startsWith("CONNECT localhost:" + origin.getLocalPort() + " "));
+            assertTrue(originRequest.get(10, TimeUnit.SECONDS).startsWith("GET /update.apk "));
+            assertEquals(UpdatePhase.READY_TO_INSTALL, store.load().getPhase());
+            File apk = new File(store.load().getFilePath());
+            assertEquals(record.getSha256(), UpdateFileVerifier.sha256(apk));
+            assertTrue(apk.delete());
+        } finally {
+            server.shutdownNow();
+            store.clear();
+            Global.UPDATEFOLDER = previousFolder;
+            Global.saveProxyConfiguration(target, previous);
+            assertTrue(folder.delete());
+        }
+    }
+
+    private static void copy(InputStream input, OutputStream output) throws IOException {
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+            output.flush();
+        }
+    }
+
     @Test public void httpsDownloadReachesProxyAndDoesNotFallBackWhenRejected() throws Exception {
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(target.getPackageName().endsWith(".tagbenchmark"));
@@ -173,6 +263,10 @@ public class UpdateProxyDeviceTest {
     }
 
     private static UpdateDownloadWorker downloadWorker(Context context, UUID id) {
+        return downloadWorker(context, id, null);
+    }
+
+    private static UpdateDownloadWorker downloadWorker(Context context, UUID id, OkHttpClient client) {
         Executor executor = Runnable::run;
         WorkerFactory factory = new WorkerFactory() {
             @Override public ListenableWorker createWorker(Context context, String name, WorkerParameters parameters) {
@@ -184,7 +278,8 @@ public class UpdateProxyDeviceTest {
             new WorkManagerTaskExecutor(executor), factory,
             (ignored, uuid, data) -> immediateFuture(),
             (ignored, uuid, info) -> immediateFuture());
-        return new UpdateDownloadWorker(context, parameters, () -> true);
+        return client == null ? new UpdateDownloadWorker(context, parameters, () -> true)
+            : new UpdateDownloadWorker(context, parameters, () -> true, client);
     }
 
     private static ListenableFuture<Void> immediateFuture() {

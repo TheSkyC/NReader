@@ -44,15 +44,20 @@ public final class UpdateDownloadWorker extends Worker {
     }
 
     UpdateDownloadWorker(@NonNull Context context, @NonNull WorkerParameters parameters, @NonNull BooleanSupplier sourceEnabled) {
-        super(context, parameters);
-        this.sourceEnabled = sourceEnabled;
-        this.client = new OkHttpClient.Builder()
+        this(context, parameters, sourceEnabled, new OkHttpClient.Builder()
             .connectTimeout(15L, TimeUnit.SECONDS)
             .readTimeout(60L, TimeUnit.SECONDS)
             .writeTimeout(60L, TimeUnit.SECONDS)
             .callTimeout(15L, TimeUnit.MINUTES)
             .followSslRedirects(false)
-            .build();
+            .build());
+    }
+
+    UpdateDownloadWorker(@NonNull Context context, @NonNull WorkerParameters parameters,
+                         @NonNull BooleanSupplier sourceEnabled, @NonNull OkHttpClient client) {
+        super(context, parameters);
+        this.sourceEnabled = sourceEnabled;
+        this.client = client;
     }
 
     @NonNull
