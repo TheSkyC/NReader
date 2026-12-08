@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.Proxy;
@@ -38,10 +39,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
+
 import okhttp3.OkHttpClient;
 import okhttp3.Call;
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.tls.HandshakeCertificates;
+import okhttp3.tls.HeldCertificate;
 
 @RunWith(AndroidJUnit4.class)
 public class ProxySwitchDeviceTest {
@@ -176,19 +182,28 @@ public class ProxySwitchDeviceTest {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
         ProxyConfiguration previous = Global.getProxyConfiguration(context);
-        ExecutorService worker = Executors.newFixedThreadPool(3);
+        ExecutorService worker = Executors.newFixedThreadPool(4);
         CountDownLatch directReceived = new CountDownLatch(1);
         CountDownLatch releaseDirect = new CountDownLatch(1);
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
-        try (ServerSocket origin = new ServerSocket(0, 1, loopback);
+        HeldCertificate certificate = new HeldCertificate.Builder()
+            .addSubjectAlternativeName("127.0.0.1").build();
+        HandshakeCertificates serverCertificates = new HandshakeCertificates.Builder()
+            .heldCertificate(certificate).build();
+        HandshakeCertificates clientCertificates = new HandshakeCertificates.Builder()
+            .addTrustedCertificate(certificate.certificate()).build();
+        try (SSLServerSocket origin = (SSLServerSocket) serverCertificates.sslContext()
+                 .getServerSocketFactory().createServerSocket(0, 1, loopback);
              ServerSocket proxy = new ServerSocket(0, 1, loopback)) {
             origin.setSoTimeout(5000);
             proxy.setSoTimeout(5000);
             Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            Global.client = Global.getClient(context).newBuilder()
+                .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager()).build();
             OkHttpClient oldClient = Global.getClient(context);
-            String destination = "http://127.0.0.1:" + origin.getLocalPort() + "/proxy-switch";
+            String destination = "https://127.0.0.1:" + origin.getLocalPort() + "/proxy-switch";
             Call oldCall = oldClient.newCall(new Request.Builder().url(destination).build());
-            Future<String> directRequest = worker.submit(() -> respond(origin, directReceived, releaseDirect));
+            Future<String> directRequest = worker.submit(() -> respondTls(origin, directReceived, releaseDirect));
             Future<Integer> oldResponse = worker.submit(() -> {
                 try (Response response = oldCall.execute()) {
                     return response.code();
@@ -201,14 +216,12 @@ public class ProxySwitchDeviceTest {
             assertNotSame(oldClient, newClient);
             assertNotSame(oldClient.connectionPool(), newClient.connectionPool());
 
-            Future<String> proxyRequest = worker.submit(() -> respond(proxy, null, null));
-            try (Response response = newClient.newCall(new Request.Builder().url(destination).build()).execute()) {
-                assertEquals(200, response.code());
-            }
+            Future<String> proxyRequest = worker.submit(() -> rejectTunnel(proxy));
+            assertThrows(IOException.class, () -> newClient.newCall(new Request.Builder().url(destination).build()).execute());
             releaseDirect.countDown();
             assertEquals(200, (int) oldResponse.get(5, TimeUnit.SECONDS));
             assertTrue(directRequest.get(5, TimeUnit.SECONDS).startsWith("GET /proxy-switch "));
-            assertTrue(proxyRequest.get(5, TimeUnit.SECONDS).startsWith("GET " + destination + " "));
+            assertTrue(proxyRequest.get(5, TimeUnit.SECONDS).startsWith("CONNECT 127.0.0.1:"));
         } finally {
             releaseDirect.countDown();
             worker.shutdownNow();
@@ -217,17 +230,55 @@ public class ProxySwitchDeviceTest {
     }
 
     private static String respond(ServerSocket listener, CountDownLatch received, CountDownLatch release) throws Exception {
-        try (Socket socket = listener.accept()) {
+        try (Socket socket = listener.accept()) { return respond(socket, received, release); }
+    }
+
+    private static String respond(Socket socket, CountDownLatch received, CountDownLatch release) throws Exception {
+        socket.setSoTimeout(5000);
+        BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+        String requestLine = input.readLine();
+        String line;
+        while ((line = input.readLine()) != null && !line.isEmpty()) { }
+        if (received != null) received.countDown();
+        if (release != null && !release.await(10, TimeUnit.SECONDS)) throw new AssertionError("Response was not released");
+        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            .getBytes(StandardCharsets.US_ASCII));
+        return requestLine;
+    }
+
+    private static String respondTls(SSLServerSocket listener, CountDownLatch received,
+                                     CountDownLatch release) throws Exception {
+        try (SSLSocket socket = (SSLSocket) listener.accept()) {
             socket.setSoTimeout(5000);
-            BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
-            String requestLine = input.readLine();
+            socket.startHandshake();
+            return respond(socket, received, release);
+        }
+    }
+
+    private static String rejectTunnel(ServerSocket proxy) throws Exception {
+        try (Socket downstream = proxy.accept()) {
+            downstream.setSoTimeout(5000);
+            InputStream input = downstream.getInputStream();
+            String requestLine = readAsciiLine(input);
             String line;
-            while ((line = input.readLine()) != null && !line.isEmpty()) { }
-            if (received != null) received.countDown();
-            if (release != null && !release.await(10, TimeUnit.SECONDS)) throw new AssertionError("Response was not released");
-            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            while ((line = readAsciiLine(input)) != null && !line.isEmpty()) { }
+            downstream.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 .getBytes(StandardCharsets.US_ASCII));
             return requestLine;
         }
+    }
+
+    private static String readAsciiLine(InputStream input) throws IOException {
+        StringBuilder line = new StringBuilder();
+        int value;
+        while ((value = input.read()) != -1) {
+            if (value == '\n') {
+                int length = line.length();
+                if (length > 0 && line.charAt(length - 1) == '\r') line.setLength(length - 1);
+                return line.toString();
+            }
+            line.append((char) value);
+        }
+        return line.length() == 0 ? null : line.toString();
     }
 }
