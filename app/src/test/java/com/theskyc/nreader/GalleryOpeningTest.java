@@ -359,10 +359,14 @@ public class GalleryOpeningTest {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");
         OkHttpClient previous = Global.client;
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previousNetwork =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
         CountDownLatch requested = new CountDownLatch(1);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
             Global.initFromShared(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
                 if (chain.request().url().encodedPath().endsWith("/galleries/117/comments")) requested.countDown();
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -393,6 +397,7 @@ public class GalleryOpeningTest {
             }
         } finally {
             Global.client = previous;
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previousNetwork);
         }
     }
 
@@ -561,6 +566,10 @@ public class GalleryOpeningTest {
             Gallery cached = new Gallery(application, DETAIL, null, false);
             Queries.GalleryTable.insert(cached);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                if (chain.request().url().encodedPath().endsWith("/comments")) {
+                    return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(200).message("OK").body(ResponseBody.create("{\"result\":[],\"num_pages\":0}", null)).build();
+                }
                 entered.countDown();
                 try {
                     if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");

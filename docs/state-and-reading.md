@@ -133,7 +133,13 @@ the attempt budget as if an unfinished reservation had been returned.
   independent.
 - In the paged reader, touching an image during an animated zoom holds its
   current scale and position. Dragging and pinching continue from that point.
-- The comments tab loads independently; unavailable, empty, and failed results
+- New reader sessions open with their controls hidden. Recreation keeps the
+  current visibility. A center tap can reveal hidden controls in every mode.
+  Continuous auto-scroll starts with the controls hidden. Single taps toggle
+  them while it runs. Manual movement, zoom, or explicit navigation stops it.
+  The standard speed uses the previous fast speed of 220 pixels per second.
+- A gallery detail screen preloads the first comments page when network policy
+  permits. The comments tab shares that request and its result. Unavailable, empty, and failed results
   are distinguished. Comment publishing uses a separately selected saved
   username/password account; browsing and online favorites keep their selected
   account. API-key-only and guest users can read comments and choose or sign in
