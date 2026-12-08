@@ -135,7 +135,10 @@ public final class WebViewProxyCoordinator {
     }
 
     private static void finish(@NonNull Request request, boolean success, boolean continueQueue) {
-        report(request, success && Global.getProxyConfiguration(request.context) == request.configuration);
+        synchronized (Global.class) {
+            // Publish the first page load before a concurrent save can replace this snapshot.
+            report(request, success && Global.getProxyConfiguration(request.context) == request.configuration);
+        }
         if (continueQueue && activeRequest == request) {
             activeRequest = null;
             applying = false;

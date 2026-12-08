@@ -64,6 +64,7 @@ public final class TurnstileDialog {
             }
         });
         AtomicBoolean finished = new AtomicBoolean();
+        AtomicBoolean proxyBlocked = new AtomicBoolean();
         AtomicBoolean scriptReady = new AtomicBoolean();
         Handler main = new Handler(Looper.getMainLooper());
         AlertDialog dialog = new MaterialAlertDialogBuilder(context).setTitle(title)
@@ -134,15 +135,18 @@ public final class TurnstileDialog {
             main.removeCallbacks(timeout);
             main.removeCallbacks(failTimeout);
             main.removeCallbacks(poll[0]);
-            if (finished.compareAndSet(false, true)) callback.onCancelled();
             view.stopLoading();
             view.destroy();
+            if (finished.compareAndSet(false, true)) {
+                if (proxyBlocked.get()) callback.onFailure();
+                else callback.onCancelled();
+            }
         });
         dialog.show();
         WebViewProxyCoordinator.apply(context, applied -> {
             if (!dialog.isShowing() || finished.get()) return;
             if (!applied) {
-                if (finished.compareAndSet(false, true)) callback.onFailure();
+                proxyBlocked.set(true);
                 dialog.setMessage(context.getString(R.string.proxy_webview_blocked));
                 return;
             }

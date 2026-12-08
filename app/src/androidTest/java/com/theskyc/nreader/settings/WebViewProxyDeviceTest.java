@@ -71,13 +71,15 @@ public class WebViewProxyDeviceTest {
                     @Override public void onCancelled() { cancelled.incrementAndGet(); }
                     @Override public void onFailure() { failures.incrementAndGet(); blocked.countDown(); }
                 })));
-            assertTrue("Verification was not blocked", blocked.await(10, TimeUnit.SECONDS));
+            instrumentation.waitForIdleSync();
             instrumentation.runOnMainSync(() -> {
                 TextView message = dialog.get().findViewById(android.R.id.message);
                 assertTrue(dialog.get().isShowing());
                 assertEquals(context.getString(R.string.proxy_webview_blocked), message.getText().toString());
+                assertEquals(0, failures.get());
                 dialog.get().dismiss();
             });
+            assertTrue("Dismissed verification did not report its failure", blocked.await(10, TimeUnit.SECONDS));
             assertEquals(1, failures.get());
             assertEquals(0, cancelled.get());
             assertThrows(SocketTimeoutException.class, proxy::accept);
