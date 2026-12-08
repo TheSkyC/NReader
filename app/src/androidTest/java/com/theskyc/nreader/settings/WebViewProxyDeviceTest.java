@@ -265,6 +265,26 @@ public class WebViewProxyDeviceTest {
                 String directFallback = unexpectedOriginRequest.get(1, TimeUnit.SECONDS);
                 throw new AssertionError("WebView contacted the origin after proxy rejection: " + directFallback);
             } catch (TimeoutException expected) { }
+
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            CountDownLatch directApplied = new CountDownLatch(1);
+            AtomicBoolean directReady = new AtomicBoolean();
+            instrumentation.runOnMainSync(() -> WebViewProxyCoordinator.apply(context, success -> {
+                directReady.set(success);
+                if (success) view.get().loadUrl("http://127.0.0.1:" + origin.getLocalPort() + "/direct-again");
+                directApplied.countDown();
+            }));
+            assertTrue("Direct WebView route did not complete", directApplied.await(10, TimeUnit.SECONDS));
+            assertTrue("Direct WebView route was not applied", directReady.get());
+            try (Socket connection = origin.accept()) {
+                connection.setSoTimeout(5000);
+                BufferedReader input = new BufferedReader(new InputStreamReader(
+                    connection.getInputStream(), StandardCharsets.US_ASCII));
+                assertTrue("Direct WebView request did not reach the origin",
+                    input.readLine().startsWith("GET /direct-again "));
+            }
+            proxy.setSoTimeout(1000);
+            assertThrows(SocketTimeoutException.class, proxy::accept);
         } finally {
             server.shutdownNow();
             if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
