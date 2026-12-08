@@ -4,5 +4,8 @@
         <activity
             android:name="com.theskyc.nreader.TagRebuildRecoveryProbeActivity"
             android:exported="true" />
+        <activity
+            android:name="com.theskyc.nreader.UpdateProxyRecoveryProbeActivity"
+            android:exported="true" />
     </application>
 </manifest>

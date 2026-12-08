@@ -27,6 +27,7 @@ The documents below cover development and the contracts behind specific features
 
 ## Device validation
 
+- [Network proxy](network-proxy-validation.md)
 - [Tag interaction benchmarks](tag-interaction-device-validation.md)
 - [Account tag search](tag-search-device-validation.md)
 

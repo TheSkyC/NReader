@@ -56,3 +56,6 @@ exact 2xx response code. Both properties default to empty.
 Ordinary HTTP proxy authentication does not encrypt the connection between the
 device and proxy. An HTTPS destination protects its content from the proxy, but
 the proxy can still observe the destination host and connection metadata.
+
+See [device validation](network-proxy-validation.md) for measured coverage,
+reproduction commands, and remaining environment checks.
