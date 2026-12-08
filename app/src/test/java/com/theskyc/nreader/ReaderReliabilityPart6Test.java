@@ -468,9 +468,9 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 assertEquals(1920, viewport.getBottom());
                 int visibleHeight = viewport.getHeight();
                 assertTrue(visibleHeight > 0);
-                toolbar.setVisibility(View.GONE);
-                controls.setVisibility(View.GONE);
-                pageSwitcher.setVisibility(View.GONE);
+                assertEquals(View.GONE, toolbar.getVisibility());
+                assertEquals(View.GONE, controls.getVisibility());
+                assertEquals(View.GONE, pageSwitcher.getVisibility());
                 content.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
                 content.layout(0, 0, 1080, 1920);

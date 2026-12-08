@@ -6,6 +6,8 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.util.AttributeSet;
+import android.os.SystemClock;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -39,14 +41,26 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
     private int viewportWidth;
     private int contentWidth;
     private float contentOffset;
-    @Nullable private Runnable onUserInteraction;
+    @Nullable private Runnable onManualGesture;
+    @Nullable private Runnable onAutoScrollTap;
+    private boolean manualGestureStarted;
     private final int touchSlop;
     private final ScaleGestureDetector scaleDetector;
+    private final GestureDetector autoScrollTapDetector;
 
     public ContinuousZoomViewport(@NonNull Context context, @Nullable AttributeSet attributes) {
         super(context, attributes);
         setClipChildren(true);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        autoScrollTapDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(@NonNull MotionEvent event) { return true; }
+
+            @Override public boolean onSingleTapConfirmed(@NonNull MotionEvent event) {
+                if (onAutoScrollTap == null) return false;
+                onAutoScrollTap.run();
+                return true;
+            }
+        });
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScaleBegin(@NonNull ScaleGestureDetector detector) {
                 return pinchActive && anchor != null;
@@ -63,7 +77,7 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             cancelZoomAnimation();
-            if (onUserInteraction != null) onUserInteraction.run();
+            manualGestureStarted = false;
             pinchActive = false;
             horizontalPan = false;
             verticalDrag = false;
@@ -77,15 +91,17 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
             float focusY = (event.getY(0) + event.getY(1)) / 2f;
             pinchActive = beginScale(focusX, focusY);
             if (pinchActive) {
+                notifyManualGesture();
                 cancelPendingPageTaps();
                 RecyclerView reader = reader();
                 if (reader != null) reader.stopScroll();
                 requestDisallowInterceptTouchEvent(true);
             }
-        } else if (action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1 && !pinchActive && scale > 1f) {
+        } else if (action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1 && !pinchActive) {
             float dx = event.getX() - downX;
             float dy = event.getY() - downY;
-            if (!horizontalPan && !verticalDrag) {
+            if (dx * dx + dy * dy > touchSlop * touchSlop) notifyManualGesture();
+            if (scale > 1f && !horizontalPan && !verticalDrag) {
                 if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
                     horizontalPan = true;
                     cancelPendingPageTaps();
@@ -97,13 +113,15 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
             if (horizontalPan) panTo(downOffset + dx);
         }
         scaleDetector.onTouchEvent(event);
+        boolean handlesAutoScrollTap = onAutoScrollTap != null;
+        if (handlesAutoScrollTap) autoScrollTapDetector.onTouchEvent(event);
         boolean handled = super.dispatchTouchEvent(event);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             pinchActive = false;
             horizontalPan = false;
             if (zoomAnimator == null) endScale();
         }
-        return handled;
+        return handled || handlesAutoScrollTap;
     }
 
     @Override
@@ -131,8 +149,24 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
         if (adapter instanceof ContinuousPageAdapter) ((ContinuousPageAdapter) adapter).cancelPendingPageTaps();
     }
 
-    public void setOnUserInteractionListener(@Nullable Runnable listener) {
-        onUserInteraction = listener;
+    public void setOnManualGestureListener(@Nullable Runnable listener) {
+        onManualGesture = listener;
+    }
+
+    public void setOnAutoScrollTapListener(@Nullable Runnable listener) {
+        if (onAutoScrollTap != null && listener == null) {
+            long now = SystemClock.uptimeMillis();
+            MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
+            autoScrollTapDetector.onTouchEvent(cancel);
+            cancel.recycle();
+        }
+        onAutoScrollTap = listener;
+    }
+
+    private void notifyManualGesture() {
+        if (manualGestureStarted) return;
+        manualGestureStarted = true;
+        if (onManualGesture != null) onManualGesture.run();
     }
 
     @Override
@@ -229,6 +263,7 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
     }
 
     public void toggleDoubleTapZoom(float focusX, float focusY) {
+        notifyManualGesture();
         float targetScale = zoomAnimator != null
             ? (zoomTargetScale > 1f ? 1f : 2f)
             : (scale > 1f ? 1f : 2f);
