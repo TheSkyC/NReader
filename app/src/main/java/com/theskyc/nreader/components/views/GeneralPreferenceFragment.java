@@ -950,6 +950,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         content.setPadding(horizontal, 0, horizontal, 0);
 
         Spinner mode = new Spinner(context);
+        mode.setId(View.generateViewId());
         mode.setPromptId(R.string.proxy_mode);
         List<String> modes = new ArrayList<>(Arrays.asList(getString(R.string.proxy_mode_follow_system),
             getString(R.string.proxy_mode_direct), getString(R.string.proxy_mode_http)));
@@ -960,6 +961,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         mode.setSelection(current.mode == ProxyConfiguration.Mode.DIRECT ? 1
             : current.mode == ProxyConfiguration.Mode.HTTP ? 2
             : current.mode == ProxyConfiguration.Mode.UNAVAILABLE ? 3 : 0);
+        TextView modeLabel = new TextView(context);
+        modeLabel.setText(R.string.proxy_mode);
+        modeLabel.setLabelFor(mode.getId());
+        content.addView(modeLabel);
         content.addView(mode, new LinearLayout.LayoutParams(-1, -2));
 
         EditText host = proxyField(context, R.string.proxy_host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);

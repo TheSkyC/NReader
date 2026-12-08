@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.Spinner;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
@@ -62,6 +63,14 @@ public class ProxyDialogSaveTest {
                 if (view instanceof EditText) fields.add((EditText) view);
             }
             assertNotNull(mode);
+            boolean hasModeLabel = false;
+            for (View view : views) {
+                if (view instanceof TextView && view.getLabelFor() == mode.getId()
+                    && app.getString(R.string.proxy_mode).contentEquals(((TextView) view).getText())) {
+                    hasModeLabel = true;
+                }
+            }
+            assertTrue(hasModeLabel);
             assertEquals(4, fields.size());
             mode.setSelection(2);
             fields.get(0).setText("proxy.example");
