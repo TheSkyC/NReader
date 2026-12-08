@@ -1272,8 +1272,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     private EditText proxyField(@NonNull Context context, int hint, int inputType) {
         EditText field = new EditText(context);
         field.setHint(hint);
-        field.setInputType(inputType);
         field.setSingleLine(true);
+        field.setInputType(inputType);
         field.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         return field;
     }

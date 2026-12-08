@@ -20,7 +20,7 @@ establish production service availability.
 | Verification lifecycle | API 37: Turnstile and the legacy cookie verification implementation concurrently reach the selected local proxy; changing configuration while both wait blocks their old snapshots. Destroying the cookie owner prevents delayed loading and detaches its WebView. Both APIs block the two implementations with proxy authentication. | The fixture invokes the legacy cookie interceptor directly: it currently has no production caller. CONNECT receives a deliberate 502; this is not a successful live challenge. |
 | Client coverage | Earlier API 26/API 37 checks observed main/API, account, comments, Glide, tag-feed, archive, update-check and update-download traffic at controlled proxies. | Success and rejection fixtures differ by path; proxy hits do not prove production endpoint availability. |
 | Backups | Manual export/restore checks preserve the active proxy and exclude proxy credentials. Local Android backup/restore on API 26/API 37 excluded the encrypted store. | Cloud transport and device-to-device transfer were not exercised. |
-| Settings UI | Draft restoration, cancellation, password masking, field validation and concise error states were exercised. Existing device checks included enlarged text and Japanese/Arabic dialogs. | Complete locale, orientation and TalkBack coverage remains open. |
+| Settings UI | API 26 and API 37 each passed 12 combinations: English, Simplified Chinese and Traditional Chinese, light/dark, portrait/landscape. Each input can scroll fully into view; actions remain visible; Cancel discards edited drafts. Typed passwords are masked and exposed as password fields to accessibility. | API 26 used 1.0 font scale; API 37 used 1.5. Window captures were inspected for representative layouts. This does not establish spoken TalkBack behavior, every display size, keyboard overlap, or live site availability. |
 
 The final focused review checks passed on API 37 (eight tests). On API 26,
 seven passed and one cleartext test was skipped; the password-editing case
@@ -34,6 +34,21 @@ warnings for `minApi28`. The first combined lint run timed out; the focused
 unit-test invocation timed out without results and is not counted as passing.
 The credential-isolation regressions were subsequently run as instrumentation
 tests against Android's actual OkHttp/TLS runtime.
+
+The presentation matrix exposed a password field initialization bug: calling
+`setSingleLine` after the password input type replaced the masking transformation.
+The corrected order passed the masking and accessibility checks on both APIs.
+Two additional cases per API verified the final presentation fixture and saved
+password retention/clearing. The fixture captures only the dialog window using
+PixelCopy; it does not need the system UI automation service. Its initial
+failures from locale/activity timing, asynchronous dismissal and a competing
+automation service were corrected and are not counted as passes.
+
+The final lifecycle run passed four cases on API 37 and two on API 26. Builds
+and lint were rerun after the fixes; the intermediate combined lint command
+timed out, followed by successful focused checks. The reported warning counts
+remain 199/183, with no unfiltered errors. These fixtures use isolated
+`tagbenchmark` packages and do not clear the normal or debug application's data.
 
 ## Reproduce process recovery
 
@@ -66,6 +81,13 @@ Use `com.theskyc.nreader.TagBenchmarkRunner` with the isolated benchmark package
 The WebView system-proxy fixture additionally requires the emulator's Android
 HTTP proxy to point to its local observation port; do not include that case in
 an unconfigured blanket run.
+
+`VerificationProxyLifecycleTest` exercises the legacy cookie implementation
+alongside Turnstile. `ProxyDialogPresentationTest` accepts `proxyLocale` (`en`,
+`zh-CN`, `zh-TW`), `proxyDark` and `proxyLandscape` instrumentation arguments.
+Its captures are stored under the test target's external files `proxy-ui/`
+directory. Select font scale on a dedicated emulator before running it; the
+fixture does not change the system font setting.
 
 ## Remaining environment coverage
 
