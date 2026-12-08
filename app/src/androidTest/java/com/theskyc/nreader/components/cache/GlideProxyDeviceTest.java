@@ -2,6 +2,7 @@
 package com.theskyc.nreader.components.cache;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -44,10 +45,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.net.ssl.SSLServerSocket;
 
+import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 import okhttp3.tls.HandshakeCertificates;
 import okhttp3.tls.HeldCertificate;
@@ -55,6 +58,14 @@ import okhttp3.tls.HeldCertificate;
 @RunWith(AndroidJUnit4.class)
 public class GlideProxyDeviceTest {
     @Test public void httpsGlideLoadsThroughCurrentRoute() throws Exception {
+        httpsGlideLoadsThroughCurrentRoute(false);
+    }
+
+    @Test public void httpsGlideAuthenticatesOnlyToProxy() throws Exception {
+        httpsGlideLoadsThroughCurrentRoute(true);
+    }
+
+    private static void httpsGlideLoadsThroughCurrentRoute(boolean authenticated) throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
         HeldCertificate certificate = new HeldCertificate.Builder().addSubjectAlternativeName("localhost").build();
@@ -81,16 +92,34 @@ public class GlideProxyDeviceTest {
             load(context, url);
             assertTrue(direct.get(10, TimeUnit.SECONDS).startsWith("GET /image.png "));
 
-            Global.saveProxyConfiguration(context,
-                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
-            Future<String> originRequest = server.submit(() -> respond(origin));
+            Global.saveProxyConfiguration(context, ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(),
+                authenticated ? "proxy-user" : null, authenticated ? "proxy-password" : null, 0L));
+            AtomicBoolean originSawProxyAuthorization = new AtomicBoolean();
+            Future<String> originRequest = server.submit(() -> respond(origin, originSawProxyAuthorization));
             Future<String> proxyRequest = server.submit(() -> {
+                if (authenticated) {
+                    try (Socket challenged = proxy.accept()) {
+                        challenged.setSoTimeout(10000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(challenged.getInputStream(), StandardCharsets.US_ASCII));
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                        challenged.getOutputStream().write(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                            + "Proxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    }
+                }
                 try (Socket downstream = proxy.accept()) {
                     downstream.setSoTimeout(10000);
                     BufferedReader input = new BufferedReader(new InputStreamReader(downstream.getInputStream(), StandardCharsets.US_ASCII));
                     String request = input.readLine();
                     String line;
-                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    boolean authorized = false;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) {
+                        if (line.regionMatches(true, 0, "Proxy-Authorization: ", 0, 21)) {
+                            authorized = line.substring(21).equals(Credentials.basic("proxy-user", "proxy-password"));
+                        }
+                    }
+                    if (authenticated) assertTrue(authorized);
                     try (Socket upstream = new Socket(loopback, origin.getLocalPort())) {
                         upstream.setSoTimeout(10000);
                         downstream.getOutputStream().write("HTTP/1.1 200 Connection Established\r\n\r\n"
@@ -108,6 +137,7 @@ public class GlideProxyDeviceTest {
             load(context, url);
             assertTrue(proxyRequest.get(10, TimeUnit.SECONDS).startsWith("CONNECT localhost:" + origin.getLocalPort() + " "));
             assertTrue(originRequest.get(10, TimeUnit.SECONDS).startsWith("GET /image.png "));
+            assertFalse(originSawProxyAuthorization.get());
         } finally {
             glide.getRegistry().replace(GlideUrl.class, InputStream.class,
                 new OkHttpUrlLoader.Factory(new ProxyImageCallFactory(() -> Global.getProxyConfiguration(context))));
@@ -218,6 +248,10 @@ public class GlideProxyDeviceTest {
     }
 
     private static String respond(ServerSocket server) throws Exception {
+        return respond(server, new AtomicBoolean());
+    }
+
+    private static String respond(ServerSocket server, AtomicBoolean sawProxyAuthorization) throws Exception {
         Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         ByteArrayOutputStream encoded = new ByteArrayOutputStream();
         assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, encoded));
@@ -228,7 +262,11 @@ public class GlideProxyDeviceTest {
             BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
             String request = input.readLine();
             String line;
-            while ((line = input.readLine()) != null && !line.isEmpty()) { }
+            while ((line = input.readLine()) != null && !line.isEmpty()) {
+                if (line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20)) {
+                    sawProxyAuthorization.set(true);
+                }
+            }
             socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: "
                 + image.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             socket.getOutputStream().write(image);
