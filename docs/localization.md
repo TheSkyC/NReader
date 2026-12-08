@@ -4,6 +4,9 @@ NReader uses Android resources for English defaults and the twelve existing
 translations under `app/src/main/res/values-*/`. Locale-specific terminology
 should read naturally rather than follow English word order.
 
+See the [December 2026 audit](localization-audit.md) for reviewed changes,
+coverage measurements, and validation limits.
+
 ## Resource contracts
 
 - Keep resource names, preference values, array order, format argument positions
@@ -12,6 +15,9 @@ should read naturally rather than follow English word order.
   cache settings, API version checks and gallery language names also have their
   own files.
   `crowdin.yml` maps each of these catalogs.
+- Keep each translation in the file with the same name as its English source.
+  A translated-only catalog is not covered by Crowdin's source mapping and can
+  produce duplicate keys when translations are imported into the mapped file.
 - Quota choices that consist only of a number and the fixed unit symbols MiB
   or GiB are shared resources. Localize labels that contain words, such as a
   page count or an option to turn prefetch off.
@@ -55,11 +61,30 @@ should read naturally rather than follow English word order.
 - Keep API, PIN, PDF, ZIP, GitHub and NReader casing. Translate surrounding prose,
   including accessibility descriptions, errors and permission explanations.
 - Display language names in the current interface language, including when the
-  interface follows the system setting.
+  interface follows the system setting. The first-run language chooser uses
+  autonyms so users can find their language before selecting an interface locale.
 - Distinguish the reader status overlay from a gallery's reading status and saved
   reading position. Describe the background choices by what they show.
 - Format displayed counts with the locale of the resource context. Preserve
   invariant digits in filenames, identifiers, and search syntax.
+- Bookmark labels localize navigation and tag categories while preserving saved
+  queries and canonical tag names. Numeric page entry accepts both ASCII digits
+  and the interface locale's digits. Export notifications use resource messages
+  rather than displaying exception text.
+  A search bookmark with an empty query remains a valid unfiltered search and
+  uses the localized search label; missing tag metadata without a saved query
+  remains unavailable.
+- Cache fallback diagnostics count failed refresh events that kept showing cached
+  content; they do not count distinct pages or retained cache entries.
+- Cache misses mean the requested data was absent from the cache, not that an
+  operation failed. Keep hits, misses, refresh failures and evicted entries
+  distinct, and label each count rather than pairing unexplained numbers.
+- Cache cleanup timestamps identify the last cleanup explicitly. A snapshot
+  younger than one day uses a dedicated label, since the elapsed time can cross
+  midnight. Older snapshots use the day-count plural.
+- Background download, export, and update notifications use the selected app
+  language. Notification channel names and descriptions update with the app
+  locale while keeping their existing channel IDs.
 - Retry messages with a deadline receive a formatted calendar date and time.
   Use wording that works with both parts of an absolute timestamp.
 - The first-run tag preview shows original English tags and example translations.
@@ -69,6 +94,34 @@ should read naturally rather than follow English word order.
   covers the full gallery and may consume account download quota.
 - Distinguish the API specification version check from application updates,
   and distinguish cached favorite status from account or session status.
+- Cache cleanup descriptions refer to cached images, not downloaded gallery
+  files. Language-pack management offers installation, export, and removal.
+- Use the same terms for settings, tag rules, online favorites, and reader
+  controls throughout a locale. Describe notification channels as categories;
+  their descriptions cover both progress and results.
+- Use natural action labels and a consistent form of address within a locale.
+  Do not translate a saved reading position as proof that preceding pages were read.
+- Integer slider labels follow the resource context's locale, just like page
+  numbers and percentage sliders; stored preference values remain integers.
+- Tag language selection, installed-pack management, removal confirmations and
+  online-pack browsing display language names in the interface locale, including
+  script distinctions. Keep the canonical language code visible and isolate its
+  direction in RTL text; continue using the unchanged code for storage and exports.
+- Reader overlay inactivity means no interaction with the screen, not that the
+  user stopped reading. Proxy controls clear saved credentials, and a successful
+  connection test confirms access to the test server only.
+- Search page bounds describe a gallery's minimum and maximum page count, not
+  the first and last page to download. The legacy `from_page` and `to_page`
+  dialog titles alias the same translated labels as the corresponding fields.
+- Saved reading positions identify the last displayed page, including after a
+  page jump; they do not certify that every preceding page was read. Color
+  validation rejects solid black and solid white, not grayscale images.
+- Time-unit choices use standalone unit names. Displayed durations continue to
+  use the locale-aware formatter rather than concatenating these menu labels.
+- Download range fields accept both ASCII digits and the interface locale's
+  digits, as do page-jump and saved-search page fields. Input regression checks
+  exercise editable text replacement so that the key listener's filtering is
+  actually tested. Saved page values and shared links retain invariant integers.
 
 ## Validation
 
@@ -77,6 +130,44 @@ translation and plural diagnostics. Resource tests exercise quantity selection
 and formatted values across the existing locales. Review locale resources as a
 whole, including the smaller feature catalogs, for missing or duplicate keys,
 array shape and formatter compatibility.
+
+The catalog check also enforces source-file alignment and checks exact copies
+of English text in strings, array choices, and plural forms. Identical wording that is
+correct in both languages is explicitly allowed; product names, symbols, and
+shared resource references do not count as missing translations. Regression
+tests for the checker run with `python -m unittest discover -s scripts/tests`.
+The checker also checks formatting attributes, resource aliases, replacement
+characters, and hardcoded labels in layouts, menus, preferences and the manifest.
+Preview-only `tools:` text and deliberate symbols are not interface translations.
+Style items, including qualified variants such as night themes, follow the same
+resource rule. ASCII apostrophes must be escaped for Android or enclosed in an
+Android quoted string; XML entities alone do not escape them for Android.
+Accessibility tooltips, pane titles, and input helper/error text follow the same
+resource rule. Translations cannot introduce a resource alias in place of text
+or change the source alias target.
+
+Formatter checks compare argument positions, conversion types and date suffixes,
+and reject unknown conversions, malformed tokens, repeated flags and relative
+arguments without a predecessor. Keep literal percent signs (`%%`) and formatter
+line breaks (`%n`) when translating. The reader's spoken battery and progress
+descriptions may use the local word for percent or the symbol. Formatted strings,
+array choices and plural forms with multiple substitutions use explicit positions
+such as `%1$s` and `%2$d`. These are
+partial syntax and compatibility checks, not a complete Java Formatter validator
+or an AAPT resource compilation. They do not validate every flag/type combination
+or the Java argument types supplied at runtime.
+
+For static-only work, run the catalog checker and its small Python regression
+suite without Gradle, the Android SDK, or a device:
+
+```powershell
+python -X utf8 scripts/check_localization.py
+python -X utf8 -m unittest discover -s scripts/tests -p test_check_localization.py
+git diff --check
+```
+
+UTF-8 mode keeps diagnostics readable on Windows consoles with a legacy default
+encoding. These checks do not compile Android resources or run Android tests.
 
 Run the catalog check and the resource tests for both compatibility flavors:
 

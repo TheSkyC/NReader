@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="tag_display_format_title">Affichage des étiquettes</string>
+    <string name="tag_display_format_title">Affichage des noms de tags</string>
     <string-array name="tag_display_formats">
         <item>Traduit</item>
         <item>Bilingue</item>

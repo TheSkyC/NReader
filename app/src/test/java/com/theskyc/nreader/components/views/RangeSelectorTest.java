@@ -4,6 +4,7 @@ package com.theskyc.nreader.components.views;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
+import android.text.InputType;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -24,6 +25,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
+
+import java.util.Locale;
 
 import static org.junit.Assert.*;
 
@@ -78,6 +81,52 @@ public class RangeSelectorTest {
             RangeSelector explicitOptions = new RangeSelector(activity, gallery);
             assertEquals(View.GONE, explicitOptions.findViewById(R.id.download_hide_options).getVisibility());
             assertTrue(DownloadPreferences.prefersZip(activity));
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA")
+    public void pageRangeAcceptsArabicAndAsciiInputWithAnEnglishDeviceLocale() throws Exception {
+        Locale original = Locale.getDefault();
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class)) {
+            Locale.setDefault(Locale.US);
+            Activity activity = controller.get();
+            activity.setTheme(R.style.AppTheme_Material3);
+            controller.setup();
+            Gallery gallery = new Gallery(null, "{\"id\":124,\"num_pages\":54,\"title\":{\"pretty\":\"Sample\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+            RangeSelector sheet = new RangeSelector(activity, gallery);
+            sheet.show();
+            try {
+                sheet.findViewById(R.id.download_scope_selected).performClick();
+                EditText firstPage = sheet.findViewById(R.id.download_first_page);
+                EditText lastPage = sheet.findViewById(R.id.download_last_page);
+                TextView submit = sheet.findViewById(R.id.download_submit);
+                assertEquals("١", firstPage.getText().toString());
+                assertEquals("٥٤", lastPage.getText().toString());
+                assertEquals(InputType.TYPE_CLASS_NUMBER, firstPage.getInputType());
+                assertEquals(InputType.TYPE_CLASS_NUMBER, lastPage.getInputType());
+                firstPage.getText().replace(0, firstPage.length(), "٣٠");
+                lastPage.getText().replace(0, lastPage.length(), "٢٠");
+                assertEquals("٣٠", firstPage.getText().toString());
+                assertEquals("٢٠", lastPage.getText().toString());
+                assertFalse(submit.isEnabled());
+                lastPage.getText().replace(0, lastPage.length(), "٣٥");
+                assertTrue(submit.isEnabled());
+                assertEquals(activity.getResources().getQuantityString(R.plurals.download_selected_count, 6, 6),
+                    submit.getText().toString());
+                firstPage.getText().replace(0, firstPage.length(), "31");
+                lastPage.getText().replace(0, lastPage.length(), "36");
+                assertEquals("31", firstPage.getText().toString());
+                assertEquals("36", lastPage.getText().toString());
+                assertTrue(submit.isEnabled());
+                lastPage.getText().replace(0, lastPage.length(), "٥٥");
+                assertFalse(submit.isEnabled());
+            } finally {
+                sheet.dismiss();
+            }
+        } finally {
+            Locale.setDefault(original);
         }
     }
 

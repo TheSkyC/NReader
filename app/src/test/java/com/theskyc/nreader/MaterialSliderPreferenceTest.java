@@ -1,3 +1,4 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
@@ -102,7 +103,8 @@ public class MaterialSliderPreferenceTest {
                 assertNotNull(countHolder);
                 Slider countSlider = countHolder.itemView.findViewById(R.id.preference_slider);
                 TextView countValue = countHolder.itemView.findViewById(R.id.preference_slider_value);
-                assertEquals(Integer.toString(Math.round(countSlider.getValue())), countValue.getText().toString());
+                assertEquals(child.get().getString(R.string.display_integer, Math.round(countSlider.getValue())),
+                    countValue.getText().toString());
             }
         } finally {
             SharedPreferences.Editor editor = preferences.edit();

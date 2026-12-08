@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Yenileme başarısız olunca gösterilen önbellekli sayfalar: %1$d.</string>
+    <string name="summary_cached_fallbacks">Önbellekteki içeriğin gösterilmeye devam ettiği başarısız yenilemeler: %1$d.</string>
     <string name="title_managed_cache_usage">Yönetilen önbellek kullanımı</string>
     <string name="managed_cache_usage_checking">Önbellek kullanımı hesaplanıyor…</string>
     <string name="summary_managed_cache_usage">Yönetilen önbelleklerin toplamı: %1$s</string>
     <string name="cache_clear_never">Henüz temizlenmedi</string>
     <string name="cache_clear_just_now">Az önce</string>
-    <string name="summary_cache_last_cleared">Son: %1$s</string>
+    <string name="summary_cache_last_cleared">Son temizleme: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Son tam temizleme: %1$s</string>
     <string name="managed_cache_usage_unavailable">Bazı önbellek boyutları ölçülemedi.</string>
     <string name="managed_cache_size_unavailable">Kullanılamıyor</string>
-    <string name="managed_cache_usage_details">Görseller: %1$s\nFavori sayfaları veritabanı: %2$s\nArama sayfaları: %3$s\nOkuyucu anlık görüntüleri: %4$s\nGaleri ayrıntıları: %6$s\nToplam: %5$s</string>
+    <string name="managed_cache_usage_details">Görseller: %1$s\nFavoriler listesi veritabanı: %2$s\nGezinti sayfaları: %3$s\nOkuyucu anlık görüntüleri: %4$s\nGaleri ayrıntıları: %6$s\nToplam: %5$s</string>
     <string name="title_image_cache_quota">Görsel önbelleği sınırı</string>
     <string name="summary_image_cache_quota">En fazla: %1$s\nUygulamak için yeniden başlatın.</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -20,7 +21,7 @@
     <string name="image_cache_size_unavailable">Görsel önbelleği boyutu kullanılamıyor</string>
     <string name="image_cache_cleared">Görsel önbelleği temizlendi</string>
     <string name="image_cache_clear_failed">Görsel önbelleği temizlenemedi</string>
-    <string name="title_online_favorite_state_limit">Çevrimiçi favori durumu sınırı</string>
+    <string name="title_online_favorite_state_limit">Favori durumu önbelleği sınırı</string>
     <string name="summary_online_favorite_state_limit">Bu hesap için sınır: %1$s. Uzun süredir kullanılmayan durumlar önce kaldırılır.</string>
     <string name="online_favorite_state_limit_default">512 durum</string>
     <string-array name="online_favorite_state_limit_entries">
@@ -44,7 +45,7 @@
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Önbelleğe alınan favori listesi sayfaları</string>
     <string name="online_favorite_page_usage_checking">Mevcut hesabın önbelleği denetleniyor…</string>
-    <string name="online_favorite_page_usage_unavailable">Favori sayfası önbellek kullanımı kullanılamıyor</string>
+    <string name="online_favorite_page_usage_unavailable">Favori listesi önbelleğinin kullanımı ölçülemiyor</string>
     <string name="online_favorite_page_no_account">Bu hesabın favori sayfalarını görmek için giriş yapın.</string>
     <string name="online_favorite_page_never_synced">Hiç eşitlenmedi</string>
     <string name="summary_online_favorite_page_usage">Mevcut hesapta önbelleğe alınan sayfalar: %1$d (%2$s). Son eşitleme: %3$s.</string>
@@ -75,7 +76,7 @@
     <string name="summary_search_page_metrics">Bu cihazda: önbellek isabeti %1$d, kaçırma %2$d (%3$s isabet); başarılı yenileme %4$d, başarısız %5$d; kaldırılan sayfa %6$d.</string>
     <string name="summary_search_page_metrics_empty">Henüz önbellek okuması yok. Başarılı yenileme %1$d, başarısız %2$d; kaldırılan sayfa %3$d.</string>
     <string name="clear_search_pages">Kaydedilen gezinti sayfalarını temizle</string>
-    <string name="message_clear_search_pages">Bu cihazdaki tüm kaydedilmiş gezinti sonuç sayfaları kaldırılsın mı? Diğer önbellek kategorileri ve indirilen galeriler korunur.</string>
+    <string name="message_clear_search_pages">Bu cihazda önbelleğe alınmış ana sayfa, etiket sayfaları ve arama sonuçları silinsin mi? Diğer önbellek kategorileri ve indirilen galeriler korunur.</string>
     <string name="search_pages_cleared">Gezinti sayfaları temizlendi</string>
     <string name="search_pages_clear_failed">Gezinti sayfaları temizlenemedi</string>
     <string name="search_page_cache_showing">Yenilenirken %1$s tarihli kaydedilmiş gezinti sonuçları gösteriliyor</string>
@@ -101,8 +102,8 @@
     <string name="title_gallery_detail_metrics">Ayrıntı önbelleği etkinliği</string>
     <string name="gallery_detail_metrics_checking">Ayrıntı önbelleği etkinliği yükleniyor…</string>
     <string name="gallery_detail_metrics_unavailable">Ayrıntı önbelleği etkinliği kullanılamıyor.</string>
-    <string name="summary_gallery_detail_metrics">İsabet %1$d, kaçırma %2$d (%3$s); yenileme başarılı/başarısız %4$d/%5$d; kaldırılan %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">Okuma yok; yenileme başarılı/başarısız %1$d/%2$d; kaldırılan %3$d.</string>
+    <string name="summary_gallery_detail_metrics">Önbellekte bulunan istekler: %1$d, bulunamayanlar: %2$d (isabet oranı: %3$s); başarılı yenilemeler: %4$d, başarısız yenilemeler: %5$d; kaldırılan kayıtlar: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Henüz önbellek okuması yok. Başarılı yenilemeler: %1$d, başarısız yenilemeler: %2$d; kaldırılan kayıtlar: %3$d.</string>
     <string name="clear_gallery_details">Önbellekteki galeri ayrıntılarını temizle</string>
     <string name="message_clear_gallery_details">Tüm hesap ve kaynakların galeri ayrıntıları önbelleği temizlensin mi? İndirilenler, okuma ilerlemesi, yer imleri ve favoriler korunur.</string>
     <string name="gallery_details_cleared">Galeri ayrıntıları temizlendi</string>
@@ -111,7 +112,7 @@
     <string name="settings_cache_management">Önbellek yönetimi</string>
     <string name="summary_cache_management">Sınırları belirleyin, kullanımı inceleyin ve kayıtlı içerikleri kategoriye göre yönetin.</string>
     <string name="settings_image_cache">Görsel önbelleği</string>
-    <string name="summary_image_cache_management">Görsel önbelleği sınırını belirleyin ve kayıtlı görselleri temizleyin.</string>
+    <string name="summary_image_cache_management">Görsel önbelleğinin sınırını ayarlayın ve önbellekteki görselleri temizleyin.</string>
     <string name="settings_online_favorite_cache">Çevrimiçi favori önbelleği</string>
     <string name="summary_online_favorite_cache_management">Önbellekteki favori durumlarını ve çevrimiçi favori listelerini yönetin.</string>
     <string name="summary_search_page_cache_management">Kayıtlı ana sayfa, etiket ve arama sonucu sayfalarını yönetin.</string>

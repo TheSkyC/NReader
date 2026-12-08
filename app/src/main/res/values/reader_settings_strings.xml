@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">Reader settings</string>
     <string name="reader_section_reading">Reading</string>
@@ -60,7 +61,7 @@
     <string name="reader_preset_default">Default</string>
     <string name="reader_preset_night">Night</string>
     <string name="reader_preset_scan">Scan cleanup</string>
-    <string name="reader_jump_saved_position">Jump to saved progress</string>
+    <string name="reader_jump_saved_position">Jump to saved reading position</string>
     <string name="reader_orientation_title">Screen orientation</string>
     <string name="reader_orientation_system">Follow system</string>
     <string name="reader_orientation_portrait">Lock portrait</string>

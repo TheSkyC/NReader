@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">Настройки чтения</string>
     <string name="reader_continuous_vertical">Непрерывная вертикальная прокрутка</string>
@@ -51,14 +52,14 @@
     <string name="reader_preset_default">По умолчанию</string>
     <string name="reader_preset_night">Ночной</string>
     <string name="reader_preset_scan">Улучшить скан</string>
-    <string name="reader_jump_saved_position">Перейти к сохранённому прогрессу</string>
+    <string name="reader_jump_saved_position">Перейти к сохранённой позиции</string>
     <string name="reader_orientation_title">Ориентация экрана</string>
     <string name="reader_orientation_system">Как в системе</string>
     <string name="reader_orientation_portrait">Зафиксировать книжную</string>
     <string name="reader_orientation_landscape">Зафиксировать альбомную</string>
     <string name="reader_tap_action_title">Действие при нажатии</string>
     <string name="reader_tap_action_edge">Листать у краёв экрана</string>
-    <string name="reader_tap_action_controls">Показать или скрыть элементы</string>
+    <string name="reader_tap_action_controls">Показывать или скрывать элементы управления</string>
     <string name="reader_tap_action_none">Нет действия</string>
     <string name="reader_bookmark_delete_page">Удалить закладку страницы %1$d</string>
     <string name="reader_section_reading">Чтение</string>

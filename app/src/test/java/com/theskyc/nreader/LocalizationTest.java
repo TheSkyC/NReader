@@ -31,6 +31,16 @@ public class LocalizationTest {
     }
 
     @Test
+    public void slavicDownloadCountsHandleTwentyOneAsMultiplePages() {
+        assertEquals("Скачать 21 страницу", resources("ru-RU")
+            .getQuantityString(R.plurals.download_all_count, 21, 21));
+        assertEquals("Завантажити 21 сторінку", resources("uk-UA")
+            .getQuantityString(R.plurals.download_all_count, 21, 21));
+        assertEquals("5 додавань до обраного", resources("uk-UA")
+            .getQuantityString(R.plurals.favorite_count_format, 5, 5));
+    }
+
+    @Test
     public void englishPageAndFavoriteCountsUseSingularAndPlural() {
         Resources resources = resources("en-US");
         assertEquals("1 page", resources.getQuantityString(R.plurals.page_count_format, 1, 1));
@@ -112,7 +122,7 @@ public class LocalizationTest {
         int[] messages = {R.string.random_gallery_load_failed, R.string.random_gallery_retry,
             R.string.bookmarks_empty, R.string.history_empty, R.string.tag_rules_empty,
             R.string.title_reader_wait_metrics, R.string.update_release_notes_title,
-            R.string.onboarding_tag_example_language};
+            R.string.onboarding_tag_example_language, R.string.restore_snapshot_less_than_day};
         Resources english = resources("en-US");
         for (String languageTag : locales) {
             Resources localized = resources(languageTag);

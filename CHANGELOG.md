@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Refine all twelve interface translations, correcting reading-direction labels,
+  action meanings, plural forms, cache descriptions, and inconsistent terminology.
+- Localize saved bookmark labels, page-range numbers, and integer slider labels.
+  Keep export filename timestamps stable across locales and show localized ZIP
+  failure notifications.
+- Keep background notifications and Android notification categories in the app
+  language. Clarify tag matching, missing download metadata, and restore
+  snapshots created less than a day ago.
+- Show localized language names and script codes throughout tag language-pack
+  management, and clarify proxy credentials and reader inactivity messages.
+- Align translated catalogs with Crowdin source files and strengthen checks for
+  missing, duplicated, untranslated, or incompatible resource values.
+
 ## 1.0.0-beta.8 — 2026-12-07
 
 - Add official ZIP downloads for eligible accounts, with account selection,

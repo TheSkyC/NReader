@@ -4,6 +4,8 @@ package com.theskyc.nreader.adapters;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
+import android.text.InputType;
+import android.text.method.DigitsKeyListener;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -127,6 +129,9 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
         EditText name = form.findViewById(R.id.plan_name);
         EditText query = form.findViewById(R.id.plan_query);
         EditText page = form.findViewById(R.id.plan_page);
+        page.setKeyListener(DigitsKeyListener.getInstance("0123456789"
+            + activity.getString(R.string.display_integer, 1234567890)));
+        page.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         TextInputLayout nameInput = form.findViewById(R.id.plan_name_input);
         TextInputLayout pageInput = form.findViewById(R.id.plan_page_input);
         MaterialAutoCompleteTextView sort = form.findViewById(R.id.plan_sort);
@@ -140,7 +145,7 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
         sort.setOnItemClickListener((parent, itemView, position, id) -> sort.setTag(types[position]));
         name.setText(plan.getAsString("name"));
         query.setText(plan.getAsString("query"));
-        page.setText(plan.getAsString("page"));
+        page.setText(activity.getString(R.string.display_integer, plan.getAsInteger("page")));
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity).setTitle(R.string.search_plan_edit)
             .setView(form).setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, null).create();

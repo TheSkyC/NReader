@@ -1,0 +1,174 @@
+# Localization audit — December 8–9, 2026
+
+This audit covers English and all twelve existing UI translations. The source
+baseline is `c4a6022f8f23c31ea143059374e144028e5e3438`. Resource contracts and
+editorial conventions remain in [localization.md](localization.md).
+
+## Coverage and changes
+
+The baseline already had 1,203 translatable resource keys in every locale.
+The audit reviewed meaning and runtime usage alongside resource coverage.
+The home bookmark and the snapshot age of less than a day add two keys to
+each catalog, bringing every catalog to **1,205 keys with complete key
+coverage**. A string, array, or plural resource counts as one key.
+
+The table counts existing resources whose text or plural items changed, ignoring
+XML formatting and modification notices. File moves are counted separately;
+a moved entry may also have editorial changes.
+
+| Catalog | Revised resources | Resources moved to source-matched files |
+| --- | ---: | ---: |
+| English | 35 | 0 |
+| Arabic (Saudi Arabia) | 107 | 56 |
+| German | 147 | 56 |
+| Spanish | 90 | 56 |
+| French | 106 | 56 |
+| Italian | 107 | 56 |
+| Japanese | 113 | 56 |
+| Portuguese (Brazil) | 98 | 56 |
+| Russian | 98 | 56 |
+| Turkish | 98 | 56 |
+| Ukrainian | 107 | 56 |
+| Simplified Chinese | 65 | 24 |
+| Traditional Chinese | 99 | 24 |
+| **Total** | **1,270** | **608** |
+
+No resource keys were removed. Empty translated-only `feature_strings.xml`
+files were removed after their entries were relocated to the English source
+filenames. This keeps Crowdin imports from creating duplicate definitions.
+
+## Confirmed corrections
+
+- Arabic reading-direction labels described the opposite direction. Russian
+  reset meant resume, Brazilian Portuguese resume meant summary, and Italian
+  export progress included Spanish text.
+- French favorite-count settings described popular tags instead of favorites.
+  Japanese relative-time units included an extra past-tense suffix, and its
+  cache eviction text described frequency instead of recency.
+- Russian and Ukrainian download labels no longer describe 21 pages as one
+  whole page. Ukrainian gallery favorite counts describe additions to favorites.
+- Cache descriptions distinguish temporary cached images from downloaded
+  files. Fallback diagnostics count failed refresh events that continued showing
+  cached content, including gallery details; they do not count retained pages.
+- Language-pack actions distinguish installation, export, and removal. Reader
+  position, local and online favorites, tag preferences, notifications, and
+  network image settings use consistent terminology within each locale.
+- The unavailable proxy-test message describes an application configuration
+  limit without retaining the superseded app-owned-endpoint prerequisite.
+- The static follow-up revised 68 resource entries across all 13 catalogs,
+  including three already revised in the initial pass. Cache misses no longer
+  imply failed operations in German, Spanish, French and Brazilian Portuguese.
+  Italian cache diagnostics use translated terms instead of hit/miss and ok/ko.
+- All locales explicitly identify the last cache cleanup. Gallery-detail
+  diagnostics label refresh successes, failures and removed entries separately.
+  Reader navigation labels identify the saved reading position consistently.
+- Arabic snapshot age zero now means less than one day, not today: the caller
+  divides elapsed milliseconds by 24 hours, so a snapshot may cross midnight.
+  Ukrainian distinguishes the reader screen from a person reading, and
+  Traditional Chinese uses consistent refresh and crop terminology.
+- Strict tag matching describes both included and excluded tags, and the
+  missing-metadata message describes the state of the local gallery. Upload-age
+  bounds, tag-pack actions, and export notification titles match their actions.
+- Arabic bookmark and ignored-tag labels, French and Italian download messages,
+  Russian and Ukrainian tag terminology, and Japanese gallery and cache terms
+  are consistent across their related screens. Both Chinese translations name
+  ZIP explicitly in the archive download phases.
+
+## Runtime coverage
+
+- Saved home and online-favorite bookmarks use localized labels. Tag bookmarks
+  localize the category while retaining canonical tag names and saved queries.
+  Unavailable bookmarks show the existing translated explanation.
+- Page selectors and search-range buttons and chips format displayed integers
+  through the resource context. Editable page numbers accept ASCII digits and
+  the interface locale's digits; query serialization remains unchanged.
+- Backup and log filenames use invariant timestamp digits. The update center
+  formats its last-check date with the current interface locale.
+- ZIP failure notifications show a translated failure title and gallery name,
+  without exposing a raw Java exception as user-facing detail.
+- Integer preference sliders use the resource locale for both the visible value
+  and the slider label. An Arabic regression covers changes while the process
+  default locale is English; it has not been executed under the static-only limit.
+- Update, download, and PDF/ZIP export notifications use the selected app
+  language even when a background task has an application context in the
+  device language. Download phases and PDF writing refresh the title and body
+  together. Existing notifications retain their text until they are updated.
+  The four channel names and descriptions refresh when the app locale changes.
+- Backup restore uses separate text for snapshots less than 24 hours old and
+  for unavailable snapshots. Positive day counts use the locale's plural rules.
+
+## Validation and limits
+
+- The static catalog checker passes for all 13 catalogs at 1,205 keys each. It
+  checks missing/duplicate keys, source filenames, placeholders, array shape,
+  numeric choices, plural categories, newline escapes, and exact English copies.
+  Reviewed homographs and shared product names have explicit allowances.
+- The follow-up also checks formatting attributes, resource aliases, replacement
+  characters, and hardcoded interface labels in XML layouts, menus, preferences
+  and the manifest. Source searches found no additional literal-language labels
+  in the Java text/title/message/summary/hint/accessibility setters examined.
+  This is a bounded source check, not complete data-flow analysis.
+- The initial Python suite passed **150 tests**, including **14 catalog-checker
+  regression tests**, before Android validation was stopped. These results do
+  not establish Android runtime correctness.
+- Targeted Robolectric regressions were added for bookmark labels, Slavic
+  plural selection, Arabic page entry, and invariant backup filenames.
+- Android validation was interrupted at the user's request to free memory.
+  The task's Gradle processes and NReader emulator were stopped. No completed
+  Android test run, APK/AAB build, lint run, or device presentation result is
+  claimed for the final patch. Resume those checks only when the user requests it.
+- Editorial review covered every existing catalog and relevant callers, with
+  independent static reviews of the language groups and runtime changes. This
+  is not native-speaker acceptance or visual validation of every screen. Long
+  translations, large text, RTL layout, and live Android input remain device
+  validation work.
+
+The follow-up preserved the existing uncommitted changes and used only source
+inspection, XML analysis and small Python checks. It did not start Gradle,
+Android lint, builds, emulators or Android tests. Its final validation results
+are recorded below alongside the earlier Python-suite result.
+
+The subsequent editorial pass also reviewed the translated proxy, reader,
+download, cache, PDF/ZIP, privacy and tag-language messages. It corrected
+remaining mixed terminology and misleading actions, and changed installed and
+online tag-language lists to show a localized language name together with the
+stable language code. The code is still the stored and exported identifier.
+Reader inactivity wording now refers to lack of screen interaction, and proxy
+messages distinguish clearing credentials from testing the configured route.
+This pass changed **121 entries** across English and all twelve translations;
+eight had already changed in the preceding passes. Arabic PDF terminology,
+Italian reading status and online tags, Turkish image terminology, Spanish
+inactivity labels and Traditional Chinese cache-refresh messages were among
+the corrections. At that point the combined diff had 1,067 revised entries,
+608 file moves, and 1,204 keys per locale.
+
+Language-pack names use the resource context locale and retain script identifiers
+such as `zh-Hans` and `zh-Hant`. Mixed-direction labels use the existing AndroidX
+bidirectional formatter. A resource-context regression was added for all 13
+locales with an English process default; it remains unexecuted under the user's
+static-only constraint. Long labels and RTL rendering still need device review.
+
+The checker now additionally rejects hardcoded text in styles, including night
+variants, and unescaped Android apostrophes after XML entity decoding. These
+checks supplement the existing SDK-free validation; they do not replace AAPT
+resource compilation. The subsequent pass did not run Gradle, Android lint,
+Android tests, builds or an emulator.
+
+That pass verified all 1,204 keys per locale and passed 28 focused Python tests
+and the Git whitespace check.
+
+The final pass checks literal percent and newline formatter tokens, indexed
+arguments in array and plural entries, and malformed decimal formatter flags.
+Three reader accessibility descriptions allow localized percent words or
+symbols. A Robolectric regression covers a French update notification from an
+English application context on API 28 using stored app locales.
+
+- `python -X utf8 scripts/check_localization.py` passed for English and all
+  twelve translations at **1,205 keys per locale**.
+- `python -X utf8 -m unittest discover -s scripts/tests` passed **173 tests**,
+  including **37 localization checker tests**.
+- `git diff --check` passed. Git reported line-ending conversion notices for
+  several Java files.
+- Android resource compilation, packaging, lint, and Robolectric remain
+  unverified. Device review of RTL layout, large text, and TalkBack also remains
+  pending under the static-only validation agreement.

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="bookmark_home">首页</string>
     <string name="onboarding_welcome_title">欢迎使用 NReader</string>
     <string name="onboarding_welcome_copy">发现并收藏画廊，随时接着读。</string>
     <string name="onboarding_appearance_title">选择主题</string>
@@ -62,10 +63,10 @@
     <string name="search_range_min_pages">最少页数</string>
     <string name="search_range_max_pages">最多页数</string>
     <string name="search_page_range_conflict">最少页数不能超过最多页数，请调整或清除其中一项。</string>
-    <string name="search_range_from_time">至少多久以前</string>
-    <string name="search_range_to_time">最多多久以前</string>
-    <string name="search_range_relative_time">距上传的时间</string>
-    <string name="search_upload_range_conflict">最短距上传时间不能超过最长时间，请调整或清除其中一项。</string>
+    <string name="search_range_from_time">距上传的最短时间</string>
+    <string name="search_range_to_time">距上传的最长时间</string>
+    <string name="search_range_relative_time">距上传经过的时间</string>
+    <string name="search_upload_range_conflict">距上传时间的下限不能超过上限，请调整或清除其中一项。</string>
     <string name="auto_reauthenticate_title">自动恢复登录</string>
     <string name="auto_reauthenticate_summary">已保存密码且登录已过期时，验证会在使用应用期间启动。可能需要手动完成验证。</string>
     <string name="comment_choose_account">登录后发表评论</string>
@@ -189,11 +190,11 @@
     <string name="channel1_name">画廊下载</string>
     <string name="channel2_name">PDF 导出</string>
     <string name="channel3_name">ZIP 导出</string>
-    <string name="channel1_description">显示画廊下载进度</string>
-    <string name="channel2_description">显示 PDF 创建进度</string>
-    <string name="channel3_description">显示 ZIP 创建进度</string>
-    <string name="channel2_title">正在创建 PDF：</string>
-    <string name="channel3_title">正在创建 ZIP：</string>
+    <string name="channel1_description">显示画廊下载进度和结果。</string>
+    <string name="channel2_description">显示 PDF 导出进度和结果。</string>
+    <string name="channel3_description">显示 ZIP 导出进度和结果。</string>
+    <string name="channel2_title">正在创建 PDF</string>
+    <string name="channel3_title">正在创建 ZIP</string>
     <string name="only_english">仅英文</string>
     <string name="only_japanese">仅日文</string>
     <string name="only_chinese">仅中文</string>
@@ -275,7 +276,7 @@
     <string name="tag_view_name_hint">为此标签视图命名</string>
     <string name="tag_view_invalid_name">请输入标签视图名称。</string>
     <string name="tag_view_saved">标签视图已保存。</string>
-    <string name="tag_view_storage_error">无法保存标签视图。</string>
+    <string name="tag_view_storage_error">无法读取或更改已保存的标签视图。</string>
     <string name="no_saved_tag_views">没有已保存的标签视图。</string>
     <string name="tag_view_pinned_format" formatted="true">%1$s（已置顶）</string>
     <string name="manage_tag_views">管理已保存的视图</string>
@@ -294,14 +295,14 @@
     <string name="new_version_found">发现新版本</string>
     <string name="update_version_format" formatted="true">要从 %1$s 版更新到 %2$s 版吗？\n\n更新日志：\n%3$s</string>
     <string name="clear_this_list">要清空此列表吗？</string>
-    <string name="set_minimum_count">设置标签的最少作品数</string>
-    <string name="set_minimum_count_format" formatted="true">设置标签的最少作品数（%1$d）</string>
+    <string name="set_minimum_count">每个标签的最少画廊数</string>
+    <string name="set_minimum_count_format" formatted="true">每个标签的最少画廊数（%1$d）</string>
     <string name="sort_by_title">按标题排序</string>
     <string name="sort_by_popular">按热度排序</string>
     <string name="filter_by_status">按规则状态筛选</string>
     <string name="filter_status_all">全部标签</string>
     <string name="filter_status_default">未设置</string>
-    <string name="filter_status_accepted">仅接受</string>
+    <string name="filter_status_accepted">仅显示已接受的标签</string>
     <string name="filter_status_avoided">仅显示已忽略的标签</string>
     <string name="bulk_edit_rules">批量编辑匹配标签</string>
     <string name="bulk_edit_count_format">将处理 %1$d 个标签（最多 %2$d 个）。请选择新的规则状态。</string>
@@ -321,8 +322,8 @@
     <string name="bulk_undo_saved_format">已恢复 %1$d 个标签。</string>
     <string name="bulk_undo_stale">匹配的标签已发生变化，因此没有执行撤销。</string>
     <string name="bulk_undo_unavailable">没有可撤销的批量编辑。</string>
-    <string name="filter_translated_all">全部翻译覆盖情况</string>
-    <string name="filter_translated_only">仅显示已有翻译</string>
+    <string name="filter_translated_all">不限翻译状态</string>
+    <string name="filter_translated_only">仅显示已翻译的标签</string>
     <string name="next_page_volume_up">按音量加键翻到下一页</string>
     <string name="next_page_volume_down">按音量减键翻到下一页</string>
     <string name="change_title_type">更改标题类型</string>
@@ -436,7 +437,7 @@
     <string name="start_download">开始下载</string>
     <string name="create_zip">创建 ZIP</string>
     <string name="created_zip">ZIP 创建成功</string>
-    <string name="failed_zip">创建 ZIP 失败：</string>
+    <string name="failed_zip">创建 ZIP 失败</string>
     <string name="start_page">起始页</string>
     <string name="end_page">结束页</string>
     <string name="invalid_range_selected">所选范围无效</string>
@@ -446,7 +447,7 @@
     <string name="download_mode_title">下载方式</string>
     <string name="download_mode_pages">逐页下载</string>
     <string name="download_mode_archive">整包下载（ZIP）</string>
-    <string name="download_mode_archive_hint">将全部页面打包为一个 ZIP 下载。需要有整包下载权限的账号和额外临时存储空间。</string>
+    <string name="download_mode_archive_hint">以一个 ZIP 下载全部页面。需要有整包下载权限的账号，并预留额外的临时存储空间。</string>
     <string name="download_mode_pages_hint">逐页下载。中断后可继续下载剩余页面。</string>
     <string name="download_mode_range_hint">指定页码范围时，请使用逐页下载。</string>
     <string name="send_with_title">分享图片</string>
@@ -486,7 +487,7 @@
     <string name="maximum_notification_count">最大通知数</string>
     <string name="notification_permission_title">通知</string>
     <string name="notification_permission_summary">管理下载和导出通知</string>
-    <string name="notification_permission_explanation">允许通知后，可以查看下载和导出的进度及结果。通知可能包含作品标题。</string>
+    <string name="notification_permission_explanation">允许通知后，可以查看下载和导出的进度及结果。通知可能包含画廊标题。</string>
     <string name="notification_permission_denied">通知不可用，可在系统设置中开启。</string>
     <string name="notification_open_settings">打开设置</string>
     <string name="copy_settings_to_clipboard">复制设置到剪贴板</string>
@@ -509,8 +510,8 @@
     <string name="check_beta_releases">检查测试版更新</string>
     <string name="page_range">页码范围：</string>
     <string name="upload_time">上传时间：</string>
-    <string name="from_page">起始页：</string>
-    <string name="to_page">结束页：</string>
+    <string name="from_page">@string/search_range_min_pages</string>
+    <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">开始时间：</string>
     <string name="to_time">结束时间：</string>
     <string name="reset">重置</string>
@@ -531,7 +532,7 @@
     <string name="status_color_saturation">饱和度</string>
     <string name="status_color_brightness">明度</string>
     <string name="status_color_value">当前颜色：%1$s</string>
-    <string name="invalid_color_selected">不能使用黑色或白色</string>
+    <string name="invalid_color_selected">请选择黑色和白色以外的颜色。</string>
     <string name="change_status_title">选择新状态：</string>
     <string name="remove_status">无</string>
     <string name="name_too_short">名称至少需要 2 个字符。</string>
@@ -579,16 +580,16 @@
     <string name="title_offscreen_limit">保留的相邻页数</string>
     <string name="sort_popoular_month">月榜</string>
     <string name="random">随机</string>
-    <string name="summary_fetch_metadata">为 2.3.0 之前下载、缺少标签等元数据的画廊补全元数据。</string>
-    <string name="title_fetch_metadata">补全旧画廊元数据</string>
+    <string name="summary_fetch_metadata">为缺少元数据的下载补全标签等画廊详情。</string>
+    <string name="title_fetch_metadata">补全下载元数据</string>
     <string name="title_change_page_buttons">点按图片翻页</string>
     <string name="export_finished">导出完成</string>
     <string name="import_finished">导入完成</string>
     <string name="system_default">系统默认</string>
     <string name="clear_cookies">清除 Cookie</string>
     <string name="fetching_cloudflare_token">正在准备网站验证…</string>
-    <string name="exact_title_match_title">匹配全部搜索标签</string>
-    <string name="exact_title_match_summary">隐藏未包含全部搜索标签的画廊。</string>
+    <string name="exact_title_match_title">严格匹配搜索标签</string>
+    <string name="exact_title_match_summary">仅显示包含全部指定标签、且不含任何排除标签的画廊。</string>
     <string name="hide">隐藏</string>
     <string name="shuffle_contentDescription">随机画廊</string>
     <string name="copy_logs">导出日志</string>
@@ -624,8 +625,8 @@
     <string name="download_error_rate_limit">请求过于频繁，请稍后手动重试。</string>
     <string name="download_error_storage">无法写入页面，请检查剩余空间和存储权限后重试。</string>
     <string name="download_error_archive_conflict">下载目录中已有文件，请更换目录或移除冲突文件后重试。</string>
-    <string name="download_error_not_found">请求的作品或页面已不可用。</string>
-    <string name="download_error_invalid_data">服务器返回了不支持或无效的作品数据。</string>
+    <string name="download_error_not_found">请求的画廊或页面已无法访问。</string>
+    <string name="download_error_invalid_data">服务器返回了不支持或无效的画廊数据。</string>
     <string name="download_repair">检查并修复页面</string>
     <string name="download_repair_start">修复页面</string>
     <string name="download_repair_pages">缺失页面（%1$d）：%2$s\n损坏页面（%3$d）：%4$s</string>
@@ -635,7 +636,7 @@
     <string name="download_queue_full">下载队列已满，请先完成或停止已有任务后再添加。</string>
     <string name="state_local_favorite">本地收藏</string>
     <string name="state_custom_status">状态：%1$s</string>
-    <string name="state_reading_page">已读到第 %1$d 页</string>
+    <string name="state_reading_page">阅读位置：第 %1$d 页</string>
     <string name="state_download_complete">已完整下载</string>
     <string name="state_download_partial">缺页</string>
     <string name="state_download_damaged">图片损坏</string>
@@ -656,7 +657,7 @@
     <string name="online_blacklist_load_error">无法加载在线屏蔽列表，请尝试刷新。</string>
     <string name="online_blacklist_session_expired">登录状态已过期，请重新登录以加载在线屏蔽列表。</string>
     <string name="online_blacklist_search_unavailable">在线标签偏好尚未加载。请刷新，或不使用这些偏好继续搜索。</string>
-    <string name="online_blacklist_search_without">不使用在线标签搜索</string>
+    <string name="online_blacklist_search_without">忽略账号标签偏好并搜索</string>
     <string name="online_blacklist_sign_in_required">请重新登录或检查 API 密钥，然后刷新在线屏蔽列表。</string>
     <string name="update_queued">等待下载…</string>
     <string name="reader_auto_scroll">自动滚动</string>
@@ -671,7 +672,7 @@
         <item>@string/reader_auto_scroll_medium</item>
         <item>@string/reader_auto_scroll_fast</item>
     </string-array>
-    <string name="tag_translation_packs_title">标签语言</string>
+    <string name="tag_translation_packs_title">标签语言包</string>
     <string name="tag_display_language_title">标签显示语言</string>
     <string name="tag_display_language_summary">单独选择标签语言，不受应用语言影响。</string>
     <string name="tag_display_language_follow_app">跟随应用语言</string>
@@ -685,7 +686,7 @@
     <string name="tag_rule_export">导出规则</string>
     <string name="tag_rule_import">导入规则</string>
     <string name="tag_rule_export_done">标签规则已导出。</string>
-    <string name="tag_rule_transfer_failed">无法传输标签规则。</string>
+    <string name="tag_rule_transfer_failed">无法导入或导出标签规则。</string>
     <string name="tag_rule_import_preview" formatted="true">共 %1$d 条规则：新增 %2$d，更新 %3$d，未变化 %4$d，冲突 %5$d。</string>
     <string name="tag_rule_import_merge">合并</string>
     <string name="tag_rule_import_replace">全部替换</string>
@@ -700,11 +701,11 @@
     <string name="tag_translation_removed">已移除 %1$s。</string>
     <string name="tag_translation_remove_changed">语言包已发生变化，请重新打开列表后再移除。</string>
     <string name="tag_translation_export">导出</string>
-    <string name="tag_translation_exporting">正在导出标签语言…</string>
+    <string name="tag_translation_exporting">正在导出标签语言包…</string>
     <string name="tag_translation_export_cancelling">正在取消导出…</string>
     <string name="tag_translation_export_picker_failed">无法打开保存位置，请重试。</string>
-    <string name="tag_translation_export_done">标签语言已导出。</string>
-    <string name="tag_translation_export_done_without_attribution">标签语言已导出。文件不包含署名或许可信息。</string>
+    <string name="tag_translation_export_done">标签语言包已导出。</string>
+    <string name="tag_translation_export_done_without_attribution">标签语言包已导出。文件不包含署名或许可信息。</string>
     <string name="tag_translation_export_changed">语言包已发生变化，请重新打开列表后重试。所选文件可能为空。</string>
     <string name="tag_translation_export_unknown_order">此旧语言包的别名顺序未知，无法导出。请使用原始语言包，或先移除并重新安装。所选文件可能为空。</string>
     <string name="tag_translation_export_duplicate_alias">此语言包中的一些别名现在被视为相同，无法导出。请使用原始文件或安装修正后的语言包。所选文件可能为空。</string>
@@ -791,7 +792,7 @@
     <string name="reader_status_position_horizontal_value">水平位置：%1$d%%</string>
     <string name="reader_status_position_vertical_value">垂直位置：%1$d%%</string>
     <string name="settings_reader_snapshot_cache">阅读器页面快照</string>
-    <string name="summary_reader_snapshot_cache_management">阅读过程中临时保存的页面图像。</string>
+    <string name="summary_reader_snapshot_cache_management">阅读过程中临时保存的页面图片。</string>
     <string name="title_reader_snapshot_usage">已用空间</string>
     <string name="reader_snapshot_usage_checking">正在检查存储空间…</string>
     <string name="summary_reader_snapshot_usage">占用 %1$s</string>
@@ -846,27 +847,52 @@
     <string name="proxy_port">端口</string>
     <string name="proxy_username">用户名（可选）</string>
     <string name="proxy_password">密码（可选）</string>
-    <string name="proxy_clear_authentication">清除已保存的认证信息</string>
+    <string name="proxy_clear_authentication">清除已保存的代理凭据</string>
     <string name="proxy_choose_mode">请选择代理模式以恢复网络访问。</string>
     <string name="proxy_save">保存</string>
     <string name="proxy_test">测试</string>
     <string name="proxy_test_cancel">停止测试</string>
     <string name="proxy_test_running">正在测试连接…</string>
-    <string name="proxy_test_success">测试端点连接成功。</string>
+    <string name="proxy_test_success">已连接到测试服务器。</string>
     <string name="proxy_test_timeout">连接超时。</string>
     <string name="proxy_test_dns_failed">无法解析主机地址。</string>
     <string name="proxy_test_tls_failed">安全连接失败。</string>
     <string name="proxy_test_connect_failed">无法建立连接。</string>
     <string name="proxy_test_failed">连接测试失败。</string>
-    <string name="proxy_test_unavailable">配置应用自有的测试端点后，才能测试连接。</string>
+    <string name="proxy_test_unavailable">当前应用配置不支持连接测试。</string>
     <string name="proxy_webview_blocked">此 WebView 无法使用或确认所选代理线路，无法启动站点验证。</string>
     <string name="proxy_invalid_host">请输入不带 URL 或路径的主机名、IPv4 或 IPv6 地址。</string>
     <string name="proxy_invalid_port">请输入 1 到 65535 之间的端口。</string>
     <string name="proxy_invalid_credentials">请输入用户名和密码，或同时留空。</string>
     <string name="proxy_invalid_username_format">请输入不超过 255 个可打印 ASCII 字符，且不能包含冒号。</string>
     <string name="proxy_invalid_password_format">请输入不超过 1024 个可打印 ASCII 字符。</string>
-    <string name="proxy_password_kept">除非替换密码或关闭认证，否则已保存的密码会保留。</string>
+    <string name="proxy_password_kept">已保存的密码会一直保留，直到替换密码或清除已保存的代理凭据。</string>
     <string name="proxy_privacy_summary">HTTP 代理可能看到目标主机和连接元数据。代理密码单独保存，不会写入备份。</string>
     <string name="proxy_effective_summary">新请求使用此设置；已经开始的请求可能继续使用之前的路径。</string>
     <string name="proxy_save_failed">无法保存代理设置，之前的配置仍在生效。</string>
+    <string name="comment_feature_unavailable">评论功能不可用</string>
+    <string name="instant_page_turn">关闭翻页动画</string>
+    <string name="instant_page_turn_summary">按钮翻页和跳转时跳过动画，滑动翻页不受影响。</string>
+    <string name="filter_download_state">筛选下载状态</string>
+    <string name="filter_all">所有下载状态</string>
+    <string name="filter_complete">已完整下载</string>
+    <string name="filter_partial">缺页</string>
+    <string name="filter_damaged">图片损坏</string>
+    <string name="filter_unverified">完整性未知</string>
+    <string name="filter_absent">无本地副本</string>
+    <string name="filter_personal_state">筛选个人状态</string>
+    <string name="filter_favorite_only">仅本地收藏</string>
+    <string name="filter_reading_only">有阅读进度</string>
+    <string name="filter_unread_only">无阅读进度</string>
+    <string name="filter_custom_status_only">已设置自定义状态</string>
+    <string name="filter_loaded_results">筛选已加载结果</string>
+    <string name="filter_downloaded_only">已下载到本地</string>
+    <string name="backup_restore_preview">恢复备份</string>
+    <string name="backup_restore_preview_message">此备份包含 %1$d 条数据记录，%2$s。\n\n恢复将替换当前数据库（包括收藏、历史和书签），并导入备份中的设置。已下载的图片文件不受影响。\n\n要恢复此备份吗？</string>
+    <string name="backup_integrity_verified">完整性已验证</string>
+    <string name="backup_legacy_format">旧版备份不含完整性信息</string>
+    <string name="restore_snapshot">恢复导入前的快照</string>
+    <string name="restore_snapshot_message">要使用上次导入前保存的快照，替换当前数据库及备份所含的设置吗？已下载的图片文件不受影响。</string>
+    <string name="restore_snapshot_unavailable">暂无可用的近期恢复快照。</string>
+    <string name="restore_snapshot_less_than_day">快照创建至今未满一天</string>
 </resources>

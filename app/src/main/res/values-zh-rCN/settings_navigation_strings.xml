@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="settings_reader">阅读器</string>
     <string name="settings_reader_summary">翻页、方向、缩放和预加载</string>
@@ -24,7 +25,7 @@
     <string name="settings_appearance">外观与语言</string>
     <string name="settings_appearance_summary">主题和应用语言</string>
     <string name="settings_privacy">隐私与安全</string>
-    <string name="secure_window_title">屏幕内容保护</string>
+    <string name="secure_window_title">禁止截屏和录屏</string>
     <string name="secure_window_summary">禁止截屏和录屏，并隐藏最近任务中的应用预览。</string>
     <string name="settings_privacy_summary">屏幕保护、账号缓存、应用解锁和伪装</string>
     <string name="settings_data_maintenance">数据与维护</string>
@@ -33,8 +34,8 @@
     <string name="settings_storage_maintenance">存储维护</string>
     <string name="settings_compatibility">兼容性与诊断</string>
     <string name="settings_about">关于与更新</string>
-    <string name="settings_about_summary">更新、支持和许可证</string>
-    <string name="settings_support">支持与诊断</string>
+    <string name="settings_about_summary">更新、帮助和许可证</string>
+    <string name="settings_support">帮助与诊断</string>
     <string name="settings_popular_tags">高级搜索热门标签数</string>
     <string name="settings_tag_language_packs">标签语言包</string>
     <string name="settings_clear_web_cookies">清除网页 Cookie</string>

@@ -503,9 +503,9 @@ public class SearchActivity extends GeneralActivity {
         Button fromDate = uploadRangeLayout.findViewById(R.id.fromButton);
         Button toDate = uploadRangeLayout.findViewById(R.id.toButton);
         fromPage.setText(ranges.getFromPage() != Ranges.UNDEFINED
-            ? String.valueOf(ranges.getFromPage()) : getString(R.string.search_range_any));
+            ? getString(R.string.display_integer, ranges.getFromPage()) : getString(R.string.search_range_any));
         toPage.setText(ranges.getToPage() != Ranges.UNDEFINED
-            ? String.valueOf(ranges.getToPage()) : getString(R.string.search_range_any));
+            ? getString(R.string.display_integer, ranges.getToPage()) : getString(R.string.search_range_any));
         fromDate.setText(R.string.search_range_any);
         toDate.setText(R.string.search_range_any);
         if (ranges.getFromDate() != Ranges.UNDEFINED && ranges.getFromDateUnit() != null)
@@ -516,7 +516,7 @@ public class SearchActivity extends GeneralActivity {
             @Override
             public void positive(int actual) {
                 ranges.setFromPage(actual);
-                fromPage.setText(String.format(Locale.US, "%d", actual));
+                fromPage.setText(getString(R.string.display_integer, actual));
                 advanced = true;
                 updateFilterSummary();
             }
@@ -532,7 +532,7 @@ public class SearchActivity extends GeneralActivity {
             @Override
             public void positive(int actual) {
                 ranges.setToPage(actual);
-                toPage.setText(String.format(Locale.US, "%d", actual));
+                toPage.setText(getString(R.string.display_integer, actual));
                 advanced = true;
                 updateFilterSummary();
             }
@@ -839,10 +839,10 @@ public class SearchActivity extends GeneralActivity {
         selectedGroup.removeAllViews();
         if (ranges.getFromPage() != Ranges.UNDEFINED)
             addRangeSummary(selectedGroup, getString(R.string.search_range_min_pages),
-                String.valueOf(ranges.getFromPage()), () -> ranges.setFromPage(Ranges.UNDEFINED));
+                getString(R.string.display_integer, ranges.getFromPage()), () -> ranges.setFromPage(Ranges.UNDEFINED));
         if (ranges.getToPage() != Ranges.UNDEFINED)
             addRangeSummary(selectedGroup, getString(R.string.search_range_max_pages),
-                String.valueOf(ranges.getToPage()), () -> ranges.setToPage(Ranges.UNDEFINED));
+                getString(R.string.display_integer, ranges.getToPage()), () -> ranges.setToPage(Ranges.UNDEFINED));
         if (ranges.getFromDate() != Ranges.UNDEFINED && ranges.getFromDateUnit() != null)
             addRangeSummary(selectedGroup, getString(R.string.search_range_from_time),
                 formatUploadAge(ranges.getFromDate(), ranges.getFromDateUnit()), () -> {

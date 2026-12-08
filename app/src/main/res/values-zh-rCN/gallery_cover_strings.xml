@@ -17,10 +17,10 @@
     <string name="cover_undo">撤销</string>
     <string name="cover_download_queued">等待下载</string>
     <string name="cover_download_running">正在下载：%1$d%%</string>
-    <string name="cover_download_archive_running">正在下载整包：%1$d%%</string>
+    <string name="cover_download_archive_running">正在下载 ZIP：%1$d%%</string>
     <string name="cover_download_paused">下载已暂停</string>
-    <string name="cover_archive_requesting">正在请求整包</string>
-    <string name="cover_archive_transferring">正在下载整包</string>
-    <string name="cover_archive_validating">正在校验整包</string>
+    <string name="cover_archive_requesting">正在请求 ZIP</string>
+    <string name="cover_archive_transferring">正在下载 ZIP</string>
+    <string name="cover_archive_validating">正在校验 ZIP</string>
     <string name="cover_archive_publishing">正在保存页面</string>
 </resources>

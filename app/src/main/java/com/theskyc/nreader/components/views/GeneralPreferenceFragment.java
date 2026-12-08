@@ -2072,8 +2072,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             long age = usable ? Importer.snapshotAgeDays(activity.getApplicationContext()) : -1;
             activity.runOnUiThread(() -> {
                 if (!isAdded() || getActivity() != activity || snapshotCheckGeneration.get() != generation) return;
-                restore.setEnabled(usable);
-                if (usable) restore.setSummary(getResources().getQuantityString(
+                restore.setEnabled(age >= 0);
+                if (age == 0) restore.setSummary(R.string.restore_snapshot_less_than_day);
+                else if (age > 0) restore.setSummary(getResources().getQuantityString(
                     R.plurals.restore_snapshot_summary, (int) age, age));
                 else restore.setSummary(R.string.restore_snapshot_unavailable);
             });

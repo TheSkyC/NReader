@@ -19,4 +19,8 @@
     <string name="cover_archive_transferring">جارٍ تنزيل ملف ZIP</string>
     <string name="cover_archive_validating">جارٍ فحص ملف ZIP</string>
     <string name="cover_archive_publishing">جارٍ حفظ الصفحات</string>
+    <string name="cover_local_favorite_selected">في المفضلة المحلية</string>
+    <string name="cover_local_favorite_unselected">ليس في المفضلة المحلية</string>
+    <string name="cover_online_favorite_selected">في المفضلة عبر الإنترنت</string>
+    <string name="cover_online_favorite_unselected">ليس في المفضلة عبر الإنترنت</string>
 </resources>

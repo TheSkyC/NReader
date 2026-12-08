@@ -1,7 +1,10 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.settings;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+
+import androidx.core.text.BidiFormatter;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -39,6 +42,14 @@ public final class TagLanguage {
         String selected = selected(context);
         return selected.isEmpty() ? context.getResources().getConfiguration().getLocales().get(0)
             : Locale.forLanguageTag(selected);
+    }
+
+    public static String displayName(Context context, String languageTag) {
+        Locale uiLocale = context.getResources().getConfiguration().getLocales().get(0);
+        String name = Locale.forLanguageTag(languageTag).getDisplayName(uiLocale);
+        BidiFormatter bidi = BidiFormatter.getInstance(uiLocale);
+        return context.getString(R.string.tag_translation_display_pair,
+            bidi.unicodeWrap(name), bidi.unicodeWrap(languageTag));
     }
 
     public static void select(Context context, String locale) {

@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Nach fehlgeschlagener Aktualisierung angezeigte Cache-Seiten: %1$d.</string>
+    <string name="summary_cached_fallbacks">Fehlgeschlagene Aktualisierungen mit weiterer Anzeige zwischengespeicherter Inhalte: %1$d.</string>
     <string name="title_managed_cache_usage">Nutzung verwalteter Caches</string>
     <string name="managed_cache_usage_checking">Cache-Nutzung wird berechnet…</string>
-    <string name="summary_managed_cache_usage">In verwalteten Caches: %1$s</string>
+    <string name="summary_managed_cache_usage">Gesamtgröße der verwalteten Caches: %1$s</string>
     <string name="cache_clear_never">Noch nie geleert</string>
     <string name="cache_clear_just_now">Gerade eben</string>
-    <string name="summary_cache_last_cleared">Zuletzt: %1$s</string>
+    <string name="summary_cache_last_cleared">Zuletzt geleert: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Zuletzt vollständig geleert: %1$s</string>
     <string name="managed_cache_usage_unavailable">Einige Cachegrößen sind nicht verfügbar.</string>
     <string name="managed_cache_size_unavailable">Nicht verfügbar</string>
-    <string name="managed_cache_usage_details">Bilder: %1$s\nFavoritenseiten-Datenbank: %2$s\nÜbersichtsseiten: %3$s\nLeser-Snapshots: %4$s\nGaleriedetails: %6$s\nGesamt: %5$s</string>
+    <string name="managed_cache_usage_details">Bilder: %1$s\nFavoritenlisten-Datenbank: %2$s\nÜbersichtsseiten: %3$s\nLeseschnappschüsse: %4$s\nGaleriedetails: %6$s\nGesamt: %5$s</string>
     <string name="title_image_cache_quota">Limit für den Bildcache</string>
     <string name="summary_image_cache_quota">Maximum: %1$s\nNach Neustart wirksam.</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -22,7 +23,7 @@
     <string name="image_cache_clear_failed">Bildcache konnte nicht geleert werden</string>
     <string name="title_online_favorite_state_limit">Limit für Online-Favoritenstatus</string>
     <string name="summary_online_favorite_state_limit">Limit für dieses Konto: %1$s. Am längsten nicht verwendete Status werden zuerst entfernt.</string>
-    <string name="online_favorite_state_limit_default">512 Status</string>
+    <string name="online_favorite_state_limit_default">512 Statuseinträge</string>
     <string-array name="online_favorite_state_limit_entries">
         <item>512 Status</item>
         <item>2.048 Status</item>
@@ -51,7 +52,7 @@
     <string name="title_online_favorite_page_metrics">Aktivität des Favoritenlisten-Caches</string>
     <string name="online_favorite_page_metrics_checking">Cache-Aktivität wird geladen…</string>
     <string name="online_favorite_page_metrics_unavailable">Cache-Aktivität der Favoritenseiten nicht verfügbar.</string>
-    <string name="summary_online_favorite_page_metrics">Alle Konten auf diesem Gerät: Treffer %1$d, Fehlzugriffe %2$d (Trefferquote %3$s); erfolgreich aktualisiert %4$d, fehlgeschlagen %5$d; entfernte Seiten %6$d.</string>
+    <string name="summary_online_favorite_page_metrics">Alle Konten auf diesem Gerät: Cache-Treffer %1$d, Nichttreffer %2$d (Trefferquote %3$s); erfolgreiche Aktualisierungen %4$d, fehlgeschlagene %5$d; entfernte Seiten %6$d.</string>
     <string name="summary_online_favorite_page_metrics_empty">Noch keine Cache-Lesevorgänge. Erfolgreich aktualisiert %1$d, fehlgeschlagen %2$d; entfernte Seiten %3$d.</string>
     <string name="clear_online_favorite_pages">Gespeicherte Favoritenseiten löschen</string>
     <string name="message_clear_online_favorite_pages">Gespeicherte Favoritenseiten des aktuellen Kontos entfernen? Favoritenstatus und andere Konten bleiben erhalten.</string>
@@ -72,19 +73,19 @@
     <string name="title_search_page_metrics">Aktivität des Übersichtsseiten-Caches</string>
     <string name="search_page_metrics_checking">Cache-Aktivität wird geladen…</string>
     <string name="search_page_metrics_unavailable">Aktivität des Übersichtsseiten-Caches nicht verfügbar.</string>
-    <string name="summary_search_page_metrics">Dieses Gerät: Cache-Treffer %1$d, Fehlversuche %2$d (%3$s Trefferquote); erfolgreiche Aktualisierungen %4$d, fehlgeschlagene %5$d; entfernte Seiten %6$d.</string>
+    <string name="summary_search_page_metrics">Dieses Gerät: Cache-Treffer %1$d, Nichttreffer %2$d (Trefferquote %3$s); erfolgreiche Aktualisierungen %4$d, fehlgeschlagene %5$d; entfernte Seiten %6$d.</string>
     <string name="summary_search_page_metrics_empty">Noch keine Cache-Aufrufe. Erfolgreiche Aktualisierungen %1$d, fehlgeschlagene %2$d; entfernte Seiten %3$d.</string>
     <string name="clear_search_pages">Gespeicherte Übersichtsseiten löschen</string>
-    <string name="message_clear_search_pages">Alle gespeicherten Listenergebnisse auf diesem Gerät entfernen? Andere Cache-Kategorien und heruntergeladene Galerien bleiben erhalten.</string>
+    <string name="message_clear_search_pages">Alle gespeicherten Start-, Tag- und Suchergebnisseiten auf diesem Gerät entfernen? Andere Cache-Kategorien und heruntergeladene Galerien bleiben erhalten.</string>
     <string name="search_pages_cleared">Übersichtsseiten gelöscht</string>
     <string name="search_pages_clear_failed">Übersichtsseiten konnten nicht gelöscht werden</string>
     <string name="search_page_cache_showing">Gespeicherte Listenergebnisse von %1$s werden während der Aktualisierung angezeigt</string>
     <string name="search_page_cache_showing_stale">Ältere gespeicherte Listenergebnisse von %1$s werden während der Aktualisierung angezeigt</string>
     <string name="search_page_cache_refresh_failed">Listenergebnisse konnten nicht aktualisiert werden. Gespeicherte Ergebnisse werden angezeigt.</string>
     <string name="clear_managed_caches">Verwaltete Caches leeren</string>
-    <string name="message_clear_managed_caches">Zwischengespeicherte Bilder, Favoritenlisten, Übersichtsseiten, Galeriedetails und Lesesnapshots auf diesem Gerät löschen? Lesesnapshots, die gerade verwendet werden, können übersprungen werden. Downloads, Kontodaten, Favoritenstatus, Wiederherstellungssnapshots, Lesefortschritt und Lesezeichen bleiben erhalten.</string>
+    <string name="message_clear_managed_caches">Zwischengespeicherte Bilder, Favoritenlisten, Übersichtsseiten, Galeriedetails und Leseschnappschüsse auf diesem Gerät löschen? Leseschnappschüsse, die gerade verwendet werden, können übersprungen werden. Downloads, Kontodaten, Favoritenstatus, Wiederherstellungsschnappschüsse, Lesefortschritt und Lesezeichen bleiben erhalten.</string>
     <string name="title_managed_cache_clear_result">Ergebnis der Cache-Bereinigung</string>
-    <string name="managed_cache_clear_result">Bilder: %1$s\nFavoritenseiten: %2$s\nÜbersichtsseiten: %3$s\nLesesnapshots: %4$s\nGaleriedetails: %5$s</string>
+    <string name="managed_cache_clear_result">Bilder: %1$s\nFavoritenseiten: %2$s\nÜbersichtsseiten: %3$s\nLeseschnappschüsse: %4$s\nGaleriedetails: %5$s</string>
     <string name="managed_cache_clear_cleared">Geleert</string>
     <string name="managed_cache_clear_failed">Konnte nicht geleert werden</string>
     <string name="managed_cache_clear_skipped">Übersprungen, Reader ist aktiv</string>
@@ -101,8 +102,8 @@
     <string name="title_gallery_detail_metrics">Aktivität des Detail-Caches</string>
     <string name="gallery_detail_metrics_checking">Detail-Cacheaktivität wird geladen…</string>
     <string name="gallery_detail_metrics_unavailable">Aktivität des Detail-Caches nicht verfügbar.</string>
-    <string name="summary_gallery_detail_metrics">Treffer %1$d, Fehlversuche %2$d (%3$s); Updates ok/fehlgeschlagen %4$d/%5$d; entfernt %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">Keine Abrufe; Updates ok/fehlgeschlagen %1$d/%2$d; entfernt %3$d.</string>
+    <string name="summary_gallery_detail_metrics">Cache-Treffer: %1$d, Nichttreffer: %2$d (Trefferquote: %3$s); erfolgreiche Aktualisierungen: %4$d, fehlgeschlagene: %5$d; entfernte Einträge: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Noch keine Cache-Abrufe. Erfolgreiche Aktualisierungen: %1$d, fehlgeschlagene: %2$d; entfernte Einträge: %3$d.</string>
     <string name="clear_gallery_details">Gespeicherte Galeriedetails löschen</string>
     <string name="message_clear_gallery_details">Den Cache für Galeriedetails aller Konten und Quellen leeren? Downloads, Lesefortschritt, Lesezeichen und Favoriten bleiben erhalten.</string>
     <string name="gallery_details_cleared">Galeriedetails gelöscht</string>
@@ -111,7 +112,7 @@
     <string name="settings_cache_management">Cache-Verwaltung</string>
     <string name="summary_cache_management">Limits festlegen, Nutzung prüfen und gespeicherte Inhalte nach Kategorie verwalten.</string>
     <string name="settings_image_cache">Bild-Cache</string>
-    <string name="summary_image_cache_management">Bildlimit festlegen und gespeicherte Bilder löschen.</string>
+    <string name="summary_image_cache_management">Limit für den Bildcache festlegen und zwischengespeicherte Bilder löschen.</string>
     <string name="settings_online_favorite_cache">Online-Favoriten-Cache</string>
     <string name="summary_online_favorite_cache_management">Gespeicherten Favoritenstatus und Online-Favoritenlisten verwalten.</string>
     <string name="summary_search_page_cache_management">Gespeicherte Start-, Tag- und Suchergebnisseiten verwalten.</string>
@@ -119,7 +120,7 @@
     <string name="cached_content_status_title">Gespeicherte Inhalte</string>
     <string name="cached_content_status_refreshing">Gespeicherte Inhalte werden aktualisiert</string>
     <string name="cached_content_status_failed">Aktualisierung gespeicherter Inhalte fehlgeschlagen</string>
-    <string name="cached_content_status_saved_at">Gespeicherte Ergebnisse synchronisiert um %1$s.</string>
+    <string name="cached_content_status_saved_at">Gespeicherte Ergebnisse zuletzt synchronisiert: %1$s.</string>
     <string name="settings_web_data">Webdaten</string>
     <string name="clear_departed_account_cache_title">Kontocache beim Wechseln leeren</string>
     <string name="clear_departed_account_cache_summary">Beim Kontowechsel wird der kontospezifische Cache des vorherigen Kontos gelöscht. Gemeinsame Daten und Downloads bleiben erhalten.</string>

@@ -2,6 +2,7 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 
 <resources>
+    <string name="bookmark_home">Home</string>
     <string name="onboarding_welcome_title">Welcome to NReader</string>
     <string name="onboarding_welcome_copy">Discover, collect, and pick up where you left off.</string>
     <string name="onboarding_appearance_title">Choose a theme</string>
@@ -66,8 +67,8 @@
     <string name="search_range_min_pages">Minimum pages</string>
     <string name="search_range_max_pages">Maximum pages</string>
     <string name="search_page_range_conflict">The minimum page count must not exceed the maximum. Adjust either value or clear it.</string>
-    <string name="search_range_from_time">At least this long ago</string>
-    <string name="search_range_to_time">At most this long ago</string>
+    <string name="search_range_from_time">Minimum time since upload</string>
+    <string name="search_range_to_time">Maximum time since upload</string>
     <string name="search_range_relative_time">Time since upload</string>
     <string name="search_upload_range_conflict">The minimum time since upload must not exceed the maximum. Adjust either value or clear it.</string>
     <string name="account_remember_password">Remember password on this device</string>
@@ -334,8 +335,8 @@
     <string name="channel3_description">Show ZIP export progress and results.</string>
     <string name="channel4_name">Application updates</string>
     <string name="channel4_description">Show application update availability, progress and results.</string>
-    <string name="channel2_title">Creating PDF:</string>
-    <string name="channel3_title">Creating ZIP:</string>
+    <string name="channel2_title">Creating PDF</string>
+    <string name="channel3_title">Creating ZIP</string>
     <string name="only_english">English only</string>
     <string name="only_japanese">Japanese only</string>
     <string name="only_chinese">Chinese only</string>
@@ -382,7 +383,7 @@
     <string name="writing_pdf">Writing PDF</string>
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
-    <string name="nav_header_subtitle">NHentai unofficial client</string>
+    <string name="nav_header_subtitle">Unofficial nhentai client</string>
     <string name="change_page">Change page:</string>
     <string name="prev_page">Previous page</string>
     <string name="next_page">Next page</string>
@@ -415,13 +416,13 @@
     <string name="clear_tag_preferences">Clear tag preferences</string>
     <string name="recent_tags">Recent tags</string>
     <string name="no_recent_tags">No recently used tags.</string>
-    <string name="clear_recent_tags">Clear history</string>
+    <string name="clear_recent_tags">Clear tag history</string>
     <string name="save_tag_view">Save tag view</string>
     <string name="saved_tag_views">Saved tag views</string>
     <string name="tag_view_name_hint">Name this tag view</string>
     <string name="tag_view_invalid_name">Enter a name for this tag view.</string>
     <string name="tag_view_saved">Tag view saved.</string>
-    <string name="tag_view_storage_error">Could not save the tag view.</string>
+    <string name="tag_view_storage_error">Could not load or change saved tag views.</string>
     <string name="no_saved_tag_views">No saved tag views.</string>
     <string name="tag_view_pinned_format" formatted="true">%1$s (Pinned)</string>
     <string name="manage_tag_views">Manage saved views</string>
@@ -440,7 +441,7 @@
     <string name="new_version_found">New version found</string>
     <string name="update_version_format" formatted="true">Update from version %1$s to version %2$s?\n\nChangelog:\n%3$s</string>
     <string name="clear_this_list">Clear this list?</string>
-    <string name="set_minimum_count">Minimum gallery count per tag</string>
+    <string name="set_minimum_count">Minimum galleries per tag</string>
     <string name="set_minimum_count_format" formatted="true">Minimum gallery count per tag (%1$d)</string>
     <string name="sort_by_title">Sort by title</string>
     <string name="sort_by_popular">Sort by popularity</string>
@@ -463,7 +464,7 @@
     <string name="bulk_undo_saved_format">Tags restored: %1$d.</string>
     <string name="bulk_undo_stale">The matching tags changed, so nothing was undone.</string>
     <string name="bulk_undo_unavailable">There is no bulk edit to undo.</string>
-    <string name="filter_translated_all">All translation coverage</string>
+    <string name="filter_translated_all">Translated and untranslated tags</string>
     <string name="filter_translated_only">Translated tags only</string>
     <string name="next_page_volume_up">Volume up turns to the next page</string>
     <string name="next_page_volume_down">Volume down turns to the next page</string>
@@ -593,7 +594,7 @@
     <string name="start_download">Start download</string>
     <string name="create_zip">Create ZIP</string>
     <string name="created_zip">ZIP created</string>
-    <string name="failed_zip">Could not create ZIP:</string>
+    <string name="failed_zip">Could not create ZIP</string>
     <string name="start_page">Start page</string>
     <string name="end_page">End page</string>
     <string name="invalid_range_selected">Invalid range selected</string>
@@ -671,8 +672,8 @@
     <string name="check_beta_releases">Check for beta releases</string>
     <string name="page_range">Page range:</string>
     <string name="upload_time">Upload time:</string>
-    <string name="from_page">From page:</string>
-    <string name="to_page">To page:</string>
+    <string name="from_page">@string/search_range_min_pages</string>
+    <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">From time:</string>
     <string name="to_time">To time:</string>
     <string name="reset">Reset</string>
@@ -741,16 +742,16 @@
     <string name="title_offscreen_limit">Offscreen page limit</string>
     <string name="sort_popoular_month">Monthly popular</string>
     <string name="random">Random</string>
-    <string name="summary_fetch_metadata">Retrieve tags and other missing metadata for galleries downloaded before version 2.3.0.</string>
-    <string name="title_fetch_metadata">Retrieve metadata for older downloads</string>
+    <string name="summary_fetch_metadata">Fetch tags and other gallery details for downloads that have no saved metadata.</string>
+    <string name="title_fetch_metadata">Fetch missing download metadata</string>
     <string name="title_change_page_buttons">Tap image to turn pages</string>
     <string name="export_finished">Export finished</string>
     <string name="import_finished">Import finished</string>
     <string name="system_default">System default</string>
     <string name="clear_cookies">Clear cookies</string>
     <string name="fetching_cloudflare_token">Preparing site verification…</string>
-    <string name="exact_title_match_title">Match all search tags</string>
-    <string name="exact_title_match_summary">Hide galleries that do not contain all the searched tags.</string>
+    <string name="exact_title_match_title">Strict tag matching</string>
+    <string name="exact_title_match_summary">Require all included tags and hide galleries with any excluded tag.</string>
     <string name="hide">Hide</string>
     <string name="shuffle_contentDescription">Random gallery</string>
     <string name="copy_logs">Export logs</string>
@@ -808,7 +809,7 @@
     <string name="online_blacklist_load_error">Could not load the online blocklist. Try refreshing.</string>
     <string name="online_blacklist_session_expired">Your sign-in has expired. Sign in again to load the online blocklist.</string>
     <string name="online_blacklist_search_unavailable">Online tag preferences are not loaded. Refresh them, or search without these preferences.</string>
-    <string name="online_blacklist_search_without">Search without online tags</string>
+    <string name="online_blacklist_search_without">Search without account tag preferences</string>
     <string name="online_blacklist_sign_in_required">Sign in again or check your API key, then refresh the online blocklist.</string>
     <string name="clipboard_settings_error">Could not copy settings to the clipboard.</string>
     <string name="send_image_error">Could not prepare the image for sharing.</string>
@@ -863,6 +864,7 @@
     <string name="restore_snapshot">Restore snapshot from before import</string>
     <string name="restore_snapshot_message">Replace the current database and backed-up settings with the snapshot saved before the last import? Downloaded image files are unchanged.</string>
     <string name="restore_snapshot_unavailable">No recent restore snapshot is available.</string>
+    <string name="restore_snapshot_less_than_day">Snapshot created less than a day ago</string>
     <string name="restore_snapshot_checking">Checking restore snapshot…</string>
     <string name="debug_mask_images">Mask images for debugging</string>
     <string name="debug_mask_images_summary">Cover images and reading pages with an opaque checkerboard. Applies when a screen is reopened; downloaded files are unchanged.</string>
@@ -880,7 +882,7 @@
         <item>@string/reader_auto_scroll_medium</item>
         <item>@string/reader_auto_scroll_fast</item>
     </string-array>
-    <string name="tag_translation_packs_title">Tag languages</string>
+    <string name="tag_translation_packs_title">Tag language packs</string>
     <string name="tag_display_language_title">Tag display language</string>
     <string name="tag_display_language_summary">Choose a tag language independently of the app language.</string>
     <string name="tag_display_language_follow_app">Follow app language</string>
@@ -909,17 +911,17 @@
     <string name="tag_translation_removed">Removed %1$s.</string>
     <string name="tag_translation_remove_changed">The language pack changed. Open the list again to remove it.</string>
     <string name="tag_translation_export">Export</string>
-    <string name="tag_translation_exporting">Exporting tag language…</string>
+    <string name="tag_translation_exporting">Exporting tag language pack…</string>
     <string name="tag_translation_export_cancelling">Cancelling export…</string>
     <string name="tag_translation_export_picker_failed">Could not open the save location. Try again.</string>
-    <string name="tag_translation_export_done">Tag language exported.</string>
-    <string name="tag_translation_export_done_without_attribution">Tag language exported. The file does not include attribution or license information.</string>
+    <string name="tag_translation_export_done">Tag language pack exported.</string>
+    <string name="tag_translation_export_done_without_attribution">Tag language pack exported. The file does not include attribution or license information.</string>
     <string name="tag_translation_export_changed">The language pack changed. Open the list and try again. The selected file may be empty.</string>
     <string name="tag_translation_export_unknown_order">This older pack cannot be exported because its alias order is unknown. Use the original pack, or remove and reinstall it first. The selected file may be empty.</string>
     <string name="tag_translation_export_duplicate_alias">This language pack has aliases that now match each other, so it cannot be exported. Use the original file or install a corrected pack. The selected file may be empty.</string>
     <string name="tag_translation_export_failed">Export did not finish. The selected file may be empty or incomplete. Try again.</string>
     <string name="tag_translation_import_changed">The language pack changed during import. Try again if you still want to install it.</string>
-    <string name="tag_translation_installed">Tag language installed or updated.</string>
+    <string name="tag_translation_installed">Tag language pack installed or updated.</string>
     <string name="tag_translation_not_newer">This pack is already installed at the same or a newer revision.</string>
     <string name="tag_translation_install_failed">Could not install this tag language pack.</string>
     <string name="tag_translation_import_in_progress">A language pack is already being installed.</string>
@@ -1012,26 +1014,26 @@
     <string name="proxy_port">Port</string>
     <string name="proxy_username">Username (optional)</string>
     <string name="proxy_password">Password (optional)</string>
-    <string name="proxy_clear_authentication">Clear saved authentication</string>
+    <string name="proxy_clear_authentication">Clear saved proxy credentials</string>
     <string name="proxy_choose_mode">Choose a proxy mode to restore network access.</string>
     <string name="proxy_save">Save</string>
     <string name="proxy_test">Test</string>
     <string name="proxy_test_cancel">Stop test</string>
     <string name="proxy_test_running">Testing connection…</string>
-    <string name="proxy_test_success">Test endpoint reached.</string>
+    <string name="proxy_test_success">Connected to the test server.</string>
     <string name="proxy_test_timeout">Connection timed out.</string>
     <string name="proxy_test_dns_failed">Could not resolve the host.</string>
     <string name="proxy_test_tls_failed">Secure connection failed.</string>
     <string name="proxy_test_connect_failed">Could not establish a connection.</string>
     <string name="proxy_test_failed">Connection test failed.</string>
-    <string name="proxy_test_unavailable">Connection testing is unavailable until an app-owned test endpoint is configured.</string>
+    <string name="proxy_test_unavailable">Connection testing is unavailable in this app configuration.</string>
     <string name="proxy_webview_blocked">Site verification cannot start because this WebView cannot use or confirm the selected proxy route.</string>
     <string name="proxy_invalid_host">Enter a host name, IPv4 address, or IPv6 address without a URL or path.</string>
     <string name="proxy_invalid_port">Enter a port from 1 to 65535.</string>
     <string name="proxy_invalid_credentials">Enter both a username and password, or leave both blank.</string>
     <string name="proxy_invalid_username_format">Use up to 255 printable ASCII characters, without a colon.</string>
     <string name="proxy_invalid_password_format">Use up to 1024 printable ASCII characters.</string>
-    <string name="proxy_password_kept">A saved password is kept unless you replace it or clear authentication.</string>
+    <string name="proxy_password_kept">The saved password is kept until you replace it or clear the saved proxy credentials.</string>
     <string name="proxy_privacy_summary">HTTP proxy traffic can expose the destination host and connection metadata. Proxy passwords are stored separately and are not included in backups.</string>
     <string name="proxy_effective_summary">New requests use this setting. Requests already in progress may finish with the previous route.</string>
     <string name="proxy_save_failed">Could not save proxy settings. The previous configuration is still in use.</string>

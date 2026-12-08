@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">Налаштування читання</string>
     <string name="reader_continuous_vertical">Безперервне вертикальне прокручування</string>
@@ -15,7 +16,7 @@
     <string name="reader_scale_height">За висотою</string>
     <string name="reader_scale_fill">Заповнити екран</string>
     <string name="reader_scale_original">Оригінальний розмір</string>
-    <string name="reader_double_page">Подвійна сторінка</string>
+    <string name="reader_double_page">Дві сторінки</string>
     <string name="reader_double_page_summary">Показувати дві сторінки поруч у посторінковому режимі.</string>
     <string name="reader_spread_title">Макет сторінок</string>
     <string name="reader_spread_single">Одна сторінка</string>
@@ -51,14 +52,14 @@
     <string name="reader_preset_default">Типовий</string>
     <string name="reader_preset_night">Нічний</string>
     <string name="reader_preset_scan">Покращити скан</string>
-    <string name="reader_jump_saved_position">Перейти до збереженого прогресу</string>
+    <string name="reader_jump_saved_position">Перейти до збереженої позиції</string>
     <string name="reader_orientation_title">Орієнтація екрана</string>
     <string name="reader_orientation_system">Як у системі</string>
     <string name="reader_orientation_portrait">Зафіксувати книжкову</string>
     <string name="reader_orientation_landscape">Зафіксувати альбомну</string>
     <string name="reader_tap_action_title">Дія дотику</string>
     <string name="reader_tap_action_edge">Гортати біля країв екрана</string>
-    <string name="reader_tap_action_controls">Показувати або приховувати елементи</string>
+    <string name="reader_tap_action_controls">Показувати або приховувати елементи керування</string>
     <string name="reader_tap_action_none">Без дії</string>
     <string name="reader_bookmark_delete_page">Видалити закладку сторінки %1$d</string>
     <string name="reader_section_reading">Читання</string>

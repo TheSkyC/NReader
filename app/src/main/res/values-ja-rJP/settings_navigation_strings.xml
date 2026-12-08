@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="settings_reader">リーダー</string>
     <string name="settings_reader_summary">ページ送り、方向、拡大、先読み</string>
@@ -33,7 +34,7 @@
     <string name="settings_about">アプリ情報と更新</string>
     <string name="settings_about_summary">更新、サポート、ライセンス</string>
     <string name="settings_support">サポートと診断</string>
-    <string name="settings_popular_tags">高度な検索の人気タグ数</string>
+    <string name="settings_popular_tags">詳細検索に表示する人気タグの数</string>
     <string name="settings_tag_language_packs">タグ言語パック</string>
     <string name="settings_clear_web_cookies">Web Cookieを削除</string>
     <string name="settings_clear_web_cookies_summary">内蔵ブラウザーに保存されたCookieを削除します。サイトの認証が再び必要になる場合があります。</string>

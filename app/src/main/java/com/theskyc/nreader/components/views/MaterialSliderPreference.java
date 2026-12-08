@@ -116,7 +116,7 @@ public final class MaterialSliderPreference extends Preference {
     }
 
     private String formatValue(int number) {
-        if (!valueIsPercent) return Integer.toString(number);
+        if (!valueIsPercent) return getContext().getString(R.string.display_integer, number);
         NumberFormat format = NumberFormat.getPercentInstance(getContext().getResources().getConfiguration().getLocales().get(0));
         return format.format(number / 100.0);
     }

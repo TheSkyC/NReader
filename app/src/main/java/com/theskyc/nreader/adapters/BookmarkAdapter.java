@@ -1,3 +1,4 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.adapters;
 
 import android.content.Intent;
@@ -46,7 +47,7 @@ public class BookmarkAdapter extends RecyclerView.Adapter<BookmarkAdapter.ViewHo
     public void onBindViewHolder(@NonNull ViewHolder holder, int pos) {
         Bookmark bookmark = bookmarks.get(pos);
 
-        holder.queryText.setText(bookmark.toString());
+        holder.queryText.setText(bookmark.getDisplayName(bookmarkActivity));
         holder.pageLabel.setText(bookmarkActivity.getString(R.string.bookmark_page_format, bookmark.page));
 
         holder.deleteButton.setOnClickListener(v -> {

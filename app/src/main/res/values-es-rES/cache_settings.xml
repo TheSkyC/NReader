@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Páginas en caché mostradas tras fallar la actualización: %1$d.</string>
+    <string name="summary_cached_fallbacks">Actualizaciones fallidas que siguieron mostrando contenido en caché: %1$d.</string>
     <string name="title_managed_cache_usage">Uso de caché administrada</string>
     <string name="managed_cache_usage_checking">Calculando el uso de la caché…</string>
     <string name="summary_managed_cache_usage">Total en cachés administradas: %1$s</string>
     <string name="cache_clear_never">Nunca se ha borrado</string>
     <string name="cache_clear_just_now">Ahora mismo</string>
-    <string name="summary_cache_last_cleared">Última: %1$s</string>
+    <string name="summary_cache_last_cleared">Última limpieza: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Última limpieza completa: %1$s</string>
     <string name="managed_cache_usage_unavailable">No se pudo medir el tamaño de alguna caché.</string>
     <string name="managed_cache_size_unavailable">No disponible</string>
@@ -20,8 +21,8 @@
     <string name="image_cache_size_unavailable">Tamaño de la caché de imágenes no disponible</string>
     <string name="image_cache_cleared">Caché de imágenes borrada</string>
     <string name="image_cache_clear_failed">No se pudo borrar la caché de imágenes</string>
-    <string name="title_online_favorite_state_limit">Límite de estados de favoritos en línea</string>
-    <string name="summary_online_favorite_state_limit">Límite para esta cuenta: %1$s. Los estados menos usados recientemente se eliminan primero.</string>
+    <string name="title_online_favorite_state_limit">Límite de la caché de estados de favoritos</string>
+    <string name="summary_online_favorite_state_limit">Límite para esta cuenta: %1$s. Se eliminan primero los estados que llevan más tiempo sin usarse.</string>
     <string name="online_favorite_state_limit_default">512 estados</string>
     <string-array name="online_favorite_state_limit_entries">
         <item>512 estados</item>
@@ -29,34 +30,34 @@
         <item>5.120 estados</item>
         <item>10.240 estados</item>
     </string-array>
-    <string name="title_online_favorite_state_usage">Estados favoritos en caché</string>
+    <string name="title_online_favorite_state_usage">Estados de favoritos en caché</string>
     <string name="summary_online_favorite_state_usage">Estados en memoria: %1$d\nGuardados para esta cuenta: %2$d (datos JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Inicia sesión para consultar el uso de la caché de favoritos.</string>
     <string name="online_favorite_state_usage_unavailable">No se pudo consultar el uso de la caché de favoritos.</string>
     <string name="online_favorite_cache_showing">Se muestran los favoritos guardados el %1$s mientras se actualizan</string>
-    <string name="online_favorite_cache_showing_stale">Se muestran favoritos guardados anteriormente el %1$s mientras se actualizan</string>
+    <string name="online_favorite_cache_showing_stale">Se muestra una página de favoritos antigua guardada el %1$s mientras se actualiza.</string>
     <string name="online_favorite_cache_refresh_failed">No se pudieron actualizar los favoritos. Se muestran los resultados guardados.</string>
     <string name="title_online_favorite_page_limit">Páginas de favoritos por cuenta</string>
     <string name="summary_online_favorite_page_limit">Límite por cuenta: %1$s. Se eliminan primero las páginas menos usadas recientemente.</string>
     <string name="online_favorite_page_limit_default">50 páginas</string>
-    <string name="title_online_favorite_page_quota">Límite de caché de favoritos</string>
+    <string name="title_online_favorite_page_quota">Límite de caché de la lista de favoritos</string>
     <string name="summary_online_favorite_page_quota">Todas las cuentas comparten un límite de %1$s para los datos de las listas en caché. La base de datos puede ocupar más espacio. Se eliminan primero las páginas más antiguas.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Páginas de favoritos en caché</string>
     <string name="online_favorite_page_usage_checking">Comprobando la caché de la cuenta actual…</string>
-    <string name="online_favorite_page_usage_unavailable">Uso de caché de páginas no disponible</string>
-    <string name="online_favorite_page_no_account">Inicia sesión para ver las páginas favoritas de esta cuenta.</string>
+    <string name="online_favorite_page_usage_unavailable">Uso de la caché de la lista de favoritos no disponible</string>
+    <string name="online_favorite_page_no_account">Inicia sesión para ver las páginas de favoritos de esta cuenta.</string>
     <string name="online_favorite_page_never_synced">Nunca sincronizado</string>
-    <string name="summary_online_favorite_page_usage">Páginas guardadas en la cuenta actual: %1$d (%2$s). Última sincronización: %3$s.</string>
+    <string name="summary_online_favorite_page_usage">Páginas en caché de la cuenta actual: %1$d (%2$s). Última sincronización: %3$s.</string>
     <string name="title_online_favorite_page_metrics">Actividad de la caché de favoritos</string>
     <string name="online_favorite_page_metrics_checking">Cargando actividad de la caché…</string>
     <string name="online_favorite_page_metrics_unavailable">Actividad de la caché de favoritos no disponible.</string>
-    <string name="summary_online_favorite_page_metrics">Todas las cuentas de este dispositivo: aciertos %1$d, fallos %2$d (tasa de aciertos %3$s); actualizaciones correctas %4$d, fallidas %5$d; páginas desalojadas %6$d.</string>
+    <string name="summary_online_favorite_page_metrics">Todas las cuentas de este dispositivo: consultas con datos en caché %1$d, sin datos %2$d (tasa de aciertos %3$s); actualizaciones correctas %4$d, fallidas %5$d; páginas eliminadas %6$d.</string>
     <string name="summary_online_favorite_page_metrics_empty">Aún no hay lecturas de caché. Actualizaciones correctas %1$d, fallidas %2$d; páginas desalojadas %3$d.</string>
-    <string name="clear_online_favorite_pages">Borrar páginas favoritas guardadas</string>
-    <string name="message_clear_online_favorite_pages">¿Eliminar las páginas guardadas de favoritos de la cuenta actual? Se conservan los estados de favoritos y las demás cuentas.</string>
-    <string name="online_favorite_pages_cleared">Páginas favoritas borradas</string>
-    <string name="online_favorite_pages_clear_failed">No se pudieron borrar las páginas favoritas</string>
+    <string name="clear_online_favorite_pages">Borrar páginas de favoritos en caché</string>
+    <string name="message_clear_online_favorite_pages">¿Borrar la caché de la lista de favoritos de la cuenta actual? Se conservan los estados de favoritos y las demás cuentas.</string>
+    <string name="online_favorite_pages_cleared">Páginas de favoritos borradas de la caché</string>
+    <string name="online_favorite_pages_clear_failed">No se pudieron borrar las páginas de favoritos de la caché</string>
     <string-array name="online_favorite_page_limit_entries">
         <item>20 páginas</item><item>35 páginas</item><item>50 páginas</item><item>100 páginas</item>
     </string-array>
@@ -72,10 +73,10 @@
     <string name="title_search_page_metrics">Actividad de la caché de exploración</string>
     <string name="search_page_metrics_checking">Cargando actividad de la caché…</string>
     <string name="search_page_metrics_unavailable">Actividad de la caché de exploración no disponible.</string>
-    <string name="summary_search_page_metrics">Este dispositivo: aciertos %1$d, fallos %2$d (%3$s de aciertos); actualizaciones correctas %4$d, fallidas %5$d; páginas eliminadas %6$d.</string>
+    <string name="summary_search_page_metrics">Este dispositivo: consultas con datos en caché %1$d, sin datos %2$d (tasa de aciertos %3$s); actualizaciones correctas %4$d, fallidas %5$d; páginas eliminadas %6$d.</string>
     <string name="summary_search_page_metrics_empty">Aún no hay lecturas de caché. Actualizaciones correctas %1$d, fallidas %2$d; páginas eliminadas %3$d.</string>
     <string name="clear_search_pages">Borrar páginas de exploración guardadas</string>
-    <string name="message_clear_search_pages">¿Eliminar todas las páginas de resultados guardadas en este dispositivo? Se conservan las demás categorías de caché y las galerías descargadas.</string>
+    <string name="message_clear_search_pages">¿Borrar todas las páginas de inicio, etiquetas y resultados de búsqueda guardadas en este dispositivo? Se conservan las demás cachés y las galerías descargadas.</string>
     <string name="search_pages_cleared">Páginas de exploración borradas</string>
     <string name="search_pages_clear_failed">No se pudieron borrar las páginas de exploración</string>
     <string name="search_page_cache_showing">Mostrando resultados de exploración guardados del %1$s mientras se actualizan</string>
@@ -84,7 +85,7 @@
     <string name="clear_managed_caches">Borrar cachés administradas</string>
     <string name="message_clear_managed_caches">¿Borrar las imágenes, páginas de listas de favoritos, páginas de navegación, detalles de galerías e instantáneas del lector en caché en este dispositivo? Es posible que se omitan las instantáneas del lector en uso. Se conservarán las descargas, los datos de la cuenta, el estado de los favoritos, las instantáneas de restauración, el progreso de lectura y los marcadores.</string>
     <string name="title_managed_cache_clear_result">Resultado de la limpieza de caché</string>
-    <string name="managed_cache_clear_result">Imágenes: %1$s\nPáginas favoritas: %2$s\nPáginas de navegación: %3$s\nCapturas del lector: %4$s\nDetalles de galerías: %5$s</string>
+    <string name="managed_cache_clear_result">Imágenes: %1$s\nPáginas de favoritos: %2$s\nPáginas de exploración: %3$s\nInstantáneas del lector: %4$s\nDetalles de galerías: %5$s</string>
     <string name="managed_cache_clear_cleared">Borrada</string>
     <string name="managed_cache_clear_failed">No se pudo borrar</string>
     <string name="managed_cache_clear_skipped">Omitida: el lector está activo</string>
@@ -101,8 +102,8 @@
     <string name="title_gallery_detail_metrics">Actividad de la caché de detalles</string>
     <string name="gallery_detail_metrics_checking">Cargando actividad de la caché de detalles…</string>
     <string name="gallery_detail_metrics_unavailable">La actividad de la caché de detalles no está disponible.</string>
-    <string name="summary_gallery_detail_metrics">Aciertos %1$d, fallos %2$d (%3$s); actualizaciones ok/fallidas %4$d/%5$d; eliminados %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">Sin lecturas; actualizaciones ok/fallidas %1$d/%2$d; eliminados %3$d.</string>
+    <string name="summary_gallery_detail_metrics">Consultas con datos en caché: %1$d, sin datos: %2$d (tasa de aciertos: %3$s); actualizaciones correctas: %4$d, fallidas: %5$d; registros eliminados: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Aún no hay lecturas de caché. Actualizaciones correctas: %1$d, fallidas: %2$d; registros eliminados: %3$d.</string>
     <string name="clear_gallery_details">Borrar detalles de galerías en caché</string>
     <string name="message_clear_gallery_details">¿Borrar los detalles de galerías guardados en caché para todas las cuentas y fuentes? Se conservarán las descargas, el progreso de lectura, los marcadores y los favoritos.</string>
     <string name="gallery_details_cleared">Detalles de galerías borrados</string>
@@ -111,7 +112,7 @@
     <string name="settings_cache_management">Gestión de caché</string>
     <string name="summary_cache_management">Configura límites, consulta el uso y gestiona el contenido guardado por categoría.</string>
     <string name="settings_image_cache">Caché de imágenes</string>
-    <string name="summary_image_cache_management">Configura el límite y borra las imágenes guardadas.</string>
+    <string name="summary_image_cache_management">Configura el límite y borra las imágenes almacenadas en caché.</string>
     <string name="settings_online_favorite_cache">Caché de favoritos en línea</string>
     <string name="summary_online_favorite_cache_management">Gestiona el estado de los favoritos en caché y las listas de favoritos en línea.</string>
     <string name="summary_search_page_cache_management">Gestiona las páginas guardadas de inicio, etiquetas y resultados de búsqueda.</string>

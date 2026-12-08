@@ -7,11 +7,15 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Application;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.res.Configuration;
 
+import androidx.core.app.AppLocalesStorageHelper;
 import androidx.work.Data;
 import androidx.work.ListenableWorker;
 import androidx.work.WorkerFactory;
@@ -37,6 +41,7 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -71,6 +76,30 @@ public class UpdateNotificationTest {
         NotificationSettings.initializeNotificationManager(context);
         manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         manager.createNotificationChannel(new NotificationChannel(Global.CHANNEL_ID4, "Updates", NotificationManager.IMPORTANCE_NONE));
+    }
+
+    @Test
+    @Config(sdk = 28, qualifiers = "en-rUS")
+    @SuppressLint("RestrictedApi")
+    public void foregroundNotificationUsesStoredAppLanguage() {
+        String originalLocales = AppLocalesStorageHelper.readLocales(context);
+        Configuration french = new Configuration(context.getResources().getConfiguration());
+        french.setLocale(Locale.FRANCE);
+        Context frenchContext = context.createConfigurationContext(french);
+        UpdateState state = UpdateState.downloading("2.0.0", "update.apk", 1L, 2L, 1L);
+
+        try {
+            AppLocalesStorageHelper.persistLocales(context, "fr-FR");
+            Notification notification = UpdateNotification.foreground(context, state);
+            CharSequence title = notification.extras.getCharSequence(Notification.EXTRA_TITLE);
+            assertEquals(frenchContext.getString(R.string.update_notification_downloading),
+                title);
+            assertEquals(frenchContext.getString(R.string.update_notification_version, state.getVersion()),
+                notification.extras.getCharSequence(Notification.EXTRA_TEXT));
+            assertFalse(context.getString(R.string.update_notification_downloading).equals(title));
+        } finally {
+            AppLocalesStorageHelper.persistLocales(context, originalLocales);
+        }
     }
 
     @Test

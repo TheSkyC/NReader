@@ -341,7 +341,9 @@ public class UpdateCenterActivity extends GeneralActivity implements VersionChec
         }
         long checkedAt = metadataStore.getLastSuccessfulCheck();
         lastChecked.setText(checkedAt > 0L
-            ? getString(R.string.update_last_checked_format, DateFormat.getDateTimeInstance().format(new Date(checkedAt)))
+            ? getString(R.string.update_last_checked_format, DateFormat.getDateTimeInstance(
+                DateFormat.DEFAULT, DateFormat.DEFAULT, getResources().getConfiguration().getLocales().get(0))
+                .format(new Date(checkedAt)))
             : getString(R.string.update_last_checked_never));
         releaseCard.setVisibility(notes.getText().length() == 0 ? View.GONE : View.VISIBLE);
         long sizeBytes = state.getTotalBytes() > 0L ? state.getTotalBytes()

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
+    <string name="bookmark_home">首頁</string>
     <string name="onboarding_welcome_title">歡迎使用 NReader</string>
     <string name="onboarding_welcome_copy">探索並收藏圖庫，隨時接著讀。</string>
     <string name="onboarding_appearance_title">選擇主題</string>
@@ -62,10 +63,10 @@
     <string name="search_range_min_pages">最少頁數</string>
     <string name="search_range_max_pages">最多頁數</string>
     <string name="search_page_range_conflict">最少頁數不能超過最多頁數，請調整或清除其中一項。</string>
-    <string name="search_range_from_time">至少多久以前</string>
-    <string name="search_range_to_time">最多多久以前</string>
-    <string name="search_range_relative_time">距上傳的時間</string>
-    <string name="search_upload_range_conflict">最短距上傳時間不能超過最長時間，請調整或清除其中一項。</string>
+    <string name="search_range_from_time">上傳後經過的最短時間</string>
+    <string name="search_range_to_time">上傳後經過的最長時間</string>
+    <string name="search_range_relative_time">上傳後經過的時間</string>
+    <string name="search_upload_range_conflict">距上傳時間的下限不能超過上限，請調整或清除其中一項。</string>
     <string name="auto_reauthenticate_title">自動恢復登入</string>
     <string name="auto_reauthenticate_summary">已儲存密碼且登入已逾期時，驗證會在使用應用程式期間啟動。可能需要手動完成驗證。</string>
     <string name="comment_choose_account">登入後發表留言</string>
@@ -186,14 +187,14 @@
     <string name="languages">語言</string>
     <string name="categories">類別</string>
     <string name="unknown">未知</string>
-    <string name="channel1_name">下載圖庫</string>
-    <string name="channel2_name">建立 PDF</string>
-    <string name="channel3_name">建立 ZIP</string>
-    <string name="channel1_description">用於顯示圖庫下載進度</string>
-    <string name="channel2_description">用於顯示 PDF 建立進度</string>
-    <string name="channel3_description">用於顯示 ZIP 的建立進度</string>
-    <string name="channel2_title">正在建立的 PDF：</string>
-    <string name="channel3_title">建立 ZIP：</string>
+    <string name="channel1_name">圖庫下載</string>
+    <string name="channel2_name">PDF 匯出</string>
+    <string name="channel3_name">ZIP 匯出</string>
+    <string name="channel1_description">顯示圖庫下載進度與結果。</string>
+    <string name="channel2_description">顯示 PDF 匯出進度與結果。</string>
+    <string name="channel3_description">顯示 ZIP 匯出進度與結果。</string>
+    <string name="channel2_title">正在建立 PDF</string>
+    <string name="channel3_title">正在建立 ZIP</string>
     <string name="only_english">僅英文</string>
     <string name="only_japanese">僅日文</string>
     <string name="only_chinese">僅中文</string>
@@ -275,7 +276,7 @@
     <string name="tag_view_name_hint">為此標籤檢視命名</string>
     <string name="tag_view_invalid_name">請輸入標籤檢視名稱。</string>
     <string name="tag_view_saved">標籤檢視已儲存。</string>
-    <string name="tag_view_storage_error">無法儲存標籤檢視。</string>
+    <string name="tag_view_storage_error">無法讀取或變更已儲存的標籤檢視。</string>
     <string name="no_saved_tag_views">沒有已儲存的標籤檢視。</string>
     <string name="tag_view_pinned_format" formatted="true">%1$s（已置頂）</string>
     <string name="manage_tag_views">管理已儲存的檢視</string>
@@ -293,15 +294,15 @@
     <string name="error_retrieving">檢索最新版本出錯</string>
     <string name="new_version_found">發現新版本</string>
     <string name="update_version_format" formatted="true">從 V %1$s 更新至 V %2$s？\n\n更新日誌：\n%3$s</string>
-    <string name="clear_this_list">清空此列表？</string>
-    <string name="set_minimum_count">標籤的最少作品數</string>
-    <string name="set_minimum_count_format" formatted="true">標籤的最少作品數（%1$d）</string>
+    <string name="clear_this_list">要清空此清單嗎？</string>
+    <string name="set_minimum_count">每個標籤的最少圖庫數</string>
+    <string name="set_minimum_count_format" formatted="true">每個標籤的最少圖庫數（%1$d）</string>
     <string name="sort_by_title">按標題排列</string>
     <string name="sort_by_popular">按熱度排列</string>
     <string name="filter_by_status">按規則狀態篩選</string>
     <string name="filter_status_all">全部標籤</string>
     <string name="filter_status_default">未設定</string>
-    <string name="filter_status_accepted">僅接受</string>
+    <string name="filter_status_accepted">僅顯示已接受的標籤</string>
     <string name="filter_status_avoided">僅顯示已忽略的標籤</string>
     <string name="bulk_edit_rules">批次編輯符合的標籤</string>
     <string name="bulk_edit_count_format">將處理 %1$d 個標籤（最多 %2$d 個）。請選擇新的規則狀態。</string>
@@ -321,8 +322,8 @@
     <string name="bulk_undo_saved_format">已復原 %1$d 個標籤。</string>
     <string name="bulk_undo_stale">符合的標籤已變更，因此沒有執行復原。</string>
     <string name="bulk_undo_unavailable">沒有可復原的批次編輯。</string>
-    <string name="filter_translated_all">全部翻譯覆蓋情況</string>
-    <string name="filter_translated_only">僅顯示已有翻譯</string>
+    <string name="filter_translated_all">不限翻譯狀態</string>
+    <string name="filter_translated_only">僅顯示已翻譯的標籤</string>
     <string name="next_page_volume_up">音量+切換下一頁</string>
     <string name="next_page_volume_down">音量-切換下一頁</string>
     <string name="change_title_type">更改標題類型</string>
@@ -405,8 +406,8 @@
     <string name="search_bookmark_unavailable">此書籤沒有可用的標籤或已儲存的搜尋。</string>
     <string name="bookmark_description">書籤描述</string>
     <string name="enable_right_to_left">從右至左閱讀</string>
-    <string name="setting_on_use_rtl">圖像將從右至左顯示</string>
-    <string name="setting_off_use_rtl">圖像將從左至右顯示</string>
+    <string name="setting_on_use_rtl">圖片由右至左排列。</string>
+    <string name="setting_off_use_rtl">圖片由左至右排列。</string>
     <string name="volume_change_setting">音量鍵換頁</string>
     <string name="popular_tag_count">進階搜尋中顯示熱門標籤數</string>
     <string name="show_gallery_titles">顯示圖庫標題</string>
@@ -436,7 +437,7 @@
     <string name="start_download">開始下載</string>
     <string name="create_zip">建立 ZIP</string>
     <string name="created_zip">成功建立 ZIP</string>
-    <string name="failed_zip">無法建立 ZIP： </string>
+    <string name="failed_zip">無法建立 ZIP</string>
     <string name="start_page">起始頁</string>
     <string name="end_page">結束頁</string>
     <string name="invalid_range_selected">選擇的範圍無效</string>
@@ -446,7 +447,7 @@
     <string name="download_mode_title">下載方式</string>
     <string name="download_mode_pages">逐頁下載</string>
     <string name="download_mode_archive">整包下載（ZIP）</string>
-    <string name="download_mode_archive_hint">將所有頁面打包成一個 ZIP 下載。需要有整包下載權限的帳號和額外暫存空間。</string>
+    <string name="download_mode_archive_hint">以單一 ZIP 檔下載所有頁面。需要有整包下載權限的帳號，並預留額外的暫存空間。</string>
     <string name="download_mode_pages_hint">逐頁下載。中斷後可繼續下載剩餘頁面。</string>
     <string name="download_mode_range_hint">指定頁碼範圍時，請使用逐頁下載。</string>
     <string name="send_with_title">分享圖片</string>
@@ -486,7 +487,7 @@
     <string name="maximum_notification_count">最大通知數</string>
     <string name="notification_permission_title">通知</string>
     <string name="notification_permission_summary">管理下載與匯出通知</string>
-    <string name="notification_permission_explanation">允許通知後，可以查看下載與匯出的進度及結果。通知可能包含作品標題。</string>
+    <string name="notification_permission_explanation">開啟通知即可查看下載與匯出的進度及結果。通知可能包含圖庫標題。</string>
     <string name="notification_permission_denied">通知無法使用。你可以在系統設定中啟用通知。</string>
     <string name="notification_open_settings">開啟設定</string>
     <string name="copy_settings_to_clipboard">複製設定到剪貼簿</string>
@@ -504,13 +505,13 @@
     <string name="default_zoom">預設縮放</string>
     <string name="choose_directory">選擇資料夾</string>
     <string name="bookmark_here">加入書籤</string>
-    <string name="resume_from_page">從 %d 頁繼續</string>
+    <string name="resume_from_page">從第 %d 頁繼續閱讀</string>
     <string name="new_beta_version_found">發現新的測試版</string>
     <string name="check_beta_releases">檢查測試版更新</string>
     <string name="page_range">頁面範圍：</string>
     <string name="upload_time">上傳時間：</string>
-    <string name="from_page">起始頁：</string>
-    <string name="to_page">結束頁：</string>
+    <string name="from_page">@string/search_range_min_pages</string>
+    <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">開始時間：</string>
     <string name="to_time">結束時間：</string>
     <string name="reset">重置</string>
@@ -579,16 +580,16 @@
     <string name="title_offscreen_limit">保留的相鄰頁數</string>
     <string name="sort_popoular_month">月榜</string>
     <string name="random">隨機</string>
-    <string name="summary_fetch_metadata">為 2.3.0 之前下載、缺少標籤等中繼資料的圖庫補齊資料。</string>
-    <string name="title_fetch_metadata">補齊舊圖庫中繼資料</string>
-    <string name="title_change_page_buttons">點選圖片切換頁面</string>
+    <string name="summary_fetch_metadata">為缺少中繼資料的下載項目補齊標籤等圖庫詳細資料。</string>
+    <string name="title_fetch_metadata">補齊下載中繼資料</string>
+    <string name="title_change_page_buttons">輕觸圖片翻頁</string>
     <string name="export_finished">匯出完成</string>
     <string name="import_finished">匯入完成</string>
     <string name="system_default">系統預設</string>
     <string name="clear_cookies">清除 Cookies</string>
     <string name="fetching_cloudflare_token">正在準備網站驗證…</string>
-    <string name="exact_title_match_title">符合所有搜尋標籤</string>
-    <string name="exact_title_match_summary">隱藏未包含所有搜尋標籤的圖庫。</string>
+    <string name="exact_title_match_title">嚴格比對搜尋標籤</string>
+    <string name="exact_title_match_summary">只顯示包含所有指定標籤且不含任何排除標籤的圖庫。</string>
     <string name="hide">隱藏</string>
     <string name="shuffle_contentDescription">隨機圖庫</string>
     <string name="copy_logs">匯出日誌</string>
@@ -610,7 +611,7 @@
     </string-array>
     <string name="online_blacklist_add_error">無法將標籤加入線上封鎖清單。</string>
     <string name="clipboard_settings_error">將設定複製到剪貼簿時發生錯誤</string>
-    <string name="send_image_error">建立要傳送的影像時發生錯誤</string>
+    <string name="send_image_error">無法準備要分享的圖片。</string>
     <string name="unlock">解鎖</string>
     <string name="auth_error">驗證錯誤</string>
     <string name="auth_title">解鎖 NReader</string>
@@ -624,18 +625,18 @@
     <string name="download_error_rate_limit">伺服器限制了請求，請稍後手動重試。</string>
     <string name="download_error_storage">無法寫入頁面，請檢查剩餘空間和儲存權限後重試。</string>
     <string name="download_error_archive_conflict">下載資料夾中已有檔案，請更換資料夾或移除衝突檔案後重試。</string>
-    <string name="download_error_not_found">請求的作品或頁面已無法使用。</string>
-    <string name="download_error_invalid_data">伺服器傳回不支援或無效的作品資料。</string>
+    <string name="download_error_not_found">要求的圖庫或頁面已無法使用。</string>
+    <string name="download_error_invalid_data">伺服器傳回不支援或無效的圖庫資料。</string>
     <string name="download_repair">檢查並修復頁面</string>
     <string name="download_repair_start">修復頁面</string>
     <string name="download_repair_pages">缺少（%1$d）：%2$s\n損壞（%3$d）：%4$s</string>
-    <string name="download_repair_unavailable">無法修復頁面，因為無法確認作品識別、儲存資料夾、中繼資料或來源。</string>
+    <string name="download_repair_unavailable">無法確認圖庫識別資訊、儲存資料夾、中繼資料或來源，暫時無法修復頁面。</string>
     <string name="download_error_network">已達重試次數上限，下載已停止。請檢查網路後重試。</string>
-    <string name="download_conflicting_task">此作品已有排程或正在停止的工作。請先在下載清單完成或停止原工作，再選擇其他範圍。</string>
+    <string name="download_conflicting_task">此圖庫已有下載工作在佇列中或正在停止。請先在下載清單完成或停止原工作，再選擇其他頁面範圍。</string>
     <string name="download_queue_full">下載佇列已滿，請先完成或停止現有工作後再新增。</string>
     <string name="state_local_favorite">本機收藏</string>
     <string name="state_custom_status">狀態：%1$s</string>
-    <string name="state_reading_page">讀到第 %1$d 頁</string>
+    <string name="state_reading_page">閱讀位置：第 %1$d 頁</string>
     <string name="state_download_complete">已完整下載</string>
     <string name="state_download_partial">缺頁</string>
     <string name="state_download_damaged">圖片損壞</string>
@@ -656,7 +657,7 @@
     <string name="online_blacklist_load_error">無法載入線上封鎖清單，請嘗試重新整理。</string>
     <string name="online_blacklist_session_expired">登入狀態已過期，請重新登入以載入線上封鎖清單。</string>
     <string name="online_blacklist_search_unavailable">線上標籤偏好尚未載入。請重新整理，或不使用這些偏好繼續搜尋。</string>
-    <string name="online_blacklist_search_without">不使用線上標籤搜尋</string>
+    <string name="online_blacklist_search_without">略過帳號標籤偏好並搜尋</string>
     <string name="online_blacklist_sign_in_required">請重新登入或檢查 API 金鑰，然後重新整理線上封鎖清單。</string>
     <string name="update_queued">等待下載…</string>
     <string name="reader_auto_scroll">自動捲動</string>
@@ -671,7 +672,7 @@
         <item>@string/reader_auto_scroll_medium</item>
         <item>@string/reader_auto_scroll_fast</item>
     </string-array>
-    <string name="tag_translation_packs_title">標籤語言</string>
+    <string name="tag_translation_packs_title">標籤語言包</string>
     <string name="tag_display_language_title">標籤顯示語言</string>
     <string name="tag_display_language_summary">單獨選擇標籤語言，不受應用程式語言影響。</string>
     <string name="tag_display_language_follow_app">跟隨應用程式語言</string>
@@ -685,7 +686,7 @@
     <string name="tag_rule_export">匯出規則</string>
     <string name="tag_rule_import">匯入規則</string>
     <string name="tag_rule_export_done">標籤規則已匯出。</string>
-    <string name="tag_rule_transfer_failed">無法傳輸標籤規則。</string>
+    <string name="tag_rule_transfer_failed">無法匯入或匯出標籤規則。</string>
     <string name="tag_rule_import_preview" formatted="true">共 %1$d 條規則：新增 %2$d、更新 %3$d、未變更 %4$d、衝突 %5$d。</string>
     <string name="tag_rule_import_merge">合併</string>
     <string name="tag_rule_import_replace">全部取代</string>
@@ -700,11 +701,11 @@
     <string name="tag_translation_removed">已移除 %1$s。</string>
     <string name="tag_translation_remove_changed">語言包已變更，請重新開啟清單後再移除。</string>
     <string name="tag_translation_export">匯出</string>
-    <string name="tag_translation_exporting">正在匯出標籤語言…</string>
+    <string name="tag_translation_exporting">正在匯出標籤語言包…</string>
     <string name="tag_translation_export_cancelling">正在取消匯出…</string>
     <string name="tag_translation_export_picker_failed">無法開啟儲存位置，請重試。</string>
-    <string name="tag_translation_export_done">標籤語言已匯出。</string>
-    <string name="tag_translation_export_done_without_attribution">標籤語言已匯出。檔案不包含署名或授權資訊。</string>
+    <string name="tag_translation_export_done">標籤語言包已匯出。</string>
+    <string name="tag_translation_export_done_without_attribution">標籤語言包已匯出。檔案不包含署名或授權資訊。</string>
     <string name="tag_translation_export_changed">語言包已變更，請重新開啟清單後重試。所選檔案可能為空。</string>
     <string name="tag_translation_export_unknown_order">此舊語言包的別名順序未知，無法匯出。請使用原始語言包，或先移除並重新安裝。所選檔案可能為空。</string>
     <string name="tag_translation_export_duplicate_alias">此語言包中的部分別名現在被視為相同，無法匯出。請使用原始檔案或安裝修正後的語言包。所選檔案可能為空。</string>
@@ -732,8 +733,8 @@
     <string name="tag_translation_online_loading">正在檢查可用的標籤語言…</string>
     <string name="tag_translation_online_failed">無法線上檢查標籤語言。</string>
     <string name="tag_translation_online_empty">沒有新的標籤語言或更新。</string>
-    <string name="tag_translation_online_confirm">要下載並安裝此語言套件（%1$s）嗎？</string>
-    <string name="tag_translation_online_confirm_zh_hans">要下載並安裝此語言套件（%1$s）嗎？\n\n譯文來自 EhTagTranslation 資料庫及其貢獻者，由 TheSkyC 整理。除另有說明外，來源內容採用 CC BY-NC-SA 3.0 中國大陸授權。\n\n來源與署名：%2$s\n授權：%3$s</string>
+    <string name="tag_translation_online_confirm">要下載並安裝此語言包（%1$s）嗎？</string>
+    <string name="tag_translation_online_confirm_zh_hans">要下載並安裝此語言包（%1$s）嗎？\n\n譯文來自 EhTagTranslation 資料庫及其貢獻者，由 TheSkyC 整理。除另有說明外，來源內容採用 CC BY-NC-SA 3.0 中國大陸授權。\n\n來源與署名：%2$s\n授權：%3$s</string>
     <string name="tag_translation_display_pair">%1$s（%2$s）</string>
     <string name="reader_status_time_description">時間，%1$s</string>
     <string name="reader_status_battery_description">電量 %1$d%%</string>
@@ -786,12 +787,12 @@
     <string name="reader_status_reset_selected">重設目前項目</string>
     <string name="reader_status_reset_all">重設所有位置</string>
     <string name="reader_status_progress_short">進度</string>
-    <string name="reader_status_position_item">選擇項目</string>
+    <string name="reader_status_position_item">已選取的項目</string>
     <string name="reader_status_position_corners">快速定位</string>
     <string name="reader_status_position_horizontal_value">水平位置：%1$d%%</string>
     <string name="reader_status_position_vertical_value">垂直位置：%1$d%%</string>
     <string name="settings_reader_snapshot_cache">閱讀器頁面快照</string>
-    <string name="summary_reader_snapshot_cache_management">閱讀期間暫存的頁面影像。</string>
+    <string name="summary_reader_snapshot_cache_management">閱讀期間暫存的頁面圖片。</string>
     <string name="title_reader_snapshot_usage">已使用空間</string>
     <string name="reader_snapshot_usage_checking">正在檢查儲存空間…</string>
     <string name="summary_reader_snapshot_usage">佔用 %1$s</string>
@@ -827,7 +828,7 @@
     <string name="settings_download_show_options">點選下載時顯示選項</string>
     <string name="settings_download_show_options_summary">關閉後，點選下載將直接使用預設下載方式。</string>
     <string name="settings_download_default_method">預設下載方式</string>
-    <string name="download_zip_fallback_queued">整包下載暫時無法使用，已加入逐頁下載佇列。</string>
+    <string name="download_zip_fallback_queued">暫時無法下載整包，已改為逐頁下載並加入佇列。</string>
     <string name="update_continue_in_background">轉到背景</string>
     <string name="update_verifying">正在驗證更新…</string>
     <string name="update_close">關閉</string>
@@ -846,27 +847,52 @@
     <string name="proxy_port">連接埠</string>
     <string name="proxy_username">使用者名稱（可選）</string>
     <string name="proxy_password">密碼（可選）</string>
-    <string name="proxy_clear_authentication">清除已儲存的驗證資訊</string>
+    <string name="proxy_clear_authentication">清除已儲存的代理伺服器認證資訊</string>
     <string name="proxy_choose_mode">請選擇代理模式以恢復網路存取。</string>
     <string name="proxy_save">儲存</string>
     <string name="proxy_test">測試</string>
     <string name="proxy_test_cancel">停止測試</string>
     <string name="proxy_test_running">正在測試連線…</string>
-    <string name="proxy_test_success">測試端點連線成功。</string>
+    <string name="proxy_test_success">已連線至測試伺服器。</string>
     <string name="proxy_test_timeout">連線逾時。</string>
     <string name="proxy_test_dns_failed">無法解析主機位址。</string>
     <string name="proxy_test_tls_failed">安全連線失敗。</string>
     <string name="proxy_test_connect_failed">無法建立連線。</string>
     <string name="proxy_test_failed">連線測試失敗。</string>
-    <string name="proxy_test_unavailable">設定應用程式自有的測試端點後，才能測試連線。</string>
+    <string name="proxy_test_unavailable">目前的應用程式設定不支援連線測試。</string>
     <string name="proxy_webview_blocked">此 WebView 無法使用或確認所選代理路徑，因此無法啟動網站驗證。</string>
     <string name="proxy_invalid_host">請輸入不含 URL 或路徑的主機名稱、IPv4 或 IPv6 位址。</string>
     <string name="proxy_invalid_port">請輸入 1 到 65535 之間的連接埠。</string>
     <string name="proxy_invalid_credentials">請輸入使用者名稱和密碼，或同時留白。</string>
     <string name="proxy_invalid_username_format">請輸入不超過 255 個可列印 ASCII 字元，且不能包含冒號。</string>
     <string name="proxy_invalid_password_format">請輸入不超過 1024 個可列印 ASCII 字元。</string>
-    <string name="proxy_password_kept">除非替換密碼或關閉驗證，否則已儲存的密碼會保留。</string>
+    <string name="proxy_password_kept">已儲存的密碼會一直保留，直到更換密碼或清除已儲存的代理伺服器認證資訊。</string>
     <string name="proxy_privacy_summary">HTTP 代理可能看到目標主機和連線中繼資料。代理密碼會單獨儲存，不會寫入備份。</string>
     <string name="proxy_effective_summary">新請求使用此設定；已開始的請求可能繼續使用之前的路徑。</string>
     <string name="proxy_save_failed">無法儲存代理設定，之前的設定仍在使用。</string>
+    <string name="comment_feature_unavailable">留言功能無法使用</string>
+    <string name="instant_page_turn">立即翻頁</string>
+    <string name="instant_page_turn_summary">按鈕翻頁和跳轉時略過動畫，滑動翻頁不受影響。</string>
+    <string name="filter_download_state">篩選下載狀態</string>
+    <string name="filter_all">所有下載狀態</string>
+    <string name="filter_complete">已完整下載</string>
+    <string name="filter_partial">缺頁</string>
+    <string name="filter_damaged">圖片損壞</string>
+    <string name="filter_unverified">完整性未知</string>
+    <string name="filter_absent">無本機副本</string>
+    <string name="filter_personal_state">篩選個人狀態</string>
+    <string name="filter_favorite_only">僅本機收藏</string>
+    <string name="filter_reading_only">有閱讀進度</string>
+    <string name="filter_unread_only">無閱讀進度</string>
+    <string name="filter_custom_status_only">已設定自訂狀態</string>
+    <string name="filter_loaded_results">篩選已載入結果</string>
+    <string name="filter_downloaded_only">已下載至本機</string>
+    <string name="backup_restore_preview">還原備份</string>
+    <string name="backup_restore_preview_message">此備份包含 %1$d 筆資料紀錄，%2$s。\n\n還原將取代目前的資料庫（包括收藏、閱讀記錄和書籤），並匯入備份中的設定。已下載的圖片檔案不受影響。\n\n要還原此備份嗎？</string>
+    <string name="backup_integrity_verified">完整性已驗證</string>
+    <string name="backup_legacy_format">舊版備份不含完整性資訊</string>
+    <string name="restore_snapshot">還原匯入前的快照</string>
+    <string name="restore_snapshot_message">要使用上次匯入前儲存的快照，取代目前的資料庫及備份所含的設定嗎？已下載的圖片檔案不受影響。</string>
+    <string name="restore_snapshot_unavailable">沒有可用的近期還原快照。</string>
+    <string name="restore_snapshot_less_than_day">快照建立至今未滿一天</string>
 </resources>

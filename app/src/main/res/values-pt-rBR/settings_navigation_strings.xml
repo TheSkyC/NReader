@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="settings_reader">Leitor</string>
     <string name="settings_reader_summary">Mudança de página, direção, zoom e pré-carregamento</string>
@@ -36,7 +37,7 @@
     <string name="settings_popular_tags">Tags populares na pesquisa avançada</string>
     <string name="settings_tag_language_packs">Pacotes de idioma das tags</string>
     <string name="settings_clear_web_cookies">Limpar cookies da web</string>
-    <string name="settings_clear_web_cookies_summary">Limpa os cookies do navegador integrado. Talvez seja necessário verificar o site novamente.</string>
+    <string name="settings_clear_web_cookies_summary">Limpa os cookies do navegador integrado. Talvez seja necessário repetir a verificação no site.</string>
     <string name="settings_account_tags_unavailable">Entre na sua conta ou adicione uma chave de API para usar as preferências de tags da conta.</string>
     <string name="secure_window_title">Proteger o conteúdo da tela</string>
     <string name="secure_window_summary">Bloqueia capturas e gravações de tela e oculta a prévia do app na lista de aplicativos recentes.</string>

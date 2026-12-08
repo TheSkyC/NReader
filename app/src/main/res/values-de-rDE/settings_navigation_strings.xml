@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="settings_reader">Leser</string>
+    <string name="settings_reader">Reader</string>
     <string name="settings_reader_summary">Umblättern, Richtung, Zoom und Vorladen</string>
     <string name="settings_turning">Umblättern</string>
     <string name="settings_zoom">Bilder und Zoom</string>

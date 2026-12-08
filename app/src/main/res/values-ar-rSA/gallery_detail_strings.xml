@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="gallery_tab_details">التفاصيل</string>
-    <string name="gallery_tab_pages">المعاينة</string>
+    <string name="gallery_tab_pages">الصفحات</string>
     <string name="gallery_jump_page">الانتقال إلى صفحة</string>
     <string name="gallery_start_reading">بدء القراءة</string>
     <string name="gallery_continue_page">متابعة القراءة · الصفحة %1$d</string>

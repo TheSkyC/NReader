@@ -1,3 +1,4 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader;
 
 import android.content.DialogInterface;
@@ -17,12 +18,12 @@ import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Database;
+import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -80,8 +81,7 @@ final class TagTranslationFeedDialog {
     }
 
     private String packLabel(TagTranslationManifest.Pack pack) {
-        Locale uiLocale = activity.getResources().getConfiguration().getLocales().get(0);
-        String name = Locale.forLanguageTag(pack.locale).getDisplayName(uiLocale);
+        String name = TagLanguage.displayName(activity, pack.locale);
         return activity.getString(R.string.tag_translation_pack_item, name, pack.revision);
     }
 

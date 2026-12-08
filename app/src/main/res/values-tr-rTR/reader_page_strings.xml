@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_page_loading">Sayfa yükleniyor…</string>
     <string name="reader_page_load_failed">Bu sayfa yüklenemedi.</string>
@@ -9,7 +10,7 @@
     <string name="jump_last_page">Son sayfaya git</string>
     <string name="title_reader_prefetch">Okuyucu görsellerini önceden yükle</string>
     <string name="summary_reader_prefetch">Yakındaki sayfaların görsellerini görsel önbelleğine indirir</string>
-    <string name="title_reader_prefetch_metered">Ölçülü ağlarda önceden yüklemeye izin ver</string>
+    <string name="title_reader_prefetch_metered">Veri kullanımı sınırlı ağlarda önceden yüklemeye izin ver</string>
     <string name="summary_reader_prefetch_metered">Geçerli sayfaya öncelik verir ve arka plan işlemlerini en fazla iki görselle sınırlar</string>
     <string name="title_reader_prefetch_byte_budget">Önceden yükleme veri sınırı</string>
     <string name="summary_reader_prefetch_byte_budget">Her okuma oturumunda önceden yüklenen görsel verisini sınırlar. Geçerli sayfa bu sınıra dahil değildir.</string>

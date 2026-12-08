@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_page_loading">Carregando página…</string>
     <string name="reader_page_load_failed">Não foi possível carregar esta página.</string>
@@ -9,7 +10,7 @@
     <string name="jump_last_page">Ir para a última página</string>
     <string name="title_reader_prefetch">Pré-carregamento de imagens do leitor</string>
     <string name="summary_reader_prefetch">Baixa imagens das páginas próximas para o cache de imagens</string>
-    <string name="title_reader_prefetch_metered">Permitir pré-carregamento em redes limitadas</string>
+    <string name="title_reader_prefetch_metered">Permitir pré-carregamento em redes com limite de dados</string>
     <string name="summary_reader_prefetch_metered">Mantém a página atual como prioridade e limita o trabalho em segundo plano a duas imagens</string>
     <string name="title_reader_prefetch_byte_budget">Limite de dados do pré-carregamento</string>
     <string name="summary_reader_prefetch_byte_budget">Limita os dados de imagem pré-carregados por sessão de leitura. A página atual fica fora desse limite.</string>
@@ -28,5 +29,5 @@
     <string name="summary_reader_wait_metrics_checking">Carregando as estatísticas de espera…</string>
     <string name="summary_reader_wait_metrics_empty">Ainda não há tempos de espera registrados para páginas que terminaram de carregar.</string>
     <string name="summary_reader_wait_metrics_unavailable">As estatísticas de espera não estão disponíveis.</string>
-    <string name="summary_reader_wait_metrics">Espera média em segundos: %1$s · Visualizações concluídas: %2$s. Páginas já carregadas contam como zero segundo. Carregamentos com falha ou interrompidos ficam de fora.</string>
+    <string name="summary_reader_wait_metrics">Espera média em segundos: %1$s · Visualizações concluídas: %2$s. Páginas já carregadas contam como zero segundos. Carregamentos com falha ou interrompidos ficam de fora.</string>
 </resources>

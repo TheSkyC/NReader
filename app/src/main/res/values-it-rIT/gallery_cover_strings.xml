@@ -19,4 +19,8 @@
     <string name="cover_archive_transferring">Download dello ZIP</string>
     <string name="cover_archive_validating">Verifica dello ZIP</string>
     <string name="cover_archive_publishing">Salvataggio pagine</string>
+    <string name="cover_local_favorite_selected">Nei preferiti locali</string>
+    <string name="cover_local_favorite_unselected">Non nei preferiti locali</string>
+    <string name="cover_online_favorite_selected">Nei preferiti online</string>
+    <string name="cover_online_favorite_unselected">Non nei preferiti online</string>
 </resources>

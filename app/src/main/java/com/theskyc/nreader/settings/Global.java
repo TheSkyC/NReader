@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.LocaleList;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -66,6 +67,7 @@ import okhttp3.OkHttpClient;
 
 public class Global {
     public static final String CHANNEL_ID1 = "download_gallery", CHANNEL_ID2 = "create_pdf", CHANNEL_ID3 = "create_zip", CHANNEL_ID4 = "application_updates";
+    private static LocaleList notificationChannelLocales;
     public static final String MAINFOLDER_NAME = "NReader";
     public static final String READER_TAP_ACTION_KEY = "reader_tap_action";
     private static final String DOWNLOADFOLDER_NAME = "Download";
@@ -332,7 +334,8 @@ public class Global {
         Login.initLogin(context);
         initHttpClient(context);
         initTitleType(context);
-        loadNotificationChannel(context);
+        loadNotificationChannels(context instanceof AppCompatActivity
+            ? context : ContextCompat.getContextForLanguage(context));
         NotificationSettings.initializeNotificationManager(context);
         Global.initStorage(context);
     }
@@ -727,7 +730,11 @@ public class Global {
             context.getColor(R.color.tint_dark)));
     }
 
-    private static void loadNotificationChannel(@NonNull Context context) {
+    private static synchronized void loadNotificationChannels(@NonNull Context context) {
+        LocaleList locales = context.getResources().getConfiguration().getLocales();
+        if (locales.equals(notificationChannelLocales)) return;
+        NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
+        if (notificationManager == null) return;
         NotificationChannel channel1 = new NotificationChannel(CHANNEL_ID1, context.getString(R.string.channel1_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel2 = new NotificationChannel(CHANNEL_ID2, context.getString(R.string.channel2_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel3 = new NotificationChannel(CHANNEL_ID3, context.getString(R.string.channel3_name), NotificationManager.IMPORTANCE_DEFAULT);
@@ -736,13 +743,11 @@ public class Global {
         channel2.setDescription(context.getString(R.string.channel2_description));
         channel3.setDescription(context.getString(R.string.channel3_description));
         channel4.setDescription(context.getString(R.string.channel4_description));
-        NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
-        if (notificationManager != null) {
-            notificationManager.createNotificationChannel(channel1);
-            notificationManager.createNotificationChannel(channel2);
-            notificationManager.createNotificationChannel(channel3);
-            notificationManager.createNotificationChannel(channel4);
-        }
+        notificationManager.createNotificationChannel(channel1);
+        notificationManager.createNotificationChannel(channel2);
+        notificationManager.createNotificationChannel(channel3);
+        notificationManager.createNotificationChannel(channel4);
+        notificationChannelLocales = locales;
     }
 
     public static List<File> getUsableFolders(Context context) {
@@ -814,6 +819,7 @@ public class Global {
     public static void initActivity(AppCompatActivity context) {
         initScreenSize(context);
         initGallerySize();
+        loadNotificationChannels(context);
     }
 
     public static void recursiveDelete(File file) {
