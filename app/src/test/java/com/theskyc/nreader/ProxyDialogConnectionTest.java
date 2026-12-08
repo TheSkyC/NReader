@@ -50,8 +50,11 @@ import java.util.concurrent.TimeUnit;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class ProxyDialogConnectionTest {
-    @Test public void changingDraftCancelsTestAndIgnoresLateFailure() throws Exception {
-        assumeTrue(BuildConfig.PROXY_TEST_ENDPOINT.equals("https://example.invalid/check"));
+    @Test public void changingDraftCancelsTestAndClearsProgress() throws Exception {
+        assumeTrue(!BuildConfig.PROXY_TEST_ENDPOINT.isEmpty());
+        okhttp3.HttpUrl endpoint = okhttp3.HttpUrl.get(BuildConfig.PROXY_TEST_ENDPOINT);
+        String authority = (endpoint.host().contains(":") ? "[" + endpoint.host() + "]" : endpoint.host())
+            + ":" + endpoint.port();
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
         ProxyConfiguration previous = Global.getProxyConfiguration(app);
@@ -96,7 +99,7 @@ public class ProxyDialogConnectionTest {
                 try (Socket connection = proxy.accept()) {
                     connection.setSoTimeout(5000);
                     BufferedReader input = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII));
-                    assertTrue(input.readLine().startsWith("CONNECT example.invalid:443 "));
+                    assertTrue(input.readLine().startsWith("CONNECT " + authority + " "));
                     String line;
                     while ((line = input.readLine()) != null && !line.isEmpty()) { }
                     connected.countDown();

@@ -50,8 +50,13 @@ val updateEndpoint = providers.gradleProperty("nreaderUpdateEndpoint").orNull ?:
 val updateEndpointConfig = updateEndpoint
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
-val proxyTestEndpoint = providers.gradleProperty("nreaderProxyTestEndpoint").orNull ?: ""
-val proxyTestStatusText = providers.gradleProperty("nreaderProxyTestStatus").orNull ?: ""
+val configuredProxyTestEndpoint = providers.gradleProperty("nreaderProxyTestEndpoint").orNull
+val configuredProxyTestStatus = providers.gradleProperty("nreaderProxyTestStatus").orNull
+require((configuredProxyTestEndpoint == null) == (configuredProxyTestStatus == null)) {
+    "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
+}
+val proxyTestEndpoint = configuredProxyTestEndpoint ?: "https://cp.cloudflare.com/gen"
+val proxyTestStatusText = configuredProxyTestStatus ?: "204"
 require(proxyTestEndpoint.isEmpty() == proxyTestStatusText.isEmpty()) {
     "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
 }

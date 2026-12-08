@@ -26,6 +26,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -36,6 +37,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.BuildConfig;
 import com.theskyc.nreader.SettingsActivity;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
@@ -48,12 +50,21 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
@@ -102,6 +113,8 @@ public class ProxyDialogPresentationTest {
                 instrumentation.runOnMainSync(() -> {
                     for (android.app.Activity candidate : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)) {
                         if (candidate instanceof SettingsActivity && candidate.getResources().getConfiguration().orientation == expectedOrientation
+                            && (candidate.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                                == (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO)
                             && matchesLocale(locale, candidate.getResources().getConfiguration().getLocales().get(0))) {
                             SettingsActivity screen = (SettingsActivity) candidate;
                             GeneralPreferenceFragment fragment = (GeneralPreferenceFragment) screen.getSupportFragmentManager().findFragmentById(R.id.fragment);
@@ -159,11 +172,13 @@ public class ProxyDialogPresentationTest {
                 assertTrue(modes.get(0).getId() != View.NO_ID);
                 assertVisible(dialog.get().getButton(AlertDialog.BUTTON_POSITIVE));
                 assertVisible(dialog.get().getButton(AlertDialog.BUTTON_NEGATIVE));
+                if (!BuildConfig.PROXY_TEST_ENDPOINT.isEmpty()) assertVisible(dialog.get().getButton(AlertDialog.BUTTON_NEUTRAL));
                 root.clearFocus();
                 ((InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(root.getWindowToken(), 0);
             });
             SystemClock.sleep(500);
+            if (arguments.containsKey("proxyProbe")) testDraftConnection(instrumentation, context, dialog.get(), arguments);
             capture(instrumentation, context, dialog.get(), caseName + "-top");
             instrumentation.runOnMainSync(() -> {
                 List<ScrollView> scrolls = new ArrayList<>();
@@ -183,6 +198,7 @@ public class ProxyDialogPresentationTest {
             instrumentation.runOnMainSync(() -> {
                 assertVisible(dialog.get().getButton(AlertDialog.BUTTON_POSITIVE));
                 assertVisible(dialog.get().getButton(AlertDialog.BUTTON_NEGATIVE));
+                if (!BuildConfig.PROXY_TEST_ENDPOINT.isEmpty()) assertVisible(dialog.get().getButton(AlertDialog.BUTTON_NEUTRAL));
                 reachableFields.get(0).setText("discarded.invalid");
                 dialog.get().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
@@ -215,6 +231,89 @@ public class ProxyDialogPresentationTest {
         }
     }
 
+    private static void testDraftConnection(Instrumentation instrumentation, Context context, AlertDialog dialog,
+                                           Bundle arguments) throws Exception {
+        assertTrue("Connection testing must be configured", !BuildConfig.PROXY_TEST_ENDPOINT.isEmpty());
+        ProxyConfiguration saved = Global.getProxyConfiguration(context);
+        List<EditText> fields = new ArrayList<>();
+        instrumentation.runOnMainSync(() -> collect(dialog.getWindow().getDecorView(), EditText.class, fields));
+        String probe = arguments.getString("proxyProbe");
+        if ("external".equals(probe)) {
+            assertNotNull(arguments.getString("externalProxyHost"));
+            assertNotNull(arguments.getString("externalProxyPort"));
+            instrumentation.runOnMainSync(() -> {
+                fields.get(0).setText(arguments.getString("externalProxyHost"));
+                fields.get(1).setText(arguments.getString("externalProxyPort"));
+                fields.get(2).setText("");
+                fields.get(3).setText("");
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+            });
+            long deadline = SystemClock.elapsedRealtime() + 25000;
+            AtomicReference<String> result = new AtomicReference<>();
+            do {
+                instrumentation.runOnMainSync(() -> {
+                    List<TextView> labels = new ArrayList<>();
+                    collect(dialog.getWindow().getDecorView(), TextView.class, labels);
+                    for (TextView label : labels) {
+                        if (label.isShown() && label.getText().toString().equals(dialog.getContext().getString(R.string.proxy_test_success)))
+                            result.set(label.getText().toString());
+                    }
+                });
+                if (result.get() != null) break;
+                SystemClock.sleep(50);
+            } while (SystemClock.elapsedRealtime() < deadline);
+            assertNotNull("The draft's HTTPS connection test did not succeed", result.get());
+        } else {
+            assertTrue("Unknown proxy probe case", "stop".equals(probe) || "edit".equals(probe));
+            ExecutorService listener = Executors.newSingleThreadExecutor();
+            try (ServerSocket proxy = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+                proxy.setSoTimeout(10000);
+                CountDownLatch connected = new CountDownLatch(1);
+                Future<Boolean> cancelled = listener.submit(() -> {
+                    try (Socket socket = proxy.accept()) {
+                        socket.setSoTimeout(10000);
+                        BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                        okhttp3.HttpUrl endpoint = okhttp3.HttpUrl.get(BuildConfig.PROXY_TEST_ENDPOINT);
+                        String host = endpoint.host().contains(":") ? "[" + endpoint.host() + "]" : endpoint.host();
+                        assertEquals("CONNECT " + host + ":" + endpoint.port() + " HTTP/1.1", input.readLine());
+                        String line;
+                        while ((line = input.readLine()) != null && !line.isEmpty()) {
+                            assertTrue("Account or proxy credentials reached the fixture", !line.regionMatches(true, 0, "Authorization:", 0, 14)
+                                && !line.regionMatches(true, 0, "Proxy-Authorization:", 0, 20) && !line.regionMatches(true, 0, "Cookie:", 0, 7));
+                        }
+                        connected.countDown();
+                        return input.readLine() == null;
+                    }
+                });
+                instrumentation.runOnMainSync(() -> {
+                    fields.get(0).setText("127.0.0.1");
+                    fields.get(1).setText(Integer.toString(proxy.getLocalPort()));
+                    fields.get(2).setText("");
+                    fields.get(3).setText("");
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+                });
+                assertTrue("Draft test did not reach its selected proxy", connected.await(10, TimeUnit.SECONDS));
+                instrumentation.runOnMainSync(() -> {
+                    assertEquals(dialog.getContext().getString(R.string.proxy_test_cancel), dialog.getButton(AlertDialog.BUTTON_NEUTRAL).getText().toString());
+                    if ("stop".equals(probe)) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+                    else fields.get(0).setText("localhost");
+                });
+                assertTrue("Cancelled draft request kept its socket open", cancelled.get(10, TimeUnit.SECONDS));
+                instrumentation.waitForIdleSync();
+                instrumentation.runOnMainSync(() -> {
+                    assertEquals(dialog.getContext().getString(R.string.proxy_test), dialog.getButton(AlertDialog.BUTTON_NEUTRAL).getText().toString());
+                    List<TextView> labels = new ArrayList<>();
+                    collect(dialog.getWindow().getDecorView(), TextView.class, labels);
+                    for (TextView label : labels) assertTrue("A cancelled request retained its progress label",
+                        !label.isShown() || !label.getText().toString().equals(dialog.getContext().getString(R.string.proxy_test_running)));
+                });
+            } finally {
+                listener.shutdownNow();
+            }
+        }
+        org.junit.Assert.assertSame("Testing a draft must not publish it", saved, Global.getProxyConfiguration(context));
+    }
+
     private static boolean matchesLocale(String requested, Locale actual) {
         Locale expected = Locale.forLanguageTag(requested);
         return expected.getLanguage().equals(actual.getLanguage())
@@ -242,6 +341,17 @@ public class ProxyDialogPresentationTest {
         AtomicReference<Bitmap> captured = new AtomicReference<>();
         AtomicInteger status = new AtomicInteger(-1);
         CountDownLatch completed = new CountDownLatch(1);
+        CountDownLatch laidOut = new CountDownLatch(1);
+        long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (laidOut.getCount() != 0 && SystemClock.elapsedRealtime() < deadline) {
+            instrumentation.runOnMainSync(() -> {
+                View root = dialog.getWindow().getDecorView();
+                if (root.isAttachedToWindow() && root.isLaidOut() && root.getWidth() > 0 && root.getHeight() > 0)
+                    laidOut.countDown();
+            });
+            if (laidOut.getCount() != 0) SystemClock.sleep(50);
+        }
+        assertEquals("Dialog did not finish layout before capture", 0, laidOut.getCount());
         instrumentation.runOnMainSync(() -> {
             View root = dialog.getWindow().getDecorView();
             Bitmap bitmap = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
