@@ -14,7 +14,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.security.NetworkSecurityPolicy;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -36,7 +38,10 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -162,6 +167,106 @@ public class WebViewProxyDeviceTest {
                     request.readLine().startsWith("CONNECT proxy-test.invalid:443 "));
             }
         } finally {
+            if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
+            Global.saveProxyConfiguration(context, previous);
+        }
+    }
+
+    @Test public void webViewSwitchesFromDirectToProxyWithoutDirectFallback() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+        assumeTrue(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted("127.0.0.1"));
+        ProxyConfiguration previous = Global.getProxyConfiguration(context);
+        AtomicReference<WebView> view = new AtomicReference<>();
+        CountDownLatch directLoaded = new CountDownLatch(1);
+        ExecutorService server = Executors.newSingleThreadExecutor();
+        try (ServerSocket origin = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+             ServerSocket proxy = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            origin.setSoTimeout(5000);
+            proxy.setSoTimeout(5000);
+            Global.saveProxyConfiguration(context, ProxyConfiguration.direct(0L));
+            instrumentation.runOnMainSync(() -> {
+                WebView webView = new WebView(context);
+                view.set(webView);
+                webView.setWebViewClient(new WebViewClient() {
+                    @Override public void onPageFinished(WebView webView, String url) {
+                        if (url.endsWith("/direct")) directLoaded.countDown();
+                    }
+                });
+                WebViewProxyCoordinator.apply(context, applied -> {
+                    if (applied) webView.loadUrl("http://127.0.0.1:" + origin.getLocalPort() + "/direct");
+                });
+            });
+
+            java.util.concurrent.Future<String> directRequest = server.submit(() -> {
+                try (Socket socket = origin.accept()) {
+                    socket.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(
+                        socket.getInputStream(), StandardCharsets.US_ASCII));
+                    String request = input.readLine();
+                    String line;
+                    while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                    byte[] body = "<html><body>direct</body></html>".getBytes(StandardCharsets.US_ASCII);
+                    socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Length: " + body.length
+                        + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    socket.getOutputStream().write(body);
+                    return request;
+                }
+            });
+            assertTrue("Direct WebView page did not load", directLoaded.await(10, TimeUnit.SECONDS));
+            assertTrue(directRequest.get(5, TimeUnit.SECONDS).startsWith("GET /direct "));
+            origin.setSoTimeout(1000);
+            try (Socket favicon = origin.accept()) {
+                favicon.setSoTimeout(2000);
+                BufferedReader input = new BufferedReader(new InputStreamReader(
+                    favicon.getInputStream(), StandardCharsets.US_ASCII));
+                String request = input.readLine();
+                String line;
+                while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                assertTrue("Unexpected request from the previous direct page", request.startsWith("GET /favicon.ico "));
+                favicon.getOutputStream().write(("HTTP/1.1 204 No Content\r\n"
+                    + "Content-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            } catch (SocketTimeoutException ignored) { }
+            origin.setSoTimeout(5000);
+
+            CountDownLatch proxyApplied = new CountDownLatch(1);
+            AtomicBoolean applied = new AtomicBoolean();
+            Global.saveProxyConfiguration(context,
+                ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0L));
+            java.util.concurrent.Future<String> unexpectedOriginRequest = server.submit(() -> {
+                try (Socket connection = origin.accept()) {
+                    connection.setSoTimeout(5000);
+                    BufferedReader input = new BufferedReader(new InputStreamReader(
+                        connection.getInputStream(), StandardCharsets.US_ASCII));
+                    return input.readLine();
+                }
+            });
+            instrumentation.runOnMainSync(() -> WebViewProxyCoordinator.apply(context, success -> {
+                applied.set(success);
+                if (success) view.get().loadUrl("http://127.0.0.1:" + origin.getLocalPort() + "/proxied");
+                proxyApplied.countDown();
+            }));
+            assertTrue("HTTP proxy override did not complete", proxyApplied.await(10, TimeUnit.SECONDS));
+            assertTrue("HTTP proxy override was not applied", applied.get());
+            try (Socket connection = proxy.accept()) {
+                connection.setSoTimeout(5000);
+                BufferedReader input = new BufferedReader(new InputStreamReader(
+                    connection.getInputStream(), StandardCharsets.US_ASCII));
+                assertTrue("WebView request did not reach the proxy",
+                    input.readLine().startsWith("GET http://127.0.0.1:" + origin.getLocalPort() + "/proxied "));
+                String line;
+                while ((line = input.readLine()) != null && !line.isEmpty()) { }
+                connection.getOutputStream().write(("HTTP/1.1 502 Bad Gateway\r\n"
+                    + "Content-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            }
+            try {
+                String directFallback = unexpectedOriginRequest.get(1, TimeUnit.SECONDS);
+                throw new AssertionError("WebView contacted the origin after proxy rejection: " + directFallback);
+            } catch (TimeoutException expected) { }
+        } finally {
+            server.shutdownNow();
             if (view.get() != null) instrumentation.runOnMainSync(() -> view.get().destroy());
             Global.saveProxyConfiguration(context, previous);
         }
