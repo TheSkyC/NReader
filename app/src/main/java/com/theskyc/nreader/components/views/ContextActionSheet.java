@@ -9,6 +9,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -78,12 +79,21 @@ public final class ContextActionSheet extends BottomSheetDialog {
         Activity activity = activity(anchor.getContext());
         if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycle);
         closed.run();
-        if (anchor.isAttachedToWindow()) anchor.requestFocus();
+        restoreFocus(anchor);
+    }
+
+    // Dismissal ends in the popup's own window, so restore the source once that window is gone.
+    static void restoreFocus(View anchor) {
+        anchor.post(() -> {
+            if (!anchor.isAttachedToWindow()) return;
+            anchor.requestFocus();
+            anchor.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        });
     }
 
     @Override public void dismiss() {
-        finish();
         super.dismiss();
+        finish();
     }
 
     @Override public void show() {

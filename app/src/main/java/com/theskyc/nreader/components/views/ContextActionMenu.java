@@ -210,7 +210,7 @@ public final class ContextActionMenu {
         Activity activity = ContextActionSheet.activity(anchor.getContext());
         if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycle);
         if (anchor.getTag(R.id.contextual_popup_owner) == this) anchor.setTag(R.id.contextual_popup_owner, null);
-        if (anchor.isAttachedToWindow()) anchor.requestFocus();
+        ContextActionSheet.restoreFocus(anchor);
     }
 
     private Rect visibleAnchor() {

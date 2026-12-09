@@ -9,6 +9,7 @@ import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -17,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.bumptech.glide.Priority;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
@@ -154,6 +156,34 @@ public class ContextualPageActionsDeviceTest {
         awaitSession(1);
     }
 
+    @Test public void visiblePageActionsOpenByAccessibilityAndStayReachable() throws Exception {
+        launch(false, false, 2);
+        setReaderControlsHidden(false);
+        View entry = activity.findViewById(R.id.reader_page_actions);
+        await(() -> onMain(() -> entry.isShown() && entry.isEnabled()));
+        AccessibilityNodeInfo entryNode = findAccessibleText(
+            instrumentation.getUiAutomation().getRootInActiveWindow(), onMainText((TextView) entry));
+        assertNotNull(entryNode);
+        assertTrue(entryNode.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        Object session = awaitSession(2);
+        instrumentation.runOnMainSync(() -> {
+            android.view.ViewGroup rows = sheet(session).findViewById(R.id.sheet_actions);
+            assertTrue(rows.getChildCount() >= 4);
+            for (int index = 0; index < rows.getChildCount(); index++) {
+                TextView action = (TextView) rows.getChildAt(index);
+                assertFalse(action.getText().toString().isEmpty());
+            }
+        });
+        instrumentation.runOnMainSync(() -> sheet(session).dismiss());
+        await(() -> onMain(() -> !sheet(session).isShowing()));
+        instrumentation.waitForIdleSync();
+        assertTrue(onMain(() -> entry.isShown() && entry.isEnabled() && entry.isClickable()));
+        AccessibilityNodeInfo entryNodeAfterDismissal = findAccessibleText(
+            instrumentation.getUiAutomation().getRootInActiveWindow(), onMainText((TextView) entry));
+        assertNotNull(entryNodeAfterDismissal);
+        assertTrue(entryNodeAfterDismissal.isClickable());
+    }
+
     private void launch(boolean continuous, boolean spread, int page) {
         context.getSharedPreferences("Settings", 0).edit()
             .putBoolean("reader_mode_" + GALLERY_ID, continuous)
@@ -166,16 +196,43 @@ public class ContextualPageActionsDeviceTest {
         instrumentation.waitForIdleSync();
     }
 
+    private void setReaderControlsHidden(boolean hidden) {
+        try {
+            Method method = ZoomActivity.class.getDeclaredMethod("setReaderControlsHidden", boolean.class);
+            method.setAccessible(true);
+            instrumentation.runOnMainSync(() -> {
+                try {
+                    method.invoke(activity, hidden);
+                } catch (ReflectiveOperationException error) {
+                    throw new AssertionError(error);
+                }
+            });
+        } catch (NoSuchMethodException error) {
+            throw new AssertionError(error);
+        }
+    }
+
     private View pageImage(int page) throws Exception {
         Method method = ZoomActivity.class.getDeclaredMethod("getActualFragment", int.class);
         method.setAccessible(true);
         AtomicReference<ZoomFragment> fragment = new AtomicReference<>();
-        await(() -> onMain(() -> {
-            try { fragment.set((ZoomFragment) method.invoke(activity, page)); }
-            catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-            return fragment.get() != null && fragment.get().getPageLoadState() == ReaderPageLoadState.READY;
+        long deadline = SystemClock.uptimeMillis() + 15000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            boolean ready = onMain(() -> {
+                try { fragment.set((ZoomFragment) method.invoke(activity, page)); }
+                catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+                if (fragment.get() == null) return false;
+                if (fragment.get().getPageLoadState() != ReaderPageLoadState.READY)
+                    fragment.get().loadImage(Priority.IMMEDIATE);
+                return fragment.get().getPageLoadState() == ReaderPageLoadState.READY;
+            });
+            if (ready) return fragment.get().requireView().findViewById(R.id.image);
+            SystemClock.sleep(30);
+        }
+        throw new AssertionError("Page " + page + " did not load: " + onMainValue(() -> {
+            ZoomFragment current = fragment.get();
+            return current == null ? "no fragment" : current.getPageLoadState();
         }));
-        return fragment.get().requireView().findViewById(R.id.image);
     }
 
     private Object awaitSession(int page) {
@@ -246,6 +303,12 @@ public class ContextualPageActionsDeviceTest {
     private boolean onMain(BooleanSupplier condition) {
         java.util.concurrent.atomic.AtomicBoolean result = new java.util.concurrent.atomic.AtomicBoolean();
         instrumentation.runOnMainSync(() -> result.set(condition.getAsBoolean()));
+        return result.get();
+    }
+
+    private <T> T onMainValue(java.util.function.Supplier<T> supplier) {
+        java.util.concurrent.atomic.AtomicReference<T> result = new java.util.concurrent.atomic.AtomicReference<>();
+        instrumentation.runOnMainSync(() -> result.set(supplier.get()));
         return result.get();
     }
 
