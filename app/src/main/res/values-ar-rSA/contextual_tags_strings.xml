@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">جارٍ التنفيذ…</string>
+    <string name="context_tag_actions">إجراءات الوسم</string>
+    <string name="context_copy_tag">نسخ الاسم الأصلي</string>
+    <string name="context_local_rule">تعيين قاعدة محلية للوسم</string>
+    <string name="context_clear_rule">مسح القاعدة</string>
+    <string name="context_view_results">عرض النتائج</string>
+    <string name="context_online_blocklist">قائمة الحظر على الإنترنت</string>
+    <string name="context_block_tag">إضافة إلى قائمة الحظر على الإنترنت</string>
+    <string name="context_unblock_tag">إزالة من قائمة الحظر على الإنترنت</string>
+    <string name="context_rule_state" formatted="true">القاعدة المحلية: %1$s</string>
+    <string name="context_tag_search_conflict">تستبعد عوامل التصفية الحالية هذه الوسمة. عدّل هذا البحث لاختيار كيفية استخدامها.</string>
+    <string name="context_edit_this_search">تعديل هذا البحث</string>
+</resources>

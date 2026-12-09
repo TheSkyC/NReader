@@ -267,14 +267,17 @@ the first lookup so translated labels do not flash as canonical names. Missing
 translations and failed lookups use canonical names. Later translation changes
 keep the existing labels visible while refreshing. A translated tag button
 follows the tag name display setting and can wrap onto multiple lines.
-Tapping it still searches by the original site tag, and long-press still
-copies the canonical name.
+Tapping searches by the original site tag. Long press opens a tag menu with
+Copy original name first; opening it alone does not change the clipboard.
+The labeled Tag actions control provides the same menu through a tag picker.
 When showing both names together, the app ignores explicit text direction
 controls in the labels so neither can reorder the other.
 
 Local rule evaluation retains its existing context-specific behavior. The
-editor cycles Default → Accepted → Avoided → Default; Default removes the
-rule. Edits and clear operations run in the background in the order submitted.
+directory row opens results, with a separate labeled rule control. Applied
+filters opens the rule selector directly. The selector offers Accepted,
+Avoided, and Clear rule with the saved choice selected. Edits and clear
+operations run in the background in the order submitted.
 Each edit reads the saved status inside its write transaction, so a delayed
 edit does not cycle from a stale row or icon. Open tag lists refresh after
 commit. Explicit single-tag choices set the selected status directly, without
@@ -327,6 +330,19 @@ Cached rows remain usable while a directory update is holding the database;
 an uncached position waits asynchronously and cannot be edited before its
 row loads. Changing the search or leaving the list discards pending results.
 Account blacklist rows are cleared when their account or revision changes.
+Their tap, overflow, and long press open actions; removal requires an explicit
+choice and confirmation. Detail and directory menus can add a block, while
+removal stays in the online list. Commands retain account and restore generations.
+An in-flight write keeps its reservation for that identity through an account
+round trip. Its completion reconciles current server state before that identity
+can expose another cache snapshot. Other accounts remain independent.
+Confirmation feedback survives removal of the source list row.
+
+Browsing a tag excluded by effective local or account filters stops before
+dispatch and offers Edit this search. The editor keeps portable conditions as
+chips and handles automatic account exclusions through the existing scoped path.
+Choosing Include explicitly overrides that condition for this query. Browsing
+and editing leave persistent rules, account blocks, and global preferences intact.
 
 ## Backups
 

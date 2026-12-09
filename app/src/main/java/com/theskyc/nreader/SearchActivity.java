@@ -91,6 +91,8 @@ public class SearchActivity extends GeneralActivity {
     static final String ACCOUNT_TAGS_EXPECTED_EXTRA = ".SEARCH_ACCOUNT_TAGS_EXPECTED";
     static final String INITIAL_QUERY_EXTRA = ".SEARCH_INITIAL_QUERY";
     static final String FOCUS_SEARCH_EXTRA = ".SEARCH_FOCUS";
+    static final String BROWSED_TAG_EXTRA = ".SEARCH_BROWSED_TAG";
+    static final String INITIAL_TAGS_EXTRA = ".SEARCH_INITIAL_TAGS";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
     private Ranges ranges = new Ranges();
@@ -153,6 +155,8 @@ public class SearchActivity extends GeneralActivity {
             advanced = savedInstanceState.getBoolean("search.advanced");
             int[] manualIds = savedInstanceState.getIntArray("search.manualIds");
             if (manualIds != null) for (int id : manualIds) manualTagDecisions.add(id);
+        } else {
+            restoredTags = getIntent().getParcelableArrayListExtra(getPackageName() + INITIAL_TAGS_EXTRA);
         }
         //init toolbar
         searchBar = findViewById(R.id.toolbar);
@@ -659,6 +663,27 @@ public class SearchActivity extends GeneralActivity {
                 findViewById(R.id.search_clear_filters).setEnabled(true);
                 if (identity != null) addOnlineSearchTags(identity, revision, online);
                 synchronizeOnlineSearchTags();
+                Tag browsed = getIntent().getParcelableExtra(getPackageName() + BROWSED_TAG_EXTRA);
+                if (browsed != null && com.theskyc.nreader.api.InspectorV3.isSiteQueryTag(browsed)) {
+                    getIntent().removeExtra(getPackageName() + BROWSED_TAG_EXTRA);
+                    ChipTag target = findTagChip(browsed);
+                    boolean editable = !browsed.getType().equals(TagType.LANGUAGE)
+                        && !browsed.getType().equals(TagType.CATEGORY);
+                    if (target == null) {
+                        Tag initial = new Tag(browsed.getName(), browsed.getCount(), browsed.getId(),
+                            browsed.getType(), TagStatus.DEFAULT);
+                        target = addChipTag(initial, editable, editable);
+                    }
+                    ChipTag selected = target;
+                    advanced = true;
+                    setFiltersVisible(true);
+                    getGroup(browsed.getType()).setVisibility(View.VISIBLE);
+                    searchBar.post(() -> {
+                        if (!isFinishing() && !isDestroyed() && getLifecycle().getCurrentState()
+                            .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                            showTagStatusDialog(searchBar, selected, editable, editable);
+                    });
+                }
                 if (restoredExpandedGroups != null && restoredExpandedGroups.length == groups.length) {
                     for (int i = 1; i < groups.length; i++)
                         groups[i].setVisibility(restoredExpandedGroups[i] ? View.VISIBLE : View.GONE);
@@ -710,7 +735,7 @@ public class SearchActivity extends GeneralActivity {
     private ChipTag findTagChip(Tag tag) {
         for (ChipTag chip : tags) {
             Tag existing = chip.getTag();
-            if (existing.getType() == tag.getType() && existing.equals(tag)) return chip;
+            if (existing.getType().equals(tag.getType()) && existing.equals(tag)) return chip;
         }
         return null;
     }

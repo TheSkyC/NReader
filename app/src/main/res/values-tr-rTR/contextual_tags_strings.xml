@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">İşleniyor…</string>
+    <string name="context_tag_actions">Etiket işlemleri</string>
+    <string name="context_copy_tag">Özgün adı kopyala</string>
+    <string name="context_local_rule">Yerel etiket kuralı belirle</string>
+    <string name="context_clear_rule">Kuralı temizle</string>
+    <string name="context_view_results">Sonuçları görüntüle</string>
+    <string name="context_online_blocklist">Çevrimiçi engelleme listesi</string>
+    <string name="context_block_tag">Çevrimiçi engelleme listesine ekle</string>
+    <string name="context_unblock_tag">Çevrimiçi engelleme listesinden kaldır</string>
+    <string name="context_rule_state" formatted="true">Yerel kural: %1$s</string>
+    <string name="context_tag_search_conflict">Etkin filtreler bu etiketi hariç tutuyor. Nasıl kullanılacağını seçmek için bu aramayı düzenleyin.</string>
+    <string name="context_edit_this_search">Bu aramayı düzenle</string>
+</resources>

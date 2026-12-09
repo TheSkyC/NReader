@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">Processando…</string>
+    <string name="context_tag_actions">Ações da tag</string>
+    <string name="context_copy_tag">Copiar nome original</string>
+    <string name="context_local_rule">Definir regra local</string>
+    <string name="context_clear_rule">Limpar regra</string>
+    <string name="context_view_results">Ver resultados</string>
+    <string name="context_online_blocklist">Lista de bloqueio online</string>
+    <string name="context_block_tag">Adicionar à lista de bloqueio online</string>
+    <string name="context_unblock_tag">Remover da lista de bloqueio online</string>
+    <string name="context_rule_state" formatted="true">Regra local: %1$s</string>
+    <string name="context_tag_search_conflict">Os filtros ativos excluem esta tag. Edite esta pesquisa para escolher como usá-la.</string>
+    <string name="context_edit_this_search">Editar esta pesquisa</string>
+</resources>

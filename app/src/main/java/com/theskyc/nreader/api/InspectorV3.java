@@ -279,6 +279,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     public static InspectorV3 tagInspector(Context context, Tag tag, int page, SortType sortType, InspectorResponse response) {
+        tag = new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.DEFAULT);
         if (Global.isOnlyTag())
             return searchInspector(context, null, Collections.singleton(tag), page, sortType, null, response);
         return buildSearch(context, null, null, tag, page, sortType, null, response, false, null);
@@ -336,6 +337,21 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public boolean isAccountTagScopeCurrent() {
         return !accountTagSelectionMissing && (accountTagScope == null || accountTagScope.isCurrent());
+    }
+
+    public boolean excludesTag(@Nullable Tag target) {
+        if (target == null || !isSiteQueryTag(target)) return false;
+        for (Tag tag : tags)
+            if (isSiteQueryTag(tag) && tag.equals(target) && tag.getStatus() == TagStatus.AVOIDED) return true;
+        return false;
+    }
+
+    public ArrayList<Tag> copyPortableTags() {
+        ArrayList<Tag> copy = new ArrayList<>();
+        for (Tag tag : tagsWithoutAccount == null ? tags : tagsWithoutAccount)
+            if (isSiteQueryTag(tag))
+                copy.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
+        return copy;
     }
 
     public void requireAccountTagFallback() {
@@ -509,7 +525,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         }
     }
 
-    private static boolean isSiteQueryTag(Tag tag) {
+    public static boolean isSiteQueryTag(Tag tag) {
         return tag != null && tag.getType() != null && tag.getType().getId() > 0
             && TagCatalog.isCanonicalName(tag.getName());
     }

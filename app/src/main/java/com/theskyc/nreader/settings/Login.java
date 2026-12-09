@@ -36,8 +36,7 @@ public class Login {
     private static long onlineTagsLoadSequence;
     private static long onlineTagsInstalledSequence;
     private static long onlineTagsMinimumSequence;
-    private static String pendingOnlineTagIdentity;
-    private static long pendingOnlineTagOperation;
+    private static final java.util.Map<String, Long> pendingOnlineTagOperations = new java.util.HashMap<>();
     private static long onlineTagOperationSequence;
     private static long onlineTagsAuthGeneration = -1;
     private static volatile int onlineTagsRestores;
@@ -143,7 +142,7 @@ public class Login {
 
     public static synchronized boolean hasCurrentOnlineTags() {
         synchronizeOnlineTagsGeneration();
-        return onlineTagsAuthGeneration >= 0 && onlineTagsRestores == 0 && pendingOnlineTagIdentity == null
+        return onlineTagsAuthGeneration >= 0 && onlineTagsRestores == 0 && !hasPendingActiveMutation()
             && appContext != null && onlineTagsIdentity != null
             && onlineTagsIdentity.equals(AuthStore.activeIdentity(appContext));
     }
@@ -155,13 +154,12 @@ public class Login {
 
     public static synchronized long beginOnlineTagsLoad(@NonNull Context context, @NonNull String identity) {
         synchronizeOnlineTagsGeneration();
-        releaseStaleMutation(context);
-        if (onlineTagsAuthGeneration < 0 || onlineTagsRestores != 0 || pendingOnlineTagIdentity != null || !identity.equals(AuthStore.activeIdentity(context))) return -1;
+        if (onlineTagsAuthGeneration < 0 || onlineTagsRestores != 0 || pendingOnlineTagOperations.containsKey(identity) || !identity.equals(AuthStore.activeIdentity(context))) return -1;
         return ++onlineTagsLoadSequence;
     }
 
     public static synchronized long currentOnlineTagsRevision() {
-        return hasCurrentOnlineTags() && pendingOnlineTagIdentity == null ? onlineTagsRevision : -1;
+        return hasCurrentOnlineTags() ? onlineTagsRevision : -1;
     }
 
     public static synchronized long onlineTagsInvalidationSequence() {
@@ -171,7 +169,7 @@ public class Login {
 
     public static synchronized boolean isOnlineTagMutationPending() {
         synchronizeOnlineTagsGeneration();
-        return onlineTagsRestores != 0 || pendingOnlineTagIdentity != null;
+        return onlineTagsRestores != 0 || hasPendingActiveMutation();
     }
 
     public static synchronized void beginOnlineTagsRestore() {
@@ -202,7 +200,7 @@ public class Login {
                                                           long revision, @NonNull List<Tag> tags) {
         synchronizeOnlineTagsGeneration();
         if (onlineTagsAuthGeneration < 0 || onlineTagsRestores != 0 || revision < onlineTagsMinimumSequence || revision <= onlineTagsInstalledSequence
-            || pendingOnlineTagIdentity != null
+            || pendingOnlineTagOperations.containsKey(identity)
             || !identity.equals(AuthStore.activeIdentity(context))) return false;
         onlineTagsIdentity = null;
         Queries.TagTable.replaceOnlineTags(tags);
@@ -220,20 +218,18 @@ public class Login {
 
     public static synchronized long beginOnlineTagMutation(@NonNull Context context, @NonNull String identity) {
         synchronizeOnlineTagsGeneration();
-        releaseStaleMutation(context);
-        if (onlineTagsAuthGeneration < 0 || onlineTagsRestores != 0 || pendingOnlineTagIdentity != null
+        if (onlineTagsAuthGeneration < 0 || onlineTagsRestores != 0 || pendingOnlineTagOperations.containsKey(identity)
             || !identity.equals(AuthStore.activeIdentity(context))
             || !identity.equals(onlineTagsIdentity)) return -1;
-        pendingOnlineTagIdentity = identity;
-        pendingOnlineTagOperation = ++onlineTagOperationSequence;
+        long operation = ++onlineTagOperationSequence;
+        pendingOnlineTagOperations.put(identity, operation);
         onlineTagsMinimumSequence = ++onlineTagsLoadSequence;
         notifyOnlineTagsChanged();
-        return pendingOnlineTagOperation;
+        return operation;
     }
 
-    private static void releaseStaleMutation(@NonNull Context context) {
-        if (pendingOnlineTagIdentity != null
-            && !pendingOnlineTagIdentity.equals(AuthStore.activeIdentity(context))) pendingOnlineTagIdentity = null;
+    private static boolean hasPendingActiveMutation() {
+        return appContext != null && pendingOnlineTagOperations.containsKey(AuthStore.activeIdentity(appContext));
     }
 
     private static void synchronizeOnlineTagsGeneration() {
@@ -241,7 +237,6 @@ public class Login {
         if (generation == onlineTagsAuthGeneration) return;
         onlineTagsAuthGeneration = generation;
         onlineTagsIdentity = null;
-        pendingOnlineTagIdentity = null;
         onlineTagsRevision++;
         onlineTagsMinimumSequence = ++onlineTagsLoadSequence;
         notifyOnlineTagsChanged();
@@ -250,7 +245,7 @@ public class Login {
     public static synchronized boolean isOnlineTagMutationCurrent(@NonNull Context context,
                                                                   @NonNull String identity, long operation) {
         synchronizeOnlineTagsGeneration();
-        return onlineTagsRestores == 0 && operation == pendingOnlineTagOperation && identity.equals(pendingOnlineTagIdentity)
+        return onlineTagsRestores == 0 && Objects.equals(operation, pendingOnlineTagOperations.get(identity))
             && identity.equals(onlineTagsIdentity)
             && identity.equals(AuthStore.activeIdentity(context));
     }
@@ -258,9 +253,9 @@ public class Login {
     public static synchronized boolean finishOnlineTagMutation(@NonNull Context context, @NonNull String identity,
                                                                 long operation, @NonNull Tag tag, boolean add) {
         synchronizeOnlineTagsGeneration();
-        if (operation != pendingOnlineTagOperation || !identity.equals(pendingOnlineTagIdentity)) return false;
+        if (!Objects.equals(operation, pendingOnlineTagOperations.get(identity))) return false;
         if (onlineTagsRestores != 0 || !identity.equals(AuthStore.activeIdentity(context)) || !identity.equals(onlineTagsIdentity)) {
-            pendingOnlineTagIdentity = null;
+            pendingOnlineTagOperations.remove(identity);
             notifyOnlineTagsChanged();
             return false;
         }
@@ -268,9 +263,10 @@ public class Login {
         if (onlineTagsAuthGeneration != AuthStore.identityGeneration()
             || !identity.equals(AuthStore.activeIdentity(context))) {
             synchronizeOnlineTagsGeneration();
+            pendingOnlineTagOperations.remove(identity);
             return false;
         }
-        pendingOnlineTagIdentity = null;
+        pendingOnlineTagOperations.remove(identity);
         onlineTagsRevision++;
         notifyOnlineTagsChanged();
         return true;
@@ -278,14 +274,16 @@ public class Login {
 
     public static synchronized boolean invalidateOnlineTags(@NonNull String identity, long operation) {
         synchronizeOnlineTagsGeneration();
-        boolean pending = operation == pendingOnlineTagOperation && Objects.equals(identity, pendingOnlineTagIdentity);
+        boolean pending = Objects.equals(operation, pendingOnlineTagOperations.get(identity));
         if (!pending) return false;
-        boolean current = Objects.equals(identity, onlineTagsIdentity);
-        pendingOnlineTagIdentity = null;
-        if (current) onlineTagsIdentity = null;
-        onlineTagsRevision++;
-        onlineTagsMinimumSequence = ++onlineTagsLoadSequence;
-        notifyOnlineTagsChanged();
+        boolean current = appContext != null && Objects.equals(identity, AuthStore.activeIdentity(appContext));
+        pendingOnlineTagOperations.remove(identity);
+        if (current) {
+            onlineTagsIdentity = null;
+            onlineTagsRevision++;
+            onlineTagsMinimumSequence = ++onlineTagsLoadSequence;
+            notifyOnlineTagsChanged();
+        }
         return true;
     }
 
@@ -317,7 +315,6 @@ public class Login {
         userIdentity = user == null || appContext == null ? null : AuthStore.activeIdentity(appContext);
         if (user == null) {
             onlineTagsIdentity = null;
-            pendingOnlineTagIdentity = null;
             onlineTagsRevision++;
             onlineTagsMinimumSequence = ++onlineTagsLoadSequence;
             notifyOnlineTagsChanged();

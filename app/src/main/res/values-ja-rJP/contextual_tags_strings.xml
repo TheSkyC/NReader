@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">処理中…</string>
+    <string name="context_tag_actions">タグの操作</string>
+    <string name="context_copy_tag">元の名前をコピー</string>
+    <string name="context_local_rule">ローカルタグルールを設定</string>
+    <string name="context_clear_rule">ルールを解除</string>
+    <string name="context_view_results">検索結果を表示</string>
+    <string name="context_online_blocklist">オンラインブロックリスト</string>
+    <string name="context_block_tag">オンラインブロックリストに追加</string>
+    <string name="context_unblock_tag">オンラインブロックリストから削除</string>
+    <string name="context_rule_state" formatted="true">ローカルルール：%1$s</string>
+    <string name="context_tag_search_conflict">現在のフィルターでこのタグは除外されています。検索を編集して使用方法を選んでください。</string>
+    <string name="context_edit_this_search">この検索を編集</string>
+</resources>

@@ -8,6 +8,15 @@
 
     <include layout="@layout/info_layout" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/gallery_tag_actions"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:layout_gravity="end"
+        android:text="@string/context_tag_actions" />
+
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/gallery_tag_loading"
         style="@style/Widget.Material3.CircularProgressIndicator.Small"

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">正在处理…</string>
+    <string name="context_tag_actions">标签操作</string>
+    <string name="context_copy_tag">复制原名</string>
+    <string name="context_local_rule">设置本地标签规则</string>
+    <string name="context_clear_rule">清除规则</string>
+    <string name="context_view_results">查看结果</string>
+    <string name="context_online_blocklist">在线屏蔽列表</string>
+    <string name="context_block_tag">加入在线屏蔽</string>
+    <string name="context_unblock_tag">移出在线屏蔽</string>
+    <string name="context_rule_state" formatted="true">本地规则：%1$s</string>
+    <string name="context_tag_search_conflict">当前筛选条件排除了此标签。请编辑本次搜索，选择如何使用它。</string>
+    <string name="context_edit_this_search">编辑本次搜索</string>
+</resources>

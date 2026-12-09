@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">正在處理…</string>
+    <string name="context_tag_actions">標籤操作</string>
+    <string name="context_copy_tag">複製原名</string>
+    <string name="context_local_rule">設定本機標籤規則</string>
+    <string name="context_clear_rule">清除規則</string>
+    <string name="context_view_results">查看結果</string>
+    <string name="context_online_blocklist">線上封鎖清單</string>
+    <string name="context_block_tag">加入線上封鎖</string>
+    <string name="context_unblock_tag">移出線上封鎖</string>
+    <string name="context_rule_state" formatted="true">本機規則：%1$s</string>
+    <string name="context_tag_search_conflict">目前的篩選條件排除了此標籤。請編輯本次搜尋，選擇如何使用它。</string>
+    <string name="context_edit_this_search">編輯本次搜尋</string>
+</resources>

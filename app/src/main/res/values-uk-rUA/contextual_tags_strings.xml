@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">Виконання…</string>
+    <string name="context_tag_actions">Дії з тегом</string>
+    <string name="context_copy_tag">Копіювати оригінальну назву</string>
+    <string name="context_local_rule">Задати локальне правило</string>
+    <string name="context_clear_rule">Очистити правило</string>
+    <string name="context_view_results">Переглянути результати</string>
+    <string name="context_online_blocklist">Онлайн-список блокування</string>
+    <string name="context_block_tag">Додати до онлайн-списку блокування</string>
+    <string name="context_unblock_tag">Вилучити з онлайн-списку блокування</string>
+    <string name="context_rule_state" formatted="true">Локальне правило: %1$s</string>
+    <string name="context_tag_search_conflict">Активні фільтри виключають цей тег. Змініть цей пошук, щоб вибрати спосіб його використання.</string>
+    <string name="context_edit_this_search">Змінити цей пошук</string>
+</resources>

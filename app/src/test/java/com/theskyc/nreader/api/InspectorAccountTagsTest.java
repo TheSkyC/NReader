@@ -83,7 +83,7 @@ public class InspectorAccountTagsTest {
         Global.client = previousClient;
         AuthStore.clear(app);
         Login.updateUser(null);
-        preferences.edit().remove(setting).commit();
+        preferences.edit().remove(setting).remove(app.getString(R.string.key_ignore_tags)).commit();
         Global.initFromShared(app);
         if (helper != null) helper.close();
         Queries.setDb(null);
@@ -100,6 +100,37 @@ public class InspectorAccountTagsTest {
         assertTrue(portable.contains("fixture title"));
         assertTrue(portable.contains("tag:\"local choice\""));
         assertFalse(portable.contains("account choice"));
+    }
+
+    @Test public void browsingExcludedTagRetainsConflictAndPortableProvenance() {
+        preferences.edit().putBoolean(app.getString(R.string.key_ignore_tags), false).commit();
+        Global.initFromShared(app);
+        Tag blocked = new Tag("account choice", 3, 51002, TagType.TAG, TagStatus.DEFAULT);
+        InspectorV3 browse = InspectorV3.tagInspector(app, blocked, 1, SortType.RECENT_ALL_TIME, response);
+        assertTrue(browse.excludesTag(blocked));
+        assertFalse(browse.copyPortableTags().stream()
+            .anyMatch(tag -> tag.getId() == blocked.getId() && tag.getStatus() == TagStatus.AVOIDED));
+        assertFalse(browse.withoutAccountTags().excludesTag(blocked));
+        Tag local = new Tag("local blocked", 2, 51003, TagType.TAG, TagStatus.AVOIDED);
+        Queries.TagTable.updateTag(local);
+        InspectorV3 localBrowse = InspectorV3.tagInspector(app,
+            new Tag(local.getName(), 2, local.getId(), TagType.TAG, TagStatus.DEFAULT),
+            1, SortType.RECENT_ALL_TIME, response);
+        assertTrue(localBrowse.excludesTag(local));
+        assertTrue(localBrowse.copyPortableTags().stream()
+            .anyMatch(tag -> tag.getId() == local.getId() && tag.getStatus() == TagStatus.AVOIDED));
+    }
+
+    @Test public void browsingIgnoresCarriedRuleStatusWhenOnlyTagIsEnabled() {
+        preferences.edit().putBoolean(app.getString(R.string.key_ignore_tags), true).commit();
+        Global.initFromShared(app);
+        Tag target = new Tag("local blocked", 2, 51003, TagType.TAG, TagStatus.AVOIDED);
+        Queries.TagTable.updateTag(target);
+        InspectorV3 browse = InspectorV3.tagInspector(app, target, 1, SortType.RECENT_ALL_TIME, response);
+        assertFalse(browse.excludesTag(target));
+        assertEquals(TagStatus.AVOIDED, target.getStatus());
+        assertTrue(browse.copyPortableTags().stream()
+            .anyMatch(tag -> tag.getId() == target.getId() && tag.getStatus() == TagStatus.DEFAULT));
     }
 
     @Test public void staleBlacklistRevisionDoesNotDispatchSearch() {

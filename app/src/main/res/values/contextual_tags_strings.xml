@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">Working…</string>
+    <string name="context_tag_actions">Tag actions</string>
+    <string name="context_copy_tag">Copy original name</string>
+    <string name="context_local_rule">Set local tag rule</string>
+    <string name="context_clear_rule">Clear rule</string>
+    <string name="context_view_results">View results</string>
+    <string name="context_online_blocklist">Online blocklist</string>
+    <string name="context_block_tag">Add to online blocklist</string>
+    <string name="context_unblock_tag">Remove from online blocklist</string>
+    <string name="context_rule_state" formatted="true">Local rule: %1$s</string>
+    <string name="context_tag_search_conflict">This tag is excluded by the active filters. Edit this search to choose how to use it.</string>
+    <string name="context_edit_this_search">Edit this search</string>
+</resources>

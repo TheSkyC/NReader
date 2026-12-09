@@ -436,6 +436,25 @@ public class MainActivity extends BaseActivity
                 if (!normal) stopStaleAccountSearch(request);
                 return;
             }
+            if (modeType == ModeType.TAG && request.excludesTag(browsedTag)) {
+                request.cancelRequest();
+                inspecting = false;
+                refresher.setRefreshing(false);
+                adapter.restartDataset(java.util.Collections.emptyList());
+                pageSwitcher.setVisibility(View.GONE);
+                hideError();
+                showAccountNotice("tag-search-conflict", R.string.context_tag_search_conflict,
+                    R.string.context_edit_this_search, view -> {
+                        if (inspector != request || !request.isAccountTagScopeCurrent()) return;
+                        Intent editor = new Intent(this, SearchActivity.class);
+                        editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, browsedTag);
+                        editor.putParcelableArrayListExtra(getPackageName() + SearchActivity.INITIAL_TAGS_EXTRA,
+                            request.copyPortableTags());
+                        startActivity(editor);
+                    });
+                return;
+            }
+            hideAccountNotice("tag-search-conflict");
             java.util.function.BooleanSupplier current = () -> !isFinishing() && !isDestroyed() && inspector == request
                 && request.isFavoriteIdentityCurrent() && request.isAccountTagScopeCurrent() && (!normal
                 || (ruleRevision == TagRuleEdits.revision() && request.usesCurrentDefaultAccountTags()));

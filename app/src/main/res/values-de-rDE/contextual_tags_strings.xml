@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_working">Wird verarbeitet…</string>
+    <string name="context_tag_actions">Tag-Aktionen</string>
+    <string name="context_copy_tag">Originalnamen kopieren</string>
+    <string name="context_local_rule">Lokale Tag-Regel festlegen</string>
+    <string name="context_clear_rule">Regel löschen</string>
+    <string name="context_view_results">Ergebnisse anzeigen</string>
+    <string name="context_online_blocklist">Online-Sperrliste</string>
+    <string name="context_block_tag">Zur Online-Sperrliste hinzufügen</string>
+    <string name="context_unblock_tag">Aus Online-Sperrliste entfernen</string>
+    <string name="context_rule_state" formatted="true">Lokale Regel: %1$s</string>
+    <string name="context_tag_search_conflict">Die aktiven Filter schließen dieses Tag aus. Bearbeite diese Suche, um es zu verwenden.</string>
+    <string name="context_edit_this_search">Diese Suche bearbeiten</string>
+</resources>

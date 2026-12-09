@@ -39,6 +39,7 @@ public class TagTypePage extends Fragment {
     private String query;
     private TagsAdapter adapter;
     private String adapterIdentity;
+    private long adapterIdentityGeneration;
     private int requestedColumns;
     private int minimumColumnWidth;
     private int layoutOrientation;
@@ -71,7 +72,8 @@ public class TagTypePage extends Fragment {
             View root = getView();
             if (root == null || adapter == null) return;
             String currentIdentity = AuthStore.activeIdentity(host);
-            if (!Objects.equals(adapterIdentity, currentIdentity)) {
+            if (adapterIdentityGeneration != AuthStore.identityGeneration()
+                || !Objects.equals(adapterIdentity, currentIdentity)) {
                 refreshSequence++;
                 loadTags();
                 if (currentIdentity != null) refreshOnlineTags(root);
@@ -224,7 +226,10 @@ public class TagTypePage extends Fragment {
     public void loadTags() {
         if (adapter != null) adapter.close();
         query = activity.getSearchQuery();
-        if (type.equals(TagType.CATEGORY)) adapterIdentity = AuthStore.activeIdentity(activity);
+        if (type.equals(TagType.CATEGORY)) {
+            adapterIdentity = AuthStore.activeIdentity(activity);
+            adapterIdentityGeneration = AuthStore.identityGeneration();
+        }
         Configuration configuration = getResources().getConfiguration();
         layoutOrientation = configuration.orientation;
         layoutFontScale = configuration.fontScale;

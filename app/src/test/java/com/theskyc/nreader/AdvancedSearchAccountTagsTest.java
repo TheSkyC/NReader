@@ -147,6 +147,29 @@ public class AdvancedSearchAccountTagsTest {
         }
     }
 
+    @Test public void browsedEditorMatchesParcelledTagWithoutDuplicatingOrChangingIt() throws Exception {
+        Tag browsed = new Tag("manual choice", 1, MANUAL_ID, TagType.TAG, TagStatus.DEFAULT);
+        Tag excluded = new Tag("manual choice", 1, MANUAL_ID, TagType.TAG, TagStatus.AVOIDED);
+        Intent intent = new Intent(app, SearchActivity.class)
+            .putExtra(app.getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, browsed)
+            .putParcelableArrayListExtra(app.getPackageName() + SearchActivity.INITIAL_TAGS_EXTRA,
+                new java.util.ArrayList<>(java.util.Collections.singletonList(excluded)));
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        intent.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Intent restored = Intent.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, restored).setup()) {
+            SearchActivity activity = controller.get();
+            awaitBlacklist(activity);
+            java.util.List<ChipTag> chips = ReflectionHelpers.getField(activity, "tags");
+            assertEquals(1, chips.stream().filter(value -> value.getTag().getId() == MANUAL_ID).count());
+            assertEquals(TagStatus.AVOIDED, chip(activity.findViewById(R.id.tag_group), MANUAL_ID).getTag().getStatus());
+            java.util.Set<Integer> decisions = ReflectionHelpers.getField(activity, "manualTagDecisions");
+            assertFalse(decisions.contains(MANUAL_ID));
+        }
+    }
+
     @Test public void accountSelectorCannotEditRetainedChipAfterAccountFiltersChange() throws Exception {
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
