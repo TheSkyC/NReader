@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Add contextual gallery actions with direct reading, explicit favorites, and
+  local file inspection. Keep downloaded-card selection and expose individual
+  actions through overflow; reject stale task and repair commands.
+- Add tag, search-history, and saved-search menus. Browse tags without changing
+  saved rules, edit query conflicts explicitly, and confirm online block removal.
+- Share page actions across previews and single, spread, and continuous readers.
+  Add or edit a bookmark for the selected page, save or share its original image,
+  and keep page identity through editors and permission requests. Retain visible
+  alternatives to long presses and translate the new controls in all UI locales.
+
 ## 1.0.0-beta.9 — 2026-12-09
 
 - Add network proxy settings for Android system routing, direct connections, and
