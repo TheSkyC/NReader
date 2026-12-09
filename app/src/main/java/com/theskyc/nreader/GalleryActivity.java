@@ -76,6 +76,8 @@ import com.theskyc.nreader.components.status.Status;
 import com.theskyc.nreader.components.status.StatusColorPickerDialog;
 import com.theskyc.nreader.components.status.StatusManager;
 import com.theskyc.nreader.components.status.StatusNameInput;
+import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.components.views.GalleryTitleMenu;
 import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.GalleryTabSwipeLayout;
@@ -892,13 +894,12 @@ public class GalleryActivity extends BaseActivity {
 
     private void applyTitle() {
         setTitle(getDisplayTitle());
-        toolbar.setOnLongClickListener(v -> {
-            CopyToClipboardActivity.copyTextToClipboard(this, getDisplayTitle());
-            FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.title_copied_to_clipboard),
-                FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
-                "clipboard-copy", 2800, false, null, null));
-            return true;
-        });
+        ContextActionMenu.bindLongPress(toolbar, R.string.context_title_actions, this::showTitleActions);
+    }
+
+    private void showTitleActions(View anchor) {
+        GalleryTitleMenu.show(anchor, getDisplayTitle(), gallery.getId(),
+            gallery.isValid() ? () -> Global.shareGallery(this, gallery) : null);
     }
 
     public void bindReadingActions(View header, boolean loading, boolean loadFailed) {

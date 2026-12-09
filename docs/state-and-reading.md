@@ -79,6 +79,24 @@ recreation loses that source snapshot, permission completion reports that the
 page is unavailable and requires a fresh selection. It cannot export a later
 current page. Initial bookmark lookup cannot replace an action's error message.
 
+## Gallery title and comment actions
+
+Long-pressing the detail title opens its action menu. Copy title always applies.
+Copy gallery ID appears for a gallery with a server identity, and Share link
+appears when the detail supports the existing share flow. Copy commands change
+only the clipboard and report through the existing feedback channel; opening or
+dismissing the menu leaves gallery, download, and reading state untouched. Both
+the toolbar and comment rows expose their long-press action by name.
+
+Comments keep tap-to-expand. A long press opens Copy full comment, plus Delete
+comment for the posting account where the host permits deletion. The comment and
+its position are not captured when the menu opens; a confirmed removal uses the
+comment at its current list position. The menu captures the account identity and
+generation, and Delete rechecks both, plus the current ownership rule, before it
+writes. A changed account requires a fresh menu and reports the existing
+account-changed state. Gallery detail routes deletion through its composer;
+other comment hosts keep the existing delete request.
+
 ## API request limits
 
 Search, gallery-list, random-gallery and gallery-detail requests use separate in-process

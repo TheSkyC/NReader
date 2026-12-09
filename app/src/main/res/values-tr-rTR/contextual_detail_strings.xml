@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">Galeri başlığı işlemleri</string>
+    <string name="context_copy_title">Başlığı kopyala</string>
+    <string name="context_copy_gallery_id">Galeri kimliğini kopyala</string>
+    <string name="context_share_link">Bağlantıyı paylaş</string>
+    <string name="context_comment_actions">Yorum işlemleri</string>
+    <string name="context_copy_comment">Yorumun tamamını kopyala</string>
+    <string name="context_delete_comment">Yorumu sil</string>
+</resources>
+

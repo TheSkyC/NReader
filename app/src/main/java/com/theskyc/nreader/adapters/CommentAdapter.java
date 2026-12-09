@@ -15,8 +15,13 @@ import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.api.comments.Comment;
 import com.theskyc.nreader.api.comments.CommentMutationClient;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
@@ -103,34 +108,84 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         holder.body.setText(c.getComment());
         holder.bindExpansion(expandedComments.contains(c.getId()));
         holder.date.setText(format.format(c.getPostDate()));
-        holder.close.setOnClickListener(v -> {
-            if (deleteComment != null) {
-                deleteComment.accept(c);
-                return;
-            }
-            String submitUrl = String.format(Locale.US, Utility.getApiBaseUrl() + "comments/%d", c.getId());
-            CommentMutationClient.noAutomaticMutationReplay(Global.getClient(context))
-                .newCall(new Request.Builder().url(submitUrl).delete().build())
-                .enqueue(new Callback() {
-                    @Override
-                    public void onFailure(@NonNull Call call, @NonNull IOException e) {
-
-                    }
-
-                    @Override
-                    public void onResponse(@NonNull Call call, @NonNull Response response) {
-                        try (Response received = response) {
-                            if (!deleteConfirmed(received)) return;
-                            comments.remove(position);
-                            context.runOnUiThread(() -> notifyItemRemoved(position));
-                        } catch (IOException exception) {
-                            LogUtility.w("Unable to confirm comment deletion", exception);
-                        }
-                    }
-                });
-        });
+        holder.close.setOnClickListener(v -> delete(c));
+        ContextActionMenu.bindLongPress(holder.layout, R.string.context_comment_actions,
+            anchor -> showActions(anchor, c));
         ImageDownloadUtility.loadAvatarImage(context,
             Global.getDownloadPolicy() == Global.DataUsageType.FULL ? c.getAvatarUrl() : null, holder.userImage);
+    }
+
+    private long ownerId() {
+        return commentOwner == null ? userId : commentOwner.getAsLong();
+    }
+
+    private boolean deletable(Comment comment) {
+        return !(readOnly && deleteComment == null) && comment.getPosterId() == ownerId();
+    }
+
+    private void showActions(View anchor, Comment comment) {
+        ContextActionMenu menu = new ContextActionMenu(anchor,
+            anchor.getResources().getString(R.string.context_comment_actions));
+        menu.action(R.string.context_copy_comment, () -> copyComment(anchor, comment));
+        if (deletable(comment)) {
+            String identity = AuthStore.activeIdentity(anchor.getContext());
+            long generation = AuthStore.identityGeneration();
+            menu.action(R.string.context_delete_comment, () -> {
+                if (!deletable(comment)
+                    || !java.util.Objects.equals(identity, AuthStore.activeIdentity(anchor.getContext()))
+                    || generation != AuthStore.identityGeneration()) {
+                    FeedbackCenter.show(anchor.getContext(), new FeedbackMessage(
+                        anchor.getResources().getString(R.string.context_account_changed),
+                        FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.ROUTINE,
+                        "context-account-changed", 3000, false, null, null));
+                    return;
+                }
+                delete(comment);
+            });
+        }
+        menu.show();
+    }
+
+    private void copyComment(View anchor, Comment comment) {
+        CopyToClipboardActivity.copyTextToClipboard(anchor.getContext(), comment.getComment());
+        FeedbackCenter.show(anchor.getContext(), new FeedbackMessage(
+            anchor.getResources().getString(R.string.copied_to_clipboard),
+            FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+            "clipboard-copy", 2800, false, null, null));
+    }
+
+    private void delete(Comment comment) {
+        if (!deletable(comment)) return;
+        if (deleteComment != null) {
+            deleteComment.accept(comment);
+            return;
+        }
+        String submitUrl = String.format(Locale.US, Utility.getApiBaseUrl() + "comments/%d", comment.getId());
+        CommentMutationClient.noAutomaticMutationReplay(Global.getClient(context))
+            .newCall(new Request.Builder().url(submitUrl).delete().build())
+            .enqueue(new Callback() {
+                @Override
+                public void onFailure(@NonNull Call call, @NonNull IOException e) {
+
+                }
+
+                @Override
+                public void onResponse(@NonNull Call call, @NonNull Response response) {
+                    try (Response received = response) {
+                        if (!deleteConfirmed(received)) return;
+                        context.runOnUiThread(() -> remove(comment));
+                    } catch (IOException exception) {
+                        LogUtility.w("Unable to confirm comment deletion", exception);
+                    }
+                }
+            });
+    }
+
+    private void remove(Comment comment) {
+        int index = comments.indexOf(comment);
+        if (index < 0) return;
+        comments.remove(index);
+        notifyItemRemoved(index);
     }
 
     static boolean deleteConfirmed(@NonNull Response response) throws IOException {

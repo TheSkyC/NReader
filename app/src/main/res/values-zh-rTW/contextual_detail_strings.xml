@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">作品標題操作</string>
+    <string name="context_copy_title">複製標題</string>
+    <string name="context_copy_gallery_id">複製作品 ID</string>
+    <string name="context_share_link">分享連結</string>
+    <string name="context_comment_actions">留言操作</string>
+    <string name="context_copy_comment">複製完整留言</string>
+    <string name="context_delete_comment">刪除留言</string>
+</resources>
+

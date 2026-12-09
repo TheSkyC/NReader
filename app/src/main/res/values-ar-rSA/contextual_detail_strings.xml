@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">إجراءات عنوان المعرض</string>
+    <string name="context_copy_title">نسخ العنوان</string>
+    <string name="context_copy_gallery_id">نسخ معرّف المعرض</string>
+    <string name="context_share_link">مشاركة الرابط</string>
+    <string name="context_comment_actions">إجراءات التعليق</string>
+    <string name="context_copy_comment">نسخ التعليق كاملًا</string>
+    <string name="context_delete_comment">حذف التعليق</string>
+</resources>
+
