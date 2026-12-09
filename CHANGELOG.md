@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 1.0.0-beta.9 — 2026-12-09
+
+- Add network proxy settings for Android system routing, direct connections, and
+  HTTP proxies with optional authentication. Store proxy credentials securely on
+  the device and test a draft configuration before saving it. Keep update
+  downloads on the configured proxy through redirects.
+- Follow the Android theme by default and keep the onboarding progress indicator
+  in sync when the theme changes.
+- Start reading with the controls hidden. During continuous auto-scroll, tap to
+  show the controls and drag or zoom to stop scrolling. Adjust the speed presets.
+- Reuse cached author and language details in reading history. Preload the first
+  page of comments and show a person icon for missing avatars.
+- Make stopping ZIP downloads recoverable with Undo and clean up canceled
+  transfers safely. Preserve page deletion when a download finishes during
+  confirmation and retain ZIPs that have already been published.
 - Refine all twelve interface translations, correcting reading-direction labels,
   action meanings, plural forms, cache descriptions, and inconsistent terminology.
 - Localize saved bookmark labels, page-range numbers, and integer slider labels.
