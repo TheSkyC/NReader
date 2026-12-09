@@ -16,8 +16,8 @@ import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,7 +25,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
-import org.robolectric.util.ReflectionHelpers;
 
 import java.util.Locale;
 
@@ -42,16 +41,15 @@ public class GalleryDownloadSheetLayoutTest {
             config.fontScale = 1.5f;
             Context context = new ContextThemeWrapper(activity.createConfigurationContext(config),
                 R.style.AppTheme_Material3);
-            BottomSheetDialog dialog = ReflectionHelpers.callStaticMethod(GalleryCardActions.class, "sheet",
-                ReflectionHelpers.ClassParameter.from(Context.class, context),
-                ReflectionHelpers.ClassParameter.from(String.class, "A long gallery title that wraps onto several lines"),
-                ReflectionHelpers.ClassParameter.from(String.class,
-                    "Missing pages: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16"));
+            View anchor = new View(context);
+            ContextActionSheet dialog = new ContextActionSheet(anchor,
+                "A long gallery title that wraps onto several lines");
+            dialog.detail("Missing pages: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16");
             boolean[] clicked = {false};
-            ReflectionHelpers.callStaticMethod(GalleryCardActions.class, "action",
-                ReflectionHelpers.ClassParameter.from(BottomSheetDialog.class, dialog),
-                ReflectionHelpers.ClassParameter.from(int.class, R.string.download_repair_start),
-                ReflectionHelpers.ClassParameter.from(Runnable.class, (Runnable) () -> clicked[0] = true));
+            dialog.action(R.string.download_repair_start, () -> {
+                dialog.dismiss();
+                clicked[0] = true;
+            });
             dialog.show();
             assertEquals(BottomSheetBehavior.STATE_EXPANDED, dialog.getBehavior().getState());
 

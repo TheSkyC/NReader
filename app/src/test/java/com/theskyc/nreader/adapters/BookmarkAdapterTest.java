@@ -5,12 +5,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 import android.app.Application;
+import android.app.Dialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Looper;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
@@ -23,6 +25,7 @@ import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SearchPlanStore;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 
 import org.junit.After;
 import org.junit.Before;
@@ -231,7 +234,10 @@ public class BookmarkAdapterTest {
     }
 
     private void chooseAction(int position) {
-        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
-        dialog.getListView().performItemClick(dialog.getListView().getChildAt(position), position, position);
+        Dialog dialog = ShadowDialog.getLatestDialog();
+        assertTrue("Expected the plan action sheet", dialog instanceof ContextActionSheet);
+        LinearLayout actions = dialog.findViewById(R.id.sheet_actions);
+        assertNotNull(actions);
+        assertTrue(actions.getChildAt(position).performClick());
     }
 }
