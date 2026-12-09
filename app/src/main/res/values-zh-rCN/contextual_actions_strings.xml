@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">更多作品操作</string>
+    <string name="context_read">阅读</string>
+    <string name="context_local_favorites">管理本地收藏</string>
+    <string name="context_online_favorites">管理在线收藏</string>
+    <string name="context_download_task">查看下载任务</string>
+    <string name="context_local_files">查看本地文件</string>
+    <string name="context_state_failed">无法读取或更新此项目，请重试。</string>
+    <string name="context_progress_failed">无法读取阅读进度。请重试阅读，或选择从头阅读。</string>
+    <string name="context_account_changed">账号已切换，请重新打开菜单。</string>
+    <string name="context_missing_page">本地副本缺少此页。可在线阅读、从头阅读，或检查并修复本地文件。</string>
+    <string name="context_read_online">在线阅读</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">Другие действия с галереей</string>
+    <string name="context_read">Читать</string>
+    <string name="context_local_favorites">Локальное избранное</string>
+    <string name="context_online_favorites">Избранное в сети</string>
+    <string name="context_download_task">Показать задачу загрузки</string>
+    <string name="context_local_files">Показать локальные файлы</string>
+    <string name="context_state_failed">Не удалось загрузить или обновить. Повторите попытку.</string>
+    <string name="context_progress_failed">Не удалось загрузить прогресс. Повторите попытку или читайте с начала.</string>
+    <string name="context_account_changed">Аккаунт изменён. Откройте меню заново.</string>
+    <string name="context_missing_page">Этой страницы нет в локальной копии. Читайте онлайн, начните сначала или проверьте и восстановите файлы.</string>
+    <string name="context_read_online">Читать онлайн</string>
+</resources>

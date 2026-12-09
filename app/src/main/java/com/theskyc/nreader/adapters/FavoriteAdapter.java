@@ -104,6 +104,7 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
                 startGallery(ent);
         });
         holder.stateBadge.bind(ent);
+        GalleryActionSheet.bind(holder.layout, ent);
     }
 
     private void startGallery(Gallery ent) {

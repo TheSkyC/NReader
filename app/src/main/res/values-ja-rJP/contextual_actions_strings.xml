@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">作品のその他の操作</string>
+    <string name="context_read">読む</string>
+    <string name="context_local_favorites">ローカルのお気に入りを管理</string>
+    <string name="context_online_favorites">オンラインのお気に入りを管理</string>
+    <string name="context_download_task">ダウンロードタスクを表示</string>
+    <string name="context_local_files">ローカルファイルを表示</string>
+    <string name="context_state_failed">読み込みまたは更新に失敗しました。再試行してください。</string>
+    <string name="context_progress_failed">読書位置を読み込めませんでした。再試行するか、最初から読んでください。</string>
+    <string name="context_account_changed">アカウントが変わりました。メニューを開き直してください。</string>
+    <string name="context_missing_page">このページはローカルにありません。オンラインで読むか、最初から読むか、ローカルファイルを確認して修復してください。</string>
+    <string name="context_read_online">オンラインで読む</string>
+</resources>

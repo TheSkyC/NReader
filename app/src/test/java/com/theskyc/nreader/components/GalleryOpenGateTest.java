@@ -7,6 +7,13 @@ import org.junit.After;
 import org.junit.Test;
 
 public class GalleryOpenGateTest {
+    @org.junit.Test public void localLaunchSharesTheNavigationGate() {
+        assertTrue(GalleryOpenGate.tryAcquireLocal(new java.io.File("local-gallery")));
+        assertFalse(GalleryOpenGate.tryAcquire(42));
+        assertFalse(GalleryOpenGate.tryAcquireLocal(new java.io.File("other-gallery")));
+        GalleryOpenGate.release();
+        assertTrue(GalleryOpenGate.tryAcquire(42));
+    }
     @After
     public void releaseGate() {
         GalleryOpenGate.release();

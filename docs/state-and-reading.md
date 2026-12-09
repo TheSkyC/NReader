@@ -2,6 +2,28 @@
 
 NReader modifications by TheSkyC (2026); see NOTICE.
 
+## Contextual gallery reading
+
+Long presses on online gallery cards open a scrollable action sheet. The card
+still opens details on tap, and its favorite/download badges keep their own
+shortcuts. The sheet uses the title without fetching or revealing a cover.
+Reading and favorite state update fixed action slots. Online actions retain
+the account identity and generation captured when the menu opened.
+
+Reading from a card prepares automatic progress and a usable page source before
+launching the configured reader directly. Dismissal cancels preparation and its
+subscription to shared detail requests. No loading activity is added to the
+back stack. A progress read failure is distinct from no saved position; users
+can retry or explicitly start from the beginning. A local copy is preferred,
+but a missing target page requires an explicit online or local recovery choice.
+The saved page and within-page offset are passed together. Preparation and
+opening a menu do not write progress. Submitted favorite changes finish and
+notify model observers even if their original sheet has closed.
+Direct prepared launches set the application-namespaced `.PREPARED_SOURCE`
+extra. Its explicit `.DIRECTORY` value, including null for online reading,
+takes precedence over a local folder embedded in gallery metadata after
+recreation as well. Other reader entry points retain their existing fallback.
+
 ## API request limits
 
 Search, gallery-list, random-gallery and gallery-detail requests use separate in-process

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">Diğer galeri işlemleri</string>
+    <string name="context_read">Oku</string>
+    <string name="context_local_favorites">Yerel favorileri yönet</string>
+    <string name="context_online_favorites">Çevrimiçi favorileri yönet</string>
+    <string name="context_download_task">İndirme görevini göster</string>
+    <string name="context_local_files">Yerel dosyaları göster</string>
+    <string name="context_state_failed">Yüklenemedi veya güncellenemedi. Yeniden deneyin.</string>
+    <string name="context_progress_failed">Okuma ilerlemesi yüklenemedi. Yeniden deneyin veya baştan okuyun.</string>
+    <string name="context_account_changed">Hesap değişti. Menüyü yeniden açın.</string>
+    <string name="context_missing_page">Bu sayfa yerel kopyada eksik. Çevrimiçi okuyun, baştan başlayın veya yerel dosyaları denetleyip onarın.</string>
+    <string name="context_read_online">Çevrimiçi oku</string>
+</resources>

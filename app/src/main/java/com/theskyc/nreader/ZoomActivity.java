@@ -366,7 +366,8 @@ public class ZoomActivity extends GeneralActivity {
         } else {
             directory = getIntent().getParcelableExtra(getPackageName() + ".DIRECTORY");
         }
-        if (directory == null) directory = gallery.getGalleryFolder();
+        if (directory == null && !getIntent().getBooleanExtra(getPackageName() + ".PREPARED_SOURCE", false))
+            directory = gallery.getGalleryFolder();
         readerScaleMode = getReaderScaleMode(preferences);
         readerFilterMode = getReaderFilterMode(preferences);
         readerAutoCrop = getReaderAutoCrop(preferences);
@@ -940,6 +941,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.theskyc.nreader.components.GalleryOpenGate.release();
         readerResumed = true;
         beginVisibleWait();
         prefetchSuspendedForMemory = false;

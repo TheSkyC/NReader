@@ -17,6 +17,22 @@ public final class ReadingProgress {
 
     private ReadingProgress() {}
 
+    public static final class Snapshot {
+        public final ReadingPosition position;
+        public final boolean available;
+        private final long version;
+
+        private Snapshot(ReadingPosition position, boolean available, long version) {
+            this.position = position;
+            this.available = available;
+            this.version = version;
+        }
+
+        public boolean isCurrent() {
+            return version == generation.get();
+        }
+    }
+
     public static void save(int id, ReadingPosition position) {
         if (id <= 0) return;
         final long scheduledGeneration = generation.get();
@@ -33,16 +49,25 @@ public final class ReadingProgress {
     }
 
     public static void load(int id, Consumer<ReadingPosition> result) {
+        loadSnapshot(id, snapshot -> result.accept(snapshot.position));
+    }
+
+    public static void loadSnapshot(int id, Consumer<Snapshot> result) {
+        long requestedGeneration = generation.get();
         executor.execute(() -> {
             ReadingPosition position = null;
+            boolean available = false;
             try {
                 synchronized (storageLock) {
-                    if (id > 0) position = Queries.ReadingProgressTable.fromId(id);
+                    if (requestedGeneration == generation.get()) {
+                        if (id > 0) position = Queries.ReadingProgressTable.fromId(id);
+                        available = true;
+                    }
                 }
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to load reading position", exception);
             }
-            result.accept(position);
+            result.accept(new Snapshot(position, available, requestedGeneration));
         });
     }
 

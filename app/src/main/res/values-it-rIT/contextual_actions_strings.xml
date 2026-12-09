@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">Altre azioni della galleria</string>
+    <string name="context_read">Leggi</string>
+    <string name="context_local_favorites">Gestisci preferiti locali</string>
+    <string name="context_online_favorites">Gestisci preferiti online</string>
+    <string name="context_download_task">Visualizza download</string>
+    <string name="context_local_files">Visualizza file locali</string>
+    <string name="context_state_failed">Impossibile caricare o aggiornare. Riprova.</string>
+    <string name="context_progress_failed">Impossibile caricare il progresso. Riprova a leggere o inizia da capo.</string>
+    <string name="context_account_changed">Account cambiato. Riapri il menu.</string>
+    <string name="context_missing_page">Questa pagina manca nella copia locale. Leggi online, inizia da capo oppure controlla e ripara i file locali.</string>
+    <string name="context_read_online">Leggi online</string>
+</resources>

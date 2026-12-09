@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">更多作品操作</string>
+    <string name="context_read">閱讀</string>
+    <string name="context_local_favorites">管理本機收藏</string>
+    <string name="context_online_favorites">管理線上收藏</string>
+    <string name="context_download_task">檢視下載工作</string>
+    <string name="context_local_files">檢視本機檔案</string>
+    <string name="context_state_failed">無法讀取或更新此項目，請重試。</string>
+    <string name="context_progress_failed">無法讀取閱讀進度。請重試閱讀，或選擇從頭閱讀。</string>
+    <string name="context_account_changed">帳號已切換，請重新開啟選單。</string>
+    <string name="context_missing_page">本機副本缺少此頁。可線上閱讀、從頭閱讀，或檢查並修復本機檔案。</string>
+    <string name="context_read_online">線上閱讀</string>
+</resources>

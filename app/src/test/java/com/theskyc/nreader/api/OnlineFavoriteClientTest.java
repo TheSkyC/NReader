@@ -191,6 +191,32 @@ public class OnlineFavoriteClientTest {
         assertEquals(Collections.singletonList("GET"), methods);
     }
 
+    @Test public void canceledMembershipResolutionDoesNotPublishAResponse() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.ReadRequest read = OnlineFavoriteClient.resolve(context, 510008,
+            OnlineFavoriteClient.sessionIdentity(context), AuthStore.identityGeneration(), client(chain -> {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("fixture timeout");
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(error);
+                }
+                return response(chain, 200, "{\"favorited\":true}");
+            }), outcome);
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            read.cancel();
+        } finally {
+            release.countDown();
+        }
+        outcome.await();
+        assertTrue(outcome.failed);
+        assertNull(OnlineFavoriteClient.cachedState(context, 510008));
+    }
+
     @Test public void sessionFavoritesUseOfficialHostWhenMirrorIsConfigured() throws Exception {
         context.getSharedPreferences("Settings", 0).edit()
             .putString(context.getString(R.string.preference_key_site_mirror), "mirror.example").commit();

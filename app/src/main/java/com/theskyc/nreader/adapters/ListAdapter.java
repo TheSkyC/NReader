@@ -174,6 +174,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         });
         holder.overlay.setOnClickListener(v -> holder.overlay.setVisibility(View.GONE));
         holder.stateBadge.bind(ent);
+        GalleryActionSheet.bind(holder.layout, ent);
     }
 
     static int relatedCardWidth(int availableWidth, float density) {

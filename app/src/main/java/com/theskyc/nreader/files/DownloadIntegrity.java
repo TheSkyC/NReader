@@ -26,15 +26,20 @@ public final class DownloadIntegrity {
         for (int page = 1; page <= expected; page++) {
             File file = folder.getPage(page);
             if (file == null) { missing.add(page); continue; }
-            if (!file.isFile() || !file.canRead() || file.length() == 0) { damaged.add(page); continue; }
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) damaged.add(page);
+            if (!isReadablePage(file)) damaged.add(page);
         }
         LocalDownloadState state = missing.isEmpty() && damaged.isEmpty()
             ? LocalDownloadState.COMPLETE : damaged.isEmpty() ? LocalDownloadState.PARTIAL : LocalDownloadState.DAMAGED;
         return new Result(state, missing, damaged, expected);
+    }
+
+    @androidx.annotation.WorkerThread
+    public static boolean isReadablePage(File file) {
+        if (file == null || !file.isFile() || !file.canRead() || file.length() == 0) return false;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+        return bounds.outWidth > 0 && bounds.outHeight > 0;
     }
 
     public static final class Result {
