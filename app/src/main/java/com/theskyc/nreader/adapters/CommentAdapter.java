@@ -124,14 +124,15 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     }
 
     private void showActions(View anchor, Comment comment) {
+        boolean deleteAllowed = deletable(comment);
         ContextActionMenu menu = new ContextActionMenu(anchor,
             anchor.getResources().getString(R.string.context_comment_actions));
         menu.action(R.string.context_copy_comment, () -> copyComment(anchor, comment));
-        if (deletable(comment)) {
+        if (deleteAllowed) {
             String identity = AuthStore.activeIdentity(anchor.getContext());
             long generation = AuthStore.identityGeneration();
             menu.action(R.string.context_delete_comment, () -> {
-                if (!deletable(comment)
+                if (!deleteAllowed || !deletable(comment)
                     || !java.util.Objects.equals(identity, AuthStore.activeIdentity(anchor.getContext()))
                     || generation != AuthStore.identityGeneration()) {
                     FeedbackCenter.show(anchor.getContext(), new FeedbackMessage(
