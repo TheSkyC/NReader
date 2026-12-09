@@ -191,6 +191,34 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void repairPreservesHealthyAlternatePageCreatedDuringRequest() throws Exception {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Repair race", null, 128);
+        File pageFolder = new File(root, "repair-race");
+        assertTrue(pageFolder.mkdirs());
+        Files.write(new File(pageFolder, ".128").toPath(), new byte[0]);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "folder", pageFolder);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "repairPages", java.util.Collections.singletonList(1));
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "status", GalleryDownloaderV2.Status.DOWNLOADING);
+        downloader.setRepairTarget(new com.theskyc.nreader.files.DownloadRepairTarget(pageFolder, 128));
+        byte[] existing = encodedPixel(0xffff0000);
+        byte[] response = encodedPixel(0xff0000ff);
+        File recovered = new File(pageFolder, "1.webp");
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            Files.write(recovered.toPath(), existing);
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(ResponseBody.create(null, response)).build();
+        }).build();
+        boolean saved = org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "savePage",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(GalleryDownloaderV2.PageContainer.class,
+                new GalleryDownloaderV2.PageContainer(1, android.net.Uri.parse("https://example.invalid/1.png"))));
+        assertTrue(saved);
+        assertArrayEquals(existing, Files.readAllBytes(recovered.toPath()));
+        assertFalse(new File(pageFolder, "001.png").exists());
+        assertFalse(new File(pageFolder, "001.png.part").exists());
+    }
+
+    @Test
     public void verifiedRetryRecoveryIgnoresWallClockAndRebasesOnReboot() {
         android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 21);
         Global.client = new OkHttpClient.Builder().addInterceptor(chain ->

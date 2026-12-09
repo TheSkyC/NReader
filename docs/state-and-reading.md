@@ -33,6 +33,23 @@ extra. Its explicit `.DIRECTORY` value, including null for online reading,
 takes precedence over a local folder embedded in gallery metadata after
 recreation as well. Other reader entry points retain their existing fallback.
 
+## Local card and task actions
+
+Downloaded cards keep long-press selection and expose single-gallery actions
+through their overflow button. Selection owns the full card, including nested
+badges and overflow, for touch, keyboard focus, and accessibility. Leaving
+selection restores ordinary controls. Download progress rebinds keep the menu
+open while its exact task instance remains bound; replaced tasks cannot receive
+commands through an older menu.
+
+File inspection and repair previews run off the main thread. Closing the sheet
+cancels inspection and its metadata subscription. Starting repair is a separate
+command, bound to the inspected directory identity and task-store generation.
+Enqueue and page publication revalidate that identity. A healthy page appearing
+after inspection, including another supported extension for the same logical
+page, is retained. Stop continues to offer Undo, and file deletion keeps its
+existing confirmation.
+
 ## API request limits
 
 Search, gallery-list, random-gallery and gallery-detail requests use separate in-process

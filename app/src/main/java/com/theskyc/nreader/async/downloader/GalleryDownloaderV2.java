@@ -115,6 +115,10 @@ public class GalleryDownloaderV2 {
     private long revision;
     private File repairFolder;
     private List<Integer> repairPages;
+    private com.theskyc.nreader.files.DownloadRepairTarget repairTarget;
+
+    void setRepairTarget(com.theskyc.nreader.files.DownloadRepairTarget target) { repairTarget = target; }
+    boolean isRepairTargetCurrent() { return repairTarget == null || repairTarget.isCurrent(); }
     private DownloadMode downloadMode = DownloadMode.PAGES;
     private ArchivePhase archivePhase = ArchivePhase.NONE;
     private String archiveStaging;
@@ -867,6 +871,18 @@ public class GalleryDownloaderV2 {
         }
     }
 
+    public boolean pauseIfRunning() {
+        synchronized (lifecycleLock) {
+            if (status != Status.DOWNLOADING && !isWaitingForRetry()) return status == Status.PAUSED;
+            status = Status.PAUSED;
+            restartRequested = false;
+            cancelRequests();
+            persist();
+        }
+        onPause();
+        return true;
+    }
+
     void requeueIfRunning() {
         synchronized (lifecycleLock) {
             if (status != Status.DOWNLOADING) return;
@@ -1602,12 +1618,29 @@ public class GalleryDownloaderV2 {
 
     private boolean savePage(PageContainer page) {
         if (page == null) return true;
+        if (repairTarget != null && !repairTarget.isCurrent()) {
+            failure = DownloadFailure.STORAGE;
+            return false;
+        }
         retryAfter = null;
         retryAfterMillis = 0;
         File filePath = new File(folder, page.getPageName());
         if (repairPages != null) {
-            PageFile existing = new GalleryFolder(folder).getPage(page.page);
-            if (existing != null) filePath = existing;
+            try {
+                PageFile existing = new GalleryFolder(folder).getPage(page.page);
+                if (existing != null && Files.isSymbolicLink(existing.toPath())) {
+                    failure = DownloadFailure.STORAGE;
+                    return false;
+                }
+                if (com.theskyc.nreader.files.DownloadIntegrity.isReadablePage(existing)) {
+                    failure = DownloadFailure.NONE;
+                    return true;
+                }
+                if (existing != null) filePath = existing;
+            } catch (IllegalArgumentException | SecurityException unavailable) {
+                failure = DownloadFailure.STORAGE;
+                return false;
+            }
         }
         if (Files.isSymbolicLink(filePath.toPath())) {
             failure = DownloadFailure.STORAGE;
@@ -1679,6 +1712,23 @@ public class GalleryDownloaderV2 {
             }
             try {
                 if (repairPages != null) {
+                    if (repairTarget != null && !repairTarget.isCurrent()) {
+                        failure = DownloadFailure.STORAGE;
+                        return false;
+                    }
+                    PageFile current = new GalleryFolder(folder).getPage(page.page);
+                    if (current != null && Files.isSymbolicLink(current.toPath())) {
+                        failure = DownloadFailure.STORAGE;
+                        return false;
+                    }
+                    if (com.theskyc.nreader.files.DownloadIntegrity.isReadablePage(current)) {
+                        failure = DownloadFailure.NONE;
+                        return true;
+                    }
+                    if (current != null && !current.equals(filePath)) {
+                        failure = DownloadFailure.STORAGE;
+                        return false;
+                    }
                     Files.move(temporaryFile.toPath(), filePath.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 } else {
                     Files.move(temporaryFile.toPath(), filePath.toPath());
@@ -1690,7 +1740,7 @@ public class GalleryDownloaderV2 {
                 }
                 failure = DownloadFailure.STORAGE;
                 return false;
-            } catch (IOException exception) {
+            } catch (IOException | IllegalArgumentException | SecurityException exception) {
                 failure = DownloadFailure.STORAGE;
                 return false;
             }
@@ -1745,6 +1795,7 @@ public class GalleryDownloaderV2 {
         if (Global.DOWNLOADFOLDER == null) throw new IOException("Download storage is unavailable");
         Path root = Global.DOWNLOADFOLDER.getCanonicalFile().toPath();
         if (repairFolder != null) {
+            if (repairTarget != null && !repairTarget.isCurrent()) throw new IOException("Repair target changed");
             Path target = repairFolder.getCanonicalFile().toPath();
             if (Files.isSymbolicLink(repairFolder.toPath()) || !target.startsWith(root) || target.equals(root) || !repairFolder.isDirectory()
                 || !new File(repairFolder, "." + id).isFile()) throw new IOException("Repair target is unavailable");

@@ -51,9 +51,7 @@ final class GalleryActionSheet {
     private OnlineFavoriteClient.ReadRequest membershipRead;
 
     static void bind(View anchor, GenericGallery gallery) {
-        Object previous = anchor.getTag(R.id.contextual_action_owner);
-        if (previous instanceof GalleryActionSheet) ((GalleryActionSheet) previous).sheet.dismiss();
-        anchor.setTag(R.id.contextual_action_owner, null);
+        clear(anchor);
         anchor.setOnLongClickListener(view -> {
             show(view, gallery);
             return true;
@@ -64,6 +62,12 @@ final class GalleryActionSheet {
                 show(view, gallery);
                 return true;
             });
+    }
+
+    static void clear(View anchor) {
+        Object previous = anchor.getTag(R.id.contextual_action_owner);
+        if (previous instanceof GalleryActionSheet) ((GalleryActionSheet) previous).sheet.dismiss();
+        anchor.setTag(R.id.contextual_action_owner, null);
     }
 
     static void show(View anchor, GenericGallery gallery) {

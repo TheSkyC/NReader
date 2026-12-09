@@ -74,6 +74,34 @@ public class DownloadQueueRecoveryTest {
         database.close();
     }
 
+    @Test public void contextualCommandRejectsAnUnqueuedTask() throws Exception {
+        Gallery gallery = new Gallery(null, "{\"id\":951,\"num_pages\":1,\"title\":{\"pretty\":\"Fixture\"},"
+            + "\"pages\":[{\"path\":\"galleries/951/1.png\"}]}", null, false);
+        GalleryDownloaderV2 task = new GalleryDownloaderV2(context, gallery, 1, 1);
+        AtomicInteger calls = new AtomicInteger();
+        assertFalse(DownloadQueue.runIfCurrent(task, () -> calls.incrementAndGet() > 0));
+        assertEquals(0, calls.get());
+    }
+
+    @Test public void contextualCommandRejectsReplacedTaskAndChangedState() {
+        saveTask(952);
+        DownloadTaskStore.loadIntoQueue(context, false);
+        GalleryDownloaderV2 original = DownloadQueue.getDownloaders().get(0);
+        DownloadQueue.replaceAfterRestore(null);
+        DownloadTaskStore.loadIntoQueue(context, true);
+        GalleryDownloaderV2 replacement = DownloadQueue.getDownloaders().get(0);
+        assertNotSame(original, replacement);
+        AtomicInteger calls = new AtomicInteger();
+        assertFalse(DownloadQueue.runIfCurrent(original, () -> calls.incrementAndGet() > 0));
+        assertEquals(0, calls.get());
+        replacement.setStatus(GalleryDownloaderV2.Status.FAILED);
+        assertFalse(DownloadQueue.runIfCurrent(replacement, replacement::pauseIfRunning));
+        assertEquals(GalleryDownloaderV2.Status.FAILED, replacement.getStatus());
+        replacement.setStatus(GalleryDownloaderV2.Status.DOWNLOADING);
+        assertTrue(DownloadQueue.runIfCurrent(replacement, replacement::pauseIfRunning));
+        assertEquals(GalleryDownloaderV2.Status.PAUSED, replacement.getStatus());
+    }
+
     private void saveTask(int id) {
         GalleryDownloaderV2 task = new GalleryDownloaderV2(context, "Recovery", null, id);
         assertTrue(DownloadTaskStore.createNow(DownloadTaskStore.generation(), task.snapshot()));

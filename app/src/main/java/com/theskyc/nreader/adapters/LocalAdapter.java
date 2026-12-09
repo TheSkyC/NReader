@@ -617,10 +617,29 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
 
     @Override
     public void onBindMultichoiceViewHolder(@NonNull ViewHolder holder, int position) {
+        View overflow = holder.itemView.findViewById(R.id.gallery_actions);
+        Object item = filter.get(position);
+        if (overflow.getTag() != item || getMode() == Mode.SELECTING) {
+            GalleryActionSheet.clear(overflow);
+            GalleryCardActions.clear(overflow);
+        }
+        overflow.setTag(item);
+        overflow.setVisibility(View.VISIBLE);
+        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams titleParams =
+            (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) holder.title.getLayoutParams();
+        titleParams.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET;
+        titleParams.endToStart = R.id.gallery_actions;
+        holder.title.setLayoutParams(titleParams);
+        overflow.setOnClickListener(view -> {
+            if (getMode() != Mode.NORMAL || filter.stream().noneMatch(candidate -> candidate == item)) return;
+            if (item instanceof LocalGallery) GalleryActionSheet.show(view, (LocalGallery) item);
+            else GalleryCardActions.task(view, (GalleryDownloaderV2) item);
+        });
         if (filter.get(position) instanceof LocalGallery)
             bindGallery(holder, (LocalGallery) filter.get(position));
         else
             bindDownload(holder, position, (GalleryDownloaderV2) filter.get(position));
+        holder.layout.setContentDescription(holder.title.getText());
     }
 
     private void showDialogDelete() {

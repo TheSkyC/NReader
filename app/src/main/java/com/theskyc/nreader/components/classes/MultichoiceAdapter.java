@@ -23,6 +23,8 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
     private final List<MultichoiceListener> listeners = new ArrayList<>(3);
     private Mode mode = Mode.NORMAL;
     private final SelectionMap map = new SelectionMap();
+    private final java.util.Set<MultichoiceViewHolder<T>> attached =
+        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     private final class SelectionMap extends HashMap<Long, D> {
         @Nullable
@@ -113,11 +115,12 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
 
     @Override
     public final void onBindViewHolder(@NonNull MultichoiceViewHolder<T> holder, final int position) {
-        boolean isSelected = map.containsKey(getItemId(holder.getBindingAdapterPosition()));
+        boolean isSelected = map.containsKey(getItemId(position));
         View master = getMaster(holder.innerHolder);
         updateLayoutParams(master, holder.censor, isSelected);
         if (master != null) {
             master.setOnClickListener(v -> {
+                if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) return;
                 switch (mode) {
                     case SELECTING:
                         toggleSelection(holder.getBindingAdapterPosition());
@@ -128,6 +131,7 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
                 }
             });
             master.setOnLongClickListener(v -> {
+                if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) return false;
                 map.put(getItemId(holder.getBindingAdapterPosition()), getItemAt(holder.getBindingAdapterPosition()));
                 notifyItemChanged(holder.getBindingAdapterPosition());
                 return true;
@@ -135,8 +139,29 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
         }
         holder.censor.setVisibility(isSelected ? View.VISIBLE : View.GONE);
         holder.checkmark.setVisibility(isSelected ? View.VISIBLE : View.GONE);
-        holder.censor.setOnClickListener(v -> toggleSelection(holder.getBindingAdapterPosition()));
-        onBindMultichoiceViewHolder(holder.innerHolder, holder.getBindingAdapterPosition());
+        holder.censor.setClickable(false);
+        holder.censor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        onBindMultichoiceViewHolder(holder.innerHolder, position);
+        applySelectionMode(holder);
+    }
+
+    private void applySelectionMode(MultichoiceViewHolder<T> holder) {
+        View master = getMaster(holder.innerHolder);
+        if (master instanceof com.theskyc.nreader.components.views.SelectionCardLayout)
+            ((com.theskyc.nreader.components.views.SelectionCardLayout) master).setSelecting(mode == Mode.SELECTING);
+        int position = holder.getBindingAdapterPosition();
+        master.setSelected(position != RecyclerView.NO_POSITION && map.containsKey(getItemId(position)));
+    }
+
+    @Override public void onViewAttachedToWindow(@NonNull MultichoiceViewHolder<T> holder) {
+        super.onViewAttachedToWindow(holder);
+        attached.add(holder);
+        applySelectionMode(holder);
+    }
+
+    @Override public void onViewDetachedFromWindow(@NonNull MultichoiceViewHolder<T> holder) {
+        attached.remove(holder);
+        super.onViewDetachedFromWindow(holder);
     }
 
     private void updateLayoutParams(View master, View multichoiceHolder, boolean isSelected) {
@@ -158,6 +183,7 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
     }
 
     private void toggleSelection(int position) {
+        if (position < 0 || position >= getItemCount()) return;
         long id = getItemId(position);
         if (map.containsKey(id))
             map.remove(id);
@@ -171,7 +197,10 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
     }
 
     private void setMode(Mode mode) {
+        if (this.mode == mode) return;
         this.mode = mode;
+        for (MultichoiceViewHolder<T> holder : attached) applySelectionMode(holder);
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public void selectAll() {

@@ -129,6 +129,13 @@ public class DownloadQueue {
         return null;
     }
 
+    public static synchronized boolean runIfCurrent(GalleryDownloaderV2 downloader, java.util.function.BooleanSupplier command) {
+        if (findManagerFromDownloader(downloader) == null
+            || downloader.getStatus() == GalleryDownloaderV2.Status.CANCELED
+            || downloader.getStatus() == GalleryDownloaderV2.Status.FINISHED) return false;
+        return command.getAsBoolean();
+    }
+
     static synchronized boolean replaceRejectedArchive(GalleryDownloaderV2 archive, GalleryDownloaderManager pages) {
         GalleryDownloaderManager existing = findManagerFromDownloader(archive);
         if (existing == null || !archive.replaceRejectedArchiveWith(pages.downloader())) return false;

@@ -120,6 +120,7 @@ public class DownloadGalleryV2 extends Worker {
             boolean queued = false;
             try {
                 synchronized (enqueueHandoff) {
+                    if (!manager.downloader().isRepairTargetCurrent()) throw new IOException("Repair target changed");
                     if (scheduleRecovery(application) == null)
                         throw new IllegalStateException("Unable to protect queued download");
                     queued = DownloadQueue.add(manager, expectedGeneration, queuedMessage == 0);
@@ -130,7 +131,7 @@ public class DownloadGalleryV2 extends Worker {
                         error = com.theskyc.nreader.R.string.download_conflicting_task;
                     }
                 }
-            } catch (RuntimeException exception) {
+            } catch (IOException | RuntimeException exception) {
                 LogUtility.e("Unable to enqueue download", exception);
                 error = exception instanceof DownloadTaskStore.QueueFullException
                     ? com.theskyc.nreader.R.string.download_queue_full
@@ -179,6 +180,14 @@ public class DownloadGalleryV2 extends Worker {
         GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, gallery.getPageCount() - 1);
         manager.downloader().configureRepair(folder, pages);
         enqueue(context, manager);
+    }
+
+    public static void repair(Context context, Gallery gallery, com.theskyc.nreader.files.DownloadRepairTarget target,
+                              List<Integer> pages, long expectedGeneration) {
+        GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, gallery.getPageCount() - 1);
+        manager.downloader().configureRepair(target.folder, pages);
+        manager.downloader().setRepairTarget(target);
+        enqueue(context, manager, expectedGeneration, R.string.download_added_to_queue);
     }
 
     public static void restart(Context context, GalleryDownloaderV2 downloader) {

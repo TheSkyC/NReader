@@ -4,20 +4,11 @@ package com.theskyc.nreader.adapters;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateUtils;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
-import com.google.android.material.bottomsheet.BottomSheetBehavior;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.color.MaterialColors;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -33,8 +24,8 @@ import com.theskyc.nreader.async.downloader.DownloadFailure;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.async.downloader.StoppedDownload;
-import com.theskyc.nreader.files.DownloadIntegrity;
 import com.theskyc.nreader.components.views.RangeSelector;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.utility.LogUtility;
@@ -270,65 +261,35 @@ final class GalleryCardActions {
 
     static void files(View anchor, GenericGallery gallery, int label, int detail,
                       boolean repair, BooleanSupplier current, Runnable finished) {
-        BottomSheetDialog dialog = sheet(anchor.getContext(), gallery.getTitle(), anchor.getContext().getString(label));
-        if (detail != 0) ((TextView) dialog.findViewById(R.id.sheet_detail)).setText(detail);
-        if (repair && gallery.getId() > 0) {
-            action(dialog, R.string.download_repair, false, () -> {
-                resolve(anchor, gallery, current, resolved -> {
-                    File folder = Global.findGalleryFolder(anchor.getContext(), resolved.getId());
-                    boolean insideDownloadRoot = false;
-                    try {
-                        insideDownloadRoot = folder != null && Global.DOWNLOADFOLDER != null
-                            && folder.getCanonicalPath().startsWith(Global.DOWNLOADFOLDER.getCanonicalPath() + File.separator);
-                    } catch (java.io.IOException ignored) {
-                        insideDownloadRoot = false;
-                    }
-                    if (!insideDownloadRoot) {
-                        ((TextView) dialog.findViewById(R.id.sheet_detail)).setText(R.string.download_repair_unavailable);
-                        return;
-                    }
-                    executor.execute(() -> {
-                        DownloadIntegrity.Result result = DownloadIntegrity.inspect(folder);
-                        main.post(() -> {
-                            if (!dialog.isShowing() || !active(anchor) || !current.getAsBoolean()) return;
-                            if (result.state == com.theskyc.nreader.files.LocalDownloadState.UNVERIFIED) {
-                                ((TextView) dialog.findViewById(R.id.sheet_detail)).setText(R.string.download_repair_unavailable);
-                                return;
-                            }
-                            String message = anchor.getContext().getString(R.string.download_repair_pages,
-                                result.missing.size(), pageList(result.missing), result.damaged.size(), pageList(result.damaged));
-                            ((TextView) dialog.findViewById(R.id.sheet_detail)).setText(message);
-                            if (result.needsRepair()) action(dialog, R.string.download_repair_start,
-                                () -> DownloadGalleryV2.repair(anchor.getContext(), resolved, folder,
-                                    mergePages(result.missing, result.damaged)));
-                        });
-                    });
-                }, finished);
-            });
-        }
-        action(dialog, android.R.string.ok, () -> {});
-        dialog.show();
+        File directory = gallery instanceof com.theskyc.nreader.api.local.LocalGallery
+            ? ((com.theskyc.nreader.api.local.LocalGallery) gallery).getDirectory() : null;
+        files(anchor, gallery, label, detail, repair, current, finished, directory);
     }
 
-    private static List<Integer> mergePages(List<Integer> missing, List<Integer> damaged) {
-        java.util.ArrayList<Integer> pages = new java.util.ArrayList<>(missing);
-        for (Integer page : damaged) if (!pages.contains(page)) pages.add(page);
-        java.util.Collections.sort(pages);
-        return pages;
-    }
-
-    private static String pageList(List<Integer> pages) {
-        if (pages.isEmpty()) return "-";
-        return android.text.TextUtils.join(", ", pages);
+    private static void files(View anchor, GenericGallery gallery, int label, int detail,
+                              boolean repair, BooleanSupplier current, Runnable finished, File directory) {
+        new GalleryFileActions(anchor, gallery, directory, repair, current);
     }
 
     static void task(View anchor, GalleryDownloaderV2 downloader) {
+        clear(anchor);
         Context context = anchor.getContext();
         String detail = taskDetail(context, downloader);
-        BottomSheetDialog dialog = sheet(context, downloader.getTitle(), detail);
+        ContextActionSheet dialog = new ContextActionSheet(anchor, downloader.getTitle());
+        anchor.setTag(R.id.contextual_task_owner, dialog);
+        dialog.onClosed(() -> {
+            if (anchor.getTag(R.id.contextual_task_owner) == dialog)
+                anchor.setTag(R.id.contextual_task_owner, null);
+        });
+        dialog.detail(detail);
         if (canSwitchToPages(downloader)) {
             action(dialog, R.string.download_switch_to_pages,
-                () -> DownloadGalleryV2.switchRejectedArchiveToPages(context, downloader));
+                () -> taskCommand(anchor, downloader,
+                    () -> {
+                        if (!canSwitchToPages(downloader)) return false;
+                        DownloadGalleryV2.switchRejectedArchiveToPages(context, downloader);
+                        return true;
+                    }));
         }
         boolean running = downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
             || downloader.isWaitingForRetry();
@@ -336,38 +297,66 @@ final class GalleryCardActions {
         if (!downloader.hasUnrepresentableRetry() && (downloader.canRetry() || archiveResumeRetry)) {
             action(dialog, running ? R.string.pause_download
                 : archiveResumeRetry ? R.string.retry : R.string.start_download, () -> {
-                if (running) downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+                if (running) taskCommand(anchor, downloader, downloader::pauseIfRunning);
                 else if (archiveResumeRetry) {
-                    new MaterialAlertDialogBuilder(context)
-                        .setMessage(R.string.download_archive_unknown_retry_confirm)
-                        .setNegativeButton(R.string.cancel, null)
-                        .setPositiveButton(R.string.retry, (confirm, which) -> {
-                            if (downloader.retryArchiveAfterInvalidResume()) {
-                                DownloadQueue.givePriority(downloader);
-                                DownloadGalleryV2.startWork(context);
-                            }
-                        }).show();
+                    confirmTaskRetry(anchor, downloader, downloader::retryArchiveAfterInvalidResume);
                 }
                 else if (downloader.getFailure() == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) {
-                    new MaterialAlertDialogBuilder(context)
-                        .setMessage(R.string.download_archive_unknown_retry_confirm)
-                        .setNegativeButton(R.string.cancel, null)
-                        .setPositiveButton(R.string.retry, (confirm, which) -> {
-                            if (downloader.retryArchiveAfterUnknownOutcome()) {
-                                DownloadQueue.givePriority(downloader);
-                                DownloadGalleryV2.startWork(context);
-                            }
-                        }).show();
+                    confirmTaskRetry(anchor, downloader, downloader::retryArchiveAfterUnknownOutcome);
                 } else {
-                    downloader.retry();
-                    DownloadQueue.givePriority(downloader);
-                    DownloadGalleryV2.startWork(context);
+                    taskCommand(anchor, downloader, () -> {
+                        if (!downloader.canRetry() || downloader.hasUnrepresentableRetry()
+                            || downloader.getFailure() == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN) return false;
+                        downloader.retry();
+                        DownloadQueue.givePriority(downloader);
+                        DownloadGalleryV2.startWork(context);
+                        return true;
+                    });
                 }
             });
         }
         if (downloader.canStop())
             action(dialog, R.string.stop_download, () -> stopDownload(context, downloader));
+        Gallery gallery = downloader.getGallery();
+        if (gallery != null) action(dialog, R.string.context_local_files, () -> taskCommand(anchor, downloader, () -> {
+            File folder = downloader.getFolder();
+            if (folder == null) folder = downloader.getRepairFolder();
+            if (folder == null) return false;
+            files(feedbackAnchor(anchor), gallery, R.string.context_local_files,
+                0, true, () -> active(feedbackAnchor(anchor)), () -> { }, folder);
+            return true;
+        }));
         dialog.show();
+    }
+
+    static void clear(View anchor) {
+        Object owner = anchor.getTag(R.id.contextual_task_owner);
+        if (owner instanceof ContextActionSheet) ((ContextActionSheet) owner).dismiss();
+        anchor.setTag(R.id.contextual_task_owner, null);
+    }
+
+    private static void confirmTaskRetry(View anchor, GalleryDownloaderV2 downloader, BooleanSupplier retry) {
+        View host = feedbackAnchor(anchor);
+        ContextActionSheet confirmation = new ContextActionSheet(host, downloader.getTitle());
+        confirmation.detail(R.string.download_archive_unknown_retry_confirm);
+        confirmation.action(R.string.retry, () -> {
+            boolean applied = DownloadQueue.runIfCurrent(downloader, () -> {
+                if (!retry.getAsBoolean()) return false;
+                DownloadQueue.givePriority(downloader);
+                DownloadGalleryV2.startWork(host.getContext());
+                return true;
+            });
+            if (applied) confirmation.dismiss();
+            else confirmation.detail(R.string.context_state_failed);
+        });
+        confirmation.action(R.string.cancel, confirmation::dismiss);
+        confirmation.show();
+    }
+
+    private static void taskCommand(View anchor, GalleryDownloaderV2 downloader, BooleanSupplier command) {
+        if (!DownloadQueue.runIfCurrent(downloader, command))
+            showFeedback(feedbackAnchor(anchor), R.string.context_state_failed, "expired-download-action",
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, 5000, 0, null);
     }
 
     static void stopDownload(Context context, GalleryDownloaderV2 downloader) {
@@ -444,30 +433,14 @@ final class GalleryCardActions {
         }
     }
 
-    private static BottomSheetDialog sheet(Context context, String title, String detail) {
-        BottomSheetDialog dialog = new BottomSheetDialog(context);
-        dialog.setContentView(R.layout.gallery_download_sheet);
-        dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
-        ((TextView) dialog.findViewById(R.id.sheet_title)).setText(title);
-        ((TextView) dialog.findViewById(R.id.sheet_detail)).setText(detail);
-        return dialog;
-    }
-
-    private static void action(BottomSheetDialog dialog, int label, Runnable callback) {
+    private static void action(ContextActionSheet dialog, int label, Runnable callback) {
         action(dialog, label, true, callback);
     }
 
-    private static void action(BottomSheetDialog dialog, int label, boolean dismiss, Runnable callback) {
-        LinearLayout actions = dialog.findViewById(R.id.sheet_actions);
-        MaterialButton button = new MaterialButton(dialog.getContext());
-        button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
-        button.setTextColor(MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary));
-        button.setText(label);
-        button.setOnClickListener(view -> {
+    private static void action(ContextActionSheet dialog, int label, boolean dismiss, Runnable callback) {
+        dialog.action(label, () -> {
             if (dismiss) dialog.dismiss();
             callback.run();
         });
-        actions.addView(button, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 }

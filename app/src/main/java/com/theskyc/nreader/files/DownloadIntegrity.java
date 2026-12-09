@@ -24,6 +24,8 @@ public final class DownloadIntegrity {
             return new Result(LocalDownloadState.UNVERIFIED, missing, damaged, expected);
         }
         for (int page = 1; page <= expected; page++) {
+            if (Thread.currentThread().isInterrupted())
+                return new Result(LocalDownloadState.UNVERIFIED, new ArrayList<>(), new ArrayList<>(), expected);
             File file = folder.getPage(page);
             if (file == null) { missing.add(page); continue; }
             if (!isReadablePage(file)) damaged.add(page);
