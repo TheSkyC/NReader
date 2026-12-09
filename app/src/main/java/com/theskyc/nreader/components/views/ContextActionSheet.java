@@ -29,6 +29,7 @@ public final class ContextActionSheet extends BottomSheetDialog {
     private final TextView detail;
     private Runnable closed = () -> { };
     private boolean awaitingNewTouch;
+    private boolean finished;
     private final View.OnAttachStateChangeListener attachment = new View.OnAttachStateChangeListener() {
         @Override public void onViewAttachedToWindow(View view) { }
         @Override public void onViewDetachedFromWindow(View view) { dismiss(); }
@@ -41,7 +42,7 @@ public final class ContextActionSheet extends BottomSheetDialog {
     public ContextActionSheet(View anchor, CharSequence title) {
         super(anchor.getContext());
         this.anchor = anchor;
-        awaitingNewTouch = anchor.isPressed();
+        awaitingNewTouch = true;
         setContentView(R.layout.gallery_download_sheet);
         getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
         getBehavior().setMaxWidth(Math.round(640 * anchor.getResources().getDisplayMetrics().density));
@@ -57,12 +58,7 @@ public final class ContextActionSheet extends BottomSheetDialog {
         anchor.addOnAttachStateChangeListener(attachment);
         Activity activity = activity(anchor.getContext());
         if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().addObserver(lifecycle);
-        setOnDismissListener(dialog -> {
-            anchor.removeOnAttachStateChangeListener(attachment);
-            if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycle);
-            closed.run();
-            if (anchor.isAttachedToWindow()) anchor.requestFocus();
-        });
+        setOnDismissListener(dialog -> finish());
     }
 
     public static Activity activity(Context context) {
@@ -74,6 +70,25 @@ public final class ContextActionSheet extends BottomSheetDialog {
     }
 
     public void onClosed(Runnable callback) { closed = callback; }
+
+    private void finish() {
+        if (finished) return;
+        finished = true;
+        anchor.removeOnAttachStateChangeListener(attachment);
+        Activity activity = activity(anchor.getContext());
+        if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycle);
+        closed.run();
+        if (anchor.isAttachedToWindow()) anchor.requestFocus();
+    }
+
+    @Override public void dismiss() {
+        finish();
+        super.dismiss();
+    }
+
+    @Override public void show() {
+        if (!finished) super.show();
+    }
     public void detail(CharSequence message) { detail.setText(message); }
     public void detail(int message) { detail.setText(message); }
 

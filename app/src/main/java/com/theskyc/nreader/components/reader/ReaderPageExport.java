@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.request.FutureTarget;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.settings.Global;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -49,7 +50,9 @@ public final class ReaderPageExport {
             else {
                 glide = GlideX.with(context.getApplicationContext());
                 if (glide == null) throw new IOException("Image loader unavailable");
-                target = glide.downloadOnly().load(source).submit();
+                Uri uri = source instanceof Uri ? (Uri) source : source instanceof String ? Uri.parse((String) source) : null;
+                target = glide.downloadOnly().load(source)
+                    .onlyRetrieveFromCache(ReaderImageRequestPolicy.onlyUseCache(uri, Global.getDownloadPolicy())).submit();
                 try {
                     input = target.get(60, TimeUnit.SECONDS);
                 } catch (ExecutionException | TimeoutException exception) {
@@ -76,7 +79,9 @@ public final class ReaderPageExport {
         else throw new IOException("Unsupported image format");
         if (options.outWidth <= 0 || options.outHeight <= 0) throw new IOException("Invalid image");
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Unable to create destination");
-        File temporary = File.createTempFile("reader-page-", TEMP_SUFFIX, directory);
+        String safeName = name.replaceAll("[^A-Za-z0-9_-]", "_");
+        if (safeName.length() > 80) safeName = safeName.substring(0, 80);
+        File temporary = File.createTempFile("reader-page-" + safeName + "-", TEMP_SUFFIX, directory);
         boolean moved = false;
         try {
             try (FileInputStream source = new FileInputStream(input);

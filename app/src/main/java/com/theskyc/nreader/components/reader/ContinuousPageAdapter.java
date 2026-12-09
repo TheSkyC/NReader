@@ -79,6 +79,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     @Nullable private GalleryFolder directory;
     @Nullable private final File directoryPath;
     private final BiConsumer<Integer, Float> onPageTap;
+    @Nullable private BiConsumer<View, Integer> onPageLongPress;
     @Nullable private OnPageDoubleTapListener onPageDoubleTap;
     @Nullable private Runnable onAccessibilityToggleControls;
     @Nullable private Runnable onPageLoadChanged;
@@ -173,6 +174,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         holder.cancelSingleTap();
+        holder.itemView.cancelLongPress();
         holder.gestureHandler.removeCallbacks(holder.clearClickSuppression);
         holder.suppressNextClick = false;
         ViewGroup.LayoutParams rawParams = holder.itemView.getLayoutParams();
@@ -198,6 +200,17 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             }
         });
         updateAccessibilityAction(holder);
+        holder.itemView.setOnLongClickListener(view -> {
+            int page = holder.getBindingAdapterPosition();
+            if (onPageLongPress == null || holder.getBindingAdapter() != this || page == RecyclerView.NO_POSITION) return false;
+            holder.cancelSingleTap();
+            onPageLongPress.accept(view, page);
+            return true;
+        });
+        ViewCompat.replaceAccessibilityAction(holder.itemView,
+            AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            holder.itemView.getContext().getString(R.string.context_page_actions, position + 1),
+            (view, arguments) -> view.performLongClick());
         holder.doubleTapListener = onPageDoubleTap;
         holder.retry.setOnClickListener(view -> {
             int page = holder.getBindingAdapterPosition();
@@ -229,6 +242,14 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
 
     public void setOnPageDoubleTapListener(@Nullable OnPageDoubleTapListener listener) {
         onPageDoubleTap = listener;
+    }
+
+    public void setOnPageLongPress(@Nullable BiConsumer<View, Integer> listener) { onPageLongPress = listener; }
+
+    public void retryPage(int page) {
+        if (recycler == null) return;
+        RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(page);
+        if (holder instanceof Holder && holder.getBindingAdapter() == this) retry((Holder) holder, page);
     }
 
     public void setImageTransition(@Nullable BiConsumer<View, Runnable> transition,
@@ -330,7 +351,10 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     private void cancelVisiblePageTaps(@NonNull RecyclerView view) {
         for (int index = 0; index < view.getChildCount(); index++) {
             RecyclerView.ViewHolder holder = view.getChildViewHolder(view.getChildAt(index));
-            if (holder instanceof Holder) ((Holder) holder).cancelSingleTap();
+            if (holder instanceof Holder) {
+                ((Holder) holder).cancelSingleTap();
+                holder.itemView.cancelLongPress();
+            }
         }
     }
 
@@ -341,6 +365,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     @Override
     public void onViewDetachedFromWindow(@NonNull Holder holder) {
         holder.cancelSingleTap();
+        holder.itemView.cancelLongPress();
         cancelImageTransition(holder);
         clearTiles(holder);
         super.onViewDetachedFromWindow(holder);
@@ -591,6 +616,11 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         });
     }
 
+    @Nullable
+    public File localPageSource(int position) {
+        return directory == null ? null : directory.getPage(position + 1);
+    }
+
     private void load(Holder holder, int position) {
         cancelImageTransition(holder);
         clearTiles(holder);
@@ -716,6 +746,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
 
     @Override
     public void onViewRecycled(@NonNull Holder holder) {
+        holder.itemView.cancelLongPress();
         cancelImageTransition(holder);
         clearTiles(holder);
         holder.cancelSingleTap();
@@ -797,7 +828,15 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
                 }
 
                 @Override
+                public boolean onScroll(@Nullable MotionEvent start, @NonNull MotionEvent current, float distanceX, float distanceY) {
+                    view.cancelLongPress();
+                    cancelSingleTap();
+                    return false;
+                }
+
+                @Override
                 public boolean onDoubleTap(@NonNull MotionEvent event) {
+                    view.cancelLongPress();
                     if (status.getVisibility() != View.GONE || image.getDrawable() == null) return false;
                     suppressNextClick = true;
                     cancelSingleTap();
@@ -812,8 +851,13 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
                     return true;
                 }
             });
+            detector.setIsLongpressEnabled(false);
             view.setOnTouchListener((touched, event) -> {
                 detector.onTouchEvent(event);
+                if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+                    view.cancelLongPress();
+                    cancelSingleTap();
+                }
                 if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) tapPosition = 0.5f;
                 return false;
             });

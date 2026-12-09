@@ -193,11 +193,15 @@ public class ZoomFragment extends Fragment {
             if (view.getWidth() > 0) activity.onReaderPageTap(this, x / view.getWidth());
         });
         photoView.setOnLongClickListener(view -> {
-            View settings = activity.findViewById(R.id.reader_settings);
-            if (settings == null) return false;
-            settings.performClick();
+            activity.showPageActions(view, pageIndex);
             return true;
         });
+        ViewCompat.replaceAccessibilityAction(photoView,
+            AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            getString(R.string.context_page_actions, pageIndex + 1), (view, arguments) -> {
+                activity.showPageActions(view, pageIndex);
+                return true;
+            });
 
         photoView.setMaximumScale(MAX_SCALE);
         photoView.setOnScaleChangeListener((factor, focusX, focusY) -> {
@@ -326,6 +330,9 @@ public class ZoomFragment extends Fragment {
     }
 
     @Nullable
+    public PageFile getLocalPageSource() { return pageFile; }
+
+    @Nullable
     public ReaderCacheOrigin getCacheOrigin() {
         return cacheOrigin;
     }
@@ -354,7 +361,7 @@ public class ZoomFragment extends Fragment {
         loadImage(Priority.IMMEDIATE, true);
     }
 
-    private void retryPage() {
+    public void retryPage() {
         String path = requireArguments().getString("DIRECTORY_PATH");
         if (path == null) {
             notifyLoadInvalidated();

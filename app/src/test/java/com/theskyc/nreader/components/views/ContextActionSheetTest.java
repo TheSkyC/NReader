@@ -82,4 +82,18 @@ public class ContextActionSheetTest {
         assertEquals(1, canceled.get());
         controller.start().resume();
     }
+
+    @Test public void dismissIsSynchronouslyTerminalAndCannotReopenFromAQueuedCallback() {
+        AtomicInteger canceled = new AtomicInteger();
+        sheet = new ContextActionSheet(anchor, "Target");
+        sheet.onClosed(canceled::incrementAndGet);
+        sheet.show();
+        sheet.hide();
+        sheet.dismiss();
+        assertEquals(1, canceled.get());
+        sheet.show();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(sheet.isShowing());
+        assertEquals(1, canceled.get());
+    }
 }

@@ -50,6 +50,35 @@ after inspection, including another supported extension for the same logical
 page, is retained. Stop continues to offer Undo, and file deletion keeps its
 existing confirmation.
 
+## Contextual page actions
+
+Detail previews and all reader modes share page actions with a one-based page
+label and a visible entry point. A spread's visible entry asks which logical
+page to act on; pressing an image targets that pane. Continuous-reader movement,
+pinch entry, double taps, and recycled rows cancel pending long presses. Opening
+page actions stops automatic scrolling and does not restart it on dismissal.
+
+The menu captures the gallery, logical page, restore generation, and page source
+before editing or requesting storage permission. Bookmark lookup does not wait
+for image decoding. Add/Edit writes only `ReaderBookmarks`, with the restore
+epoch checked after acquiring the database transaction. The legacy single-page
+marker and automatic progress remain independent. A submitted bookmark write
+finishes after dismissal, without dismissing a newer editor.
+
+Save and Share copy the encoded original, retain the gallery/page in unique
+filenames, and honor debug image masking and cache-only network policy. Remote
+originals use the full-size URL even when previews use thumbnails. An explicit
+local source is never silently replaced with an online image. File attributes
+are captured off the main thread and checked before and after export; reopening
+after Retry uses its refreshed local slot. Rotation affects only the renderer.
+
+The sheet owns reads and export work until it closes. Sharing requires a current,
+visible session and a resumed host. Permission completion resumes only the
+request that still owns the workflow, using its captured page. If activity
+recreation loses that source snapshot, permission completion reports that the
+page is unavailable and requires a fresh selection. It cannot export a later
+current page. Initial bookmark lookup cannot replace an action's error message.
+
 ## API request limits
 
 Search, gallery-list, random-gallery and gallery-detail requests use separate in-process

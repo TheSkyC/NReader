@@ -78,6 +78,8 @@ import com.theskyc.nreader.components.classes.ReaderBookmark;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.reader.PagedReaderNavigation;
+import com.theskyc.nreader.components.reader.PageActions;
+import com.theskyc.nreader.components.reader.PageActionTarget;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousPageAdapter;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
@@ -98,6 +100,7 @@ import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.ZoomFragment;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.components.views.DoublePageFragment;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.settings.DefaultDialogs;
@@ -126,6 +129,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 public class ZoomActivity extends GeneralActivity {
+    private PageActions pageActions;
+
     @Override
     protected boolean supportsFeedback() {
         return false;
@@ -323,6 +328,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pageActions = new PageActions(this);
         lastImagePolicy = Global.getDownloadPolicy();
         if (savedInstanceState != null) {
             pendingContinuousSave = savedInstanceState.getInt(PENDING_CONTINUOUS_SAVE, -1);
@@ -437,6 +443,7 @@ public class ZoomActivity extends GeneralActivity {
         previewButton.setOnClickListener(v -> showPagePreview());
         View settingsButton = findViewById(R.id.reader_settings);
         settingsButton.setVisibility(View.VISIBLE);
+        findViewById(R.id.reader_page_actions).setOnClickListener(this::choosePageActions);
         settingsButton.setOnClickListener(v -> showReaderSettings());
         pageSlider.setValueTo(Math.max(1, gallery.getPageCount() - 1));
         pageSlider.setEnabled(gallery.getPageCount() > 1);
@@ -556,6 +563,7 @@ public class ZoomActivity extends GeneralActivity {
             adapter.setTilesActive(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
             adapter.setOnPageDoubleTapListener((ignored, x, y) -> continuousZoomViewport.toggleDoubleTapZoom(x, y));
             adapter.setOnAccessibilityToggleControls(this::toggleReaderControls);
+            adapter.setOnPageLongPress(this::showPageActions);
             adapter.setOnPageLoadInvalidated(this::onReaderPageLoadInvalidated);
             adapter.setOnPageLoadChanged(() -> {
                 updateReaderCacheStatusMenu();
@@ -1004,6 +1012,7 @@ public class ZoomActivity extends GeneralActivity {
 
     private void setPageText(int page) {
         pageManagerLabel.setText(getString(R.string.page_format, page, gallery.getPageCount()));
+        ((TextView) findViewById(R.id.reader_page_actions)).setText(getString(R.string.context_page_actions, page));
         if (readerStatusOverlay != null) readerStatusOverlay.setProgress(page, gallery.getPageCount());
         updateReaderCacheStatusMenu();
     }
@@ -2680,6 +2689,65 @@ public class ZoomActivity extends GeneralActivity {
 
     private ZoomFragment getActualFragment() {
         return getActualFragment(readerNavigation.currentPage());
+    }
+
+    private void choosePageActions(View anchor) {
+        if (readerNavigation == null) return;
+        int page = readerNavigation.currentPage();
+        int[] range = visiblePageRange(page);
+        if (range[1] <= range[0]) { showPageActions(anchor, page); return; }
+        stopAutoScroll();
+        ContextActionSheet picker = new ContextActionSheet(anchor, getString(R.string.context_page_actions, page + 1));
+        for (int index = range[0]; index <= range[1]; index++) {
+            final int selected = index;
+            picker.action(R.string.context_read, () -> {
+                picker.dismiss();
+                showPageActions(anchor, selected);
+            }).setText(getString(R.string.bookmark_page_format, selected + 1));
+        }
+        picker.show();
+    }
+
+    public void showPageActions(View anchor, int page) {
+        if (gallery == null || page < 0 || page >= gallery.getPageCount()) return;
+        stopAutoScroll();
+        File localSource = directory == null ? null : directory.getPage(page + 1);
+        if (directory != null) {
+            if (continuousMode && continuousReader.getAdapter() instanceof ContinuousPageAdapter)
+                localSource = ((ContinuousPageAdapter) continuousReader.getAdapter()).localPageSource(page);
+            else {
+                ZoomFragment fragment = getActualFragment(page);
+                if (fragment != null) localSource = fragment.getLocalPageSource();
+            }
+        }
+        pageActions.show(anchor, new PageActionTarget(gallery, directory, page + 1, localSource),
+            new PageActions.Renderer() {
+                @Override public ReaderPageLoadState state(int selected) {
+                    return currentVisiblePageState(selected - 1, continuousMode ? 2 : 0);
+                }
+                @Override public boolean rotate(int selected) {
+                    if (state(selected) != ReaderPageLoadState.READY) return false;
+                    if (continuousMode) {
+                        RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(selected - 1);
+                        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+                        return holder != null && adapter instanceof ContinuousPageAdapter
+                            && ((ContinuousPageAdapter) adapter).rotate(holder);
+                    }
+                    ZoomFragment fragment = getActualFragment(selected - 1);
+                    if (fragment == null) return false;
+                    fragment.rotate();
+                    return true;
+                }
+                @Override public void retry(int selected) {
+                    if (continuousMode) {
+                        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+                        if (adapter instanceof ContinuousPageAdapter) ((ContinuousPageAdapter) adapter).retryPage(selected - 1);
+                    } else {
+                        ZoomFragment fragment = getActualFragment(selected - 1);
+                        if (fragment != null) fragment.retryPage();
+                    }
+                }
+            }, () -> findViewById(R.id.reader_settings).performClick());
     }
 
     private void makeNearRequests(int newPage) {

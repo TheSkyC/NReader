@@ -1312,6 +1312,17 @@ public class Queries {
             return db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE);
         }
 
+        public static long upsertIfCurrent(int galleryId, int page, String title, String note, long restoreGeneration) {
+            db.beginTransaction();
+            try {
+                if (com.theskyc.nreader.settings.Login.isRestoringTagData()
+                    || restoreGeneration != com.theskyc.nreader.settings.Login.onlineTagsRestoreGeneration()) return -1;
+                long id = upsert(galleryId, page, title, note);
+                if (id > 0) db.setTransactionSuccessful();
+                return id;
+            } finally { db.endTransaction(); }
+        }
+
         public static void delete(long id) {
             if (id > 0) db.delete(TABLE_NAME, "id=?", new String[]{Long.toString(id)});
         }

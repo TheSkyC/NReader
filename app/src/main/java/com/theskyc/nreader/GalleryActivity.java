@@ -71,6 +71,7 @@ import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.reader.PageActions;
 import com.theskyc.nreader.components.status.Status;
 import com.theskyc.nreader.components.status.StatusColorPickerDialog;
 import com.theskyc.nreader.components.status.StatusManager;
@@ -107,6 +108,10 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 public class GalleryActivity extends BaseActivity {
+    private PageActions pageActions;
+
+    public PageActions pageActions() { return pageActions; }
+
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
     }
@@ -196,6 +201,7 @@ public class GalleryActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pageActions = new PageActions(this);
         lastImagePolicy = Global.getDownloadPolicy();
         //Global.initActivity(this);
         setContentView(R.layout.activity_gallery);
