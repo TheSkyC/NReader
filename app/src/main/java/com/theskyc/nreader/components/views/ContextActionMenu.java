@@ -98,6 +98,8 @@ public final class ContextActionMenu {
             });
     }
 
+    // The interceptor only rejects an opening release; placement uses physical window coordinates.
+    @android.annotation.SuppressLint({"ClickableViewAccessibility", "RtlHardcoded"})
     public void show() {
         if (!anchor.isAttachedToWindow() || actions.isEmpty()) return;
         clear(anchor);

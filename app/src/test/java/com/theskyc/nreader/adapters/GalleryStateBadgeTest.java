@@ -205,6 +205,12 @@ public class GalleryStateBadgeTest {
             card.findViewById(R.id.gallery_local_files).performClick();
             assertNotNull(ShadowDialog.getLatestDialog());
             TextView message = ShadowDialog.getLatestDialog().findViewById(R.id.sheet_detail);
+            long inspectionDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (activity.getString(R.string.reader_page_loading).contentEquals(message.getText())
+                && System.nanoTime() < inspectionDeadline) {
+                shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
             assertEquals(activity.getString(R.string.state_download_unverified_help), message.getText().toString());
             ShadowDialog.getLatestDialog().dismiss();
 
