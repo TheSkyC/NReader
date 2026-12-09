@@ -4,6 +4,15 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 
 ## Contextual gallery reading
 
+Short saved-search and search-history menus share their overflow and long-press
+actions. They anchor inside visible window bounds when all wrapping rows fit,
+otherwise they use a scrollable sheet. Rebinding, scrolling the anchor, or
+stopping its host dismisses the menu. Opening-touch release does not select a row.
+Search history keeps Edit before searching, Copy search text, and Delete in that
+order. Search-plan pin commands change only the pinned column, and editing a plan
+does not overwrite its pin. Menu writes retain the bound plan's restore generation
+and validate it after acquiring the database writer.
+
 Long presses on online gallery cards open a scrollable action sheet. The card
 still opens details on tap, and its favorite/download badges keep their own
 shortcuts. The sheet uses the title without fetching or revealing a cover.

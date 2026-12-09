@@ -27,8 +27,10 @@ import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.views.ContextActionMenu;
 import com.theskyc.nreader.utility.IntentUtility;
 import com.theskyc.nreader.utility.LogUtility;
+import com.theskyc.nreader.settings.Login;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +40,7 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
     private final List<ContentValues> plans = new ArrayList<>();
     private boolean loadFinished;
     private boolean loadFailed;
+    private long loadedGeneration;
 
     public SearchPlanAdapter(BookmarkActivity activity) {
         this.activity = activity;
@@ -45,13 +48,16 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
     }
 
     private void reload() {
+        long generation = Login.onlineTagsRestoreGeneration();
         SearchPlanStore.execute(() -> {
             try {
                 List<ContentValues> loaded = SearchPlanStore.list();
                 activity.runOnUiThread(() -> {
-                    if (!active()) return;
+                    if (!active() || Login.isRestoringTagData()
+                        || generation != Login.onlineTagsRestoreGeneration()) return;
                     plans.clear();
                     plans.addAll(loaded);
+                    loadedGeneration = generation;
                     loadFinished = true;
                     loadFailed = false;
                     notifyDataSetChanged();
@@ -77,12 +83,16 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         ContentValues plan = plans.get(position);
+        long generation = loadedGeneration;
         String name = plan.getAsString("name");
         holder.title.setText(plan.getAsInteger("pinned") == 1
             ? activity.getString(R.string.search_plan_pinned_format, name) : name);
         holder.page.setText(activity.getString(R.string.bookmark_page_format, plan.getAsInteger("page")));
-        holder.actions.setOnClickListener(view -> showActions(plan));
-        holder.itemView.findViewById(R.id.master_layout).setOnClickListener(view -> open(plan));
+        ContextActionMenu.clear(holder.actions);
+        holder.actions.setOnClickListener(view -> showActions(view, plan, generation));
+        View master = holder.itemView.findViewById(R.id.master_layout);
+        master.setOnClickListener(view -> open(plan));
+        ContextActionMenu.bindLongPress(master, R.string.options, view -> showActions(view, plan, generation));
     }
 
     private void open(ContentValues plan) {
@@ -95,36 +105,33 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
         IntentUtility.startAnotherActivity(activity, intent);
     }
 
-    private void showActions(ContentValues plan) {
+    private void showActions(View anchor, ContentValues plan, long generation) {
+        if (generation != Login.onlineTagsRestoreGeneration() || Login.isRestoringTagData()) {
+            reportError(new IllegalStateException("Search plan selection predates a restore"));
+            reload();
+            return;
+        }
         boolean pinned = plan.getAsInteger("pinned") == 1;
-        String[] actions = {activity.getString(R.string.search_plan_edit), activity.getString(R.string.search_plan_copy),
-            activity.getString(pinned ? R.string.search_plan_unpin : R.string.search_plan_pin),
-            activity.getString(R.string.search_plan_share), activity.getString(R.string.delete_search_plan)};
-        new MaterialAlertDialogBuilder(activity).setTitle(plan.getAsString("name"))
-            .setItems(actions, (dialog, choice) -> {
-                if (choice == 0) edit(plan);
-                else if (choice == 1) {
-                    ContentValues copy = new ContentValues(plan);
-                    copy.remove("id");
-                    copy.put("pinned", 0);
-                    mutate(() -> SearchPlanStore.insert(copy) > 0);
-                } else if (choice == 2) {
-                    ContentValues changed = new ContentValues(plan);
-                    long id = changed.getAsLong("id");
-                    changed.remove("id");
-                    changed.put("pinned", pinned ? 0 : 1);
-                    mutate(() -> SearchPlanStore.update(id, changed));
-                } else if (choice == 3) share(plan);
-                else if (choice == 4) {
-                    new MaterialAlertDialogBuilder(activity).setMessage(R.string.delete_search_plan_confirm)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.delete_search_plan, (ignored, which) ->
-                            mutate(() -> SearchPlanStore.delete(plan.getAsLong("id")))).show();
-                }
-            }).show();
+        new ContextActionMenu(anchor, plan.getAsString("name"))
+            .action(R.string.search_plan_edit, () -> edit(plan, generation))
+            .action(R.string.search_plan_copy, () -> {
+                ContentValues copy = new ContentValues(plan);
+                copy.remove("id");
+                copy.put("pinned", 0);
+                mutate(generation, () -> SearchPlanStore.insert(copy) > 0);
+            })
+            .action(pinned ? R.string.search_plan_unpin : R.string.search_plan_pin,
+                () -> mutate(generation, () -> SearchPlanStore.setPinned(plan.getAsLong("id"), !pinned)))
+            .action(R.string.search_plan_share, () -> share(plan))
+            .action(R.string.delete_search_plan, () ->
+                new MaterialAlertDialogBuilder(activity).setMessage(R.string.delete_search_plan_confirm)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.delete_search_plan, (ignored, which) ->
+                        mutate(generation, () -> SearchPlanStore.delete(plan.getAsLong("id")))).show())
+            .show();
     }
 
-    private void edit(ContentValues plan) {
+    private void edit(ContentValues plan, long generation) {
         View form = LayoutInflater.from(activity).inflate(R.layout.search_plan_editor, null);
         EditText name = form.findViewById(R.id.plan_name);
         EditText query = form.findViewById(R.id.plan_query);
@@ -173,7 +180,7 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
             view.setEnabled(false);
             SearchPlanStore.execute(() -> {
                 try {
-                    if (!SearchPlanStore.update(id, changed))
+                    if (!SearchPlanStore.writeIfCurrent(generation, () -> SearchPlanStore.updateEditable(id, changed)))
                         throw new IllegalStateException("Search plan no longer exists");
                     activity.runOnUiThread(() -> {
                         if (active()) dialog.dismiss();
@@ -203,10 +210,11 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
 
     private interface Mutation { boolean run(); }
 
-    private void mutate(Mutation mutation) {
+    private void mutate(long generation, Mutation mutation) {
         SearchPlanStore.execute(() -> {
             try {
-                if (!mutation.run()) throw new IllegalStateException("Search plan no longer exists");
+                if (!SearchPlanStore.writeIfCurrent(generation, mutation::run))
+                    throw new IllegalStateException("Search plan no longer exists or was restored");
                 reload();
             } catch (RuntimeException exception) {
                 reportError(exception);

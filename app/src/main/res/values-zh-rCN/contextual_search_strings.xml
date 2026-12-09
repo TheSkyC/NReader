@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_edit_search">编辑后搜索</string>
+    <string name="context_copy_search">复制搜索文本</string>
+</resources>

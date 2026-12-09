@@ -132,6 +132,46 @@ public class AdvancedSearchAccountTagsTest {
         }
     }
 
+    @Test public void selectingCurrentAccountConditionDoesNotCreateAManualOverride() throws Exception {
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            awaitBlacklist(activity);
+            ChipTag automatic = chip(activity.findViewById(R.id.tag_group), AUTOMATIC_ID);
+            SearchUiTestSupport.selectStatus(automatic, 2);
+            java.util.Set<Integer> decisions = ReflectionHelpers.getField(activity, "manualTagDecisions");
+            assertFalse(decisions.contains(AUTOMATIC_ID));
+            settings.edit().putBoolean(setting, false).commit();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            ChipTag remaining = chip(activity.findViewById(R.id.tag_group), AUTOMATIC_ID);
+            assertTrue(remaining == null || remaining.getTag().getStatus() == TagStatus.DEFAULT);
+        }
+    }
+
+    @Test public void accountSelectorCannotEditRetainedChipAfterAccountFiltersChange() throws Exception {
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            awaitBlacklist(activity);
+            ChipTag merged = chip(activity.findViewById(R.id.tag_group), MANUAL_ID);
+            View root = activity.getWindow().getDecorView();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1080, 1920);
+            View anchor = activity.findViewById(R.id.toolbar);
+            ReflectionHelpers.callInstanceMethod(activity, "showTagStatusDialog",
+                ReflectionHelpers.ClassParameter.from(View.class, anchor),
+                ReflectionHelpers.ClassParameter.from(ChipTag.class, merged),
+                ReflectionHelpers.ClassParameter.from(boolean.class, true),
+                ReflectionHelpers.ClassParameter.from(boolean.class, true));
+            View include = ContextMenuTestSupport.actions(anchor).get(1);
+            settings.edit().putBoolean(setting, false).commit();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            include.performClick();
+            assertEquals(TagStatus.DEFAULT, merged.getTag().getStatus());
+            java.util.Set<Integer> decisions = ReflectionHelpers.getField(activity, "manualTagDecisions");
+            assertFalse(decisions.contains(MANUAL_ID));
+        }
+    }
+
     @Test public void resultScreenRejectsMissingOrForeignAccountTags() throws Exception {
         Intent submitted = submit();
         for (boolean foreign : new boolean[]{false, true}) {

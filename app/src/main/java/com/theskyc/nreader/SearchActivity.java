@@ -736,31 +736,47 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private void showTagStatusDialog(ChipTag chip, boolean removable, boolean canBeAvoided) {
+        showTagStatusDialog(chip, chip, removable, canBeAvoided);
+    }
+
+    private void showTagStatusDialog(View anchor, ChipTag chip, boolean removable, boolean canBeAvoided) {
         String[] choices = canBeAvoided
             ? new String[]{getString(R.string.search_tag_any), getString(R.string.search_tag_include),
                 getString(R.string.search_tag_exclude)}
             : new String[]{getString(R.string.search_tag_any), getString(R.string.search_tag_include)};
         TagStatus current = chip.getTag().getStatus();
         int selected = current == TagStatus.ACCEPTED ? 1 : current == TagStatus.AVOIDED ? 2 : 0;
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
-            .setTitle(chip.getText())
-            .setSingleChoiceItems(choices, selected, (dialog, which) -> {
+        boolean accountCondition = onlineChips.contains(chip) || onlineMergedChips.contains(chip);
+        Login.OnlineTagScope accountScope = accountCondition
+            ? Login.currentOnlineTagScope(onlineChipsIdentity, onlineChipsRevision) : null;
+        long accountGeneration = AuthStore.identityGeneration();
+        java.util.function.BooleanSupplier valid = () -> tags.contains(chip)
+            && (!accountCondition || (accountScope != null && accountScope.isCurrent()
+                && accountGeneration == AuthStore.identityGeneration()));
+        com.theskyc.nreader.components.views.ContextActionMenu menu =
+            new com.theskyc.nreader.components.views.ContextActionMenu(anchor, chip.getText());
+        for (int index = 0; index < choices.length; index++) {
+            final int which = index;
+            menu.action(choices[index], selected == index, () -> {
+                if (!valid.getAsBoolean()) return;
+                TagStatus desired = which == 1 ? TagStatus.ACCEPTED
+                    : which == 2 ? TagStatus.AVOIDED : TagStatus.DEFAULT;
+                if (chip.getTag().getStatus() == desired) return;
                 markManualTag(chip);
-                chip.changeStatus(which == 1 ? TagStatus.ACCEPTED
-                    : which == 2 ? TagStatus.AVOIDED : TagStatus.DEFAULT);
+                chip.changeStatus(desired);
                 advanced = true;
                 updateFilterSummaryKeepingTagPosition(chip);
-                dialog.dismiss();
-            })
-            .setNegativeButton(R.string.cancel, null);
-        if (removable) builder.setNeutralButton(R.string.search_tag_remove, (dialog, which) -> {
+            });
+        }
+        if (removable) menu.action(R.string.search_tag_remove, () -> {
+            if (!valid.getAsBoolean()) return;
             getGroup(chip.getTag().getType()).removeView(chip);
             tags.remove(chip);
             markManualTag(chip);
             advanced = true;
             updateFilterSummary();
         });
-        builder.show();
+        menu.show();
     }
 
     private void updateChipAppearance(ChipTag chip) {
@@ -877,7 +893,7 @@ public class SearchActivity extends GeneralActivity {
             }
             TagType type = original.getTag().getType();
             boolean editable = !type.equals(TagType.CATEGORY) && !type.equals(TagType.LANGUAGE);
-            summaryChip.setOnClickListener(view -> showTagStatusDialog(original, editable, editable));
+            summaryChip.setOnClickListener(view -> showTagStatusDialog(view, original, editable, editable));
             selectedGroup.addView(summaryChip);
         }
         Button more = findViewById(R.id.search_selected_more);
