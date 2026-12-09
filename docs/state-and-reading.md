@@ -294,6 +294,12 @@ and overlapping changes prevent only affected IDs from being overwritten when
 change history is available. List membership is not inferred for absent IDs.
 The favorite action exposes the secondary state to accessibility services,
 including when the online state is unknown.
+Contextual Add and Remove commands set an explicit favorite state instead of
+inverting the state at execution time. They bind to the account and identity
+generation selected when the action was offered. Resolving unknown membership
+does not write it; an already satisfied target completes without a mutation.
+The same client retains request serialization, cache invalidation, and uncertain
+mutation handling for explicit commands and the existing badge toggles.
 Download controls use both icon shape and color, including verified completion in the local
 library, and open task actions or a file-state explanation. Removing local files
 is a separate, explicit action. Progress uses `page/total`

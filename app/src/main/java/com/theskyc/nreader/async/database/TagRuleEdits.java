@@ -42,11 +42,17 @@ public final class TagRuleEdits {
         public final Outcome outcome;
         public final TagStatus status;
         public final int affected;
+        private final boolean changed;
 
         private Result(Outcome outcome, TagStatus status, int affected) {
+            this(outcome, status, affected, outcome == Outcome.SAVED);
+        }
+
+        private Result(Outcome outcome, TagStatus status, int affected, boolean changed) {
             this.outcome = outcome;
             this.status = status;
             this.affected = affected;
+            this.changed = changed;
         }
     }
 
@@ -114,6 +120,15 @@ public final class TagRuleEdits {
         INSTANCE.enqueueCycle(tag, enforceLimit, callback);
     }
 
+    public static void set(Tag tag, TagStatus status, boolean enforceLimit, Consumer<Result> callback) {
+        INSTANCE.enqueueSet(tag, status, enforceLimit, callback);
+    }
+
+    public static void set(Tag tag, TagStatus status, boolean enforceLimit, long expectedGeneration,
+                           Consumer<Result> callback) {
+        INSTANCE.enqueueSet(tag, status, enforceLimit, expectedGeneration, callback);
+    }
+
     public static void clear(Consumer<Result> callback) {
         INSTANCE.enqueueClear(callback);
     }
@@ -164,6 +179,16 @@ public final class TagRuleEdits {
     void enqueueClear(Consumer<Result> callback) {
         long generation = Login.onlineTagsRestoreGeneration();
         submit(generation, () -> clearStored(generation), callback);
+    }
+
+    void enqueueSet(Tag tag, TagStatus status, boolean enforceLimit, Consumer<Result> callback) {
+        enqueueSet(tag, status, enforceLimit, Login.onlineTagsRestoreGeneration(), callback);
+    }
+
+    void enqueueSet(Tag tag, TagStatus status, boolean enforceLimit, long generation, Consumer<Result> callback) {
+        Tag request = snapshot(tag);
+        boolean countAvoided = Global.removeAvoidedGalleries();
+        submit(generation, () -> setStored(request, status, enforceLimit, countAvoided, generation), callback);
     }
 
     void enqueueBulkSet(List<Tag> tags, TagStatus status, boolean enforceLimit, Consumer<Result> callback) {
@@ -223,7 +248,7 @@ public final class TagRuleEdits {
                     result = new Result(Outcome.FAILED, null, 0);
                 }
                 Result completed = result;
-                if (completed.outcome == Outcome.SAVED) publishChange();
+                if (completed.changed) publishChange();
                 delivery.execute(() -> {
                     boolean current = generation == Login.onlineTagsRestoreGeneration() && !Login.isRestoringTagData();
                     callback.accept(current ? completed : new Result(Outcome.SUPERSEDED, null, 0));
@@ -252,6 +277,24 @@ public final class TagRuleEdits {
             }
             return Queries.TagTable.storeRule(tag, next)
                 ? new Result(Outcome.SAVED, next, 1) : new Result(Outcome.FAILED, null, 0);
+        });
+    }
+
+    private static Result setStored(Tag tag, TagStatus status, boolean enforceLimit,
+                                    boolean countAvoided, long generation) {
+        if (tag.getId() <= 0 || tag.getType() == null || tag.getType().getId() <= 0 || status == null) {
+            return new Result(Outcome.FAILED, null, 0);
+        }
+        return write(generation, () -> {
+            TagStatus current = Queries.TagTable.storedRuleStatus(tag);
+            if (current == status) return new Result(Outcome.SAVED, status, 0, false);
+            int before = enforceLimit ? TagV2.getListPrefer(countAvoided).size() : 0;
+            if (!Queries.TagTable.storeRule(tag, status)) return new Result(Outcome.FAILED, null, 0);
+            int after = enforceLimit ? TagV2.getListPrefer(countAvoided).size() : 0;
+            if (after > before && after > TagV2.MAXTAGS) {
+                return new Result(Outcome.LIMIT_REACHED, current, 0);
+            }
+            return new Result(Outcome.SAVED, status, 1);
         });
     }
 

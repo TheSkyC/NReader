@@ -277,8 +277,13 @@ editor cycles Default → Accepted → Avoided → Default; Default removes the
 rule. Edits and clear operations run in the background in the order submitted.
 Each edit reads the saved status inside its write transaction, so a delayed
 edit does not cycle from a stale row or icon. Open tag lists refresh after
-commit, and the home feed rebuilds its request with the committed rules,
-even if the editor has already closed. The gallery tag menu shows the saved
+commit. Explicit single-tag choices set the selected status directly, without
+cycling through intermediate values. An already satisfied choice is a no-op;
+new effective rule contributions obey the existing limit, and the same restore
+checks protect explicit choices and cycles. Selectors carry the restore
+generation captured on opening; an unchanged choice does not publish a change.
+The home feed rebuilds its request with the committed rules even if the editor
+has already closed. The gallery tag menu shows the saved
 rule for the tag that opened the page, even when the gallery query includes
 other active filters. Tag links resolve the canonical name within the link's
 tag type. A queued edit cannot create a rule of an obsolete type; an existing

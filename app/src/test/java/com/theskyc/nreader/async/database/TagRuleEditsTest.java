@@ -46,6 +46,85 @@ public class TagRuleEditsTest {
         database.close();
     }
 
+    @Test public void explicitChoicesUseTheTargetInsteadOfCyclingStaleState() {
+        Tag stale = tag(42, TagStatus.DEFAULT);
+        long revision = TagRuleEdits.revision();
+        edits.enqueueSet(stale, TagStatus.AVOIDED, true, results::add);
+        edits.enqueueSet(stale, TagStatus.AVOIDED, true, results::add);
+        drain(worker);
+        drain(delivery);
+        assertEquals(TagStatus.AVOIDED, Queries.TagTable.storedRuleStatus(stale));
+        assertEquals(TagStatus.DEFAULT, stale.getStatus());
+        assertEquals(1, results.get(0).affected);
+        assertEquals(0, results.get(1).affected);
+        assertEquals(revision + 1, TagRuleEdits.revision());
+    }
+
+    @Test public void explicitChoicesEnforceLimitsButAllowClearing() {
+        for (int id = 1; id <= TagV2.MAXTAGS; id++) {
+            assertEquals(1, Queries.TagTable.updateTag(tag(id, TagStatus.ACCEPTED)));
+        }
+        edits.enqueueSet(tag(1000, TagStatus.DEFAULT), TagStatus.ACCEPTED, true, results::add);
+        edits.enqueueSet(tag(42, TagStatus.DEFAULT), TagStatus.DEFAULT, true, results::add);
+        drain(worker);
+        drain(delivery);
+        assertEquals(TagRuleEdits.Outcome.LIMIT_REACHED, results.get(0).outcome);
+        assertEquals(TagStatus.DEFAULT, Queries.TagTable.storedRuleStatus(tag(1000, TagStatus.DEFAULT)));
+        assertEquals(TagStatus.DEFAULT, Queries.TagTable.storedRuleStatus(tag(42, TagStatus.DEFAULT)));
+    }
+
+    @Test public void restoreInvalidatesQueuedExplicitChoice() {
+        Tag restored = tag(42, TagStatus.AVOIDED);
+        edits.enqueueSet(restored, TagStatus.ACCEPTED, true, results::add);
+        Login.beginOnlineTagsRestore();
+        try {
+            assertEquals(1, Queries.TagTable.updateTag(restored));
+        } finally {
+            Login.endOnlineTagsRestore();
+        }
+        drain(worker);
+        drain(delivery);
+        assertEquals(TagRuleEdits.Outcome.SUPERSEDED, results.get(0).outcome);
+        assertEquals(TagStatus.AVOIDED, Queries.TagTable.storedRuleStatus(restored));
+    }
+
+    @Test public void explicitClearCanRemoveAnIncompatibleSavedRule() {
+        Tag rule = tag(42, TagStatus.AVOIDED);
+        assertEquals(1, Queries.TagTable.updateTag(rule));
+        Queries.TagTable.insert(new Tag("other-type", 50, 42, TagType.ARTIST, TagStatus.DEFAULT));
+        edits.enqueueSet(rule, TagStatus.DEFAULT, true, results::add);
+        drain(worker);
+        drain(delivery);
+        assertEquals(TagRuleEdits.Outcome.SAVED, results.get(0).outcome);
+        assertEquals(0, DatabaseUtils.longForQuery(database, "SELECT COUNT(*) FROM TagRules", null));
+    }
+
+    @Test public void explicitChoiceRejectsAMenuOpenedBeforeRestore() {
+        long generation = Login.onlineTagsRestoreGeneration();
+        Login.beginOnlineTagsRestore();
+        Login.endOnlineTagsRestore();
+        edits.enqueueSet(tag(42, TagStatus.DEFAULT), TagStatus.ACCEPTED, true, generation, results::add);
+        drain(worker);
+        drain(delivery);
+        assertEquals(TagRuleEdits.Outcome.SUPERSEDED, results.get(0).outcome);
+        assertEquals(TagStatus.DEFAULT, Queries.TagTable.storedRuleStatus(tag(42, TagStatus.DEFAULT)));
+    }
+
+    @Test public void explicitChoiceCanEditIncompatibleRuleAtEffectiveLimit() {
+        for (int id = 1; id <= TagV2.MAXTAGS; id++) {
+            assertEquals(1, Queries.TagTable.updateTag(tag(id, TagStatus.ACCEPTED)));
+        }
+        Tag rule = tag(1000, TagStatus.AVOIDED);
+        assertEquals(1, Queries.TagTable.updateTag(rule));
+        Queries.TagTable.insert(new Tag("other-type", 50, 1000, TagType.ARTIST, TagStatus.DEFAULT));
+        edits.enqueueSet(rule, TagStatus.ACCEPTED, true, results::add);
+        drain(worker);
+        drain(delivery);
+        assertEquals(TagRuleEdits.Outcome.SAVED, results.get(0).outcome);
+        assertEquals(TagStatus.ACCEPTED, Queries.TagTable.storedRuleStatus(rule));
+        assertEquals(TagV2.MAXTAGS, TagV2.getListPrefer(false).size());
+    }
+
     @Test public void tapsAndClearUseSavedStateInSubmissionOrder() {
         Tag stale = tag(42, TagStatus.AVOIDED);
         Queries.TagTable.insert(tag(42, TagStatus.DEFAULT));

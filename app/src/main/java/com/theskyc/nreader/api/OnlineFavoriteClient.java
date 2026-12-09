@@ -165,8 +165,37 @@ public final class OnlineFavoriteClient {
 
     static void toggle(@NonNull Context context, int galleryId, @NonNull OkHttpClient client,
                        @NonNull Result result) {
+        execute(context, galleryId, identity(context), AuthStore.identityGeneration(), Action.TOGGLE, client, result);
+    }
+
+    public static void resolve(@NonNull Context context, int galleryId, @Nullable String expectedIdentity,
+                               long expectedGeneration, @NonNull Result result) {
+        resolve(context, galleryId, expectedIdentity, expectedGeneration, Global.getClient(context), result);
+    }
+
+    static void resolve(Context context, int galleryId, String expectedIdentity, long expectedGeneration,
+                        OkHttpClient client, Result result) {
+        execute(context, galleryId, expectedIdentity, expectedGeneration, Action.READ, client, result);
+    }
+
+    public static void setFavorite(@NonNull Context context, int galleryId, boolean favorite,
+                                   @Nullable String expectedIdentity, long expectedGeneration, @NonNull Result result) {
+        setFavorite(context, galleryId, favorite, expectedIdentity, expectedGeneration, Global.getClient(context), result);
+    }
+
+    static void setFavorite(Context context, int galleryId, boolean favorite, String expectedIdentity,
+                            long expectedGeneration, OkHttpClient client, Result result) {
+        execute(context, galleryId, expectedIdentity, expectedGeneration,
+            favorite ? Action.ADD : Action.REMOVE, client, result);
+    }
+
+    private enum Action { READ, TOGGLE, ADD, REMOVE }
+
+    private static void execute(Context context, int galleryId, String expectedIdentity,
+                                long expectedGeneration, Action action, OkHttpClient client, Result result) {
         String identity = identity(context);
-        if (identity == null || galleryId <= 0) {
+        if (identity == null || galleryId <= 0 || !identity.equals(expectedIdentity)
+            || expectedGeneration < 0 || expectedGeneration != AuthStore.identityGeneration()) {
             result.onFailure();
             return;
         }
@@ -176,12 +205,13 @@ public final class OnlineFavoriteClient {
         boolean expired;
         long operationIdentityVersion;
         synchronized (confirmedStates) {
-            started = identity.equals(activeIdentity) && inFlight.add(key);
+            started = identity.equals(activeIdentity) && expectedGeneration == authGeneration
+                && expectedGeneration == AuthStore.identityGeneration() && inFlight.add(key);
             if (started) markChanged(key);
             Boolean previous = confirmedStates.get(key);
             boolean restored = restoredStates.contains(key);
             Boolean freshState = stateIfFreshLocked(key, System.currentTimeMillis());
-            currentFavorite = restored ? null : freshState;
+            currentFavorite = restored || action != Action.TOGGLE ? null : freshState;
             expired = previous != null && !confirmedStates.containsKey(key);
             operationIdentityVersion = identityVersion;
         }
@@ -216,7 +246,7 @@ public final class OnlineFavoriteClient {
         };
         try {
             if (currentFavorite != null) {
-                mutate(context, galleryId, currentFavorite, identity, operationIdentityVersion, client, finished);
+                applyAction(context, galleryId, currentFavorite, identity, operationIdentityVersion, action, client, finished);
                 return;
             }
             Request request = request(context, galleryId, "GET", identity, operationIdentityVersion);
@@ -227,7 +257,7 @@ public final class OnlineFavoriteClient {
                     return;
                 }
                 remember(identity, operationIdentityVersion, galleryId, favorited);
-                mutate(context, galleryId, favorited, identity, operationIdentityVersion, client, finished);
+                applyAction(context, galleryId, favorited, identity, operationIdentityVersion, action, client, finished);
             }
             @Override public void onFailure() { finished.onFailure(); }
             @Override public void onRateLimited(long retryAfterMillis) {
@@ -237,6 +267,19 @@ public final class OnlineFavoriteClient {
         } catch (RuntimeException exception) {
             LogUtility.w("Unable to update online favorite", exception);
             finished.onFailure();
+        }
+    }
+
+    private static void applyAction(Context context, int galleryId, boolean currentFavorite,
+                                    String identity, long generation, Action action, OkHttpClient client, Result result) {
+        if (!isCurrentOperation(context, identity, generation)) {
+            result.onFailure();
+        } else if (action == Action.READ || (action == Action.ADD && currentFavorite)
+            || (action == Action.REMOVE && !currentFavorite)) {
+            result.onSuccess(currentFavorite);
+        } else {
+            boolean remove = action == Action.TOGGLE ? currentFavorite : action == Action.REMOVE;
+            mutate(context, galleryId, remove, identity, generation, client, result);
         }
     }
 

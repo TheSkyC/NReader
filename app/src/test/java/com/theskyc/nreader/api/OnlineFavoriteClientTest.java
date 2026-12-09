@@ -85,6 +85,112 @@ public class OnlineFavoriteClientTest {
         void await() throws InterruptedException { assertTrue(done.await(5, TimeUnit.SECONDS)); }
     }
 
+    @Test public void explicitAddDoesNotInvertMembershipResolvedAsPresent() throws Exception {
+        List<String> methods = new ArrayList<>();
+        OkHttpClient fake = client(chain -> {
+            methods.add(chain.request().method());
+            return response(chain, 200, "{\"favorited\":true}");
+        });
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.setFavorite(context, 510001, true, OnlineFavoriteClient.sessionIdentity(context),
+            AuthStore.identityGeneration(), fake, outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(Boolean.TRUE, outcome.value);
+        assertEquals(Collections.singletonList("GET"), methods);
+    }
+
+    @Test public void explicitAddWritesOnlyTheRequestedState() throws Exception {
+        List<String> methods = new ArrayList<>();
+        OkHttpClient fake = client(chain -> {
+            methods.add(chain.request().method());
+            return response(chain, 200, "{\"favorited\":" + !"GET".equals(chain.request().method()) + "}");
+        });
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.setFavorite(context, 510002, true, OnlineFavoriteClient.sessionIdentity(context),
+            AuthStore.identityGeneration(), fake, outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(Boolean.TRUE, outcome.value);
+        assertEquals(java.util.Arrays.asList("GET", "POST"), methods);
+    }
+
+    @Test public void explicitRemoveWritesOnlyTheRequestedState() throws Exception {
+        List<String> methods = new ArrayList<>();
+        OkHttpClient fake = client(chain -> {
+            methods.add(chain.request().method());
+            return response(chain, 200, "{\"favorited\":" + "GET".equals(chain.request().method()) + "}");
+        });
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.setFavorite(context, 510003, false, OnlineFavoriteClient.sessionIdentity(context),
+            AuthStore.identityGeneration(), fake, outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(Boolean.FALSE, outcome.value);
+        assertEquals(java.util.Arrays.asList("GET", "DELETE"), methods);
+    }
+
+    @Test public void explicitAddConfirmsAnAlreadyUpdatedCachedFavorite() throws Exception {
+        OnlineFavoriteClient.rememberState(context, 510004, true);
+        AtomicInteger requests = new AtomicInteger();
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.setFavorite(context, 510004, true, OnlineFavoriteClient.sessionIdentity(context),
+            AuthStore.identityGeneration(), client(chain -> {
+                requests.incrementAndGet();
+                assertEquals("GET", chain.request().method());
+                return response(chain, 200, "{\"favorited\":true}");
+            }), outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(Boolean.TRUE, outcome.value);
+        assertEquals(1, requests.get());
+    }
+
+    @Test public void explicitAddReconcilesAnOutdatedCachedFavorite() throws Exception {
+        OnlineFavoriteClient.rememberState(context, 510007, true);
+        List<String> methods = new ArrayList<>();
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.setFavorite(context, 510007, true, OnlineFavoriteClient.sessionIdentity(context),
+            AuthStore.identityGeneration(), client(chain -> {
+                methods.add(chain.request().method());
+                return response(chain, 200, "{\"favorited\":" + !"GET".equals(chain.request().method()) + "}");
+            }), outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(Boolean.TRUE, outcome.value);
+        assertEquals(java.util.Arrays.asList("GET", "POST"), methods);
+    }
+
+    @Test public void explicitCommandsRejectAnEarlierAccountGeneration() throws Exception {
+        String identity = OnlineFavoriteClient.sessionIdentity(context);
+        long generation = AuthStore.identityGeneration();
+        AuthStore.clear(context);
+        AuthStore.saveApiKey(context, "synthetic-key", true);
+        AtomicInteger requests = new AtomicInteger();
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.setFavorite(context, 510005, true, identity, generation, client(chain -> {
+            requests.incrementAndGet();
+            return response(chain, 200, "{\"favorited\":true}");
+        }), outcome);
+        outcome.await();
+        assertTrue(outcome.failed);
+        assertEquals(0, requests.get());
+    }
+
+    @Test public void resolvingUnknownMembershipDoesNotWrite() throws Exception {
+        List<String> methods = new ArrayList<>();
+        Outcome outcome = new Outcome();
+        OnlineFavoriteClient.resolve(context, 510006, OnlineFavoriteClient.sessionIdentity(context),
+            AuthStore.identityGeneration(), client(chain -> {
+                methods.add(chain.request().method());
+                return response(chain, 200, "{\"favorited\":false}");
+            }), outcome);
+        outcome.await();
+        assertFalse(outcome.failed);
+        assertEquals(Boolean.FALSE, outcome.value);
+        assertEquals(Collections.singletonList("GET"), methods);
+    }
+
     @Test public void sessionFavoritesUseOfficialHostWhenMirrorIsConfigured() throws Exception {
         context.getSharedPreferences("Settings", 0).edit()
             .putString(context.getString(R.string.preference_key_site_mirror), "mirror.example").commit();
