@@ -69,14 +69,26 @@ public final class JmComicSource {
         return result.isMissing() ? null : JmAlbumDecoder.decode(result.data(), id);
     }
 
-    @Nullable
+    @NonNull
     public JmChapterManifest pages(@NonNull String nativeWorkId, @NonNull String nativePhotoId,
                                    @NonNull CancellationSignal cancellationSignal) throws IOException {
+        return pagePlan(nativeWorkId, nativePhotoId, cancellationSignal).manifest();
+    }
+
+    @NonNull
+    public JmChapterAccessPlan pagePlan(@NonNull String nativeWorkId, @NonNull String nativePhotoId,
+                                        @NonNull CancellationSignal cancellationSignal) throws IOException {
         String workId = JmAlbumDecoder.validatedId(Objects.requireNonNull(nativeWorkId, "nativeWorkId"));
         String photoId = JmAlbumDecoder.validatedId(Objects.requireNonNull(nativePhotoId, "nativePhotoId"));
-        JmApiResult result = api.get(JmApiEndpoint.CHAPTER,
-            java.util.Collections.singletonMap("id", photoId), cancellationSignal);
-        return result.isMissing() ? null : JmChapterDecoder.decode(result.data(), workId, photoId);
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("id", photoId);
+        parameters.put("mode", "vertical");
+        parameters.put("page", "0");
+        parameters.put("app_img_shunt", "1");
+        parameters.put("express", "off");
+        okhttp3.HttpUrl imageOrigin = api.imageOrigin(cancellationSignal);
+        String html = api.template(parameters, cancellationSignal);
+        return JmChapterTemplateParser.parse(html, workId, photoId, imageOrigin);
     }
 
     private static boolean containsControl(String value) {

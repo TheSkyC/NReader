@@ -86,6 +86,29 @@ final class JmDomainResolver implements JmApiAccess {
         throw lastFailure == null ? new java.io.IOException("No JM API origin is available") : lastFailure;
     }
 
+    @NonNull
+    @Override
+    public synchronized String template(@NonNull Map<String, String> parameters,
+                                        @NonNull CancellationSignal cancellationSignal) throws java.io.IOException {
+        java.io.IOException lastFailure = null;
+        HttpUrl preferred = activeApiOrigin;
+        for (int attempt = 0; attempt < apiOrigins.size(); attempt++) {
+            HttpUrl candidate = apiOrigins.get((apiOrigins.indexOf(preferred) + attempt) % apiOrigins.size());
+            if (cancellationSignal.isCanceled()) throw new java.io.IOException("JM request was cancelled");
+            try {
+                String response = transport.getTemplate(candidate, parameters, clockSeconds.getAsLong(), cancellationSignal);
+                activeApiOrigin = candidate;
+                return response;
+            } catch (JmHttpStatusException error) {
+                lastFailure = error;
+                if (error.statusCode() < 500 && error.statusCode() != 408) throw error;
+            } catch (java.io.IOException error) {
+                lastFailure = error;
+            }
+        }
+        throw lastFailure == null ? new java.io.IOException("No JM API origin is available") : lastFailure;
+    }
+
     static HttpUrl parseImageOrigin(JSONObject settings) {
         Object value = settings.opt("img_host");
         if (!(value instanceof String)) throw new JmProtocolException("JM image origin is missing");

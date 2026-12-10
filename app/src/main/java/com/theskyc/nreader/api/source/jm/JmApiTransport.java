@@ -83,8 +83,29 @@ final class JmApiTransport {
         }
     }
 
+    @NonNull
+    String getTemplate(@NonNull HttpUrl origin, @NonNull Map<String, String> parameters,
+                       long timestampSeconds, @NonNull CancellationSignal cancellationSignal) throws IOException {
+        String originKey = requireOrigin(origin);
+        if (!trustedOrigins.contains(originKey)) throw new IOException("JM API origin is not trusted");
+        Objects.requireNonNull(parameters, "parameters");
+        Objects.requireNonNull(cancellationSignal, "cancellationSignal");
+        if (timestampSeconds <= 0) throw new IllegalArgumentException("Invalid JM request timestamp");
+        Request request = buildRequest(origin, JmApiEndpoint.TEMPLATE, parameters, timestampSeconds);
+        acquireRequestGate(cancellationSignal);
+        try {
+            return executeText(request, cancellationSignal);
+        } finally {
+            requestGate.release();
+        }
+    }
+
     private JmApiResult execute(Request request, JmApiEndpoint endpoint, long timestampSeconds,
                                CancellationSignal cancellationSignal) throws IOException {
+        return decodeEnvelope(executeText(request, cancellationSignal), endpoint, timestampSeconds);
+    }
+
+    private String executeText(Request request, CancellationSignal cancellationSignal) throws IOException {
         Call call = client.newCall(request);
         cancellationSignal.setOnCancelListener(call::cancel);
         try (Response response = call.execute()) {
@@ -92,8 +113,7 @@ final class JmApiTransport {
             if (response.code() != 200) throw new JmHttpStatusException(response.code());
             ResponseBody body = response.body();
             if (body == null) throw new IOException("JM response body is missing");
-            String responseText = readBounded(body, cancellationSignal);
-            return decodeEnvelope(responseText, endpoint, timestampSeconds);
+            return readBounded(body, cancellationSignal);
         } finally {
             cancellationSignal.setOnCancelListener(null);
         }

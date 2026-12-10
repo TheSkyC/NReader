@@ -12,5 +12,7 @@ interface JmApiAccess {
     JmApiResult get(JmApiEndpoint endpoint, Map<String, String> parameters,
                     CancellationSignal cancellationSignal) throws IOException;
 
+    String template(Map<String, String> parameters, CancellationSignal cancellationSignal) throws IOException;
+
     HttpUrl imageOrigin(CancellationSignal cancellationSignal) throws IOException;
 }

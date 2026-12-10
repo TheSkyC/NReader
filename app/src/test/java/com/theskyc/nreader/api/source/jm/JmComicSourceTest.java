@@ -67,8 +67,29 @@ public class JmComicSourceTest {
             () -> source.browse(JmBrowseMode.LATEST, 0, new CancellationSignal()));
     }
 
+    @Test
+    public void pagePlanUsesChapterTemplateAndKeepsAccessFactsRuntimeOnly() throws Exception {
+        FixtureApi api = new FixtureApi();
+        JmComicSource source = new JmComicSource(api);
+
+        JmChapterAccessPlan plan = source.pagePlan("200", "20002", new CancellationSignal());
+
+        assertEquals(JmApiEndpoint.TEMPLATE, api.lastEndpoint);
+        assertEquals("20002", api.lastParameters.get("id"));
+        assertEquals("vertical", api.lastParameters.get("mode"));
+        assertEquals("0", api.lastParameters.get("page"));
+        assertEquals("20002", plan.manifest().unitKey().nativeId());
+        assertEquals("?v=3", plan.cacheSuffix());
+    }
+
     private static final class FixtureApi implements JmApiAccess {
+        private static final String CHAPTER_TEMPLATE = "<script>"
+            + "let result = {\"images\":[\"0001.jpg\"]};"
+            + "const config = {\"imghost\":\"https://images.example\",\"jmid\":\"20002\",\"cache\":\"?v=3\"};"
+            + "var aid = 200; let scramble_id = 123; const speed = '0';"
+            + "</script>";
         final Map<JmApiEndpoint, JmApiResult> results = new LinkedHashMap<>();
+        JmApiEndpoint lastEndpoint;
         Map<String, String> lastParameters = Collections.emptyMap();
 
         @Override
@@ -78,6 +99,13 @@ public class JmComicSourceTest {
             JmApiResult result = results.get(endpoint);
             if (result == null) throw new AssertionError("No fixture for " + endpoint);
             return result;
+        }
+
+        @Override
+        public String template(Map<String, String> parameters, CancellationSignal cancellationSignal) {
+            lastEndpoint = JmApiEndpoint.TEMPLATE;
+            lastParameters = new LinkedHashMap<>(parameters);
+            return CHAPTER_TEMPLATE;
         }
 
         @Override

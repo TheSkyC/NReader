@@ -43,6 +43,21 @@ public class JmApiTransportTest {
     }
 
     @Test
+    public void buildsRawTemplateRequestWithTemplateTokenAndTimestampQuery() {
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("id", "20002");
+        parameters.put("mode", "vertical");
+
+        okhttp3.Request request = JmApiTransport.buildRequest(HttpUrl.get("https://api.example/"),
+            JmApiEndpoint.TEMPLATE, parameters, 1_800_000_000L);
+
+        assertEquals("chapter_view_template", request.url().encodedPath().substring(1));
+        assertEquals("20002", request.url().queryParameter("id"));
+        assertEquals("1800000000", request.url().queryParameter("v"));
+        assertEquals(JmCrypto.token(1_800_000_000L, true), request.header("token"));
+    }
+
+    @Test
     public void isolatesCookiesAuthenticatorsAndInheritedInterceptors() {
         OkHttpClient original = new OkHttpClient.Builder()
             .cookieJar(new CookieJar() {

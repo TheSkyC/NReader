@@ -27,8 +27,10 @@ public final class JmChapterTemplateParser {
 
     @NonNull
     public static JmChapterAccessPlan parse(@NonNull String html, @NonNull String expectedWorkId,
-                                            @NonNull String expectedPhotoId) {
-        if (html.length() > MAX_TEMPLATE_BYTES) throw malformed();
+                                            @NonNull String expectedPhotoId,
+                                            @NonNull HttpUrl expectedImageOrigin) {
+        if (html.length() > MAX_TEMPLATE_BYTES || html.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+            > MAX_TEMPLATE_BYTES) throw malformed();
         String workId = JmAlbumDecoder.validatedId(expectedWorkId);
         String photoId = JmAlbumDecoder.validatedId(expectedPhotoId);
         JSONObject result = assignedObject(html, "result");
@@ -54,6 +56,7 @@ public final class JmChapterTemplateParser {
         } catch (JmProtocolException error) {
             throw malformed();
         }
+        if (!imageOrigin.equals(expectedImageOrigin)) throw malformed();
 
         List<String> filenames = new ArrayList<>(images.length());
         Set<String> uniqueFilenames = new HashSet<>();

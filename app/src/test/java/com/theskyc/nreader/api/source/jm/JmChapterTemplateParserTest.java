@@ -9,6 +9,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import okhttp3.HttpUrl;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = android.app.Application.class)
 public class JmChapterTemplateParserTest {
@@ -20,7 +22,7 @@ public class JmChapterTemplateParserTest {
 
     @Test
     public void parsesRuntimeAccessFactsAndStableChapterManifest() {
-        JmChapterAccessPlan plan = JmChapterTemplateParser.parse(TEMPLATE, "200", "20002");
+        JmChapterAccessPlan plan = parse(TEMPLATE, "200", "20002");
 
         assertEquals("20002", plan.manifest().unitKey().nativeId());
         assertEquals("0001.jpg", plan.manifest().pages().pages().get(0).stableId());
@@ -32,20 +34,26 @@ public class JmChapterTemplateParserTest {
     @Test
     public void rejectsMismatchedParentUnsafeNamesAndCacheSuffix() {
         assertThrows(IllegalArgumentException.class,
-            () -> JmChapterTemplateParser.parse(TEMPLATE, "201", "20002"));
+            () -> parse(TEMPLATE, "201", "20002"));
         assertThrows(IllegalArgumentException.class,
-            () -> JmChapterTemplateParser.parse(TEMPLATE.replace("0001.jpg", "../page.jpg"), "200", "20002"));
+            () -> parse(TEMPLATE.replace("0001.jpg", "../page.jpg"), "200", "20002"));
         assertThrows(IllegalArgumentException.class,
-            () -> JmChapterTemplateParser.parse(TEMPLATE.replace("?v=3", "#fragment"), "200", "20002"));
+            () -> parse(TEMPLATE.replace("?v=3", "#fragment"), "200", "20002"));
         assertThrows(IllegalArgumentException.class,
-            () -> JmChapterTemplateParser.parse(TEMPLATE.replace("https://img.example", "http://img.example"), "200", "20002"));
+            () -> parse(TEMPLATE.replace("https://img.example", "http://img.example"), "200", "20002"));
+        assertThrows(IllegalArgumentException.class,
+            () -> JmChapterTemplateParser.parse(TEMPLATE, "200", "20002", HttpUrl.get("https://other.example/")));
     }
 
     @Test
     public void rejectsMalformedAndOversizedTemplates() {
         assertThrows(IllegalArgumentException.class,
-            () -> JmChapterTemplateParser.parse("const result = {};", "200", "20002"));
+            () -> parse("const result = {};", "200", "20002"));
         assertThrows(IllegalArgumentException.class,
-            () -> JmChapterTemplateParser.parse("x".repeat(2 * 1024 * 1024 + 1), "200", "20002"));
+            () -> parse("x".repeat(2 * 1024 * 1024 + 1), "200", "20002"));
+    }
+
+    private static JmChapterAccessPlan parse(String html, String workId, String photoId) {
+        return JmChapterTemplateParser.parse(html, workId, photoId, HttpUrl.get("https://img.example/"));
     }
 }
