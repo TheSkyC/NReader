@@ -40,12 +40,14 @@ public final class JmReaderActivity extends BaseActivity {
     public static final String EXTRA_UNIT_ID = "jm.reader.unit_id";
     public static final String EXTRA_UNIT_TITLE = "jm.reader.unit_title";
     private static final ExecutorService REQUESTS = Executors.newFixedThreadPool(2);
+    private static final String PAGE_STATE = "jm.reader.page";
 
     private final AtomicInteger generation = new AtomicInteger();
     private JmComicSource source;
     private String workId;
     private String unitId;
     private String unitTitle;
+    private int restoredPage;
     private ViewPager2 pager;
     private TextView indicator;
     private View stateView;
@@ -68,6 +70,7 @@ public final class JmReaderActivity extends BaseActivity {
         workId = getIntent().getStringExtra(EXTRA_WORK_ID);
         unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
+        restoredPage = savedInstanceState == null ? 0 : savedInstanceState.getInt(PAGE_STATE, 0);
         Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
         toolbar.setTitle(unitTitle == null ? getString(R.string.jmcomic_explore) : unitTitle);
         setSupportActionBar(toolbar);
@@ -88,6 +91,12 @@ public final class JmReaderActivity extends BaseActivity {
         stateRetry.setOnClickListener(view -> resolveManifest());
         if (workId == null || unitId == null) showPlanError();
         else resolveManifest();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(PAGE_STATE, pager == null ? restoredPage : pager.getCurrentItem());
     }
 
     @Override
@@ -136,6 +145,8 @@ public final class JmReaderActivity extends BaseActivity {
                 pager.setVisibility(View.VISIBLE);
                 stateView.setVisibility(View.GONE);
                 pageAdapter.notifyItemRangeInserted(0, session.pageCount());
+                int page = Math.min(restoredPage, session.pageCount() - 1);
+                pager.setCurrentItem(Math.max(0, page), false);
                 updateIndicator(pager.getCurrentItem());
             });
         });
