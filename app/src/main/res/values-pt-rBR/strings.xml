@@ -908,7 +908,7 @@
     <string name="jmcomic_retry">Tentar novamente</string>
     <string name="jmcomic_load_failed">Não foi possível carregar o JMComic. Verifique a conexão e tente novamente.</string>
     <string name="jmcomic_no_results">Nenhum quadrinho encontrado.</string>
-    <string name="jmcomic_stats_format">%1$s visualizações · %2$s curtidas · %3$d capítulos</string>
+    <string name="jmcomic_stats_format">%1$s visualizações · %2$s curtidas · %3$s comentários · %4$d capítulos</string>
     <string name="jmcomic_chapter_format">Capítulo %1$d</string>
     <string name="jmcomic_page_count_format">%1$d páginas</string>
     <string name="jmcomic_page_indicator">Página %1$d de %2$d</string>

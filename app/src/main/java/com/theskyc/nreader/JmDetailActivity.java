@@ -130,7 +130,8 @@ public final class JmDetailActivity extends BaseActivity {
                 titleView.setText(detail.title());
                 int chapterCount = detail.directory().units().size();
                 statsView.setText(getString(R.string.jmcomic_stats_format,
-                    formatCount(detail.views()), formatCount(detail.likes()), chapterCount));
+                    formatCount(detail.views()), formatCount(detail.likes()),
+                    formatCount(detail.comments()), chapterCount));
                 int oldSize = units.size();
                 units.clear();
                 if (oldSize > 0) adapter.notifyItemRangeRemoved(0, oldSize);

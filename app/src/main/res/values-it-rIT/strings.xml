@@ -908,7 +908,7 @@
     <string name="jmcomic_retry">Riprova</string>
     <string name="jmcomic_load_failed">Impossibile caricare JMComic. Controlla la connessione e riprova.</string>
     <string name="jmcomic_no_results">Nessun fumetto trovato.</string>
-    <string name="jmcomic_stats_format">%1$s visualizzazioni · %2$s mi piace · %3$d capitoli</string>
+    <string name="jmcomic_stats_format">%1$s visualizzazioni · %2$s mi piace · %3$s commenti · %4$d capitoli</string>
     <string name="jmcomic_chapter_format">Capitolo %1$d</string>
     <string name="jmcomic_page_count_format">%1$d pagine</string>
     <string name="jmcomic_page_indicator">Pagina %1$d di %2$d</string>

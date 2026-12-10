@@ -905,7 +905,7 @@
     <string name="jmcomic_retry">重试</string>
     <string name="jmcomic_load_failed">无法加载 JMComic。请检查网络连接后重试。</string>
     <string name="jmcomic_no_results">没有找到漫画。</string>
-    <string name="jmcomic_stats_format">%1$s 次浏览 · %2$s 个赞 · %3$d 个章节</string>
+    <string name="jmcomic_stats_format">%1$s 次浏览 · %2$s 个赞 · %3$s 条评论 · %4$d 个章节</string>
     <string name="jmcomic_chapter_format">第 %1$d 章</string>
     <string name="jmcomic_page_count_format">%1$d 页</string>
     <string name="jmcomic_page_indicator">第 %1$d 页，共 %2$d 页</string>

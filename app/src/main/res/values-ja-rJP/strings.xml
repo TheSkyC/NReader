@@ -905,7 +905,7 @@
     <string name="jmcomic_retry">再試行</string>
     <string name="jmcomic_load_failed">JMComicを読み込めませんでした。接続を確認して再試行してください。</string>
     <string name="jmcomic_no_results">作品が見つかりません。</string>
-    <string name="jmcomic_stats_format">%1$s 閲覧 · %2$s いいね · %3$d 章</string>
+    <string name="jmcomic_stats_format">%1$s 閲覧 · %2$s いいね · %3$s コメント · %4$d 章</string>
     <string name="jmcomic_chapter_format">第%1$d話</string>
     <string name="jmcomic_page_count_format">%1$dページ</string>
     <string name="jmcomic_page_indicator">%2$dページ中%1$dページ目</string>
