@@ -932,4 +932,5 @@
     <string name="jmcomic_show_less">عرض أقل</string>
     <string name="jmcomic_authors_format">بقلم %1$s</string>
     <string name="jmcomic_tags_format">الوسوم · %1$s</string>
+    <string name="source_picker_title">اختر المصدر</string>
 </resources>

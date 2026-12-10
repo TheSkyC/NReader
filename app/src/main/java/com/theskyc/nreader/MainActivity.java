@@ -64,6 +64,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.adapters.ListAdapter;
 import com.theskyc.nreader.api.AccountSearchTags;
 import com.theskyc.nreader.api.InspectorV3;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.api.components.Gallery;
@@ -89,6 +90,7 @@ import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.SourcePicker;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -105,6 +107,7 @@ import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.settings.SourceSelectionStore;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 import com.theskyc.nreader.utility.network.NetworkUtil;
@@ -293,6 +296,12 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState == null && isLauncherEntry(getIntent())
+            && SourceSelectionStore.selected(this).equals(SourceId.JMCOMIC)) {
+            startActivity(new Intent(this, JmExploreActivity.class));
+            finish();
+            return;
+        }
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
@@ -360,6 +369,11 @@ public class MainActivity extends BaseActivity
                 }
             }
         });
+    }
+
+    private static boolean isLauncherEntry(@NonNull Intent intent) {
+        return Intent.ACTION_MAIN.equals(intent.getAction())
+            && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
     }
 
     private boolean isFirstValidExternalEntry(Intent intent) {
@@ -1628,6 +1642,8 @@ public class MainActivity extends BaseActivity
         listGrid.bindMenu(menu.findItem(R.id.list_columns));
 
         menu.findItem(R.id.only_language).setVisible(modeType == ModeType.NORMAL);
+        getMenuInflater().inflate(R.menu.source_picker, menu);
+        menu.findItem(R.id.source_picker).setVisible(modeType == ModeType.NORMAL);
         menu.findItem(R.id.filter_loaded_results).setVisible(modeType != ModeType.ID);
         menu.findItem(R.id.random_favorite).setVisible(modeType == ModeType.FAVORITE);
         menu.findItem(R.id.save_search_plan).setVisible(canSaveSearchPlan());
@@ -1690,7 +1706,10 @@ public class MainActivity extends BaseActivity
     public boolean onOptionsItemSelected(MenuItem item) {
         Intent i;
         LogUtility.d("Pressed item: " + item.getItemId());
-        if (item.getItemId() == R.id.by_popular) {
+        if (item.getItemId() == R.id.source_picker) {
+            SourcePicker.show(this, SourceId.NHENTAI);
+            return true;
+        } else if (item.getItemId() == R.id.by_popular) {
             updateSortType(item);
         } else if (item.getItemId() == R.id.list_columns) {
             listGrid.cycle();

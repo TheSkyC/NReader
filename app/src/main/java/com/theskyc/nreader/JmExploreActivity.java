@@ -11,6 +11,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Menu;
+import android.view.MenuItem;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -28,8 +30,11 @@ import com.theskyc.nreader.api.source.jm.JmBrowseMode;
 import com.theskyc.nreader.api.source.jm.JmCataloguePage;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.SourcePicker;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.SourceSelectionStore;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -81,6 +86,7 @@ public final class JmExploreActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_explore);
+        SourceSelectionStore.select(this, SourceId.JMCOMIC);
         source = JmComicSource.create(Global.getClient(this));
         Toolbar toolbar = findViewById(R.id.jm_toolbar);
         setSupportActionBar(toolbar);
@@ -142,6 +148,21 @@ public final class JmExploreActivity extends BaseActivity {
             }
         });
         refreshCatalogue();
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.source_picker, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.source_picker) {
+            SourcePicker.show(this, SourceId.JMCOMIC);
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
     @Override

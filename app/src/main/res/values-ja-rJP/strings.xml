@@ -917,4 +917,5 @@
     <string name="jmcomic_show_less">閉じる</string>
     <string name="jmcomic_authors_format">作者：%1$s</string>
     <string name="jmcomic_tags_format">タグ · %1$s</string>
+    <string name="source_picker_title">ソースを選択</string>
 </resources>

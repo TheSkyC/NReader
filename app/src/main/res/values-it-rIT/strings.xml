@@ -920,4 +920,5 @@
     <string name="jmcomic_show_less">Mostra meno</string>
     <string name="jmcomic_authors_format">Di %1$s</string>
     <string name="jmcomic_tags_format">Tag · %1$s</string>
+    <string name="source_picker_title">Scegli una fonte</string>
 </resources>

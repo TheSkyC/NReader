@@ -1060,4 +1060,7 @@
     <string name="jmcomic_show_less">Show less</string>
     <string name="jmcomic_authors_format">By %1$s</string>
     <string name="jmcomic_tags_format">Tags · %1$s</string>
+    <string name="source_picker_title">Choose source</string>
+    <string name="source_nhentai" translatable="false">nhentai</string>
+    <string name="source_jmcomic" translatable="false">JMComic</string>
 </resources>

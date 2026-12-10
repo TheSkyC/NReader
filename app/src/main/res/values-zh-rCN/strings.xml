@@ -917,4 +917,5 @@
     <string name="jmcomic_show_less">收起</string>
     <string name="jmcomic_authors_format">作者：%1$s</string>
     <string name="jmcomic_tags_format">标签 · %1$s</string>
+    <string name="source_picker_title">选择来源</string>
 </resources>

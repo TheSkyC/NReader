@@ -105,12 +105,13 @@ SOFTWARE.
 
 Third-party icons: Bootstrap Icons
 https://github.com/twbs/icons
-Icons: battery-charging, battery-low, battery-half, and battery-full,
-converted to Android VectorDrawable resources for reader status.
+Icons: battery-charging, battery-low, battery-half, battery-full, and
+chevron-down, converted to Android VectorDrawable resources for reader status
+and source selection.
 
 The MIT License (MIT)
 
-Copyright (c) 2019 The Bootstrap Authors
+Copyright (c) 2019-2024 The Bootstrap Authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

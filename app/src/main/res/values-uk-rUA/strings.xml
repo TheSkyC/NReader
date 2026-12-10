@@ -926,4 +926,5 @@
     <string name="jmcomic_show_less">Показати менше</string>
     <string name="jmcomic_authors_format">Автор: %1$s</string>
     <string name="jmcomic_tags_format">Теги · %1$s</string>
+    <string name="source_picker_title">Виберіть джерело</string>
 </resources>

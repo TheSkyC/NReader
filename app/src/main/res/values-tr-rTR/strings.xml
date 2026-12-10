@@ -920,4 +920,5 @@
     <string name="jmcomic_show_less">Daha az göster</string>
     <string name="jmcomic_authors_format">Yazar: %1$s</string>
     <string name="jmcomic_tags_format">Etiketler · %1$s</string>
+    <string name="source_picker_title">Kaynağı seçin</string>
 </resources>
