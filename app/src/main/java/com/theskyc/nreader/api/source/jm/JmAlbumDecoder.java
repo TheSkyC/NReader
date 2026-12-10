@@ -104,6 +104,10 @@ public final class JmAlbumDecoder {
         return id;
     }
 
+    static String validatedId(Object value) {
+        return id(value);
+    }
+
     private static long integerText(Object value) {
         if (!(value instanceof String) || !((String) value).matches("-?[0-9]{1,18}")) throw malformed();
         try {
