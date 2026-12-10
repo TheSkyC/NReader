@@ -1,0 +1,83 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.api.source.jm;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import okhttp3.Authenticator;
+import okhttp3.CookieJar;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = android.app.Application.class)
+public class JmApiTransportTest {
+    @Test
+    public void buildsSourceSignedRequestWithEncodedSearchParameters() {
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("search_query", "one piece");
+        parameters.put("search_type", "0");
+        parameters.put("page", "1");
+
+        okhttp3.Request request = JmApiTransport.buildRequest(HttpUrl.get("https://api.example/"),
+            JmApiEndpoint.SEARCH, parameters, 1_800_000_000L);
+
+        assertEquals("https", request.url().scheme());
+        assertEquals("api.example", request.url().host());
+        assertEquals("search", request.url().encodedPath().substring(1));
+        assertEquals("one piece", request.url().queryParameter("search_query"));
+        assertEquals("1800000000,2.1.7", request.header("tokenparam"));
+        assertEquals(JmCrypto.token(1_800_000_000L, false), request.header("token"));
+        assertTrue(request.header("User-Agent").contains("Android 10"));
+    }
+
+    @Test
+    public void isolatesCookiesAuthenticatorsAndInheritedInterceptors() {
+        OkHttpClient original = new OkHttpClient.Builder()
+            .cookieJar(new CookieJar() {
+                @Override public void saveFromResponse(HttpUrl url, java.util.List<okhttp3.Cookie> cookies) { }
+                @Override public java.util.List<okhttp3.Cookie> loadForRequest(HttpUrl url) {
+                    return java.util.Collections.emptyList();
+                }
+            })
+            .authenticator((route, response) -> null)
+            .addInterceptor(chain -> chain.proceed(chain.request()))
+            .build();
+
+        OkHttpClient isolated = JmApiTransport.isolatedClient(original);
+
+        assertSame(CookieJar.NO_COOKIES, isolated.cookieJar());
+        assertSame(Authenticator.NONE, isolated.authenticator());
+        assertSame(Authenticator.NONE, isolated.proxyAuthenticator());
+        assertTrue(isolated.interceptors().isEmpty());
+        assertTrue(isolated.networkInterceptors().isEmpty());
+        assertFalse(isolated.followRedirects());
+        assertFalse(isolated.followSslRedirects());
+        assertFalse(isolated.retryOnConnectionFailure());
+    }
+
+    @Test
+    public void onlyAlbumAndChapterEmptyArraysMeanMissing() {
+        JmApiResult missingAlbum = JmApiTransport.decodeEnvelope(
+            "{\"code\":200,\"data\":[]}", JmApiEndpoint.ALBUM, 1L);
+        JmApiResult missingChapter = JmApiTransport.decodeEnvelope(
+            "{\"code\":200,\"data\":[]}", JmApiEndpoint.CHAPTER, 1L);
+
+        assertTrue(missingAlbum.isMissing());
+        assertTrue(missingChapter.isMissing());
+        assertThrows(JmProtocolException.class, () -> JmApiTransport.decodeEnvelope(
+            "{\"code\":200,\"data\":[]}", JmApiEndpoint.CATALOGUE, 1L));
+        assertThrows(IllegalStateException.class, missingAlbum::data);
+    }
+}
