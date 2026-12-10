@@ -44,6 +44,8 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1393,6 +1395,24 @@ public class Queries {
                     identity.getAsString("unit_kind"), identity.getAsString("unit_id")}, null, null, null)) {
                 return cursor.moveToFirst() ? new ReadingPosition(cursor.getInt(0), cursor.getFloat(1)) : null;
             }
+        }
+
+        public static List<ReadingProgress.UnitSnapshot> forWork(WorkKey workKey) {
+            ArrayList<ReadingProgress.UnitSnapshot> positions = new ArrayList<>();
+            try (Cursor cursor = db.query(TABLE_NAME,
+                new String[]{"unit_kind", "unit_id", "page", "offset", "updated_at"},
+                "source_id=? AND native_work_id=?", new String[]{workKey.sourceId().value(), workKey.nativeId()},
+                null, null, "updated_at DESC")) {
+                while (cursor.moveToNext()) {
+                    String kind = cursor.getString(0);
+                    String unitId = cursor.getString(1);
+                    UnitKey unitKey = "default".equals(kind)
+                        ? UnitKey.defaultUnit(workKey) : UnitKey.nativeUnit(workKey, unitId);
+                    positions.add(new ReadingProgress.UnitSnapshot(unitKey,
+                        new ReadingPosition(cursor.getInt(2), cursor.getFloat(3)), cursor.getLong(4)));
+                }
+            }
+            return Collections.unmodifiableList(positions);
         }
 
         public static ContentValues valuesFor(UnitKey unitKey) {

@@ -911,4 +911,6 @@
     <string name="jmcomic_page_indicator">第 %1$d 頁，共 %2$d 頁</string>
     <string name="jmcomic_page_load_failed">無法載入此頁面。</string>
     <string name="jmcomic_next_chapter">下一話</string>
+    <string name="jmcomic_page_number_format">第 %1$d 頁</string>
+    <string name="jmcomic_continue_at_format">繼續閱讀：%1$s，%2$s</string>
 </resources>

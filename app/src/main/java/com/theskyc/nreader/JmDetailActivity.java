@@ -16,9 +16,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.ReadingUnit;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
+import com.theskyc.nreader.async.database.ReadingProgress;
+import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
@@ -26,7 +31,9 @@ import com.theskyc.nreader.utility.LogUtility;
 import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,6 +46,7 @@ public final class JmDetailActivity extends BaseActivity {
 
     private final AtomicInteger generation = new AtomicInteger();
     private final List<ReadingUnit> units = new ArrayList<>();
+    private final Map<String, ReadingPosition> unitProgress = new HashMap<>();
     private String workId;
     private JmComicSource source;
     private UnitAdapter adapter;
@@ -48,6 +56,7 @@ public final class JmDetailActivity extends BaseActivity {
     private ProgressBar progress;
     private TextView errorView;
     private MaterialButton retryButton;
+    private MaterialButton continueButton;
     @Nullable private CancellationSignal requestSignal;
 
     @Override protected int getPortraitColumnCount() { return 1; }
@@ -72,6 +81,7 @@ public final class JmDetailActivity extends BaseActivity {
         progress = findViewById(R.id.jm_detail_progress);
         errorView = findViewById(R.id.jm_detail_error);
         retryButton = findViewById(R.id.jm_detail_retry);
+        continueButton = findViewById(R.id.jm_detail_continue);
         recycler = findViewById(R.id.jm_chapters);
         masterLayout = (ViewGroup) stateView;
         layoutManager = new LinearLayoutManager(this);
@@ -79,6 +89,7 @@ public final class JmDetailActivity extends BaseActivity {
         adapter = new UnitAdapter(units, unit -> openReader(unit));
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
+        continueButton.setVisibility(View.GONE);
         if (workId == null || workId.trim().isEmpty()) {
             showError(new IllegalArgumentException("JM work identifier is missing"));
         } else {
@@ -100,6 +111,12 @@ public final class JmDetailActivity extends BaseActivity {
         CancellationSignal signal = requestSignal;
         if (signal != null) signal.cancel();
         super.onDestroy();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!units.isEmpty()) loadReadingProgress(generation.get());
     }
 
     private void loadDetail() {
@@ -140,8 +157,49 @@ public final class JmDetailActivity extends BaseActivity {
                 adapter.notifyItemRangeInserted(start, units.size() - start);
                 stateView.setVisibility(View.GONE);
                 recycler.setVisibility(View.VISIBLE);
+                loadReadingProgress(requestGeneration);
             });
         });
+    }
+
+    private void loadReadingProgress(int requestGeneration) {
+        if (workId == null) return;
+        ReadingProgress.loadForWork(new WorkKey(SourceId.JMCOMIC, workId), positions -> runOnUiThread(() -> {
+            if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+            unitProgress.clear();
+            for (ReadingProgress.UnitSnapshot snapshot : positions) {
+                if (!snapshot.unitKey.isDefaultUnit())
+                    unitProgress.put(snapshot.unitKey.nativeId(), snapshot.position);
+            }
+            adapter.notifyDataSetChanged();
+            continueButton.setVisibility(View.GONE);
+            ReadingProgress.UnitSnapshot latest = positions.isEmpty() ? null : positions.get(0);
+            if (latest == null || latest.unitKey.isDefaultUnit()) return;
+            ReadingUnit latestUnit = findUnit(latest.unitKey);
+            if (latestUnit == null) return;
+            int unitIndex = units.indexOf(latestUnit);
+            String title = unitTitle(latestUnit, unitIndex);
+            String page = getString(R.string.jmcomic_page_number_format, latest.position.page);
+            String continueLabel = getString(R.string.jmcomic_continue_at_format, title, page);
+            continueButton.setText(continueLabel);
+            continueButton.setContentDescription(continueLabel);
+            continueButton.setVisibility(View.VISIBLE);
+            continueButton.setOnClickListener(view -> openReader(latestUnit));
+        }));
+    }
+
+    @Nullable
+    private ReadingUnit findUnit(UnitKey unitKey) {
+        for (ReadingUnit unit : units) {
+            if (unit.key().equals(unitKey)) return unit;
+        }
+        return null;
+    }
+
+    private String unitTitle(ReadingUnit unit, int index) {
+        String title = unit.title();
+        return title == null || title.trim().isEmpty()
+            ? getString(R.string.jmcomic_chapter_format, index + 1) : title;
     }
 
     private void showError(@NonNull Throwable failure) {
@@ -200,16 +258,18 @@ public final class JmDetailActivity extends BaseActivity {
         @Override
         public void onBindViewHolder(@NonNull UnitHolder holder, int position) {
             ReadingUnit unit = items.get(position);
-            String label = unit.title();
-            if (label == null || label.trim().isEmpty()) {
-                label = getString(R.string.jmcomic_chapter_format, position + 1);
-            }
-            holder.title.setText(label);
-            if (unit.pageCount() == null) {
-                holder.pages.setVisibility(View.GONE);
-            } else {
+            holder.title.setText(unitTitle(unit, position));
+            ReadingPosition readingPosition = unitProgress.get(unit.key().nativeId());
+            if (readingPosition != null) {
+                holder.pages.setVisibility(View.VISIBLE);
+                holder.pages.setText(unit.pageCount() == null
+                    ? getString(R.string.jmcomic_page_number_format, readingPosition.page)
+                    : getString(R.string.jmcomic_page_indicator, readingPosition.page, unit.pageCount()));
+            } else if (unit.pageCount() != null) {
                 holder.pages.setVisibility(View.VISIBLE);
                 holder.pages.setText(getString(R.string.jmcomic_page_count_format, unit.pageCount()));
+            } else {
+                holder.pages.setVisibility(View.GONE);
             }
             holder.itemView.setOnClickListener(view -> listener.onClick(unit));
         }

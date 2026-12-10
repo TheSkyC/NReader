@@ -20,6 +20,7 @@ import org.robolectric.annotation.Config;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -69,6 +70,25 @@ public class ReadingProgressSnapshotTest {
         assertEquals(3, Queries.ReadingProgressTable.fromUnit(nhGallery).page);
         assertEquals(8, Queries.ReadingProgressTable.fromUnit(firstChapter).page);
         assertEquals(12, Queries.ReadingProgressTable.fromUnit(secondChapter).page);
+    }
+
+    @Test public void workPositionsAreOrderedAndScopedToTheWork() {
+        WorkKey jmWork = new WorkKey(SourceId.JMCOMIC, "71");
+        WorkKey otherJmWork = new WorkKey(SourceId.JMCOMIC, "72");
+        UnitKey firstChapter = UnitKey.nativeUnit(jmWork, "438516");
+        UnitKey secondChapter = UnitKey.nativeUnit(jmWork, "438517");
+        Queries.ReadingProgressTable.insert(firstChapter, new ReadingPosition(8, 0));
+        Queries.ReadingProgressTable.insert(secondChapter, new ReadingPosition(12, 0));
+        Queries.ReadingProgressTable.insert(UnitKey.nativeUnit(otherJmWork, "438518"), new ReadingPosition(4, 0));
+        database.execSQL("UPDATE SourceReadingProgress SET updated_at=10 WHERE unit_id='438516'");
+        database.execSQL("UPDATE SourceReadingProgress SET updated_at=20 WHERE unit_id='438517'");
+
+        List<ReadingProgress.UnitSnapshot> positions = Queries.ReadingProgressTable.forWork(jmWork);
+
+        assertEquals(2, positions.size());
+        assertEquals(secondChapter, positions.get(0).unitKey);
+        assertEquals(12, positions.get(0).position.page);
+        assertEquals(firstChapter, positions.get(1).unitKey);
     }
 
     private ReadingProgress.Snapshot read() throws Exception {

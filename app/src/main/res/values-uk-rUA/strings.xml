@@ -920,4 +920,6 @@
     <string name="jmcomic_page_indicator">Сторінка %1$d з %2$d</string>
     <string name="jmcomic_page_load_failed">Не вдалося завантажити цю сторінку.</string>
     <string name="jmcomic_next_chapter">Наступний розділ</string>
+    <string name="jmcomic_page_number_format">Сторінка %1$d</string>
+    <string name="jmcomic_continue_at_format">Продовжити з %1$s, %2$s</string>
 </resources>

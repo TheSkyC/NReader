@@ -911,4 +911,6 @@
     <string name="jmcomic_page_indicator">%2$dページ中%1$dページ目</string>
     <string name="jmcomic_page_load_failed">このページを読み込めませんでした。</string>
     <string name="jmcomic_next_chapter">次の話</string>
+    <string name="jmcomic_page_number_format">%1$dページ</string>
+    <string name="jmcomic_continue_at_format">%1$sの%2$sから続きを読む</string>
 </resources>

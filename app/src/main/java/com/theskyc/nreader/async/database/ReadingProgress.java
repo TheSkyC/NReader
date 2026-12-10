@@ -12,6 +12,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 
 public final class ReadingProgress {
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -33,6 +35,18 @@ public final class ReadingProgress {
 
         public boolean isCurrent() {
             return version == generation.get();
+        }
+    }
+
+    public static final class UnitSnapshot {
+        public final UnitKey unitKey;
+        public final ReadingPosition position;
+        public final long updatedAt;
+
+        UnitSnapshot(UnitKey unitKey, ReadingPosition position, long updatedAt) {
+            this.unitKey = unitKey;
+            this.position = position;
+            this.updatedAt = updatedAt;
         }
     }
 
@@ -83,6 +97,22 @@ public final class ReadingProgress {
                 LogUtility.e("Unable to load reading position", exception);
             }
             result.accept(new Snapshot(position, available, requestedGeneration));
+        });
+    }
+
+    public static void loadForWork(WorkKey workKey, Consumer<List<UnitSnapshot>> result) {
+        long requestedGeneration = generation.get();
+        executor.execute(() -> {
+            List<UnitSnapshot> positions = Collections.emptyList();
+            try {
+                synchronized (storageLock) {
+                    if (requestedGeneration == generation.get())
+                        positions = Queries.ReadingProgressTable.forWork(workKey);
+                }
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to load reading positions for work", exception);
+            }
+            result.accept(positions);
         });
     }
 
