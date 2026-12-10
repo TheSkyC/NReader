@@ -47,15 +47,24 @@ public final class JmChapterDecoder {
 
         JSONArray images = payload.optJSONArray("images");
         if (images == null || images.length() == 0 || images.length() > MAX_PAGES) throw malformed();
-        WorkKey workKey = new WorkKey(SourceId.JMCOMIC, workId);
-        UnitKey unitKey = UnitKey.nativeUnit(workKey, photoId);
-        List<PageReference> pages = new ArrayList<>(images.length());
-        Set<String> filenames = new HashSet<>();
+        List<String> filenames = new ArrayList<>(images.length());
         for (int index = 0; index < images.length(); index++) {
             Object value = images.opt(index);
             if (!(value instanceof String)) throw malformed();
-            String filename = (String) value;
-            if (!SAFE_IMAGE_NAME.matcher(filename).matches() || !filenames.add(filename)) throw malformed();
+            filenames.add((String) value);
+        }
+        return fromFilenames(workId, photoId, filenames);
+    }
+
+    static JmChapterManifest fromFilenames(String workId, String photoId, List<String> filenames) {
+        if (filenames.isEmpty() || filenames.size() > MAX_PAGES) throw malformed();
+        WorkKey workKey = new WorkKey(SourceId.JMCOMIC, workId);
+        UnitKey unitKey = UnitKey.nativeUnit(workKey, photoId);
+        List<PageReference> pages = new ArrayList<>(filenames.size());
+        Set<String> uniqueFilenames = new HashSet<>();
+        for (int index = 0; index < filenames.size(); index++) {
+            String filename = filenames.get(index);
+            if (!SAFE_IMAGE_NAME.matcher(filename).matches() || !uniqueFilenames.add(filename)) throw malformed();
             pages.add(new PageReference(index + 1L, filename));
         }
         SourcePageManifest manifest = new SourcePageManifest(unitKey, SourcePageManifest.Coverage.COMPLETE, pages);
