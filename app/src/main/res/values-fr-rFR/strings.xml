@@ -900,6 +900,7 @@
     <string name="restore_snapshot_unavailable">Aucun instantané de restauration récent disponible.</string>
     <string name="restore_snapshot_less_than_day">Instantané créé il y a moins d’un jour</string>
     <string name="restore_snapshot_checking">Vérification de l\'instantané de restauration…</string>
+    <string name="jmcomic_source_label">Source JMComic</string>
     <string name="jmcomic_explore">Explorer JMComic</string>
     <string name="jmcomic_search_hint">Rechercher sur JMComic</string>
     <string name="jmcomic_latest">Récents</string>

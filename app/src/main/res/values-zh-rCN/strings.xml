@@ -897,6 +897,7 @@
     <string name="restore_snapshot_message">要使用上次导入前保存的快照，替换当前数据库及备份所含的设置吗？已下载的图片文件不受影响。</string>
     <string name="restore_snapshot_unavailable">暂无可用的近期恢复快照。</string>
     <string name="restore_snapshot_less_than_day">快照创建至今未满一天</string>
+    <string name="jmcomic_source_label">JMComic 来源</string>
     <string name="jmcomic_explore">探索 JMComic</string>
     <string name="jmcomic_search_hint">搜索 JMComic</string>
     <string name="jmcomic_latest">最新</string>

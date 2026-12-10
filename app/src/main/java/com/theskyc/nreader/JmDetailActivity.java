@@ -128,7 +128,6 @@ public final class JmDetailActivity extends BaseActivity {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                 requestSignal = null;
                 titleView.setText(detail.title());
-                setTitle(detail.title());
                 int chapterCount = detail.directory().units().size();
                 statsView.setText(getString(R.string.jmcomic_stats_format,
                     formatCount(detail.views()), formatCount(detail.likes()), chapterCount));

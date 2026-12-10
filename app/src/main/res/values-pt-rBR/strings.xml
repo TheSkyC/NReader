@@ -900,6 +900,7 @@
     <string name="restore_snapshot_unavailable">Nenhuma cópia recente disponível para restauração.</string>
     <string name="restore_snapshot_less_than_day">Cópia de restauração criada há menos de um dia</string>
     <string name="restore_snapshot_checking">Verificando a cópia para restauração…</string>
+    <string name="jmcomic_source_label">Fonte JMComic</string>
     <string name="jmcomic_explore">Explorar JMComic</string>
     <string name="jmcomic_search_hint">Pesquisar no JMComic</string>
     <string name="jmcomic_latest">Recentes</string>

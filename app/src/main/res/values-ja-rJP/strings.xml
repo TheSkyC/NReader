@@ -897,6 +897,7 @@
     <string name="restore_snapshot_unavailable">利用可能な最近の復元スナップショットはありません。</string>
     <string name="restore_snapshot_less_than_day">スナップショットの作成から1日未満</string>
     <string name="restore_snapshot_checking">復元スナップショットを確認中…</string>
+    <string name="jmcomic_source_label">JMComic ソース</string>
     <string name="jmcomic_explore">JMComicを探す</string>
     <string name="jmcomic_search_hint">JMComicを検索</string>
     <string name="jmcomic_latest">新着</string>

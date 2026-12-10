@@ -10,7 +10,8 @@
         android:id="@+id/jm_detail_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface" />
+        android:background="?attr/colorSurface"
+        app:title="@string/jmcomic_source_label" />
 
     <TextView
         android:id="@+id/jm_detail_title"

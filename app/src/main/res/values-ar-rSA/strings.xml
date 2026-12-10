@@ -912,6 +912,7 @@
     <string name="restore_snapshot_unavailable">لا توجد لقطة استعادة حديثة متاحة.</string>
     <string name="restore_snapshot_less_than_day">أُنشئت اللقطة قبل أقل من يوم</string>
     <string name="restore_snapshot_checking">جارٍ فحص لقطة الاستعادة…</string>
+    <string name="jmcomic_source_label">مصدر JMComic</string>
     <string name="jmcomic_explore">استكشاف JMComic</string>
     <string name="jmcomic_search_hint">البحث في JMComic</string>
     <string name="jmcomic_latest">الأحدث</string>

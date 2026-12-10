@@ -906,6 +906,7 @@
     <string name="restore_snapshot_unavailable">Недавний снимок для восстановления недоступен.</string>
     <string name="restore_snapshot_less_than_day">Снимок создан менее суток назад</string>
     <string name="restore_snapshot_checking">Проверка снимка для восстановления…</string>
+    <string name="jmcomic_source_label">Источник JMComic</string>
     <string name="jmcomic_explore">Обзор JMComic</string>
     <string name="jmcomic_search_hint">Поиск в JMComic</string>
     <string name="jmcomic_latest">Новинки</string>

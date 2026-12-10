@@ -897,6 +897,7 @@
     <string name="restore_snapshot_message">要使用上次匯入前儲存的快照，取代目前的資料庫及備份所含的設定嗎？已下載的圖片檔案不受影響。</string>
     <string name="restore_snapshot_unavailable">沒有可用的近期還原快照。</string>
     <string name="restore_snapshot_less_than_day">快照建立至今未滿一天</string>
+    <string name="jmcomic_source_label">JMComic 來源</string>
     <string name="jmcomic_explore">探索 JMComic</string>
     <string name="jmcomic_search_hint">搜尋 JMComic</string>
     <string name="jmcomic_latest">最新</string>

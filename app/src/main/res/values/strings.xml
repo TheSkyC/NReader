@@ -1040,6 +1040,7 @@
     <string name="proxy_privacy_summary">HTTP proxy traffic can expose the destination host and connection metadata. Proxy passwords are stored separately and are not included in backups.</string>
     <string name="proxy_effective_summary">New requests use this setting. Requests already in progress may finish with the previous route.</string>
     <string name="proxy_save_failed">Could not save proxy settings. The previous configuration is still in use.</string>
+    <string name="jmcomic_source_label">JMComic source</string>
     <string name="jmcomic_explore">Explore JMComic</string>
     <string name="jmcomic_search_hint">Search JMComic</string>
     <string name="jmcomic_latest">Latest</string>

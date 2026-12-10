@@ -900,6 +900,7 @@
     <string name="restore_snapshot_unavailable">Yakın zamanda alınmış bir geri yükleme anlık görüntüsü yok.</string>
     <string name="restore_snapshot_less_than_day">Anlık görüntü bir günden kısa süre önce oluşturuldu</string>
     <string name="restore_snapshot_checking">Geri yükleme görüntüsü kontrol ediliyor…</string>
+    <string name="jmcomic_source_label">JMComic kaynağı</string>
     <string name="jmcomic_explore">JMComic\'i keşfet</string>
     <string name="jmcomic_search_hint">JMComic\'te ara</string>
     <string name="jmcomic_latest">En yeni</string>
