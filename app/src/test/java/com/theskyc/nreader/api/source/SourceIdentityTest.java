@@ -70,6 +70,27 @@ public class SourceIdentityTest {
         assertThrows(UnsupportedOperationException.class, () -> registry.all().clear());
     }
 
+    @Test
+    public void directoryRequiresEvidenceForStandaloneAndSerializedShapes() {
+        WorkKey work = new WorkKey(SourceId.JMCOMIC, "series-7");
+        ReadingUnit chapter = new ReadingUnit(UnitKey.nativeUnit(work, "0008"), "第 8 话", 8,
+            UnitAccess.AVAILABLE, 24L);
+
+        DirectorySnapshot partialSeries = new DirectorySnapshot(work, DirectorySnapshot.Coverage.PARTIAL,
+            DirectorySnapshot.WorkShape.SERIALIZED, Arrays.asList(chapter));
+        assertEquals("0008", partialSeries.units().get(0).key().nativeId());
+        assertEquals(Long.valueOf(24), partialSeries.units().get(0).pageCount());
+        assertThrows(UnsupportedOperationException.class, () -> partialSeries.units().clear());
+        DirectorySnapshot emptySeries = new DirectorySnapshot(work, DirectorySnapshot.Coverage.COMPLETE,
+            DirectorySnapshot.WorkShape.SERIALIZED, java.util.Collections.emptyList());
+        assertTrue(emptySeries.units().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> new DirectorySnapshot(work,
+            DirectorySnapshot.Coverage.COMPLETE, DirectorySnapshot.WorkShape.STANDALONE,
+            java.util.Collections.emptyList()));
+        assertThrows(IllegalArgumentException.class, () -> new ReadingUnit(chapter.key(), "chapter", 8,
+            UnitAccess.AVAILABLE, -1L));
+    }
+
     private static String repeat(char value, int count) {
         char[] values = new char[count];
         Arrays.fill(values, value);
