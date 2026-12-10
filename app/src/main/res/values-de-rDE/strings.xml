@@ -900,4 +900,16 @@
     <string name="restore_snapshot_unavailable">Kein aktueller Wiederherstellungsschnappschuss verfügbar.</string>
     <string name="restore_snapshot_less_than_day">Schnappschuss vor weniger als einem Tag erstellt</string>
     <string name="restore_snapshot_checking">Wiederherstellungsschnappschuss wird geprüft…</string>
+    <string name="jmcomic_explore">JMComic entdecken</string>
+    <string name="jmcomic_search_hint">JMComic durchsuchen</string>
+    <string name="jmcomic_latest">Neueste</string>
+    <string name="jmcomic_popular">Beliebt</string>
+    <string name="jmcomic_retry">Erneut versuchen</string>
+    <string name="jmcomic_load_failed">JMComic konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="jmcomic_no_results">Keine Comics gefunden.</string>
+    <string name="jmcomic_stats_format">%1$s Aufrufe · %2$s Likes · %3$d Kapitel</string>
+    <string name="jmcomic_chapter_format">Kapitel %1$d</string>
+    <string name="jmcomic_page_count_format">%1$d Seiten</string>
+    <string name="jmcomic_page_indicator">Seite %1$d von %2$d</string>
+    <string name="jmcomic_page_load_failed">Diese Seite konnte nicht geladen werden.</string>
 </resources>

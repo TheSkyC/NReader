@@ -1,0 +1,221 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.widget.Toolbar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.button.MaterialButton;
+import com.theskyc.nreader.api.source.ReadingUnit;
+import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
+import com.theskyc.nreader.api.source.jm.JmComicSource;
+import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LogUtility;
+
+import java.io.IOException;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** JM album detail and its ordered native reading units. */
+public final class JmDetailActivity extends BaseActivity {
+    public static final String EXTRA_WORK_ID = "jm.work_id";
+    private static final String WORK_ID_STATE = "jm.detail.work_id";
+    private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
+
+    private final AtomicInteger generation = new AtomicInteger();
+    private final List<ReadingUnit> units = new ArrayList<>();
+    private String workId;
+    private JmComicSource source;
+    private UnitAdapter adapter;
+    private TextView titleView;
+    private TextView statsView;
+    private View stateView;
+    private ProgressBar progress;
+    private TextView errorView;
+    private MaterialButton retryButton;
+    @Nullable private CancellationSignal requestSignal;
+
+    @Override protected int getPortraitColumnCount() { return 1; }
+    @Override protected int getLandscapeColumnCount() { return 1; }
+    @Override protected void changeLayout(boolean landscape) { }
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_jm_detail);
+        source = JmComicSource.create(Global.getClient(this));
+        workId = savedInstanceState == null ? getIntent().getStringExtra(EXTRA_WORK_ID)
+            : savedInstanceState.getString(WORK_ID_STATE);
+        Toolbar toolbar = findViewById(R.id.jm_detail_toolbar);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+
+        titleView = findViewById(R.id.jm_detail_title);
+        statsView = findViewById(R.id.jm_detail_stats);
+        stateView = findViewById(R.id.jm_detail_state);
+        progress = findViewById(R.id.jm_detail_progress);
+        errorView = findViewById(R.id.jm_detail_error);
+        retryButton = findViewById(R.id.jm_detail_retry);
+        recycler = findViewById(R.id.jm_chapters);
+        masterLayout = (ViewGroup) stateView;
+        layoutManager = new LinearLayoutManager(this);
+        recycler.setLayoutManager(layoutManager);
+        adapter = new UnitAdapter(units, unit -> openReader(unit));
+        recycler.setAdapter(adapter);
+        retryButton.setOnClickListener(view -> loadDetail());
+        if (workId == null || workId.trim().isEmpty()) {
+            showError(new IllegalArgumentException("JM work identifier is missing"));
+        } else {
+            loadDetail();
+        }
+    }
+
+    private LinearLayoutManager layoutManager;
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (workId != null) outState.putString(WORK_ID_STATE, workId);
+    }
+
+    @Override
+    protected void onDestroy() {
+        generation.incrementAndGet();
+        CancellationSignal signal = requestSignal;
+        if (signal != null) signal.cancel();
+        super.onDestroy();
+    }
+
+    private void loadDetail() {
+        CancellationSignal oldSignal = requestSignal;
+        if (oldSignal != null) oldSignal.cancel();
+        int requestGeneration = generation.incrementAndGet();
+        CancellationSignal signal = new CancellationSignal();
+        requestSignal = signal;
+        stateView.setVisibility(View.VISIBLE);
+        progress.setVisibility(View.VISIBLE);
+        errorView.setVisibility(View.GONE);
+        retryButton.setVisibility(View.GONE);
+        REQUESTS.execute(() -> {
+            JmAlbumDetail detail;
+            try {
+                detail = source.detail(workId, signal);
+                if (detail == null) throw new IOException("JM work was not found");
+            } catch (IOException | RuntimeException failure) {
+                runOnUiThread(() -> {
+                    if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
+                        showError(failure);
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+                requestSignal = null;
+                titleView.setText(detail.title());
+                setTitle(detail.title());
+                int chapterCount = detail.directory().units().size();
+                statsView.setText(getString(R.string.jmcomic_stats_format,
+                    formatCount(detail.views()), formatCount(detail.likes()), chapterCount));
+                int oldSize = units.size();
+                units.clear();
+                if (oldSize > 0) adapter.notifyItemRangeRemoved(0, oldSize);
+                int start = units.size();
+                units.addAll(detail.directory().units());
+                adapter.notifyItemRangeInserted(start, units.size() - start);
+                stateView.setVisibility(View.GONE);
+                recycler.setVisibility(View.VISIBLE);
+            });
+        });
+    }
+
+    private void showError(@NonNull Throwable failure) {
+        requestSignal = null;
+        LogUtility.w("Unable to load JM album detail", failure);
+        stateView.setVisibility(View.VISIBLE);
+        progress.setVisibility(View.GONE);
+        errorView.setVisibility(View.VISIBLE);
+        retryButton.setVisibility(View.VISIBLE);
+    }
+
+    private void openReader(@NonNull ReadingUnit unit) {
+        Intent intent = new Intent(this, JmReaderActivity.class);
+        intent.putExtra(JmReaderActivity.EXTRA_WORK_ID, workId);
+        intent.putExtra(JmReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
+        String title = unit.title();
+        if (title == null || title.trim().isEmpty()) {
+            title = getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
+        }
+        intent.putExtra(JmReaderActivity.EXTRA_UNIT_TITLE, title);
+        startActivity(intent);
+    }
+
+    private String formatCount(@Nullable Long count) {
+        return count == null ? getString(R.string.unknown) : NumberFormat.getIntegerInstance().format(count);
+    }
+
+    private final class UnitAdapter extends RecyclerView.Adapter<UnitAdapter.UnitHolder> {
+        private final List<ReadingUnit> items;
+        private final UnitClickListener listener;
+
+        UnitAdapter(List<ReadingUnit> items, UnitClickListener listener) {
+            this.items = items;
+            this.listener = listener;
+        }
+
+        @NonNull
+        @Override
+        public UnitHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
+            return new UnitHolder(android.view.LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_jm_chapter, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull UnitHolder holder, int position) {
+            ReadingUnit unit = items.get(position);
+            String label = unit.title();
+            if (label == null || label.trim().isEmpty()) {
+                label = getString(R.string.jmcomic_chapter_format, position + 1);
+            }
+            holder.title.setText(label);
+            if (unit.pageCount() == null) {
+                holder.pages.setVisibility(View.GONE);
+            } else {
+                holder.pages.setVisibility(View.VISIBLE);
+                holder.pages.setText(getString(R.string.jmcomic_page_count_format, unit.pageCount()));
+            }
+            holder.itemView.setOnClickListener(view -> listener.onClick(unit));
+        }
+
+        @Override public int getItemCount() { return items.size(); }
+
+        final class UnitHolder extends RecyclerView.ViewHolder {
+            final TextView title;
+            final TextView pages;
+            UnitHolder(@NonNull View itemView) {
+                super(itemView);
+                title = itemView.findViewById(R.id.jm_chapter_title);
+                pages = itemView.findViewById(R.id.jm_chapter_pages);
+            }
+        }
+    }
+
+    private interface UnitClickListener {
+        void onClick(@NonNull ReadingUnit unit);
+    }
+}

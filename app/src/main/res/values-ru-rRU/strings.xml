@@ -906,4 +906,16 @@
     <string name="restore_snapshot_unavailable">Недавний снимок для восстановления недоступен.</string>
     <string name="restore_snapshot_less_than_day">Снимок создан менее суток назад</string>
     <string name="restore_snapshot_checking">Проверка снимка для восстановления…</string>
+    <string name="jmcomic_explore">Обзор JMComic</string>
+    <string name="jmcomic_search_hint">Поиск в JMComic</string>
+    <string name="jmcomic_latest">Новинки</string>
+    <string name="jmcomic_popular">Популярное</string>
+    <string name="jmcomic_retry">Повторить</string>
+    <string name="jmcomic_load_failed">Не удалось загрузить JMComic. Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="jmcomic_no_results">Комиксы не найдены.</string>
+    <string name="jmcomic_stats_format">%1$s просмотров · %2$s отметок «Нравится» · %3$d глав</string>
+    <string name="jmcomic_chapter_format">Глава %1$d</string>
+    <string name="jmcomic_page_count_format">%1$d стр.</string>
+    <string name="jmcomic_page_indicator">Страница %1$d из %2$d</string>
+    <string name="jmcomic_page_load_failed">Не удалось загрузить эту страницу.</string>
 </resources>

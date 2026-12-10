@@ -900,4 +900,16 @@
     <string name="restore_snapshot_unavailable">Yakın zamanda alınmış bir geri yükleme anlık görüntüsü yok.</string>
     <string name="restore_snapshot_less_than_day">Anlık görüntü bir günden kısa süre önce oluşturuldu</string>
     <string name="restore_snapshot_checking">Geri yükleme görüntüsü kontrol ediliyor…</string>
+    <string name="jmcomic_explore">JMComic\'i keşfet</string>
+    <string name="jmcomic_search_hint">JMComic\'te ara</string>
+    <string name="jmcomic_latest">En yeni</string>
+    <string name="jmcomic_popular">Popüler</string>
+    <string name="jmcomic_retry">Yeniden dene</string>
+    <string name="jmcomic_load_failed">JMComic yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="jmcomic_no_results">Çizgi roman bulunamadı.</string>
+    <string name="jmcomic_stats_format">%1$s görüntüleme · %2$s beğeni · %3$d bölüm</string>
+    <string name="jmcomic_chapter_format">Bölüm %1$d</string>
+    <string name="jmcomic_page_count_format">%1$d sayfa</string>
+    <string name="jmcomic_page_indicator">%2$d sayfanın %1$d. sayfası</string>
+    <string name="jmcomic_page_load_failed">Bu sayfa yüklenemedi.</string>
 </resources>

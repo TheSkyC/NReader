@@ -912,4 +912,16 @@
     <string name="restore_snapshot_unavailable">لا توجد لقطة استعادة حديثة متاحة.</string>
     <string name="restore_snapshot_less_than_day">أُنشئت اللقطة قبل أقل من يوم</string>
     <string name="restore_snapshot_checking">جارٍ فحص لقطة الاستعادة…</string>
+    <string name="jmcomic_explore">استكشاف JMComic</string>
+    <string name="jmcomic_search_hint">البحث في JMComic</string>
+    <string name="jmcomic_latest">الأحدث</string>
+    <string name="jmcomic_popular">الأكثر شيوعًا</string>
+    <string name="jmcomic_retry">إعادة المحاولة</string>
+    <string name="jmcomic_load_failed">تعذر تحميل JMComic. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="jmcomic_no_results">لم يتم العثور على قصص مصورة.</string>
+    <string name="jmcomic_stats_format">%1$s مشاهدة · %2$s إعجاب · %3$d فصل</string>
+    <string name="jmcomic_chapter_format">الفصل %1$d</string>
+    <string name="jmcomic_page_count_format">%1$d صفحة</string>
+    <string name="jmcomic_page_indicator">الصفحة %1$d من %2$d</string>
+    <string name="jmcomic_page_load_failed">تعذر تحميل هذه الصفحة.</string>
 </resources>

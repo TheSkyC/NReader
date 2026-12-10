@@ -4,6 +4,10 @@
     tools:showIn="navigation_view">
     <group android:checkableBehavior="none">
         <item
+            android:id="@+id/jmcomic_explore"
+            android:icon="@drawable/ic_compass"
+            android:title="@string/jmcomic_explore" />
+        <item
             android:id="@+id/downloaded"
             android:icon="@drawable/ic_file"
             android:title="@string/downloaded_manga" />

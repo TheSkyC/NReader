@@ -900,4 +900,16 @@
     <string name="restore_snapshot_unavailable">Nessuna istantanea di ripristino recente disponibile.</string>
     <string name="restore_snapshot_less_than_day">Istantanea creata meno di un giorno fa</string>
     <string name="restore_snapshot_checking">Controllo dell\'istantanea di ripristino…</string>
+    <string name="jmcomic_explore">Esplora JMComic</string>
+    <string name="jmcomic_search_hint">Cerca su JMComic</string>
+    <string name="jmcomic_latest">Recenti</string>
+    <string name="jmcomic_popular">Popolari</string>
+    <string name="jmcomic_retry">Riprova</string>
+    <string name="jmcomic_load_failed">Impossibile caricare JMComic. Controlla la connessione e riprova.</string>
+    <string name="jmcomic_no_results">Nessun fumetto trovato.</string>
+    <string name="jmcomic_stats_format">%1$s visualizzazioni · %2$s mi piace · %3$d capitoli</string>
+    <string name="jmcomic_chapter_format">Capitolo %1$d</string>
+    <string name="jmcomic_page_count_format">%1$d pagine</string>
+    <string name="jmcomic_page_indicator">Pagina %1$d di %2$d</string>
+    <string name="jmcomic_page_load_failed">Impossibile caricare questa pagina.</string>
 </resources>

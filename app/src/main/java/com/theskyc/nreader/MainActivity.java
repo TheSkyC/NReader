@@ -1955,7 +1955,9 @@ public class MainActivity extends BaseActivity
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         Intent intent;
-        if (item.getItemId() == R.id.downloaded) {
+        if (item.getItemId() == R.id.jmcomic_explore) {
+            startActivity(new Intent(this, JmExploreActivity.class));
+        } else if (item.getItemId() == R.id.downloaded) {
             if (Global.hasStoragePermission(this)) startLocalActivity();
             else requestStorage();
         } else if (item.getItemId() == R.id.bookmarks) {

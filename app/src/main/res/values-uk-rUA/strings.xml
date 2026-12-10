@@ -906,4 +906,16 @@
     <string name="restore_snapshot_unavailable">Нещодавній знімок для відновлення недоступний.</string>
     <string name="restore_snapshot_less_than_day">Знімок створено менш ніж добу тому</string>
     <string name="restore_snapshot_checking">Перевірка знімка для відновлення…</string>
+    <string name="jmcomic_explore">Огляд JMComic</string>
+    <string name="jmcomic_search_hint">Пошук у JMComic</string>
+    <string name="jmcomic_latest">Новинки</string>
+    <string name="jmcomic_popular">Популярне</string>
+    <string name="jmcomic_retry">Повторити</string>
+    <string name="jmcomic_load_failed">Не вдалося завантажити JMComic. Перевірте з’єднання та спробуйте ще раз.</string>
+    <string name="jmcomic_no_results">Коміксів не знайдено.</string>
+    <string name="jmcomic_stats_format">%1$s переглядів · %2$s вподобань · %3$d розділів</string>
+    <string name="jmcomic_chapter_format">Розділ %1$d</string>
+    <string name="jmcomic_page_count_format">%1$d стор.</string>
+    <string name="jmcomic_page_indicator">Сторінка %1$d з %2$d</string>
+    <string name="jmcomic_page_load_failed">Не вдалося завантажити цю сторінку.</string>
 </resources>

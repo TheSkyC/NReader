@@ -897,4 +897,16 @@
     <string name="restore_snapshot_message">要使用上次匯入前儲存的快照，取代目前的資料庫及備份所含的設定嗎？已下載的圖片檔案不受影響。</string>
     <string name="restore_snapshot_unavailable">沒有可用的近期還原快照。</string>
     <string name="restore_snapshot_less_than_day">快照建立至今未滿一天</string>
+    <string name="jmcomic_explore">探索 JMComic</string>
+    <string name="jmcomic_search_hint">搜尋 JMComic</string>
+    <string name="jmcomic_latest">最新</string>
+    <string name="jmcomic_popular">熱門</string>
+    <string name="jmcomic_retry">重試</string>
+    <string name="jmcomic_load_failed">無法載入 JMComic。請檢查網路連線後重試。</string>
+    <string name="jmcomic_no_results">找不到漫畫。</string>
+    <string name="jmcomic_stats_format">%1$s 次瀏覽 · %2$s 個讚 · %3$d 個章節</string>
+    <string name="jmcomic_chapter_format">第 %1$d 章</string>
+    <string name="jmcomic_page_count_format">%1$d 頁</string>
+    <string name="jmcomic_page_indicator">第 %1$d 頁，共 %2$d 頁</string>
+    <string name="jmcomic_page_load_failed">無法載入此頁面。</string>
 </resources>

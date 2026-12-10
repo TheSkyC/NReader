@@ -1,0 +1,325 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader;
+
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.widget.Toolbar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import com.bumptech.glide.RequestManager;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.textfield.TextInputEditText;
+import com.theskyc.nreader.api.source.SourcePage;
+import com.theskyc.nreader.api.source.SourceWorkSummary;
+import com.theskyc.nreader.api.source.jm.JmBrowseMode;
+import com.theskyc.nreader.api.source.jm.JmCataloguePage;
+import com.theskyc.nreader.api.source.jm.JmComicSource;
+import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LogUtility;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Public JM catalogue and keyword-search entry point. */
+public final class JmExploreActivity extends BaseActivity {
+    private static final String QUERY_STATE = "jm.explore.query";
+    private static final String MODE_STATE = "jm.explore.mode";
+    private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
+
+    private final AtomicInteger generation = new AtomicInteger();
+    private final List<SourceWorkSummary> works = new ArrayList<>();
+    private JmComicSource source;
+    private JmWorkAdapter workAdapter;
+    private LinearLayoutManager layoutManager;
+    private SwipeRefreshLayout refresh;
+    private TextInputEditText search;
+    private MaterialButtonToggleGroup browseModes;
+    private android.view.View stateView;
+    private TextView stateText;
+    private ProgressBar stateProgress;
+    private ProgressBar pageProgress;
+    @Nullable private CancellationSignal requestSignal;
+    @Nullable private String continuation;
+    private String query = "";
+    private JmBrowseMode browseMode = JmBrowseMode.LATEST;
+    private boolean loading;
+    private boolean requestFailed;
+
+    @Override
+    protected int getPortraitColumnCount() {
+        return 1;
+    }
+
+    @Override
+    protected int getLandscapeColumnCount() {
+        return 1;
+    }
+
+    @Override
+    protected void changeLayout(boolean landscape) { }
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_jm_explore);
+        source = JmComicSource.create(Global.getClient(this));
+        Toolbar toolbar = findViewById(R.id.jm_toolbar);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+
+        recycler = findViewById(R.id.jm_results);
+        refresher = refresh = findViewById(R.id.jm_refresh);
+        search = findViewById(R.id.jm_search);
+        browseModes = findViewById(R.id.jm_browse_modes);
+        stateView = findViewById(R.id.jm_state);
+        masterLayout = (ViewGroup) stateView;
+        stateText = findViewById(R.id.jm_state_text);
+        stateProgress = findViewById(R.id.jm_progress);
+        pageProgress = findViewById(R.id.jm_page_progress);
+        layoutManager = new LinearLayoutManager(this);
+        recycler.setLayoutManager(layoutManager);
+        workAdapter = new JmWorkAdapter(works, work -> {
+            android.content.Intent intent = new android.content.Intent(this, JmDetailActivity.class);
+            intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, work.key().nativeId());
+            startActivity(intent);
+        });
+        recycler.setAdapter(workAdapter);
+        recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView view, int dx, int dy) {
+                if (dy <= 0 || layoutManager == null || loading || continuation == null || requestFailed) return;
+                int lastVisible = layoutManager.findLastVisibleItemPosition();
+                if (lastVisible >= workAdapter.getItemCount() - 5) loadNextPage(false);
+            }
+        });
+
+        if (savedInstanceState != null) {
+            query = savedInstanceState.getString(QUERY_STATE, "");
+            browseMode = savedInstanceState.getInt(MODE_STATE, 0) == 1
+                ? JmBrowseMode.POPULAR : JmBrowseMode.LATEST;
+        }
+        search.setText(query);
+        browseModes.check(browseMode == JmBrowseMode.POPULAR ? R.id.jm_popular : R.id.jm_latest);
+        search.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
+            submitSearch();
+            return true;
+        });
+        browseModes.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            browseMode = checkedId == R.id.jm_popular ? JmBrowseMode.POPULAR : JmBrowseMode.LATEST;
+            refreshCatalogue();
+        });
+        refresh.setOnRefreshListener(this::refreshCatalogue);
+        findViewById(R.id.jm_retry).setOnClickListener(view -> {
+            if (works.isEmpty()) refreshCatalogue();
+            else {
+                requestFailed = false;
+                loadNextPage(false);
+            }
+        });
+        refreshCatalogue();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(QUERY_STATE, search == null ? query : search.getText().toString());
+        outState.putInt(MODE_STATE, browseMode == JmBrowseMode.POPULAR ? 1 : 0);
+    }
+
+    @Override
+    protected void onDestroy() {
+        generation.incrementAndGet();
+        CancellationSignal signal = requestSignal;
+        if (signal != null) signal.cancel();
+        super.onDestroy();
+    }
+
+    private void submitSearch() {
+        query = search.getText() == null ? "" : search.getText().toString().trim();
+        InputMethodManager input = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (input != null) input.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        refreshCatalogue();
+    }
+
+    private void refreshCatalogue() {
+        CancellationSignal oldSignal = requestSignal;
+        if (oldSignal != null) oldSignal.cancel();
+        loading = false;
+        query = search.getText() == null ? "" : search.getText().toString().trim();
+        int oldSize = works.size();
+        works.clear();
+        if (oldSize > 0) workAdapter.notifyItemRangeRemoved(0, oldSize);
+        continuation = "1";
+        requestFailed = false;
+        if (refresh.isRefreshing()) refresh.setRefreshing(false);
+        loadNextPage(true);
+    }
+
+    private void loadNextPage(boolean firstPage) {
+        if (loading || continuation == null) return;
+        final int page;
+        try {
+            page = Integer.parseInt(continuation);
+        } catch (NumberFormatException invalidContinuation) {
+            continuation = null;
+            showError();
+            return;
+        }
+        int requestGeneration = generation.incrementAndGet();
+        CancellationSignal signal = new CancellationSignal();
+        requestSignal = signal;
+        loading = true;
+        requestFailed = false;
+        showLoading(firstPage);
+        String requestQuery = query;
+        JmBrowseMode requestMode = browseMode;
+        REQUESTS.execute(() -> {
+            JmCataloguePage result;
+            try {
+                result = requestQuery.isEmpty()
+                    ? source.browse(requestMode, page, signal)
+                    : source.search(requestQuery, page, signal);
+            } catch (IOException | RuntimeException failure) {
+                runOnUiThread(() -> onPageFailed(requestGeneration, failure));
+                return;
+            }
+            runOnUiThread(() -> onPageLoaded(requestGeneration, result));
+        });
+    }
+
+    private void onPageLoaded(int requestGeneration, @NonNull JmCataloguePage result) {
+        if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+        loading = false;
+        requestSignal = null;
+        if (refresh.isRefreshing()) refresh.setRefreshing(false);
+        SourcePage<SourceWorkSummary> page = result.page();
+        if (result.redirectWork() != null) {
+            android.content.Intent intent = new android.content.Intent(this, JmDetailActivity.class);
+            intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, result.redirectWork().nativeId());
+            startActivity(intent);
+            finish();
+            return;
+        }
+        continuation = page.continuation();
+        int start = works.size();
+        works.addAll(page.items());
+        workAdapter.notifyItemRangeInserted(start, page.items().size());
+        requestFailed = false;
+        pageProgress.setVisibility(View.GONE);
+        if (works.isEmpty()) showEmpty();
+        else stateView.setVisibility(View.GONE);
+    }
+
+    private void onPageFailed(int requestGeneration, @NonNull Throwable failure) {
+        if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+        loading = false;
+        requestSignal = null;
+        if (refresh.isRefreshing()) refresh.setRefreshing(false);
+        requestFailed = true;
+        pageProgress.setVisibility(View.GONE);
+        LogUtility.w("Unable to load a JM catalogue page", failure);
+        showError();
+    }
+
+    private void showLoading(boolean firstPage) {
+        if (!firstPage && !works.isEmpty()) {
+            stateView.setVisibility(View.GONE);
+            pageProgress.setVisibility(View.VISIBLE);
+            return;
+        }
+        stateView.setVisibility(View.VISIBLE);
+        stateProgress.setVisibility(View.VISIBLE);
+        stateText.setText("");
+        findViewById(R.id.jm_retry).setVisibility(View.GONE);
+    }
+
+    private void showError() {
+        stateView.setVisibility(View.VISIBLE);
+        stateProgress.setVisibility(View.GONE);
+        stateText.setText(R.string.jmcomic_load_failed);
+        findViewById(R.id.jm_retry).setVisibility(View.VISIBLE);
+    }
+
+    private void showEmpty() {
+        stateView.setVisibility(View.VISIBLE);
+        stateProgress.setVisibility(View.GONE);
+        stateText.setText(R.string.jmcomic_no_results);
+        findViewById(R.id.jm_retry).setVisibility(View.GONE);
+    }
+
+    private static final class JmWorkAdapter extends RecyclerView.Adapter<JmWorkAdapter.WorkHolder> {
+        private final List<SourceWorkSummary> items;
+        private final WorkClickListener listener;
+
+        JmWorkAdapter(List<SourceWorkSummary> items, WorkClickListener listener) {
+            this.items = items;
+            this.listener = listener;
+        }
+
+        @NonNull
+        @Override
+        public WorkHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
+            return new WorkHolder(android.view.LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_jm_work, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull WorkHolder holder, int position) {
+            SourceWorkSummary work = items.get(position);
+            holder.title.setText(work.title());
+            if (work.subtitle() == null) {
+                holder.subtitle.setVisibility(View.GONE);
+            } else {
+                holder.subtitle.setVisibility(View.VISIBLE);
+                holder.subtitle.setText(work.subtitle());
+            }
+            RequestManager manager = GlideX.with(holder.cover);
+            if (manager != null) manager.load(work.cover()).centerCrop().into(holder.cover);
+            holder.itemView.setOnClickListener(view -> listener.onClick(work));
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+
+        static final class WorkHolder extends RecyclerView.ViewHolder {
+            final ImageView cover;
+            final TextView title;
+            final TextView subtitle;
+
+            WorkHolder(@NonNull android.view.View itemView) {
+                super(itemView);
+                cover = itemView.findViewById(R.id.jm_cover);
+                title = itemView.findViewById(R.id.jm_title);
+                subtitle = itemView.findViewById(R.id.jm_subtitle);
+            }
+        }
+    }
+
+    private interface WorkClickListener {
+        void onClick(@NonNull SourceWorkSummary work);
+    }
+}

@@ -1,0 +1,277 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader;
+
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.widget.Toolbar;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager2.widget.ViewPager2;
+
+import com.bumptech.glide.RequestManager;
+import com.google.android.material.button.MaterialButton;
+import com.theskyc.nreader.api.source.SourcePageManifest;
+import com.theskyc.nreader.api.source.jm.JmChapterAccessPlan;
+import com.theskyc.nreader.api.source.jm.JmComicSource;
+import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.reader.JmComicReaderPageAcquirer;
+import com.theskyc.nreader.components.reader.ReaderPage;
+import com.theskyc.nreader.components.reader.ReaderSession;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LogUtility;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** JM chapter reader backed by the source-pinned reader session. */
+public final class JmReaderActivity extends BaseActivity {
+    public static final String EXTRA_WORK_ID = "jm.reader.work_id";
+    public static final String EXTRA_UNIT_ID = "jm.reader.unit_id";
+    public static final String EXTRA_UNIT_TITLE = "jm.reader.unit_title";
+    private static final ExecutorService REQUESTS = Executors.newFixedThreadPool(2);
+
+    private final AtomicInteger generation = new AtomicInteger();
+    private JmComicSource source;
+    private String workId;
+    private String unitId;
+    private String unitTitle;
+    private ViewPager2 pager;
+    private TextView indicator;
+    private View stateView;
+    private ProgressBar stateProgress;
+    private TextView stateError;
+    private MaterialButton stateRetry;
+    private PageAdapter pageAdapter;
+    @Nullable private ReaderSession session;
+    @Nullable private CancellationSignal planSignal;
+
+    @Override protected int getPortraitColumnCount() { return 1; }
+    @Override protected int getLandscapeColumnCount() { return 1; }
+    @Override protected void changeLayout(boolean landscape) { }
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_jm_reader);
+        source = JmComicSource.create(Global.getClient(this));
+        workId = getIntent().getStringExtra(EXTRA_WORK_ID);
+        unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
+        unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
+        Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
+        toolbar.setTitle(unitTitle == null ? getString(R.string.jmcomic_explore) : unitTitle);
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+
+        pager = findViewById(R.id.jm_reader_pages);
+        indicator = findViewById(R.id.jm_reader_indicator);
+        stateView = findViewById(R.id.jm_reader_state);
+        stateProgress = findViewById(R.id.jm_reader_progress);
+        stateError = findViewById(R.id.jm_reader_error);
+        stateRetry = findViewById(R.id.jm_reader_retry);
+        recycler = (RecyclerView) pager.getChildAt(0);
+        masterLayout = (ViewGroup) stateView;
+        pageAdapter = new PageAdapter();
+        pager.setAdapter(pageAdapter);
+        pager.registerOnPageChangeCallback(pageChangeCallback);
+        stateRetry.setOnClickListener(view -> resolveManifest());
+        if (workId == null || unitId == null) showPlanError();
+        else resolveManifest();
+    }
+
+    @Override
+    protected void onDestroy() {
+        generation.incrementAndGet();
+        CancellationSignal signal = planSignal;
+        if (signal != null) signal.cancel();
+        if (pager != null) pager.unregisterOnPageChangeCallback(pageChangeCallback);
+        super.onDestroy();
+    }
+
+    private final ViewPager2.OnPageChangeCallback pageChangeCallback = new ViewPager2.OnPageChangeCallback() {
+        @Override public void onPageSelected(int position) { updateIndicator(position); }
+    };
+
+    private void resolveManifest() {
+        CancellationSignal previous = planSignal;
+        if (previous != null) previous.cancel();
+        int requestGeneration = generation.incrementAndGet();
+        CancellationSignal signal = new CancellationSignal();
+        planSignal = signal;
+        showPlanLoading();
+        REQUESTS.execute(() -> {
+            JmChapterAccessPlan plan;
+            try {
+                plan = source.pagePlan(workId, unitId, signal);
+            } catch (IOException | RuntimeException failure) {
+                runOnUiThread(() -> {
+                    if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
+                        showPlanError();
+                });
+                LogUtility.w("Unable to resolve the JM reader manifest", failure);
+                return;
+            }
+            runOnUiThread(() -> {
+                if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+                SourcePageManifest manifest = plan.manifest().pages();
+                File pageCache = new File(new File(getCacheDir(), "jmcomic"), "reader-pages");
+                JmComicReaderPageAcquirer acquirer = new JmComicReaderPageAcquirer(source, plan, pageCache);
+                int oldPageCount = session == null ? 0 : session.pageCount();
+                session = null;
+                if (oldPageCount > 0) pageAdapter.notifyItemRangeRemoved(0, oldPageCount);
+                session = new ReaderSession(manifest.unitKey(), unitTitle == null ? "" : unitTitle,
+                    manifest, acquirer);
+                planSignal = null;
+                pager.setVisibility(View.VISIBLE);
+                stateView.setVisibility(View.GONE);
+                pageAdapter.notifyItemRangeInserted(0, session.pageCount());
+                updateIndicator(pager.getCurrentItem());
+            });
+        });
+    }
+
+    private void showPlanLoading() {
+        pager.setVisibility(View.GONE);
+        stateView.setVisibility(View.VISIBLE);
+        stateProgress.setVisibility(View.VISIBLE);
+        stateError.setVisibility(View.GONE);
+        stateRetry.setVisibility(View.GONE);
+    }
+
+    private void showPlanError() {
+        planSignal = null;
+        stateView.setVisibility(View.VISIBLE);
+        stateProgress.setVisibility(View.GONE);
+        stateError.setVisibility(View.VISIBLE);
+        stateRetry.setVisibility(View.VISIBLE);
+    }
+
+    private void updateIndicator(int position) {
+        ReaderSession current = session;
+        if (current == null || current.pageCount() == 0) {
+            indicator.setText("");
+            return;
+        }
+        indicator.setText(getString(R.string.jmcomic_page_indicator,
+            position + 1, current.pageCount()));
+    }
+
+    private final class PageAdapter extends RecyclerView.Adapter<PageAdapter.PageHolder> {
+        PageAdapter() { setHasStableIds(false); }
+
+        @NonNull
+        @Override
+        public PageHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
+            return new PageHolder(android.view.LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_jm_reader_page, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull PageHolder holder, int position) {
+            holder.bind(position);
+        }
+
+        @Override
+        public int getItemCount() {
+            ReaderSession current = session;
+            return current == null ? 0 : current.pageCount();
+        }
+
+        @Override
+        public void onViewRecycled(@NonNull PageHolder holder) {
+            holder.cancelRequest();
+            super.onViewRecycled(holder);
+        }
+
+        final class PageHolder extends RecyclerView.ViewHolder {
+            final ImageView image;
+            final ProgressBar progress;
+            final View error;
+            int requestGeneration;
+            int position;
+            @Nullable CancellationSignal signal;
+
+            PageHolder(@NonNull View itemView) {
+                super(itemView);
+                image = itemView.findViewById(R.id.jm_reader_image);
+                progress = itemView.findViewById(R.id.jm_reader_page_progress);
+                error = itemView.findViewById(R.id.jm_reader_page_error);
+                itemView.findViewById(R.id.jm_reader_page_retry).setOnClickListener(view -> bind(position));
+            }
+
+            void bind(int pagePosition) {
+                cancelRequest();
+                position = pagePosition;
+                int request = ++requestGeneration;
+                ReaderSession current = session;
+                if (current == null) return;
+                try {
+                    current.pageAt(pagePosition);
+                } catch (IndexOutOfBoundsException invalidPage) {
+                    showPageError(request);
+                    return;
+                }
+                CancellationSignal nextSignal = new CancellationSignal();
+                signal = nextSignal;
+                error.setVisibility(View.GONE);
+                progress.setVisibility(View.VISIBLE);
+                RequestManager manager = GlideX.with(image);
+                if (manager != null) manager.clear(image);
+                REQUESTS.execute(() -> {
+                    ReaderPage acquired = null;
+                    Exception failure = null;
+                    try {
+                        acquired = current.acquirePage(pagePosition, nextSignal);
+                    } catch (IOException | RuntimeException error) {
+                        failure = error;
+                    }
+                    ReaderPage result = acquired;
+                    Exception requestFailure = failure;
+                    itemView.post(() -> {
+                        if (request != requestGeneration || nextSignal.isCanceled()
+                            || isFinishing() || isDestroyed()) return;
+                        signal = null;
+                        progress.setVisibility(View.GONE);
+                        if (requestFailure != null || result == null) {
+                            showPageError(request);
+                            LogUtility.w("Unable to acquire a JM reader page", requestFailure);
+                            return;
+                        }
+                        RequestManager requestManager = GlideX.with(image);
+                        if (requestManager != null)
+                            requestManager.load(result.glideModel()).fitCenter().into(image);
+                    });
+                });
+            }
+
+            void showPageError(int request) {
+                if (request != requestGeneration) return;
+                progress.setVisibility(View.GONE);
+                error.setVisibility(View.VISIBLE);
+            }
+
+            void cancelRequest() {
+                requestGeneration++;
+                CancellationSignal active = signal;
+                signal = null;
+                if (active != null) active.cancel();
+                RequestManager manager = GlideX.with(image);
+                if (manager != null) manager.clear(image);
+                image.setImageDrawable(null);
+                error.setVisibility(View.GONE);
+                progress.setVisibility(View.VISIBLE);
+            }
+        }
+    }
+}
