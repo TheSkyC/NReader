@@ -435,9 +435,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         final ImageView imgView = holder.master.findViewById(R.id.image);
         context.pageActions().clear(holder.master);
         context.pageActions().clear(imgView);
-        View actionButton = holder.master.findViewById(R.id.page_actions);
-        context.pageActions().clear(actionButton);
-
         imgView.setOnClickListener(v -> startGallery(holder.getBindingAdapterPosition()));
         holder.master.setOnClickListener(v -> startGallery(holder.getBindingAdapterPosition()));
         View.OnLongClickListener open = view -> {
@@ -452,9 +449,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             actionLabel, (view, arguments) -> open.onLongClick(view));
         ViewCompat.replaceAccessibilityAction(holder.master, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
             actionLabel, (view, arguments) -> open.onLongClick(view));
-        ((TextView) actionButton).setText(actionLabel);
-        actionButton.setOnClickListener(view -> open.onLongClick(view));
-
         holder.pageNumber.setText(holder.itemView.getContext().getString(R.string.display_integer, pos));
 
         if (policy == Policy.FULL) {

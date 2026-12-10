@@ -38,12 +38,5 @@
             android:layout_marginBottom="4dp"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:maxLines="1" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/page_actions"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:textAllCaps="false" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
