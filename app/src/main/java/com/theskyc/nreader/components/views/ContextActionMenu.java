@@ -122,13 +122,17 @@ public final class ContextActionMenu {
             style(button, action);
             content.addView(button, rowParams());
         }
-        int width = Math.min(dp(320), initialWindow.width() - dp(16));
+        int availableWidth = initialWindow.width() - dp(16);
+        content.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int width = popupWidth(content.getMeasuredWidth(), dp(160),
+            Math.min(dp(320), availableWidth));
         content.measure(View.MeasureSpec.makeMeasureSpec(Math.max(1, width), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int height = content.getMeasuredHeight();
         int gap = dp(8);
         int y = placementY(initialWindow, initialAnchor, height, gap);
-        if (width < dp(200) || y == Integer.MIN_VALUE) {
+        if (availableWidth < dp(200) || y == Integer.MIN_VALUE) {
             sheet = new ContextActionSheet(anchor, title);
             for (Action action : actions) style(sheet.action(R.string.options, () -> choose(action)), action);
             sheet.onClosed(this::finish);
@@ -161,6 +165,11 @@ public final class ContextActionMenu {
         if (anchor.top - height - gap >= window.top + gap) return anchor.top - height - gap;
         if (anchor.bottom + gap + height <= window.bottom - gap) return anchor.bottom + gap;
         return Integer.MIN_VALUE;
+    }
+
+    static int popupWidth(int contentWidth, int minWidth, int maxWidth) {
+        if (maxWidth <= 0) return Math.max(1, maxWidth);
+        return Math.min(maxWidth, Math.max(Math.min(minWidth, maxWidth), contentWidth));
     }
 
     boolean consumeOpeningTouch(MotionEvent event) {

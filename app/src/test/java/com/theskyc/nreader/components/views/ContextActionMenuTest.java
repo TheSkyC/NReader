@@ -41,6 +41,13 @@ public class ContextActionMenuTest {
             ContextActionMenu.placementY(window, new Rect(20, 300, 200, 350), 500, 8));
     }
 
+    @Test public void popupWidthAdaptsToContentWithinMinimumAndWindowLimit() {
+        assertEquals(176, ContextActionMenu.popupWidth(176, 160, 320));
+        assertEquals(160, ContextActionMenu.popupWidth(120, 160, 320));
+        assertEquals(240, ContextActionMenu.popupWidth(300, 160, 240));
+        assertEquals(180, ContextActionMenu.popupWidth(300, 200, 180));
+    }
+
     @Test public void openingReleaseIsConsumedAndASeparateClickRunsOnlyOnce() {
         try (ActivityController<Host> controller = Robolectric.buildActivity(Host.class).setup().visible()) {
             FrameLayout root = new FrameLayout(controller.get());
