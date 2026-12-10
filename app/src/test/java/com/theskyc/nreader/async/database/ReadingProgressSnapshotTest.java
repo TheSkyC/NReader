@@ -5,6 +5,9 @@ import static org.junit.Assert.*;
 import android.app.Application;
 import android.database.sqlite.SQLiteDatabase;
 
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 
 import org.junit.After;
@@ -38,7 +41,7 @@ public class ReadingProgressSnapshotTest {
         ReadingProgress.Snapshot absent = read();
         assertTrue(absent.available);
         assertNull(absent.position);
-        database.execSQL("DROP TABLE ReadingProgress");
+        database.execSQL("DROP TABLE SourceReadingProgress");
         ReadingProgress.Snapshot failed = read();
         assertFalse(failed.available);
         assertNull(failed.position);
@@ -52,6 +55,20 @@ public class ReadingProgressSnapshotTest {
         assertTrue(snapshot.isCurrent());
         ReadingProgress.restore(() -> { });
         assertFalse(snapshot.isCurrent());
+    }
+
+    @Test public void positionsAreIsolatedBySourceAndReadingUnit() {
+        UnitKey nhGallery = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, "71"));
+        WorkKey jmWork = new WorkKey(SourceId.JMCOMIC, "71");
+        UnitKey firstChapter = UnitKey.nativeUnit(jmWork, "438516");
+        UnitKey secondChapter = UnitKey.nativeUnit(jmWork, "438517");
+        Queries.ReadingProgressTable.insert(nhGallery, new ReadingPosition(3, 0));
+        Queries.ReadingProgressTable.insert(firstChapter, new ReadingPosition(8, 0));
+        Queries.ReadingProgressTable.insert(secondChapter, new ReadingPosition(12, 0));
+
+        assertEquals(3, Queries.ReadingProgressTable.fromUnit(nhGallery).page);
+        assertEquals(8, Queries.ReadingProgressTable.fromUnit(firstChapter).page);
+        assertEquals(12, Queries.ReadingProgressTable.fromUnit(secondChapter).page);
     }
 
     private ReadingProgress.Snapshot read() throws Exception {

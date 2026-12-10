@@ -26,7 +26,7 @@ import java.util.List;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     static final String DATABASE_NAME = "Entries.db";
-    static final int DATABASE_VERSION = 39;
+    static final int DATABASE_VERSION = 40;
     private final Context context;
 
     public DatabaseHelper(Context context1) {
@@ -134,7 +134,18 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (oldVersion <= 16) db.execSQL(SearchPlanStore.CREATE_TABLE);
         if (oldVersion <= 17) db.execSQL(Queries.ReaderBookmarkTable.CREATE_TABLE);
         if (oldVersion <= 19) TagCatalog.upgradeState(db);
+        if (oldVersion < 40 && newVersion >= 40) migrateSourceReadingProgress(db);
 
+    }
+
+    private void migrateSourceReadingProgress(SQLiteDatabase db) {
+        db.execSQL(Queries.ReadingProgressTable.CREATE_TABLE);
+        if (!hasTable(db, Queries.ReadingProgressTable.LEGACY_TABLE_NAME)) return;
+        db.execSQL("INSERT OR REPLACE INTO " + Queries.ReadingProgressTable.TABLE_NAME
+            + " (source_id, native_work_id, unit_kind, unit_id, page, `offset`, updated_at)"
+            + " SELECT 'nhentai', CAST(id_gallery AS TEXT), 'default', '', page, `offset`, updated_at"
+            + " FROM " + Queries.ReadingProgressTable.LEGACY_TABLE_NAME);
+        db.execSQL("DROP TABLE " + Queries.ReadingProgressTable.LEGACY_TABLE_NAME);
     }
 
     private void upgradeTagStorage(SQLiteDatabase db) {
@@ -189,6 +200,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
         }
         return false;
+    }
+
+    private boolean hasTable(SQLiteDatabase db, String table) {
+        try (Cursor cursor = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", new String[]{table})) {
+            return cursor.moveToFirst();
+        }
     }
 
     /**

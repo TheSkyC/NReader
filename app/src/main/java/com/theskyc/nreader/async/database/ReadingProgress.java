@@ -2,6 +2,9 @@
 package com.theskyc.nreader.async.database;
 
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.concurrent.ExecutorService;
@@ -35,12 +38,16 @@ public final class ReadingProgress {
 
     public static void save(int id, ReadingPosition position) {
         if (id <= 0) return;
+        save(UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, Integer.toString(id))), position);
+    }
+
+    public static void save(UnitKey unitKey, ReadingPosition position) {
         final long scheduledGeneration = generation.get();
         executor.execute(() -> {
             synchronized (storageLock) {
                 if (scheduledGeneration != generation.get()) return;
                 try {
-                    Queries.ReadingProgressTable.insert(id, position);
+                    Queries.ReadingProgressTable.insert(unitKey, position);
                 } catch (RuntimeException exception) {
                     LogUtility.e("Unable to save reading position", exception);
                 }
@@ -53,6 +60,14 @@ public final class ReadingProgress {
     }
 
     public static void loadSnapshot(int id, Consumer<Snapshot> result) {
+        if (id <= 0) {
+            loadSnapshot(null, result);
+            return;
+        }
+        loadSnapshot(UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, Integer.toString(id))), result);
+    }
+
+    public static void loadSnapshot(UnitKey unitKey, Consumer<Snapshot> result) {
         long requestedGeneration = generation.get();
         executor.execute(() -> {
             ReadingPosition position = null;
@@ -60,7 +75,7 @@ public final class ReadingProgress {
             try {
                 synchronized (storageLock) {
                     if (requestedGeneration == generation.get()) {
-                        if (id > 0) position = Queries.ReadingProgressTable.fromId(id);
+                        if (unitKey != null) position = Queries.ReadingProgressTable.fromUnit(unitKey);
                         available = true;
                     }
                 }

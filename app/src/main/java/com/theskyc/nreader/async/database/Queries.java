@@ -17,6 +17,9 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GalleryData;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.components.TagList;
 import com.theskyc.nreader.api.components.TagSuggestion;
 import com.theskyc.nreader.api.enums.ApiRequestType;
@@ -1348,17 +1351,26 @@ public class Queries {
     }
 
     public static class ReadingProgressTable {
-        public static final String TABLE_NAME = "ReadingProgress";
-        static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS `ReadingProgress` (" +
-            "`id_gallery` INT NOT NULL PRIMARY KEY CHECK (`id_gallery` > 0), " +
+        public static final String TABLE_NAME = "SourceReadingProgress";
+        public static final String LEGACY_TABLE_NAME = "ReadingProgress";
+        static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS `SourceReadingProgress` (" +
+            "`source_id` TEXT NOT NULL, " +
+            "`native_work_id` TEXT NOT NULL CHECK (length(`native_work_id`) BETWEEN 1 AND 256), " +
+            "`unit_kind` TEXT NOT NULL CHECK (`unit_kind` IN ('default', 'native')), " +
+            "`unit_id` TEXT NOT NULL, " +
             "`page` INT NOT NULL CHECK (`page` > 0), " +
             "`offset` REAL NOT NULL DEFAULT 0 CHECK (`offset` >= 0 AND `offset` < 1), " +
-            "`updated_at` INT NOT NULL);";
+            "`updated_at` INT NOT NULL CHECK (`updated_at` >= 0), " +
+            "PRIMARY KEY (`source_id`, `native_work_id`, `unit_kind`, `unit_id`), " +
+            "CHECK ((`unit_kind` = 'default' AND `unit_id` = '') OR (`unit_kind` = 'native' AND length(`unit_id`) BETWEEN 1 AND 256)));";
 
         public static void insert(int id, ReadingPosition position) {
             if (id <= 0) return;
-            ContentValues values = new ContentValues(4);
-            values.put("id_gallery", id);
+            insert(UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, Integer.toString(id))), position);
+        }
+
+        public static void insert(UnitKey unitKey, ReadingPosition position) {
+            ContentValues values = valuesFor(unitKey);
             values.put("page", position.page);
             values.put("offset", position.offset);
             values.put("updated_at", System.currentTimeMillis());
@@ -1368,10 +1380,28 @@ public class Queries {
 
         @Nullable
         public static ReadingPosition fromId(int id) {
+            if (id <= 0) return null;
+            return fromUnit(UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, Integer.toString(id))));
+        }
+
+        @Nullable
+        public static ReadingPosition fromUnit(UnitKey unitKey) {
+            ContentValues identity = valuesFor(unitKey);
             try (Cursor cursor = db.query(TABLE_NAME, new String[]{"page", "offset"},
-                "id_gallery=?", new String[]{Integer.toString(id)}, null, null, null)) {
+                "source_id=? AND native_work_id=? AND unit_kind=? AND unit_id=?",
+                new String[]{identity.getAsString("source_id"), identity.getAsString("native_work_id"),
+                    identity.getAsString("unit_kind"), identity.getAsString("unit_id")}, null, null, null)) {
                 return cursor.moveToFirst() ? new ReadingPosition(cursor.getInt(0), cursor.getFloat(1)) : null;
             }
+        }
+
+        public static ContentValues valuesFor(UnitKey unitKey) {
+            ContentValues values = new ContentValues(4);
+            values.put("source_id", unitKey.workKey().sourceId().value());
+            values.put("native_work_id", unitKey.workKey().nativeId());
+            values.put("unit_kind", unitKey.isDefaultUnit() ? "default" : "native");
+            values.put("unit_id", unitKey.isDefaultUnit() ? "" : unitKey.nativeId());
+            return values;
         }
     }
 

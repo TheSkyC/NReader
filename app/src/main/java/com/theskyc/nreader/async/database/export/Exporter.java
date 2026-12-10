@@ -35,7 +35,7 @@ import java.util.zip.ZipOutputStream;
 public class Exporter {
     static final String DB_ZIP_FILE = "Database.json";
     static final String MANIFEST_ZIP_FILE = "Manifest.json";
-    static final int BACKUP_FORMAT_VERSION = 4;
+    static final int BACKUP_FORMAT_VERSION = 5;
     private static final String[] SHARED_FILES = new String[]{
         "Settings",
         "ScrapedTags",

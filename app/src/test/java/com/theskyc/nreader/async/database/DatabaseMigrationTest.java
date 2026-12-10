@@ -29,6 +29,31 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class DatabaseMigrationTest {
     @Test
+    public void version39ReadingPositionsMigrateToNhentaiDefaultUnits() {
+        Context context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            database.execSQL("DROP TABLE SourceReadingProgress");
+            database.execSQL("CREATE TABLE ReadingProgress (id_gallery INTEGER NOT NULL PRIMARY KEY,"
+                + " page INTEGER NOT NULL, `offset` REAL NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)");
+            database.execSQL("INSERT INTO ReadingProgress (id_gallery, page, `offset`, updated_at)"
+                + " VALUES (71, 8, 0.4, 123456)");
+            database.setVersion(39);
+        }
+
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
+            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM SourceReadingProgress"
+                + " WHERE source_id='nhentai' AND native_work_id='71' AND unit_kind='default' AND unit_id=''"));
+            assertEquals(8, scalar(database, "SELECT page FROM SourceReadingProgress WHERE native_work_id='71'"));
+            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM sqlite_master"
+                + " WHERE type='table' AND name='ReadingProgress'"));
+        }
+    }
+
+    @Test
     public void version37TasksGainArchiveRateLimitRetryBudget() {
         Context context = RuntimeEnvironment.getApplication();
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
@@ -801,7 +826,7 @@ public class DatabaseMigrationTest {
             assertEquals(77, scalar(database, "SELECT time FROM History WHERE id=123"));
             assertEquals(2, scalar(database, "SELECT page FROM Bookmark"));
             assertEquals(0, scalar(database, "SELECT COUNT(*) FROM SearchPlans"));
-            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM ReadingProgress"));
+            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM SourceReadingProgress"));
             assertEquals(0, scalar(database, "SELECT COUNT(*) FROM ReaderBookmarks"));
         }
     }
@@ -812,6 +837,9 @@ public class DatabaseMigrationTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
         try (DatabaseHelper helper = new DatabaseHelper(context)) {
             SQLiteDatabase database = helper.getWritableDatabase();
+            database.execSQL("DROP TABLE SourceReadingProgress");
+            database.execSQL("CREATE TABLE ReadingProgress (id_gallery INTEGER NOT NULL PRIMARY KEY,"
+                + " page INTEGER NOT NULL, `offset` REAL NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)");
             database.execSQL("INSERT INTO ReadingProgress VALUES (123,7,0.5,456)");
             database.execSQL("DROP TABLE ReaderBookmarks");
             database.setVersion(17);
@@ -819,8 +847,9 @@ public class DatabaseMigrationTest {
         try (DatabaseHelper helper = new DatabaseHelper(context)) {
             SQLiteDatabase database = helper.getWritableDatabase();
             assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
-            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM ReadingProgress " +
-                "WHERE id_gallery=123 AND page=7 AND offset=0.5 AND updated_at=456"));
+            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM SourceReadingProgress " +
+                "WHERE source_id='nhentai' AND native_work_id='123' AND unit_kind='default'"
+                + " AND unit_id='' AND page=7 AND `offset`=0.5 AND updated_at=456"));
             database.execSQL("INSERT INTO ReaderBookmarks (id_gallery,page,title,created_at,updated_at) " +
                 "VALUES (123,7,'Page 7',456,456)");
             assertEquals(1, scalar(database, "SELECT COUNT(*) FROM ReaderBookmarks WHERE id_gallery=123 AND page=7"));
@@ -846,7 +875,7 @@ public class DatabaseMigrationTest {
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
             new DatabaseHelper(context).onUpgrade(database, 12, 16);
             assertEquals(6, scalar(database, "SELECT COUNT(*) FROM Status"));
-            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM ReadingProgress"));
+            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM SourceReadingProgress"));
         }
     }
 
@@ -920,7 +949,7 @@ public class DatabaseMigrationTest {
                 assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
                 assertEquals(0, scalar(database, "SELECT COUNT(time) FROM Favorite"));
                 assertEquals(0, scalar(database, "SELECT COUNT(range_start) FROM Downloads"));
-                assertEquals(0, scalar(database, "SELECT COUNT(*) FROM ReadingProgress"));
+                assertEquals(0, scalar(database, "SELECT COUNT(*) FROM SourceReadingProgress"));
                 assertEquals(0, scalar(database, "SELECT COUNT(*) FROM ReaderBookmarks"));
             }
         }

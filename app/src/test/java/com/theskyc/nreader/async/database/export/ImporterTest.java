@@ -8,6 +8,9 @@ import android.net.Uri;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.SearchPlanStore;
@@ -157,6 +160,38 @@ public class ImporterTest {
         assertEquals(4, Queries.ResumeTable.pageFromId(123));
         assertNull(Queries.ReadingProgressTable.fromId(123));
         assertFalse(database.inTransaction());
+    }
+
+    @Test
+    public void formatFourPositionsImportAsNhentaiDefaultUnits() throws IOException {
+        String backup = "{\"ReadingProgress\":[{\"id_gallery\":123,\"page\":4,\"offset\":0.25,"
+            + "\"updated_at\":456}],\"TagRules\":[],\"TagReferences\":[]}";
+        Importer.importDBLocked(new ByteArrayInputStream(backup.getBytes(StandardCharsets.UTF_8)), 4);
+
+        ReadingPosition restored = Queries.ReadingProgressTable.fromId(123);
+        assertNotNull(restored);
+        assertEquals(4, restored.page);
+        assertEquals(.25f, restored.offset, .001f);
+    }
+
+    @Test
+    public void formatFivePositionsPreserveSourceAndChapterIdentity() throws IOException {
+        String backup = "{\"SourceReadingProgress\":[{\"source_id\":\"jmcomic\","
+            + "\"native_work_id\":\"123\",\"unit_kind\":\"native\",\"unit_id\":\"438516\","
+            + "\"page\":9,\"offset\":0,\"updated_at\":456}],\"TagRules\":[],\"TagReferences\":[]}";
+        Importer.importDBLocked(new ByteArrayInputStream(backup.getBytes(StandardCharsets.UTF_8)), 5);
+
+        UnitKey jmChapter = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "123"), "438516");
+        assertNull(Queries.ReadingProgressTable.fromId(123));
+        assertEquals(9, Queries.ReadingProgressTable.fromUnit(jmChapter).page);
+    }
+
+    @Test
+    public void formatFiveRequiresSourcePositionSection() {
+        String backup = "{\"TagRules\":[],\"TagReferences\":[]}";
+        assertThrows(IOException.class, () -> Importer.importDBLocked(
+            new ByteArrayInputStream(backup.getBytes(StandardCharsets.UTF_8)), 5));
+        assertEquals(9, Queries.ReadingProgressTable.fromId(123).page);
     }
 
     @Test

@@ -246,9 +246,18 @@ the attempt budget as if an unfinished reservation had been returned.
   Local numeric ID markers accept one through nine digits, including legacy
   six-digit markers; folder names do not establish a site identity.
 - `Resume` retains its released meaning: an explicit, one-based page bookmark.
+- Automatic reading position is keyed by `UnitKey`, including source, native
+  work identity, and either the default unit or a source-native unit identity.
+  This keeps a JM chapter's position separate from another chapter and from an
+  NH gallery with the same numeric identifier. Existing NH gallery positions
+  migrate to the NH default unit without changing their page or offset.
 - Database version 14 adds `ReadingProgress` without changing existing tables
   or rows. Its page is one-based; scroll offset is a nonnegative fraction of the
   page height, clamped below one. Paged reading stores offset zero.
+- Database version 40 replaces that NH-only table with
+  `SourceReadingProgress`, keyed by source, native work ID, and unit identity.
+  The migration maps valid legacy rows to the NH default unit and removes the
+  old table after the copy succeeds.
 - Automatic positions are saved after page selection, idle scrolling and before
   leaving the reader, through a serialized background writer. Only single-column
   reading saves scroll positions; thumbnails and gallery details do not count.
@@ -258,6 +267,9 @@ the attempt budget as if an unfinished reservation had been returned.
   custom reading status. Completion remains a deliberate user action.
 - A missing or out-of-range position falls back to a valid page. Saved activity
   state takes precedence when Android recreates an active reader.
+- Current portable backup formats retain their existing import behavior. The
+  source-qualified position table is emitted in manifest format 5, while
+  format 3 and 4 `ReadingProgress` rows import as NH default-unit positions.
 
 ## Database and backups
 

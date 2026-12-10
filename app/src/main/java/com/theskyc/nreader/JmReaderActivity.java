@@ -25,6 +25,8 @@ import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.JmComicReaderPageAcquirer;
 import com.theskyc.nreader.components.reader.ReaderPage;
 import com.theskyc.nreader.components.reader.ReaderSession;
+import com.theskyc.nreader.async.database.ReadingProgress;
+import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -55,6 +57,8 @@ public final class JmReaderActivity extends BaseActivity {
     private String unitId;
     private String unitTitle;
     private int restoredPage;
+    private boolean hasSavedReaderState;
+    private boolean pageProgressReady;
     private ArrayList<String> unitIds;
     private ArrayList<String> unitTitles;
     private int unitIndex;
@@ -82,6 +86,7 @@ public final class JmReaderActivity extends BaseActivity {
         unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
         restoredPage = savedInstanceState == null ? 0 : savedInstanceState.getInt(PAGE_STATE, 0);
+        hasSavedReaderState = savedInstanceState != null;
         unitIds = getIntent().getStringArrayListExtra(EXTRA_UNIT_IDS);
         unitTitles = getIntent().getStringArrayListExtra(EXTRA_UNIT_TITLES);
         unitIndex = savedInstanceState == null
@@ -147,7 +152,12 @@ public final class JmReaderActivity extends BaseActivity {
     }
 
     private final ViewPager2.OnPageChangeCallback pageChangeCallback = new ViewPager2.OnPageChangeCallback() {
-        @Override public void onPageSelected(int position) { updateIndicator(position); }
+        @Override public void onPageSelected(int position) {
+            updateIndicator(position);
+            ReaderSession current = session;
+            if (pageProgressReady && current != null)
+                ReadingProgress.save(current.unitKey(), new ReadingPosition(position + 1, 0));
+        }
     };
 
     private void resolveManifest() {
@@ -159,6 +169,7 @@ public final class JmReaderActivity extends BaseActivity {
         String requestWorkId = workId;
         String requestUnitId = unitId;
         String requestUnitTitle = unitTitle;
+        pageProgressReady = false;
         nextChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {
@@ -176,20 +187,27 @@ public final class JmReaderActivity extends BaseActivity {
             runOnUiThread(() -> {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                 SourcePageManifest manifest = plan.manifest().pages();
-                File pageCache = new File(new File(getCacheDir(), "jmcomic"), "reader-pages");
-                JmComicReaderPageAcquirer acquirer = new JmComicReaderPageAcquirer(source, plan, pageCache);
-                int oldPageCount = session == null ? 0 : session.pageCount();
-                session = null;
-                if (oldPageCount > 0) pageAdapter.notifyItemRangeRemoved(0, oldPageCount);
-                session = new ReaderSession(manifest.unitKey(), requestUnitTitle == null ? "" : requestUnitTitle,
-                    manifest, acquirer);
                 planSignal = null;
-                pager.setVisibility(View.VISIBLE);
-                stateView.setVisibility(View.GONE);
-                pageAdapter.notifyItemRangeInserted(0, session.pageCount());
-                int page = Math.min(restoredPage, session.pageCount() - 1);
-                pager.setCurrentItem(Math.max(0, page), false);
-                updateIndicator(pager.getCurrentItem());
+                ReadingProgress.loadSnapshot(manifest.unitKey(), snapshot -> runOnUiThread(() -> {
+                    if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+                    if (!hasSavedReaderState && snapshot.position != null)
+                        restoredPage = snapshot.position.page - 1;
+                    File pageCache = new File(new File(getCacheDir(), "jmcomic"), "reader-pages");
+                    JmComicReaderPageAcquirer acquirer = new JmComicReaderPageAcquirer(source, plan, pageCache);
+                    int oldPageCount = session == null ? 0 : session.pageCount();
+                    session = null;
+                    if (oldPageCount > 0) pageAdapter.notifyItemRangeRemoved(0, oldPageCount);
+                    session = new ReaderSession(manifest.unitKey(), requestUnitTitle == null ? "" : requestUnitTitle,
+                        manifest, acquirer);
+                    pager.setVisibility(View.VISIBLE);
+                    stateView.setVisibility(View.GONE);
+                    pageAdapter.notifyItemRangeInserted(0, session.pageCount());
+                    int page = Math.min(restoredPage, session.pageCount() - 1);
+                    pager.setCurrentItem(Math.max(0, page), false);
+                    hasSavedReaderState = false;
+                    pageProgressReady = true;
+                    updateIndicator(pager.getCurrentItem());
+                }));
             });
         });
     }

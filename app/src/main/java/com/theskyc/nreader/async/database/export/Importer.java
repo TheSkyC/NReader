@@ -19,6 +19,9 @@ import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.database.TagViewStore;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -115,7 +118,7 @@ public class Importer {
         }
     }
 
-    private static void importDBLocked(InputStream stream, int formatVersion) throws IOException {
+    static void importDBLocked(InputStream stream, int formatVersion) throws IOException {
         SQLiteDatabase db = Database.getDatabase();
         if (db == null)
             throw new IOException("Can't import Database, don't have database connection yet");
@@ -134,7 +137,16 @@ public class Importer {
             while (reader.hasNext()) {
                 String tableName = reader.nextName();
                 boolean tagSection = BackupTags.isTagSection(tableName);
-                if (!tagSection && !Arrays.asList(Exporter.SCHEMAS).contains(tableName)) {
+                boolean legacyReadingProgress = tableName.equals(Queries.ReadingProgressTable.LEGACY_TABLE_NAME)
+                    && formatVersion <= 4;
+                boolean sourceReadingProgress = tableName.equals(Queries.ReadingProgressTable.TABLE_NAME);
+                if (tableName.equals(Queries.ReadingProgressTable.LEGACY_TABLE_NAME) && !legacyReadingProgress)
+                    throw new IOException("Unsupported legacy reading position section");
+                if (sourceReadingProgress && formatVersion > 0 && formatVersion < 5) {
+                    BackupJson.skipValue(reader);
+                    continue;
+                }
+                if (!tagSection && !legacyReadingProgress && !Arrays.asList(Exporter.SCHEMAS).contains(tableName)) {
                     BackupJson.skipValue(reader);
                     continue;
                 }
@@ -143,14 +155,24 @@ public class Importer {
                     BackupTags.readRows(db, tableName, reader);
                     continue;
                 }
-                db.delete(tableName, null, null);
+                String targetTable = legacyReadingProgress
+                    ? Queries.ReadingProgressTable.TABLE_NAME : tableName;
+                if (legacyReadingProgress && !seenTables.add(targetTable))
+                    throw new IOException("Duplicate reading position section");
+                db.delete(targetTable, null, null);
                 reader.beginArray();
                 while (reader.hasNext()) {
                     reader.beginObject();
                     ContentValues values = new ContentValues();
                     while (reader.hasNext()) {
                         String fieldName = reader.nextName();
-                        if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME) && reader.peek() != JsonToken.NUMBER)
+                        boolean sourceIdentityField = fieldName.equals("source_id") || fieldName.equals("native_work_id")
+                            || fieldName.equals("unit_kind") || fieldName.equals("unit_id");
+                        if ((legacyReadingProgress || (sourceReadingProgress && !sourceIdentityField))
+                            && reader.peek() != JsonToken.NUMBER)
+                            throw new IOException("Invalid reading position field type");
+                        if (sourceReadingProgress && sourceIdentityField && reader.peek() != JsonToken.STRING
+                            && reader.peek() != JsonToken.NULL)
                             throw new IOException("Invalid reading position field type");
                         switch (reader.peek()) {
                             case NULL:
@@ -158,7 +180,7 @@ public class Importer {
                                 reader.nextNull();
                                 break;
                             case NUMBER:
-                                if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME) && fieldName.equals("offset"))
+                                if ((legacyReadingProgress || sourceReadingProgress) && fieldName.equals("offset"))
                                     values.put(fieldName, reader.nextDouble());
                                 else values.put(fieldName, reader.nextLong());
                                 break;
@@ -169,7 +191,23 @@ public class Importer {
                                 throw new IOException("Unsupported backup value");
                         }
                     }
-                    if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME)) validateReadingPosition(values);
+                    if (legacyReadingProgress) {
+                        validateReadingPosition(values);
+                        Long id = values.getAsLong("id_gallery");
+                        Long page = values.getAsLong("page");
+                        Long updatedAt = values.getAsLong("updated_at");
+                        Double offset = values.getAsDouble("offset");
+                        values.clear();
+                        values.put("source_id", SourceId.NHENTAI.value());
+                        values.put("native_work_id", Long.toString(id));
+                        values.put("unit_kind", "default");
+                        values.put("unit_id", "");
+                        values.put("page", page);
+                        values.put("updated_at", updatedAt);
+                        values.put("offset", offset == null ? 0d : offset);
+                    } else if (sourceReadingProgress) {
+                        validateSourceReadingPosition(values);
+                    }
                     if (tableName.equals(Queries.ReaderBookmarkTable.TABLE_NAME)) validateReaderBookmark(values);
                     if (tableName.equals(DownloadTaskStore.TABLE_NAME)) {
                         if (values.containsKey("archive_state") || values.containsKey("archive_attempt_id")
@@ -188,7 +226,7 @@ public class Importer {
                         throw new IOException("Invalid search plan");
                     if (tableName.equals(TagViewStore.TABLE_NAME) && !TagViewStore.isValid(values, true))
                         throw new IOException("Invalid tag view");
-                    if (db.insertWithOnConflict(tableName, null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1)
+                    if (db.insertWithOnConflict(targetTable, null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1)
                         throw new IOException("Unable to restore backup row");
                     reader.endObject();
                 }
@@ -199,12 +237,14 @@ public class Importer {
             boolean legacyTags = seenTables.contains(BackupTags.LEGACY);
             boolean tagRules = seenTables.contains(BackupTags.RULES);
             boolean tagReferences = seenTables.contains(BackupTags.REFERENCES);
-            if ((legacyTags && (tagRules || tagReferences || formatVersion == Exporter.BACKUP_FORMAT_VERSION))
+            if ((legacyTags && (tagRules || tagReferences || formatVersion >= 4))
                 || (formatVersion == 3 && (tagRules || tagReferences))
                 || tagRules != tagReferences
-                || (formatVersion == Exporter.BACKUP_FORMAT_VERSION && !tagRules)) {
+                || (formatVersion >= 4 && !tagRules)) {
                 throw new IOException("Incompatible tag backup sections");
             }
+            if (formatVersion >= 5 && !seenTables.contains(Queries.ReadingProgressTable.TABLE_NAME))
+                throw new IOException("Missing source reading positions");
             if (legacyTags || tagReferences) BackupTags.mergeReferences(db);
             if (!seenTables.contains(DownloadTaskStore.TABLE_NAME)) DownloadTaskStore.migrateLegacy(db);
             db.setTransactionSuccessful();
@@ -223,6 +263,32 @@ public class Importer {
         if (id == null || id <= 0 || id > Integer.MAX_VALUE || page == null || page <= 0 || page > Integer.MAX_VALUE
             || updatedAt == null || updatedAt < 0 || (offset != null && (!Double.isFinite(offset) || offset < 0 || offset >= 1)))
             throw new IOException("Invalid reading position values");
+    }
+
+    private static void validateSourceReadingPosition(ContentValues values) throws IOException {
+        String source = values.getAsString("source_id");
+        String workId = values.getAsString("native_work_id");
+        String unitKind = values.getAsString("unit_kind");
+        String unitId = values.getAsString("unit_id");
+        Long page = values.getAsLong("page");
+        Long updatedAt = values.getAsLong("updated_at");
+        Double offset = values.getAsDouble("offset");
+        try {
+            WorkKey workKey = new WorkKey(SourceId.of(source), workId);
+            if ("default".equals(unitKind)) {
+                if (unitId == null || !unitId.isEmpty()) throw new IllegalArgumentException();
+                UnitKey.defaultUnit(workKey);
+            } else if ("native".equals(unitKind)) {
+                UnitKey.nativeUnit(workKey, unitId);
+            } else {
+                throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException | NullPointerException failure) {
+            throw new IOException("Invalid source reading position identity", failure);
+        }
+        if (page == null || page <= 0 || page > Integer.MAX_VALUE || updatedAt == null || updatedAt < 0
+            || offset == null || !Double.isFinite(offset) || offset < 0 || offset >= 1)
+            throw new IOException("Invalid source reading position values");
     }
 
     private static void validateReaderBookmark(ContentValues values) throws IOException {
@@ -559,7 +625,7 @@ public class Importer {
                 }
             }
             reader.endObject();
-            if (reader.peek() != JsonToken.END_DOCUMENT || (version != 3 && version != Exporter.BACKUP_FORMAT_VERSION)
+            if (reader.peek() != JsonToken.END_DOCUMENT || (version != 3 && version != 4 && version != Exporter.BACKUP_FORMAT_VERSION)
                 || length != databaseBytes.length || !Exporter.sha256(databaseBytes).equalsIgnoreCase(hash))
                 throw new IOException("Backup integrity or format check failed");
             return version;
