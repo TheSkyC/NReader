@@ -57,7 +57,7 @@ public class GalleryCacheRetentionTest {
         assertEquals(1, count(Queries.HistoryTable.TABLE_NAME, Queries.HistoryTable.ID, 1));
         assertEquals(1, count(Queries.ReaderBookmarkTable.TABLE_NAME, "id_gallery", 2));
         assertEquals(1, count(Queries.ReaderBookmarkTable.TABLE_NAME, "id_gallery", 3));
-        assertEquals(1, count(Queries.ReadingProgressTable.TABLE_NAME, "id_gallery", 2));
+        assertEquals(1, countProgress(2));
     }
 
     @Test public void deletingUnavailableGalleryKeepsItsReaderBookmarks() {
@@ -101,5 +101,12 @@ public class GalleryCacheRetentionTest {
         return DatabaseUtils.longForQuery(database,
             "SELECT COUNT(*) FROM `" + table + "` WHERE `" + column + "` = ?",
             new String[]{Integer.toString(id)});
+    }
+
+    private long countProgress(int galleryId) {
+        return DatabaseUtils.longForQuery(database,
+            "SELECT COUNT(*) FROM `" + Queries.ReadingProgressTable.TABLE_NAME
+                + "` WHERE `source_id` = 'nhentai' AND `native_work_id` = ?",
+            new String[]{Integer.toString(galleryId)});
     }
 }

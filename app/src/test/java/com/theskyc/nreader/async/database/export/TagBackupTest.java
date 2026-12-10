@@ -64,7 +64,7 @@ public class TagBackupTest {
 
         BackupArchive archive = BackupArchive.read(Files.newInputStream(backup.toPath()), null);
         JSONObject contents = new JSONObject(new String(archive.database, StandardCharsets.UTF_8));
-        assertEquals(4, archive.formatVersion);
+        assertEquals(5, archive.formatVersion);
         assertFalse(contents.has("Tags"));
         assertFalse(contents.has("AccountTagBlacklist"));
         assertFalse(contents.has("TagCatalogState"));

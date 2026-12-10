@@ -40,7 +40,10 @@ public class GalleryReaderPreparationTest {
 
     @Before public void open() {
         database = SQLiteDatabase.create(null);
-        database.execSQL("CREATE TABLE ReadingProgress (id_gallery INT PRIMARY KEY, page INT, offset REAL, updated_at INT)");
+        database.execSQL("CREATE TABLE SourceReadingProgress ("
+            + "source_id TEXT NOT NULL, native_work_id TEXT NOT NULL, unit_kind TEXT NOT NULL, unit_id TEXT NOT NULL, "
+            + "page INT NOT NULL, `offset` REAL NOT NULL DEFAULT 0, updated_at INT NOT NULL, "
+            + "PRIMARY KEY (source_id, native_work_id, unit_kind, unit_id))");
         Queries.setDb(database);
     }
 
