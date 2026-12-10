@@ -1056,4 +1056,8 @@
     <string name="jmcomic_next_chapter">Next chapter</string>
     <string name="jmcomic_page_number_format">Page %1$d</string>
     <string name="jmcomic_continue_at_format">Continue at %1$s, %2$s</string>
+    <string name="jmcomic_show_more">Show more</string>
+    <string name="jmcomic_show_less">Show less</string>
+    <string name="jmcomic_authors_format">By %1$s</string>
+    <string name="jmcomic_tags_format">Tags · %1$s</string>
 </resources>

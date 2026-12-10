@@ -916,4 +916,8 @@
     <string name="jmcomic_next_chapter">Siguiente capítulo</string>
     <string name="jmcomic_page_number_format">Página %1$d</string>
     <string name="jmcomic_continue_at_format">Continuar en %1$s, %2$s</string>
+    <string name="jmcomic_show_more">Mostrar más</string>
+    <string name="jmcomic_show_less">Mostrar menos</string>
+    <string name="jmcomic_authors_format">Por %1$s</string>
+    <string name="jmcomic_tags_format">Etiquetas · %1$s</string>
 </resources>

@@ -8,6 +8,9 @@ import com.theskyc.nreader.api.source.DirectorySnapshot;
 import com.theskyc.nreader.api.source.WorkKey;
 
 import java.util.Objects;
+import java.util.List;
+import java.util.Collections;
+import java.util.ArrayList;
 
 /** Normalized JM album information. Unknown counts remain null and real zeroes remain zero. */
 public final class JmAlbumDetail {
@@ -16,15 +19,23 @@ public final class JmAlbumDetail {
     @Nullable private final Long views;
     @Nullable private final Long likes;
     @Nullable private final Long comments;
+    @Nullable private final String description;
+    private final List<String> authors;
+    private final List<String> tags;
     private final DirectorySnapshot directory;
 
     JmAlbumDetail(@NonNull WorkKey workKey, @NonNull String title, @Nullable Long views,
-                  @Nullable Long likes, @Nullable Long comments, @NonNull DirectorySnapshot directory) {
+                  @Nullable Long likes, @Nullable Long comments, @Nullable String description,
+                  @NonNull List<String> authors, @NonNull List<String> tags,
+                  @NonNull DirectorySnapshot directory) {
         this.workKey = Objects.requireNonNull(workKey, "workKey");
         this.title = Objects.requireNonNull(title, "title");
         this.views = views;
         this.likes = likes;
         this.comments = comments;
+        this.description = description;
+        this.authors = Collections.unmodifiableList(new ArrayList<>(authors));
+        this.tags = Collections.unmodifiableList(new ArrayList<>(tags));
         this.directory = Objects.requireNonNull(directory, "directory");
     }
 
@@ -33,5 +44,8 @@ public final class JmAlbumDetail {
     @Nullable public Long views() { return views; }
     @Nullable public Long likes() { return likes; }
     @Nullable public Long comments() { return comments; }
+    @Nullable public String description() { return description; }
+    @NonNull public List<String> authors() { return authors; }
+    @NonNull public List<String> tags() { return tags; }
     @NonNull public DirectorySnapshot directory() { return directory; }
 }

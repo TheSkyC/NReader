@@ -916,4 +916,8 @@
     <string name="jmcomic_next_chapter">Sonraki bölüm</string>
     <string name="jmcomic_page_number_format">%1$d. sayfa</string>
     <string name="jmcomic_continue_at_format">%1$s, %2$s konumundan devam et</string>
+    <string name="jmcomic_show_more">Daha fazla göster</string>
+    <string name="jmcomic_show_less">Daha az göster</string>
+    <string name="jmcomic_authors_format">Yazar: %1$s</string>
+    <string name="jmcomic_tags_format">Etiketler · %1$s</string>
 </resources>

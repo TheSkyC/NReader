@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Collections;
 
 /** Validates a decrypted JM album payload before exposing its work and reading units. */
 public final class JmAlbumDecoder {
@@ -42,6 +43,9 @@ public final class JmAlbumDecoder {
             optionalCount(payload, "total_views"),
             optionalCount(payload, "likes"),
             optionalCount(payload, "comment_total"),
+            optionalText(payload.opt("description")),
+            optionalStrings(payload, "author"),
+            optionalStrings(payload, "tags"),
             directory);
     }
 
@@ -121,7 +125,24 @@ public final class JmAlbumDecoder {
         if (value == null || value == JSONObject.NULL) return null;
         if (!(value instanceof String)) throw malformed();
         String text = ((String) value).trim();
+        if (text.length() > 12000) throw malformed();
         return text.isEmpty() ? null : text;
+    }
+
+    private static List<String> optionalStrings(JSONObject payload, String field) {
+        if (!payload.has(field) || payload.isNull(field)) return Collections.emptyList();
+        JSONArray values = payload.optJSONArray(field);
+        if (values == null || values.length() > 512) throw malformed();
+        List<String> result = new ArrayList<>(values.length());
+        Set<String> seen = new HashSet<>();
+        for (int index = 0; index < values.length(); index++) {
+            Object value = values.opt(index);
+            if (!(value instanceof String)) throw malformed();
+            String text = ((String) value).trim();
+            if (text.length() > 512) throw malformed();
+            if (!text.isEmpty() && seen.add(text)) result.add(text);
+        }
+        return result;
     }
 
     private static String text(JSONObject payload, String field) {

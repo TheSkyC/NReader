@@ -2,11 +2,13 @@
 package com.theskyc.nreader;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -16,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.bumptech.glide.RequestManager;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.UnitKey;
@@ -25,6 +28,7 @@ import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -41,6 +45,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** JM album detail and its ordered native reading units. */
 public final class JmDetailActivity extends BaseActivity {
     public static final String EXTRA_WORK_ID = "jm.work_id";
+    public static final String EXTRA_TITLE = "jm.title";
+    public static final String EXTRA_COVER_URL = "jm.cover_url";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
     private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
 
@@ -52,6 +58,12 @@ public final class JmDetailActivity extends BaseActivity {
     private UnitAdapter adapter;
     private TextView titleView;
     private TextView statsView;
+    private TextView descriptionView;
+    private TextView authorsView;
+    private TextView tagsView;
+    private MaterialButton descriptionToggle;
+    private ImageView coverView;
+    private boolean descriptionExpanded;
     private View stateView;
     private ProgressBar progress;
     private TextView errorView;
@@ -77,6 +89,11 @@ public final class JmDetailActivity extends BaseActivity {
 
         titleView = findViewById(R.id.jm_detail_title);
         statsView = findViewById(R.id.jm_detail_stats);
+        descriptionView = findViewById(R.id.jm_detail_description);
+        descriptionToggle = findViewById(R.id.jm_detail_description_toggle);
+        authorsView = findViewById(R.id.jm_detail_authors);
+        tagsView = findViewById(R.id.jm_detail_tags);
+        coverView = findViewById(R.id.jm_detail_cover);
         stateView = findViewById(R.id.jm_detail_state);
         progress = findViewById(R.id.jm_detail_progress);
         errorView = findViewById(R.id.jm_detail_error);
@@ -90,6 +107,10 @@ public final class JmDetailActivity extends BaseActivity {
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
         continueButton.setVisibility(View.GONE);
+        String initialTitle = getIntent().getStringExtra(EXTRA_TITLE);
+        if (initialTitle != null) titleView.setText(initialTitle);
+        loadCover(getIntent().getStringExtra(EXTRA_COVER_URL));
+        descriptionToggle.setOnClickListener(view -> toggleDescription());
         if (workId == null || workId.trim().isEmpty()) {
             showError(new IllegalArgumentException("JM work identifier is missing"));
         } else {
@@ -145,6 +166,9 @@ public final class JmDetailActivity extends BaseActivity {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                 requestSignal = null;
                 titleView.setText(detail.title());
+                bindDescription(detail.description());
+                bindMetadata(authorsView, detail.authors(), R.string.jmcomic_authors_format, ", ");
+                bindMetadata(tagsView, detail.tags(), R.string.jmcomic_tags_format, " · ");
                 int chapterCount = detail.directory().units().size();
                 statsView.setText(getString(R.string.jmcomic_stats_format,
                     formatCount(detail.views()), formatCount(detail.likes()),
@@ -160,6 +184,56 @@ public final class JmDetailActivity extends BaseActivity {
                 loadReadingProgress(requestGeneration);
             });
         });
+    }
+
+    private void loadCover(@Nullable String coverUrl) {
+        Uri coverUri = coverUrl == null ? null : Uri.parse(coverUrl);
+        if (coverUri == null || !"https".equalsIgnoreCase(coverUri.getScheme()) || coverUri.getHost() == null) {
+            coverView.setVisibility(View.GONE);
+            return;
+        }
+        coverView.setVisibility(View.VISIBLE);
+        RequestManager images = GlideX.with(coverView);
+        images.load(coverUri).centerCrop().into(coverView);
+    }
+
+    private void bindDescription(@Nullable String description) {
+        descriptionExpanded = false;
+        if (description == null || description.trim().isEmpty()) {
+            descriptionView.setVisibility(View.GONE);
+            descriptionToggle.setVisibility(View.GONE);
+            return;
+        }
+        descriptionView.setText(android.text.Html.fromHtml(description,
+            android.text.Html.FROM_HTML_MODE_COMPACT));
+        descriptionView.setMaxLines(3);
+        descriptionView.setVisibility(View.VISIBLE);
+        descriptionToggle.setText(R.string.jmcomic_show_more);
+        descriptionView.post(() -> {
+            android.text.Layout textLayout = descriptionView.getLayout();
+            boolean truncated = false;
+            if (textLayout != null && textLayout.getLineCount() > 0) {
+                int lastLine = textLayout.getLineCount() - 1;
+                truncated = textLayout.getEllipsisCount(lastLine) > 0
+                    || textLayout.getLineEnd(lastLine) < descriptionView.getText().length();
+            }
+            descriptionToggle.setVisibility(truncated ? View.VISIBLE : View.GONE);
+        });
+    }
+
+    private void toggleDescription() {
+        descriptionExpanded = !descriptionExpanded;
+        descriptionView.setMaxLines(descriptionExpanded ? Integer.MAX_VALUE : 3);
+        descriptionToggle.setText(descriptionExpanded ? R.string.jmcomic_show_less : R.string.jmcomic_show_more);
+    }
+
+    private void bindMetadata(TextView view, List<String> values, int formatResource, String separator) {
+        if (values.isEmpty()) {
+            view.setVisibility(View.GONE);
+            return;
+        }
+        view.setText(getString(formatResource, android.text.TextUtils.join(separator, values)));
+        view.setVisibility(View.VISIBLE);
     }
 
     private void loadReadingProgress(int requestGeneration) {

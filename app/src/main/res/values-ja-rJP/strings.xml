@@ -913,4 +913,8 @@
     <string name="jmcomic_next_chapter">次の話</string>
     <string name="jmcomic_page_number_format">%1$dページ</string>
     <string name="jmcomic_continue_at_format">%1$sの%2$sから続きを読む</string>
+    <string name="jmcomic_show_more">続きを読む</string>
+    <string name="jmcomic_show_less">閉じる</string>
+    <string name="jmcomic_authors_format">作者：%1$s</string>
+    <string name="jmcomic_tags_format">タグ · %1$s</string>
 </resources>

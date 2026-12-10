@@ -913,4 +913,8 @@
     <string name="jmcomic_next_chapter">下一话</string>
     <string name="jmcomic_page_number_format">第 %1$d 页</string>
     <string name="jmcomic_continue_at_format">继续阅读：%1$s，%2$s</string>
+    <string name="jmcomic_show_more">展开</string>
+    <string name="jmcomic_show_less">收起</string>
+    <string name="jmcomic_authors_format">作者：%1$s</string>
+    <string name="jmcomic_tags_format">标签 · %1$s</string>
 </resources>

@@ -922,4 +922,8 @@
     <string name="jmcomic_next_chapter">Следующая глава</string>
     <string name="jmcomic_page_number_format">Страница %1$d</string>
     <string name="jmcomic_continue_at_format">Продолжить с %1$s, %2$s</string>
+    <string name="jmcomic_show_more">Показать больше</string>
+    <string name="jmcomic_show_less">Показать меньше</string>
+    <string name="jmcomic_authors_format">Автор: %1$s</string>
+    <string name="jmcomic_tags_format">Теги · %1$s</string>
 </resources>

@@ -101,6 +101,9 @@ public final class JmExploreActivity extends BaseActivity {
         workAdapter = new JmWorkAdapter(works, work -> {
             android.content.Intent intent = new android.content.Intent(this, JmDetailActivity.class);
             intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, work.key().nativeId());
+            intent.putExtra(JmDetailActivity.EXTRA_TITLE, work.title());
+            intent.putExtra(JmDetailActivity.EXTRA_COVER_URL,
+                work.cover() == null ? null : work.cover().toString());
             startActivity(intent);
         });
         recycler.setAdapter(workAdapter);

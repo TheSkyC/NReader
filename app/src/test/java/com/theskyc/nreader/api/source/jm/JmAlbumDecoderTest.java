@@ -22,6 +22,8 @@ public class JmAlbumDecoderTest {
     public void decodesSeriesUsingNativeIdsAndProviderSortOrder() throws JSONException {
         JSONObject payload = new JSONObject(
             "{\"id\":\"100\",\"name\":\"Series\",\"series_id\":\"0\",\"total_views\":\"0\",\"likes\":17,"
+                + "\"description\":\"<p>Summary</p>\",\"author\":[\"Author A\",\"Author B\"],"
+                + "\"tags\":[\"tag one\",\"tag two\",\"tag one\"],"
                 + "\"series\":[{\"id\":\"10003\",\"name\":\"Special\",\"sort\":\"3\"},"
                 + "{\"id\":\"10001\",\"name\":\"First\",\"sort\":\"1\"},"
                 + "{\"id\":\"10002\",\"name\":\"Second\",\"sort\":\"2\"}]}");
@@ -31,6 +33,9 @@ public class JmAlbumDecoderTest {
         assertEquals(Long.valueOf(0), detail.views());
         assertEquals(Long.valueOf(17), detail.likes());
         assertNull(detail.comments());
+        assertEquals("<p>Summary</p>", detail.description());
+        assertEquals(java.util.Arrays.asList("Author A", "Author B"), detail.authors());
+        assertEquals(java.util.Arrays.asList("tag one", "tag two"), detail.tags());
         assertEquals(DirectorySnapshot.WorkShape.SERIALIZED, detail.directory().workShape());
         assertEquals("10001", detail.directory().units().get(0).key().nativeId());
         assertEquals("10002", detail.directory().units().get(1).key().nativeId());
