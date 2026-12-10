@@ -6,6 +6,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 
 import android.os.CancellationSignal;
+import android.net.Uri;
 
 import com.theskyc.nreader.api.source.PageReference;
 import com.theskyc.nreader.api.source.SourceId;
@@ -18,7 +19,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.io.File;
 import java.util.Arrays;
 
 @RunWith(RobolectricTestRunner.class)
@@ -29,19 +29,19 @@ public class ReaderSessionTest {
         UnitKey unitKey = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "work-1"), "chapter-2");
         SourcePageManifest manifest = new SourcePageManifest(unitKey, SourcePageManifest.Coverage.COMPLETE,
             Arrays.asList(new PageReference(1, "001.jpg"), new PageReference(2, "002.jpg")));
-        File expectedFile = new File("page.jpg");
+        Uri expectedUri = Uri.parse("https://pages.example/page.jpg");
         PageReference[] acquiredPage = new PageReference[1];
         CancellationSignal[] receivedSignal = new CancellationSignal[1];
         ReaderSession session = new ReaderSession(unitKey, "Chapter 2", manifest, (page, signal) -> {
             acquiredPage[0] = page;
             receivedSignal[0] = signal;
-            return expectedFile;
+            return ReaderPage.remote(expectedUri);
         });
         CancellationSignal signal = new CancellationSignal();
 
         assertEquals(2, session.pageCount());
         assertEquals("Chapter 2", session.title());
-        assertSame(expectedFile, session.acquirePage(1, signal));
+        assertSame(expectedUri, session.acquirePage(1, signal).remoteUri());
         assertEquals(new PageReference(2, "002.jpg"), acquiredPage[0]);
         assertSame(signal, receivedSignal[0]);
     }
@@ -54,9 +54,10 @@ public class ReaderSessionTest {
             Arrays.asList(new PageReference(1, "001.jpg")));
 
         assertThrows(IllegalArgumentException.class,
-            () -> new ReaderSession(otherUnit, "Chapter 3", manifest, (page, signal) -> new File("unused")));
+            () -> new ReaderSession(otherUnit, "Chapter 3", manifest,
+                (page, signal) -> ReaderPage.remote(Uri.parse("https://pages.example/unused"))));
         ReaderSession session = new ReaderSession(unitKey, "Chapter 2", manifest,
-            (page, signal) -> new File("unused"));
+            (page, signal) -> ReaderPage.remote(Uri.parse("https://pages.example/unused")));
         assertThrows(IndexOutOfBoundsException.class, () -> session.pageAt(-1));
         assertThrows(IndexOutOfBoundsException.class, () -> session.pageAt(1));
     }

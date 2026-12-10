@@ -9,7 +9,6 @@ import com.theskyc.nreader.api.source.PageReference;
 import com.theskyc.nreader.api.source.SourcePageManifest;
 import com.theskyc.nreader.api.source.UnitKey;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.Objects;
 
@@ -60,7 +59,7 @@ public final class ReaderSession {
     }
 
     @NonNull
-    public File acquirePage(int zeroBasedPosition, @NonNull CancellationSignal cancellationSignal)
+    public ReaderPage acquirePage(int zeroBasedPosition, @NonNull CancellationSignal cancellationSignal)
         throws IOException {
         Objects.requireNonNull(cancellationSignal, "cancellationSignal");
         return Objects.requireNonNull(pageAcquirer.acquire(pageAt(zeroBasedPosition), cancellationSignal),
