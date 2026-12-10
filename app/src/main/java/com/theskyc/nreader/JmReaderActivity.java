@@ -46,6 +46,8 @@ public final class JmReaderActivity extends BaseActivity {
     private static final ExecutorService REQUESTS = Executors.newFixedThreadPool(2);
     private static final String PAGE_STATE = "jm.reader.page";
     private static final String UNIT_INDEX_STATE = "jm.reader.unit_index";
+    private static final String UNIT_ID_STATE = "jm.reader.unit_id";
+    private static final String UNIT_TITLE_STATE = "jm.reader.unit_title";
 
     private final AtomicInteger generation = new AtomicInteger();
     private JmComicSource source;
@@ -87,13 +89,20 @@ public final class JmReaderActivity extends BaseActivity {
             : savedInstanceState.getInt(UNIT_INDEX_STATE, 0);
         if (unitIds == null || unitTitles == null || unitIds.size() != unitTitles.size()
             || unitIndex < 0 || unitIndex >= unitIds.size()
-            || unitId == null || !unitId.equals(unitIds.get(unitIndex))) {
+            || unitIds.get(unitIndex) == null) {
             unitIds = null;
             unitTitles = null;
             unitIndex = 0;
         } else if (savedInstanceState != null) {
-            unitId = unitIds.get(unitIndex);
-            unitTitle = unitTitles.get(unitIndex);
+            String restoredUnitId = savedInstanceState.getString(UNIT_ID_STATE);
+            String indexedUnitId = unitIds.get(unitIndex);
+            unitId = indexedUnitId.equals(restoredUnitId) ? restoredUnitId : indexedUnitId;
+            String restoredTitle = savedInstanceState.getString(UNIT_TITLE_STATE);
+            unitTitle = restoredTitle == null ? unitTitles.get(unitIndex) : restoredTitle;
+        } else if (unitId == null || !unitId.equals(unitIds.get(unitIndex))) {
+            unitIds = null;
+            unitTitles = null;
+            unitIndex = 0;
         }
         Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
         toolbar.setTitle(unitTitle == null ? getString(R.string.jmcomic_explore) : unitTitle);
@@ -124,6 +133,8 @@ public final class JmReaderActivity extends BaseActivity {
         super.onSaveInstanceState(outState);
         outState.putInt(PAGE_STATE, pager == null ? restoredPage : pager.getCurrentItem());
         outState.putInt(UNIT_INDEX_STATE, unitIndex);
+        if (unitId != null) outState.putString(UNIT_ID_STATE, unitId);
+        if (unitTitle != null) outState.putString(UNIT_TITLE_STATE, unitTitle);
     }
 
     @Override
