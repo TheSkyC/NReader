@@ -10,6 +10,7 @@ import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.recyclerview.widget.RecyclerView;
@@ -21,6 +22,7 @@ import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
@@ -125,12 +127,12 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
 
     private void showActions(View anchor, Comment comment) {
         boolean deleteAllowed = deletable(comment);
+        String identity = AuthStore.activeIdentity(anchor.getContext());
+        long generation = AuthStore.identityGeneration();
         ContextActionMenu menu = new ContextActionMenu(anchor,
             anchor.getResources().getString(R.string.context_comment_actions));
         menu.action(R.string.context_copy_comment, () -> copyComment(anchor, comment));
-        if (deleteAllowed) {
-            String identity = AuthStore.activeIdentity(anchor.getContext());
-            long generation = AuthStore.identityGeneration();
+        if (deleteAllowed && (deleteComment != null || identity != null)) {
             menu.action(R.string.context_delete_comment, () -> {
                 if (!deleteAllowed || !deletable(comment)
                     || !java.util.Objects.equals(identity, AuthStore.activeIdentity(anchor.getContext()))
@@ -141,7 +143,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
                         "context-account-changed", 3000, false, null, null));
                     return;
                 }
-                delete(comment);
+                delete(comment, identity, generation);
             });
         }
         menu.show();
@@ -156,14 +158,24 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     }
 
     private void delete(Comment comment) {
+        delete(comment, AuthStore.activeIdentity(context), AuthStore.identityGeneration());
+    }
+
+    private void delete(Comment comment, @Nullable String expectedIdentity, long expectedGeneration) {
         if (!deletable(comment)) return;
         if (deleteComment != null) {
             deleteComment.accept(comment);
             return;
         }
         String submitUrl = String.format(Locale.US, Utility.getApiBaseUrl() + "comments/%d", comment.getId());
+        Request.Builder request = new Request.Builder().url(submitUrl).delete();
+        if (expectedIdentity != null) {
+            request.tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(
+                expectedIdentity, () -> expectedGeneration == AuthStore.identityGeneration()
+                    && java.util.Objects.equals(expectedIdentity, AuthStore.activeIdentity(context))));
+        }
         CommentMutationClient.noAutomaticMutationReplay(Global.getClient(context))
-            .newCall(new Request.Builder().url(submitUrl).delete().build())
+            .newCall(request.build())
             .enqueue(new Callback() {
                 @Override
                 public void onFailure(@NonNull Call call, @NonNull IOException e) {
