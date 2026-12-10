@@ -43,6 +43,7 @@ public class MainActivityRequestTest {
         Global.initFromShared(app);
         OkHttpClient previous = Global.client;
         AtomicInteger listRequests = new AtomicInteger();
+        long requestWindowStart = System.currentTimeMillis();
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
             if ("/api/v2/galleries".equals(chain.request().url().encodedPath())) {
                 listRequests.incrementAndGet();
@@ -64,10 +65,21 @@ public class MainActivityRequestTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(1, listRequests.get());
                 android.widget.TextView message = activity.findViewById(R.id.content_state_message);
-                String time = android.text.format.DateUtils.formatDateTime(activity,
-                    System.currentTimeMillis() + 60000, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                        | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                assertEquals(activity.getString(R.string.api_rate_limited_until, time), message.getText().toString());
+                long requestWindowEnd = System.currentTimeMillis();
+                long firstMinute = (requestWindowStart + 60000) / 60000 * 60000;
+                long lastMinute = (requestWindowEnd + 60000) / 60000 * 60000;
+                boolean retryTimeMatches = false;
+                for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += 60000) {
+                    String time = android.text.format.DateUtils.formatDateTime(activity, retryTime,
+                        android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    if (activity.getString(R.string.api_rate_limited_until, time)
+                        .contentEquals(message.getText())) {
+                        retryTimeMatches = true;
+                        break;
+                    }
+                }
+                assertTrue("Retry time should reflect the request's one-minute rate limit", retryTimeMatches);
                 assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.content_state_action).getVisibility());
             }
         } finally {
