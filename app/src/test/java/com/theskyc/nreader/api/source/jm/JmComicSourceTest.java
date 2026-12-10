@@ -82,12 +82,13 @@ public class JmComicSourceTest {
         assertEquals("0", api.lastParameters.get("page"));
         assertEquals("20002", plan.manifest().unitKey().nativeId());
         assertEquals("?v=3", plan.cacheSuffix());
+        assertEquals("cdn-msp2.jmapiproxy3.cc", plan.imageOrigin().host());
     }
 
     private static final class FixtureApi implements JmApiAccess {
         private static final String CHAPTER_TEMPLATE = "<script>"
             + "let result = {\"images\":[\"0001.jpg\"]};"
-            + "const config = {\"imghost\":\"https://images.example\",\"jmid\":\"20002\",\"cache\":\"?v=3\"};"
+            + "const config = {\"imghost\":\"https://cdn-msp2.jmapiproxy3.cc\",\"jmid\":\"20002\",\"cache\":\"?v=3\"};"
             + "var aid = 200; let scramble_id = 123; const speed = '0';"
             + "</script>";
         final Map<JmApiEndpoint, JmApiResult> results = new LinkedHashMap<>();
@@ -118,7 +119,7 @@ public class JmComicSourceTest {
 
         @Override
         public HttpUrl imageOrigin(CancellationSignal cancellationSignal) {
-            return HttpUrl.get("https://images.example/");
+            return HttpUrl.get("https://cdn-msp2.jmapiproxy3.cc/");
         }
     }
 }

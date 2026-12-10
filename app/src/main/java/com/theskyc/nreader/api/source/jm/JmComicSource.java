@@ -87,9 +87,8 @@ public final class JmComicSource {
         parameters.put("page", "0");
         parameters.put("app_img_shunt", "1");
         parameters.put("express", "off");
-        okhttp3.HttpUrl imageOrigin = api.imageOrigin(cancellationSignal);
         String html = api.template(parameters, cancellationSignal);
-        return JmChapterTemplateParser.parse(html, workId, photoId, imageOrigin);
+        return JmChapterTemplateParser.parse(html, workId, photoId);
     }
 
     public long downloadPage(@NonNull JmChapterAccessPlan plan, int oneBasedOrdinal,

@@ -85,9 +85,8 @@ public class JmPageImageProcessorTest {
 
     private static JmChapterAccessPlan plan(int photoId, int scrambleId) {
         String html = "<script>let result = {\"images\":[\"page.png\"]};"
-            + "const config = {\"imghost\":\"https://images.example\",\"jmid\":\"" + photoId + "\",\"cache\":\"\"};"
+            + "const config = {\"imghost\":\"https://cdn-msp.jmapiproxy1.cc\",\"jmid\":\"" + photoId + "\",\"cache\":\"\"};"
             + "var aid = 200; let scramble_id = " + scrambleId + "; const speed = '0';</script>";
-        return JmChapterTemplateParser.parse(html, "200", Integer.toString(photoId),
-            HttpUrl.get("https://images.example/"));
+        return JmChapterTemplateParser.parse(html, "200", Integer.toString(photoId));
     }
 }
