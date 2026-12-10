@@ -913,4 +913,5 @@
     <string name="jmcomic_page_count_format">%1$d sayfa</string>
     <string name="jmcomic_page_indicator">%2$d sayfanın %1$d. sayfası</string>
     <string name="jmcomic_page_load_failed">Bu sayfa yüklenemedi.</string>
+    <string name="jmcomic_next_chapter">Sonraki bölüm</string>
 </resources>

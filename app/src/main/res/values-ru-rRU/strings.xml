@@ -919,4 +919,5 @@
     <string name="jmcomic_page_count_format">%1$d стр.</string>
     <string name="jmcomic_page_indicator">Страница %1$d из %2$d</string>
     <string name="jmcomic_page_load_failed">Не удалось загрузить эту страницу.</string>
+    <string name="jmcomic_next_chapter">Следующая глава</string>
 </resources>

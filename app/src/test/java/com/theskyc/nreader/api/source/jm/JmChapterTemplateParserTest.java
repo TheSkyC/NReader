@@ -63,9 +63,16 @@ public class JmChapterTemplateParserTest {
     }
 
     @Test
-    public void rejectsMismatchedParentUnsafeNamesAndCacheSuffix() {
-        assertThrows(IllegalArgumentException.class,
-            () -> parse(TEMPLATE, "201", "20002"));
+    public void keepsTemplateAlbumIdSeparateFromWorkIdentity() {
+        JmChapterAccessPlan plan = parse(TEMPLATE.replace("var aid = 200;", "var aid = 300000;"),
+            "201", "20002");
+
+        assertEquals("201", plan.manifest().unitKey().workKey().nativeId());
+        assertEquals("20002", plan.manifest().unitKey().nativeId());
+    }
+
+    @Test
+    public void rejectsUnsafeNamesAndCacheSuffix() {
         assertThrows(IllegalArgumentException.class,
             () -> parse(TEMPLATE.replace("0001.jpg", "../page.jpg"), "200", "20002"));
         assertThrows(IllegalArgumentException.class,

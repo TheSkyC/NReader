@@ -162,6 +162,18 @@ public final class JmDetailActivity extends BaseActivity {
             title = getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
         }
         intent.putExtra(JmReaderActivity.EXTRA_UNIT_TITLE, title);
+        ArrayList<String> unitIds = new ArrayList<>();
+        ArrayList<String> unitTitles = new ArrayList<>();
+        for (int index = 0; index < units.size(); index++) {
+            ReadingUnit readingUnit = units.get(index);
+            unitIds.add(readingUnit.key().nativeId());
+            String unitTitle = readingUnit.title();
+            unitTitles.add(unitTitle == null || unitTitle.trim().isEmpty()
+                ? getString(R.string.jmcomic_chapter_format, index + 1) : unitTitle);
+        }
+        intent.putStringArrayListExtra(JmReaderActivity.EXTRA_UNIT_IDS, unitIds);
+        intent.putStringArrayListExtra(JmReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
+        intent.putExtra(JmReaderActivity.EXTRA_UNIT_INDEX, units.indexOf(unit));
         startActivity(intent);
     }
 

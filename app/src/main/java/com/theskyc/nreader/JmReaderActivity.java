@@ -30,6 +30,7 @@ import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,8 +40,12 @@ public final class JmReaderActivity extends BaseActivity {
     public static final String EXTRA_WORK_ID = "jm.reader.work_id";
     public static final String EXTRA_UNIT_ID = "jm.reader.unit_id";
     public static final String EXTRA_UNIT_TITLE = "jm.reader.unit_title";
+    public static final String EXTRA_UNIT_IDS = "jm.reader.unit_ids";
+    public static final String EXTRA_UNIT_TITLES = "jm.reader.unit_titles";
+    public static final String EXTRA_UNIT_INDEX = "jm.reader.unit_index";
     private static final ExecutorService REQUESTS = Executors.newFixedThreadPool(2);
     private static final String PAGE_STATE = "jm.reader.page";
+    private static final String UNIT_INDEX_STATE = "jm.reader.unit_index";
 
     private final AtomicInteger generation = new AtomicInteger();
     private JmComicSource source;
@@ -48,8 +53,12 @@ public final class JmReaderActivity extends BaseActivity {
     private String unitId;
     private String unitTitle;
     private int restoredPage;
+    private ArrayList<String> unitIds;
+    private ArrayList<String> unitTitles;
+    private int unitIndex;
     private ViewPager2 pager;
     private TextView indicator;
+    private MaterialButton nextChapterButton;
     private View stateView;
     private ProgressBar stateProgress;
     private TextView stateError;
@@ -71,6 +80,21 @@ public final class JmReaderActivity extends BaseActivity {
         unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
         restoredPage = savedInstanceState == null ? 0 : savedInstanceState.getInt(PAGE_STATE, 0);
+        unitIds = getIntent().getStringArrayListExtra(EXTRA_UNIT_IDS);
+        unitTitles = getIntent().getStringArrayListExtra(EXTRA_UNIT_TITLES);
+        unitIndex = savedInstanceState == null
+            ? getIntent().getIntExtra(EXTRA_UNIT_INDEX, 0)
+            : savedInstanceState.getInt(UNIT_INDEX_STATE, 0);
+        if (unitIds == null || unitTitles == null || unitIds.size() != unitTitles.size()
+            || unitIndex < 0 || unitIndex >= unitIds.size()
+            || unitId == null || !unitId.equals(unitIds.get(unitIndex))) {
+            unitIds = null;
+            unitTitles = null;
+            unitIndex = 0;
+        } else if (savedInstanceState != null) {
+            unitId = unitIds.get(unitIndex);
+            unitTitle = unitTitles.get(unitIndex);
+        }
         Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
         toolbar.setTitle(unitTitle == null ? getString(R.string.jmcomic_explore) : unitTitle);
         setSupportActionBar(toolbar);
@@ -79,6 +103,7 @@ public final class JmReaderActivity extends BaseActivity {
 
         pager = findViewById(R.id.jm_reader_pages);
         indicator = findViewById(R.id.jm_reader_indicator);
+        nextChapterButton = findViewById(R.id.jm_reader_next_chapter);
         stateView = findViewById(R.id.jm_reader_state);
         stateProgress = findViewById(R.id.jm_reader_progress);
         stateError = findViewById(R.id.jm_reader_error);
@@ -89,6 +114,7 @@ public final class JmReaderActivity extends BaseActivity {
         pager.setAdapter(pageAdapter);
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
+        nextChapterButton.setOnClickListener(view -> openNextChapter());
         if (workId == null || unitId == null) showPlanError();
         else resolveManifest();
     }
@@ -97,6 +123,7 @@ public final class JmReaderActivity extends BaseActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt(PAGE_STATE, pager == null ? restoredPage : pager.getCurrentItem());
+        outState.putInt(UNIT_INDEX_STATE, unitIndex);
     }
 
     @Override
@@ -118,11 +145,15 @@ public final class JmReaderActivity extends BaseActivity {
         int requestGeneration = generation.incrementAndGet();
         CancellationSignal signal = new CancellationSignal();
         planSignal = signal;
+        String requestWorkId = workId;
+        String requestUnitId = unitId;
+        String requestUnitTitle = unitTitle;
+        nextChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {
             JmChapterAccessPlan plan;
             try {
-                plan = source.pagePlan(workId, unitId, signal);
+                plan = source.pagePlan(requestWorkId, requestUnitId, signal);
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
@@ -139,7 +170,7 @@ public final class JmReaderActivity extends BaseActivity {
                 int oldPageCount = session == null ? 0 : session.pageCount();
                 session = null;
                 if (oldPageCount > 0) pageAdapter.notifyItemRangeRemoved(0, oldPageCount);
-                session = new ReaderSession(manifest.unitKey(), unitTitle == null ? "" : unitTitle,
+                session = new ReaderSession(manifest.unitKey(), requestUnitTitle == null ? "" : requestUnitTitle,
                     manifest, acquirer);
                 planSignal = null;
                 pager.setVisibility(View.VISIBLE);
@@ -176,6 +207,20 @@ public final class JmReaderActivity extends BaseActivity {
         }
         indicator.setText(getString(R.string.jmcomic_page_indicator,
             position + 1, current.pageCount()));
+        nextChapterButton.setVisibility(position == current.pageCount() - 1
+            && unitIds != null && unitIndex + 1 < unitIds.size() ? View.VISIBLE : View.GONE);
+    }
+
+    private void openNextChapter() {
+        if (unitIds == null || unitTitles == null || unitIndex + 1 >= unitIds.size()
+            || unitIds.size() != unitTitles.size()) return;
+        unitIndex++;
+        unitId = unitIds.get(unitIndex);
+        unitTitle = unitTitles.get(unitIndex);
+        restoredPage = 0;
+        Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
+        toolbar.setTitle(unitTitle);
+        resolveManifest();
     }
 
     private final class PageAdapter extends RecyclerView.Adapter<PageAdapter.PageHolder> {

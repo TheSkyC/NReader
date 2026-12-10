@@ -913,4 +913,5 @@
     <string name="jmcomic_page_count_format">%1$d páginas</string>
     <string name="jmcomic_page_indicator">Página %1$d de %2$d</string>
     <string name="jmcomic_page_load_failed">No se pudo cargar esta página.</string>
+    <string name="jmcomic_next_chapter">Siguiente capítulo</string>
 </resources>

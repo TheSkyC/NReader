@@ -41,11 +41,11 @@ public final class JmChapterTemplateParser {
         if (images == null || images.length() == 0 || images.length() > MAX_PAGES) throw malformed("result.images");
 
         String chapterId = JmAlbumDecoder.validatedId(config.opt("jmid"));
-        String albumId = JmAlbumDecoder.validatedId(assignedInteger(html, "aid"));
+        assignedInteger(html, "aid");
         int scrambleId = assignedInteger(html, "scramble_id");
         String cacheSuffix = requiredString(config, "cache");
-        if (!chapterId.equals(photoId) || !albumId.equals(workId)
-            || !SAFE_CACHE_SUFFIX.matcher(cacheSuffix).matches()) throw malformed("chapter identity or cache suffix");
+        if (!chapterId.equals(photoId)) throw malformed("chapter identity");
+        if (!SAFE_CACHE_SUFFIX.matcher(cacheSuffix).matches()) throw malformed("cache suffix");
         JSONObject imageSettings = new JSONObject();
         try {
             imageSettings.put("img_host", requiredString(config, "imghost"));
