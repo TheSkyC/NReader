@@ -17,6 +17,8 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.Authenticator;
 import okhttp3.Call;
@@ -36,6 +38,7 @@ final class JmApiTransport {
 
     private final OkHttpClient client;
     private final Set<String> trustedOrigins;
+    private final Semaphore requestGate = new Semaphore(1, true);
 
     JmApiTransport(@NonNull OkHttpClient baseClient, @NonNull Set<HttpUrl> trustedOrigins) {
         Objects.requireNonNull(baseClient, "baseClient");
@@ -72,6 +75,16 @@ final class JmApiTransport {
         if (timestampSeconds <= 0) throw new IllegalArgumentException("Invalid JM request timestamp");
 
         Request request = buildRequest(origin, endpoint, parameters, timestampSeconds);
+        acquireRequestGate(cancellationSignal);
+        try {
+            return execute(request, endpoint, timestampSeconds, cancellationSignal);
+        } finally {
+            requestGate.release();
+        }
+    }
+
+    private JmApiResult execute(Request request, JmApiEndpoint endpoint, long timestampSeconds,
+                               CancellationSignal cancellationSignal) throws IOException {
         Call call = client.newCall(request);
         cancellationSignal.setOnCancelListener(call::cancel);
         try (Response response = call.execute()) {
@@ -83,6 +96,21 @@ final class JmApiTransport {
             return decodeEnvelope(responseText, endpoint, timestampSeconds);
         } finally {
             cancellationSignal.setOnCancelListener(null);
+        }
+    }
+
+    private void acquireRequestGate(CancellationSignal cancellationSignal) throws IOException {
+        try {
+            while (!requestGate.tryAcquire(100, TimeUnit.MILLISECONDS)) {
+                if (cancellationSignal.isCanceled()) throw new IOException("JM request was cancelled");
+            }
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IOException("JM request was interrupted", error);
+        }
+        if (cancellationSignal.isCanceled()) {
+            requestGate.release();
+            throw new IOException("JM request was cancelled");
         }
     }
 
