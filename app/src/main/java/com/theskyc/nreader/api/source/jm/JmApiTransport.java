@@ -10,6 +10,10 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
 import java.util.Collections;
@@ -28,10 +32,12 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import com.theskyc.nreader.api.source.PageReference;
 
 /** Isolated, bounded transport for the anonymous JM API. Call from a worker thread. */
 final class JmApiTransport {
     private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+    private static final long MAX_IMAGE_BYTES = 50L * 1024 * 1024;
     private static final String API_VERSION = "2.1.7";
     private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36";
@@ -98,6 +104,110 @@ final class JmApiTransport {
         } finally {
             requestGate.release();
         }
+    }
+
+    long downloadPage(@NonNull JmChapterAccessPlan plan, @NonNull PageReference page,
+                      @NonNull Path destination, long maxBytes,
+                      @NonNull CancellationSignal cancellationSignal) throws IOException {
+        Objects.requireNonNull(plan, "plan");
+        Objects.requireNonNull(page, "page");
+        Objects.requireNonNull(destination, "destination");
+        Objects.requireNonNull(cancellationSignal, "cancellationSignal");
+        if (maxBytes < 1 || maxBytes > MAX_IMAGE_BYTES) throw new IllegalArgumentException("Invalid JM image size limit");
+        HttpUrl imageUrl = plan.imageUrl(page);
+        if (!imageUrl.isHttps() || !imageUrl.host().equals(plan.imageOrigin().host())
+            || imageUrl.port() != plan.imageOrigin().port()) throw new IOException("JM image URL is not trusted");
+        Request request = buildImageRequest(imageUrl, plan.imageOrigin());
+        acquireRequestGate(cancellationSignal);
+        try {
+            Path parent = destination.toAbsolutePath().getParent();
+            if (parent == null) throw new IOException("JM image destination is invalid");
+            Files.createDirectories(parent);
+            Path source = Files.createTempFile(parent, "nreader-jm-source-", ".part");
+            Files.delete(source);
+            try {
+                long transferred = executeImage(request, source, maxBytes, cancellationSignal);
+                JmPageImageProcessor.process(source, destination, plan, page, maxBytes, cancellationSignal);
+                return transferred;
+            } finally {
+                Files.deleteIfExists(source);
+            }
+        } finally {
+            requestGate.release();
+        }
+    }
+
+    static Request buildImageRequest(HttpUrl imageUrl, HttpUrl imageOrigin) {
+        if (!imageUrl.isHttps() || !imageOrigin.isHttps() || !imageUrl.host().equals(imageOrigin.host())
+            || imageUrl.port() != imageOrigin.port()) throw new IllegalArgumentException("JM image URL is not trusted");
+        return new Request.Builder().url(imageUrl).get()
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "image/webp,image/*;q=0.9,*/*;q=0.8")
+            .header("X-Requested-With", "com.JMComic3.app")
+            .header("Referer", imageOrigin.toString())
+            .build();
+    }
+
+    private long executeImage(Request request, Path destination, long maxBytes,
+                              CancellationSignal cancellationSignal) throws IOException {
+        Path parent = destination.toAbsolutePath().getParent();
+        if (parent == null) throw new IOException("JM image destination is invalid");
+        Files.createDirectories(parent);
+        Path temporary = Files.createTempFile(parent, "nreader-jm-", ".part");
+        Call call = client.newCall(request);
+        try {
+            cancellationSignal.setOnCancelListener(call::cancel);
+            try (Response response = call.execute()) {
+                if (cancellationSignal.isCanceled()) throw new IOException("JM request was cancelled");
+                if (response.code() != 200) throw new JmHttpStatusException(response.code());
+                ResponseBody body = response.body();
+                if (body == null) throw new IOException("JM response body is missing");
+                long expectedLength = body.contentLength();
+                if (expectedLength > maxBytes) throw new IOException("JM image exceeds its size limit");
+                long received = 0;
+                byte[] prefix = new byte[12];
+                int prefixLength = 0;
+                try (InputStream input = body.byteStream(); java.io.OutputStream output = Files.newOutputStream(temporary)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    while (true) {
+                        if (cancellationSignal.isCanceled()) throw new IOException("JM request was cancelled");
+                        int count = input.read(buffer);
+                        if (count < 0) break;
+                        received = Math.addExact(received, count);
+                        if (received > maxBytes) throw new IOException("JM image exceeds its size limit");
+                        int copyCount = Math.min(count, prefix.length - prefixLength);
+                        if (copyCount > 0) {
+                            System.arraycopy(buffer, 0, prefix, prefixLength, copyCount);
+                            prefixLength += copyCount;
+                        }
+                        output.write(buffer, 0, count);
+                    }
+                }
+                if (received == 0 || expectedLength >= 0 && received != expectedLength || !isSupportedImage(prefix, prefixLength)) {
+                    throw new IOException("JM image response is invalid");
+                }
+                try {
+                    Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
+                    Files.move(temporary, destination);
+                }
+                return received;
+            }
+        } finally {
+            cancellationSignal.setOnCancelListener(null);
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static boolean isSupportedImage(byte[] bytes, int length) {
+        boolean gif = length >= 6 && (new String(bytes, 0, 6, java.nio.charset.StandardCharsets.US_ASCII).equals("GIF87a")
+            || new String(bytes, 0, 6, java.nio.charset.StandardCharsets.US_ASCII).equals("GIF89a"));
+        boolean png = length >= 8 && bytes[0] == (byte) 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71
+            && bytes[4] == 13 && bytes[5] == 10 && bytes[6] == 26 && bytes[7] == 10;
+        boolean jpeg = length >= 3 && bytes[0] == (byte) 255 && bytes[1] == (byte) 216 && bytes[2] == (byte) 255;
+        boolean webp = length >= 12 && new String(bytes, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
+            && new String(bytes, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WEBP");
+        return gif || png || jpeg || webp;
     }
 
     private JmApiResult execute(Request request, JmApiEndpoint endpoint, long timestampSeconds,

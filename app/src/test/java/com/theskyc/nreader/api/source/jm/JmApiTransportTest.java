@@ -58,6 +58,20 @@ public class JmApiTransportTest {
     }
 
     @Test
+    public void buildsScopedImageRequestAndRejectsAnotherOrigin() {
+        HttpUrl origin = HttpUrl.get("https://images.example/");
+        okhttp3.Request request = JmApiTransport.buildImageRequest(
+            HttpUrl.get("https://images.example/media/photos/20002/0001.jpg?v=3"), origin);
+
+        assertEquals("images.example", request.url().host());
+        assertEquals("com.JMComic3.app", request.header("X-Requested-With"));
+        assertEquals("https://images.example/", request.header("Referer"));
+        assertTrue(request.header("Accept").contains("image/"));
+        assertThrows(IllegalArgumentException.class, () -> JmApiTransport.buildImageRequest(
+            HttpUrl.get("https://other.example/media/photos/20002/0001.jpg"), origin));
+    }
+
+    @Test
     public void isolatesCookiesAuthenticatorsAndInheritedInterceptors() {
         OkHttpClient original = new OkHttpClient.Builder()
             .cookieJar(new CookieJar() {

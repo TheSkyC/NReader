@@ -29,6 +29,17 @@ public class JmChapterTemplateParserTest {
         assertEquals("https://img.example/", plan.imageOrigin().toString());
         assertEquals("?v=3", plan.cacheSuffix());
         assertEquals(220980, plan.scrambleId());
+        assertEquals("https://img.example/media/photos/20002/0001.jpg?v=3",
+            plan.imageUrl(plan.manifest().pages().pages().get(0)).toString());
+    }
+
+    @Test
+    public void rejectsPageReferencesFromAnotherManifest() {
+        JmChapterAccessPlan first = parse(TEMPLATE, "200", "20002");
+        JmChapterAccessPlan second = parse(TEMPLATE.replace("0001.jpg", "0002.jpg"), "200", "20002");
+
+        assertThrows(IllegalArgumentException.class,
+            () -> first.imageUrl(second.manifest().pages().pages().get(0)));
     }
 
     @Test

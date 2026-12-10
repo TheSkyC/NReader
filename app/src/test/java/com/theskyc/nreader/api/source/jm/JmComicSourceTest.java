@@ -16,7 +16,9 @@ import org.robolectric.annotation.Config;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.nio.file.Path;
 
+import com.theskyc.nreader.api.source.PageReference;
 import okhttp3.HttpUrl;
 
 @RunWith(RobolectricTestRunner.class)
@@ -106,6 +108,12 @@ public class JmComicSourceTest {
             lastEndpoint = JmApiEndpoint.TEMPLATE;
             lastParameters = new LinkedHashMap<>(parameters);
             return CHAPTER_TEMPLATE;
+        }
+
+        @Override
+        public long downloadPage(JmChapterAccessPlan plan, PageReference page, Path destination,
+                                 long maxBytes, CancellationSignal cancellationSignal) {
+            return 1L;
         }
 
         @Override

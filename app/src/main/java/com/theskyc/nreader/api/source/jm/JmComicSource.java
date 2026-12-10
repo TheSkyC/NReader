@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -89,6 +90,16 @@ public final class JmComicSource {
         okhttp3.HttpUrl imageOrigin = api.imageOrigin(cancellationSignal);
         String html = api.template(parameters, cancellationSignal);
         return JmChapterTemplateParser.parse(html, workId, photoId, imageOrigin);
+    }
+
+    public long downloadPage(@NonNull JmChapterAccessPlan plan, int oneBasedOrdinal,
+                             @NonNull Path destination, long maxBytes,
+                             @NonNull CancellationSignal cancellationSignal) throws IOException {
+        if (oneBasedOrdinal < 1 || oneBasedOrdinal > plan.manifest().pages().pages().size()) {
+            throw new IllegalArgumentException("Invalid JM page ordinal");
+        }
+        return api.downloadPage(plan, plan.manifest().pages().pages().get(oneBasedOrdinal - 1),
+            destination, maxBytes, cancellationSignal);
     }
 
     private static boolean containsControl(String value) {

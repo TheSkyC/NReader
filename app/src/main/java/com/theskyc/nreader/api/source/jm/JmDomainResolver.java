@@ -16,7 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.LongSupplier;
+import java.nio.file.Path;
 
+import com.theskyc.nreader.api.source.PageReference;
 import okhttp3.HttpUrl;
 
 /** Resolves provider API mirrors and the separately advertised image origin. */
@@ -107,6 +109,13 @@ final class JmDomainResolver implements JmApiAccess {
             }
         }
         throw lastFailure == null ? new java.io.IOException("No JM API origin is available") : lastFailure;
+    }
+
+    @Override
+    public long downloadPage(@NonNull JmChapterAccessPlan plan, @NonNull PageReference page,
+                             @NonNull Path destination, long maxBytes,
+                             @NonNull CancellationSignal cancellationSignal) throws java.io.IOException {
+        return transport.downloadPage(plan, page, destination, maxBytes, cancellationSignal);
     }
 
     static HttpUrl parseImageOrigin(JSONObject settings) {
