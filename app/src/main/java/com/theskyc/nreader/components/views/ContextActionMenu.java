@@ -114,13 +114,22 @@ public final class ContextActionMenu {
         TextView heading = new TextView(anchor.getContext());
         heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
         heading.setText(title);
-        heading.setPadding(dp(16), dp(8), dp(16), dp(8));
+        heading.setPadding(dp(16), dp(10), dp(16), dp(10));
         ViewCompat.setAccessibilityHeading(heading, true);
         content.addView(heading, rowParams());
+        View divider = new View(anchor.getContext());
+        divider.setBackgroundColor(MaterialColors.getColor(anchor,
+            com.google.android.material.R.attr.colorOutlineVariant));
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        dividerParams.setMargins(dp(8), dp(4), dp(8), dp(4));
+        content.addView(divider, dividerParams);
         for (Action action : actions) {
             MaterialButton button = new MaterialButton(anchor.getContext());
             style(button, action);
-            content.addView(button, rowParams());
+            LinearLayout.LayoutParams actionParams = rowParams();
+            actionParams.setMargins(0, dp(2), 0, dp(2));
+            content.addView(button, actionParams);
         }
         int availableWidth = initialWindow.width() - dp(16);
         content.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
@@ -185,7 +194,7 @@ public final class ContextActionMenu {
         button.setText(action.label);
         button.setAllCaps(false);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setMinHeight(dp(48));
+        button.setMinHeight(dp(52));
         button.setCheckable(true);
         button.setChecked(action.selected);
         int accent = MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary);
