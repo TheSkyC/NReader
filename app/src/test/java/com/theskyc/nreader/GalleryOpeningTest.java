@@ -615,23 +615,32 @@ public class GalleryOpeningTest {
                 assertEquals("Updated", ((Gallery) ReflectionHelpers.getField(activity, "gallery")).getTitle());
                 assertEquals(title, activity.getTitle().toString());
                 assertEquals(title, ((android.widget.TextView) activity.findViewById(R.id.gallery_title)).getText().toString());
-                activity.findViewById(R.id.toolbar).performLongClick();
                 android.content.ClipboardManager clipboard = activity.getSystemService(android.content.ClipboardManager.class);
-                assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                copyTitleFromMenu(activity.findViewById(R.id.toolbar), title, clipboard);
 
                 controller.recreate();
                 GalleryActivity recreated = controller.get();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(title, recreated.getTitle().toString());
                 assertEquals(title, ((android.widget.TextView) recreated.findViewById(R.id.gallery_title)).getText().toString());
-                recreated.findViewById(R.id.toolbar).performLongClick();
-                assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                copyTitleFromMenu(recreated.findViewById(R.id.toolbar), title, clipboard);
             } finally {
                 release.countDown();
             }
         } finally {
             Global.client = previous;
         }
+    }
+
+    private static void copyTitleFromMenu(View toolbar, String title,
+                                          android.content.ClipboardManager clipboard) {
+        assertTrue(toolbar.performLongClick());
+        java.util.List<com.google.android.material.button.MaterialButton> actions =
+            ContextMenuTestSupport.actions(toolbar);
+        assertEquals(toolbar.getResources().getString(R.string.context_copy_title),
+            actions.get(0).getText().toString());
+        actions.get(0).performClick();
+        assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
     }
 
     @Test
