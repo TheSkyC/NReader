@@ -69,6 +69,16 @@ public final class JmComicSource {
         return result.isMissing() ? null : JmAlbumDecoder.decode(result.data(), id);
     }
 
+    @Nullable
+    public JmChapterManifest pages(@NonNull String nativeWorkId, @NonNull String nativePhotoId,
+                                   @NonNull CancellationSignal cancellationSignal) throws IOException {
+        String workId = JmAlbumDecoder.validatedId(Objects.requireNonNull(nativeWorkId, "nativeWorkId"));
+        String photoId = JmAlbumDecoder.validatedId(Objects.requireNonNull(nativePhotoId, "nativePhotoId"));
+        JmApiResult result = api.get(JmApiEndpoint.CHAPTER,
+            java.util.Collections.singletonMap("id", photoId), cancellationSignal);
+        return result.isMissing() ? null : JmChapterDecoder.decode(result.data(), workId, photoId);
+    }
+
     private static boolean containsControl(String value) {
         for (int index = 0; index < value.length(); index++) {
             if (Character.isISOControl(value.charAt(index))) return true;
