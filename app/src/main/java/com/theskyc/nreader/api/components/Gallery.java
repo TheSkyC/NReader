@@ -13,6 +13,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.api.SimpleGallery;
+import com.theskyc.nreader.api.source.LegacyNhentaiIdentity;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagStatus;
@@ -288,6 +291,16 @@ public class Gallery extends GenericGallery {
     @Override
     public int getId() {
         return galleryData.getId();
+    }
+
+    @Nullable
+    public WorkKey getSourceWorkKey() {
+        return LegacyNhentaiIdentity.workKey(getId());
+    }
+
+    @Nullable
+    public UnitKey getSourceUnitKey() {
+        return LegacyNhentaiIdentity.unitKey(getId());
     }
 
     public TagList getTags() {

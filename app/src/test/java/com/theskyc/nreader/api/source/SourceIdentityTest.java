@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
@@ -19,6 +20,19 @@ public class SourceIdentityTest {
         assertEquals("000123", jm.nativeId());
         assertEquals(jm, new WorkKey(SourceId.of("jmcomic"), "000123"));
         assertNotEquals(jm, new WorkKey(SourceId.NHENTAI, "000123"));
+    }
+
+    @Test
+    public void legacyNhentaiGalleryIdsMapToDefaultUnits() {
+        WorkKey work = LegacyNhentaiIdentity.workKey(42);
+        UnitKey unit = LegacyNhentaiIdentity.unitKey(42);
+
+        assertEquals(SourceId.NHENTAI, work.sourceId());
+        assertEquals("42", work.nativeId());
+        assertEquals(work, unit.workKey());
+        assertTrue(unit.isDefaultUnit());
+        assertNull(LegacyNhentaiIdentity.workKey(0));
+        assertNull(LegacyNhentaiIdentity.unitKey(-1));
     }
 
     @Test
