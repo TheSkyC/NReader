@@ -4,6 +4,7 @@ package com.theskyc.nreader.components.reader;
 import android.os.CancellationSignal;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.WorkerThread;
 
 import com.theskyc.nreader.api.source.PageReference;
 import com.theskyc.nreader.api.source.SourcePageManifest;
@@ -59,6 +60,7 @@ public final class ReaderSession {
     }
 
     @NonNull
+    @WorkerThread
     public ReaderPage acquirePage(int zeroBasedPosition, @NonNull CancellationSignal cancellationSignal)
         throws IOException {
         Objects.requireNonNull(cancellationSignal, "cancellationSignal");
