@@ -1,6 +1,9 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader;
 
+import android.content.Context;
+import android.content.Intent;
+import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.View;
@@ -18,8 +21,13 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.api.source.SourcePageManifest;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.source.jm.JmChapterAccessPlan;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
+import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.JmComicReaderPageAcquirer;
@@ -28,6 +36,8 @@ import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.Database;
+import com.theskyc.nreader.files.SourceDownloadFiles;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
@@ -72,6 +82,16 @@ public final class JmReaderActivity extends BaseActivity {
     private PageAdapter pageAdapter;
     @Nullable private ReaderSession session;
     @Nullable private CancellationSignal planSignal;
+
+    public static Intent createDownloadIntent(Context context, SourceDownloadTask task) {
+        UnitKey unit = task.unitKey();
+        if (!SourceId.JMCOMIC.equals(unit.workKey().sourceId()) || unit.isDefaultUnit())
+            throw new IllegalArgumentException("Expected a JM chapter download");
+        return new Intent(context, JmReaderActivity.class)
+            .putExtra(EXTRA_WORK_ID, unit.workKey().nativeId())
+            .putExtra(EXTRA_UNIT_ID, unit.nativeId())
+            .putExtra(EXTRA_UNIT_TITLE, task.title());
+    }
 
     @Override protected int getPortraitColumnCount() { return 1; }
     @Override protected int getLandscapeColumnCount() { return 1; }
@@ -174,8 +194,22 @@ public final class JmReaderActivity extends BaseActivity {
         showPlanLoading();
         REQUESTS.execute(() -> {
             JmChapterAccessPlan plan;
+            ReaderSession downloadedSession = null;
             try {
-                plan = source.pagePlan(requestWorkId, requestUnitId, signal);
+                UnitKey requestedUnit = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, requestWorkId), requestUnitId);
+                SQLiteDatabase db = Database.getDatabase();
+                SourceDownloadTask downloaded = db == null ? null : SourceDownloadTaskStore.find(db, requestedUnit);
+                if (downloaded != null && downloaded.state() == SourceDownloadTask.State.COMPLETE) {
+                    try {
+                        downloadedSession = new SourceDownloadFiles(getApplicationContext(), downloaded)
+                            .open(requestUnitTitle == null ? "" : requestUnitTitle);
+                    } catch (IOException invalidLocalCopy) {
+                        LogUtility.w("A completed JM download failed local verification");
+                    }
+                    if (downloadedSession == null)
+                        SourceDownloadTaskStore.invalidateCompleted(db, downloaded, System.currentTimeMillis());
+                }
+                plan = downloadedSession == null ? source.pagePlan(requestWorkId, requestUnitId, signal) : null;
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
@@ -184,21 +218,25 @@ public final class JmReaderActivity extends BaseActivity {
                 LogUtility.w("Unable to resolve the JM reader manifest", failure);
                 return;
             }
+            ReaderSession resolvedDownloadedSession = downloadedSession;
             runOnUiThread(() -> {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
-                SourcePageManifest manifest = plan.manifest().pages();
+                SourcePageManifest manifest = resolvedDownloadedSession == null ? plan.manifest().pages()
+                    : resolvedDownloadedSession.manifest();
                 planSignal = null;
                 ReadingProgress.loadSnapshot(manifest.unitKey(), snapshot -> runOnUiThread(() -> {
                     if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                     if (!hasSavedReaderState && snapshot.position != null)
                         restoredPage = snapshot.position.page - 1;
                     File pageCache = new File(new File(getCacheDir(), "jmcomic"), "reader-pages");
-                    JmComicReaderPageAcquirer acquirer = new JmComicReaderPageAcquirer(source, plan, pageCache);
+                    ReaderSession openedSession = resolvedDownloadedSession == null
+                        ? new ReaderSession(manifest.unitKey(), requestUnitTitle == null ? "" : requestUnitTitle,
+                            manifest, new JmComicReaderPageAcquirer(source, plan, pageCache))
+                        : resolvedDownloadedSession;
                     int oldPageCount = session == null ? 0 : session.pageCount();
                     session = null;
                     if (oldPageCount > 0) pageAdapter.notifyItemRangeRemoved(0, oldPageCount);
-                    session = new ReaderSession(manifest.unitKey(), requestUnitTitle == null ? "" : requestUnitTitle,
-                        manifest, acquirer);
+                    session = openedSession;
                     pager.setVisibility(View.VISIBLE);
                     stateView.setVisibility(View.GONE);
                     pageAdapter.notifyItemRangeInserted(0, session.pageCount());

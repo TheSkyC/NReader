@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">下載章節</string>
+    <string name="jmcomic_download_chapter_action">下載%1$s</string>
+    <string name="jmcomic_enqueue_failed">無法新增下載任務，請重試。</string>
+    <string name="jmcomic_enqueue_partial_failure">部分章節未能加入佇列，請重試。</string>
+    <string name="jmcomic_download_none_available">所有章節均已加入佇列或下載完成。</string>
+    <string name="jmcomic_download_queue_full">下載佇列已滿，請在任務完成後重試。</string>
+    <string name="jmcomic_download_queued">等待下載</string>
+    <string name="jmcomic_download_in_progress">正在下載</string>
+    <string name="jmcomic_download_progress">正在下載 · %1$d / %2$d 頁</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">下載來源</string>
+    <string name="source_download_filter_selection">來源：%1$s</string>
+    <string name="source_download_all">全部來源</string>
+    <string name="source_download_actions">下載操作</string>
+    <string name="source_download_task_actions">管理%1$s的下載</string>
+    <string name="source_download_empty">目前沒有 JMComic 下載。</string>
+    <string name="source_download_no_matches">沒有符合條件的 JMComic 下載。</string>
+    <string name="source_download_list_error">無法載入 JMComic 下載，請下拉重新整理。</string>
+    <string name="source_download_paused">已暫停</string>
+    <string name="source_download_ready">已下載完成 · 點按即可離線閱讀</string>
+    <string name="source_download_read">離線閱讀</string>
+    <string name="source_download_remove">刪除下載</string>
+    <string name="source_download_remove_confirm">確定刪除「%1$s」已下載的頁面？</string>
+    <string name="source_download_action_error">無法更新此下載任務，請重試。</string>
+</resources>

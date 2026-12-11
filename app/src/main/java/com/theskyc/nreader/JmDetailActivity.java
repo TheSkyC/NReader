@@ -1,14 +1,20 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader;
 
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ProgressBar;
 import android.widget.ImageView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -17,29 +23,40 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
 import com.bumptech.glide.RequestManager;
-import com.theskyc.nreader.api.source.SourceId;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.async.database.ReadingProgress;
-import com.theskyc.nreader.components.classes.ReadingPosition;
-import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
+import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** JM album detail and its ordered native reading units. */
@@ -49,10 +66,20 @@ public final class JmDetailActivity extends BaseActivity {
     public static final String EXTRA_COVER_URL = "jm.cover_url";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
     private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
+    private static final ExecutorService DOWNLOAD_TASKS = Executors.newSingleThreadExecutor();
+    private static final long DOWNLOAD_REFRESH_MILLIS = 1500L;
 
     private final AtomicInteger generation = new AtomicInteger();
     private final List<ReadingUnit> units = new ArrayList<>();
     private final Map<String, ReadingPosition> unitProgress = new HashMap<>();
+    private final Map<UnitKey, SourceDownloadTask> downloadTasks = new HashMap<>();
+    private final Set<UnitKey> pendingDownloads = new HashSet<>();
+    private final Handler downloadHandler = new Handler(Looper.getMainLooper());
+    private final Runnable pollDownloads = this::refreshDownloads;
+    private boolean downloadStateLoaded;
+    private boolean started;
+    private boolean downloadRefreshRunning;
+    private boolean downloadRefreshRequested;
     private String workId;
     private JmComicSource source;
     private UnitAdapter adapter;
@@ -103,7 +130,7 @@ public final class JmDetailActivity extends BaseActivity {
         masterLayout = (ViewGroup) stateView;
         layoutManager = new LinearLayoutManager(this);
         recycler.setLayoutManager(layoutManager);
-        adapter = new UnitAdapter(units, unit -> openReader(unit));
+        adapter = new UnitAdapter();
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
         continueButton.setVisibility(View.GONE);
@@ -124,6 +151,20 @@ public final class JmDetailActivity extends BaseActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (workId != null) outState.putString(WORK_ID_STATE, workId);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        if (!units.isEmpty()) refreshDownloads();
+    }
+
+    @Override
+    protected void onStop() {
+        started = false;
+        downloadHandler.removeCallbacks(pollDownloads);
+        super.onStop();
     }
 
     @Override
@@ -182,6 +223,7 @@ public final class JmDetailActivity extends BaseActivity {
                 stateView.setVisibility(View.GONE);
                 recycler.setVisibility(View.VISIBLE);
                 loadReadingProgress(requestGeneration);
+                refreshDownloads();
             });
         });
     }
@@ -276,6 +318,199 @@ public final class JmDetailActivity extends BaseActivity {
             ? getString(R.string.jmcomic_chapter_format, index + 1) : title;
     }
 
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.jm_detail, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem downloads = menu.findItem(R.id.jm_download_chapters);
+        if (downloads != null) downloads.setVisible(downloadStateLoaded && !units.isEmpty());
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.jm_download_chapters) {
+            selectChaptersToDownload();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void selectChaptersToDownload() {
+        List<ReadingUnit> available = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (int index = 0; index < units.size(); index++) {
+            ReadingUnit unit = units.get(index);
+            if (!canEnqueue(unit.key(), downloadTasks.get(unit.key()))) continue;
+            available.add(unit);
+            labels.add(unitTitle(unit, index));
+        }
+        if (available.isEmpty()) {
+            showDownloadMessage(R.string.jmcomic_download_none_available);
+            return;
+        }
+        Set<ReadingUnit> selected = new HashSet<>();
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.jmcomic_download_chapters)
+            .setMultiChoiceItems(labels.toArray(new String[0]), null, (choice, index, checked) -> {
+                ReadingUnit unit = available.get(index);
+                if (checked) selected.add(unit);
+                else selected.remove(unit);
+                ((androidx.appcompat.app.AlertDialog) choice).getButton(DialogInterface.BUTTON_POSITIVE)
+                    .setEnabled(!selected.isEmpty());
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.start_download, (choice, which) -> {
+                List<ReadingUnit> chapters = new ArrayList<>(available);
+                chapters.retainAll(selected);
+                enqueueChapters(chapters);
+            })
+            .show();
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(false);
+    }
+
+    private boolean canEnqueue(UnitKey unit, @Nullable SourceDownloadTask task) {
+        return downloadStateLoaded && !pendingDownloads.contains(unit) && (task == null
+            || task.state() == SourceDownloadTask.State.FAILED || task.state() == SourceDownloadTask.State.PAUSED);
+    }
+
+    private void enqueueChapters(List<ReadingUnit> selected) {
+        Map<UnitKey, String> requests = new LinkedHashMap<>();
+        for (ReadingUnit unit : selected) {
+            if (!canEnqueue(unit.key(), downloadTasks.get(unit.key()))) continue;
+            pendingDownloads.add(unit.key());
+            String chapter = unitTitle(unit, units.indexOf(unit));
+            requests.put(unit.key(), units.size() == 1 ? titleView.getText().toString()
+                : getString(R.string.jmcomic_download_task_title, titleView.getText(), chapter));
+            updateDownloadRow(unit.key());
+        }
+        if (requests.isEmpty()) return;
+        DOWNLOAD_TASKS.execute(() -> {
+            Map<UnitKey, SourceDownloadTask> accepted = new HashMap<>();
+            AtomicBoolean queueFull = new AtomicBoolean();
+            for (Map.Entry<UnitKey, String> request : requests.entrySet()) {
+                try {
+                    SourceDownloadTask task = SourceDownloadScheduler.enqueue(getApplicationContext(),
+                        request.getKey(), request.getValue(), null);
+                    if (task != null) accepted.put(request.getKey(), task);
+                } catch (SourceDownloadTaskStore.QueueFullException failure) {
+                    queueFull.set(true);
+                    LogUtility.w("JM chapter download queue is full", failure);
+                } catch (RuntimeException failure) {
+                    LogUtility.w("Unable to enqueue JM chapter", failure);
+                }
+            }
+            boolean capacityReached = queueFull.get();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                pendingDownloads.removeAll(requests.keySet());
+                downloadTasks.putAll(accepted);
+                for (UnitKey key : requests.keySet()) updateDownloadRow(key);
+                if (started) {
+                    refreshDownloads();
+                    showDownloadMessage(accepted.size() == requests.size() ? R.string.download_added_to_queue
+                        : capacityReached ? R.string.jmcomic_download_queue_full
+                        : accepted.isEmpty() ? R.string.jmcomic_enqueue_failed : R.string.jmcomic_enqueue_partial_failure);
+                }
+            });
+        });
+    }
+
+    private void refreshDownloads() {
+        if (!started || units.isEmpty()) return;
+        downloadHandler.removeCallbacks(pollDownloads);
+        if (downloadRefreshRunning) {
+            downloadRefreshRequested = true;
+            return;
+        }
+        downloadRefreshRunning = true;
+        WorkKey work = units.get(0).key().workKey();
+        DOWNLOAD_TASKS.execute(() -> {
+            List<SourceDownloadTask> tasks = null;
+            try {
+                SQLiteDatabase db = Database.getDatabase();
+                if (db != null) tasks = SourceDownloadTaskStore.listForWork(db, work);
+            } catch (RuntimeException failure) {
+                LogUtility.w("Unable to read JM chapter download state", failure);
+            }
+            List<SourceDownloadTask> snapshots = tasks;
+            runOnUiThread(() -> {
+                downloadRefreshRunning = false;
+                boolean refreshAgain = downloadRefreshRequested;
+                downloadRefreshRequested = false;
+                if (!started || isFinishing() || isDestroyed()) return;
+                if (snapshots != null) bindDownloadTasks(snapshots);
+                if (refreshAgain) refreshDownloads();
+                else if (snapshots == null || !pendingDownloads.isEmpty() ||
+                    downloadTasks.values().stream().anyMatch(JmDetailActivity::isActiveDownload)) {
+                    downloadHandler.removeCallbacks(pollDownloads);
+                    downloadHandler.postDelayed(pollDownloads, DOWNLOAD_REFRESH_MILLIS);
+                }
+            });
+        });
+    }
+
+    private void bindDownloadTasks(List<SourceDownloadTask> snapshots) {
+        Map<UnitKey, SourceDownloadTask> updated = new HashMap<>();
+        for (SourceDownloadTask task : snapshots) updated.put(task.unitKey(), task);
+        if (!downloadStateLoaded) {
+            downloadStateLoaded = true;
+            downloadTasks.putAll(updated);
+            adapter.notifyItemRangeChanged(0, units.size());
+            invalidateOptionsMenu();
+            return;
+        }
+        Set<UnitKey> changed = new HashSet<>();
+        for (ReadingUnit unit : units) {
+            UnitKey key = unit.key();
+            if (!sameDownloadDisplay(downloadTasks.get(key), updated.get(key))) changed.add(key);
+        }
+        downloadTasks.clear();
+        downloadTasks.putAll(updated);
+        for (UnitKey key : changed) updateDownloadRow(key);
+    }
+
+    private static boolean isActiveDownload(SourceDownloadTask task) {
+        return task.state() == SourceDownloadTask.State.QUEUED
+            || task.state() == SourceDownloadTask.State.DOWNLOADING;
+    }
+
+    private static boolean sameDownloadDisplay(@Nullable SourceDownloadTask previous,
+                                               @Nullable SourceDownloadTask current) {
+        if (previous == null || current == null) return previous == current;
+        return previous.state() == current.state() && previous.completedPages() == current.completedPages()
+            && previous.totalPages() == current.totalPages();
+    }
+
+    private void updateDownloadRow(UnitKey key) {
+        ReadingUnit unit = findUnit(key);
+        if (unit != null) adapter.notifyItemChanged(units.indexOf(unit));
+    }
+
+    private void showDownloadMessage(int message) {
+        Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_SHORT).show();
+    }
+
+    @Nullable
+    private String downloadStatus(UnitKey key, @Nullable SourceDownloadTask task) {
+        if (pendingDownloads.contains(key)) return getString(R.string.jmcomic_download_queued);
+        if (task == null) return null;
+        switch (task.state()) {
+            case QUEUED: return getString(R.string.jmcomic_download_queued);
+            case DOWNLOADING:
+                return task.totalPages() == 0 ? getString(R.string.jmcomic_download_in_progress)
+                    : getString(R.string.jmcomic_download_progress, task.completedPages(), task.totalPages());
+            case COMPLETE: return getString(R.string.state_download_complete);
+            case PAUSED: return getString(R.string.download_stopped);
+            case FAILED: return getString(R.string.download_failed);
+            default: throw new IllegalStateException("Unsupported source download state");
+        }
+    }
+
     private void showError(@NonNull Throwable failure) {
         requestSignal = null;
         LogUtility.w("Unable to load JM album detail", failure);
@@ -314,14 +549,6 @@ public final class JmDetailActivity extends BaseActivity {
     }
 
     private final class UnitAdapter extends RecyclerView.Adapter<UnitAdapter.UnitHolder> {
-        private final List<ReadingUnit> items;
-        private final UnitClickListener listener;
-
-        UnitAdapter(List<ReadingUnit> items, UnitClickListener listener) {
-            this.items = items;
-            this.listener = listener;
-        }
-
         @NonNull
         @Override
         public UnitHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
@@ -331,8 +558,9 @@ public final class JmDetailActivity extends BaseActivity {
 
         @Override
         public void onBindViewHolder(@NonNull UnitHolder holder, int position) {
-            ReadingUnit unit = items.get(position);
-            holder.title.setText(unitTitle(unit, position));
+            ReadingUnit unit = units.get(position);
+            String title = unitTitle(unit, position);
+            holder.title.setText(title);
             ReadingPosition readingPosition = unitProgress.get(unit.key().nativeId());
             if (readingPosition != null) {
                 holder.pages.setVisibility(View.VISIBLE);
@@ -345,23 +573,40 @@ public final class JmDetailActivity extends BaseActivity {
             } else {
                 holder.pages.setVisibility(View.GONE);
             }
-            holder.itemView.setOnClickListener(view -> listener.onClick(unit));
+            holder.itemView.setOnClickListener(view -> openReader(unit));
+
+            SourceDownloadTask task = downloadTasks.get(unit.key());
+            String status = downloadStatus(unit.key(), task);
+            holder.downloadState.setVisibility(status == null ? View.GONE : View.VISIBLE);
+            holder.downloadState.setText(status);
+            boolean actionable = canEnqueue(unit.key(), task);
+            boolean complete = task != null && task.state() == SourceDownloadTask.State.COMPLETE;
+            holder.download.setVisibility(actionable || complete ? View.VISIBLE : View.INVISIBLE);
+            holder.download.setImageResource(complete ? R.drawable.ic_cover_check_circle : R.drawable.ic_cover_download);
+            holder.download.setEnabled(actionable);
+            holder.download.setImportantForAccessibility(actionable ? View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            holder.download.setContentDescription(actionable
+                ? getString(R.string.jmcomic_download_chapter_action, title) : null);
+            holder.download.setOnClickListener(actionable
+                ? view -> enqueueChapters(Collections.singletonList(unit)) : null);
         }
 
-        @Override public int getItemCount() { return items.size(); }
+        @Override public int getItemCount() { return units.size(); }
 
         final class UnitHolder extends RecyclerView.ViewHolder {
             final TextView title;
             final TextView pages;
+            final TextView downloadState;
+            final ImageView download;
             UnitHolder(@NonNull View itemView) {
                 super(itemView);
                 title = itemView.findViewById(R.id.jm_chapter_title);
                 pages = itemView.findViewById(R.id.jm_chapter_pages);
+                downloadState = itemView.findViewById(R.id.jm_chapter_download_state);
+                download = itemView.findViewById(R.id.jm_chapter_download);
             }
         }
     }
 
-    private interface UnitClickListener {
-        void onClick(@NonNull ReadingUnit unit);
-    }
 }
