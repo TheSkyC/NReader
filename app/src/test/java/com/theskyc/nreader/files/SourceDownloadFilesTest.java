@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
 
 @RunWith(RobolectricTestRunner.class)
@@ -39,6 +40,10 @@ public class SourceDownloadFilesTest {
     private static final SourcePageManifest MANIFEST = new SourcePageManifest(
         UNIT, SourcePageManifest.Coverage.COMPLETE,
         Collections.singletonList(new PageReference(1, "page-1")));
+    private static final SourcePageManifest THREE_PAGE_MANIFEST = new SourcePageManifest(
+        UNIT, SourcePageManifest.Coverage.COMPLETE, Arrays.asList(
+            new PageReference(1, "page-1"), new PageReference(2, "page-2"),
+            new PageReference(3, "page-3")));
     private static final String FINGERPRINT = "a".repeat(64);
     private static final String OTHER_FINGERPRINT = "b".repeat(64);
     private static final String CLAIM = "0123456789abcdef0123456789abcdef";
@@ -181,6 +186,22 @@ public class SourceDownloadFilesTest {
         assertFalse(Files.exists(missingMarker));
         assertFalse(Files.exists(invalidClaim));
         assertFalse(Files.exists(orphanTask));
+    }
+
+    @Test
+    public void checkpointProgressStopsAtFirstMissingOrDamagedPage() throws Exception {
+        Path staging = files.prepareStaging(CLAIM, THREE_PAGE_MANIFEST, FINGERPRINT);
+        writeImage(SourceDownloadFiles.pagePath(staging, 1));
+        writeImage(SourceDownloadFiles.pagePath(staging, 3));
+        writeImage(SourceDownloadFiles.incomingPagePath(staging, 2));
+
+        assertEquals(1, files.verifiedPagePrefix(staging, THREE_PAGE_MANIFEST, FINGERPRINT));
+
+        Files.write(SourceDownloadFiles.pagePath(staging, 2), new byte[0]);
+        assertEquals(1, files.verifiedPagePrefix(staging, THREE_PAGE_MANIFEST, FINGERPRINT));
+
+        writeImage(SourceDownloadFiles.pagePath(staging, 2));
+        assertEquals(3, files.verifiedPagePrefix(staging, THREE_PAGE_MANIFEST, FINGERPRINT));
     }
 
     private Path createStagingWithPage() throws IOException {
