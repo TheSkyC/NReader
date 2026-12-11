@@ -19,6 +19,7 @@ import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.theskyc.nreader.api.source.SourcePage;
 import com.theskyc.nreader.api.source.SourceWorkSummary;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.jm.JmBrowseMode;
 import com.theskyc.nreader.api.source.jm.JmCataloguePage;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
@@ -88,6 +89,7 @@ public final class JmExploreFragment extends Fragment {
         layoutManager = (androidx.recyclerview.widget.LinearLayoutManager) recycler.getLayoutManager();
         workAdapter = new JmWorkAdapter(works, work -> {
             android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
+            new WorkDetailRoute(work.key(), null, null).writeTo(intent);
             intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, work.key().nativeId());
             intent.putExtra(JmDetailActivity.EXTRA_TITLE, work.title());
             intent.putExtra(JmDetailActivity.EXTRA_COVER_URL,
@@ -271,6 +273,7 @@ public final class JmExploreFragment extends Fragment {
         SourcePage<SourceWorkSummary> page = result.page();
         if (result.redirectWork() != null) {
             android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
+            new WorkDetailRoute(result.redirectWork(), null, null).writeTo(intent);
             intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, result.redirectWork().nativeId());
             startActivity(intent);
             return;

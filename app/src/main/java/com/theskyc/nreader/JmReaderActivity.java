@@ -23,6 +23,7 @@ import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.api.source.SourcePageManifest;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.source.jm.JmChapterAccessPlan;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
@@ -88,10 +89,11 @@ public final class JmReaderActivity extends BaseActivity {
         UnitKey unit = task.unitKey();
         if (!SourceId.JMCOMIC.equals(unit.workKey().sourceId()) || unit.isDefaultUnit())
             throw new IllegalArgumentException("Expected a JM chapter download");
-        return new Intent(context, JmReaderActivity.class)
+        Intent intent = new Intent(context, JmReaderActivity.class)
             .putExtra(EXTRA_WORK_ID, unit.workKey().nativeId())
             .putExtra(EXTRA_UNIT_ID, unit.nativeId())
             .putExtra(EXTRA_UNIT_TITLE, task.title());
+        return new WorkDetailRoute(unit.workKey(), unit, null).writeTo(intent);
     }
 
     @Override protected int getPortraitColumnCount() { return 1; }
@@ -103,8 +105,15 @@ public final class JmReaderActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_reader);
         source = JmComicSource.create(Global.getClient(this), AccountRuntime.activeJmSession());
-        workId = getIntent().getStringExtra(EXTRA_WORK_ID);
-        unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
+        WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
+        if (detailRoute != null && SourceId.JMCOMIC.equals(detailRoute.workKey().sourceId())
+            && detailRoute.requestedUnit() != null && !detailRoute.requestedUnit().isDefaultUnit()) {
+            workId = detailRoute.workKey().nativeId();
+            unitId = detailRoute.requestedUnit().nativeId();
+        } else {
+            workId = getIntent().getStringExtra(EXTRA_WORK_ID);
+            unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
+        }
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
         restoredPage = savedInstanceState == null ? 0 : savedInstanceState.getInt(PAGE_STATE, 0);
         hasSavedReaderState = savedInstanceState != null;

@@ -31,6 +31,7 @@ import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
@@ -119,7 +120,10 @@ public final class JmDetailActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_detail);
         source = JmComicSource.create(Global.getClient(this), AccountRuntime.activeJmSession());
-        workId = savedInstanceState == null ? getIntent().getStringExtra(EXTRA_WORK_ID)
+        WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
+        workId = savedInstanceState == null
+            ? detailRoute != null && SourceId.JMCOMIC.equals(detailRoute.workKey().sourceId())
+                ? detailRoute.workKey().nativeId() : getIntent().getStringExtra(EXTRA_WORK_ID)
             : savedInstanceState.getString(WORK_ID_STATE);
         reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);
         descriptionExpanded = savedInstanceState != null
@@ -611,6 +615,7 @@ public final class JmDetailActivity extends BaseActivity {
         Intent intent = new Intent(this, JmReaderActivity.class);
         intent.putExtra(JmReaderActivity.EXTRA_WORK_ID, workId);
         intent.putExtra(JmReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
+        new WorkDetailRoute(unit.key().workKey(), unit.key(), null).writeTo(intent);
         String title = unit.title();
         if (title == null || title.trim().isEmpty()) {
             title = getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
