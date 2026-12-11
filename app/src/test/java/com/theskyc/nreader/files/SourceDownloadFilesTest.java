@@ -38,6 +38,9 @@ public class SourceDownloadFilesTest {
     private static final SourcePageManifest MANIFEST = new SourcePageManifest(
         UNIT, SourcePageManifest.Coverage.COMPLETE,
         Collections.singletonList(new PageReference(1, "page-1")));
+    private static final String FINGERPRINT = "a".repeat(64);
+    private static final String OTHER_FINGERPRINT = "b".repeat(64);
+    private static final String CLAIM = "0123456789abcdef0123456789abcdef";
 
     private SQLiteDatabase database;
     private Context context;
@@ -113,6 +116,31 @@ public class SourceDownloadFilesTest {
         Files.write(page, new byte[0]);
 
         assertThrows(IOException.class, files::readManifest);
+    }
+
+    @Test
+    public void verifiedCheckpointCanBeFoundByAnotherClaim() throws Exception {
+        Path interrupted = files.prepareStaging(CLAIM, MANIFEST, FINGERPRINT);
+        writeImage(SourceDownloadFiles.pagePath(interrupted, 1));
+        Path current = files.prepareStaging("fedcba9876543210fedcba9876543210", MANIFEST, FINGERPRINT);
+
+        SourceDownloadFiles.Checkpoint checkpoint = files.findReusableCheckpoint(current, MANIFEST, FINGERPRINT);
+
+        assertNotNull(checkpoint);
+        assertEquals(1, checkpoint.completedPages);
+        assertEquals(interrupted, checkpoint.directory);
+    }
+
+    @Test
+    public void checkpointRequiresMatchingPlanAndVerifiedContiguousPages() throws Exception {
+        Path interrupted = files.prepareStaging(CLAIM, MANIFEST, FINGERPRINT);
+        writeImage(SourceDownloadFiles.pagePath(interrupted, 1));
+
+        assertEquals(1, files.verifiedPagePrefix(interrupted, MANIFEST, FINGERPRINT));
+        assertEquals(0, files.verifiedPagePrefix(interrupted, MANIFEST, OTHER_FINGERPRINT));
+
+        Files.write(SourceDownloadFiles.pagePath(interrupted, 1), new byte[0]);
+        assertEquals(0, files.verifiedPagePrefix(interrupted, MANIFEST, FINGERPRINT));
     }
 
     private Path createStagingWithPage() throws IOException {

@@ -30,7 +30,9 @@ import java.util.List;
 public final class SourceDownloadFiles {
     public static final int MAX_PAGES = 5000;
     private static final int FORMAT = 1;
+    private static final int CHECKPOINT_FORMAT = 1;
     private static final String MANIFEST = "manifest.bin";
+    private static final String CHECKPOINT = "checkpoint.bin";
     private final Path directory;
     private final UnitKey unitKey;
 
@@ -43,6 +45,115 @@ public final class SourceDownloadFiles {
     public Path prepareStaging() throws IOException {
         Files.createDirectories(directory.getParent());
         return Files.createTempDirectory(directory.getParent(), directory.getFileName() + ".part-");
+    }
+
+    public Path prepareStaging(String claimId, SourcePageManifest manifest, String fingerprint) throws IOException {
+        if (!unitKey.equals(manifest.unitKey()) || manifest.coverage() != SourcePageManifest.Coverage.COMPLETE
+            || manifest.pages().size() > MAX_PAGES || !fingerprint.matches("[0-9a-f]{64}")
+            || !hasStablePageIds(manifest))
+            throw new IOException("Cannot checkpoint an unverified page plan");
+        if (claimId == null || !claimId.matches("[0-9a-f]{32}"))
+            throw new IOException("Invalid source download claim");
+        Files.createDirectories(directory.getParent());
+        Path staging = directory.getParent().resolve(directory.getFileName() + ".part-" + claimId);
+        if (Files.exists(staging, LinkOption.NOFOLLOW_LINKS)) {
+            if (readCheckpoint(staging, manifest, fingerprint)) return staging;
+            deleteTree(staging);
+        }
+        Files.createDirectory(staging);
+        writeCheckpoint(staging, manifest, fingerprint);
+        return staging;
+    }
+
+    public int verifiedPagePrefix(Path staging, SourcePageManifest manifest, String fingerprint) {
+        if (!readCheckpoint(staging, manifest, fingerprint)) return 0;
+        return verifiedPagePrefix(staging, manifest);
+    }
+
+    @Nullable
+    public Checkpoint findReusableCheckpoint(Path currentStaging, SourcePageManifest manifest,
+                                             String fingerprint) throws IOException {
+        Checkpoint best = null;
+        String prefix = directory.getFileName() + ".part-";
+        try (java.nio.file.DirectoryStream<Path> entries = Files.newDirectoryStream(directory.getParent())) {
+            for (Path entry : entries) {
+                if (!Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
+                    || entry.equals(currentStaging) || !entry.getFileName().toString().startsWith(prefix)
+                    || !readCheckpoint(entry, manifest, fingerprint)) continue;
+                int pageCount = verifiedPagePrefix(entry, manifest);
+                if (pageCount > 0 && (best == null || pageCount > best.completedPages))
+                    best = new Checkpoint(entry, pageCount);
+            }
+        }
+        return best;
+    }
+
+    private boolean readCheckpoint(Path staging, SourcePageManifest manifest, String fingerprint) {
+        if (staging == null || fingerprint == null || !fingerprint.matches("[0-9a-f]{64}")
+            || !Files.isDirectory(staging, LinkOption.NOFOLLOW_LINKS)) return false;
+        Path marker = staging.resolve(CHECKPOINT);
+        if (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)) return false;
+        try {
+            if (Files.size(marker) > 1024 * 1024) return false;
+            try (DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(marker)))) {
+                if (input.readInt() != CHECKPOINT_FORMAT
+                    || !unitKey.workKey().sourceId().value().equals(input.readUTF())
+                    || !unitKey.workKey().nativeId().equals(input.readUTF())
+                    || unitKey.isDefaultUnit() != input.readBoolean()
+                    || (!unitKey.isDefaultUnit() && !unitKey.nativeId().equals(input.readUTF()))
+                    || !fingerprint.equals(input.readUTF())) return false;
+                int count = input.readInt();
+                if (count != manifest.pages().size()) return false;
+                for (PageReference page : manifest.pages()) {
+                    if (page.stableId() == null || !page.stableId().equals(input.readUTF())) return false;
+                }
+                return input.read() == -1;
+            }
+        } catch (IOException | RuntimeException invalidCheckpoint) {
+            return false;
+        }
+    }
+
+    private void writeCheckpoint(Path staging, SourcePageManifest manifest, String fingerprint) throws IOException {
+        try (DataOutputStream output = new DataOutputStream(new BufferedOutputStream(
+            Files.newOutputStream(staging.resolve(CHECKPOINT))))) {
+            output.writeInt(CHECKPOINT_FORMAT);
+            output.writeUTF(unitKey.workKey().sourceId().value());
+            output.writeUTF(unitKey.workKey().nativeId());
+            output.writeBoolean(unitKey.isDefaultUnit());
+            if (!unitKey.isDefaultUnit()) output.writeUTF(unitKey.nativeId());
+            output.writeUTF(fingerprint);
+            output.writeInt(manifest.pages().size());
+            for (PageReference page : manifest.pages()) output.writeUTF(page.stableId());
+        }
+    }
+
+    private static int verifiedPagePrefix(Path staging, SourcePageManifest manifest) {
+        int prefix = 0;
+        for (PageReference page : manifest.pages()) {
+            Path path = pagePath(staging, page.ordinal());
+            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                || !DownloadIntegrity.isVerifiedPage(path.toFile())) break;
+            prefix++;
+        }
+        return prefix;
+    }
+
+    private static boolean hasStablePageIds(SourcePageManifest manifest) {
+        for (PageReference page : manifest.pages()) {
+            if (page.stableId() == null) return false;
+        }
+        return true;
+    }
+
+    public static final class Checkpoint {
+        public final Path directory;
+        public final int completedPages;
+
+        private Checkpoint(Path directory, int completedPages) {
+            this.directory = directory;
+            this.completedPages = completedPages;
+        }
     }
 
     public static Path pagePath(Path directory, long ordinal) {
