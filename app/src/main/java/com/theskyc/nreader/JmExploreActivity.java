@@ -48,6 +48,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class JmExploreActivity extends BaseActivity {
     private static final String QUERY_STATE = "jm.explore.query";
     private static final String MODE_STATE = "jm.explore.mode";
+    private static final String PAGE_COUNT_STATE = "jm.explore.page_count";
+    private static final String ANCHOR_WORK_ID_STATE = "jm.explore.anchor_work_id";
+    private static final String ANCHOR_POSITION_STATE = "jm.explore.anchor_position";
+    private static final String ANCHOR_OFFSET_STATE = "jm.explore.anchor_offset";
     private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
 
     private final AtomicInteger generation = new AtomicInteger();
@@ -68,6 +72,11 @@ public final class JmExploreActivity extends BaseActivity {
     private JmBrowseMode browseMode = JmBrowseMode.LATEST;
     private boolean loading;
     private boolean requestFailed;
+    private int loadedPages;
+    private int restorePageCount;
+    @Nullable private String restoreWorkId;
+    private int restorePosition = RecyclerView.NO_POSITION;
+    private int restoreOffset;
 
     @Override
     protected int getPortraitColumnCount() {
@@ -126,6 +135,10 @@ public final class JmExploreActivity extends BaseActivity {
             query = savedInstanceState.getString(QUERY_STATE, "");
             browseMode = savedInstanceState.getInt(MODE_STATE, 0) == 1
                 ? JmBrowseMode.POPULAR : JmBrowseMode.LATEST;
+            restorePageCount = Math.max(1, savedInstanceState.getInt(PAGE_COUNT_STATE, 1));
+            restoreWorkId = savedInstanceState.getString(ANCHOR_WORK_ID_STATE);
+            restorePosition = savedInstanceState.getInt(ANCHOR_POSITION_STATE, RecyclerView.NO_POSITION);
+            restoreOffset = savedInstanceState.getInt(ANCHOR_OFFSET_STATE, 0);
         }
         search.setText(query);
         browseModes.check(browseMode == JmBrowseMode.POPULAR ? R.id.jm_popular : R.id.jm_latest);
@@ -147,7 +160,7 @@ public final class JmExploreActivity extends BaseActivity {
                 loadNextPage(false);
             }
         });
-        refreshCatalogue();
+        refreshCatalogue(savedInstanceState != null);
     }
 
     @Override
@@ -170,6 +183,20 @@ public final class JmExploreActivity extends BaseActivity {
         super.onSaveInstanceState(outState);
         outState.putString(QUERY_STATE, search == null ? query : search.getText().toString());
         outState.putInt(MODE_STATE, browseMode == JmBrowseMode.POPULAR ? 1 : 0);
+        int firstVisible = layoutManager == null ? RecyclerView.NO_POSITION
+            : layoutManager.findFirstVisibleItemPosition();
+        View firstView = firstVisible == RecyclerView.NO_POSITION || layoutManager == null
+            ? null : layoutManager.findViewByPosition(firstVisible);
+        boolean restoringPosition = restorePosition != RecyclerView.NO_POSITION || restoreWorkId != null;
+        outState.putInt(PAGE_COUNT_STATE, restoringPosition
+            ? Math.max(restorePageCount, loadedPages) : Math.max(1, loadedPages));
+        outState.putString(ANCHOR_WORK_ID_STATE, restoringPosition ? restoreWorkId
+            : firstVisible >= 0 && firstVisible < works.size()
+                ? works.get(firstVisible).key().nativeId() : null);
+        outState.putInt(ANCHOR_POSITION_STATE,
+            restoringPosition ? restorePosition : firstVisible);
+        outState.putInt(ANCHOR_OFFSET_STATE, restoringPosition || firstView == null
+            ? restoreOffset : layoutManager.getDecoratedTop(firstView) - recycler.getPaddingTop());
     }
 
     @Override
@@ -188,6 +215,10 @@ public final class JmExploreActivity extends BaseActivity {
     }
 
     private void refreshCatalogue() {
+        refreshCatalogue(false);
+    }
+
+    private void refreshCatalogue(boolean restoreSavedPosition) {
         CancellationSignal oldSignal = requestSignal;
         if (oldSignal != null) oldSignal.cancel();
         loading = false;
@@ -196,6 +227,13 @@ public final class JmExploreActivity extends BaseActivity {
         works.clear();
         if (oldSize > 0) workAdapter.notifyItemRangeRemoved(0, oldSize);
         continuation = "1";
+        loadedPages = 0;
+        if (!restoreSavedPosition) {
+            restorePageCount = 0;
+            restoreWorkId = null;
+            restorePosition = RecyclerView.NO_POSITION;
+            restoreOffset = 0;
+        }
         requestFailed = false;
         if (refresh.isRefreshing()) refresh.setRefreshing(false);
         loadNextPage(true);
@@ -247,13 +285,46 @@ public final class JmExploreActivity extends BaseActivity {
             return;
         }
         continuation = page.continuation();
+        loadedPages++;
         int start = works.size();
         works.addAll(page.items());
         workAdapter.notifyItemRangeInserted(start, page.items().size());
         requestFailed = false;
         pageProgress.setVisibility(View.GONE);
+        if (restorePosition != RecyclerView.NO_POSITION || restoreWorkId != null) {
+            if (loadedPages < restorePageCount && continuation != null) {
+                loadNextPage(false);
+                return;
+            }
+            int anchorPosition = findWorkPosition(restoreWorkId);
+            if (restoreWorkId != null && anchorPosition < 0 && continuation != null
+                && loadedPages < restorePageCount + 2) {
+                loadNextPage(false);
+                return;
+            }
+            restoreSavedPosition(anchorPosition);
+        }
         if (works.isEmpty()) showEmpty();
         else stateView.setVisibility(View.GONE);
+    }
+
+    private int findWorkPosition(@Nullable String workId) {
+        if (workId == null) return RecyclerView.NO_POSITION;
+        for (int position = 0; position < works.size(); position++) {
+            if (workId.equals(works.get(position).key().nativeId())) return position;
+        }
+        return RecyclerView.NO_POSITION;
+    }
+
+    private void restoreSavedPosition(int anchorPosition) {
+        if (restorePosition == RecyclerView.NO_POSITION && restoreWorkId == null) return;
+        int position = anchorPosition >= 0 ? anchorPosition
+            : Math.max(0, Math.min(restorePosition, Math.max(0, works.size() - 1)));
+        int offset = restoreOffset;
+        restoreWorkId = null;
+        restorePosition = RecyclerView.NO_POSITION;
+        restorePageCount = 0;
+        recycler.post(() -> layoutManager.scrollToPositionWithOffset(position, offset));
     }
 
     private void onPageFailed(int requestGeneration, @NonNull Throwable failure) {
