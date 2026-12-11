@@ -118,7 +118,6 @@
     <string name="accounts_source_jmcomic">JMComic</string>
     <string name="jm_account_login_description">登录 JMComic 账号以访问账号权限内容。</string>
     <string name="accounts_source_method_format">%1$s · %2$s</string>
-    <string name="accounts_jm_auth_unavailable">JMComic 账号登录尚未接入。</string>
     <string name="accounts_password_method">用户名和密码</string>
     <string name="accounts_key_method">API 密钥</string>
     <string name="accounts_current">当前账号</string>

@@ -91,7 +91,6 @@
     <string name="accounts_source_jmcomic">JMComic</string>
     <string name="jm_account_login_description">Sign in to your JMComic account to access account-restricted content.</string>
     <string name="accounts_source_method_format">%1$s · %2$s</string>
-    <string name="accounts_jm_auth_unavailable">JMComic account sign-in is not connected yet.</string>
     <string name="accounts_password_method">Username and password</string>
     <string name="accounts_key_method">API key</string>
     <string name="accounts_current">Current account</string>

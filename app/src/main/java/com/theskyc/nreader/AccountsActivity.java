@@ -168,12 +168,7 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private void chooseMethod(@NonNull SourceId sourceId) {
-        if (SourceId.JMCOMIC.equals(sourceId)) {
-            new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_source_jmcomic)
-                .setMessage(R.string.accounts_jm_auth_unavailable)
-                .setPositiveButton(R.string.cancel, null).show();
-            return;
-        }
+        if (!SourceId.NHENTAI.equals(sourceId)) return;
         String[] methods = {getString(R.string.accounts_password_method), getString(R.string.accounts_key_method)};
         new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_choose_method)
             .setItems(methods, (dialog, which) -> {
