@@ -530,6 +530,11 @@
     <string name="accounts_empty">Çevrimiçi favoriler ve etiketler için bir hesap ekleyin. İndirmeler, yerel favoriler ve okuma geçmişi bu cihazda paylaşılır.</string>
     <string name="accounts_loading">Hesaplar yükleniyor…</string>
     <string name="accounts_choose_method">Bir oturum açma yöntemi seçin</string>
+    <string name="accounts_choose_source">Hesap kaynağını seçin</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">Hesaba özel içeriklere erişmek için JMComic hesabınızda oturum açın.</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
     <string name="accounts_password_method">Kullanıcı adı ve şifre</string>
     <string name="accounts_key_method">API anahtarı</string>
     <string name="accounts_current">Geçerli hesap</string>

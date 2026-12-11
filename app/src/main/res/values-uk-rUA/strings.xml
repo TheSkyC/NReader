@@ -530,6 +530,11 @@
     <string name="accounts_empty">Додайте обліковий запис для онлайн-обраного й тегів. Завантаження, локальне обране й історія читання спільні на цьому пристрої.</string>
     <string name="accounts_loading">Завантаження облікових записів…</string>
     <string name="accounts_choose_method">Виберіть спосіб входу</string>
+    <string name="accounts_choose_source">Виберіть джерело облікового запису</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">Увійдіть в обліковий запис JMComic, щоб отримати доступ до контенту з обмеженням за обліковим записом.</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
     <string name="accounts_password_method">Ім\'я користувача та пароль</string>
     <string name="accounts_key_method">Ключ API</string>
     <string name="accounts_current">Поточний обліковий запис</string>

@@ -14,7 +14,6 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButtonToggleGroup;
@@ -54,7 +53,7 @@ public final class JmExploreFragment extends Fragment {
     private JmComicSource source;
     private JmWorkAdapter workAdapter;
     private LinearLayoutManager layoutManager;
-    private SwipeRefreshLayout refresh;
+    private RecyclerView.OnScrollListener scrollListener;
     private MaterialButtonToggleGroup browseModes;
     private android.view.View stateView;
     private TextView stateText;
@@ -79,18 +78,14 @@ public final class JmExploreFragment extends Fragment {
         source = JmComicSource.create(Global.getClient(requireContext()), AccountRuntime.activeJmSession());
         findViewById(R.id.jm_toolbar).setVisibility(View.GONE);
 
-        recycler = findViewById(R.id.jm_results);
-        refresh = findViewById(R.id.jm_refresh);
+        MainActivity host = (MainActivity) requireActivity();
+        recycler = host.sourceRecyclerView();
         browseModes = findViewById(R.id.jm_browse_modes);
         stateView = findViewById(R.id.jm_state);
         stateText = findViewById(R.id.jm_state_text);
         stateProgress = findViewById(R.id.jm_progress);
         pageProgress = findViewById(R.id.jm_page_progress);
-        CustomGridLayoutManager grid = new CustomGridLayoutManager(requireContext(),
-            Global.getColumnCount());
-        grid.setMinimumColumnWidth(Math.round(116 * getResources().getDisplayMetrics().density));
-        layoutManager = grid;
-        recycler.setLayoutManager(layoutManager);
+        layoutManager = (androidx.recyclerview.widget.LinearLayoutManager) recycler.getLayoutManager();
         workAdapter = new JmWorkAdapter(works, work -> {
             android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
             intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, work.key().nativeId());
@@ -99,15 +94,16 @@ public final class JmExploreFragment extends Fragment {
                 work.cover() == null ? null : work.cover().toString());
             startActivity(intent);
         });
-        recycler.setAdapter(workAdapter);
-        recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
+        activate();
+        scrollListener = new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView view, int dx, int dy) {
                 if (dy <= 0 || layoutManager == null || loading || continuation == null || requestFailed) return;
                 int lastVisible = layoutManager.findLastVisibleItemPosition();
                 if (lastVisible >= workAdapter.getItemCount() - 5) loadNextPage(false);
             }
-        });
+        };
+        recycler.addOnScrollListener(scrollListener);
 
         if (savedInstanceState != null) {
             query = savedInstanceState.getString(QUERY_STATE, "");
@@ -127,7 +123,6 @@ public final class JmExploreFragment extends Fragment {
             browseMode = checkedId == R.id.jm_popular ? JmBrowseMode.POPULAR : JmBrowseMode.LATEST;
             refreshCatalogue();
         });
-        refresh.setOnRefreshListener(this::refreshCatalogue);
         findViewById(R.id.jm_retry).setOnClickListener(view -> {
             if (works.isEmpty()) refreshCatalogue();
             else {
@@ -144,14 +139,14 @@ public final class JmExploreFragment extends Fragment {
     }
 
     public void refresh() {
-        if (refresh != null) refreshCatalogue();
+        if (rootView != null) refreshCatalogue();
     }
 
     public void search(@NonNull String submittedQuery) {
         String normalized = submittedQuery.trim();
         if (normalized.length() > 256) return;
         query = normalized;
-        if (refresh != null) refreshCatalogue();
+        if (rootView != null) refreshCatalogue();
     }
 
     @NonNull
@@ -186,10 +181,30 @@ public final class JmExploreFragment extends Fragment {
         CancellationSignal signal = requestSignal;
         if (signal != null) signal.cancel();
         requestSignal = null;
+        RecyclerView sourceRecycler = recycler;
         rootView = null;
+        if (sourceRecycler != null && scrollListener != null) {
+            sourceRecycler.removeOnScrollListener(scrollListener);
+        }
+        scrollListener = null;
+        if (sourceRecycler != null && workAdapter != null && sourceRecycler.getAdapter() == workAdapter
+            && isAdded()) ((MainActivity) requireActivity()).restoreNhentaiAdapter();
         recycler = null;
-        refresh = null;
+        layoutManager = null;
         super.onDestroyView();
+    }
+
+    public void activate() {
+        if (recycler != null && workAdapter != null) {
+            ((MainActivity) requireActivity()).setRecyclerPaddingForJm(true);
+            recycler.setAdapter(workAdapter);
+        }
+    }
+
+    public void deactivate() {
+        if (recycler != null && workAdapter != null && recycler.getAdapter() == workAdapter) {
+            ((MainActivity) requireActivity()).restoreNhentaiAdapter();
+        }
     }
 
     private void refreshCatalogue() {
@@ -212,7 +227,7 @@ public final class JmExploreFragment extends Fragment {
             restoreOffset = 0;
         }
         requestFailed = false;
-        if (refresh.isRefreshing()) refresh.setRefreshing(false);
+        ((MainActivity) requireActivity()).finishSourceRefresh();
         loadNextPage(true);
     }
 
@@ -252,7 +267,7 @@ public final class JmExploreFragment extends Fragment {
         if (requestGeneration != generation.get() || !isAdded()) return;
         loading = false;
         requestSignal = null;
-        if (refresh.isRefreshing()) refresh.setRefreshing(false);
+        ((MainActivity) requireActivity()).finishSourceRefresh();
         SourcePage<SourceWorkSummary> page = result.page();
         if (result.redirectWork() != null) {
             android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
@@ -307,7 +322,7 @@ public final class JmExploreFragment extends Fragment {
         if (requestGeneration != generation.get() || !isAdded()) return;
         loading = false;
         requestSignal = null;
-        if (refresh.isRefreshing()) refresh.setRefreshing(false);
+        ((MainActivity) requireActivity()).finishSourceRefresh();
         requestFailed = true;
         pageProgress.setVisibility(View.GONE);
         LogUtility.w("Unable to load a JM catalogue page", failure);

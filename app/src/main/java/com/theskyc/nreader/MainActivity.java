@@ -283,6 +283,7 @@ public class MainActivity extends BaseActivity
     private SourceId selectedSource = SourceId.NHENTAI;
     private boolean nhentaiInitialLoadStarted;
     private int nhentaiPageSwitcherVisibility = View.GONE;
+    private int nhentaiRecyclerPaddingTop;
     private boolean setting = false;
     private GalleryListGrid listGrid;
     private List<Uri> pendingSharedLinks;
@@ -915,12 +916,15 @@ public class MainActivity extends BaseActivity
     private void applySelectedSource() {
         boolean jmSelected = modeType == ModeType.NORMAL && selectedSource.equals(SourceId.JMCOMIC);
         refresher.setRefreshing(false);
-        refresher.setVisibility(jmSelected ? View.GONE : View.VISIBLE);
+        refresher.setVisibility(View.VISIBLE);
         contentState.setVisibility(View.GONE);
         cachedContentIndicator.setVisibility(jmSelected ? View.GONE : View.VISIBLE);
         jmContentHost.setVisibility(jmSelected ? View.VISIBLE : View.GONE);
+        setRecyclerPaddingForJm(jmSelected);
         pageSwitcher.setVisibility(jmSelected ? View.GONE : nhentaiPageSwitcherVisibility);
         if (jmExploreFragment != null && jmExploreFragment.isAdded()) {
+            if (jmSelected) jmExploreFragment.activate();
+            else jmExploreFragment.deactivate();
             androidx.fragment.app.FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
             if (jmSelected) transaction.show(jmExploreFragment);
             else transaction.hide(jmExploreFragment);
@@ -930,6 +934,27 @@ public class MainActivity extends BaseActivity
             refresher.setRefreshing(false);
         }
         setActivityTitle();
+    }
+
+    public RecyclerView sourceRecyclerView() {
+        return recycler;
+    }
+
+    public void restoreNhentaiAdapter() {
+        setRecyclerPaddingForJm(false);
+        if (recycler != null && adapter != null) recycler.setAdapter(adapter);
+    }
+
+    public void setRecyclerPaddingForJm(boolean enabled) {
+        if (recycler == null) return;
+        int top = enabled ? Math.round(76 * getResources().getDisplayMetrics().density)
+            : nhentaiRecyclerPaddingTop;
+        if (recycler.getPaddingTop() != top)
+            recycler.setPadding(recycler.getPaddingLeft(), top, recycler.getPaddingRight(), recycler.getPaddingBottom());
+    }
+
+    public void finishSourceRefresh() {
+        if (refresher != null) refresher.setRefreshing(false);
     }
 
     private void initializeToolbar() {
@@ -1115,6 +1140,7 @@ public class MainActivity extends BaseActivity
         favoriteSearchBar = findViewById(R.id.favorite_search_bar);
         navigationView = findViewById(R.id.nav_view);
         recycler = findViewById(R.id.recycler);
+        nhentaiRecyclerPaddingTop = recycler.getPaddingTop();
         refresher = findViewById(R.id.refresher);
         pageSwitcher = findViewById(R.id.page_switcher);
         contentState = findViewById(R.id.content_state);

@@ -530,6 +530,11 @@
     <string name="accounts_empty">Aggiungi un account per usare preferiti e tag online. Download, preferiti locali e cronologia di lettura sono condivisi su questo dispositivo.</string>
     <string name="accounts_loading">Caricamento account…</string>
     <string name="accounts_choose_method">Scegli un metodo di accesso</string>
+    <string name="accounts_choose_source">Scegli la fonte dell’account</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">Accedi al tuo account JMComic per visualizzare i contenuti riservati agli account.</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
     <string name="accounts_password_method">Nome utente e password</string>
     <string name="accounts_key_method">Chiave API</string>
     <string name="accounts_current">Account attuale</string>

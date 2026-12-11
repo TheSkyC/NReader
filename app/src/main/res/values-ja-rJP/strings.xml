@@ -530,6 +530,11 @@
     <string name="accounts_empty">オンラインのお気に入りとタグを利用するには、アカウントを追加してください。ダウンロード、ローカルのお気に入り、読書履歴はこの端末で共有されます。</string>
     <string name="accounts_loading">アカウントを読み込み中…</string>
     <string name="accounts_choose_method">ログイン方法を選択</string>
+    <string name="accounts_choose_source">アカウントのソースを選択</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">アカウント限定コンテンツにアクセスするには、JMComic アカウントにログインしてください。</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
     <string name="accounts_password_method">ユーザー名とパスワード</string>
     <string name="accounts_key_method">APIキー</string>
     <string name="accounts_current">現在のアカウント</string>

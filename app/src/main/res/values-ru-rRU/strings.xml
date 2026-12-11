@@ -530,6 +530,11 @@
     <string name="accounts_empty">Добавьте аккаунт для онлайн-избранного и тегов. Загрузки, локальное избранное и история чтения общие на этом устройстве.</string>
     <string name="accounts_loading">Загрузка аккаунтов…</string>
     <string name="accounts_choose_method">Выберите способ входа</string>
+    <string name="accounts_choose_source">Выберите источник аккаунта</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">Войдите в аккаунт JMComic, чтобы получить доступ к контенту с ограничением по аккаунту.</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
     <string name="accounts_password_method">Имя пользователя и пароль</string>
     <string name="accounts_key_method">API-ключ</string>
     <string name="accounts_current">Текущая учетная запись</string>

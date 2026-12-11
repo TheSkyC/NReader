@@ -530,6 +530,11 @@
     <string name="accounts_empty">أضف حسابًا لاستخدام المفضلة عبر الإنترنت والوسوم. التنزيلات والمفضلة المحلية وسجل القراءة مشتركة على هذا الجهاز.</string>
     <string name="accounts_loading">جارٍ تحميل الحسابات…</string>
     <string name="accounts_choose_method">اختر طريقة تسجيل الدخول</string>
+    <string name="accounts_choose_source">اختر مصدر الحساب</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">سجّل الدخول إلى حساب JMComic للوصول إلى المحتوى المقيّد بالحساب.</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
     <string name="accounts_password_method">اسم المستخدم وكلمة المرور</string>
     <string name="accounts_key_method">مفتاح واجهة برمجة التطبيقات</string>
     <string name="accounts_current">الحساب الجاري</string>
