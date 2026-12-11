@@ -189,8 +189,6 @@ public final class AccountVault {
                 for (int i = 0; i < array.length(); i++) identities.add(array.getString(i));
             }
             SourceId sourceId = SourceId.of(object.has("sourceId") ? object.getString("sourceId") : SourceId.NHENTAI.value());
-            if (!SourceId.NHENTAI.equals(sourceId) && !SourceId.JMCOMIC.equals(sourceId))
-                throw new JSONException("Unsupported account source");
             return new Account(sourceId, object.getString("id"), Type.valueOf(object.getString("type")),
                 object.getString("username"), optionalString(object, "password"),
                 optionalString(object, "apiKey"), optionalString(object, "accessToken"),
@@ -305,8 +303,6 @@ public final class AccountVault {
                     while (keys.hasNext()) {
                         String key = keys.next();
                         SourceId sourceId = SourceId.of(key);
-                        if (!SourceId.NHENTAI.equals(sourceId) && !SourceId.JMCOMIC.equals(sourceId))
-                            throw new JSONException("Unsupported active account source");
                         activeIds.put(sourceId, activeObject.getString(key));
                     }
                 }

@@ -154,4 +154,18 @@ public class AccountVaultTest {
         assertEquals(SourceId.JMCOMIC, restored.accounts.get(1).sourceId);
         assertNull(restored.activeAccount(SourceId.of("unknown")));
     }
+
+    @Test public void futureSourceAccountsAndActiveSelectionsRoundTrip() throws Exception {
+        SourceId futureSource = SourceId.of("future-source");
+        AccountVault.Account account = new AccountVault.Account(futureSource, "future-account",
+            AccountVault.Type.PASSWORD, "future-user", "future-password", null, null, null,
+            0, 0, false, 0, null, null);
+        vault.update(current -> AccountVault.State.withActiveAccounts(
+            Collections.singletonList(account), Collections.singletonMap(futureSource, account.id)));
+
+        AccountVault.State restored = new AccountVault(path, () -> key).load();
+
+        assertEquals(futureSource, restored.accounts.get(0).sourceId);
+        assertEquals(account.id, restored.activeAccount(futureSource).id);
+    }
 }
