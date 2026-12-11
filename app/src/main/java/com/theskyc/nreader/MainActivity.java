@@ -11,6 +11,7 @@ import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,6 +21,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
+import android.text.style.ImageSpan;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -35,8 +37,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.graphics.drawable.Drawable;
-import android.text.style.ImageSpan;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -850,12 +850,19 @@ public class MainActivity extends BaseActivity
                 title.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         actionBar.setTitle(title);
-        TextView titleView = toolbar.findViewById(androidx.appcompat.R.id.action_bar_title);
-        if (titleView == null) return;
-        titleView.setClickable(true);
-        titleView.setFocusable(true);
-        titleView.setContentDescription(sourceName);
-        titleView.setOnClickListener(view -> SourcePicker.show(this, selectedSource));
+        toolbar.post(() -> {
+            for (int index = 0; index < toolbar.getChildCount(); index++) {
+                View child = toolbar.getChildAt(index);
+                if (!(child instanceof TextView)
+                    || !((TextView) child).getText().toString().startsWith(sourceName)) continue;
+                TextView titleView = (TextView) child;
+                titleView.setClickable(true);
+                titleView.setFocusable(true);
+                titleView.setContentDescription(getString(R.string.source_picker_title));
+                titleView.setOnClickListener(view -> SourcePicker.show(this, selectedSource));
+                break;
+            }
+        });
     }
 
     private void initializeSourceContent() {

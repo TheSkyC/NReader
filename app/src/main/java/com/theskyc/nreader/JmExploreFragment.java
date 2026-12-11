@@ -6,7 +6,6 @@ import android.os.CancellationSignal;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.view.View;
@@ -29,6 +28,7 @@ import com.theskyc.nreader.api.source.jm.JmBrowseMode;
 import com.theskyc.nreader.api.source.jm.JmCataloguePage;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -90,7 +90,10 @@ public final class JmExploreFragment extends Fragment {
         stateText = findViewById(R.id.jm_state_text);
         stateProgress = findViewById(R.id.jm_progress);
         pageProgress = findViewById(R.id.jm_page_progress);
-        layoutManager = new LinearLayoutManager(requireContext());
+        CustomGridLayoutManager grid = new CustomGridLayoutManager(requireContext(),
+            Global.getColumnCount());
+        grid.setMinimumColumnWidth(Math.round(116 * getResources().getDisplayMetrics().density));
+        layoutManager = grid;
         recycler.setLayoutManager(layoutManager);
         workAdapter = new JmWorkAdapter(works, work -> {
             android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
@@ -354,22 +357,28 @@ public final class JmExploreFragment extends Fragment {
         @Override
         public WorkHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
             return new WorkHolder(android.view.LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_jm_work, parent, false));
+                .inflate(R.layout.entry_layout, parent, false));
         }
 
         @Override
         public void onBindViewHolder(@NonNull WorkHolder holder, int position) {
             SourceWorkSummary work = items.get(position);
             holder.title.setText(work.title());
+            holder.pages.setVisibility(View.GONE);
+            holder.overlay.setVisibility(View.GONE);
+            holder.flag.setVisibility(View.GONE);
+            TextView author = holder.author;
             if (work.subtitle() == null) {
-                holder.subtitle.setVisibility(View.GONE);
+                author.setVisibility(View.GONE);
             } else {
-                holder.subtitle.setVisibility(View.VISIBLE);
-                holder.subtitle.setText(work.subtitle());
+                author.setText(work.subtitle());
+                author.setVisibility(View.VISIBLE);
             }
             RequestManager manager = GlideX.with(holder.cover);
-            if (manager != null) manager.load(work.cover()).centerCrop().into(holder.cover);
-            holder.itemView.setOnClickListener(view -> listener.onClick(work));
+            if (manager != null) manager.load(work.cover()).centerCrop()
+                .placeholder(R.drawable.ic_image_placeholder).into(holder.cover);
+            holder.layout.setOnClickListener(view -> listener.onClick(work));
+            holder.title.setOnClickListener(view -> holder.layout.performClick());
         }
 
         @Override
@@ -378,17 +387,26 @@ public final class JmExploreFragment extends Fragment {
         }
 
         static final class WorkHolder extends RecyclerView.ViewHolder {
-            final ImageView cover;
+            final android.widget.ImageView cover;
             final TextView title;
-            final TextView subtitle;
+            final TextView author;
+            final TextView pages;
+            final View overlay;
+            final View flag;
+            final View layout;
 
-            WorkHolder(@NonNull android.view.View itemView) {
+            WorkHolder(@NonNull View itemView) {
                 super(itemView);
-                cover = itemView.findViewById(R.id.jm_cover);
-                title = itemView.findViewById(R.id.jm_title);
-                subtitle = itemView.findViewById(R.id.jm_subtitle);
+                cover = itemView.findViewById(R.id.image);
+                title = itemView.findViewById(R.id.title);
+                author = itemView.findViewById(R.id.gallery_author);
+                pages = itemView.findViewById(R.id.pages);
+                overlay = itemView.findViewById(R.id.overlay);
+                flag = itemView.findViewById(R.id.flag);
+                layout = itemView.findViewById(R.id.master_layout);
             }
         }
+
     }
 
     private interface WorkClickListener {
