@@ -27,6 +27,7 @@ import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.components.reader.ReaderWindowInsets;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
+import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
 import com.theskyc.nreader.async.UpdateCheckWorker;
 import com.theskyc.nreader.async.LegacyWorkerFactory;
 import com.theskyc.nreader.async.TagCatalogSeedWorker;
@@ -77,6 +78,7 @@ public class CrashApplication extends Application implements Configuration.Provi
         TagV2.initTranslatedOnly(this);
         TagCatalogSeedWorker.schedule(this);
         TagTranslationKeyRebuildWorker.schedule(this);
+        SourceDownloadScheduler.recover(this);
         DownloadGalleryV2.loadDownloads(this);
         UpdateCheckWorker.schedule(this);
         registerActivityLifecycleCallbacks(new CustomActivityLifecycleCallback());

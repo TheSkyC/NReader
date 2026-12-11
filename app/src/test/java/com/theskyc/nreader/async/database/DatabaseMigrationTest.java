@@ -870,6 +870,23 @@ public class DatabaseMigrationTest {
     }
 
     @Test
+    public void version40AddsUnitDownloadTasksWithoutChangingLegacyQueueRows() {
+        Context context = RuntimeEnvironment.getApplication();
+        try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
+            database.execSQL("CREATE TABLE DownloadTasks (id_gallery INTEGER PRIMARY KEY, title TEXT)");
+            database.execSQL("INSERT INTO DownloadTasks VALUES (123, 'Legacy task')");
+
+            new DatabaseHelper(context).onUpgrade(database, 40, 41);
+
+            assertEquals(0, scalar(database, "SELECT COUNT(*) FROM " + SourceDownloadTaskStore.TABLE_NAME));
+            try (Cursor cursor = database.rawQuery("SELECT title FROM DownloadTasks WHERE id_gallery=123", null)) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals("Legacy task", cursor.getString(0));
+            }
+        }
+    }
+
+    @Test
     public void version12CreatesStatusesBeforeInitializingThem() {
         Context context = RuntimeEnvironment.getApplication();
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {

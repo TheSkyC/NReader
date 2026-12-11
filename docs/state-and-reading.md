@@ -419,6 +419,11 @@ completion.
 
 ## Download lifecycle
 
+Database version 41 adds a device-local queue for source-qualified reading
+units. Its identity combines the source, native work, and native or default unit.
+The NH queue retains its existing storage and recovery contract. Portable
+backup and restore leave the new device-local tasks and their files in place.
+
 The download sheet offers all pages, a continuous page range, or a ZIP of the
 whole gallery. Range inputs use one-based page numbers and validate both ends
 against the gallery's page count before enqueueing. The user can save either
@@ -535,3 +540,10 @@ local gallery folder is deleted after the Snackbar is dismissed.
 
 A second request is accepted only when the queued range covers it. A conflicting
 range is rejected with an explanation, preserving the original task and files.
+
+Source-qualified downloads are stored per reading unit. A paused or failed
+chapter keeps its task identity and can be queued again. Interruption by the
+system returns an unfinished task to the queue. Unpublished progress can be
+discarded when an attempt stops. The active claim is checked before exposing a
+verified local chapter or marking it complete. Removing a chapter download
+preserves its reading position.
