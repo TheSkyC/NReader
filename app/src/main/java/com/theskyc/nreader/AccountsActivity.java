@@ -20,6 +20,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountVault;
@@ -62,7 +63,7 @@ public final class AccountsActivity extends GeneralActivity {
         }
         add = findViewById(R.id.accounts_add);
         guest = findViewById(R.id.accounts_guest);
-        add.setOnClickListener(view -> chooseMethod());
+        add.setOnClickListener(view -> chooseSource());
         guest.setOnClickListener(view -> select(null));
         operationModel = new ViewModelProvider(this).get(AccountOperationViewModel.class);
         operationModel.state().observe(this, this::showOperationState);
@@ -99,7 +100,8 @@ public final class AccountsActivity extends GeneralActivity {
             return;
         }
         status.setText(state.accounts.isEmpty() ? R.string.accounts_empty : R.string.accounts_shared_data);
-        for (AccountVault.Account account : state.accounts) addAccountRow(account, state.activeId);
+        for (AccountVault.Account account : state.accounts)
+            addAccountRow(account, state.activeIds.get(account.sourceId));
     }
 
     private void addAccountRow(AccountVault.Account account, @Nullable String activeId) {
@@ -113,12 +115,16 @@ public final class AccountsActivity extends GeneralActivity {
         String method = getString(account.type == AccountVault.Type.PASSWORD
             ? R.string.accounts_password_method : R.string.accounts_key_method);
         String state = null;
-        if (account.rejected || (account.type == AccountVault.Type.PASSWORD
-            && (account.refreshToken == null || account.refreshExpiry <= System.currentTimeMillis()))) {
+        boolean needsSignIn = SourceId.JMCOMIC.equals(account.sourceId)
+            ? account.accessToken == null
+            : account.type == AccountVault.Type.PASSWORD
+                && (account.refreshToken == null || account.refreshExpiry <= System.currentTimeMillis());
+        if (account.rejected || needsSignIn) {
             state = getString(account.type == AccountVault.Type.PASSWORD
                 ? R.string.accounts_needs_sign_in : R.string.accounts_key_invalid);
         }
-        detail.setText(method);
+        detail.setText(getString(R.string.accounts_source_method_format,
+            sourceName(account.sourceId), method));
         if (state == null) {
             accountState.setVisibility(View.GONE);
         } else {
@@ -127,7 +133,8 @@ public final class AccountsActivity extends GeneralActivity {
         }
         boolean current = Objects.equals(account.id, activeId);
         row.findViewById(R.id.account_current).setVisibility(current ? View.VISIBLE : View.INVISIBLE);
-        String avatarUrl = NhentaiLoginApi.accountAvatarUrl(account.avatarUrl, account.userId);
+        String avatarUrl = SourceId.NHENTAI.equals(account.sourceId)
+            ? NhentaiLoginApi.accountAvatarUrl(account.avatarUrl, account.userId) : null;
         RequestManager images = GlideX.with(avatar);
         if (images != null && avatarUrl != null)
             images.load(avatarUrl).placeholder(R.drawable.nav_account_placeholder)
@@ -138,7 +145,7 @@ public final class AccountsActivity extends GeneralActivity {
         String description = getString(R.string.accounts_detail_format, displayName, accountDetails);
         select.setContentDescription(current
             ? getString(R.string.accounts_detail_format, description, getString(R.string.accounts_current)) : description);
-        select.setOnClickListener(view -> select(account.id));
+        select.setOnClickListener(view -> select(account.sourceId, account.id));
         View manage = row.findViewById(R.id.account_manage);
         manage.setEnabled(!busy);
         manage.setContentDescription(getString(R.string.accounts_manage_named, displayName));
@@ -146,7 +153,27 @@ public final class AccountsActivity extends GeneralActivity {
         list.addView(row);
     }
 
-    private void chooseMethod() {
+    private void chooseSource() {
+        String[] sources = {getString(R.string.accounts_source_nhentai), getString(R.string.accounts_source_jmcomic)};
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_choose_source)
+            .setItems(sources, (dialog, which) -> {
+                SourceId sourceId = which == 0 ? SourceId.NHENTAI : SourceId.JMCOMIC;
+                if (SourceId.JMCOMIC.equals(sourceId)) {
+                    startActivity(new Intent(this, JmAccountLoginActivity.class));
+                } else {
+                    chooseMethod(sourceId);
+                }
+            })
+            .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void chooseMethod(@NonNull SourceId sourceId) {
+        if (SourceId.JMCOMIC.equals(sourceId)) {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_source_jmcomic)
+                .setMessage(R.string.accounts_jm_auth_unavailable)
+                .setPositiveButton(R.string.cancel, null).show();
+            return;
+        }
         String[] methods = {getString(R.string.accounts_password_method), getString(R.string.accounts_key_method)};
         new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_choose_method)
             .setItems(methods, (dialog, which) -> {
@@ -157,7 +184,26 @@ public final class AccountsActivity extends GeneralActivity {
             .setNegativeButton(R.string.cancel, null).show();
     }
 
+    private String sourceName(@NonNull SourceId sourceId) {
+        if (SourceId.NHENTAI.equals(sourceId)) return getString(R.string.accounts_source_nhentai);
+        if (SourceId.JMCOMIC.equals(sourceId)) return getString(R.string.accounts_source_jmcomic);
+        return sourceId.value();
+    }
+
     private void manage(AccountVault.Account account) {
+        if (SourceId.JMCOMIC.equals(account.sourceId)) {
+            new MaterialAlertDialogBuilder(this).setTitle(account.username)
+                .setItems(new String[]{getString(R.string.accounts_reauthenticate), getString(R.string.accounts_remove)},
+                    (dialog, which) -> {
+                        if (which == 0) {
+                            Intent intent = new Intent(this, JmAccountLoginActivity.class);
+                            intent.putExtra(JmAccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
+                            startActivity(intent);
+                        } else confirmRemove(account);
+                    })
+                .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
         String[] actions = {getString(account.type == AccountVault.Type.API_KEY
             ? R.string.accounts_revalidate_key : R.string.accounts_reauthenticate), getString(R.string.accounts_remove)};
         new MaterialAlertDialogBuilder(this).setTitle(account.username)
@@ -180,10 +226,14 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private void select(@Nullable String accountId) {
+        select(SourceId.NHENTAI, accountId);
+    }
+
+    private void select(@NonNull SourceId sourceId, @Nullable String accountId) {
         AccountRepository repository = AccountRuntime.repository();
         AccountVault.State state = repository == null ? null : repository.snapshot();
-        if (state == null || Objects.equals(state.activeId, accountId)) return;
-        run(store -> store.select(accountId));
+        if (state == null || Objects.equals(state.activeIds.get(sourceId), accountId)) return;
+        run(store -> store.select(sourceId, accountId));
     }
 
     private void run(AccountRuntime.Operation operation) {

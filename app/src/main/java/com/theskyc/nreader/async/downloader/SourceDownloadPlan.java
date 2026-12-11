@@ -10,6 +10,7 @@ import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.jm.JmChapterAccessPlan;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.AccountRuntime;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -40,7 +41,7 @@ final class SourceDownloadPlan {
 
     static SourceDownloadPlan resolve(Context context, UnitKey unit, CancellationSignal signal) throws IOException {
         if (!supports(unit)) throw new IOException("Source does not support this reading unit");
-        JmComicSource source = JmComicSource.create(Global.getClient(context));
+        JmComicSource source = JmComicSource.create(Global.getClient(context), AccountRuntime.activeJmSession());
         JmChapterAccessPlan accessPlan = source.pagePlan(unit.workKey().nativeId(), unit.nativeId(), signal);
         SourcePageManifest manifest = accessPlan.manifest().pages();
         return new SourceDownloadPlan(manifest,

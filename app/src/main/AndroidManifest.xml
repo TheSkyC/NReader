@@ -219,6 +219,9 @@
         <activity android:name=".AccountLoginActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".JmAccountLoginActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme.Material3" />
         <activity
             android:name=".RandomActivity"
             android:theme="@style/AppTheme.Material3"

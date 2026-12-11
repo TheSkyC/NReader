@@ -26,6 +26,7 @@ import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -75,7 +76,7 @@ public final class JmExploreFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         rootView = inflater.inflate(R.layout.activity_jm_explore, container, false);
-        source = JmComicSource.create(Global.getClient(requireContext()));
+        source = JmComicSource.create(Global.getClient(requireContext()), AccountRuntime.activeJmSession());
         findViewById(R.id.jm_toolbar).setVisibility(View.GONE);
 
         recycler = findViewById(R.id.jm_results);

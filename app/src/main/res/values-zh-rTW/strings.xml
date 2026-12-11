@@ -113,6 +113,12 @@
     <string name="accounts_empty">新增帳號後可使用線上收藏和標籤。下載、本機收藏和閱讀記錄在此裝置上共用。</string>
     <string name="accounts_loading">正在載入帳號…</string>
     <string name="accounts_choose_method">選擇登入方式</string>
+    <string name="accounts_choose_source">選擇帳號來源</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">登入 JMComic 帳號以存取帳號權限內容。</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
+    <string name="accounts_jm_auth_unavailable">尚未接入 JMComic 帳號登入。</string>
     <string name="accounts_password_method">帳號名稱與密碼</string>
     <string name="accounts_key_method">API 金鑰</string>
     <string name="accounts_current">目前帳號</string>

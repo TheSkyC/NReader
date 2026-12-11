@@ -43,6 +43,7 @@ import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -117,7 +118,7 @@ public final class JmDetailActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_detail);
-        source = JmComicSource.create(Global.getClient(this));
+        source = JmComicSource.create(Global.getClient(this), AccountRuntime.activeJmSession());
         workId = savedInstanceState == null ? getIntent().getStringExtra(EXTRA_WORK_ID)
             : savedInstanceState.getString(WORK_ID_STATE);
         reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);

@@ -86,6 +86,12 @@
     <string name="accounts_empty">Add an account to use online favorites and tags. Downloads, local favorites and reading history are shared on this device.</string>
     <string name="accounts_loading">Loading accounts…</string>
     <string name="accounts_choose_method">Choose a sign-in method</string>
+    <string name="accounts_choose_source">Choose an account source</string>
+    <string name="accounts_source_nhentai">NHentai</string>
+    <string name="accounts_source_jmcomic">JMComic</string>
+    <string name="jm_account_login_description">Sign in to your JMComic account to access account-restricted content.</string>
+    <string name="accounts_source_method_format">%1$s · %2$s</string>
+    <string name="accounts_jm_auth_unavailable">JMComic account sign-in is not connected yet.</string>
     <string name="accounts_password_method">Username and password</string>
     <string name="accounts_key_method">API key</string>
     <string name="accounts_current">Current account</string>

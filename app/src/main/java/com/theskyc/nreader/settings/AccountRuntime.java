@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.jm.JmAccountSession;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -80,6 +81,17 @@ public final class AccountRuntime {
         AccountRepository current = repository;
         AccountVault.State state = current == null ? null : current.snapshot();
         return state == null ? null : state.activeAccount(sourceId);
+    }
+
+    @Nullable public static JmAccountSession activeJmSession() {
+        AccountVault.Account account = activeAccount(SourceId.JMCOMIC);
+        if (account == null || account.rejected || account.accessToken == null) return null;
+        try {
+            return JmAccountSession.restore(account.accessToken);
+        } catch (IllegalArgumentException invalidSession) {
+            LogUtility.w("Stored JM session is invalid");
+            return null;
+        }
     }
 
     public interface Operation {

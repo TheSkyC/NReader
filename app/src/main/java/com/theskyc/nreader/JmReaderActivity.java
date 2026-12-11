@@ -36,6 +36,7 @@ import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.files.SourceDownloadFiles;
 import com.theskyc.nreader.utility.LogUtility;
@@ -101,7 +102,7 @@ public final class JmReaderActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_reader);
-        source = JmComicSource.create(Global.getClient(this));
+        source = JmComicSource.create(Global.getClient(this), AccountRuntime.activeJmSession());
         workId = getIntent().getStringExtra(EXTRA_WORK_ID);
         unitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
