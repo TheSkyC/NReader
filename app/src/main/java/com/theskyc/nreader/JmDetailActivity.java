@@ -109,6 +109,7 @@ public final class JmDetailActivity extends BaseActivity {
     private TextView errorView;
     private MaterialButton retryButton;
     private MaterialButton continueButton;
+    private MaterialButton readFromStartButton;
     @Nullable private CancellationSignal requestSignal;
 
     @Override protected int getPortraitColumnCount() { return 1; }
@@ -139,19 +140,20 @@ public final class JmDetailActivity extends BaseActivity {
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
-        titleView = findViewById(R.id.jm_detail_title);
-        statsView = findViewById(R.id.jm_detail_stats);
+        titleView = findViewById(R.id.gallery_title);
+        statsView = findViewById(R.id.gallery_work_facts);
         descriptionView = findViewById(R.id.jm_detail_description);
         descriptionToggle = findViewById(R.id.jm_detail_description_toggle);
         chapterOrderSwitch = findViewById(R.id.jm_detail_chapter_order);
         authorsView = findViewById(R.id.jm_detail_authors);
         tagsView = findViewById(R.id.jm_detail_tags);
-        coverView = findViewById(R.id.jm_detail_cover);
+        coverView = findViewById(R.id.gallery_cover);
         stateView = findViewById(R.id.jm_detail_state);
         progress = findViewById(R.id.jm_detail_progress);
         errorView = findViewById(R.id.jm_detail_error);
         retryButton = findViewById(R.id.jm_detail_retry);
-        continueButton = findViewById(R.id.jm_detail_continue);
+        continueButton = findViewById(R.id.gallery_read);
+        readFromStartButton = findViewById(R.id.gallery_read_from_start);
         recycler = findViewById(R.id.jm_chapters);
         masterLayout = (ViewGroup) stateView;
         layoutManager = new LinearLayoutManager(this);
@@ -160,6 +162,8 @@ public final class JmDetailActivity extends BaseActivity {
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
         continueButton.setVisibility(View.GONE);
+        readFromStartButton.setVisibility(View.GONE);
+        findViewById(R.id.id_num).setVisibility(View.GONE);
         String initialTitle = getIntent().getStringExtra(EXTRA_TITLE);
         if (initialTitle != null) titleView.setText(initialTitle);
         loadCover(getIntent().getStringExtra(EXTRA_COVER_URL));
@@ -260,6 +264,7 @@ public final class JmDetailActivity extends BaseActivity {
                 statsView.setText(getString(R.string.jmcomic_stats_format,
                     formatCount(detail.views()), formatCount(detail.likes()),
                     formatCount(detail.comments()), chapterCount));
+                statsView.setVisibility(View.VISIBLE);
                 int oldSize = units.size();
                 units.clear();
                 if (oldSize > 0) adapter.notifyItemRangeRemoved(0, oldSize);
@@ -268,6 +273,14 @@ public final class JmDetailActivity extends BaseActivity {
                 adapter.notifyItemRangeInserted(start, units.size() - start);
                 restoreChapterPosition();
                 chapterOrderSwitch.setVisibility(units.size() > 1 ? View.VISIBLE : View.GONE);
+                if (!units.isEmpty()) {
+                    ReadingUnit firstUnit = displayUnit(0);
+                    String readLabel = getString(R.string.gallery_start_reading);
+                    continueButton.setText(readLabel);
+                    continueButton.setContentDescription(readLabel);
+                    continueButton.setVisibility(View.VISIBLE);
+                    continueButton.setOnClickListener(view -> openReader(firstUnit));
+                }
                 stateView.setVisibility(View.GONE);
                 recycler.setVisibility(View.VISIBLE);
                 loadReadingProgress(requestGeneration);
@@ -379,7 +392,15 @@ public final class JmDetailActivity extends BaseActivity {
                     unitProgress.put(snapshot.unitKey.nativeId(), snapshot.position);
             }
             adapter.notifyDataSetChanged();
-            continueButton.setVisibility(View.GONE);
+            if (!units.isEmpty()) {
+                ReadingUnit firstUnit = displayUnit(0);
+                String readLabel = getString(R.string.gallery_start_reading);
+                continueButton.setText(readLabel);
+                continueButton.setContentDescription(readLabel);
+                continueButton.setVisibility(View.VISIBLE);
+                continueButton.setOnClickListener(view -> openReader(firstUnit));
+                readFromStartButton.setVisibility(View.GONE);
+            }
             ReadingProgress.UnitSnapshot latest = positions.isEmpty() ? null : positions.get(0);
             if (latest == null || latest.unitKey.isDefaultUnit()) return;
             ReadingUnit latestUnit = findUnit(latest.unitKey);
@@ -392,6 +413,11 @@ public final class JmDetailActivity extends BaseActivity {
             continueButton.setContentDescription(continueLabel);
             continueButton.setVisibility(View.VISIBLE);
             continueButton.setOnClickListener(view -> openReader(latestUnit));
+            ReadingUnit firstUnit = displayUnit(0);
+            if (!firstUnit.key().equals(latestUnit.key())) {
+                readFromStartButton.setVisibility(View.VISIBLE);
+                readFromStartButton.setOnClickListener(view -> openReader(firstUnit));
+            }
         }));
     }
 

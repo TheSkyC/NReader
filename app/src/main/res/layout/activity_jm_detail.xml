@@ -13,45 +13,7 @@
         android:background="?attr/colorSurface"
         app:title="@string/jmcomic_source_label" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="20dp">
-
-        <ImageView
-            android:id="@+id/jm_detail_cover"
-            android:layout_width="88dp"
-            android:layout_height="118dp"
-            android:layout_marginEnd="16dp"
-            android:contentDescription="@null"
-            android:scaleType="centerCrop"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/jm_detail_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
-                android:textColor="?attr/colorOnSurface" />
-
-            <TextView
-                android:id="@+id/jm_detail_stats"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
-    </LinearLayout>
+    <include layout="@layout/gallery_detail_header" />
 
     <TextView
         android:id="@+id/jm_detail_description"
@@ -112,16 +74,6 @@
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
         android:text="@string/descending_order"
-        android:visibility="gone" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/jm_detail_continue"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
-        android:layout_marginBottom="8dp"
-        android:text="@string/continue_reading"
         android:visibility="gone" />
 
     <FrameLayout
