@@ -24,10 +24,21 @@ public final class JmComicSource {
 
     @NonNull
     public static JmComicSource create(@NonNull OkHttpClient baseClient) {
-        JmApiTransport transport = new JmApiTransport(baseClient, JmDomainResolver.trustedApiOrigins());
+        return create(baseClient, null);
+    }
+
+    @NonNull
+    public static JmComicSource create(@NonNull OkHttpClient baseClient, @Nullable JmAccountSession session) {
+        JmApiTransport transport = new JmApiTransport(baseClient, JmDomainResolver.trustedApiOrigins(), session);
         JmDomainResolver resolver = new JmDomainResolver(transport,
-            () -> System.currentTimeMillis() / 1000L);
+            () -> System.currentTimeMillis() / 1000L, session);
         return new JmComicSource(resolver);
+    }
+
+    @NonNull
+    public JmAccountSession login(@NonNull String username, @NonNull String password,
+                                  @NonNull CancellationSignal cancellationSignal) throws IOException {
+        return api.login(username, password, cancellationSignal);
     }
 
     @NonNull

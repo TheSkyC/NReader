@@ -17,7 +17,9 @@ import java.nio.file.StandardCopyOption;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -26,7 +28,9 @@ import java.util.concurrent.TimeUnit;
 
 import okhttp3.Authenticator;
 import okhttp3.Call;
+import okhttp3.Cookie;
 import okhttp3.CookieJar;
+import okhttp3.FormBody;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -43,22 +47,33 @@ final class JmApiTransport {
         + "(KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36";
 
     private final OkHttpClient client;
+    private final InMemoryCookieJar sessionCookies;
     private final Set<String> trustedOrigins;
     private final Semaphore requestGate = new Semaphore(1, true);
 
     JmApiTransport(@NonNull OkHttpClient baseClient, @NonNull Set<HttpUrl> trustedOrigins) {
+        this(baseClient, trustedOrigins, null);
+    }
+
+    JmApiTransport(@NonNull OkHttpClient baseClient, @NonNull Set<HttpUrl> trustedOrigins,
+                   @androidx.annotation.Nullable JmAccountSession session) {
         Objects.requireNonNull(baseClient, "baseClient");
         Objects.requireNonNull(trustedOrigins, "trustedOrigins");
         if (trustedOrigins.isEmpty()) throw new IllegalArgumentException("At least one JM API origin is required");
         Set<String> origins = new LinkedHashSet<>();
         for (HttpUrl origin : trustedOrigins) origins.add(requireOrigin(origin));
         this.trustedOrigins = Collections.unmodifiableSet(origins);
-        client = isolatedClient(baseClient);
+        sessionCookies = session == null ? null : new InMemoryCookieJar(session.origin(), session.cookies());
+        client = isolatedClient(baseClient, sessionCookies == null ? CookieJar.NO_COOKIES : sessionCookies);
     }
 
     static OkHttpClient isolatedClient(OkHttpClient baseClient) {
+        return isolatedClient(baseClient, CookieJar.NO_COOKIES);
+    }
+
+    private static OkHttpClient isolatedClient(OkHttpClient baseClient, CookieJar cookieJar) {
         OkHttpClient.Builder builder = baseClient.newBuilder()
-            .cookieJar(CookieJar.NO_COOKIES)
+            .cookieJar(cookieJar)
             .authenticator(Authenticator.NONE)
             .proxyAuthenticator(Authenticator.NONE)
             .retryOnConnectionFailure(false)
@@ -67,6 +82,55 @@ final class JmApiTransport {
         builder.interceptors().clear();
         builder.networkInterceptors().clear();
         return builder.build();
+    }
+
+    @NonNull
+    JmAccountSession login(@NonNull HttpUrl origin, @NonNull String username, @NonNull String password,
+                          long timestampSeconds, @NonNull CancellationSignal cancellationSignal) throws IOException {
+        String originKey = requireOrigin(origin);
+        if (!trustedOrigins.contains(originKey)) throw new IOException("JM API origin is not trusted");
+        String normalizedUsername = username.trim();
+        if (normalizedUsername.isEmpty() || password.isEmpty() || normalizedUsername.length() > 256
+            || password.length() > 8192) throw new IllegalArgumentException("Invalid JM login credentials");
+        if (timestampSeconds <= 0) throw new IllegalArgumentException("Invalid JM request timestamp");
+
+        InMemoryCookieJar temporaryCookies = new InMemoryCookieJar(origin, Collections.emptyList());
+        OkHttpClient loginClient = isolatedClient(client, temporaryCookies);
+        Request request = buildLoginRequest(origin, normalizedUsername, password, timestampSeconds);
+        acquireRequestGate(cancellationSignal);
+        try {
+            String responseText = executeText(loginClient, request, cancellationSignal);
+            JmApiResult result = decodeEnvelope(responseText, JmApiEndpoint.LOGIN, timestampSeconds);
+            if (result.isMissing()) throw new JmProtocolException("JM login response is missing");
+            JSONObject data = result.data();
+            long userId = firstPositiveLong(data, "uid", "id", "user_id");
+            String displayName = firstString(data, "username", "user_name", "name");
+            if (userId <= 0)
+                throw new JmProtocolException("JM login profile is incomplete");
+            if (displayName == null || displayName.trim().isEmpty()) displayName = normalizedUsername;
+            String avs = firstString(data, "s", "AVS", "avs");
+            if (avs != null && !avs.trim().isEmpty()) {
+                Cookie avsCookie = new Cookie.Builder().name("AVS").value(avs.trim())
+                    .domain(origin.host()).path("/").httpOnly().secure().build();
+                temporaryCookies.saveFromResponse(origin, Collections.singletonList(avsCookie));
+            }
+            List<Cookie> cookies = temporaryCookies.snapshot(origin);
+            if (cookies.isEmpty()) throw new JmProtocolException("JM login did not establish a session");
+            return new JmAccountSession(origin, cookies, userId, displayName.trim());
+        } finally {
+            requestGate.release();
+        }
+    }
+
+    static Request buildLoginRequest(HttpUrl origin, String username, String password, long timestampSeconds) {
+        HttpUrl loginUrl = origin.newBuilder().addPathSegments(JmApiEndpoint.LOGIN.path).build();
+        return new Request.Builder().url(loginUrl)
+            .post(new FormBody.Builder().add("username", username).add("password", password).build())
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "*/*")
+            .header("token", JmCrypto.token(timestampSeconds, false))
+            .header("tokenparam", timestampSeconds + "," + API_VERSION)
+            .build();
     }
 
     @NonNull
@@ -216,6 +280,11 @@ final class JmApiTransport {
     }
 
     private String executeText(Request request, CancellationSignal cancellationSignal) throws IOException {
+        return executeText(client, request, cancellationSignal);
+    }
+
+    private static String executeText(OkHttpClient client, Request request,
+                                     CancellationSignal cancellationSignal) throws IOException {
         Call call = client.newCall(request);
         cancellationSignal.setOnCancelListener(call::cancel);
         try (Response response = call.execute()) {
@@ -281,6 +350,69 @@ final class JmApiTransport {
         }
         if (!(data instanceof String)) throw new JmProtocolException("JM response payload is malformed");
         return JmApiResult.present(JmCrypto.decryptObject((String) data, timestampSeconds));
+    }
+
+    private static long firstPositiveLong(JSONObject data, String... keys) {
+        for (String key : keys) {
+            Object value = data.opt(key);
+            try {
+                long parsed = value instanceof Number ? ((Number) value).longValue()
+                    : value instanceof String ? Long.parseLong((String) value) : 0;
+                if (parsed > 0) return parsed;
+            } catch (NumberFormatException ignored) { }
+        }
+        return 0;
+    }
+
+    private static String firstString(JSONObject data, String... keys) {
+        for (String key : keys) {
+            Object value = data.opt(key);
+            if (value instanceof String && !((String) value).trim().isEmpty()) return (String) value;
+        }
+        return null;
+    }
+
+    private static final class InMemoryCookieJar implements CookieJar {
+        private final HttpUrl sessionOrigin;
+        private final List<Cookie> cookies = new ArrayList<>();
+
+        InMemoryCookieJar(HttpUrl sessionOrigin, List<Cookie> initial) {
+            this.sessionOrigin = sessionOrigin;
+            saveFromResponse(sessionOrigin, initial);
+        }
+
+        @Override public synchronized void saveFromResponse(HttpUrl url, List<Cookie> received) {
+            if (!sameOrigin(url, sessionOrigin)) return;
+            long now = System.currentTimeMillis();
+            cookies.removeIf(cookie -> cookie.expiresAt() <= now || cookie.matches(url)
+                && received.stream().anyMatch(item -> item.name().equals(cookie.name())
+                    && item.domain().equals(cookie.domain()) && item.path().equals(cookie.path())));
+            for (Cookie cookie : received) {
+                if (cookie.expiresAt() > now && cookie.matches(url)
+                    && cookie.domain().equals(sessionOrigin.host()) && !cookie.value().isEmpty()) cookies.add(cookie);
+            }
+        }
+
+        @Override public synchronized List<Cookie> loadForRequest(HttpUrl url) {
+            if (!sameOrigin(url, sessionOrigin)) return Collections.emptyList();
+            long now = System.currentTimeMillis();
+            cookies.removeIf(cookie -> cookie.expiresAt() <= now);
+            List<Cookie> matching = new ArrayList<>();
+            for (Cookie cookie : cookies) if (cookie.matches(url)) matching.add(cookie);
+            return matching;
+        }
+
+        synchronized List<Cookie> snapshot(HttpUrl url) {
+            if (!sameOrigin(url, sessionOrigin)) return Collections.emptyList();
+            long now = System.currentTimeMillis();
+            cookies.removeIf(cookie -> cookie.expiresAt() <= now);
+            return new ArrayList<>(cookies);
+        }
+
+        private static boolean sameOrigin(HttpUrl first, HttpUrl second) {
+            return first.isHttps() && second.isHttps() && first.host().equals(second.host())
+                && first.port() == second.port();
+        }
     }
 
     private static String readBounded(ResponseBody body, CancellationSignal cancellationSignal) throws IOException {

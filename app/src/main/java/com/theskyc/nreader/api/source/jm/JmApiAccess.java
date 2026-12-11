@@ -12,6 +12,11 @@ import java.util.Map;
 import okhttp3.HttpUrl;
 
 interface JmApiAccess {
+    default JmAccountSession login(String username, String password, CancellationSignal cancellationSignal)
+        throws IOException {
+        throw new IOException("JM login is unavailable for this API adapter");
+    }
+
     JmApiResult get(JmApiEndpoint endpoint, Map<String, String> parameters,
                     CancellationSignal cancellationSignal) throws IOException;
 

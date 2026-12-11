@@ -33,15 +33,49 @@ final class JmDomainResolver implements JmApiAccess {
     private final JmApiTransport transport;
     private final LongSupplier clockSeconds;
     private final List<HttpUrl> apiOrigins;
+    private final boolean sessionPinned;
     private volatile HttpUrl activeApiOrigin;
     private volatile HttpUrl imageOrigin;
 
     JmDomainResolver(@NonNull JmApiTransport transport, @NonNull LongSupplier clockSeconds) {
+        this(transport, clockSeconds, null);
+    }
+
+    JmDomainResolver(@NonNull JmApiTransport transport, @NonNull LongSupplier clockSeconds,
+                     @androidx.annotation.Nullable JmAccountSession session) {
         this.transport = transport;
         this.clockSeconds = clockSeconds;
         apiOrigins = Collections.unmodifiableList(API_SEEDS.stream().map(HttpUrl::get).distinct()
             .collect(java.util.stream.Collectors.toList()));
-        activeApiOrigin = apiOrigins.get(0);
+        if (session != null && !apiOrigins.contains(session.origin()))
+            throw new IllegalArgumentException("JM account session origin is not trusted");
+        sessionPinned = session != null;
+        activeApiOrigin = session == null ? apiOrigins.get(0) : session.origin();
+    }
+
+    @Override
+    @NonNull
+    public synchronized JmAccountSession login(@NonNull String username, @NonNull String password,
+                                                @NonNull CancellationSignal cancellationSignal)
+        throws java.io.IOException {
+        java.io.IOException lastFailure = null;
+        HttpUrl preferred = activeApiOrigin;
+        for (int attempt = 0; attempt < apiOrigins.size(); attempt++) {
+            HttpUrl candidate = apiOrigins.get((apiOrigins.indexOf(preferred) + attempt) % apiOrigins.size());
+            if (cancellationSignal.isCanceled()) throw new java.io.IOException("JM login was cancelled");
+            try {
+                JmAccountSession session = transport.login(candidate, username, password,
+                    clockSeconds.getAsLong(), cancellationSignal);
+                activeApiOrigin = candidate;
+                return session;
+            } catch (JmHttpStatusException error) {
+                lastFailure = error;
+                if (error.statusCode() < 500 && error.statusCode() != 408) throw error;
+            } catch (java.io.IOException error) {
+                lastFailure = error;
+            }
+        }
+        throw lastFailure == null ? new java.io.IOException("No JM API origin is available") : lastFailure;
     }
 
     static Set<HttpUrl> trustedApiOrigins() {
@@ -71,7 +105,8 @@ final class JmDomainResolver implements JmApiAccess {
                     @NonNull CancellationSignal cancellationSignal) throws java.io.IOException {
         java.io.IOException lastFailure = null;
         HttpUrl preferred = activeApiOrigin;
-        for (int attempt = 0; attempt < apiOrigins.size(); attempt++) {
+        int attempts = sessionPinned ? 1 : apiOrigins.size();
+        for (int attempt = 0; attempt < attempts; attempt++) {
             HttpUrl candidate = apiOrigins.get((apiOrigins.indexOf(preferred) + attempt) % apiOrigins.size());
             if (cancellationSignal.isCanceled()) throw new java.io.IOException("JM request was cancelled");
             try {
@@ -94,7 +129,8 @@ final class JmDomainResolver implements JmApiAccess {
                                         @NonNull CancellationSignal cancellationSignal) throws java.io.IOException {
         java.io.IOException lastFailure = null;
         HttpUrl preferred = activeApiOrigin;
-        for (int attempt = 0; attempt < apiOrigins.size(); attempt++) {
+        int attempts = sessionPinned ? 1 : apiOrigins.size();
+        for (int attempt = 0; attempt < attempts; attempt++) {
             HttpUrl candidate = apiOrigins.get((apiOrigins.indexOf(preferred) + attempt) % apiOrigins.size());
             if (cancellationSignal.isCanceled()) throw new java.io.IOException("JM request was cancelled");
             try {

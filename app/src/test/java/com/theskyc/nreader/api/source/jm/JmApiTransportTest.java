@@ -58,6 +58,21 @@ public class JmApiTransportTest {
     }
 
     @Test
+    public void buildsLoginPostWithFormCredentialsAndSourceToken() throws Exception {
+        okhttp3.Request request = JmApiTransport.buildLoginRequest(HttpUrl.get("https://api.example/"),
+            "reader", "secret", 1_800_000_000L);
+
+        assertEquals("POST", request.method());
+        assertEquals("/login", request.url().encodedPath());
+        assertEquals("application/x-www-form-urlencoded", request.body().contentType().toString());
+        okio.Buffer body = new okio.Buffer();
+        request.body().writeTo(body);
+        assertEquals("username=reader&password=secret", body.readUtf8());
+        assertEquals(JmCrypto.token(1_800_000_000L, false), request.header("token"));
+        assertEquals("1800000000,2.1.7", request.header("tokenparam"));
+    }
+
+    @Test
     public void buildsScopedImageRequestAndRejectsAnotherOrigin() {
         HttpUrl origin = HttpUrl.get("https://images.example/");
         okhttp3.Request request = JmApiTransport.buildImageRequest(

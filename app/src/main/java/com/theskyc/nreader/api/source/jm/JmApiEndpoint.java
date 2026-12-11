@@ -3,6 +3,7 @@ package com.theskyc.nreader.api.source.jm;
 
 enum JmApiEndpoint {
     SETTING("setting", false),
+    LOGIN("login", false),
     CATALOGUE("categories/filter", false),
     SEARCH("search", false),
     ALBUM("album", false),
