@@ -18,6 +18,8 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.Spannable;
+import android.text.SpannableString;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -33,6 +35,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.drawable.Drawable;
+import android.text.style.ImageSpan;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -822,13 +826,36 @@ public class MainActivity extends BaseActivity
                 if (browsedTag != null) actionBar.setTitle(browsedTag.getName());
                 break;
             case NORMAL:
-                actionBar.setTitle(selectedSource.equals(SourceId.JMCOMIC)
-                    ? R.string.jmcomic_explore : R.string.app_name);
+                bindSourcePickerTitle(actionBar);
                 break;
             default:
                 actionBar.setTitle(R.string.app_name);
                 break;
         }
+    }
+
+    private void bindSourcePickerTitle(@NonNull ActionBar actionBar) {
+        int nameResource = selectedSource.equals(SourceId.JMCOMIC)
+            ? R.string.source_jmcomic : R.string.source_nhentai;
+        String sourceName = getString(nameResource);
+        SpannableString title = new SpannableString(sourceName + " \uFFFC");
+        Drawable chevron = androidx.appcompat.content.res.AppCompatResources.getDrawable(
+            this, R.drawable.ic_chevron_down);
+        if (chevron != null) {
+            int size = Math.round(16 * getResources().getDisplayMetrics().density);
+            chevron.setBounds(0, 0, size, size);
+            chevron.setTint(com.google.android.material.color.MaterialColors.getColor(
+                toolbar, com.google.android.material.R.attr.colorOnSurface));
+            title.setSpan(new ImageSpan(chevron, ImageSpan.ALIGN_CENTER), sourceName.length() + 1,
+                title.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        actionBar.setTitle(title);
+        TextView titleView = toolbar.findViewById(androidx.appcompat.R.id.action_bar_title);
+        if (titleView == null) return;
+        titleView.setClickable(true);
+        titleView.setFocusable(true);
+        titleView.setContentDescription(sourceName);
+        titleView.setOnClickListener(view -> SourcePicker.show(this, selectedSource));
     }
 
     private void initializeSourceContent() {
@@ -1707,8 +1734,6 @@ public class MainActivity extends BaseActivity
         menu.findItem(R.id.add_bookmark).setVisible(nhentaiSelected);
         menu.findItem(R.id.download_page).setVisible(nhentaiSelected);
         menu.findItem(R.id.only_language).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
-        getMenuInflater().inflate(R.menu.source_picker, menu);
-        menu.findItem(R.id.source_picker).setVisible(modeType == ModeType.NORMAL);
         menu.findItem(R.id.filter_loaded_results).setVisible(modeType != ModeType.ID && nhentaiSelected);
         menu.findItem(R.id.random_favorite).setVisible(modeType == ModeType.FAVORITE);
         menu.findItem(R.id.save_search_plan).setVisible(canSaveSearchPlan());
@@ -1770,10 +1795,7 @@ public class MainActivity extends BaseActivity
     public boolean onOptionsItemSelected(MenuItem item) {
         Intent i;
         LogUtility.d("Pressed item: " + item.getItemId());
-        if (item.getItemId() == R.id.source_picker) {
-            SourcePicker.show(this, selectedSource);
-            return true;
-        } else if (item.getItemId() == R.id.by_popular) {
+        if (item.getItemId() == R.id.by_popular) {
             updateSortType(item);
         } else if (item.getItemId() == R.id.list_columns) {
             listGrid.cycle();
@@ -2038,10 +2060,7 @@ public class MainActivity extends BaseActivity
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         Intent intent;
-        if (item.getItemId() == R.id.jmcomic_explore) {
-            selectSource(SourceId.JMCOMIC);
-            drawerLayout.closeDrawer(GravityCompat.START);
-        } else if (item.getItemId() == R.id.downloaded) {
+        if (item.getItemId() == R.id.downloaded) {
             if (Global.hasStoragePermission(this)) startLocalActivity();
             else requestStorage();
         } else if (item.getItemId() == R.id.bookmarks) {
