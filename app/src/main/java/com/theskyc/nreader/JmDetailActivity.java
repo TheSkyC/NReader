@@ -26,6 +26,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.SourceId;
@@ -65,6 +66,7 @@ public final class JmDetailActivity extends BaseActivity {
     public static final String EXTRA_TITLE = "jm.title";
     public static final String EXTRA_COVER_URL = "jm.cover_url";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
+    private static final String REVERSE_CHAPTERS_STATE = "jm.detail.reverse_chapters";
     private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
     private static final ExecutorService DOWNLOAD_TASKS = Executors.newSingleThreadExecutor();
     private static final long DOWNLOAD_REFRESH_MILLIS = 1500L;
@@ -89,8 +91,10 @@ public final class JmDetailActivity extends BaseActivity {
     private TextView authorsView;
     private TextView tagsView;
     private MaterialButton descriptionToggle;
+    private MaterialSwitch chapterOrderSwitch;
     private ImageView coverView;
     private boolean descriptionExpanded;
+    private boolean reverseChapters;
     private View stateView;
     private ProgressBar progress;
     private TextView errorView;
@@ -109,6 +113,7 @@ public final class JmDetailActivity extends BaseActivity {
         source = JmComicSource.create(Global.getClient(this));
         workId = savedInstanceState == null ? getIntent().getStringExtra(EXTRA_WORK_ID)
             : savedInstanceState.getString(WORK_ID_STATE);
+        reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);
         Toolbar toolbar = findViewById(R.id.jm_detail_toolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -118,6 +123,7 @@ public final class JmDetailActivity extends BaseActivity {
         statsView = findViewById(R.id.jm_detail_stats);
         descriptionView = findViewById(R.id.jm_detail_description);
         descriptionToggle = findViewById(R.id.jm_detail_description_toggle);
+        chapterOrderSwitch = findViewById(R.id.jm_detail_chapter_order);
         authorsView = findViewById(R.id.jm_detail_authors);
         tagsView = findViewById(R.id.jm_detail_tags);
         coverView = findViewById(R.id.jm_detail_cover);
@@ -138,6 +144,8 @@ public final class JmDetailActivity extends BaseActivity {
         if (initialTitle != null) titleView.setText(initialTitle);
         loadCover(getIntent().getStringExtra(EXTRA_COVER_URL));
         descriptionToggle.setOnClickListener(view -> toggleDescription());
+        chapterOrderSwitch.setChecked(reverseChapters);
+        chapterOrderSwitch.setOnCheckedChangeListener((button, checked) -> setChapterOrder(checked));
         if (workId == null || workId.trim().isEmpty()) {
             showError(new IllegalArgumentException("JM work identifier is missing"));
         } else {
@@ -151,6 +159,7 @@ public final class JmDetailActivity extends BaseActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (workId != null) outState.putString(WORK_ID_STATE, workId);
+        outState.putBoolean(REVERSE_CHAPTERS_STATE, reverseChapters);
     }
 
     @Override
@@ -220,6 +229,7 @@ public final class JmDetailActivity extends BaseActivity {
                 int start = units.size();
                 units.addAll(detail.directory().units());
                 adapter.notifyItemRangeInserted(start, units.size() - start);
+                chapterOrderSwitch.setVisibility(units.size() > 1 ? View.VISIBLE : View.GONE);
                 stateView.setVisibility(View.GONE);
                 recycler.setVisibility(View.VISIBLE);
                 loadReadingProgress(requestGeneration);
@@ -267,6 +277,27 @@ public final class JmDetailActivity extends BaseActivity {
         descriptionExpanded = !descriptionExpanded;
         descriptionView.setMaxLines(descriptionExpanded ? Integer.MAX_VALUE : 3);
         descriptionToggle.setText(descriptionExpanded ? R.string.jmcomic_show_less : R.string.jmcomic_show_more);
+    }
+
+    private void setChapterOrder(boolean reversed) {
+        int firstVisible = layoutManager.findFirstVisibleItemPosition();
+        View firstView = firstVisible < 0 ? null : layoutManager.findViewByPosition(firstVisible);
+        int firstOffset = firstView == null ? 0 : firstView.getTop();
+        ReadingUnit anchor = firstVisible >= 0 && firstVisible < units.size()
+            ? displayUnit(firstVisible) : null;
+        reverseChapters = reversed;
+        adapter.notifyDataSetChanged();
+        if (anchor != null) layoutManager.scrollToPositionWithOffset(displayIndex(anchor), firstOffset);
+    }
+
+    private ReadingUnit displayUnit(int position) {
+        int sourcePosition = reverseChapters ? units.size() - 1 - position : position;
+        return units.get(sourcePosition);
+    }
+
+    private int displayIndex(ReadingUnit unit) {
+        int sourcePosition = units.indexOf(unit);
+        return reverseChapters ? units.size() - 1 - sourcePosition : sourcePosition;
     }
 
     private void bindMetadata(TextView view, List<String> values, int formatResource, String separator) {
@@ -532,15 +563,15 @@ public final class JmDetailActivity extends BaseActivity {
         ArrayList<String> unitIds = new ArrayList<>();
         ArrayList<String> unitTitles = new ArrayList<>();
         for (int index = 0; index < units.size(); index++) {
-            ReadingUnit readingUnit = units.get(index);
+            ReadingUnit readingUnit = displayUnit(index);
             unitIds.add(readingUnit.key().nativeId());
             String unitTitle = readingUnit.title();
             unitTitles.add(unitTitle == null || unitTitle.trim().isEmpty()
-                ? getString(R.string.jmcomic_chapter_format, index + 1) : unitTitle);
+                ? getString(R.string.jmcomic_chapter_format, units.indexOf(readingUnit) + 1) : unitTitle);
         }
         intent.putStringArrayListExtra(JmReaderActivity.EXTRA_UNIT_IDS, unitIds);
         intent.putStringArrayListExtra(JmReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
-        intent.putExtra(JmReaderActivity.EXTRA_UNIT_INDEX, units.indexOf(unit));
+        intent.putExtra(JmReaderActivity.EXTRA_UNIT_INDEX, displayIndex(unit));
         startActivity(intent);
     }
 
@@ -558,8 +589,8 @@ public final class JmDetailActivity extends BaseActivity {
 
         @Override
         public void onBindViewHolder(@NonNull UnitHolder holder, int position) {
-            ReadingUnit unit = units.get(position);
-            String title = unitTitle(unit, position);
+            ReadingUnit unit = displayUnit(position);
+            String title = unitTitle(unit, units.indexOf(unit));
             holder.title.setText(title);
             ReadingPosition readingPosition = unitProgress.get(unit.key().nativeId());
             if (readingPosition != null) {

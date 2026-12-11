@@ -104,6 +104,16 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:visibility="gone" />
 
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/jm_detail_chapter_order"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:text="@string/descending_order"
+        android:visibility="gone" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/jm_detail_continue"
         android:layout_width="match_parent"
