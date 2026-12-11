@@ -40,7 +40,7 @@ EXPECTED_LOCALE_FOLDERS = {
 
 # Reviewed words and phrases that are correctly identical to English. Keep this
 # explicit so a copied English label cannot silently pass as a translation.
-SHARED_TEXT = {"API", "GitHub", "NReader", "ID %1$s", "OK"}
+SHARED_TEXT = {"API", "GitHub", "NReader", "NHentai", "JMComic", "ID %1$s", "OK"}
 IDENTICAL_TEXT = {
     "de": {"Version %1$s · %2$s %3$s", "Details", "Original", "Sepia", "Information",
            "Tags", "Downloads", "Version %s", "Tag:", "OK", "Status: %1$s", "Host", "Port", "Horizontal", "Reader"},

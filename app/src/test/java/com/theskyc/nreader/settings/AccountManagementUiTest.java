@@ -151,7 +151,9 @@ public class AccountManagementUiTest {
             View row = list.getChildAt(0);
             assertEquals("Display name", ((TextView) row.findViewById(R.id.account_name)).getText().toString());
             String detail = ((TextView) row.findViewById(R.id.account_detail)).getText().toString();
-            assertEquals(activity.getString(R.string.accounts_password_method), detail);
+            assertEquals(activity.getString(R.string.accounts_source_method_format,
+                activity.getString(R.string.accounts_source_nhentai),
+                activity.getString(R.string.accounts_password_method)), detail);
             assertEquals(View.VISIBLE, row.findViewById(R.id.account_state).getVisibility());
             assertEquals(activity.getString(R.string.accounts_needs_sign_in),
                 ((TextView) row.findViewById(R.id.account_state)).getText().toString());
