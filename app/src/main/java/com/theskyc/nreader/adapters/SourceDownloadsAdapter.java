@@ -43,7 +43,7 @@ public final class SourceDownloadsAdapter extends ListAdapter<SourceDownloadsAda
             @Override
             public boolean areContentsTheSame(@NonNull Row oldRow, @NonNull Row newRow) {
                 if (oldRow.task == null || newRow.task == null) return oldRow.text == newRow.text;
-                return oldRow.task.state() == newRow.task.state()
+                return oldRow.task.state().equals(newRow.task.state())
                     && oldRow.task.completedPages() == newRow.task.completedPages()
                     && oldRow.task.totalPages() == newRow.task.totalPages()
                     && oldRow.task.title().equals(newRow.task.title())
