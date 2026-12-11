@@ -67,6 +67,7 @@ public class RandomActivityLoadingTest {
             throw new com.theskyc.nreader.api.ApiRateLimitException(60000, true);
         }).build();
         RandomActivity.loadedGallery = null;
+        long requestStartedAt = System.currentTimeMillis();
         try (ActivityController<RandomActivity> controller = Robolectric.buildActivity(RandomActivity.class).setup()) {
             RandomActivity activity = controller.get();
             TextView state = activity.findViewById(R.id.random_state);
@@ -76,10 +77,15 @@ public class RandomActivityLoadingTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 Thread.sleep(10);
             }
-            String time = android.text.format.DateUtils.formatDateTime(activity,
-                System.currentTimeMillis() + 60000, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-            assertEquals(activity.getString(R.string.api_rate_limited_until, time), state.getText().toString());
+            int timeFormat = android.text.format.DateUtils.FORMAT_SHOW_DATE
+                | android.text.format.DateUtils.FORMAT_SHOW_TIME;
+            String requestTime = android.text.format.DateUtils.formatDateTime(activity,
+                requestStartedAt + 60000, timeFormat);
+            String assertionTime = android.text.format.DateUtils.formatDateTime(activity,
+                System.currentTimeMillis() + 60000, timeFormat);
+            String actualMessage = state.getText().toString();
+            assertTrue(actualMessage.equals(activity.getString(R.string.api_rate_limited_until, requestTime))
+                || actualMessage.equals(activity.getString(R.string.api_rate_limited_until, assertionTime)));
             assertTrue(shuffle.isEnabled());
             assertEquals(detail ? 2 : 1, requests.get());
         } finally {
