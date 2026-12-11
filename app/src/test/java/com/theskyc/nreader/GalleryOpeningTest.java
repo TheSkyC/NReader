@@ -938,6 +938,7 @@ public class GalleryOpeningTest {
             Gallery gallery = new Gallery(application, DETAIL, null, false);
             Intent intent = new Intent(application, GalleryActivity.class);
             intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(gallery));
+            long requestStartedAt = System.currentTimeMillis();
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -953,10 +954,14 @@ public class GalleryOpeningTest {
                 String message = header.getText().toString();
                 assertEquals(message, pages.getText().toString());
                 if (hasTime) {
-                    String time = android.text.format.DateUtils.formatDateTime(activity,
-                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                    assertEquals(activity.getString(R.string.api_rate_limited_until, time), message);
+                    int flags = android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME;
+                    String earliestTime = android.text.format.DateUtils.formatDateTime(activity,
+                        requestStartedAt + wait, flags);
+                    String latestTime = android.text.format.DateUtils.formatDateTime(activity,
+                        System.currentTimeMillis() + wait, flags);
+                    assertTrue(message.equals(activity.getString(R.string.api_rate_limited_until, earliestTime))
+                        || message.equals(activity.getString(R.string.api_rate_limited_until, latestTime)));
                 } else assertEquals(activity.getString(R.string.api_rate_limited), message);
             }
         } finally {
