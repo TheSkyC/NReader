@@ -419,6 +419,21 @@ public class MainActivity extends BaseActivity
         }
     }
 
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (!intent.hasExtra(JmExploreFragment.EXTRA_SEARCH_QUERY)) return;
+        String query = intent.getStringExtra(JmExploreFragment.EXTRA_SEARCH_QUERY);
+        if (modeType != ModeType.NORMAL) {
+            SourceSelectionStore.select(this, SourceId.JMCOMIC);
+            recreate();
+            return;
+        }
+        if (!selectedSource.equals(SourceId.JMCOMIC)) selectSource(SourceId.JMCOMIC);
+        if (jmExploreFragment != null && query != null) jmExploreFragment.search(query);
+    }
+
     private boolean restoreAccountTagFallback(@Nullable Bundle state) {
         if (state == null) return false;
         InspectorV3 saved = BundleCompat.getParcelable(state, ACCOUNT_TAG_FALLBACK_STATE, InspectorV3.class);
@@ -1737,7 +1752,7 @@ public class MainActivity extends BaseActivity
         menu.findItem(R.id.by_popular).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
         menu.findItem(R.id.list_columns).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
         menu.findItem(R.id.open_browser).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
-        menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE && nhentaiSelected);
+        menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE);
         menu.findItem(R.id.add_bookmark).setVisible(nhentaiSelected);
         menu.findItem(R.id.download_page).setVisible(nhentaiSelected);
         menu.findItem(R.id.only_language).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
@@ -1812,7 +1827,10 @@ public class MainActivity extends BaseActivity
         } else if (item.getItemId() == R.id.search) {
             i = new Intent(this, SearchActivity.class);
             i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
-            if (modeType == ModeType.SEARCH && inspector != null)
+            if (selectedSource.equals(SourceId.JMCOMIC) && jmExploreFragment != null)
+                i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA,
+                    jmExploreFragment.query());
+            else if (modeType == ModeType.SEARCH && inspector != null)
                 i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, inspector.getSearchQuery());
             startActivity(i);
             return true;

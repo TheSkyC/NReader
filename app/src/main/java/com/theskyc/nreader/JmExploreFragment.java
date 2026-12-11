@@ -3,9 +3,6 @@ package com.theskyc.nreader;
 
 import android.os.Bundle;
 import android.os.CancellationSignal;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.content.Context;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.view.View;
@@ -21,7 +18,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.textfield.TextInputEditText;
 import com.theskyc.nreader.api.source.SourcePage;
 import com.theskyc.nreader.api.source.SourceWorkSummary;
 import com.theskyc.nreader.api.source.jm.JmBrowseMode;
@@ -41,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Public JM catalogue and keyword-search entry point. */
 public final class JmExploreFragment extends Fragment {
+    public static final String EXTRA_SEARCH_QUERY = "source.jm.search_query";
     private static final String QUERY_STATE = "jm.explore.query";
     private static final String MODE_STATE = "jm.explore.mode";
     private static final String PAGE_COUNT_STATE = "jm.explore.page_count";
@@ -57,7 +54,6 @@ public final class JmExploreFragment extends Fragment {
     private JmWorkAdapter workAdapter;
     private LinearLayoutManager layoutManager;
     private SwipeRefreshLayout refresh;
-    private TextInputEditText search;
     private MaterialButtonToggleGroup browseModes;
     private android.view.View stateView;
     private TextView stateText;
@@ -84,7 +80,6 @@ public final class JmExploreFragment extends Fragment {
 
         recycler = findViewById(R.id.jm_results);
         refresh = findViewById(R.id.jm_refresh);
-        search = findViewById(R.id.jm_search);
         browseModes = findViewById(R.id.jm_browse_modes);
         stateView = findViewById(R.id.jm_state);
         stateText = findViewById(R.id.jm_state_text);
@@ -121,14 +116,11 @@ public final class JmExploreFragment extends Fragment {
             restoreWorkId = savedInstanceState.getString(ANCHOR_WORK_ID_STATE);
             restorePosition = savedInstanceState.getInt(ANCHOR_POSITION_STATE, RecyclerView.NO_POSITION);
             restoreOffset = savedInstanceState.getInt(ANCHOR_OFFSET_STATE, 0);
+        } else {
+            query = requireActivity().getIntent().getStringExtra(EXTRA_SEARCH_QUERY);
+            if (query == null) query = "";
         }
-        search.setText(query);
         browseModes.check(browseMode == JmBrowseMode.POPULAR ? R.id.jm_popular : R.id.jm_latest);
-        search.setOnEditorActionListener((view, actionId, event) -> {
-            if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
-            submitSearch();
-            return true;
-        });
         browseModes.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
             browseMode = checkedId == R.id.jm_popular ? JmBrowseMode.POPULAR : JmBrowseMode.LATEST;
@@ -154,10 +146,22 @@ public final class JmExploreFragment extends Fragment {
         if (refresh != null) refreshCatalogue();
     }
 
+    public void search(@NonNull String submittedQuery) {
+        String normalized = submittedQuery.trim();
+        if (normalized.length() > 256) return;
+        query = normalized;
+        if (refresh != null) refreshCatalogue();
+    }
+
+    @NonNull
+    public String query() {
+        return query;
+    }
+
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putString(QUERY_STATE, search == null ? query : search.getText().toString());
+        outState.putString(QUERY_STATE, query);
         outState.putInt(MODE_STATE, browseMode == JmBrowseMode.POPULAR ? 1 : 0);
         int firstVisible = layoutManager == null ? RecyclerView.NO_POSITION
             : layoutManager.findFirstVisibleItemPosition();
@@ -184,15 +188,7 @@ public final class JmExploreFragment extends Fragment {
         rootView = null;
         recycler = null;
         refresh = null;
-        search = null;
         super.onDestroyView();
-    }
-
-    private void submitSearch() {
-        query = search.getText() == null ? "" : search.getText().toString().trim();
-        InputMethodManager input = (InputMethodManager) requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (input != null) input.hideSoftInputFromWindow(search.getWindowToken(), 0);
-        refreshCatalogue();
     }
 
     private void refreshCatalogue() {
@@ -203,7 +199,6 @@ public final class JmExploreFragment extends Fragment {
         CancellationSignal oldSignal = requestSignal;
         if (oldSignal != null) oldSignal.cancel();
         loading = false;
-        query = search.getText() == null ? "" : search.getText().toString().trim();
         int oldSize = works.size();
         works.clear();
         if (oldSize > 0) workAdapter.notifyItemRangeRemoved(0, oldSize);

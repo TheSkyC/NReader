@@ -44,6 +44,7 @@ import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -58,6 +59,7 @@ import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.settings.SourceSelectionStore;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LogUtility;
@@ -123,6 +125,7 @@ public class SearchActivity extends GeneralActivity {
     private boolean groupsPopulated;
     private boolean filtersVisible;
     private boolean showAllSelected;
+    private boolean jmSourceSearch;
 
     public void setQuery(String str, boolean submit) {
         runOnUiThread(() -> {
@@ -141,6 +144,7 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
+        jmSourceSearch = SourceSelectionStore.selected(this).equals(SourceId.JMCOMIC);
         restoreSearchExpanded = savedInstanceState != null
             ? savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false)
             : getIntent().getBooleanExtra(getPackageName() + FOCUS_SEARCH_EXTRA, false);
@@ -191,6 +195,10 @@ public class SearchActivity extends GeneralActivity {
         RecyclerView recyclerView = findViewById(R.id.recycler);
         findViewById(R.id.search_submit).setEnabled(false);
         findViewById(R.id.search_clear_filters).setEnabled(false);
+        if (jmSourceSearch) {
+            findViewById(R.id.groups).setVisibility(View.GONE);
+            findViewById(R.id.search_active_filters).setVisibility(View.GONE);
+        }
         findViewById(R.id.search_submit).setOnClickListener(view -> {
             advanced = true;
             submitSearch(searchBar.getQuery().toString().trim(), false);
@@ -256,15 +264,17 @@ public class SearchActivity extends GeneralActivity {
             return false;
         });
 
-        populateGroup();
+        if (!jmSourceSearch) populateGroup();
         TagTranslationCatalog.changes().observe(this, ignored -> {
             if (tagEntry != null) tagEntry.refreshSuggestions();
             refreshTagLabels();
         });
         AuthStore.observeIdentityChanges(authObserver);
         Login.observeOnlineTags(authObserver);
-        synchronizeOnlineSearchTags();
-        if (Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) loadOnlineSearchTags();
+        if (!jmSourceSearch) {
+            synchronizeOnlineSearchTags();
+            if (Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) loadOnlineSearchTags();
+        }
     }
 
     @Override
@@ -327,6 +337,15 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private void submitSearch(String query, boolean withoutOnlineTags) {
+        if (jmSourceSearch) {
+            if (!query.isEmpty()) adapter.addHistory(query);
+            Intent intent = new Intent(this, MainActivity.class)
+                .putExtra(JmExploreFragment.EXTRA_SEARCH_QUERY, query)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+            finish();
+            return;
+        }
         if (isResolvingTagEntry() || (!groupsPopulated && (advanced || filtersVisible))) return;
         if ((advanced || filtersVisible || withoutOnlineTags)
             && (ranges.hasConflictingPageBounds() || ranges.hasConflictingUploadBounds())) {
@@ -1263,6 +1282,7 @@ public class SearchActivity extends GeneralActivity {
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.search, menu);
         MenuItem filterItem = menu.findItem(R.id.view_groups);
+        if (jmSourceSearch) filterItem.setVisible(false);
         filterItem.setIcon(filtersVisible ? R.drawable.ic_close : R.drawable.ic_filter_list);
         filterItem.setTitle(filtersVisible ? R.string.search_hide_filters : R.string.search_show_filters);
         Utility.tintMenu(this, menu);
