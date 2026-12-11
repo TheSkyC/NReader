@@ -67,6 +67,10 @@ public final class JmDetailActivity extends BaseActivity {
     public static final String EXTRA_COVER_URL = "jm.cover_url";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
     private static final String REVERSE_CHAPTERS_STATE = "jm.detail.reverse_chapters";
+    private static final String DESCRIPTION_EXPANDED_STATE = "jm.detail.description_expanded";
+    private static final String CHAPTER_ANCHOR_ID_STATE = "jm.detail.chapter_anchor_id";
+    private static final String CHAPTER_ANCHOR_POSITION_STATE = "jm.detail.chapter_anchor_position";
+    private static final String CHAPTER_ANCHOR_OFFSET_STATE = "jm.detail.chapter_anchor_offset";
     private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
     private static final ExecutorService DOWNLOAD_TASKS = Executors.newSingleThreadExecutor();
     private static final long DOWNLOAD_REFRESH_MILLIS = 1500L;
@@ -95,6 +99,9 @@ public final class JmDetailActivity extends BaseActivity {
     private ImageView coverView;
     private boolean descriptionExpanded;
     private boolean reverseChapters;
+    @Nullable private String restoreChapterId;
+    private int restoreChapterPosition = RecyclerView.NO_POSITION;
+    private int restoreChapterOffset;
     private View stateView;
     private ProgressBar progress;
     private TextView errorView;
@@ -114,6 +121,14 @@ public final class JmDetailActivity extends BaseActivity {
         workId = savedInstanceState == null ? getIntent().getStringExtra(EXTRA_WORK_ID)
             : savedInstanceState.getString(WORK_ID_STATE);
         reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);
+        descriptionExpanded = savedInstanceState != null
+            && savedInstanceState.getBoolean(DESCRIPTION_EXPANDED_STATE);
+        if (savedInstanceState != null) {
+            restoreChapterId = savedInstanceState.getString(CHAPTER_ANCHOR_ID_STATE);
+            restoreChapterPosition = savedInstanceState.getInt(CHAPTER_ANCHOR_POSITION_STATE,
+                RecyclerView.NO_POSITION);
+            restoreChapterOffset = savedInstanceState.getInt(CHAPTER_ANCHOR_OFFSET_STATE, 0);
+        }
         Toolbar toolbar = findViewById(R.id.jm_detail_toolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -160,6 +175,23 @@ public final class JmDetailActivity extends BaseActivity {
         super.onSaveInstanceState(outState);
         if (workId != null) outState.putString(WORK_ID_STATE, workId);
         outState.putBoolean(REVERSE_CHAPTERS_STATE, reverseChapters);
+        outState.putBoolean(DESCRIPTION_EXPANDED_STATE, descriptionExpanded);
+        int firstVisible = layoutManager == null ? RecyclerView.NO_POSITION
+            : layoutManager.findFirstVisibleItemPosition();
+        View firstView = firstVisible < 0 || layoutManager == null
+            ? null : layoutManager.findViewByPosition(firstVisible);
+        String anchorId = restoreChapterId;
+        int anchorPosition = restoreChapterPosition;
+        int anchorOffset = restoreChapterOffset;
+        if (anchorId == null && firstVisible >= 0 && firstVisible < units.size()) {
+            anchorId = displayUnit(firstVisible).key().nativeId();
+            anchorPosition = firstVisible;
+            anchorOffset = firstView == null ? 0
+                : layoutManager.getDecoratedTop(firstView) - recycler.getPaddingTop();
+        }
+        outState.putString(CHAPTER_ANCHOR_ID_STATE, anchorId);
+        outState.putInt(CHAPTER_ANCHOR_POSITION_STATE, anchorPosition);
+        outState.putInt(CHAPTER_ANCHOR_OFFSET_STATE, anchorOffset);
     }
 
     @Override
@@ -229,6 +261,7 @@ public final class JmDetailActivity extends BaseActivity {
                 int start = units.size();
                 units.addAll(detail.directory().units());
                 adapter.notifyItemRangeInserted(start, units.size() - start);
+                restoreChapterPosition();
                 chapterOrderSwitch.setVisibility(units.size() > 1 ? View.VISIBLE : View.GONE);
                 stateView.setVisibility(View.GONE);
                 recycler.setVisibility(View.VISIBLE);
@@ -250,7 +283,6 @@ public final class JmDetailActivity extends BaseActivity {
     }
 
     private void bindDescription(@Nullable String description) {
-        descriptionExpanded = false;
         if (description == null || description.trim().isEmpty()) {
             descriptionView.setVisibility(View.GONE);
             descriptionToggle.setVisibility(View.GONE);
@@ -258,9 +290,9 @@ public final class JmDetailActivity extends BaseActivity {
         }
         descriptionView.setText(android.text.Html.fromHtml(description,
             android.text.Html.FROM_HTML_MODE_COMPACT));
-        descriptionView.setMaxLines(3);
+        descriptionView.setMaxLines(descriptionExpanded ? Integer.MAX_VALUE : 3);
         descriptionView.setVisibility(View.VISIBLE);
-        descriptionToggle.setText(R.string.jmcomic_show_more);
+        descriptionToggle.setText(descriptionExpanded ? R.string.jmcomic_show_less : R.string.jmcomic_show_more);
         descriptionView.post(() -> {
             android.text.Layout textLayout = descriptionView.getLayout();
             boolean truncated = false;
@@ -269,8 +301,31 @@ public final class JmDetailActivity extends BaseActivity {
                 truncated = textLayout.getEllipsisCount(lastLine) > 0
                     || textLayout.getLineEnd(lastLine) < descriptionView.getText().length();
             }
-            descriptionToggle.setVisibility(truncated ? View.VISIBLE : View.GONE);
+            descriptionToggle.setVisibility(truncated || descriptionExpanded ? View.VISIBLE : View.GONE);
         });
+    }
+
+    private void restoreChapterPosition() {
+        if (restoreChapterId == null && restoreChapterPosition == RecyclerView.NO_POSITION) return;
+        int position = -1;
+        if (restoreChapterId != null) {
+            for (int index = 0; index < units.size(); index++) {
+                if (restoreChapterId.equals(displayUnit(index).key().nativeId())) {
+                    position = index;
+                    break;
+                }
+            }
+        }
+        if (position < 0 && !units.isEmpty())
+            position = Math.max(0, Math.min(restoreChapterPosition, units.size() - 1));
+        int offset = restoreChapterOffset;
+        restoreChapterId = null;
+        restoreChapterPosition = RecyclerView.NO_POSITION;
+        restoreChapterOffset = 0;
+        if (position >= 0) {
+            int anchorPosition = position;
+            recycler.post(() -> layoutManager.scrollToPositionWithOffset(anchorPosition, offset));
+        }
     }
 
     private void toggleDescription() {
