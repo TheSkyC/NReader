@@ -20,7 +20,9 @@ import com.theskyc.nreader.utility.LogUtility;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /** Downloads and verifies a single complete reading unit. */
 public final class SourceDownloadWorker extends Worker {
@@ -45,7 +47,6 @@ public final class SourceDownloadWorker extends Worker {
             System.currentTimeMillis());
         if (task == null) return Result.success();
         SourceDownloadFiles files = new SourceDownloadFiles(getApplicationContext(), task);
-        Path staging = null;
         try {
             SourcePageManifest existingManifest = null;
             try {
@@ -62,18 +63,43 @@ public final class SourceDownloadWorker extends Worker {
             int total = plan.manifest().pages().size();
             if (total < 1 || total > SourceDownloadFiles.MAX_PAGES)
                 throw new IOException("Reading unit page count is outside the supported range");
+            Path staging = files.prepareStaging(claimId, plan.manifest(), plan.fingerprint());
+            int currentPrefix = files.verifiedPagePrefix(staging, plan.manifest(), plan.fingerprint());
+            SourceDownloadFiles.Checkpoint checkpoint = files.findReusableCheckpoint(
+                staging, plan.manifest(), plan.fingerprint());
             if (!update(db, task, SourceDownloadTask.State.DOWNLOADING, 0, total, null))
                 return Result.success();
-            staging = files.prepareStaging();
             long downloadedBytes = 0;
             for (int ordinal = 1; ordinal <= total; ordinal++) {
                 cancellationSignal.throwIfCanceled();
                 long limit = Math.min(MAX_PAGE_BYTES, MAX_UNIT_BYTES - downloadedBytes);
                 if (limit <= 0) throw new IOException("Reading unit exceeds the download size limit");
                 File page = SourceDownloadFiles.pagePath(staging, ordinal).toFile();
-                plan.download(ordinal, page.toPath(), limit, cancellationSignal);
+                Path incoming = SourceDownloadFiles.incomingPagePath(staging, ordinal);
+                Files.deleteIfExists(incoming);
+                if (ordinal > currentPrefix) {
+                    if (page.exists()) Files.delete(page.toPath());
+                    if (checkpoint != null && ordinal <= checkpoint.completedPages) {
+                        Path checkpointPage = SourceDownloadFiles.pagePath(checkpoint.directory, ordinal);
+                        if (!Files.isRegularFile(checkpointPage, LinkOption.NOFOLLOW_LINKS)
+                            || !DownloadIntegrity.isVerifiedPage(checkpointPage.toFile()))
+                            throw new IOException("Checkpoint page verification failed");
+                        Files.copy(checkpointPage, incoming, LinkOption.NOFOLLOW_LINKS);
+                    } else {
+                        plan.download(ordinal, incoming, limit, cancellationSignal);
+                    }
+                    if (!DownloadIntegrity.isVerifiedPage(incoming.toFile()))
+                        throw new IOException("Page verification failed");
+                    long incomingBytes = Files.size(incoming);
+                    if (incomingBytes > MAX_PAGE_BYTES || incomingBytes > limit)
+                        throw new IOException("Reading unit page exceeds the download size limit");
+                    SourceDownloadFiles.publishVerifiedPage(staging, ordinal);
+                }
                 if (!DownloadIntegrity.isVerifiedPage(page)) throw new IOException("Page verification failed");
-                downloadedBytes += Files.size(page.toPath());
+                long pageBytes = Files.size(page.toPath());
+                if (pageBytes > MAX_PAGE_BYTES || pageBytes > limit)
+                    throw new IOException("Reading unit page exceeds the download size limit");
+                downloadedBytes += pageBytes;
                 if (downloadedBytes > MAX_UNIT_BYTES) throw new IOException("Reading unit exceeds the download size limit");
                 if (!update(db, task, SourceDownloadTask.State.DOWNLOADING, ordinal, total, null))
                     return Result.success();
@@ -98,14 +124,6 @@ public final class SourceDownloadWorker extends Worker {
             LogUtility.w("Unable to download source reading unit");
             update(db, task, SourceDownloadTask.State.FAILED, 0, 0, "DOWNLOAD_FAILED");
             return Result.failure();
-        } finally {
-            if (staging != null) {
-                try {
-                    SourceDownloadFiles.discardStaging(staging);
-                } catch (IOException cleanupFailure) {
-                    LogUtility.w("Unable to clean source download staging files");
-                }
-            }
         }
     }
 

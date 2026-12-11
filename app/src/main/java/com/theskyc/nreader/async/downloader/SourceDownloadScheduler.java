@@ -20,6 +20,8 @@ import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 
 public final class SourceDownloadScheduler {
     static final String TASK_ID = "source_download_task_id";
@@ -42,11 +44,15 @@ public final class SourceDownloadScheduler {
         SQLiteDatabase database = Database.getDatabase();
         if (database == null) return;
         try {
+            Set<String> retainedTaskIds = new HashSet<>();
+            for (SourceDownloadTask task : SourceDownloadTaskStore.list(database)) {
+                if (task.state() != SourceDownloadTask.State.COMPLETE) retainedTaskIds.add(task.taskId());
+            }
             SourceDownloadTaskStore.requeueInterrupted(database, System.currentTimeMillis());
             try {
-                SourceDownloadFiles.recoverInterruptedFiles(context);
+                SourceDownloadFiles.recoverInterruptedFiles(context, retainedTaskIds);
             } catch (IOException failure) {
-                LogUtility.w("Unable to clear interrupted source downloads");
+                LogUtility.w("Unable to recover interrupted source downloads");
             }
             for (SourceDownloadTask task : SourceDownloadTaskStore.list(database)) {
                 if (task.state() == SourceDownloadTask.State.QUEUED) schedule(context, task);

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
@@ -141,6 +142,45 @@ public class SourceDownloadFilesTest {
 
         Files.write(SourceDownloadFiles.pagePath(interrupted, 1), new byte[0]);
         assertEquals(0, files.verifiedPagePrefix(interrupted, MANIFEST, FINGERPRINT));
+    }
+
+    @Test
+    public void incomingPageMustVerifyBeforeAtomicPublication() throws Exception {
+        Path staging = files.prepareStaging(CLAIM, MANIFEST, FINGERPRINT);
+        Path incoming = SourceDownloadFiles.incomingPagePath(staging, 1);
+        Files.write(incoming, new byte[0]);
+
+        assertThrows(IOException.class, () -> SourceDownloadFiles.publishVerifiedPage(staging, 1));
+        assertFalse(Files.exists(SourceDownloadFiles.pagePath(staging, 1)));
+
+        Files.delete(incoming);
+        writeImage(incoming);
+        SourceDownloadFiles.publishVerifiedPage(staging, 1);
+
+        assertTrue(Files.isRegularFile(SourceDownloadFiles.pagePath(staging, 1)));
+        assertFalse(Files.exists(incoming));
+        assertEquals(1, files.verifiedPagePrefix(staging, MANIFEST, FINGERPRINT));
+    }
+
+    @Test
+    public void startupRecoveryKeepsOnlyRetainedTasksWithValidClaimMarkers() throws Exception {
+        Path root = context.getFilesDir().toPath().resolve("source-downloads")
+            .resolve(SourceId.JMCOMIC.value());
+        Path retained = files.prepareStaging(CLAIM, MANIFEST, FINGERPRINT);
+        Path missingMarker = root.resolve(task.taskId() + ".part-fedcba9876543210fedcba9876543210");
+        Path invalidClaim = root.resolve(task.taskId() + ".part-invalid");
+        Path orphanTask = root.resolve("ffffffffffffffffffffffffffffffff.part-fedcba9876543210fedcba9876543210");
+        Files.createDirectory(missingMarker);
+        Files.createDirectory(invalidClaim);
+        Files.createDirectory(orphanTask);
+        Files.copy(retained.resolve("checkpoint.bin"), orphanTask.resolve("checkpoint.bin"));
+
+        SourceDownloadFiles.recoverInterruptedFiles(context, Collections.singleton(task.taskId()));
+
+        assertTrue(Files.isRegularFile(retained.resolve("checkpoint.bin")));
+        assertFalse(Files.exists(missingMarker));
+        assertFalse(Files.exists(invalidClaim));
+        assertFalse(Files.exists(orphanTask));
     }
 
     private Path createStagingWithPage() throws IOException {

@@ -23,7 +23,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Stores one immutable edition per device-local task. */
 @WorkerThread
@@ -31,6 +33,7 @@ public final class SourceDownloadFiles {
     public static final int MAX_PAGES = 5000;
     private static final int FORMAT = 1;
     private static final int CHECKPOINT_FORMAT = 1;
+    private static final long MAX_CHECKPOINT_BYTES = 8L * 1024 * 1024;
     private static final String MANIFEST = "manifest.bin";
     private static final String CHECKPOINT = "checkpoint.bin";
     private final Path directory;
@@ -94,7 +97,7 @@ public final class SourceDownloadFiles {
         Path marker = staging.resolve(CHECKPOINT);
         if (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)) return false;
         try {
-            if (Files.size(marker) > 1024 * 1024) return false;
+            if (Files.size(marker) > MAX_CHECKPOINT_BYTES) return false;
             try (DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(marker)))) {
                 if (input.readInt() != CHECKPOINT_FORMAT
                     || !unitKey.workKey().sourceId().value().equals(input.readUTF())
@@ -160,6 +163,19 @@ public final class SourceDownloadFiles {
         return directory.resolve(ordinal + ".page");
     }
 
+    public static Path incomingPagePath(Path directory, long ordinal) {
+        return directory.resolve(ordinal + ".incoming");
+    }
+
+    public static void publishVerifiedPage(Path staging, long ordinal) throws IOException {
+        Path incoming = incomingPagePath(staging, ordinal);
+        if (!Files.isRegularFile(incoming, LinkOption.NOFOLLOW_LINKS)
+            || !DownloadIntegrity.isVerifiedPage(incoming.toFile()))
+            throw new IOException("Cannot publish an unverified source page");
+        Files.move(incoming, pagePath(staging, ordinal), StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING);
+    }
+
     public static void discardStaging(Path staging) throws IOException {
         deleteTree(staging);
     }
@@ -208,11 +224,25 @@ public final class SourceDownloadFiles {
 
     public void deletePublished() throws IOException {
         deleteTree(directory);
+        String attemptPrefix = directory.getFileName() + ".part-";
+        if (Files.isDirectory(directory.getParent(), LinkOption.NOFOLLOW_LINKS)) {
+            try (java.nio.file.DirectoryStream<Path> entries = Files.newDirectoryStream(directory.getParent())) {
+                for (Path entry : entries) {
+                    if (entry.getFileName().toString().startsWith(attemptPrefix)) deleteTree(entry);
+                }
+            }
+        }
     }
 
     public static void recoverInterruptedFiles(Context context) throws IOException {
+        recoverInterruptedFiles(context, java.util.Collections.emptySet());
+    }
+
+    public static void recoverInterruptedFiles(Context context, Set<String> retainedTaskIds) throws IOException {
         Path root = context.getFilesDir().toPath().resolve("source-downloads");
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return;
+        Set<String> safeTaskIds = retainedTaskIds == null ? java.util.Collections.emptySet()
+            : new HashSet<>(retainedTaskIds);
         try (java.nio.file.DirectoryStream<Path> sources = Files.newDirectoryStream(root)) {
             for (Path source : sources) {
                 if (!Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) continue;
@@ -220,7 +250,15 @@ public final class SourceDownloadFiles {
                     for (Path entry : entries) {
                         String name = entry.getFileName().toString();
                         if (name.contains(".part-")) {
-                            deleteTree(entry);
+                            int attemptMarker = name.indexOf(".part-");
+                            String taskId = attemptMarker < 1 ? "" : name.substring(0, attemptMarker);
+                            String claimId = attemptMarker < 1 ? "" : name.substring(attemptMarker + 6);
+                            Path checkpoint = entry.resolve(CHECKPOINT);
+                            if (!safeTaskIds.contains(taskId) || !taskId.matches("[0-9a-f]{32}")
+                                || !Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
+                                || !claimId.matches("[0-9a-f]{32}")
+                                || !Files.isRegularFile(checkpoint, LinkOption.NOFOLLOW_LINKS)
+                                || Files.size(checkpoint) > MAX_CHECKPOINT_BYTES) deleteTree(entry);
                         } else {
                             int backupSuffix = name.indexOf(".old-");
                             if (backupSuffix < 1) continue;
