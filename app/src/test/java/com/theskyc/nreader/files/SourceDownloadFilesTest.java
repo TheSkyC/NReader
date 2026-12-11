@@ -1,0 +1,147 @@
+package com.theskyc.nreader.files;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+
+import android.content.Context;
+import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Bitmap;
+
+import com.theskyc.nreader.api.source.PageReference;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourcePageManifest;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+
+@RunWith(RobolectricTestRunner.class)
+@org.robolectric.annotation.Config(sdk = 28, application = android.app.Application.class)
+public class SourceDownloadFilesTest {
+    private static final UnitKey UNIT = UnitKey.nativeUnit(
+        new WorkKey(SourceId.JMCOMIC, "files-work"), "chapter-1");
+    private static final SourcePageManifest MANIFEST = new SourcePageManifest(
+        UNIT, SourcePageManifest.Coverage.COMPLETE,
+        Collections.singletonList(new PageReference(1, "page-1")));
+
+    private SQLiteDatabase database;
+    private Context context;
+    private SourceDownloadTask task;
+    private SourceDownloadFiles files;
+
+    @Before
+    public void setUp() {
+        database = SQLiteDatabase.create(null);
+        SourceDownloadTaskStore.createTable(database);
+        task = SourceDownloadTaskStore.create(database, UNIT, "Chapter 1", null, 100);
+        context = RuntimeEnvironment.getApplication();
+        files = new SourceDownloadFiles(context, task);
+    }
+
+    @After
+    public void tearDown() throws IOException {
+        database.close();
+        SourceDownloadFiles.recoverInterruptedFiles(context);
+        Path directory = context.getFilesDir().toPath().resolve("source-downloads")
+            .resolve(SourceId.JMCOMIC.value());
+        if (Files.exists(directory)) {
+            try (java.nio.file.DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
+                for (Path entry : entries) SourceDownloadFiles.discardStaging(entry);
+            }
+        }
+    }
+
+    @Test
+    public void publishedManifestOpensAsVerifiedOfflineSession() throws Exception {
+        Path staging = createStagingWithPage();
+        files.publish(staging, MANIFEST);
+
+        assertEquals(MANIFEST.pages(), files.readManifest().pages());
+        assertNotNull(files.open("Chapter 1"));
+    }
+
+    @Test
+    public void incompletePublishKeepsPreviousCompleteCopyReadable() throws Exception {
+        files.publish(createStagingWithPage(), MANIFEST);
+        Path incomplete = files.prepareStaging();
+
+        assertThrows(IOException.class, () -> files.publish(incomplete, MANIFEST));
+        assertEquals(MANIFEST.pages(), files.readManifest().pages());
+        assertNotNull(files.open("Chapter 1"));
+    }
+
+    @Test
+    public void recoveryRestoresInterruptedSwapAndRemovesPartialStaging() throws Exception {
+        Path sourceDirectory = context.getFilesDir().toPath().resolve("source-downloads")
+            .resolve(SourceId.JMCOMIC.value());
+        Files.createDirectories(sourceDirectory);
+        Path backup = sourceDirectory.resolve(task.taskId() + ".old-interrupted");
+        Path staging = sourceDirectory.resolve(task.taskId() + ".part-interrupted");
+        Files.createDirectory(backup);
+        writeImage(SourceDownloadFiles.pagePath(backup, 1));
+        writeManifest(backup.resolve("manifest.bin"));
+        Files.createDirectory(staging);
+        Files.write(staging.resolve("partial.page"), new byte[]{1, 2, 3});
+
+        SourceDownloadFiles.recoverInterruptedFiles(context);
+
+        assertEquals(MANIFEST.pages(), files.readManifest().pages());
+        assertFalse(Files.exists(staging));
+        assertFalse(Files.exists(backup));
+    }
+
+    @Test
+    public void damagedPageInvalidatesPublishedManifest() throws Exception {
+        files.publish(createStagingWithPage(), MANIFEST);
+        Path page = context.getFilesDir().toPath().resolve("source-downloads")
+            .resolve(SourceId.JMCOMIC.value()).resolve(task.taskId()).resolve("1.page");
+        Files.write(page, new byte[0]);
+
+        assertThrows(IOException.class, files::readManifest);
+    }
+
+    private Path createStagingWithPage() throws IOException {
+        Path staging = files.prepareStaging();
+        writeImage(SourceDownloadFiles.pagePath(staging, 1));
+        return staging;
+    }
+
+    private static void writeImage(Path path) throws IOException {
+        Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        try (OutputStream output = Files.newOutputStream(path)) {
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                throw new IOException("Unable to encode image fixture");
+            }
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private static void writeManifest(Path path) throws IOException {
+        try (java.io.DataOutputStream output = new java.io.DataOutputStream(Files.newOutputStream(path))) {
+            output.writeInt(1);
+            output.writeUTF(UNIT.workKey().sourceId().value());
+            output.writeUTF(UNIT.workKey().nativeId());
+            output.writeBoolean(false);
+            output.writeUTF(UNIT.nativeId());
+            output.writeInt(1);
+            output.writeBoolean(true);
+            output.writeUTF("page-1");
+        }
+    }
+}

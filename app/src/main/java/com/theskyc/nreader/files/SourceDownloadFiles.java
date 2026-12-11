@@ -75,7 +75,8 @@ public final class SourceDownloadFiles {
             if (!manifest.unitKey().isDefaultUnit()) output.writeUTF(manifest.unitKey().nativeId());
             output.writeInt(manifest.pages().size());
             for (PageReference page : manifest.pages()) {
-                if (!Files.isRegularFile(pagePath(staging, page.ordinal()), LinkOption.NOFOLLOW_LINKS))
+                Path pageFile = pagePath(staging, page.ordinal());
+                if (!Files.isRegularFile(pageFile, LinkOption.NOFOLLOW_LINKS) || Files.size(pageFile) == 0)
                     throw new IOException("Cannot publish a missing page");
                 output.writeBoolean(page.stableId() != null);
                 if (page.stableId() != null) output.writeUTF(page.stableId());
@@ -156,7 +157,7 @@ public final class SourceDownloadFiles {
                 pages.add(new PageReference(ordinal, input.readBoolean() ? input.readUTF() : null));
                 Path page = pagePath(directory, ordinal);
                 if (!Files.isRegularFile(page, LinkOption.NOFOLLOW_LINKS)
-                    || !DownloadIntegrity.isReadablePage(page.toFile()))
+                    || !DownloadIntegrity.isVerifiedPage(page.toFile()))
                     throw new IOException("Downloaded page is missing");
             }
             if (input.read() != -1) throw new IOException("Unexpected downloaded manifest data");

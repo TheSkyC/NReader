@@ -72,7 +72,7 @@ public final class SourceDownloadWorker extends Worker {
                 if (limit <= 0) throw new IOException("Reading unit exceeds the download size limit");
                 File page = SourceDownloadFiles.pagePath(staging, ordinal).toFile();
                 plan.download(ordinal, page.toPath(), limit, cancellationSignal);
-                if (!DownloadIntegrity.isReadablePage(page)) throw new IOException("Page verification failed");
+                if (!DownloadIntegrity.isVerifiedPage(page)) throw new IOException("Page verification failed");
                 downloadedBytes += Files.size(page.toPath());
                 if (downloadedBytes > MAX_UNIT_BYTES) throw new IOException("Reading unit exceeds the download size limit");
                 if (!update(db, task, SourceDownloadTask.State.DOWNLOADING, ordinal, total, null))

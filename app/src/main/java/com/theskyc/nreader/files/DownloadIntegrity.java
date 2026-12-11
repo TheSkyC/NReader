@@ -3,6 +3,8 @@ package com.theskyc.nreader.files;
 
 import android.graphics.BitmapFactory;
 
+import androidx.annotation.Nullable;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,11 +39,34 @@ public final class DownloadIntegrity {
 
     @androidx.annotation.WorkerThread
     public static boolean isReadablePage(File file) {
-        if (file == null || !file.isFile() || !file.canRead() || file.length() == 0) return false;
+        return dimensions(file) != null;
+    }
+
+    @androidx.annotation.WorkerThread
+    public static boolean isVerifiedPage(File file) {
+        BitmapFactory.Options bounds = dimensions(file);
+        if (bounds == null) return false;
+        long decodedPixels = (long) bounds.outWidth * bounds.outHeight;
+        int sampleSize = 1;
+        while (decodedPixels / ((long) sampleSize * sampleSize) > 4_000_000L
+            && sampleSize < (1 << 30)) {
+            sampleSize *= 2;
+        }
+        BitmapFactory.Options verification = new BitmapFactory.Options();
+        verification.inSampleSize = sampleSize;
+        android.graphics.Bitmap decoded = BitmapFactory.decodeFile(file.getAbsolutePath(), verification);
+        if (decoded == null) return false;
+        decoded.recycle();
+        return true;
+    }
+
+    @Nullable
+    private static BitmapFactory.Options dimensions(File file) {
+        if (file == null || !file.isFile() || !file.canRead() || file.length() == 0) return null;
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
-        return bounds.outWidth > 0 && bounds.outHeight > 0;
+        return bounds.outWidth > 0 && bounds.outHeight > 0 ? bounds : null;
     }
 
     public static final class Result {
