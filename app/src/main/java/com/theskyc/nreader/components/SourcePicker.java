@@ -2,12 +2,10 @@
 package com.theskyc.nreader.components;
 
 import android.app.Activity;
-import android.content.Intent;
 
 import androidx.annotation.NonNull;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.theskyc.nreader.JmExploreActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceId;
@@ -30,13 +28,9 @@ public final class SourcePicker {
                 SourceSelectionStore.select(activity, target);
                 dialog.dismiss();
                 if (target.equals(currentSource)) return;
-                Intent intent = new Intent(activity, target.equals(SourceId.JMCOMIC)
-                    ? JmExploreActivity.class : MainActivity.class);
-                if (target.equals(SourceId.NHENTAI)) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                activity.startActivity(intent);
-                if (activity instanceof JmExploreActivity && target.equals(SourceId.NHENTAI)) {
-                    activity.finish();
-                }
+                if (activity instanceof MainActivity) ((MainActivity) activity).selectSource(target);
+                else activity.startActivity(new android.content.Intent(activity, MainActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
             })
             .setNegativeButton(R.string.cancel, null)
             .show();

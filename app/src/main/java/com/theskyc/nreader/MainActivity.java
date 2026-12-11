@@ -274,6 +274,11 @@ public class MainActivity extends BaseActivity
     };
     private DrawerLayout drawerLayout;
     private Toolbar toolbar;
+    private View jmContentHost;
+    @Nullable private JmExploreFragment jmExploreFragment;
+    private SourceId selectedSource = SourceId.NHENTAI;
+    private boolean nhentaiInitialLoadStarted;
+    private int nhentaiPageSwitcherVisibility = View.GONE;
     private boolean setting = false;
     private GalleryListGrid listGrid;
     private List<Uri> pendingSharedLinks;
@@ -296,12 +301,7 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (savedInstanceState == null && isLauncherEntry(getIntent())
-            && SourceSelectionStore.selected(this).equals(SourceId.JMCOMIC)) {
-            startActivity(new Intent(this, JmExploreActivity.class));
-            finish();
-            return;
-        }
+        selectedSource = SourceSelectionStore.selected(this);
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
@@ -326,12 +326,17 @@ public class MainActivity extends BaseActivity
         initializeRecyclerView();
         initializePageSwitcherActions();
         refresher.setOnRefreshListener(() -> {
+            if (selectedSource.equals(SourceId.JMCOMIC)) {
+                if (jmExploreFragment != null) jmExploreFragment.refresh();
+                return;
+            }
             inspector = inspector.cloneInspector(MainActivity.this, resetDataset);
             if (Global.isInfiniteScrollMain()) inspector.setPage(1);
             startInspector();
         });
 
         manageDrawer();
+        initializeSourceContent();
         setActivityTitle();
         if (pendingSharedLinks != null) {
             List<Uri> links = pendingSharedLinks;
@@ -350,7 +355,10 @@ public class MainActivity extends BaseActivity
         }
         if (firstTime) checkUpdate();
         if (inspector != null) {
-            startInspector();
+            if (modeType != ModeType.NORMAL || selectedSource.equals(SourceId.NHENTAI)) {
+                nhentaiInitialLoadStarted = modeType == ModeType.NORMAL;
+                startInspector();
+            }
         } else {
             LogUtility.e(getIntent().getExtras());
         }
@@ -369,11 +377,6 @@ public class MainActivity extends BaseActivity
                 }
             }
         });
-    }
-
-    private static boolean isLauncherEntry(@NonNull Intent intent) {
-        return Intent.ACTION_MAIN.equals(intent.getAction())
-            && intent.hasCategory(Intent.CATEGORY_LAUNCHER);
     }
 
     private boolean isFirstValidExternalEntry(Intent intent) {
@@ -425,6 +428,7 @@ public class MainActivity extends BaseActivity
     }
 
     private void startInspector() {
+        if (modeType == ModeType.NORMAL && selectedSource.equals(SourceId.JMCOMIC)) return;
         cancelRequestError();
         favoriteMutationRetry = null;
         if (modeType == ModeType.NORMAL && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) {
@@ -818,12 +822,65 @@ public class MainActivity extends BaseActivity
                 if (browsedTag != null) actionBar.setTitle(browsedTag.getName());
                 break;
             case NORMAL:
-                actionBar.setTitle(R.string.app_name);
+                actionBar.setTitle(selectedSource.equals(SourceId.JMCOMIC)
+                    ? R.string.jmcomic_explore : R.string.app_name);
                 break;
             default:
                 actionBar.setTitle(R.string.app_name);
                 break;
         }
+    }
+
+    private void initializeSourceContent() {
+        androidx.fragment.app.Fragment existing = getSupportFragmentManager()
+            .findFragmentByTag("jm-explore");
+        if (existing instanceof JmExploreFragment) jmExploreFragment = (JmExploreFragment) existing;
+        if (modeType == ModeType.NORMAL && selectedSource.equals(SourceId.JMCOMIC)
+            && jmExploreFragment == null) addJmExploreFragment();
+        applySelectedSource();
+    }
+
+    private void addJmExploreFragment() {
+        jmExploreFragment = new JmExploreFragment();
+        getSupportFragmentManager().beginTransaction()
+            .add(R.id.jm_content_host, jmExploreFragment, "jm-explore")
+            .commitNow();
+    }
+
+    public void selectSource(@NonNull SourceId source) {
+        if (modeType != ModeType.NORMAL || selectedSource.equals(source)) return;
+        if (selectedSource.equals(SourceId.NHENTAI)) {
+            nhentaiPageSwitcherVisibility = pageSwitcher.getVisibility();
+        }
+        SourceSelectionStore.select(this, source);
+        selectedSource = source;
+        if (source.equals(SourceId.JMCOMIC) && jmExploreFragment == null) addJmExploreFragment();
+        applySelectedSource();
+        if (source.equals(SourceId.NHENTAI) && !nhentaiInitialLoadStarted && inspector != null) {
+            nhentaiInitialLoadStarted = true;
+            startInspector();
+        }
+        invalidateOptionsMenu();
+    }
+
+    private void applySelectedSource() {
+        boolean jmSelected = modeType == ModeType.NORMAL && selectedSource.equals(SourceId.JMCOMIC);
+        refresher.setRefreshing(false);
+        refresher.setVisibility(jmSelected ? View.GONE : View.VISIBLE);
+        contentState.setVisibility(View.GONE);
+        cachedContentIndicator.setVisibility(jmSelected ? View.GONE : View.VISIBLE);
+        jmContentHost.setVisibility(jmSelected ? View.VISIBLE : View.GONE);
+        pageSwitcher.setVisibility(jmSelected ? View.GONE : nhentaiPageSwitcherVisibility);
+        if (jmExploreFragment != null && jmExploreFragment.isAdded()) {
+            androidx.fragment.app.FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
+            if (jmSelected) transaction.show(jmExploreFragment);
+            else transaction.hide(jmExploreFragment);
+            transaction.commitNow();
+        }
+        if (!jmSelected) {
+            refresher.setRefreshing(false);
+        }
+        setActivityTitle();
     }
 
     private void initializeToolbar() {
@@ -1017,6 +1074,7 @@ public class MainActivity extends BaseActivity
         contentStateAction = findViewById(R.id.content_state_action);
         accountNoticeSlot = findViewById(R.id.account_notice_slot);
         cachedContentIndicator = findViewById(R.id.cached_content_indicator);
+        jmContentHost = findViewById(R.id.jm_content_host);
         cachedContentIndicator.setOnStatusClickListener(view -> showCachedContentStatus());
         drawerLayout = findViewById(R.id.drawer_layout);
         onlineFavoriteManager = navigationView.getMenu().findItem(R.id.online_favorite_manager);
@@ -1636,18 +1694,24 @@ public class MainActivity extends BaseActivity
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main, menu);
+        boolean nhentaiSelected = selectedSource.equals(SourceId.NHENTAI);
         popularItemDispay(menu.findItem(R.id.by_popular));
 
         showLanguageIcon(menu.findItem(R.id.only_language));
         listGrid.bindMenu(menu.findItem(R.id.list_columns));
 
-        menu.findItem(R.id.only_language).setVisible(modeType == ModeType.NORMAL);
+        menu.findItem(R.id.by_popular).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
+        menu.findItem(R.id.list_columns).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
+        menu.findItem(R.id.open_browser).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
+        menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE && nhentaiSelected);
+        menu.findItem(R.id.add_bookmark).setVisible(nhentaiSelected);
+        menu.findItem(R.id.download_page).setVisible(nhentaiSelected);
+        menu.findItem(R.id.only_language).setVisible(modeType == ModeType.NORMAL && nhentaiSelected);
         getMenuInflater().inflate(R.menu.source_picker, menu);
         menu.findItem(R.id.source_picker).setVisible(modeType == ModeType.NORMAL);
-        menu.findItem(R.id.filter_loaded_results).setVisible(modeType != ModeType.ID);
+        menu.findItem(R.id.filter_loaded_results).setVisible(modeType != ModeType.ID && nhentaiSelected);
         menu.findItem(R.id.random_favorite).setVisible(modeType == ModeType.FAVORITE);
         menu.findItem(R.id.save_search_plan).setVisible(canSaveSearchPlan());
-        menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE);
 
 
         if (modeType == ModeType.TAG) {
@@ -1707,7 +1771,7 @@ public class MainActivity extends BaseActivity
         Intent i;
         LogUtility.d("Pressed item: " + item.getItemId());
         if (item.getItemId() == R.id.source_picker) {
-            SourcePicker.show(this, SourceId.NHENTAI);
+            SourcePicker.show(this, selectedSource);
             return true;
         } else if (item.getItemId() == R.id.by_popular) {
             updateSortType(item);
@@ -1975,7 +2039,8 @@ public class MainActivity extends BaseActivity
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         Intent intent;
         if (item.getItemId() == R.id.jmcomic_explore) {
-            startActivity(new Intent(this, JmExploreActivity.class));
+            selectSource(SourceId.JMCOMIC);
+            drawerLayout.closeDrawer(GravityCompat.START);
         } else if (item.getItemId() == R.id.downloaded) {
             if (Global.hasStoragePermission(this)) startLocalActivity();
             else requestStorage();
