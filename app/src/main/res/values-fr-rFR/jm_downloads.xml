@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Télécharger les chapitres</string>
+    <string name="jmcomic_download_chapter_action">Télécharger %1$s</string>
+    <string name="jmcomic_enqueue_failed">Impossible d’ajouter le téléchargement. Réessayez.</string>
+    <string name="jmcomic_enqueue_partial_failure">Certains chapitres n’ont pas pu être mis en file d’attente. Réessayez.</string>
+    <string name="jmcomic_download_none_available">Tous les chapitres sont déjà en attente ou téléchargés.</string>
+    <string name="jmcomic_download_queue_full">La file de téléchargements est pleine. Réessayez lorsqu’une tâche sera terminée.</string>
+    <string name="jmcomic_download_queued">En attente de téléchargement</string>
+    <string name="jmcomic_download_in_progress">Téléchargement en cours</string>
+    <string name="jmcomic_download_progress">Téléchargement · %1$d sur %2$d pages</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">Source du téléchargement</string>
+    <string name="source_download_filter_selection">Source : %1$s</string>
+    <string name="source_download_all">Toutes les sources</string>
+    <string name="source_download_actions">Actions de téléchargement</string>
+    <string name="source_download_task_actions">Actions de téléchargement pour %1$s</string>
+    <string name="source_download_empty">Aucun téléchargement JMComic pour le moment.</string>
+    <string name="source_download_no_matches">Aucun téléchargement JMComic correspondant.</string>
+    <string name="source_download_list_error">Impossible de charger les téléchargements JMComic. Faites glisser pour actualiser.</string>
+    <string name="source_download_paused">En pause</string>
+    <string name="source_download_ready">Téléchargement terminé · Appuyez pour lire hors ligne</string>
+    <string name="source_download_read">Lire hors ligne</string>
+    <string name="source_download_remove">Supprimer le téléchargement</string>
+    <string name="source_download_remove_confirm">Supprimer les pages téléchargées de %1$s ?</string>
+    <string name="source_download_action_error">Impossible de modifier ce téléchargement. Réessayez.</string>
+</resources>

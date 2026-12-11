@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Bölümleri indir</string>
+    <string name="jmcomic_download_chapter_action">%1$s bölümünü indir</string>
+    <string name="jmcomic_enqueue_failed">İndirme eklenemedi. Tekrar deneyin.</string>
+    <string name="jmcomic_enqueue_partial_failure">Bazı bölümler sıraya eklenemedi. Tekrar deneyin.</string>
+    <string name="jmcomic_download_none_available">Tüm bölümler zaten sırada veya indirilmiş.</string>
+    <string name="jmcomic_download_queue_full">İndirme kuyruğu dolu. Bir görev tamamlandıktan sonra tekrar deneyin.</string>
+    <string name="jmcomic_download_queued">İndirme sırasına eklendi</string>
+    <string name="jmcomic_download_in_progress">İndiriliyor</string>
+    <string name="jmcomic_download_progress">İndiriliyor · %1$d / %2$d sayfa</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">İndirme kaynağı</string>
+    <string name="source_download_filter_selection">Kaynak: %1$s</string>
+    <string name="source_download_all">Tüm kaynaklar</string>
+    <string name="source_download_actions">İndirme işlemleri</string>
+    <string name="source_download_task_actions">%1$s için indirme işlemleri</string>
+    <string name="source_download_empty">Henüz JMComic indirmesi yok.</string>
+    <string name="source_download_no_matches">Eşleşen JMComic indirmesi yok.</string>
+    <string name="source_download_list_error">JMComic indirmeleri yüklenemedi. Yenilemek için aşağı çekin.</string>
+    <string name="source_download_paused">Duraklatıldı</string>
+    <string name="source_download_ready">İndirme tamamlandı · Çevrimdışı okumak için dokunun</string>
+    <string name="source_download_read">Çevrimdışı oku</string>
+    <string name="source_download_remove">İndirmeyi kaldır</string>
+    <string name="source_download_remove_confirm">%1$s için indirilen sayfalar kaldırılsın mı?</string>
+    <string name="source_download_action_error">Bu indirme güncellenemedi. Tekrar deneyin.</string>
+</resources>

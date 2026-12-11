@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">章をダウンロード</string>
+    <string name="jmcomic_download_chapter_action">%1$sをダウンロード</string>
+    <string name="jmcomic_enqueue_failed">ダウンロードを追加できませんでした。もう一度お試しください。</string>
+    <string name="jmcomic_enqueue_partial_failure">一部の章をキューに追加できませんでした。もう一度お試しください。</string>
+    <string name="jmcomic_download_none_available">すべての章はキューに追加済み、またはダウンロード済みです。</string>
+    <string name="jmcomic_download_queue_full">ダウンロードキューがいっぱいです。タスクの完了後にもう一度お試しください。</string>
+    <string name="jmcomic_download_queued">ダウンロード待ち</string>
+    <string name="jmcomic_download_in_progress">ダウンロード中</string>
+    <string name="jmcomic_download_progress">ダウンロード中 · %1$d / %2$d ページ</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">ダウンロード元</string>
+    <string name="source_download_filter_selection">ソース: %1$s</string>
+    <string name="source_download_all">すべてのソース</string>
+    <string name="source_download_actions">ダウンロード操作</string>
+    <string name="source_download_task_actions">%1$sのダウンロード操作</string>
+    <string name="source_download_empty">JMComicのダウンロードはまだありません。</string>
+    <string name="source_download_no_matches">一致するJMComicのダウンロードはありません。</string>
+    <string name="source_download_list_error">JMComicのダウンロードを読み込めませんでした。下にスワイプして更新してください。</string>
+    <string name="source_download_paused">一時停止中</string>
+    <string name="source_download_ready">ダウンロード完了 · タップしてオフラインで読む</string>
+    <string name="source_download_read">オフラインで読む</string>
+    <string name="source_download_remove">ダウンロードを削除</string>
+    <string name="source_download_remove_confirm">%1$sのダウンロード済みページを削除しますか？</string>
+    <string name="source_download_action_error">ダウンロードを更新できませんでした。もう一度お試しください。</string>
+</resources>

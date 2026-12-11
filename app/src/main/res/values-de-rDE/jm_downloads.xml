@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Kapitel herunterladen</string>
+    <string name="jmcomic_download_chapter_action">%1$s herunterladen</string>
+    <string name="jmcomic_enqueue_failed">Download konnte nicht hinzugefügt werden. Bitte erneut versuchen.</string>
+    <string name="jmcomic_enqueue_partial_failure">Einige Kapitel konnten nicht eingereiht werden. Bitte erneut versuchen.</string>
+    <string name="jmcomic_download_none_available">Alle Kapitel sind bereits eingereiht oder heruntergeladen.</string>
+    <string name="jmcomic_download_queue_full">Die Download-Warteschlange ist voll. Bitte nach Abschluss eines Downloads erneut versuchen.</string>
+    <string name="jmcomic_download_queued">In der Download-Warteschlange</string>
+    <string name="jmcomic_download_in_progress">Wird heruntergeladen</string>
+    <string name="jmcomic_download_progress">Download läuft · %1$d von %2$d Seiten</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">Download-Quelle</string>
+    <string name="source_download_filter_selection">Quelle: %1$s</string>
+    <string name="source_download_all">Alle Quellen</string>
+    <string name="source_download_actions">Downloadaktionen</string>
+    <string name="source_download_task_actions">Downloadaktionen für %1$s</string>
+    <string name="source_download_empty">Noch keine JMComic-Downloads.</string>
+    <string name="source_download_no_matches">Keine passenden JMComic-Downloads.</string>
+    <string name="source_download_list_error">JMComic-Downloads konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.</string>
+    <string name="source_download_paused">Pausiert</string>
+    <string name="source_download_ready">Vollständig heruntergeladen · Zum Offline-Lesen tippen</string>
+    <string name="source_download_read">Offline lesen</string>
+    <string name="source_download_remove">Download entfernen</string>
+    <string name="source_download_remove_confirm">Heruntergeladene Seiten für %1$s entfernen?</string>
+    <string name="source_download_action_error">Download konnte nicht aktualisiert werden. Bitte erneut versuchen.</string>
+</resources>

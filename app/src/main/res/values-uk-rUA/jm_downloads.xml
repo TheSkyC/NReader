@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Завантажити розділи</string>
+    <string name="jmcomic_download_chapter_action">Завантажити %1$s</string>
+    <string name="jmcomic_enqueue_failed">Не вдалося додати завантаження. Спробуйте ще раз.</string>
+    <string name="jmcomic_enqueue_partial_failure">Не вдалося додати деякі розділи до черги. Спробуйте ще раз.</string>
+    <string name="jmcomic_download_none_available">Усі розділи вже в черзі або завантажені.</string>
+    <string name="jmcomic_download_queue_full">Черга завантажень заповнена. Спробуйте ще раз після завершення завдання.</string>
+    <string name="jmcomic_download_queued">У черзі завантаження</string>
+    <string name="jmcomic_download_in_progress">Завантаження</string>
+    <string name="jmcomic_download_progress">Завантаження · %1$d із %2$d стор.</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">Джерело завантаження</string>
+    <string name="source_download_filter_selection">Джерело: %1$s</string>
+    <string name="source_download_all">Усі джерела</string>
+    <string name="source_download_actions">Дії із завантаженням</string>
+    <string name="source_download_task_actions">Дії із завантаженням «%1$s»</string>
+    <string name="source_download_empty">Завантажень JMComic ще немає.</string>
+    <string name="source_download_no_matches">Відповідних завантажень JMComic немає.</string>
+    <string name="source_download_list_error">Не вдалося завантажити список JMComic. Потягніть униз, щоб оновити.</string>
+    <string name="source_download_paused">Призупинено</string>
+    <string name="source_download_ready">Завантаження завершено · Натисніть, щоб читати офлайн</string>
+    <string name="source_download_read">Читати офлайн</string>
+    <string name="source_download_remove">Видалити завантаження</string>
+    <string name="source_download_remove_confirm">Видалити завантажені сторінки «%1$s»?</string>
+    <string name="source_download_action_error">Не вдалося оновити це завантаження. Спробуйте ще раз.</string>
+</resources>

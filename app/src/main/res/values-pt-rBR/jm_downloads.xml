@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Baixar capítulos</string>
+    <string name="jmcomic_download_chapter_action">Baixar %1$s</string>
+    <string name="jmcomic_enqueue_failed">Não foi possível adicionar o download. Tente novamente.</string>
+    <string name="jmcomic_enqueue_partial_failure">Não foi possível colocar alguns capítulos na fila. Tente novamente.</string>
+    <string name="jmcomic_download_none_available">Todos os capítulos já estão na fila ou foram baixados.</string>
+    <string name="jmcomic_download_queue_full">A fila de downloads está cheia. Tente novamente quando uma tarefa terminar.</string>
+    <string name="jmcomic_download_queued">Na fila para baixar</string>
+    <string name="jmcomic_download_in_progress">Baixando</string>
+    <string name="jmcomic_download_progress">Baixando · %1$d de %2$d páginas</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">Origem do download</string>
+    <string name="source_download_filter_selection">Origem: %1$s</string>
+    <string name="source_download_all">Todas as origens</string>
+    <string name="source_download_actions">Ações de download</string>
+    <string name="source_download_task_actions">Ações de download para %1$s</string>
+    <string name="source_download_empty">Ainda não há downloads do JMComic.</string>
+    <string name="source_download_no_matches">Nenhum download do JMComic correspondente.</string>
+    <string name="source_download_list_error">Não foi possível carregar os downloads do JMComic. Puxe para atualizar.</string>
+    <string name="source_download_paused">Pausado</string>
+    <string name="source_download_ready">Download concluído · Toque para ler offline</string>
+    <string name="source_download_read">Ler offline</string>
+    <string name="source_download_remove">Remover download</string>
+    <string name="source_download_remove_confirm">Remover as páginas baixadas de %1$s?</string>
+    <string name="source_download_action_error">Não foi possível atualizar este download. Tente novamente.</string>
+</resources>

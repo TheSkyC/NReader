@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Скачать главы</string>
+    <string name="jmcomic_download_chapter_action">Скачать: %1$s</string>
+    <string name="jmcomic_enqueue_failed">Не удалось добавить загрузку. Повторите попытку.</string>
+    <string name="jmcomic_enqueue_partial_failure">Не удалось добавить некоторые главы в очередь. Повторите попытку.</string>
+    <string name="jmcomic_download_none_available">Все главы уже в очереди или загружены.</string>
+    <string name="jmcomic_download_queue_full">Очередь загрузок заполнена. Повторите попытку после завершения задачи.</string>
+    <string name="jmcomic_download_queued">В очереди загрузки</string>
+    <string name="jmcomic_download_in_progress">Загрузка</string>
+    <string name="jmcomic_download_progress">Загрузка · %1$d из %2$d стр.</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">Источник загрузки</string>
+    <string name="source_download_filter_selection">Источник: %1$s</string>
+    <string name="source_download_all">Все источники</string>
+    <string name="source_download_actions">Действия с загрузкой</string>
+    <string name="source_download_task_actions">Действия с загрузкой «%1$s»</string>
+    <string name="source_download_empty">Загрузок JMComic пока нет.</string>
+    <string name="source_download_no_matches">Подходящих загрузок JMComic нет.</string>
+    <string name="source_download_list_error">Не удалось загрузить список JMComic. Потяните вниз, чтобы обновить.</string>
+    <string name="source_download_paused">Приостановлено</string>
+    <string name="source_download_ready">Загрузка завершена · Нажмите для чтения офлайн</string>
+    <string name="source_download_read">Читать офлайн</string>
+    <string name="source_download_remove">Удалить загрузку</string>
+    <string name="source_download_remove_confirm">Удалить загруженные страницы «%1$s»?</string>
+    <string name="source_download_action_error">Не удалось обновить загрузку. Повторите попытку.</string>
+</resources>

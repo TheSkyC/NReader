@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">Descargar capítulos</string>
+    <string name="jmcomic_download_chapter_action">Descargar %1$s</string>
+    <string name="jmcomic_enqueue_failed">No se pudo añadir la descarga. Inténtalo de nuevo.</string>
+    <string name="jmcomic_enqueue_partial_failure">No se pudieron poner en cola algunos capítulos. Inténtalo de nuevo.</string>
+    <string name="jmcomic_download_none_available">Todos los capítulos están en cola o descargados.</string>
+    <string name="jmcomic_download_queue_full">La cola de descargas está llena. Inténtalo de nuevo cuando termine una tarea.</string>
+    <string name="jmcomic_download_queued">En cola para descargar</string>
+    <string name="jmcomic_download_in_progress">Descargando</string>
+    <string name="jmcomic_download_progress">Descargando · %1$d de %2$d páginas</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">Origen de descarga</string>
+    <string name="source_download_filter_selection">Origen: %1$s</string>
+    <string name="source_download_all">Todos los orígenes</string>
+    <string name="source_download_actions">Acciones de descarga</string>
+    <string name="source_download_task_actions">Acciones de descarga para %1$s</string>
+    <string name="source_download_empty">Todavía no hay descargas de JMComic.</string>
+    <string name="source_download_no_matches">No hay descargas de JMComic que coincidan.</string>
+    <string name="source_download_list_error">No se pudieron cargar las descargas de JMComic. Desliza hacia abajo para actualizar.</string>
+    <string name="source_download_paused">En pausa</string>
+    <string name="source_download_ready">Descarga completa · Toca para leer sin conexión</string>
+    <string name="source_download_read">Leer sin conexión</string>
+    <string name="source_download_remove">Eliminar descarga</string>
+    <string name="source_download_remove_confirm">¿Eliminar las páginas descargadas de %1$s?</string>
+    <string name="source_download_action_error">No se pudo actualizar esta descarga. Inténtalo de nuevo.</string>
+</resources>

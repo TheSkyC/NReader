@@ -2,8 +2,11 @@
 package com.theskyc.nreader;
 
 import android.content.res.Configuration;
+import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
@@ -14,32 +17,64 @@ import android.view.View;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.recyclerview.widget.ConcatAdapter;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.adapters.LocalAdapter;
+import com.theskyc.nreader.adapters.SourceDownloadsAdapter;
 import com.theskyc.nreader.api.local.FakeInspector;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.api.local.LocalSortType;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.async.converters.CreatePdfOrZip;
+import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
+import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.classes.MultichoiceAdapter;
 import com.theskyc.nreader.components.widgets.GalleryListGrid;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
+import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.Utility;
+import com.theskyc.nreader.utility.LogUtility;
 import com.google.android.material.appbar.AppBarLayout;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class LocalActivity extends BaseActivity {
     private static final String STATE_SEARCH_QUERY = "local_search_query";
     private static final String STATE_SEARCH_EXPANDED = "local_search_expanded";
+    private static final String STATE_SOURCE_FILTER = "local_source_filter";
+    private static final ExecutorService SOURCE_REQUESTS = Executors.newSingleThreadExecutor();
+    private static final long SOURCE_REFRESH_MILLIS = 1500L;
+
+    private enum SourceFilter {
+        ALL(R.string.source_download_all), NHENTAI(R.string.source_nhentai), JMCOMIC(R.string.source_jmcomic);
+
+        final int label;
+
+        SourceFilter(int label) {
+            this.label = label;
+        }
+    }
+
+    private enum SourceCommand { PAUSE, RETRY, REMOVE }
 
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
@@ -51,6 +86,7 @@ public class LocalActivity extends BaseActivity {
 
         @Override
         public void choiceChanged() {
+            updateDownloadProjection();
             setMenuVisibility(optionMenu);
         }
 
@@ -66,6 +102,18 @@ public class LocalActivity extends BaseActivity {
     private File folder = Global.MAINFOLDER;
     private String query = "";
     private boolean restoreSearchExpanded;
+    private final Handler sourceHandler = new Handler(Looper.getMainLooper());
+    private final Runnable pollSourceTasks = this::loadSourceTasks;
+    private final SourceDownloadsAdapter.HeadingAdapter nhHeading = new SourceDownloadsAdapter.HeadingAdapter();
+    private SourceFilter sourceFilter = SourceFilter.ALL;
+    private ConcatAdapter downloads;
+    private SourceDownloadsAdapter sourceDownloads;
+    private List<SourceDownloadTask> sourceTasks = Collections.emptyList();
+    private String busySourceTask;
+    private boolean sourceStarted;
+    private boolean sourceReadRunning;
+    private boolean sourceReadAgain;
+    private boolean sourceReadFailed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +121,8 @@ public class LocalActivity extends BaseActivity {
         if (savedInstanceState != null) {
             query = savedInstanceState.getString(STATE_SEARCH_QUERY, "");
             restoreSearchExpanded = savedInstanceState.getBoolean(STATE_SEARCH_EXPANDED, false);
+            String savedFilter = savedInstanceState.getString(STATE_SOURCE_FILTER, SourceFilter.ALL.name());
+            sourceFilter = SourceFilter.valueOf(savedFilter);
         }
         //Global.initActivity(this);
         setContentView(R.layout.activity_local);
@@ -100,8 +150,36 @@ public class LocalActivity extends BaseActivity {
         findViewById(R.id.page_switcher).setVisibility(View.GONE);
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
-        refresher.setOnRefreshListener(() -> new FakeInspector(this, folder).execute(this));
+        masterLayout = findViewById(R.id.master_layout);
+        sourceDownloads = new SourceDownloadsAdapter(new SourceDownloadsAdapter.Listener() {
+            @Override
+            public void onOpen(SourceDownloadTask task) {
+                openDownloadedChapter(task);
+            }
+
+            @Override
+            public void onActions(View anchor, SourceDownloadTask task) {
+                showTaskActions(anchor, task);
+            }
+        });
+        downloads = new ConcatAdapter();
         changeLayout(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+        GridLayoutManager grid = (GridLayoutManager) recycler.getLayoutManager();
+        grid.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                int prefix = downloads.getAdapters().contains(sourceDownloads) ? sourceDownloads.getItemCount() : 0;
+                if (downloads.getAdapters().contains(nhHeading)) prefix++;
+                return position < prefix ? grid.getSpanCount() : 1;
+            }
+        });
+        recycler.setAdapter(downloads);
+        updateDownloadProjection();
+        refresher.setOnRefreshListener(() -> {
+            if (sourceFilter == SourceFilter.JMCOMIC) refresher.setRefreshing(false);
+            else new FakeInspector(this, folder).execute(this);
+            loadSourceTasks();
+        });
         new FakeInspector(this, folder).execute(this);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -120,11 +198,20 @@ public class LocalActivity extends BaseActivity {
     }
 
     public void setAdapter(LocalAdapter adapter) {
-        this.adapter = adapter;
-        this.adapter.addListener(listener);
         runOnUiThread(() -> {
-            recycler.setAdapter(adapter);
+            if (isDestroyed()) {
+                adapter.removeObserver();
+                return;
+            }
+            if (this.adapter != null) {
+                downloads.removeAdapter(this.adapter);
+                this.adapter.removeObserver();
+            }
+            this.adapter = adapter;
+            adapter.addListener(listener);
             adapter.filterQuery(query);
+            updateDownloadProjection();
+            setMenuVisibility(optionMenu);
             listGrid.refresh();
         });
     }
@@ -150,6 +237,7 @@ public class LocalActivity extends BaseActivity {
         if (menu == null) return;
         MultichoiceAdapter.Mode mode = adapter == null ? MultichoiceAdapter.Mode.NORMAL : adapter.getMode();
         boolean normalMode = mode == MultichoiceAdapter.Mode.NORMAL;
+        boolean showNhControls = normalMode && sourceFilter != SourceFilter.JMCOMIC;
         if (!normalMode && searchBar.isEditing()) searchBar.hide();
         searchBar.setEnabled(normalMode);
         searchBar.getEditText().setEnabled(normalMode);
@@ -160,12 +248,14 @@ public class LocalActivity extends BaseActivity {
             hasDownloads = adapter.hasSelectedClass(GalleryDownloaderV2.class);
         }
 
-        menu.findItem(R.id.list_columns).setVisible(normalMode);
-        menu.findItem(R.id.sort_by_name).setVisible(normalMode);
-        menu.findItem(R.id.filter_download_state).setVisible(normalMode);
-        menu.findItem(R.id.filter_personal_state).setVisible(normalMode);
-        menu.findItem(R.id.folder_choose).setVisible(normalMode && Global.getUsableFolders(this).size() > 1);
-        menu.findItem(R.id.random_favorite).setVisible(normalMode);
+        menu.findItem(R.id.filter_download_source).setVisible(normalMode)
+            .setTitle(getString(R.string.source_download_filter_selection, getString(sourceFilter.label)));
+        menu.findItem(R.id.list_columns).setVisible(showNhControls);
+        menu.findItem(R.id.sort_by_name).setVisible(showNhControls);
+        menu.findItem(R.id.filter_download_state).setVisible(showNhControls);
+        menu.findItem(R.id.filter_personal_state).setVisible(showNhControls);
+        menu.findItem(R.id.folder_choose).setVisible(showNhControls && Global.getUsableFolders(this).size() > 1);
+        menu.findItem(R.id.random_favorite).setVisible(showNhControls);
 
         menu.findItem(R.id.delete_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING);
         menu.findItem(R.id.select_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING);
@@ -173,6 +263,20 @@ public class LocalActivity extends BaseActivity {
         menu.findItem(R.id.start_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING && !hasGallery && hasDownloads);
         menu.findItem(R.id.pdf_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING && hasGallery && !hasDownloads && CreatePdfOrZip.hasPDFCapabilities());
         menu.findItem(R.id.zip_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING && hasGallery && !hasDownloads);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        sourceStarted = true;
+        loadSourceTasks();
+    }
+
+    @Override
+    protected void onStop() {
+        sourceStarted = false;
+        sourceHandler.removeCallbacks(pollSourceTasks);
+        super.onStop();
     }
 
     @Override
@@ -186,6 +290,7 @@ public class LocalActivity extends BaseActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString(STATE_SEARCH_QUERY, query);
+        state.putString(STATE_SOURCE_FILTER, sourceFilter.name());
         state.putBoolean(STATE_SEARCH_EXPANDED,
             restoreSearchExpanded || (searchBar != null && searchBar.isEditing()));
     }
@@ -238,6 +343,9 @@ public class LocalActivity extends BaseActivity {
             return true;
         } else if (item.getItemId() == R.id.list_columns) {
             listGrid.cycle();
+            return true;
+        } else if (item.getItemId() == R.id.filter_download_source) {
+            showSourceFilter();
             return true;
         } else if (item.getItemId() == R.id.pause_all) {
             adapter.pauseSelected();
@@ -377,5 +485,169 @@ public class LocalActivity extends BaseActivity {
     private void applySearchQuery(String value) {
         query = value;
         if (adapter != null) adapter.filterQuery(query);
+        updateSourceRows();
+    }
+
+    private void showSourceFilter() {
+        SourceFilter[] filters = SourceFilter.values();
+        CharSequence[] labels = new CharSequence[filters.length];
+        for (int index = 0; index < labels.length; index++) labels[index] = getString(filters[index].label);
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.source_download_filter)
+            .setSingleChoiceItems(labels, sourceFilter.ordinal(), (dialog, which) -> {
+                sourceFilter = filters[which];
+                updateDownloadProjection();
+                setMenuVisibility(optionMenu);
+                recycler.scrollToPosition(0);
+                dialog.dismiss();
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    private void updateDownloadProjection() {
+        if (downloads == null) return;
+        boolean selecting = adapter != null && adapter.getMode() == MultichoiceAdapter.Mode.SELECTING;
+        boolean showSourceTasks = !selecting && sourceFilter != SourceFilter.NHENTAI;
+        boolean showNh = sourceFilter != SourceFilter.JMCOMIC;
+        if (showSourceTasks) {
+            if (!downloads.getAdapters().contains(sourceDownloads)) downloads.addAdapter(0, sourceDownloads);
+        } else {
+            downloads.removeAdapter(sourceDownloads);
+        }
+        if (sourceFilter == SourceFilter.ALL && !selecting && adapter != null && adapter.getItemCount() > 0) {
+            if (!downloads.getAdapters().contains(nhHeading))
+                downloads.addAdapter(showSourceTasks ? 1 : 0, nhHeading);
+        } else {
+            downloads.removeAdapter(nhHeading);
+        }
+        if (adapter != null) {
+            if (showNh) {
+                if (!downloads.getAdapters().contains(adapter)) downloads.addAdapter(adapter);
+            } else {
+                downloads.removeAdapter(adapter);
+            }
+        }
+        updateSourceRows();
+    }
+
+    private void updateSourceRows() {
+        if (sourceDownloads == null) return;
+        String keyword = query.trim().toLowerCase(Locale.ROOT);
+        List<SourceDownloadTask> matching = new ArrayList<>();
+        for (SourceDownloadTask task : sourceTasks) {
+            if (keyword.isEmpty() || task.title().toLowerCase(Locale.ROOT).contains(keyword)) matching.add(task);
+        }
+        int message = 0;
+        if (sourceReadFailed) message = R.string.source_download_list_error;
+        else if (sourceFilter == SourceFilter.JMCOMIC && matching.isEmpty()) {
+            message = keyword.isEmpty() ? R.string.source_download_empty : R.string.source_download_no_matches;
+        }
+        sourceDownloads.showTasks(matching, busySourceTask, message);
+    }
+
+    private void loadSourceTasks() {
+        if (!sourceStarted) return;
+        sourceHandler.removeCallbacks(pollSourceTasks);
+        if (sourceReadRunning) {
+            sourceReadAgain = true;
+            return;
+        }
+        sourceReadRunning = true;
+        SOURCE_REQUESTS.execute(() -> {
+            List<SourceDownloadTask> tasks = null;
+            try {
+                SQLiteDatabase database = Database.getDatabase();
+                if (database != null) {
+                    tasks = SourceDownloadTaskStore.list(database);
+                    tasks.removeIf(task -> !SourceId.JMCOMIC.equals(task.unitKey().workKey().sourceId()));
+                }
+            } catch (RuntimeException failure) {
+                LogUtility.w("Unable to read source downloads", failure);
+            }
+            List<SourceDownloadTask> snapshot = tasks;
+            runOnUiThread(() -> {
+                sourceReadRunning = false;
+                boolean refreshAgain = sourceReadAgain;
+                sourceReadAgain = false;
+                if (!sourceStarted || isFinishing() || isDestroyed()) return;
+                sourceReadFailed = snapshot == null;
+                if (snapshot != null) sourceTasks = snapshot;
+                updateDownloadProjection();
+                if (refreshAgain) loadSourceTasks();
+                else if (sourceTasks.stream().anyMatch(LocalActivity::isActiveTask)) {
+                    sourceHandler.postDelayed(pollSourceTasks, SOURCE_REFRESH_MILLIS);
+                }
+            });
+        });
+    }
+
+    private static boolean isActiveTask(SourceDownloadTask task) {
+        return task.state() == SourceDownloadTask.State.QUEUED
+            || task.state() == SourceDownloadTask.State.DOWNLOADING;
+    }
+
+    private void openDownloadedChapter(SourceDownloadTask task) {
+        if (busySourceTask != null || task.state() != SourceDownloadTask.State.COMPLETE) return;
+        startActivity(JmReaderActivity.createDownloadIntent(this, task));
+    }
+
+    private void showTaskActions(View anchor, SourceDownloadTask task) {
+        if (busySourceTask != null) return;
+        PopupMenu popup = new PopupMenu(this, anchor);
+        if (task.state() == SourceDownloadTask.State.COMPLETE) popup.getMenu().add(R.string.source_download_read);
+        if (isActiveTask(task)) popup.getMenu().add(R.string.pause_download);
+        if (task.state() == SourceDownloadTask.State.PAUSED) popup.getMenu().add(R.string.resume);
+        if (task.state() == SourceDownloadTask.State.FAILED) popup.getMenu().add(R.string.retry);
+        if (!isActiveTask(task)) popup.getMenu().add(R.string.source_download_remove);
+        popup.setOnMenuItemClickListener(item -> {
+            CharSequence title = item.getTitle();
+            if (getString(R.string.source_download_read).contentEquals(title)) openDownloadedChapter(task);
+            else if (getString(R.string.pause_download).contentEquals(title)) runSourceCommand(task, SourceCommand.PAUSE);
+            else if (getString(R.string.source_download_remove).contentEquals(title)) confirmSourceRemoval(task);
+            else runSourceCommand(task, SourceCommand.RETRY);
+            return true;
+        });
+        popup.show();
+    }
+
+    private void confirmSourceRemoval(SourceDownloadTask task) {
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.source_download_remove)
+            .setMessage(getString(R.string.source_download_remove_confirm, task.title()))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.source_download_remove,
+                (dialog, which) -> runSourceCommand(task, SourceCommand.REMOVE))
+            .show();
+    }
+
+    private void runSourceCommand(SourceDownloadTask task, SourceCommand command) {
+        if (busySourceTask != null) return;
+        busySourceTask = task.taskId();
+        updateSourceRows();
+        SOURCE_REQUESTS.execute(() -> {
+            boolean success = false;
+            try {
+                switch (command) {
+                    case PAUSE: success = SourceDownloadScheduler.pause(getApplicationContext(), task.unitKey()); break;
+                    case RETRY: success = SourceDownloadScheduler.retry(getApplicationContext(), task.unitKey()); break;
+                    case REMOVE: success = SourceDownloadScheduler.remove(getApplicationContext(), task.unitKey()); break;
+                }
+            } catch (RuntimeException failure) {
+                LogUtility.w("Unable to update source download", failure);
+            }
+            boolean updated = success;
+            runOnUiThread(() -> {
+                busySourceTask = null;
+                if (!sourceStarted || isFinishing() || isDestroyed()) return;
+                if (!updated) {
+                    int message = command == SourceCommand.REMOVE ? R.string.download_cleanup_failed
+                        : R.string.source_download_action_error;
+                    Snackbar.make(masterLayout, message, Snackbar.LENGTH_SHORT).show();
+                }
+                updateSourceRows();
+                loadSourceTasks();
+            });
+        });
     }
 }

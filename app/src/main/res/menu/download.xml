@@ -3,6 +3,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/filter_download_source"
+        android:title="@string/source_picker_title"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/list_columns"
         android:icon="@drawable/ic_view_2"
         android:title="@string/change_view"

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jmcomic_download_chapters">تنزيل الفصول</string>
+    <string name="jmcomic_download_chapter_action">تنزيل %1$s</string>
+    <string name="jmcomic_enqueue_failed">تعذر إضافة التنزيل. حاول مرة أخرى.</string>
+    <string name="jmcomic_enqueue_partial_failure">تعذرت إضافة بعض الفصول إلى قائمة الانتظار. حاول مرة أخرى.</string>
+    <string name="jmcomic_download_none_available">كل الفصول في قائمة الانتظار أو تم تنزيلها.</string>
+    <string name="jmcomic_download_queue_full">قائمة التنزيلات ممتلئة. حاول مرة أخرى بعد اكتمال مهمة.</string>
+    <string name="jmcomic_download_queued">في قائمة انتظار التنزيل</string>
+    <string name="jmcomic_download_in_progress">جارٍ التنزيل</string>
+    <string name="jmcomic_download_progress">جارٍ التنزيل · %1$d من %2$d صفحة</string>
+    <string name="jmcomic_download_task_title">%1$s · %2$s</string>
+    <string name="source_download_filter">مصدر التنزيل</string>
+    <string name="source_download_filter_selection">المصدر: %1$s</string>
+    <string name="source_download_all">كل المصادر</string>
+    <string name="source_download_actions">إجراءات التنزيل</string>
+    <string name="source_download_task_actions">إجراءات تنزيل %1$s</string>
+    <string name="source_download_empty">لا توجد تنزيلات JMComic بعد.</string>
+    <string name="source_download_no_matches">لا توجد تنزيلات JMComic مطابقة.</string>
+    <string name="source_download_list_error">تعذر تحميل تنزيلات JMComic. اسحب للتحديث.</string>
+    <string name="source_download_paused">متوقف مؤقتًا</string>
+    <string name="source_download_ready">اكتمل التنزيل · اضغط للقراءة دون اتصال</string>
+    <string name="source_download_read">القراءة دون اتصال</string>
+    <string name="source_download_remove">إزالة التنزيل</string>
+    <string name="source_download_remove_confirm">إزالة الصفحات التي تم تنزيلها من %1$s؟</string>
+    <string name="source_download_action_error">تعذر تحديث هذا التنزيل. حاول مرة أخرى.</string>
+</resources>
