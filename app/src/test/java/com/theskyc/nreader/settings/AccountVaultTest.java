@@ -14,6 +14,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import com.theskyc.nreader.api.source.SourceId;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -134,5 +136,22 @@ public class AccountVaultTest {
             new AccountVault.State(Arrays.asList(account, account), "first");
             fail("Duplicate account IDs must be rejected");
         } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void sourceScopedAccountsAndActiveSelectionsRoundTrip() throws Exception {
+        AccountVault.Account nhentai = passwordAccount("nh-account", null);
+        AccountVault.Account jmcomic = new AccountVault.Account(SourceId.JMCOMIC, "jm-account",
+            AccountVault.Type.PASSWORD, "jm-user", "jm-password", null, null, null,
+            0, 0, false, 0, null, null);
+        java.util.Map<SourceId, String> activeIds = new java.util.LinkedHashMap<>();
+        activeIds.put(SourceId.NHENTAI, nhentai.id);
+        activeIds.put(SourceId.JMCOMIC, jmcomic.id);
+        vault.update(current -> AccountVault.State.withActiveAccounts(Arrays.asList(nhentai, jmcomic), activeIds));
+
+        AccountVault.State restored = new AccountVault(path, () -> key).load();
+        assertEquals(nhentai.id, restored.activeAccount(SourceId.NHENTAI).id);
+        assertEquals(jmcomic.id, restored.activeAccount(SourceId.JMCOMIC).id);
+        assertEquals(SourceId.JMCOMIC, restored.accounts.get(1).sourceId);
+        assertNull(restored.activeAccount(SourceId.of("unknown")));
     }
 }

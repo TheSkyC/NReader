@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.theskyc.nreader.api.source.SourceId;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,11 +87,17 @@ public final class AccountRepository {
 
     @WorkerThread
     public synchronized void select(@Nullable String accountId) throws IOException {
+        select(SourceId.NHENTAI, accountId);
+    }
+
+    @WorkerThread
+    public synchronized void select(@NonNull SourceId sourceId, @Nullable String accountId) throws IOException {
         AccountVault.State current = requireOpen();
-        if (Objects.equals(current.activeId, accountId)) return;
-        if (accountId != null && find(current.accounts, accountId) == null)
-            throw new IOException("Account no longer exists");
-        transition(ignored -> new AccountVault.State(ignored.accounts, accountId));
+        if (Objects.equals(current.activeIds.get(sourceId), accountId)) return;
+        AccountVault.Account selected = accountId == null ? null : find(current.accounts, accountId);
+        if (accountId != null && (selected == null || !selected.sourceId.equals(sourceId)))
+            throw new IOException("Account no longer exists for this source");
+        transition(ignored -> withActiveAccount(ignored, sourceId, accountId));
     }
 
     /** A completed login must still belong to the identity generation that started it. */
@@ -108,8 +116,14 @@ public final class AccountRepository {
             List<AccountVault.Account> accounts = new ArrayList<>(current.accounts);
             int index = indexOf(accounts, account.id);
             if (index < 0) accounts.add(account);
-            else accounts.set(index, preserveCacheIdentities(account, accounts.get(index)));
-            return new AccountVault.State(accounts, select ? account.id : current.activeId);
+            else {
+                AccountVault.Account existing = accounts.get(index);
+                if (!existing.sourceId.equals(account.sourceId))
+                    throw new IOException("Account identity cannot move between sources");
+                accounts.set(index, preserveCacheIdentities(account, existing));
+            }
+            AccountVault.State next = AccountVault.State.withActiveAccounts(accounts, current.activeIds);
+            return select ? withActiveAccount(next, account.sourceId, account.id) : next;
         });
         bumpAccountRevision(account.id);
         return true;
@@ -125,6 +139,8 @@ public final class AccountRepository {
             throw new IOException("API key identity is unavailable");
         AccountVault.Account previous = find(current.accounts, targetId == null ? account.id : targetId);
         if (targetId != null && previous == null) throw new IOException("Account no longer exists");
+        if (previous != null && !previous.sourceId.equals(account.sourceId))
+            throw new IOException("Account identity cannot move between sources");
         if (previous != null && (previous.type != AccountVault.Type.API_KEY || previous.userId <= 0
             || previous.userId != account.userId)) throw new AuthSessionStore.AccountMismatchException();
         AccountVault.Account collision = find(current.accounts, account.id);
@@ -162,7 +178,9 @@ public final class AccountRepository {
             int index = indexOf(accounts, account.id);
             if (index < 0) accounts.add(replacement);
             else accounts.set(index, replacement);
-            return new AccountVault.State(accounts, account.id);
+            java.util.Map<SourceId, String> activeIds = new java.util.LinkedHashMap<>(value.activeIds);
+            activeIds.put(account.sourceId, account.id);
+            return AccountVault.State.withActiveAccounts(accounts, activeIds);
         }, previous == null ? null : previous.id);
         return true;
     }
@@ -175,7 +193,9 @@ public final class AccountRepository {
             List<AccountVault.Account> accounts = new ArrayList<>(value.accounts);
             int index = indexOf(accounts, accountId);
             if (index >= 0) accounts.remove(index);
-            return new AccountVault.State(accounts, Objects.equals(value.activeId, accountId) ? null : value.activeId);
+            java.util.Map<SourceId, String> activeIds = new java.util.LinkedHashMap<>(value.activeIds);
+            activeIds.values().removeIf(accountId::equals);
+            return AccountVault.State.withActiveAccounts(accounts, activeIds);
         });
         bumpAccountRevision(accountId);
     }
@@ -200,7 +220,7 @@ public final class AccountRepository {
         AccountVault.Account account = account(accountId);
         if (account == null || accountRevision(accountId) != revision || account.rejected
             || account.type != AccountVault.Type.PASSWORD || !expectedRefresh.equals(account.refreshToken)) return false;
-        AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, account.username,
+        AccountVault.Account replacement = new AccountVault.Account(account.sourceId, account.id, account.type, account.username,
             account.password, null, access, refresh, accessExpiry, refreshExpiry, false, account.userId,
             account.loginName, account.avatarUrl);
         state = vault.update(value -> replace(value, replacement));
@@ -213,7 +233,7 @@ public final class AccountRepository {
         AccountVault.Account account = account(accountId);
         if (account == null || accountRevision(accountId) != revision || account.rejected
             || account.type != AccountVault.Type.PASSWORD || !expectedAccess.equals(account.accessToken)) return false;
-        AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, account.username,
+        AccountVault.Account replacement = new AccountVault.Account(account.sourceId, account.id, account.type, account.username,
             account.password, null, null, account.refreshToken, 0, account.refreshExpiry, false, account.userId,
             account.loginName, account.avatarUrl);
         state = vault.update(value -> replace(value, replacement));
@@ -226,7 +246,7 @@ public final class AccountRepository {
         AccountVault.Account account = account(accountId);
         if (account == null || accountRevision(accountId) != revision || account.rejected
             || account.type != AccountVault.Type.PASSWORD || !expectedRefresh.equals(account.refreshToken)) return false;
-        AccountVault.Account rejected = new AccountVault.Account(account.id, account.type, account.username,
+        AccountVault.Account rejected = new AccountVault.Account(account.sourceId, account.id, account.type, account.username,
             account.password, null, account.accessToken, account.refreshToken, account.accessExpiry,
             account.refreshExpiry, true, account.userId, account.loginName, account.avatarUrl);
         transition(value -> replace(value, rejected));
@@ -245,7 +265,7 @@ public final class AccountRepository {
         if (expectedGeneration < 0 || expectedGeneration != identityGeneration() || account == null
             || !account.id.equals(accountId) || account.type != AccountVault.Type.PASSWORD
             || !expectedRefreshToken.equals(account.refreshToken)) return false;
-        AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, account.username,
+        AccountVault.Account replacement = new AccountVault.Account(account.sourceId, account.id, account.type, account.username,
             account.password, null, accessToken, refreshToken, accessExpiry, refreshExpiry, false, account.userId,
             account.loginName, account.avatarUrl);
         state = vault.update(value -> replace(value, replacement));
@@ -259,7 +279,7 @@ public final class AccountRepository {
         if (expectedGeneration < 0 || expectedGeneration != identityGeneration() || account == null
             || account.type != AccountVault.Type.PASSWORD || !accountId.equals(account.id)
             || !expectedToken.equals(account.accessToken)) return false;
-        AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, account.username,
+        AccountVault.Account replacement = new AccountVault.Account(account.sourceId, account.id, account.type, account.username,
             account.password, null, null, account.refreshToken, 0, account.refreshExpiry, account.rejected, account.userId,
             account.loginName, account.avatarUrl);
         state = vault.update(value -> replace(value, replacement));
@@ -273,7 +293,7 @@ public final class AccountRepository {
         if (expectedGeneration < 0 || expectedGeneration != identityGeneration()
             || account == null || !account.id.equals(accountId)) return false;
         if (account.rejected) return true;
-        AccountVault.Account rejected = new AccountVault.Account(account.id, account.type, account.username,
+        AccountVault.Account rejected = new AccountVault.Account(account.sourceId, account.id, account.type, account.username,
             account.password, account.apiKey, account.accessToken, account.refreshToken,
             account.accessExpiry, account.refreshExpiry, true, account.userId, account.loginName, account.avatarUrl);
         transition(value -> replace(value, rejected));
@@ -292,7 +312,7 @@ public final class AccountRepository {
             reject(accountId, expectedGeneration);
             return false;
         }
-        AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, username,
+        AccountVault.Account replacement = new AccountVault.Account(account.sourceId, account.id, account.type, username,
             account.password, account.apiKey, account.accessToken, account.refreshToken,
             account.accessExpiry, account.refreshExpiry, account.rejected, userId, account.loginName, avatarUrl);
         state = vault.update(value -> replace(value, replacement));
@@ -308,9 +328,9 @@ public final class AccountRepository {
         try {
             state = vault.update(current -> {
                 AccountVault.State next = update.apply(current);
-                AccountVault.Account previous = current.activeAccount();
+                AccountVault.Account previous = current.activeAccount(SourceId.NHENTAI);
                 if (departureHandler != null && previous != null
-                    && !Objects.equals(current.activeId, next.activeId)
+                    && !Objects.equals(current.activeIds.get(SourceId.NHENTAI), next.activeIds.get(SourceId.NHENTAI))
                     && !Objects.equals(previous.id, continuingAccountId)) {
                     List<String> owned = new ArrayList<>(previous.retiredCacheIdentities);
                     boolean clearCurrentIdentity = true;
@@ -373,7 +393,15 @@ public final class AccountRepository {
         int index = indexOf(accounts, account.id);
         if (index < 0) throw new IOException("Account no longer exists");
         accounts.set(index, preserveIdentities ? preserveCacheIdentities(account, accounts.get(index)) : account);
-        return new AccountVault.State(accounts, state.activeId);
+        return AccountVault.State.withActiveAccounts(accounts, state.activeIds);
+    }
+
+    private static AccountVault.State withActiveAccount(AccountVault.State state, SourceId sourceId,
+                                                        @Nullable String accountId) {
+        java.util.Map<SourceId, String> activeIds = new java.util.LinkedHashMap<>(state.activeIds);
+        if (accountId == null) activeIds.remove(sourceId);
+        else activeIds.put(sourceId, accountId);
+        return AccountVault.State.withActiveAccounts(state.accounts, activeIds);
     }
 
     private static AccountVault.Account preserveCacheIdentities(AccountVault.Account account, AccountVault.Account old) {

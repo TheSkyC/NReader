@@ -9,6 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.theskyc.nreader.api.source.SourceId;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -56,6 +58,7 @@ public final class AccountVault {
 
     public static final class Account {
         @NonNull public final String id;
+        @NonNull public final SourceId sourceId;
         @NonNull public final Type type;
         @NonNull public final String username;
         @Nullable public final String loginName;
@@ -75,8 +78,8 @@ public final class AccountVault {
                        @Nullable String password, @Nullable String apiKey,
                        @Nullable String accessToken, @Nullable String refreshToken,
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId) {
-            this(id, type, username, password, apiKey, accessToken, refreshToken, accessExpiry,
-                refreshExpiry, rejected, userId, null, null);
+            this(SourceId.NHENTAI, id, type, username, password, apiKey, accessToken, refreshToken,
+                accessExpiry, refreshExpiry, rejected, userId, null, null);
         }
 
         public Account(@NonNull String id, @NonNull Type type, @NonNull String username,
@@ -84,17 +87,26 @@ public final class AccountVault {
                        @Nullable String accessToken, @Nullable String refreshToken,
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl) {
-            this(id, type, username, password, apiKey, accessToken, refreshToken, accessExpiry,
-                refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList(), null);
+            this(SourceId.NHENTAI, id, type, username, password, apiKey, accessToken, refreshToken,
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl);
         }
 
-        private Account(@NonNull String id, @NonNull Type type, @NonNull String username,
+        public Account(@NonNull SourceId sourceId, @NonNull String id, @NonNull Type type,
+                       @NonNull String username, @Nullable String password, @Nullable String apiKey,
+                       @Nullable String accessToken, @Nullable String refreshToken,
+                       long accessExpiry, long refreshExpiry, boolean rejected, long userId,
+                       @Nullable String loginName, @Nullable String avatarUrl) {
+            this(sourceId, id, type, username, password, apiKey, accessToken, refreshToken,
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList(), null);
+        }
+
+        private Account(@NonNull SourceId sourceId, @NonNull String id, @NonNull Type type, @NonNull String username,
                        @Nullable String password, @Nullable String apiKey,
                        @Nullable String accessToken, @Nullable String refreshToken,
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl,
                        @NonNull List<String> retiredCacheIdentities, @Nullable String archiveBinding) {
-            if (id == null || id.isEmpty() || id.length() > 128 || type == null
+            if (sourceId == null || id == null || id.isEmpty() || id.length() > 128 || type == null
                 || username == null || username.length() > 256
                 || (loginName != null && (loginName.isEmpty() || loginName.length() > 256))
                 || (avatarUrl != null && (avatarUrl.isEmpty() || avatarUrl.length() > 2048))
@@ -105,7 +117,8 @@ public final class AccountVault {
                 || (type == Type.PASSWORD && apiKey != null)
                 || (archiveBinding != null && !archiveBinding.matches("[0-9a-f]{32}"))
                 || retiredCacheIdentities == null || retiredCacheIdentities.size() > MAX_RETIRED_CACHE_IDENTITIES
-                || (type != Type.API_KEY && !retiredCacheIdentities.isEmpty())) {
+                || (type != Type.API_KEY && !retiredCacheIdentities.isEmpty())
+                || (!SourceId.NHENTAI.equals(sourceId) && !retiredCacheIdentities.isEmpty())) {
                 throw new IllegalArgumentException("Invalid account record");
             }
             Set<String> uniqueIdentities = new HashSet<>();
@@ -115,6 +128,7 @@ public final class AccountVault {
                     || !uniqueIdentities.add(identity))
                     throw new IllegalArgumentException("Invalid retired cache identity");
             }
+            this.sourceId = sourceId;
             this.id = id;
             this.type = type;
             this.username = username;
@@ -133,12 +147,12 @@ public final class AccountVault {
         }
 
         Account withRetiredCacheIdentities(@NonNull List<String> identities) {
-            return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
+            return new Account(sourceId, id, type, username, password, apiKey, accessToken, refreshToken,
                 accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, identities, archiveBinding);
         }
 
         Account withArchiveBinding(@Nullable String binding) {
-            return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
+            return new Account(sourceId, id, type, username, password, apiKey, accessToken, refreshToken,
                 accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, retiredCacheIdentities, binding);
         }
 
@@ -148,6 +162,7 @@ public final class AccountVault {
 
         JSONObject toJson() throws JSONException {
             JSONObject object = new JSONObject();
+            if (!SourceId.NHENTAI.equals(sourceId)) object.put("sourceId", sourceId.value());
             object.put("id", id);
             object.put("type", type.name());
             object.put("username", username);
@@ -173,7 +188,10 @@ public final class AccountVault {
                 if (array.length() > MAX_RETIRED_CACHE_IDENTITIES) throw new JSONException("Too many cache identities");
                 for (int i = 0; i < array.length(); i++) identities.add(array.getString(i));
             }
-            return new Account(object.getString("id"), Type.valueOf(object.getString("type")),
+            SourceId sourceId = SourceId.of(object.has("sourceId") ? object.getString("sourceId") : SourceId.NHENTAI.value());
+            if (!SourceId.NHENTAI.equals(sourceId) && !SourceId.JMCOMIC.equals(sourceId))
+                throw new JSONException("Unsupported account source");
+            return new Account(sourceId, object.getString("id"), Type.valueOf(object.getString("type")),
                 object.getString("username"), optionalString(object, "password"),
                 optionalString(object, "apiKey"), optionalString(object, "accessToken"),
                 optionalString(object, "refreshToken"), object.getLong("accessExpiry"),
@@ -190,20 +208,49 @@ public final class AccountVault {
 
     public static final class State {
         @NonNull public final List<Account> accounts;
+        @NonNull public final java.util.Map<SourceId, String> activeIds;
+        /** Legacy nhentai active-account identifier retained for existing callers. */
         @Nullable public final String activeId;
 
         public State(@NonNull List<Account> accounts, @Nullable String activeId) {
+            this(accounts, activeId == null ? Collections.emptyMap()
+                : Collections.singletonMap(SourceId.NHENTAI, activeId), true);
+        }
+
+        private State(@NonNull List<Account> accounts, @NonNull java.util.Map<SourceId, String> activeIds,
+                      boolean sourceScoped) {
             if (accounts == null || accounts.size() > MAX_ACCOUNTS) throw new IllegalArgumentException("Invalid account list");
             Set<String> ids = new HashSet<>();
             for (Account account : accounts) {
                 if (account == null || !ids.add(account.id)) throw new IllegalArgumentException("Duplicate account ID");
             }
-            if (activeId != null && !ids.contains(activeId)) throw new IllegalArgumentException("Unknown active account");
+            if (activeIds == null) throw new IllegalArgumentException("Invalid active account map");
+            java.util.Map<SourceId, String> activeCopy = new java.util.LinkedHashMap<>();
+            for (java.util.Map.Entry<SourceId, String> entry : activeIds.entrySet()) {
+                SourceId sourceId = entry.getKey();
+                String accountId = entry.getValue();
+                Account active = null;
+                for (Account account : accounts) if (account.id.equals(accountId)) active = account;
+                if (sourceId == null || accountId == null || active == null || !sourceId.equals(active.sourceId))
+                    throw new IllegalArgumentException("Unknown active account");
+                activeCopy.put(sourceId, accountId);
+            }
             this.accounts = Collections.unmodifiableList(new ArrayList<>(accounts));
-            this.activeId = activeId;
+            this.activeIds = Collections.unmodifiableMap(activeCopy);
+            this.activeId = activeCopy.get(SourceId.NHENTAI);
+        }
+
+        @NonNull public static State withActiveAccounts(@NonNull List<Account> accounts,
+                @NonNull java.util.Map<SourceId, String> activeIds) {
+            return new State(accounts, activeIds, true);
         }
 
         @Nullable public Account activeAccount() {
+            return activeAccount(SourceId.NHENTAI);
+        }
+
+        @Nullable public Account activeAccount(@NonNull SourceId sourceId) {
+            String activeId = activeIds.get(sourceId);
             if (activeId == null) return null;
             for (Account account : accounts) if (account.id.equals(activeId)) return account;
             return null;
@@ -226,7 +273,7 @@ public final class AccountVault {
     @NonNull public State load() throws IOException {
         synchronized (FILE_LOCK) {
             if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists())
-                return new State(Collections.emptyList(), null);
+                return new State(Collections.emptyList(), (String) null);
             try (FileInputStream input = file.openRead(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
                 int read;
@@ -250,7 +297,20 @@ public final class AccountVault {
                 if (array.length() > MAX_ACCOUNTS) throw new IOException("Too many accounts");
                 List<Account> accounts = new ArrayList<>();
                 for (int i = 0; i < array.length(); i++) accounts.add(Account.fromJson(array.getJSONObject(i)));
-                return new State(accounts, root.has("activeId") ? root.getString("activeId") : null);
+                java.util.Map<SourceId, String> activeIds = new java.util.LinkedHashMap<>();
+                if (root.has("activeId")) activeIds.put(SourceId.NHENTAI, root.getString("activeId"));
+                if (root.has("activeIds")) {
+                    JSONObject activeObject = root.getJSONObject("activeIds");
+                    java.util.Iterator<String> keys = activeObject.keys();
+                    while (keys.hasNext()) {
+                        String key = keys.next();
+                        SourceId sourceId = SourceId.of(key);
+                        if (!SourceId.NHENTAI.equals(sourceId) && !SourceId.JMCOMIC.equals(sourceId))
+                            throw new JSONException("Unsupported active account source");
+                        activeIds.put(sourceId, activeObject.getString(key));
+                    }
+                }
+                return State.withActiveAccounts(accounts, activeIds);
             } catch (GeneralSecurityException | JSONException | IllegalArgumentException exception) {
                 throw new IOException("Unable to read account vault", exception);
             }
@@ -265,6 +325,10 @@ public final class AccountVault {
                 for (Account account : state.accounts) array.put(account.toJson());
                 root.put("accounts", array);
                 if (state.activeId != null) root.put("activeId", state.activeId);
+                JSONObject activeIds = new JSONObject();
+                for (java.util.Map.Entry<SourceId, String> entry : state.activeIds.entrySet())
+                    activeIds.put(entry.getKey().value(), entry.getValue());
+                root.put("activeIds", activeIds);
                 byte[] plain = root.toString().getBytes(StandardCharsets.UTF_8);
                 if (plain.length > MAX_FILE_BYTES - HEADER.length - IV_LENGTH - 16)
                     throw new IOException("Account vault is too large");

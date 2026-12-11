@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -72,9 +73,13 @@ public final class AccountRuntime {
     }
 
     @Nullable public static AccountVault.Account activeAccount() {
+        return activeAccount(SourceId.NHENTAI);
+    }
+
+    @Nullable public static AccountVault.Account activeAccount(@NonNull SourceId sourceId) {
         AccountRepository current = repository;
         AccountVault.State state = current == null ? null : current.snapshot();
-        return state == null ? null : state.activeAccount();
+        return state == null ? null : state.activeAccount(sourceId);
     }
 
     public interface Operation {

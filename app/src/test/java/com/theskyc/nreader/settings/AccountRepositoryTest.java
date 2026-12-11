@@ -14,6 +14,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import com.theskyc.nreader.api.source.SourceId;
+
 import java.io.File;
 import java.io.IOException;
 
@@ -39,6 +41,21 @@ public class AccountRepositoryTest {
     private AccountVault.Account account(String id) {
         return new AccountVault.Account(id, AccountVault.Type.PASSWORD, id, null, null,
             "access-" + id, "refresh-" + id, 100, 200, false, 0);
+    }
+
+    @Test public void activeAccountsAreSelectedIndependentlyBySource() throws Exception {
+        AccountVault.Account nhentai = account("nh-account");
+        AccountVault.Account jmcomic = new AccountVault.Account(SourceId.JMCOMIC, "jm-account",
+            AccountVault.Type.PASSWORD, "jm-user", null, null, null, null, 0, 0, false, 0,
+            null, null);
+        assertTrue(repository.putAndSelect(nhentai, repository.identityGeneration()));
+        assertTrue(repository.putAndSelect(jmcomic, repository.identityGeneration()));
+
+        assertEquals(nhentai.id, repository.snapshot().activeAccount(SourceId.NHENTAI).id);
+        assertEquals(jmcomic.id, repository.snapshot().activeAccount(SourceId.JMCOMIC).id);
+        repository.select(SourceId.JMCOMIC, null);
+        assertEquals(nhentai.id, repository.snapshot().activeAccount(SourceId.NHENTAI).id);
+        assertNull(repository.snapshot().activeAccount(SourceId.JMCOMIC));
     }
 
     @Test public void archiveBindingSurvivesReopenAndPasswordRefreshButNotRemoval() throws Exception {
