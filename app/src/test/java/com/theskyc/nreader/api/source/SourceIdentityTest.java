@@ -77,6 +77,7 @@ public class SourceIdentityTest {
     public void bundledSourceMetadataUsesStableIdsAndDisplayNames() {
         SourceRegistry registry = BundledSources.registry();
 
+        assertSame(registry, BundledSources.registry());
         assertEquals(2, registry.all().size());
         assertEquals(R.string.source_nhentai, registry.find(SourceId.NHENTAI).displayNameResource());
         assertEquals(R.string.source_jmcomic, registry.find(SourceId.JMCOMIC).displayNameResource());

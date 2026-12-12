@@ -10,10 +10,17 @@ import com.theskyc.nreader.api.source.SourceRegistry;
 
 /** Supplies localized metadata for sources shipped in this application build. */
 public final class BundledSources {
+    private static final SourceRegistry REGISTRY = createRegistry();
+
     private BundledSources() { }
 
     @NonNull
     public static SourceRegistry registry() {
+        return REGISTRY;
+    }
+
+    @NonNull
+    private static SourceRegistry createRegistry() {
         return SourceRegistry.bundled(
             new SourceDescriptor(SourceId.NHENTAI, R.string.source_nhentai, true),
             new SourceDescriptor(SourceId.JMCOMIC, R.string.source_jmcomic, true));
