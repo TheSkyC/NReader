@@ -23,6 +23,7 @@ import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -157,6 +158,7 @@ public final class JmAccountLoginActivity extends GeneralActivity {
 
     private void showFailure(Exception failure) {
         if (destroyed || isFinishing()) return;
+        LogUtility.w("JM sign-in failed", failure.getClass().getSimpleName());
         setBusy(false);
         status.setText(R.string.account_login_error);
     }
