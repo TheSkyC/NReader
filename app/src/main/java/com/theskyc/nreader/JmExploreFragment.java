@@ -87,11 +87,11 @@ public final class JmExploreFragment extends Fragment {
         pageProgress = findViewById(R.id.jm_page_progress);
         layoutManager = (androidx.recyclerview.widget.LinearLayoutManager) recycler.getLayoutManager();
         workAdapter = new SourceWorkAdapter(works, work -> {
-            android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
+            android.content.Intent intent = new android.content.Intent(requireContext(), WorkDetailHostActivity.class);
             new WorkDetailRoute(work.key(), null, null).writeTo(intent);
-            intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, work.key().nativeId());
-            intent.putExtra(JmDetailActivity.EXTRA_TITLE, work.title());
-            intent.putExtra(JmDetailActivity.EXTRA_COVER_URL,
+            intent.putExtra(WorkDetailHostActivity.EXTRA_WORK_ID, work.key().nativeId());
+            intent.putExtra(WorkDetailHostActivity.EXTRA_TITLE, work.title());
+            intent.putExtra(WorkDetailHostActivity.EXTRA_COVER_URL,
                 work.cover() == null ? null : work.cover().toString());
             startActivity(intent);
         });
@@ -271,9 +271,9 @@ public final class JmExploreFragment extends Fragment {
         ((MainActivity) requireActivity()).finishSourceRefresh();
         SourcePage<SourceWorkSummary> page = result.page();
         if (result.redirectWork() != null) {
-            android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
+            android.content.Intent intent = new android.content.Intent(requireContext(), WorkDetailHostActivity.class);
             new WorkDetailRoute(result.redirectWork(), null, null).writeTo(intent);
-            intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, result.redirectWork().nativeId());
+            intent.putExtra(WorkDetailHostActivity.EXTRA_WORK_ID, result.redirectWork().nativeId());
             startActivity(intent);
             return;
         }
