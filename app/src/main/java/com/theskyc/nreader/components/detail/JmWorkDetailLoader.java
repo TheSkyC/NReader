@@ -22,12 +22,10 @@ import java.util.Objects;
 
 /** Adapts JM provider details to the source-neutral detail model. */
 public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
-    private final JmComicSource source;
     private final Context context;
 
     public JmWorkDetailLoader(@NonNull Context context) {
         this.context = Objects.requireNonNull(context, "context").getApplicationContext();
-        source = JmComicSource.create(Global.getClient(this.context), AccountRuntime.activeJmSession());
     }
 
     @NonNull @Override public SourceId sourceId() { return SourceId.JMCOMIC; }
@@ -38,6 +36,7 @@ public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
         if (!SourceId.JMCOMIC.equals(workKey.sourceId())) {
             throw new IllegalArgumentException("JM detail loader received another source");
         }
+        JmComicSource source = JmComicSource.create(Global.getClient(context), AccountRuntime.activeJmSession());
         JmAlbumDetail detail = source.detail(workKey.nativeId(), cancellationSignal);
         if (detail == null) return null;
         int unitCount = detail.directory().units().size();
