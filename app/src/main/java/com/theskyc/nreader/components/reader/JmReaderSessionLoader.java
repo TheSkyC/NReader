@@ -26,7 +26,7 @@ import java.io.IOException;
 import java.util.Objects;
 
 /** Resolves remote or verified local page sessions for JM chapter units. */
-public final class JmReaderSessionLoader {
+public final class JmReaderSessionLoader implements SourceReaderSessionLoader {
     private final Context applicationContext;
     private final JmComicSource source;
 
@@ -36,6 +36,13 @@ public final class JmReaderSessionLoader {
     }
 
     @NonNull
+    @Override
+    public SourceId sourceId() {
+        return SourceId.JMCOMIC;
+    }
+
+    @NonNull
+    @Override
     @WorkerThread
     public ReaderSession load(@NonNull UnitKey unitKey, @NonNull String title,
                               @NonNull CancellationSignal cancellationSignal) throws IOException {
