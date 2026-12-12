@@ -38,13 +38,4 @@ public final class SourceRegistry {
     public List<SourceDescriptor> all() {
         return orderedDescriptors;
     }
-
-    @NonNull
-    public static SourceRegistry bundled(@NonNull SourceDescriptor nhentai,
-                                         @NonNull SourceDescriptor jmcomic) {
-        if (!nhentai.id().equals(SourceId.NHENTAI) || !jmcomic.id().equals(SourceId.JMCOMIC)) {
-            throw new IllegalArgumentException("Bundled source descriptors have unexpected identifiers");
-        }
-        return new SourceRegistry(java.util.Arrays.asList(nhentai, jmcomic));
-    }
 }

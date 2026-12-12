@@ -63,10 +63,12 @@ public class SourceIdentityTest {
     public void registryPreservesOrderAndRejectsDuplicateIds() {
         SourceDescriptor nhentai = new SourceDescriptor(SourceId.NHENTAI, 1, true);
         SourceDescriptor jmcomic = new SourceDescriptor(SourceId.JMCOMIC, 2, false);
-        SourceRegistry registry = SourceRegistry.bundled(nhentai, jmcomic);
+        SourceDescriptor thirdSource = new SourceDescriptor(SourceId.of("thirdsource"), 3, true);
+        SourceRegistry registry = new SourceRegistry(Arrays.asList(nhentai, jmcomic, thirdSource));
 
         assertSame(nhentai, registry.find(SourceId.NHENTAI));
-        assertEquals(Arrays.asList(nhentai, jmcomic), registry.all());
+        assertEquals(Arrays.asList(nhentai, jmcomic, thirdSource), registry.all());
+        assertSame(thirdSource, registry.find(SourceId.of("thirdsource")));
         assertFalse(registry.find(SourceId.JMCOMIC).isAvailable());
         assertThrows(IllegalArgumentException.class,
             () -> new SourceRegistry(Arrays.asList(nhentai, new SourceDescriptor(SourceId.NHENTAI, 3, true))));
