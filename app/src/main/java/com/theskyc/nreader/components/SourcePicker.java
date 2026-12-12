@@ -31,7 +31,7 @@ public final class SourcePicker {
             .setTitle(R.string.source_picker_title)
             .setSingleChoiceItems(sources, selectedIndex, (dialog, which) -> {
                 SourceId target = descriptors.get(which).id();
-                SourceSelectionStore.select(activity, target);
+                SourceSelectionStore.select(activity, target, registry);
                 dialog.dismiss();
                 if (target.equals(currentSource)) return;
                 if (activity instanceof MainActivity) ((MainActivity) activity).selectSource(target);

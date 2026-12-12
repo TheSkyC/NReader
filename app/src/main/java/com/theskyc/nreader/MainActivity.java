@@ -308,7 +308,7 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        selectedSource = SourceSelectionStore.selected(this);
+        selectedSource = SourceSelectionStore.selected(this, BundledSources.registry(), SourceId.NHENTAI);
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
@@ -429,7 +429,7 @@ public class MainActivity extends BaseActivity
         if (!intent.hasExtra(JmExploreFragment.EXTRA_SEARCH_QUERY)) return;
         String query = intent.getStringExtra(JmExploreFragment.EXTRA_SEARCH_QUERY);
         if (modeType != ModeType.NORMAL) {
-            SourceSelectionStore.select(this, SourceId.JMCOMIC);
+            SourceSelectionStore.select(this, SourceId.JMCOMIC, BundledSources.registry());
             recreate();
             return;
         }
@@ -904,7 +904,7 @@ public class MainActivity extends BaseActivity
         if (selectedSource.equals(SourceId.NHENTAI)) {
             nhentaiPageSwitcherVisibility = pageSwitcher.getVisibility();
         }
-        SourceSelectionStore.select(this, source);
+        SourceSelectionStore.select(this, source, BundledSources.registry());
         selectedSource = source;
         if (source.equals(SourceId.JMCOMIC) && jmExploreFragment == null) addJmExploreFragment();
         applySelectedSource();

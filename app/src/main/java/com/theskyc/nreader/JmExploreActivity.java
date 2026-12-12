@@ -6,6 +6,7 @@ import android.os.Bundle;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.settings.SourceSelectionStore;
 
@@ -14,7 +15,7 @@ public final class JmExploreActivity extends BaseActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        SourceSelectionStore.select(this, SourceId.JMCOMIC);
+        SourceSelectionStore.select(this, SourceId.JMCOMIC, BundledSources.registry());
         startActivity(new android.content.Intent(this, MainActivity.class)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));

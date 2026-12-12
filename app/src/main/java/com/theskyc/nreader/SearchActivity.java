@@ -45,6 +45,7 @@ import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -144,7 +145,8 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
-        jmSourceSearch = SourceSelectionStore.selected(this).equals(SourceId.JMCOMIC);
+        jmSourceSearch = SourceSelectionStore.selected(this, BundledSources.registry(), SourceId.NHENTAI)
+            .equals(SourceId.JMCOMIC);
         restoreSearchExpanded = savedInstanceState != null
             ? savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false)
             : getIntent().getBooleanExtra(getPackageName() + FOCUS_SEARCH_EXTRA, false);
