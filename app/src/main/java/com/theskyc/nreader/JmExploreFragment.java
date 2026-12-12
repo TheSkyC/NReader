@@ -15,7 +15,6 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.theskyc.nreader.api.source.SourcePage;
 import com.theskyc.nreader.api.source.SourceWorkSummary;
@@ -23,7 +22,7 @@ import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.jm.JmBrowseMode;
 import com.theskyc.nreader.api.source.jm.JmCataloguePage;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
-import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.adapters.SourceWorkAdapter;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -52,7 +51,7 @@ public final class JmExploreFragment extends Fragment {
     private RecyclerView recycler;
     private final List<SourceWorkSummary> works = new ArrayList<>();
     private JmComicSource source;
-    private JmWorkAdapter workAdapter;
+    private SourceWorkAdapter workAdapter;
     private LinearLayoutManager layoutManager;
     private RecyclerView.OnScrollListener scrollListener;
     private MaterialButtonToggleGroup browseModes;
@@ -87,7 +86,7 @@ public final class JmExploreFragment extends Fragment {
         stateProgress = findViewById(R.id.jm_progress);
         pageProgress = findViewById(R.id.jm_page_progress);
         layoutManager = (androidx.recyclerview.widget.LinearLayoutManager) recycler.getLayoutManager();
-        workAdapter = new JmWorkAdapter(works, work -> {
+        workAdapter = new SourceWorkAdapter(works, work -> {
             android.content.Intent intent = new android.content.Intent(requireContext(), JmDetailActivity.class);
             new WorkDetailRoute(work.key(), null, null).writeTo(intent);
             intent.putExtra(JmDetailActivity.EXTRA_WORK_ID, work.key().nativeId());
@@ -358,72 +357,4 @@ public final class JmExploreFragment extends Fragment {
         findViewById(R.id.jm_retry).setVisibility(View.GONE);
     }
 
-    private static final class JmWorkAdapter extends RecyclerView.Adapter<JmWorkAdapter.WorkHolder> {
-        private final List<SourceWorkSummary> items;
-        private final WorkClickListener listener;
-
-        JmWorkAdapter(List<SourceWorkSummary> items, WorkClickListener listener) {
-            this.items = items;
-            this.listener = listener;
-        }
-
-        @NonNull
-        @Override
-        public WorkHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
-            return new WorkHolder(android.view.LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.entry_layout, parent, false));
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull WorkHolder holder, int position) {
-            SourceWorkSummary work = items.get(position);
-            holder.title.setText(work.title());
-            holder.pages.setVisibility(View.GONE);
-            holder.overlay.setVisibility(View.GONE);
-            holder.flag.setVisibility(View.GONE);
-            TextView author = holder.author;
-            if (work.subtitle() == null) {
-                author.setVisibility(View.GONE);
-            } else {
-                author.setText(work.subtitle());
-                author.setVisibility(View.VISIBLE);
-            }
-            RequestManager manager = GlideX.with(holder.cover);
-            if (manager != null) manager.load(work.cover()).centerCrop()
-                .placeholder(R.drawable.ic_image_placeholder).into(holder.cover);
-            holder.layout.setOnClickListener(view -> listener.onClick(work));
-            holder.title.setOnClickListener(view -> holder.layout.performClick());
-        }
-
-        @Override
-        public int getItemCount() {
-            return items.size();
-        }
-
-        static final class WorkHolder extends RecyclerView.ViewHolder {
-            final android.widget.ImageView cover;
-            final TextView title;
-            final TextView author;
-            final TextView pages;
-            final View overlay;
-            final View flag;
-            final View layout;
-
-            WorkHolder(@NonNull View itemView) {
-                super(itemView);
-                cover = itemView.findViewById(R.id.image);
-                title = itemView.findViewById(R.id.title);
-                author = itemView.findViewById(R.id.gallery_author);
-                pages = itemView.findViewById(R.id.pages);
-                overlay = itemView.findViewById(R.id.overlay);
-                flag = itemView.findViewById(R.id.flag);
-                layout = itemView.findViewById(R.id.master_layout);
-            }
-        }
-
-    }
-
-    private interface WorkClickListener {
-        void onClick(@NonNull SourceWorkSummary work);
-    }
 }
