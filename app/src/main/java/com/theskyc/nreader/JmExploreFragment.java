@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.theskyc.nreader.api.source.SourcePage;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceWorkSummary;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.jm.JmBrowseMode;
@@ -26,11 +27,14 @@ import com.theskyc.nreader.adapters.SourceWorkAdapter;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.AccountRuntime;
+import com.theskyc.nreader.settings.AccountVault;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,6 +55,8 @@ public final class JmExploreFragment extends Fragment {
     private RecyclerView recycler;
     private final List<SourceWorkSummary> works = new ArrayList<>();
     private JmComicSource source;
+    @Nullable private String activeJmAccountId;
+    private long accountIdentityGeneration;
     private SourceWorkAdapter workAdapter;
     private LinearLayoutManager layoutManager;
     private RecyclerView.OnScrollListener scrollListener;
@@ -75,7 +81,9 @@ public final class JmExploreFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         rootView = inflater.inflate(R.layout.activity_jm_explore, container, false);
-        source = JmComicSource.create(Global.getClient(requireContext()), AccountRuntime.activeJmSession());
+        source = createSource();
+        activeJmAccountId = readActiveJmAccountId();
+        accountIdentityGeneration = AuthStore.identityGeneration();
         findViewById(R.id.jm_toolbar).setVisibility(View.GONE);
 
         MainActivity host = (MainActivity) requireActivity();
@@ -137,6 +145,44 @@ public final class JmExploreFragment extends Fragment {
 
     private <T extends View> T findViewById(int id) {
         return rootView.findViewById(id);
+    }
+
+    @NonNull
+    private JmComicSource createSource() {
+        return JmComicSource.create(Global.getClient(requireContext()), AccountRuntime.activeJmSession());
+    }
+
+    @Nullable
+    private String readActiveJmAccountId() {
+        AccountVault.Account account = AccountRuntime.activeAccount(SourceId.JMCOMIC);
+        return account == null ? null : account.id;
+    }
+
+    private final Runnable accountIdentityObserver = this::syncActiveAccount;
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        AuthStore.observeIdentityChanges(accountIdentityObserver);
+        syncActiveAccount();
+    }
+
+    @Override
+    public void onStop() {
+        AuthStore.removeIdentityObserver(accountIdentityObserver);
+        super.onStop();
+    }
+
+    private void syncActiveAccount() {
+        long currentGeneration = AuthStore.identityGeneration();
+        if (currentGeneration < 0) return;
+        String currentAccountId = readActiveJmAccountId();
+        if (currentGeneration == accountIdentityGeneration
+            && Objects.equals(currentAccountId, activeJmAccountId)) return;
+        accountIdentityGeneration = currentGeneration;
+        activeJmAccountId = currentAccountId;
+        source = createSource();
+        if (rootView != null) refreshCatalogue();
     }
 
     public void refresh() {
