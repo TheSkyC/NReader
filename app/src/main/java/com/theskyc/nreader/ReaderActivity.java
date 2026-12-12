@@ -172,6 +172,7 @@ public class ReaderActivity extends BaseActivity {
         CancellationSignal signal = planSignal;
         if (signal != null) signal.cancel();
         if (pager != null) pager.unregisterOnPageChangeCallback(pageChangeCallback);
+        if (pageAdapter != null) pageAdapter.cancelPendingRequests();
         super.onDestroy();
     }
 
@@ -193,6 +194,7 @@ public class ReaderActivity extends BaseActivity {
         UnitKey requestedUnit = currentUnit;
         String requestUnitTitle = unitTitle;
         pageProgressReady = false;
+        pageAdapter.cancelPendingRequests();
         nextChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {

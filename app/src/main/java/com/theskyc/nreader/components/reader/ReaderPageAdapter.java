@@ -18,6 +18,8 @@ import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -25,11 +27,18 @@ import java.util.concurrent.Executors;
 public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdapter.PageHolder> {
     private static final ExecutorService PAGE_REQUESTS = Executors.newFixedThreadPool(2);
 
+    private final Set<CancellationSignal> pendingRequests = new HashSet<>();
     @Nullable private ReaderSession session;
 
     public void showSession(@Nullable ReaderSession session) {
+        cancelPendingRequests();
         this.session = session;
         notifyDataSetChanged();
+    }
+
+    public void cancelPendingRequests() {
+        for (CancellationSignal request : pendingRequests) request.cancel();
+        pendingRequests.clear();
     }
 
     @NonNull
@@ -87,6 +96,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
 
             CancellationSignal nextSignal = new CancellationSignal();
             signal = nextSignal;
+            pendingRequests.add(nextSignal);
             error.setVisibility(View.GONE);
             progress.setVisibility(View.VISIBLE);
             RequestManager manager = GlideX.with(image);
@@ -95,6 +105,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
                 ReaderPage acquired = null;
                 Exception failure = null;
                 try {
+                    nextSignal.throwIfCanceled();
                     acquired = current.acquirePage(pagePosition, nextSignal);
                 } catch (IOException | RuntimeException acquisitionFailure) {
                     failure = acquisitionFailure;
@@ -102,7 +113,8 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
                 ReaderPage result = acquired;
                 Exception requestFailure = failure;
                 itemView.post(() -> {
-                    if (request != requestGeneration || nextSignal.isCanceled()) return;
+                    pendingRequests.remove(nextSignal);
+                    if (request != requestGeneration || nextSignal.isCanceled() || session != current) return;
                     signal = null;
                     progress.setVisibility(View.GONE);
                     if (requestFailure != null || result == null) {
@@ -126,7 +138,10 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             requestGeneration++;
             CancellationSignal active = signal;
             signal = null;
-            if (active != null) active.cancel();
+            if (active != null) {
+                pendingRequests.remove(active);
+                active.cancel();
+            }
             RequestManager manager = GlideX.with(image);
             if (manager != null) manager.clear(image);
             image.setImageDrawable(null);
