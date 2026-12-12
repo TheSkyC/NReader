@@ -1,0 +1,137 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.components.reader;
+
+import android.os.CancellationSignal;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.RequestManager;
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.utility.LogUtility;
+
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Shared paged reader adapter for source-pinned reader sessions. */
+public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdapter.PageHolder> {
+    private static final ExecutorService PAGE_REQUESTS = Executors.newFixedThreadPool(2);
+
+    @Nullable private ReaderSession session;
+
+    public void showSession(@Nullable ReaderSession session) {
+        this.session = session;
+        notifyDataSetChanged();
+    }
+
+    @NonNull
+    @Override
+    public PageHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View page = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_reader_page, parent, false);
+        return new PageHolder(page);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull PageHolder holder, int position) {
+        holder.bind(position);
+    }
+
+    @Override
+    public int getItemCount() {
+        ReaderSession current = session;
+        return current == null ? 0 : current.pageCount();
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull PageHolder holder) {
+        holder.cancelRequest();
+        super.onViewRecycled(holder);
+    }
+
+    final class PageHolder extends RecyclerView.ViewHolder {
+        private final ImageView image;
+        private final ProgressBar progress;
+        private final View error;
+        private int requestGeneration;
+        private int position;
+        @Nullable private CancellationSignal signal;
+
+        PageHolder(@NonNull View itemView) {
+            super(itemView);
+            image = itemView.findViewById(R.id.reader_page_image);
+            progress = itemView.findViewById(R.id.reader_page_progress);
+            error = itemView.findViewById(R.id.reader_page_error);
+            itemView.findViewById(R.id.reader_page_retry).setOnClickListener(view -> bind(position));
+        }
+
+        void bind(int pagePosition) {
+            cancelRequest();
+            position = pagePosition;
+            int request = ++requestGeneration;
+            ReaderSession current = session;
+            if (current == null) return;
+            try {
+                current.pageAt(pagePosition);
+            } catch (IndexOutOfBoundsException invalidPage) {
+                showPageError(request);
+                return;
+            }
+
+            CancellationSignal nextSignal = new CancellationSignal();
+            signal = nextSignal;
+            error.setVisibility(View.GONE);
+            progress.setVisibility(View.VISIBLE);
+            RequestManager manager = GlideX.with(image);
+            if (manager != null) manager.clear(image);
+            PAGE_REQUESTS.execute(() -> {
+                ReaderPage acquired = null;
+                Exception failure = null;
+                try {
+                    acquired = current.acquirePage(pagePosition, nextSignal);
+                } catch (IOException | RuntimeException acquisitionFailure) {
+                    failure = acquisitionFailure;
+                }
+                ReaderPage result = acquired;
+                Exception requestFailure = failure;
+                itemView.post(() -> {
+                    if (request != requestGeneration || nextSignal.isCanceled()) return;
+                    signal = null;
+                    progress.setVisibility(View.GONE);
+                    if (requestFailure != null || result == null) {
+                        showPageError(request);
+                        LogUtility.w("Unable to acquire a reader page", requestFailure);
+                        return;
+                    }
+                    RequestManager requestManager = GlideX.with(image);
+                    if (requestManager != null) requestManager.load(result.glideModel()).fitCenter().into(image);
+                });
+            });
+        }
+
+        private void showPageError(int request) {
+            if (request != requestGeneration) return;
+            progress.setVisibility(View.GONE);
+            error.setVisibility(View.VISIBLE);
+        }
+
+        void cancelRequest() {
+            requestGeneration++;
+            CancellationSignal active = signal;
+            signal = null;
+            if (active != null) active.cancel();
+            RequestManager manager = GlideX.with(image);
+            if (manager != null) manager.clear(image);
+            image.setImageDrawable(null);
+            error.setVisibility(View.GONE);
+            progress.setVisibility(View.VISIBLE);
+        }
+    }
+}
