@@ -8,7 +8,9 @@ import androidx.annotation.NonNull;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourceRegistry;
 import com.theskyc.nreader.settings.SourceSelectionStore;
 
 /** Presents the bundled Explore sources and routes to the selected source. */
@@ -16,15 +18,19 @@ public final class SourcePicker {
     private SourcePicker() { }
 
     public static void show(@NonNull Activity activity, @NonNull SourceId currentSource) {
-        String[] sources = {
-            activity.getString(R.string.source_nhentai),
-            activity.getString(R.string.source_jmcomic)
-        };
-        int selectedIndex = currentSource.equals(SourceId.JMCOMIC) ? 1 : 0;
+        SourceRegistry registry = BundledSources.registry();
+        java.util.List<SourceDescriptor> descriptors = registry.all();
+        String[] sources = new String[descriptors.size()];
+        int selectedIndex = 0;
+        for (int index = 0; index < descriptors.size(); index++) {
+            SourceDescriptor descriptor = descriptors.get(index);
+            sources[index] = activity.getString(descriptor.displayNameResource());
+            if (descriptor.id().equals(currentSource)) selectedIndex = index;
+        }
         new MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.source_picker_title)
             .setSingleChoiceItems(sources, selectedIndex, (dialog, which) -> {
-                SourceId target = which == 1 ? SourceId.JMCOMIC : SourceId.NHENTAI;
+                SourceId target = descriptors.get(which).id();
                 SourceSelectionStore.select(activity, target);
                 dialog.dismiss();
                 if (target.equals(currentSource)) return;

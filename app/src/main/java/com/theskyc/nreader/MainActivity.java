@@ -69,6 +69,7 @@ import com.theskyc.nreader.adapters.ListAdapter;
 import com.theskyc.nreader.api.AccountSearchTags;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.api.components.Gallery;
@@ -95,6 +96,7 @@ import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.SourcePicker;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -851,9 +853,9 @@ public class MainActivity extends BaseActivity
     }
 
     private void bindSourcePickerTitle(@NonNull ActionBar actionBar) {
-        int nameResource = selectedSource.equals(SourceId.JMCOMIC)
-            ? R.string.source_jmcomic : R.string.source_nhentai;
-        String sourceName = getString(nameResource);
+        SourceDescriptor descriptor = BundledSources.registry().find(selectedSource);
+        String sourceName = descriptor == null ? getString(R.string.app_name)
+            : getString(descriptor.displayNameResource());
         SpannableString title = new SpannableString(sourceName + " \uFFFC");
         Drawable chevron = androidx.appcompat.content.res.AppCompatResources.getDrawable(
             this, R.drawable.ic_chevron_down);

@@ -18,9 +18,12 @@ import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourceDescriptor;
+import com.theskyc.nreader.api.source.SourceRegistry;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountVault;
@@ -154,10 +157,15 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private void chooseSource() {
-        String[] sources = {getString(R.string.accounts_source_nhentai), getString(R.string.accounts_source_jmcomic)};
+        SourceRegistry registry = BundledSources.registry();
+        java.util.List<SourceDescriptor> descriptors = registry.all();
+        String[] sources = new String[descriptors.size()];
+        for (int index = 0; index < descriptors.size(); index++) {
+            sources[index] = getString(descriptors.get(index).displayNameResource());
+        }
         new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_choose_source)
             .setItems(sources, (dialog, which) -> {
-                SourceId sourceId = which == 0 ? SourceId.NHENTAI : SourceId.JMCOMIC;
+                SourceId sourceId = descriptors.get(which).id();
                 if (SourceId.JMCOMIC.equals(sourceId)) {
                     startActivity(new Intent(this, JmAccountLoginActivity.class));
                 } else {
@@ -180,9 +188,8 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private String sourceName(@NonNull SourceId sourceId) {
-        if (SourceId.NHENTAI.equals(sourceId)) return getString(R.string.accounts_source_nhentai);
-        if (SourceId.JMCOMIC.equals(sourceId)) return getString(R.string.accounts_source_jmcomic);
-        return sourceId.value();
+        SourceDescriptor descriptor = BundledSources.registry().find(sourceId);
+        return descriptor == null ? sourceId.value() : getString(descriptor.displayNameResource());
     }
 
     private void manage(AccountVault.Account account) {
