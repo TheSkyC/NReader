@@ -31,8 +31,8 @@ import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
-import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkDetailContent;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
 import com.theskyc.nreader.components.directory.ReadingUnitRow;
@@ -43,12 +43,11 @@ import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
-import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.BundledSources;
+import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.settings.Database;
-import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -72,6 +71,8 @@ public class WorkDetailHostActivity extends BaseActivity {
     public static final String EXTRA_TITLE = "jm.title";
     public static final String EXTRA_COVER_URL = "jm.cover_url";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
+    private static final String WORK_SOURCE_STATE = "detail.source_id";
+    private static final String WORK_NATIVE_ID_STATE = "detail.work_id";
     private static final String REVERSE_CHAPTERS_STATE = "jm.detail.reverse_chapters";
     private static final String DESCRIPTION_EXPANDED_STATE = "jm.detail.description_expanded";
     private static final String CHAPTER_ANCHOR_ID_STATE = "jm.detail.chapter_anchor_id";
@@ -92,7 +93,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private boolean started;
     private boolean downloadRefreshRunning;
     private boolean downloadRefreshRequested;
-    private String workId;
+    private WorkKey workKey;
     private WorkDetailLoaderRegistry detailLoaders;
     private ReadingUnitAdapter adapter;
     private TextView titleView;
@@ -123,12 +124,9 @@ public class WorkDetailHostActivity extends BaseActivity {
         setContentView(R.layout.activity_jm_detail);
         detailLoaders = BundledSources.workDetailLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
-        workId = savedInstanceState == null
-            ? detailRoute != null
-                ? SourceId.JMCOMIC.equals(detailRoute.workKey().sourceId())
-                    ? detailRoute.workKey().nativeId() : null
-                : getIntent().getStringExtra(EXTRA_WORK_ID)
-            : savedInstanceState.getString(WORK_ID_STATE);
+        workKey = savedInstanceState == null
+            ? detailRoute != null ? detailRoute.workKey() : legacyWorkKey(getIntent().getStringExtra(EXTRA_WORK_ID))
+            : restoredWorkKey(savedInstanceState);
         reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);
         descriptionExpanded = savedInstanceState != null
             && savedInstanceState.getBoolean(DESCRIPTION_EXPANDED_STATE);
@@ -177,8 +175,8 @@ public class WorkDetailHostActivity extends BaseActivity {
         descriptionToggle.setOnClickListener(view -> toggleDescription());
         chapterOrderSwitch.setChecked(reverseChapters);
         chapterOrderSwitch.setOnCheckedChangeListener((button, checked) -> setChapterOrder(checked));
-        if (workId == null || workId.trim().isEmpty()) {
-            showError(new IllegalArgumentException("JM work identifier is missing"));
+        if (workKey == null) {
+            showError(new IllegalArgumentException("Work identifier is missing"));
         } else {
             loadDetail();
         }
@@ -186,10 +184,40 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     private LinearLayoutManager layoutManager;
 
+    @Nullable
+    private static WorkKey restoredWorkKey(@NonNull Bundle state) {
+        String sourceId = state.getString(WORK_SOURCE_STATE);
+        String nativeId = state.getString(WORK_NATIVE_ID_STATE);
+        if (sourceId != null && nativeId != null) {
+            try {
+                return new WorkKey(SourceId.of(sourceId), nativeId);
+            } catch (IllegalArgumentException invalidKey) {
+                return null;
+            }
+        }
+        String legacyId = state.getString(WORK_ID_STATE);
+        return legacyWorkKey(legacyId);
+    }
+
+    @Nullable
+    private static WorkKey legacyWorkKey(@Nullable String nativeId) {
+        if (nativeId == null || nativeId.trim().isEmpty()) return null;
+        try {
+            return new WorkKey(SourceId.JMCOMIC, nativeId);
+        } catch (IllegalArgumentException invalidKey) {
+            return null;
+        }
+    }
+
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (workId != null) outState.putString(WORK_ID_STATE, workId);
+        if (workKey != null) {
+            outState.putString(WORK_SOURCE_STATE, workKey.sourceId().value());
+            outState.putString(WORK_NATIVE_ID_STATE, workKey.nativeId());
+            if (SourceId.JMCOMIC.equals(workKey.sourceId()))
+                outState.putString(WORK_ID_STATE, workKey.nativeId());
+        }
         outState.putBoolean(REVERSE_CHAPTERS_STATE, reverseChapters);
         outState.putBoolean(DESCRIPTION_EXPANDED_STATE, descriptionExpanded);
         int firstVisible = layoutManager == null ? RecyclerView.NO_POSITION
@@ -251,7 +279,7 @@ public class WorkDetailHostActivity extends BaseActivity {
         REQUESTS.execute(() -> {
             WorkDetailContent detail;
             try {
-                detail = detailLoaders.load(new WorkKey(SourceId.JMCOMIC, workId), signal);
+                detail = detailLoaders.load(workKey, signal);
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
@@ -391,8 +419,8 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void loadReadingProgress(int requestGeneration) {
-        if (workId == null) return;
-        ReadingProgress.loadForWork(new WorkKey(SourceId.JMCOMIC, workId), positions -> runOnUiThread(() -> {
+        if (workKey == null) return;
+        ReadingProgress.loadForWork(workKey, positions -> runOnUiThread(() -> {
             if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
             unitProgress.clear();
             for (ReadingProgress.UnitSnapshot snapshot : positions) {
@@ -663,7 +691,7 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     private void showError(@NonNull Throwable failure) {
         requestSignal = null;
-        LogUtility.w("Unable to load JM album detail", failure);
+        LogUtility.w("Unable to load work detail", failure);
         stateView.setVisibility(View.VISIBLE);
         progress.setVisibility(View.GONE);
         errorView.setVisibility(View.VISIBLE);
@@ -672,8 +700,9 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     private void openReader(@NonNull ReadingUnit unit) {
         Intent intent = new Intent(this, ReaderActivity.class);
-        intent.putExtra(ReaderActivity.EXTRA_WORK_ID, workId);
-        intent.putExtra(ReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
+        intent.putExtra(ReaderActivity.EXTRA_WORK_ID, unit.key().workKey().nativeId());
+        if (unit.key().isDefaultUnit()) intent.removeExtra(ReaderActivity.EXTRA_UNIT_ID);
+        else intent.putExtra(ReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
         new WorkDetailRoute(unit.key().workKey(), unit.key(), null).writeTo(intent);
         String title = unit.title();
         if (title == null || title.trim().isEmpty()) {
