@@ -72,6 +72,7 @@ public final class JmExploreFragment extends Fragment {
     private boolean loading;
     private boolean requestFailed;
     private boolean active;
+    private boolean accountRefreshPending;
     private int loadedPages;
     private int restorePageCount;
     @Nullable private String restoreWorkId;
@@ -181,7 +182,10 @@ public final class JmExploreFragment extends Fragment {
         accountIdentityGeneration = currentGeneration;
         activeJmAccountId = currentAccountId;
         source = createSource();
-        if (rootView != null) refreshCatalogue();
+        if (rootView != null) {
+            if (active) refreshCatalogue();
+            else accountRefreshPending = true;
+        }
     }
 
     public void refresh() {
@@ -233,6 +237,7 @@ public final class JmExploreFragment extends Fragment {
             sourceRecycler.removeOnScrollListener(scrollListener);
         }
         active = false;
+        accountRefreshPending = false;
         scrollListener = null;
         if (sourceRecycler != null && workAdapter != null && sourceRecycler.getAdapter() == workAdapter
             && isAdded()) ((MainActivity) requireActivity()).restoreNhentaiAdapter();
@@ -247,6 +252,10 @@ public final class JmExploreFragment extends Fragment {
             recycler.setAdapter(workAdapter);
             if (!active && scrollListener != null) recycler.addOnScrollListener(scrollListener);
             active = true;
+            if (accountRefreshPending) {
+                accountRefreshPending = false;
+                refreshCatalogue();
+            }
         }
     }
 
