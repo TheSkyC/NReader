@@ -140,6 +140,8 @@ public class MainActivity extends BaseActivity
     private static final String FAVORITE_SEARCH_EXPANDED_STATE = "main.favorite.search.expanded";
     private static final String FAVORITE_SEARCH_ACTIVE_STATE = "main.favorite.search.active";
     private static final String FAVORITE_SEARCH_PAGE_STATE = "main.favorite.search.page";
+    private static final String NHENTAI_EXPLORE_LAYOUT_STATE = "main.explore.layout.nhentai";
+    private static final String JM_EXPLORE_LAYOUT_STATE = "main.explore.layout.jmcomic";
     private static final String ACCOUNT_TAG_FALLBACK_STATE = "accountTagFallback";
     private static final String ACCOUNT_TAG_FALLBACK_ACCEPTED_STATE = "accountTagFallbackAccepted";
     private static final String FALLBACK_BROWSED_TAG_STATE = "fallbackBrowsedTag";
@@ -312,6 +314,12 @@ public class MainActivity extends BaseActivity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         selectedSource = SourceSelectionStore.selected(this, BundledSources.registry(), SourceId.NHENTAI);
+        if (savedInstanceState != null) {
+            nhentaiExploreLayoutState = BundleCompat.getParcelable(savedInstanceState,
+                NHENTAI_EXPLORE_LAYOUT_STATE, Parcelable.class);
+            jmExploreLayoutState = BundleCompat.getParcelable(savedInstanceState,
+                JM_EXPLORE_LAYOUT_STATE, Parcelable.class);
+        }
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
@@ -403,6 +411,11 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (modeType == ModeType.NORMAL) saveExploreLayoutState(selectedSource);
+        if (nhentaiExploreLayoutState != null)
+            outState.putParcelable(NHENTAI_EXPLORE_LAYOUT_STATE, nhentaiExploreLayoutState);
+        if (jmExploreLayoutState != null)
+            outState.putParcelable(JM_EXPLORE_LAYOUT_STATE, jmExploreLayoutState);
         if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
             outState.putString(STARTUP_UPDATE_PROMPT_STATE, updatePromptDialog.getVersion());
         } else if (restoringUpdatePrompt != null) {
