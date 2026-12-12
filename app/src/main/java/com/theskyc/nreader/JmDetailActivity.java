@@ -33,6 +33,8 @@ import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
+import com.theskyc.nreader.components.directory.ReadingUnitRow;
 import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.async.database.ReadingProgress;
@@ -90,7 +92,7 @@ public final class JmDetailActivity extends BaseActivity {
     private boolean downloadRefreshRequested;
     private String workId;
     private JmComicSource source;
-    private UnitAdapter adapter;
+    private ReadingUnitAdapter adapter;
     private TextView titleView;
     private TextView statsView;
     private TextView descriptionView;
@@ -158,7 +160,16 @@ public final class JmDetailActivity extends BaseActivity {
         masterLayout = (ViewGroup) stateView;
         layoutManager = new LinearLayoutManager(this);
         recycler.setLayoutManager(layoutManager);
-        adapter = new UnitAdapter();
+        adapter = new ReadingUnitAdapter(new ReadingUnitAdapter.RowProvider() {
+            @Override public int size() { return units.size(); }
+            @NonNull @Override public ReadingUnitRow rowAt(int position) { return rowFor(position); }
+        }, row -> {
+            ReadingUnit unit = findUnit(row.key());
+            if (unit != null) openReader(unit);
+        }, row -> {
+            ReadingUnit unit = findUnit(row.key());
+            if (unit != null) enqueueChapters(Collections.singletonList(unit));
+        });
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
         continueButton.setVisibility(View.GONE);
@@ -438,6 +449,31 @@ public final class JmDetailActivity extends BaseActivity {
             ? getString(R.string.jmcomic_chapter_format, index + 1) : title;
     }
 
+    @NonNull
+    private ReadingUnitRow rowFor(int displayPosition) {
+        ReadingUnit unit = displayUnit(displayPosition);
+        String title = unitTitle(unit, units.indexOf(unit));
+        ReadingPosition position = unitProgress.get(unit.key().nativeId());
+        String progressText = null;
+        if (position != null) {
+            progressText = unit.pageCount() == null
+                ? getString(R.string.jmcomic_page_number_format, position.page)
+                : getString(R.string.jmcomic_page_indicator, position.page, unit.pageCount());
+        } else if (unit.pageCount() != null) {
+            progressText = getString(R.string.jmcomic_page_count_format, unit.pageCount());
+        }
+        SourceDownloadTask task = downloadTasks.get(unit.key());
+        boolean complete = task != null && task.state() == SourceDownloadTask.State.COMPLETE;
+        boolean available = canEnqueue(unit.key(), task);
+        ReadingUnitRow.DownloadAction downloadAction = available
+            ? ReadingUnitRow.DownloadAction.DOWNLOAD
+            : complete ? ReadingUnitRow.DownloadAction.COMPLETE : ReadingUnitRow.DownloadAction.HIDDEN;
+        String actionLabel = available
+            ? getString(R.string.jmcomic_download_chapter_action, title) : null;
+        return new ReadingUnitRow(unit.key(), title, progressText, downloadStatus(unit.key(), task),
+            downloadAction, actionLabel);
+    }
+
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.jm_detail, menu);
@@ -667,67 +703,6 @@ public final class JmDetailActivity extends BaseActivity {
 
     private String formatCount(@Nullable Long count) {
         return count == null ? getString(R.string.unknown) : NumberFormat.getIntegerInstance().format(count);
-    }
-
-    private final class UnitAdapter extends RecyclerView.Adapter<UnitAdapter.UnitHolder> {
-        @NonNull
-        @Override
-        public UnitHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
-            return new UnitHolder(android.view.LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_jm_chapter, parent, false));
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull UnitHolder holder, int position) {
-            ReadingUnit unit = displayUnit(position);
-            String title = unitTitle(unit, units.indexOf(unit));
-            holder.title.setText(title);
-            ReadingPosition readingPosition = unitProgress.get(unit.key().nativeId());
-            if (readingPosition != null) {
-                holder.pages.setVisibility(View.VISIBLE);
-                holder.pages.setText(unit.pageCount() == null
-                    ? getString(R.string.jmcomic_page_number_format, readingPosition.page)
-                    : getString(R.string.jmcomic_page_indicator, readingPosition.page, unit.pageCount()));
-            } else if (unit.pageCount() != null) {
-                holder.pages.setVisibility(View.VISIBLE);
-                holder.pages.setText(getString(R.string.jmcomic_page_count_format, unit.pageCount()));
-            } else {
-                holder.pages.setVisibility(View.GONE);
-            }
-            holder.itemView.setOnClickListener(view -> openReader(unit));
-
-            SourceDownloadTask task = downloadTasks.get(unit.key());
-            String status = downloadStatus(unit.key(), task);
-            holder.downloadState.setVisibility(status == null ? View.GONE : View.VISIBLE);
-            holder.downloadState.setText(status);
-            boolean actionable = canEnqueue(unit.key(), task);
-            boolean complete = task != null && task.state() == SourceDownloadTask.State.COMPLETE;
-            holder.download.setVisibility(actionable || complete ? View.VISIBLE : View.INVISIBLE);
-            holder.download.setImageResource(complete ? R.drawable.ic_cover_check_circle : R.drawable.ic_cover_download);
-            holder.download.setEnabled(actionable);
-            holder.download.setImportantForAccessibility(actionable ? View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            holder.download.setContentDescription(actionable
-                ? getString(R.string.jmcomic_download_chapter_action, title) : null);
-            holder.download.setOnClickListener(actionable
-                ? view -> enqueueChapters(Collections.singletonList(unit)) : null);
-        }
-
-        @Override public int getItemCount() { return units.size(); }
-
-        final class UnitHolder extends RecyclerView.ViewHolder {
-            final TextView title;
-            final TextView pages;
-            final TextView downloadState;
-            final ImageView download;
-            UnitHolder(@NonNull View itemView) {
-                super(itemView);
-                title = itemView.findViewById(R.id.jm_chapter_title);
-                pages = itemView.findViewById(R.id.jm_chapter_pages);
-                downloadState = itemView.findViewById(R.id.jm_chapter_download_state);
-                download = itemView.findViewById(R.id.jm_chapter_download);
-            }
-        }
     }
 
 }

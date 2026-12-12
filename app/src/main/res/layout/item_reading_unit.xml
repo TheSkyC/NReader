@@ -34,7 +34,7 @@
             android:orientation="vertical">
 
             <TextView
-                android:id="@+id/jm_chapter_title"
+                android:id="@+id/reading_unit_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
@@ -43,7 +43,7 @@
                 android:textColor="?attr/colorOnSurface" />
 
             <TextView
-                android:id="@+id/jm_chapter_pages"
+                android:id="@+id/reading_unit_progress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -52,7 +52,7 @@
                 android:visibility="gone" />
 
             <TextView
-                android:id="@+id/jm_chapter_download_state"
+                android:id="@+id/reading_unit_download_state"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -62,12 +62,11 @@
         </LinearLayout>
 
         <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/jm_chapter_download"
+            android:id="@+id/reading_unit_download"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/jmcomic_download_chapters"
             android:padding="12dp"
             app:srcCompat="@drawable/ic_cover_download"
             app:tint="?attr/colorOnSurfaceVariant" />
