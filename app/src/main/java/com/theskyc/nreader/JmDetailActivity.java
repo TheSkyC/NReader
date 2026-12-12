@@ -677,15 +677,15 @@ public final class JmDetailActivity extends BaseActivity {
     }
 
     private void openReader(@NonNull ReadingUnit unit) {
-        Intent intent = new Intent(this, JmReaderActivity.class);
-        intent.putExtra(JmReaderActivity.EXTRA_WORK_ID, workId);
-        intent.putExtra(JmReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
+        Intent intent = new Intent(this, ReaderActivity.class);
+        intent.putExtra(ReaderActivity.EXTRA_WORK_ID, workId);
+        intent.putExtra(ReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
         new WorkDetailRoute(unit.key().workKey(), unit.key(), null).writeTo(intent);
         String title = unit.title();
         if (title == null || title.trim().isEmpty()) {
             title = getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
         }
-        intent.putExtra(JmReaderActivity.EXTRA_UNIT_TITLE, title);
+        intent.putExtra(ReaderActivity.EXTRA_UNIT_TITLE, title);
         ArrayList<String> unitIds = new ArrayList<>();
         ArrayList<String> unitTitles = new ArrayList<>();
         for (int index = 0; index < units.size(); index++) {
@@ -695,9 +695,9 @@ public final class JmDetailActivity extends BaseActivity {
             unitTitles.add(unitTitle == null || unitTitle.trim().isEmpty()
                 ? getString(R.string.jmcomic_chapter_format, units.indexOf(readingUnit) + 1) : unitTitle);
         }
-        intent.putStringArrayListExtra(JmReaderActivity.EXTRA_UNIT_IDS, unitIds);
-        intent.putStringArrayListExtra(JmReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
-        intent.putExtra(JmReaderActivity.EXTRA_UNIT_INDEX, displayIndex(unit));
+        intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_IDS, unitIds);
+        intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
+        intent.putExtra(ReaderActivity.EXTRA_UNIT_INDEX, displayIndex(unit));
         startActivity(intent);
     }
 

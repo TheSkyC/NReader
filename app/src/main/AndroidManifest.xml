@@ -117,6 +117,8 @@
             android:theme="@style/AppTheme.Material3" />
         <activity android:name=".JmDetailActivity" android:exported="false"
             android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".ReaderActivity" android:exported="false"
+            android:theme="@style/AppTheme.Material3" />
         <activity android:name=".JmReaderActivity" android:exported="false"
             android:theme="@style/AppTheme.Material3" />
         <activity android:name=".HistoryActivity" android:theme="@style/AppTheme.Material3" />
