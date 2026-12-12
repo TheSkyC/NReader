@@ -10,9 +10,11 @@ import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceRegistry;
 import com.theskyc.nreader.components.detail.JmWorkDetailLoader;
+import com.theskyc.nreader.components.detail.NhentaiWorkDetailLoader;
 import com.theskyc.nreader.components.detail.SourceWorkDetailLoader;
 import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
 import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
+import com.theskyc.nreader.components.reader.NhentaiReaderSessionLoader;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
 import com.theskyc.nreader.components.reader.SourceReaderSessionLoader;
 
@@ -32,14 +34,14 @@ public final class BundledSources {
 
     @NonNull
     public static ReaderSessionLoaderRegistry readerSessionLoaders(@NonNull Context context) {
-        return new ReaderSessionLoaderRegistry(Collections.<SourceReaderSessionLoader>singletonList(
-            new JmReaderSessionLoader(context)));
+        return new ReaderSessionLoaderRegistry(Arrays.<SourceReaderSessionLoader>asList(
+            new NhentaiReaderSessionLoader(context), new JmReaderSessionLoader(context)));
     }
 
     @NonNull
     public static WorkDetailLoaderRegistry workDetailLoaders(@NonNull Context context) {
-        return new WorkDetailLoaderRegistry(Collections.<SourceWorkDetailLoader>singletonList(
-            new JmWorkDetailLoader(context)));
+        return new WorkDetailLoaderRegistry(Arrays.<SourceWorkDetailLoader>asList(
+            new NhentaiWorkDetailLoader(context), new JmWorkDetailLoader(context)));
     }
 
     @NonNull

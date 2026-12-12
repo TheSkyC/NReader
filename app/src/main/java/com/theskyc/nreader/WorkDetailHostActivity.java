@@ -51,7 +51,6 @@ import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -84,7 +83,7 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     private final AtomicInteger generation = new AtomicInteger();
     private final List<ReadingUnit> units = new ArrayList<>();
-    private final Map<String, ReadingPosition> unitProgress = new HashMap<>();
+    private final Map<UnitKey, ReadingPosition> unitProgress = new HashMap<>();
     private final Map<UnitKey, SourceDownloadTask> downloadTasks = new HashMap<>();
     private final Set<UnitKey> pendingDownloads = new HashSet<>();
     private final Handler downloadHandler = new Handler(Looper.getMainLooper());
@@ -292,14 +291,11 @@ public class WorkDetailHostActivity extends BaseActivity {
                 requestSignal = null;
                 WorkDetailHeaderPresenter.bindTitle(findViewById(R.id.master), detail.title());
                 bindDescription(detail.description());
+                if (detail.coverUrl() != null) loadCover(detail.coverUrl());
                 bindMetadata(authorsView, detail.contributors(), R.string.jmcomic_authors_format, ", ");
                 bindMetadata(tagsView, detail.tags(), R.string.jmcomic_tags_format, " · ");
-                int chapterCount = detail.directory().units().size();
-                CharSequence facts = getString(R.string.jmcomic_stats_format,
-                    formatCount(detail.views()), formatCount(detail.likes()),
-                    formatCount(detail.comments()), chapterCount);
                 WorkDetailHeaderPresenter.bind(findViewById(R.id.master),
-                    new WorkDetailHeaderPresentation(detail.title(), facts, null, null, false));
+                    new WorkDetailHeaderPresentation(detail.title(), detail.summaryFacts(), null, null, false));
                 int oldSize = units.size();
                 units.clear();
                 if (oldSize > 0) adapter.notifyItemRangeRemoved(0, oldSize);
@@ -424,8 +420,7 @@ public class WorkDetailHostActivity extends BaseActivity {
             if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
             unitProgress.clear();
             for (ReadingProgress.UnitSnapshot snapshot : positions) {
-                if (!snapshot.unitKey.isDefaultUnit())
-                    unitProgress.put(snapshot.unitKey.nativeId(), snapshot.position);
+                unitProgress.put(snapshot.unitKey, snapshot.position);
             }
             adapter.notifyDataSetChanged();
             if (!units.isEmpty()) {
@@ -435,9 +430,15 @@ public class WorkDetailHostActivity extends BaseActivity {
                     true, view -> openReader(firstUnit)), null);
             }
             ReadingProgress.UnitSnapshot latest = positions.isEmpty() ? null : positions.get(0);
-            if (latest == null || latest.unitKey.isDefaultUnit()) return;
+            if (latest == null) return;
             ReadingUnit latestUnit = findUnit(latest.unitKey);
             if (latestUnit == null) return;
+            if (latest.unitKey.isDefaultUnit()) {
+                String continueLabel = getString(R.string.gallery_continue_page, latest.position.page);
+                bindHeaderActions(new WorkDetailHeaderPresentation.Action(continueLabel, continueLabel,
+                    true, view -> openReader(latestUnit)), null);
+                return;
+            }
             int unitIndex = units.indexOf(latestUnit);
             String title = unitTitle(latestUnit, unitIndex);
             String page = getString(R.string.jmcomic_page_number_format, latest.position.page);
@@ -475,7 +476,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private ReadingUnitRow rowFor(int displayPosition) {
         ReadingUnit unit = displayUnit(displayPosition);
         String title = unitTitle(unit, units.indexOf(unit));
-        ReadingPosition position = unitProgress.get(unit.key().nativeId());
+        ReadingPosition position = unitProgress.get(unit.key());
         String progressText = null;
         if (position != null) {
             progressText = unit.pageCount() == null
@@ -706,26 +707,32 @@ public class WorkDetailHostActivity extends BaseActivity {
         new WorkDetailRoute(unit.key().workKey(), unit.key(), null).writeTo(intent);
         String title = unit.title();
         if (title == null || title.trim().isEmpty()) {
-            title = getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
+            title = unit.key().isDefaultUnit() ? titleView.getText().toString()
+                : getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
         }
         intent.putExtra(ReaderActivity.EXTRA_UNIT_TITLE, title);
-        ArrayList<String> unitIds = new ArrayList<>();
-        ArrayList<String> unitTitles = new ArrayList<>();
-        for (int index = 0; index < units.size(); index++) {
-            ReadingUnit readingUnit = displayUnit(index);
-            unitIds.add(readingUnit.key().nativeId());
-            String unitTitle = readingUnit.title();
-            unitTitles.add(unitTitle == null || unitTitle.trim().isEmpty()
-                ? getString(R.string.jmcomic_chapter_format, units.indexOf(readingUnit) + 1) : unitTitle);
+        boolean hasDefaultUnit = false;
+        for (ReadingUnit readingUnit : units) {
+            if (readingUnit.key().isDefaultUnit()) {
+                hasDefaultUnit = true;
+                break;
+            }
         }
-        intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_IDS, unitIds);
-        intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
-        intent.putExtra(ReaderActivity.EXTRA_UNIT_INDEX, displayIndex(unit));
+        if (!hasDefaultUnit) {
+            ArrayList<String> unitIds = new ArrayList<>();
+            ArrayList<String> unitTitles = new ArrayList<>();
+            for (int index = 0; index < units.size(); index++) {
+                ReadingUnit readingUnit = displayUnit(index);
+                unitIds.add(readingUnit.key().nativeId());
+                String unitTitle = readingUnit.title();
+                unitTitles.add(unitTitle == null || unitTitle.trim().isEmpty()
+                    ? getString(R.string.jmcomic_chapter_format, units.indexOf(readingUnit) + 1) : unitTitle);
+            }
+            intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_IDS, unitIds);
+            intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
+            intent.putExtra(ReaderActivity.EXTRA_UNIT_INDEX, displayIndex(unit));
+        }
         startActivity(intent);
-    }
-
-    private String formatCount(@Nullable Long count) {
-        return count == null ? getString(R.string.unknown) : NumberFormat.getIntegerInstance().format(count);
     }
 
 }

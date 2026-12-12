@@ -1,6 +1,7 @@
 package com.theskyc.nreader.components.detail;
 
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
 import android.os.CancellationSignal;
@@ -44,11 +45,25 @@ public class WorkDetailLoaderRegistryTest {
             () -> new WorkDetailLoaderRegistry(Arrays.asList(first, second)));
     }
 
+    @Test
+    public void contentTrimsAndDropsBlankMetadata() {
+        WorkKey key = new WorkKey(SourceId.NHENTAI, "12");
+        WorkDetailContent content = new WorkDetailContent(key, "Fixture", null,
+            Arrays.asList(" Artist ", "  ", null, "Group"),
+            Arrays.asList(" Tag ", ""), null, directory(key));
+
+        assertEquals(Arrays.asList("Artist", "Group"), content.contributors());
+        assertEquals(Collections.singletonList("Tag"), content.tags());
+    }
+
     private static WorkDetailContent content(WorkKey key) {
-        DirectorySnapshot directory = new DirectorySnapshot(key, DirectorySnapshot.Coverage.UNKNOWN,
-            DirectorySnapshot.WorkShape.UNKNOWN, Collections.emptyList());
         return new WorkDetailContent(key, "Fixture", null, Collections.emptyList(),
-            Collections.emptyList(), null, null, null, directory);
+            Collections.emptyList(), null, directory(key));
+    }
+
+    private static DirectorySnapshot directory(WorkKey key) {
+        return new DirectorySnapshot(key, DirectorySnapshot.Coverage.UNKNOWN,
+            DirectorySnapshot.WorkShape.UNKNOWN, Collections.emptyList());
     }
 
     private static final class FakeLoader implements SourceWorkDetailLoader {
