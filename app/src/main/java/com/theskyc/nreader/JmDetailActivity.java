@@ -297,7 +297,10 @@ public final class JmDetailActivity extends BaseActivity {
         }
         coverView.setVisibility(View.VISIBLE);
         RequestManager images = GlideX.with(coverView);
-        images.load(coverUri).centerCrop().into(coverView);
+        images.load(coverUri).centerCrop()
+            .placeholder(R.drawable.ic_image_placeholder)
+            .error(R.drawable.ic_image_placeholder)
+            .into(coverView);
     }
 
     private void bindDescription(@Nullable String description) {
