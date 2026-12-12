@@ -35,6 +35,8 @@ import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
 import com.theskyc.nreader.components.directory.ReadingUnitRow;
+import com.theskyc.nreader.components.detail.WorkDetailHeaderPresentation;
+import com.theskyc.nreader.components.detail.WorkDetailHeaderPresenter;
 import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.async.database.ReadingProgress;
@@ -42,8 +44,8 @@ import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
 import com.theskyc.nreader.components.GlideX;
-import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -94,7 +96,6 @@ public class WorkDetailHostActivity extends BaseActivity {
     private JmComicSource source;
     private ReadingUnitAdapter adapter;
     private TextView titleView;
-    private TextView statsView;
     private TextView descriptionView;
     private TextView authorsView;
     private TextView tagsView;
@@ -110,8 +111,6 @@ public class WorkDetailHostActivity extends BaseActivity {
     private ProgressBar progress;
     private TextView errorView;
     private MaterialButton retryButton;
-    private MaterialButton continueButton;
-    private MaterialButton readFromStartButton;
     @Nullable private CancellationSignal requestSignal;
 
     @Override protected int getPortraitColumnCount() { return 1; }
@@ -145,7 +144,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
         titleView = findViewById(R.id.gallery_title);
-        statsView = findViewById(R.id.gallery_work_facts);
         descriptionView = findViewById(R.id.jm_detail_description);
         descriptionToggle = findViewById(R.id.jm_detail_description_toggle);
         chapterOrderSwitch = findViewById(R.id.jm_detail_chapter_order);
@@ -156,8 +154,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         progress = findViewById(R.id.jm_detail_progress);
         errorView = findViewById(R.id.jm_detail_error);
         retryButton = findViewById(R.id.jm_detail_retry);
-        continueButton = findViewById(R.id.gallery_read);
-        readFromStartButton = findViewById(R.id.gallery_read_from_start);
         recycler = findViewById(R.id.jm_chapters);
         masterLayout = (ViewGroup) stateView;
         layoutManager = new LinearLayoutManager(this);
@@ -174,8 +170,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         });
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
-        continueButton.setVisibility(View.GONE);
-        readFromStartButton.setVisibility(View.GONE);
         findViewById(R.id.id_num).setVisibility(View.GONE);
         String initialTitle = getIntent().getStringExtra(EXTRA_TITLE);
         if (initialTitle != null) titleView.setText(initialTitle);
@@ -269,15 +263,16 @@ public class WorkDetailHostActivity extends BaseActivity {
             runOnUiThread(() -> {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                 requestSignal = null;
-                titleView.setText(detail.title());
+                WorkDetailHeaderPresenter.bindTitle(findViewById(R.id.master), detail.title());
                 bindDescription(detail.description());
                 bindMetadata(authorsView, detail.authors(), R.string.jmcomic_authors_format, ", ");
                 bindMetadata(tagsView, detail.tags(), R.string.jmcomic_tags_format, " · ");
                 int chapterCount = detail.directory().units().size();
-                statsView.setText(getString(R.string.jmcomic_stats_format,
+                CharSequence facts = getString(R.string.jmcomic_stats_format,
                     formatCount(detail.views()), formatCount(detail.likes()),
-                    formatCount(detail.comments()), chapterCount));
-                statsView.setVisibility(View.VISIBLE);
+                    formatCount(detail.comments()), chapterCount);
+                WorkDetailHeaderPresenter.bind(findViewById(R.id.master),
+                    new WorkDetailHeaderPresentation(detail.title(), facts, null, null, false));
                 int oldSize = units.size();
                 units.clear();
                 if (oldSize > 0) adapter.notifyItemRangeRemoved(0, oldSize);
@@ -289,10 +284,8 @@ public class WorkDetailHostActivity extends BaseActivity {
                 if (!units.isEmpty()) {
                     ReadingUnit firstUnit = displayUnit(0);
                     String readLabel = getString(R.string.gallery_start_reading);
-                    continueButton.setText(readLabel);
-                    continueButton.setContentDescription(readLabel);
-                    continueButton.setVisibility(View.VISIBLE);
-                    continueButton.setOnClickListener(view -> openReader(firstUnit));
+                    bindHeaderActions(new WorkDetailHeaderPresentation.Action(readLabel, readLabel,
+                        true, view -> openReader(firstUnit)), null);
                 }
                 stateView.setVisibility(View.GONE);
                 recycler.setVisibility(View.VISIBLE);
@@ -411,11 +404,8 @@ public class WorkDetailHostActivity extends BaseActivity {
             if (!units.isEmpty()) {
                 ReadingUnit firstUnit = displayUnit(0);
                 String readLabel = getString(R.string.gallery_start_reading);
-                continueButton.setText(readLabel);
-                continueButton.setContentDescription(readLabel);
-                continueButton.setVisibility(View.VISIBLE);
-                continueButton.setOnClickListener(view -> openReader(firstUnit));
-                readFromStartButton.setVisibility(View.GONE);
+                bindHeaderActions(new WorkDetailHeaderPresentation.Action(readLabel, readLabel,
+                    true, view -> openReader(firstUnit)), null);
             }
             ReadingProgress.UnitSnapshot latest = positions.isEmpty() ? null : positions.get(0);
             if (latest == null || latest.unitKey.isDefaultUnit()) return;
@@ -425,16 +415,19 @@ public class WorkDetailHostActivity extends BaseActivity {
             String title = unitTitle(latestUnit, unitIndex);
             String page = getString(R.string.jmcomic_page_number_format, latest.position.page);
             String continueLabel = getString(R.string.jmcomic_continue_at_format, title, page);
-            continueButton.setText(continueLabel);
-            continueButton.setContentDescription(continueLabel);
-            continueButton.setVisibility(View.VISIBLE);
-            continueButton.setOnClickListener(view -> openReader(latestUnit));
             ReadingUnit firstUnit = displayUnit(0);
-            if (!firstUnit.key().equals(latestUnit.key())) {
-                readFromStartButton.setVisibility(View.VISIBLE);
-                readFromStartButton.setOnClickListener(view -> openReader(firstUnit));
-            }
+            WorkDetailHeaderPresentation.Action secondary = !firstUnit.key().equals(latestUnit.key())
+                ? new WorkDetailHeaderPresentation.Action(getString(R.string.gallery_read_from_start),
+                    getString(R.string.gallery_read_from_start), true, view -> openReader(firstUnit))
+                : null;
+            bindHeaderActions(new WorkDetailHeaderPresentation.Action(continueLabel, continueLabel,
+                true, view -> openReader(latestUnit)), secondary);
         }));
+    }
+
+    private void bindHeaderActions(@Nullable WorkDetailHeaderPresentation.Action primary,
+                                   @Nullable WorkDetailHeaderPresentation.Action secondary) {
+        WorkDetailHeaderPresenter.bindActions(findViewById(R.id.master), primary, secondary, false);
     }
 
     @Nullable

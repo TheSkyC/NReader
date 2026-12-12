@@ -49,7 +49,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.adapters.GalleryAdapter;
 import com.theskyc.nreader.adapters.CommentAdapter;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
@@ -71,6 +70,8 @@ import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.detail.WorkDetailHeaderPresentation;
+import com.theskyc.nreader.components.detail.WorkDetailHeaderPresenter;
 import com.theskyc.nreader.components.reader.PageActions;
 import com.theskyc.nreader.components.status.Status;
 import com.theskyc.nreader.components.status.StatusColorPickerDialog;
@@ -903,8 +904,6 @@ public class GalleryActivity extends BaseActivity {
     }
 
     public void bindReadingActions(View header, boolean loading, boolean loadFailed) {
-        MaterialButton read = header.findViewById(R.id.gallery_read);
-        MaterialButton start = header.findViewById(R.id.gallery_read_from_start);
         boolean showLoading = (!detailReady && loading) || (detailReady && !positionReady);
         boolean showPrimaryRetry = !detailReady && loadFailed && !loading;
         View error = header.findViewById(R.id.gallery_load_error);
@@ -916,19 +915,21 @@ public class GalleryActivity extends BaseActivity {
         View local = header.findViewById(R.id.gallery_load_local);
         local.setVisibility(loadFailed && hasLocalFallback() ? View.VISIBLE : View.GONE);
         local.setOnClickListener(v -> openLocalFallback());
-        read.setEnabled(showPrimaryRetry || (detailReady && positionReady && gallery.getPageCount() > 0));
         String readLabel = automaticPosition == null ? getString(R.string.gallery_start_reading)
             : getString(R.string.gallery_continue_page, automaticPosition.page);
-        read.setText(showLoading ? "" : showPrimaryRetry ? getString(R.string.retry) : readLabel);
-        read.setContentDescription(showLoading ? getString(R.string.gallery_loading_details) : null);
-        header.findViewById(R.id.gallery_read_loading).setVisibility(showLoading ? View.VISIBLE : View.GONE);
-        read.setOnClickListener(v -> {
-            if (showPrimaryRetry) retryDetailLoading();
-            else openPagedReader(automaticPosition == null ? new ReadingPosition(1, 0f) : automaticPosition);
-        });
-        start.setVisibility(detailReady && automaticPosition != null ? View.VISIBLE : View.GONE);
-        start.setEnabled(detailReady && positionReady);
-        start.setOnClickListener(v -> openPagedReader(1));
+        WorkDetailHeaderPresentation.Action primary = new WorkDetailHeaderPresentation.Action(
+            showLoading ? "" : showPrimaryRetry ? getString(R.string.retry) : readLabel,
+            showLoading ? getString(R.string.gallery_loading_details) : null,
+            showPrimaryRetry || (detailReady && positionReady && gallery.getPageCount() > 0),
+            v -> {
+                if (showPrimaryRetry) retryDetailLoading();
+                else openPagedReader(automaticPosition == null ? new ReadingPosition(1, 0f) : automaticPosition);
+            });
+        WorkDetailHeaderPresentation.Action secondary = detailReady && automaticPosition != null
+            ? new WorkDetailHeaderPresentation.Action(getString(R.string.gallery_read_from_start), null,
+                positionReady, v -> openPagedReader(1))
+            : null;
+        WorkDetailHeaderPresenter.bindActions(header, primary, secondary, showLoading);
     }
 
     private void openPagedReader(int page) {
