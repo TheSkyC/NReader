@@ -19,8 +19,9 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.BundledSources;
+import com.theskyc.nreader.components.accounts.AccountSourceUiHandler;
+import com.theskyc.nreader.components.accounts.AccountSourceUiHandlers;
 import com.theskyc.nreader.components.activities.GeneralActivity;
-import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceRegistry;
@@ -118,10 +119,8 @@ public final class AccountsActivity extends GeneralActivity {
         String method = getString(account.type == AccountVault.Type.PASSWORD
             ? R.string.accounts_password_method : R.string.accounts_key_method);
         String state = null;
-        boolean needsSignIn = SourceId.JMCOMIC.equals(account.sourceId)
-            ? account.accessToken == null
-            : account.type == AccountVault.Type.PASSWORD
-                && (account.refreshToken == null || account.refreshExpiry <= System.currentTimeMillis());
+        AccountSourceUiHandler handler = AccountSourceUiHandlers.find(account.sourceId);
+        boolean needsSignIn = handler != null && handler.needsSignIn(account, System.currentTimeMillis());
         if (account.rejected || needsSignIn) {
             state = getString(account.type == AccountVault.Type.PASSWORD
                 ? R.string.accounts_needs_sign_in : R.string.accounts_key_invalid);
@@ -136,8 +135,7 @@ public final class AccountsActivity extends GeneralActivity {
         }
         boolean current = Objects.equals(account.id, activeId);
         row.findViewById(R.id.account_current).setVisibility(current ? View.VISIBLE : View.INVISIBLE);
-        String avatarUrl = SourceId.NHENTAI.equals(account.sourceId)
-            ? NhentaiLoginApi.accountAvatarUrl(account.avatarUrl, account.userId) : null;
+        String avatarUrl = handler == null ? null : handler.avatarUrl(account);
         RequestManager images = GlideX.with(avatar);
         if (images != null && avatarUrl != null)
             images.load(avatarUrl).placeholder(R.drawable.nav_account_placeholder)
@@ -159,31 +157,34 @@ public final class AccountsActivity extends GeneralActivity {
     private void chooseSource() {
         SourceRegistry registry = BundledSources.registry();
         java.util.List<SourceDescriptor> descriptors = registry.all();
-        String[] sources = new String[descriptors.size()];
+        java.util.List<SourceDescriptor> accountSources = new java.util.ArrayList<>();
         for (int index = 0; index < descriptors.size(); index++) {
-            sources[index] = getString(descriptors.get(index).displayNameResource());
+            if (AccountSourceUiHandlers.find(descriptors.get(index).id()) != null)
+                accountSources.add(descriptors.get(index));
         }
+        String[] sources = new String[accountSources.size()];
+        for (int index = 0; index < accountSources.size(); index++)
+            sources[index] = getString(accountSources.get(index).displayNameResource());
         new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_choose_source)
             .setItems(sources, (dialog, which) -> {
-                SourceId sourceId = descriptors.get(which).id();
-                if (SourceId.JMCOMIC.equals(sourceId)) {
-                    startActivity(new Intent(this, JmAccountLoginActivity.class));
-                } else {
-                    chooseMethod(sourceId);
-                }
+                chooseMethod(accountSources.get(which).id());
             })
             .setNegativeButton(R.string.cancel, null).show();
     }
 
     private void chooseMethod(@NonNull SourceId sourceId) {
-        if (!SourceId.NHENTAI.equals(sourceId)) return;
-        String[] methods = {getString(R.string.accounts_password_method), getString(R.string.accounts_key_method)};
+        AccountSourceUiHandler handler = AccountSourceUiHandlers.find(sourceId);
+        if (handler == null) return;
+        java.util.List<AccountSourceUiHandler.AddMethod> methods = handler.addMethods(this);
+        if (methods.size() == 1) {
+            startActivity(methods.get(0).intent);
+            return;
+        }
+        String[] labels = new String[methods.size()];
+        for (int index = 0; index < methods.size(); index++)
+            labels[index] = getString(methods.get(index).labelResource);
         new MaterialAlertDialogBuilder(this).setTitle(R.string.accounts_choose_method)
-            .setItems(methods, (dialog, which) -> {
-                Intent intent = new Intent(this, which == 0 ? AccountLoginActivity.class : ApiKeyActivity.class);
-                if (which == 1) intent.putExtra(ApiKeyActivity.EXTRA_ADD_ACCOUNT, true);
-                startActivity(intent);
-            })
+            .setItems(labels, (dialog, which) -> startActivity(methods.get(which).intent))
             .setNegativeButton(R.string.cancel, null).show();
     }
 
@@ -193,29 +194,19 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private void manage(AccountVault.Account account) {
-        if (SourceId.JMCOMIC.equals(account.sourceId)) {
-            new MaterialAlertDialogBuilder(this).setTitle(account.username)
-                .setItems(new String[]{getString(R.string.accounts_reauthenticate), getString(R.string.accounts_remove)},
-                    (dialog, which) -> {
-                        if (which == 0) {
-                            Intent intent = new Intent(this, JmAccountLoginActivity.class);
-                            intent.putExtra(JmAccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
-                            startActivity(intent);
-                        } else confirmRemove(account);
-                    })
-                .setNegativeButton(R.string.cancel, null).show();
+        AccountSourceUiHandler handler = AccountSourceUiHandlers.find(account.sourceId);
+        Intent reauthenticate = handler == null ? null : handler.reauthenticationIntent(this, account);
+        if (reauthenticate == null) {
+            confirmRemove(account);
             return;
         }
-        String[] actions = {getString(account.type == AccountVault.Type.API_KEY
-            ? R.string.accounts_revalidate_key : R.string.accounts_reauthenticate), getString(R.string.accounts_remove)};
+        int reauthenticateLabel = account.type == AccountVault.Type.API_KEY
+            ? R.string.accounts_revalidate_key : R.string.accounts_reauthenticate;
+        String[] actions = {getString(reauthenticateLabel), getString(R.string.accounts_remove)};
         new MaterialAlertDialogBuilder(this).setTitle(account.username)
             .setItems(actions, (dialog, which) -> {
                 if (which == 0) {
-                    Intent intent = new Intent(this, account.type == AccountVault.Type.API_KEY
-                        ? ApiKeyActivity.class : AccountLoginActivity.class);
-                    intent.putExtra(account.type == AccountVault.Type.API_KEY
-                        ? ApiKeyActivity.EXTRA_ACCOUNT_ID : AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
-                    startActivity(intent);
+                    startActivity(reauthenticate);
                 }
                 else confirmRemove(account);
             }).setNegativeButton(R.string.cancel, null).show();
