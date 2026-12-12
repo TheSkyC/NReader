@@ -71,6 +71,7 @@ public final class JmExploreFragment extends Fragment {
     private JmBrowseMode browseMode = JmBrowseMode.LATEST;
     private boolean loading;
     private boolean requestFailed;
+    private boolean active;
     private int loadedPages;
     private int restorePageCount;
     @Nullable private String restoreWorkId;
@@ -103,7 +104,6 @@ public final class JmExploreFragment extends Fragment {
                 work.cover() == null ? null : work.cover().toString());
             startActivity(intent);
         });
-        activate();
         scrollListener = new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView view, int dx, int dy) {
@@ -112,7 +112,7 @@ public final class JmExploreFragment extends Fragment {
                 if (lastVisible >= workAdapter.getItemCount() - 5) loadNextPage(false);
             }
         };
-        recycler.addOnScrollListener(scrollListener);
+        activate();
 
         if (savedInstanceState != null) {
             query = savedInstanceState.getString(QUERY_STATE, "");
@@ -233,6 +233,7 @@ public final class JmExploreFragment extends Fragment {
         if (sourceRecycler != null && scrollListener != null) {
             sourceRecycler.removeOnScrollListener(scrollListener);
         }
+        active = false;
         scrollListener = null;
         if (sourceRecycler != null && workAdapter != null && sourceRecycler.getAdapter() == workAdapter
             && isAdded()) ((MainActivity) requireActivity()).restoreNhentaiAdapter();
@@ -245,6 +246,8 @@ public final class JmExploreFragment extends Fragment {
         if (recycler != null && workAdapter != null) {
             ((MainActivity) requireActivity()).setRecyclerPaddingForJm(true);
             recycler.setAdapter(workAdapter);
+            if (!active && scrollListener != null) recycler.addOnScrollListener(scrollListener);
+            active = true;
         }
     }
 
@@ -252,6 +255,8 @@ public final class JmExploreFragment extends Fragment {
         if (recycler != null && workAdapter != null && recycler.getAdapter() == workAdapter) {
             ((MainActivity) requireActivity()).restoreNhentaiAdapter();
         }
+        if (recycler != null && scrollListener != null) recycler.removeOnScrollListener(scrollListener);
+        active = false;
     }
 
     private void refreshCatalogue() {
