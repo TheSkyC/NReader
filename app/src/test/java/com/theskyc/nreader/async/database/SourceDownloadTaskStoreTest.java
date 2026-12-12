@@ -18,8 +18,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.RuntimeEnvironment;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import java.util.List;
 
@@ -54,7 +54,7 @@ public class SourceDownloadTaskStoreTest {
     }
 
     @Test
-    public void completedDownloadReaderRouteKeepsItsSourceQualifiedUnit() {
+    public void downloadReaderRouteKeepsItsSourceQualifiedUnit() {
         UnitKey nhentai = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, "123"));
         UnitKey jmChapter = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "123"), "chapter-7");
         SourceDownloadTask nhTask = SourceDownloadTaskStore.create(database, nhentai, "NH work", null, 100);
