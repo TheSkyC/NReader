@@ -6,13 +6,6 @@
     android:background="@android:color/transparent"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/jm_toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:title="@string/jmcomic_explore" />
-
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/jm_browse_modes"
         android:layout_width="wrap_content"

@@ -81,11 +81,10 @@ public final class JmExploreFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        rootView = inflater.inflate(R.layout.activity_jm_explore, container, false);
+        rootView = inflater.inflate(R.layout.fragment_jm_explore_controls, container, false);
         source = createSource();
         activeJmAccountId = readActiveJmAccountId();
         accountIdentityGeneration = AuthStore.identityGeneration();
-        findViewById(R.id.jm_toolbar).setVisibility(View.GONE);
 
         MainActivity host = (MainActivity) requireActivity();
         recycler = host.sourceRecyclerView();
