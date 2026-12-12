@@ -3,7 +3,6 @@ package com.theskyc.nreader;
 
 import android.content.Context;
 import android.content.Intent;
-import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.View;
@@ -18,28 +17,19 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.button.MaterialButton;
-import com.theskyc.nreader.api.source.SourcePageManifest;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
-import com.theskyc.nreader.api.source.jm.JmChapterAccessPlan;
-import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
-import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.components.activities.BaseActivity;
-import com.theskyc.nreader.components.reader.JmComicReaderPageAcquirer;
+import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
 import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
-import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.settings.AccountRuntime;
-import com.theskyc.nreader.settings.Database;
-import com.theskyc.nreader.files.SourceDownloadFiles;
 import com.theskyc.nreader.utility.LogUtility;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
@@ -61,7 +51,7 @@ public final class JmReaderActivity extends BaseActivity {
     private static final String UNIT_TITLE_STATE = "jm.reader.unit_title";
 
     private final AtomicInteger generation = new AtomicInteger();
-    private JmComicSource source;
+    private JmReaderSessionLoader sessionLoader;
     private String workId;
     private String unitId;
     private String unitTitle;
@@ -101,7 +91,7 @@ public final class JmReaderActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_reader);
-        source = JmComicSource.create(Global.getClient(this), AccountRuntime.activeJmSession());
+        sessionLoader = new JmReaderSessionLoader(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         if (detailRoute != null && SourceId.JMCOMIC.equals(detailRoute.workKey().sourceId())
             && detailRoute.requestedUnit() != null && !detailRoute.requestedUnit().isDefaultUnit()) {
@@ -200,23 +190,11 @@ public final class JmReaderActivity extends BaseActivity {
         nextChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {
-            JmChapterAccessPlan plan;
-            ReaderSession downloadedSession = null;
+            ReaderSession loadedSession;
             try {
                 UnitKey requestedUnit = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, requestWorkId), requestUnitId);
-                SQLiteDatabase db = Database.getDatabase();
-                SourceDownloadTask downloaded = db == null ? null : SourceDownloadTaskStore.find(db, requestedUnit);
-                if (downloaded != null && downloaded.state() == SourceDownloadTask.State.COMPLETE) {
-                    try {
-                        downloadedSession = new SourceDownloadFiles(getApplicationContext(), downloaded)
-                            .open(requestUnitTitle == null ? "" : requestUnitTitle);
-                    } catch (IOException invalidLocalCopy) {
-                        LogUtility.w("A completed JM download failed local verification");
-                    }
-                    if (downloadedSession == null)
-                        SourceDownloadTaskStore.invalidateCompleted(db, downloaded, System.currentTimeMillis());
-                }
-                plan = downloadedSession == null ? source.pagePlan(requestWorkId, requestUnitId, signal) : null;
+                loadedSession = sessionLoader.load(requestedUnit,
+                    requestUnitTitle == null ? "" : requestUnitTitle, signal);
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
@@ -225,22 +203,15 @@ public final class JmReaderActivity extends BaseActivity {
                 LogUtility.w("Unable to resolve the JM reader manifest", failure);
                 return;
             }
-            ReaderSession resolvedDownloadedSession = downloadedSession;
+            ReaderSession resolvedSession = loadedSession;
             runOnUiThread(() -> {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
-                SourcePageManifest manifest = resolvedDownloadedSession == null ? plan.manifest().pages()
-                    : resolvedDownloadedSession.manifest();
                 planSignal = null;
-                ReadingProgress.loadSnapshot(manifest.unitKey(), snapshot -> runOnUiThread(() -> {
+                ReadingProgress.loadSnapshot(resolvedSession.unitKey(), snapshot -> runOnUiThread(() -> {
                     if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                     if (!hasSavedReaderState && snapshot.position != null)
                         restoredPage = snapshot.position.page - 1;
-                    File pageCache = new File(new File(getCacheDir(), "jmcomic"), "reader-pages");
-                    ReaderSession openedSession = resolvedDownloadedSession == null
-                        ? new ReaderSession(manifest.unitKey(), requestUnitTitle == null ? "" : requestUnitTitle,
-                            manifest, new JmComicReaderPageAcquirer(source, plan, pageCache))
-                        : resolvedDownloadedSession;
-                    session = openedSession;
+                    session = resolvedSession;
                     pager.setVisibility(View.VISIBLE);
                     stateView.setVisibility(View.GONE);
                     pageAdapter.showSession(session);
