@@ -16,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.ConcatAdapter;
@@ -65,12 +66,16 @@ public class LocalActivity extends BaseActivity {
     private static final long SOURCE_REFRESH_MILLIS = 1500L;
 
     private enum SourceFilter {
-        ALL(R.string.source_download_all), NHENTAI(R.string.source_nhentai), JMCOMIC(R.string.source_jmcomic);
+        ALL(R.string.source_download_all, null),
+        NHENTAI(R.string.source_nhentai, SourceId.NHENTAI),
+        JMCOMIC(R.string.source_jmcomic, SourceId.JMCOMIC);
 
         final int label;
+        final SourceId sourceId;
 
-        SourceFilter(int label) {
+        SourceFilter(int label, @Nullable SourceId sourceId) {
             this.label = label;
+            this.sourceId = sourceId;
         }
     }
 
@@ -508,7 +513,7 @@ public class LocalActivity extends BaseActivity {
     private void updateDownloadProjection() {
         if (downloads == null) return;
         boolean selecting = adapter != null && adapter.getMode() == MultichoiceAdapter.Mode.SELECTING;
-        boolean showSourceTasks = !selecting && sourceFilter != SourceFilter.NHENTAI;
+        boolean showSourceTasks = !selecting;
         boolean showNh = sourceFilter != SourceFilter.JMCOMIC;
         if (showSourceTasks) {
             if (!downloads.getAdapters().contains(sourceDownloads)) downloads.addAdapter(0, sourceDownloads);
@@ -536,6 +541,8 @@ public class LocalActivity extends BaseActivity {
         String keyword = query.trim().toLowerCase(Locale.ROOT);
         List<SourceDownloadTask> matching = new ArrayList<>();
         for (SourceDownloadTask task : sourceTasks) {
+            SourceId taskSource = task.unitKey().workKey().sourceId();
+            if (sourceFilter.sourceId != null && !sourceFilter.sourceId.equals(taskSource)) continue;
             if (keyword.isEmpty() || task.title().toLowerCase(Locale.ROOT).contains(keyword)) matching.add(task);
         }
         int message = 0;
@@ -543,7 +550,7 @@ public class LocalActivity extends BaseActivity {
         else if (sourceFilter == SourceFilter.JMCOMIC && matching.isEmpty()) {
             message = keyword.isEmpty() ? R.string.source_download_empty : R.string.source_download_no_matches;
         }
-        sourceDownloads.showTasks(matching, busySourceTask, message);
+        sourceDownloads.showTasks(matching, busySourceTask, message, sourceFilter.sourceId);
     }
 
     private void loadSourceTasks() {
@@ -560,7 +567,6 @@ public class LocalActivity extends BaseActivity {
                 SQLiteDatabase database = Database.getDatabase();
                 if (database != null) {
                     tasks = SourceDownloadTaskStore.list(database);
-                    tasks.removeIf(task -> !SourceId.JMCOMIC.equals(task.unitKey().workKey().sourceId()));
                 }
             } catch (RuntimeException failure) {
                 LogUtility.w("Unable to read source downloads", failure);
@@ -589,7 +595,7 @@ public class LocalActivity extends BaseActivity {
 
     private void openDownloadedChapter(SourceDownloadTask task) {
         if (busySourceTask != null || task.state() != SourceDownloadTask.State.COMPLETE) return;
-        startActivity(JmReaderActivity.createDownloadIntent(this, task));
+        startActivity(ReaderActivity.createDownloadIntent(this, task));
     }
 
     private void showTaskActions(View anchor, SourceDownloadTask task) {

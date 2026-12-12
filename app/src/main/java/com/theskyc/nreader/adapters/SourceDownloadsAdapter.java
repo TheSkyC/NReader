@@ -14,10 +14,15 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.source.SourceDescriptor;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class SourceDownloadsAdapter extends ListAdapter<SourceDownloadsAdapter.Row, RecyclerView.ViewHolder> {
     private static final int HEADING = 0;
@@ -54,13 +59,27 @@ public final class SourceDownloadsAdapter extends ListAdapter<SourceDownloadsAda
         setStateRestorationPolicy(RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
     }
 
-    public void showTasks(List<SourceDownloadTask> tasks, @Nullable String busyTaskId, int message) {
+    public void showTasks(List<SourceDownloadTask> tasks, @Nullable String busyTaskId, int message,
+                          @Nullable SourceId emptyStateSource) {
         List<Row> rows = new ArrayList<>();
-        if (!tasks.isEmpty() || message != 0) {
-            rows.add(new Row(HEADING, R.string.source_jmcomic, null, false));
-            for (SourceDownloadTask task : tasks)
+        Map<SourceId, List<SourceDownloadTask>> groupedTasks = new LinkedHashMap<>();
+        for (SourceDownloadTask task : tasks) {
+            SourceId sourceId = task.unitKey().workKey().sourceId();
+            if (BundledSources.registry().find(sourceId) == null) continue;
+            groupedTasks.computeIfAbsent(sourceId, unused -> new ArrayList<>()).add(task);
+        }
+        for (Map.Entry<SourceId, List<SourceDownloadTask>> group : groupedTasks.entrySet()) {
+            SourceDescriptor source = BundledSources.registry().find(group.getKey());
+            rows.add(new Row(HEADING, source.displayNameResource(), null, false));
+            for (SourceDownloadTask task : group.getValue())
                 rows.add(new Row(TASK, 0, task, task.taskId().equals(busyTaskId)));
-            if (tasks.isEmpty()) rows.add(new Row(MESSAGE, message, null, false));
+        }
+        if (tasks.isEmpty() && message != 0) {
+            if (emptyStateSource != null) {
+                SourceDescriptor source = BundledSources.registry().find(emptyStateSource);
+                if (source != null) rows.add(new Row(HEADING, source.displayNameResource(), null, false));
+            }
+            rows.add(new Row(MESSAGE, message, null, false));
         }
         submitList(rows);
     }
