@@ -73,6 +73,7 @@ public final class JmExploreFragment extends Fragment {
     private boolean requestFailed;
     private boolean active;
     private boolean accountRefreshPending;
+    private boolean pageRequestPendingAfterActivation;
     private int loadedPages;
     private int restorePageCount;
     @Nullable private String restoreWorkId;
@@ -254,12 +255,26 @@ public final class JmExploreFragment extends Fragment {
             active = true;
             if (accountRefreshPending) {
                 accountRefreshPending = false;
+                pageRequestPendingAfterActivation = false;
                 refreshCatalogue();
+            } else if (pageRequestPendingAfterActivation) {
+                pageRequestPendingAfterActivation = false;
+                loadNextPage(works.isEmpty());
             }
         }
     }
 
     public void deactivate() {
+        if (loading) {
+            CancellationSignal signal = requestSignal;
+            if (signal != null) signal.cancel();
+            generation.incrementAndGet();
+            requestSignal = null;
+            loading = false;
+            pageProgress.setVisibility(View.GONE);
+            pageRequestPendingAfterActivation = true;
+            ((MainActivity) requireActivity()).finishSourceRefresh();
+        }
         if (recycler != null && workAdapter != null && recycler.getAdapter() == workAdapter) {
             ((MainActivity) requireActivity()).restoreNhentaiAdapter();
         }
