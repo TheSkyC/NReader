@@ -9,14 +9,16 @@ import static org.junit.Assert.assertTrue;
 
 import android.database.sqlite.SQLiteDatabase;
 
+import com.theskyc.nreader.ReaderActivity;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
-
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.RobolectricTestRunner;
 
 import java.util.List;
@@ -49,6 +51,24 @@ public class SourceDownloadTaskStoreTest {
         assertEquals(nhentai, SourceDownloadTaskStore.find(database, nhentai).unitKey());
         assertEquals(jmChapter, SourceDownloadTaskStore.find(database, jmChapter).unitKey());
         assertEquals(2, SourceDownloadTaskStore.list(database).size());
+    }
+
+    @Test
+    public void completedDownloadReaderRouteKeepsItsSourceQualifiedUnit() {
+        UnitKey nhentai = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, "123"));
+        UnitKey jmChapter = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "123"), "chapter-7");
+        SourceDownloadTask nhTask = SourceDownloadTaskStore.create(database, nhentai, "NH work", null, 100);
+        SourceDownloadTask jmTask = SourceDownloadTaskStore.create(database, jmChapter, "JM chapter", null, 101);
+
+        WorkDetailRoute nhRoute = WorkDetailRoute.readFrom(ReaderActivity.createDownloadIntent(
+            RuntimeEnvironment.getApplication(), nhTask));
+        WorkDetailRoute jmRoute = WorkDetailRoute.readFrom(ReaderActivity.createDownloadIntent(
+            RuntimeEnvironment.getApplication(), jmTask));
+
+        assertNotNull(nhRoute);
+        assertEquals(nhentai, nhRoute.requestedUnit());
+        assertNotNull(jmRoute);
+        assertEquals(jmChapter, jmRoute.requestedUnit());
     }
 
     @Test
