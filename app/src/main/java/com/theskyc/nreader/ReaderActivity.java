@@ -55,8 +55,7 @@ public class ReaderActivity extends BaseActivity {
     private ReaderSessionLoaderRegistry sessionLoaders;
     @Nullable private UnitKey currentUnit;
     private String unitTitle;
-    private int restoredPage;
-    private boolean hasSavedReaderState;
+    @Nullable private Integer initialPage;
     private boolean pageProgressReady;
     private ArrayList<String> unitIds;
     private ArrayList<String> unitTitles;
@@ -102,11 +101,11 @@ public class ReaderActivity extends BaseActivity {
             }
         }
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
-        restoredPage = savedInstanceState == null
-            ? detailRoute != null && detailRoute.requestedPage() != null
-                ? detailRoute.requestedPage() - 1 : 0
-            : savedInstanceState.getInt(PAGE_STATE, 0);
-        hasSavedReaderState = savedInstanceState != null;
+        if (savedInstanceState != null && savedInstanceState.containsKey(PAGE_STATE)) {
+            initialPage = savedInstanceState.getInt(PAGE_STATE);
+        } else if (detailRoute != null && detailRoute.requestedPage() != null) {
+            initialPage = detailRoute.requestedPage() - 1;
+        }
         unitIds = getIntent().getStringArrayListExtra(EXTRA_UNIT_IDS);
         unitTitles = getIntent().getStringArrayListExtra(EXTRA_UNIT_TITLES);
         unitIndex = savedInstanceState == null
@@ -159,7 +158,8 @@ public class ReaderActivity extends BaseActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putInt(PAGE_STATE, pager == null ? restoredPage : pager.getCurrentItem());
+        if (pageProgressReady) outState.putInt(PAGE_STATE, pager.getCurrentItem());
+        else if (initialPage != null) outState.putInt(PAGE_STATE, initialPage);
         outState.putInt(UNIT_INDEX_STATE, unitIndex);
         if (currentUnit != null && !currentUnit.isDefaultUnit())
             outState.putString(UNIT_ID_STATE, currentUnit.nativeId());
@@ -186,15 +186,18 @@ public class ReaderActivity extends BaseActivity {
     };
 
     private void resolveManifest() {
+        UnitKey requestedUnit = currentUnit;
+        if (requestedUnit == null) return;
         CancellationSignal previous = planSignal;
         if (previous != null) previous.cancel();
         int requestGeneration = generation.incrementAndGet();
         CancellationSignal signal = new CancellationSignal();
         planSignal = signal;
-        UnitKey requestedUnit = currentUnit;
         String requestUnitTitle = unitTitle;
         pageProgressReady = false;
-        pageAdapter.cancelPendingRequests();
+        session = null;
+        pageAdapter.showSession(null);
+        updateIndicator(0);
         nextChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {
@@ -216,15 +219,14 @@ public class ReaderActivity extends BaseActivity {
                 planSignal = null;
                 ReadingProgress.loadSnapshot(resolvedSession.unitKey(), snapshot -> runOnUiThread(() -> {
                     if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
-                    if (!hasSavedReaderState && snapshot.position != null)
-                        restoredPage = snapshot.position.page - 1;
+                    int page = initialPage != null ? initialPage : 0;
+                    if (initialPage == null && snapshot.isCurrent() && snapshot.position != null)
+                        page = snapshot.position.page - 1;
                     session = resolvedSession;
                     pager.setVisibility(View.VISIBLE);
                     stateView.setVisibility(View.GONE);
                     pageAdapter.showSession(session);
-                    int page = Math.min(restoredPage, session.pageCount() - 1);
-                    pager.setCurrentItem(Math.max(0, page), false);
-                    hasSavedReaderState = false;
+                    pager.setCurrentItem(Math.max(0, Math.min(page, session.pageCount() - 1)), false);
                     pageProgressReady = true;
                     updateIndicator(pager.getCurrentItem());
                 }));
@@ -266,7 +268,7 @@ public class ReaderActivity extends BaseActivity {
         unitIndex++;
         currentUnit = UnitKey.nativeUnit(currentUnit.workKey(), unitIds.get(unitIndex));
         unitTitle = unitTitles.get(unitIndex);
-        restoredPage = 0;
+        initialPage = null;
         Toolbar toolbar = findViewById(R.id.reader_toolbar);
         toolbar.setTitle(unitTitle);
         resolveManifest();
