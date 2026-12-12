@@ -1,14 +1,20 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceRegistry;
+import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
+import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
+import com.theskyc.nreader.components.reader.SourceReaderSessionLoader;
 
 import java.util.Arrays;
+import java.util.Collections;
 
 /** Supplies localized metadata for sources shipped in this application build. */
 public final class BundledSources {
@@ -19,6 +25,12 @@ public final class BundledSources {
     @NonNull
     public static SourceRegistry registry() {
         return REGISTRY;
+    }
+
+    @NonNull
+    public static ReaderSessionLoaderRegistry readerSessionLoaders(@NonNull Context context) {
+        return new ReaderSessionLoaderRegistry(Collections.<SourceReaderSessionLoader>singletonList(
+            new JmReaderSessionLoader(context)));
     }
 
     @NonNull

@@ -22,8 +22,8 @@ import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.BaseActivity;
-import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
 import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
@@ -33,7 +33,6 @@ import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -93,8 +92,7 @@ public final class JmReaderActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_reader);
-        sessionLoaders = new ReaderSessionLoaderRegistry(
-            Collections.singletonList(new JmReaderSessionLoader(this)));
+        sessionLoaders = BundledSources.readerSessionLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         if (detailRoute != null && SourceId.JMCOMIC.equals(detailRoute.workKey().sourceId())
             && detailRoute.requestedUnit() != null && !detailRoute.requestedUnit().isDefaultUnit()) {
