@@ -9,6 +9,9 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.BundledSources;
+
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -68,6 +71,17 @@ public class SourceIdentityTest {
         assertThrows(IllegalArgumentException.class,
             () -> new SourceRegistry(Arrays.asList(nhentai, new SourceDescriptor(SourceId.NHENTAI, 3, true))));
         assertThrows(UnsupportedOperationException.class, () -> registry.all().clear());
+    }
+
+    @Test
+    public void bundledSourceMetadataUsesStableIdsAndDisplayNames() {
+        SourceRegistry registry = BundledSources.registry();
+
+        assertEquals(2, registry.all().size());
+        assertEquals(R.string.source_nhentai, registry.find(SourceId.NHENTAI).displayNameResource());
+        assertEquals(R.string.source_jmcomic, registry.find(SourceId.JMCOMIC).displayNameResource());
+        assertTrue(registry.find(SourceId.NHENTAI).isAvailable());
+        assertTrue(registry.find(SourceId.JMCOMIC).isAvailable());
     }
 
     @Test
