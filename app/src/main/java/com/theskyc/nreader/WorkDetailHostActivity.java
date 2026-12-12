@@ -32,23 +32,23 @@ import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
 import com.theskyc.nreader.components.directory.ReadingUnitRow;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresentation;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresenter;
-import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
-import com.theskyc.nreader.api.source.jm.JmComicSource;
+import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -93,7 +93,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private boolean downloadRefreshRunning;
     private boolean downloadRefreshRequested;
     private String workId;
-    private JmComicSource source;
+    private WorkDetailLoaderRegistry detailLoaders;
     private ReadingUnitAdapter adapter;
     private TextView titleView;
     private TextView descriptionView;
@@ -121,7 +121,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_jm_detail);
-        source = JmComicSource.create(Global.getClient(this), AccountRuntime.activeJmSession());
+        detailLoaders = BundledSources.workDetailLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         workId = savedInstanceState == null
             ? detailRoute != null
@@ -249,10 +249,9 @@ public class WorkDetailHostActivity extends BaseActivity {
         errorView.setVisibility(View.GONE);
         retryButton.setVisibility(View.GONE);
         REQUESTS.execute(() -> {
-            JmAlbumDetail detail;
+            WorkDetailContent detail;
             try {
-                detail = source.detail(workId, signal);
-                if (detail == null) throw new IOException("JM work was not found");
+                detail = detailLoaders.load(new WorkKey(SourceId.JMCOMIC, workId), signal);
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
@@ -265,7 +264,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 requestSignal = null;
                 WorkDetailHeaderPresenter.bindTitle(findViewById(R.id.master), detail.title());
                 bindDescription(detail.description());
-                bindMetadata(authorsView, detail.authors(), R.string.jmcomic_authors_format, ", ");
+                bindMetadata(authorsView, detail.contributors(), R.string.jmcomic_authors_format, ", ");
                 bindMetadata(tagsView, detail.tags(), R.string.jmcomic_tags_format, " · ");
                 int chapterCount = detail.directory().units().size();
                 CharSequence facts = getString(R.string.jmcomic_stats_format,

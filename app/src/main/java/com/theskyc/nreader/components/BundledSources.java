@@ -9,6 +9,9 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceRegistry;
+import com.theskyc.nreader.components.detail.JmWorkDetailLoader;
+import com.theskyc.nreader.components.detail.SourceWorkDetailLoader;
+import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
 import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
 import com.theskyc.nreader.components.reader.SourceReaderSessionLoader;
@@ -31,6 +34,12 @@ public final class BundledSources {
     public static ReaderSessionLoaderRegistry readerSessionLoaders(@NonNull Context context) {
         return new ReaderSessionLoaderRegistry(Collections.<SourceReaderSessionLoader>singletonList(
             new JmReaderSessionLoader(context)));
+    }
+
+    @NonNull
+    public static WorkDetailLoaderRegistry workDetailLoaders(@NonNull Context context) {
+        return new WorkDetailLoaderRegistry(Collections.<SourceWorkDetailLoader>singletonList(
+            new JmWorkDetailLoader(context)));
     }
 
     @NonNull
