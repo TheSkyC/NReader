@@ -61,6 +61,11 @@ public final class SourceDownloadsAdapter extends ListAdapter<SourceDownloadsAda
 
     public void showTasks(List<SourceDownloadTask> tasks, @Nullable String busyTaskId, int message,
                           @Nullable SourceId emptyStateSource) {
+        submitList(buildRows(tasks, busyTaskId, message, emptyStateSource));
+    }
+
+    static List<Row> buildRows(List<SourceDownloadTask> tasks, @Nullable String busyTaskId, int message,
+                               @Nullable SourceId emptyStateSource) {
         List<Row> rows = new ArrayList<>();
         Map<SourceId, List<SourceDownloadTask>> groupedTasks = new LinkedHashMap<>();
         for (SourceDownloadTask task : tasks) {
@@ -81,7 +86,7 @@ public final class SourceDownloadsAdapter extends ListAdapter<SourceDownloadsAda
             }
             rows.add(new Row(MESSAGE, message, null, false));
         }
-        submitList(rows);
+        return rows;
     }
 
     @Override
