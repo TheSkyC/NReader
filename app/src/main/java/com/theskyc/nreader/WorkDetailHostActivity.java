@@ -129,6 +129,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_work_detail);
+        WorkDetailHeaderPresenter.bindActions(findViewById(R.id.master), null, null, false);
         detailLoaders = BundledSources.workDetailLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         workKey = savedInstanceState == null
@@ -154,7 +155,8 @@ public class WorkDetailHostActivity extends BaseActivity {
             restoreChapterOffset = savedInstanceState.getInt(CHAPTER_ANCHOR_OFFSET_STATE, 0);
         }
         Toolbar toolbar = findViewById(R.id.work_detail_toolbar);
-        SourceDescriptor sourceDescriptor = BundledSources.registry().find(workKey.sourceId());
+        SourceDescriptor sourceDescriptor = workKey == null ? null
+            : BundledSources.registry().find(workKey.sourceId());
         if (sourceDescriptor != null)
             toolbar.setTitle(sourceDescriptor.displayNameResource());
         setSupportActionBar(toolbar);
