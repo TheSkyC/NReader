@@ -28,11 +28,9 @@ import java.util.Objects;
 /** Resolves remote or verified local page sessions for JM chapter units. */
 public final class JmReaderSessionLoader implements SourceReaderSessionLoader {
     private final Context applicationContext;
-    private final JmComicSource source;
 
     public JmReaderSessionLoader(@NonNull Context context) {
         applicationContext = context.getApplicationContext();
-        source = JmComicSource.create(Global.getClient(applicationContext), AccountRuntime.activeJmSession());
     }
 
     @NonNull
@@ -67,6 +65,8 @@ public final class JmReaderSessionLoader implements SourceReaderSessionLoader {
         }
 
         cancellationSignal.throwIfCanceled();
+        JmComicSource source = JmComicSource.create(Global.getClient(applicationContext),
+            AccountRuntime.activeJmSession());
         JmChapterAccessPlan plan = source.pagePlan(unitKey.workKey().nativeId(), unitKey.nativeId(), cancellationSignal);
         SourcePageManifest manifest = plan.manifest().pages();
         File pageCache = new File(new File(applicationContext.getCacheDir(), "jmcomic"), "reader-pages");
