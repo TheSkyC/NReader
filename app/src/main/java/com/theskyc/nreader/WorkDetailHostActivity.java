@@ -29,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
+import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailContent;
@@ -153,6 +154,9 @@ public class WorkDetailHostActivity extends BaseActivity {
             restoreChapterOffset = savedInstanceState.getInt(CHAPTER_ANCHOR_OFFSET_STATE, 0);
         }
         Toolbar toolbar = findViewById(R.id.jm_detail_toolbar);
+        SourceDescriptor sourceDescriptor = BundledSources.registry().find(workKey.sourceId());
+        if (sourceDescriptor != null)
+            toolbar.setTitle(sourceDescriptor.displayNameResource());
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
