@@ -72,6 +72,10 @@ public class WorkDetailHostActivity extends BaseActivity {
     private static final String WORK_ID_STATE = "jm.detail.work_id";
     private static final String WORK_SOURCE_STATE = "detail.source_id";
     private static final String WORK_NATIVE_ID_STATE = "detail.work_id";
+    private static final String REQUESTED_UNIT_DEFAULT_STATE = "detail.requested_unit_default";
+    private static final String REQUESTED_UNIT_ID_STATE = "detail.requested_unit_id";
+    private static final String REQUESTED_PAGE_STATE = "detail.requested_page";
+    private static final String REQUESTED_UNIT_OPENED_STATE = "detail.requested_unit_opened";
     private static final String REVERSE_CHAPTERS_STATE = "jm.detail.reverse_chapters";
     private static final String DESCRIPTION_EXPANDED_STATE = "jm.detail.description_expanded";
     private static final String CHAPTER_ANCHOR_ID_STATE = "jm.detail.chapter_anchor_id";
@@ -93,6 +97,9 @@ public class WorkDetailHostActivity extends BaseActivity {
     private boolean downloadRefreshRunning;
     private boolean downloadRefreshRequested;
     private WorkKey workKey;
+    @Nullable private UnitKey requestedUnit;
+    @Nullable private Integer requestedPage;
+    private boolean requestedUnitOpened;
     private WorkDetailLoaderRegistry detailLoaders;
     private ReadingUnitAdapter adapter;
     private TextView titleView;
@@ -126,6 +133,16 @@ public class WorkDetailHostActivity extends BaseActivity {
         workKey = savedInstanceState == null
             ? detailRoute != null ? detailRoute.workKey() : legacyWorkKey(getIntent().getStringExtra(EXTRA_WORK_ID))
             : restoredWorkKey(savedInstanceState);
+        if (savedInstanceState == null && detailRoute != null) {
+            requestedUnit = detailRoute.requestedUnit();
+            requestedPage = detailRoute.requestedPage();
+        } else if (savedInstanceState != null) {
+            requestedUnit = restoredRequestedUnit(savedInstanceState, workKey);
+            requestedPage = savedInstanceState.containsKey(REQUESTED_PAGE_STATE)
+                ? savedInstanceState.getInt(REQUESTED_PAGE_STATE) : null;
+            if (requestedPage != null && requestedPage < 1) requestedPage = null;
+            requestedUnitOpened = savedInstanceState.getBoolean(REQUESTED_UNIT_OPENED_STATE);
+        }
         reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);
         descriptionExpanded = savedInstanceState != null
             && savedInstanceState.getBoolean(DESCRIPTION_EXPANDED_STATE);
@@ -208,6 +225,22 @@ public class WorkDetailHostActivity extends BaseActivity {
         }
     }
 
+    @Nullable
+    private static UnitKey restoredRequestedUnit(@NonNull Bundle state, @Nullable WorkKey workKey) {
+        if (workKey == null || !state.containsKey(REQUESTED_UNIT_DEFAULT_STATE)) return null;
+        if (state.getBoolean(REQUESTED_UNIT_DEFAULT_STATE)) {
+            if (state.containsKey(REQUESTED_UNIT_ID_STATE)) return null;
+            return UnitKey.defaultUnit(workKey);
+        }
+        String nativeId = state.getString(REQUESTED_UNIT_ID_STATE);
+        if (nativeId == null) return null;
+        try {
+            return UnitKey.nativeUnit(workKey, nativeId);
+        } catch (IllegalArgumentException invalidUnit) {
+            return null;
+        }
+    }
+
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
@@ -217,6 +250,13 @@ public class WorkDetailHostActivity extends BaseActivity {
             if (SourceId.JMCOMIC.equals(workKey.sourceId()))
                 outState.putString(WORK_ID_STATE, workKey.nativeId());
         }
+        if (requestedUnit != null) {
+            outState.putBoolean(REQUESTED_UNIT_DEFAULT_STATE, requestedUnit.isDefaultUnit());
+            if (!requestedUnit.isDefaultUnit())
+                outState.putString(REQUESTED_UNIT_ID_STATE, requestedUnit.nativeId());
+            if (requestedPage != null) outState.putInt(REQUESTED_PAGE_STATE, requestedPage);
+        }
+        outState.putBoolean(REQUESTED_UNIT_OPENED_STATE, requestedUnitOpened);
         outState.putBoolean(REVERSE_CHAPTERS_STATE, reverseChapters);
         outState.putBoolean(DESCRIPTION_EXPANDED_STATE, descriptionExpanded);
         int firstVisible = layoutManager == null ? RecyclerView.NO_POSITION
@@ -314,6 +354,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 recycler.setVisibility(View.VISIBLE);
                 loadReadingProgress(requestGeneration);
                 refreshDownloads();
+                openRequestedUnitIfReady();
             });
         });
     }
@@ -700,11 +741,29 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void openReader(@NonNull ReadingUnit unit) {
+        openReader(unit, null);
+    }
+
+    private void openRequestedUnitIfReady() {
+        if (requestedUnit == null || requestedUnitOpened) return;
+        ReadingUnit unit = findUnit(requestedUnit);
+        requestedUnit = null;
+        if (unit == null) {
+            requestedPage = null;
+            return;
+        }
+        Integer page = requestedPage;
+        requestedPage = null;
+        requestedUnitOpened = true;
+        openReader(unit, page);
+    }
+
+    private void openReader(@NonNull ReadingUnit unit, @Nullable Integer requestedPage) {
         Intent intent = new Intent(this, ReaderActivity.class);
         intent.putExtra(ReaderActivity.EXTRA_WORK_ID, unit.key().workKey().nativeId());
         if (unit.key().isDefaultUnit()) intent.removeExtra(ReaderActivity.EXTRA_UNIT_ID);
         else intent.putExtra(ReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
-        new WorkDetailRoute(unit.key().workKey(), unit.key(), null).writeTo(intent);
+        new WorkDetailRoute(unit.key().workKey(), unit.key(), requestedPage).writeTo(intent);
         String title = unit.title();
         if (title == null || title.trim().isEmpty()) {
             title = unit.key().isDefaultUnit() ? titleView.getText().toString()
