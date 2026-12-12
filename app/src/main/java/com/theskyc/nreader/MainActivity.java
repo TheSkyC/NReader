@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
@@ -283,6 +284,8 @@ public class MainActivity extends BaseActivity
     private View jmContentHost;
     @Nullable private JmExploreFragment jmExploreFragment;
     private SourceId selectedSource = SourceId.NHENTAI;
+    @Nullable private Parcelable nhentaiExploreLayoutState;
+    @Nullable private Parcelable jmExploreLayoutState;
     private boolean nhentaiInitialLoadStarted;
     private int nhentaiPageSwitcherVisibility = View.GONE;
     private int nhentaiRecyclerPaddingTop;
@@ -901,6 +904,7 @@ public class MainActivity extends BaseActivity
 
     public void selectSource(@NonNull SourceId source) {
         if (modeType != ModeType.NORMAL || selectedSource.equals(source)) return;
+        saveExploreLayoutState(selectedSource);
         if (selectedSource.equals(SourceId.NHENTAI)) {
             nhentaiPageSwitcherVisibility = pageSwitcher.getVisibility();
         }
@@ -908,6 +912,7 @@ public class MainActivity extends BaseActivity
         selectedSource = source;
         if (source.equals(SourceId.JMCOMIC) && jmExploreFragment == null) addJmExploreFragment();
         applySelectedSource();
+        restoreExploreLayoutState(source);
         if (source.equals(SourceId.NHENTAI) && !nhentaiInitialLoadStarted && inspector != null) {
             nhentaiInitialLoadStarted = true;
             startInspector();
@@ -1130,6 +1135,22 @@ public class MainActivity extends BaseActivity
             headerProfileGeneration = generation;
             if (Login.getUser() == null) com.theskyc.nreader.loginapi.User.createUser(this, null);
         }
+    }
+
+    private void saveExploreLayoutState(@NonNull SourceId source) {
+        RecyclerView.LayoutManager layoutManager = recycler.getLayoutManager();
+        if (layoutManager == null) return;
+        Parcelable state = layoutManager.onSaveInstanceState();
+        if (source.equals(SourceId.NHENTAI)) nhentaiExploreLayoutState = state;
+        else if (source.equals(SourceId.JMCOMIC)) jmExploreLayoutState = state;
+    }
+
+    private void restoreExploreLayoutState(@NonNull SourceId source) {
+        RecyclerView.LayoutManager layoutManager = recycler.getLayoutManager();
+        if (layoutManager == null) return;
+        Parcelable state = source.equals(SourceId.NHENTAI)
+            ? nhentaiExploreLayoutState : source.equals(SourceId.JMCOMIC) ? jmExploreLayoutState : null;
+        if (state != null) layoutManager.onRestoreInstanceState(state);
     }
 
     public void setIdOpenedGallery(int idOpenedGallery) {
