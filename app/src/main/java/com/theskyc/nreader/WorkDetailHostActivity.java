@@ -128,7 +128,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_jm_detail);
+        setContentView(R.layout.activity_work_detail);
         detailLoaders = BundledSources.workDetailLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         workKey = savedInstanceState == null
@@ -153,7 +153,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 RecyclerView.NO_POSITION);
             restoreChapterOffset = savedInstanceState.getInt(CHAPTER_ANCHOR_OFFSET_STATE, 0);
         }
-        Toolbar toolbar = findViewById(R.id.jm_detail_toolbar);
+        Toolbar toolbar = findViewById(R.id.work_detail_toolbar);
         SourceDescriptor sourceDescriptor = BundledSources.registry().find(workKey.sourceId());
         if (sourceDescriptor != null)
             toolbar.setTitle(sourceDescriptor.displayNameResource());
@@ -162,17 +162,17 @@ public class WorkDetailHostActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
         titleView = findViewById(R.id.gallery_title);
-        descriptionView = findViewById(R.id.jm_detail_description);
-        descriptionToggle = findViewById(R.id.jm_detail_description_toggle);
-        chapterOrderSwitch = findViewById(R.id.jm_detail_chapter_order);
-        authorsView = findViewById(R.id.jm_detail_authors);
-        tagsView = findViewById(R.id.jm_detail_tags);
+        descriptionView = findViewById(R.id.work_detail_description);
+        descriptionToggle = findViewById(R.id.work_detail_description_toggle);
+        chapterOrderSwitch = findViewById(R.id.work_detail_chapter_order);
+        authorsView = findViewById(R.id.work_detail_authors);
+        tagsView = findViewById(R.id.work_detail_tags);
         coverView = findViewById(R.id.gallery_cover);
-        stateView = findViewById(R.id.jm_detail_state);
-        progress = findViewById(R.id.jm_detail_progress);
-        errorView = findViewById(R.id.jm_detail_error);
-        retryButton = findViewById(R.id.jm_detail_retry);
-        recycler = findViewById(R.id.jm_chapters);
+        stateView = findViewById(R.id.work_detail_state);
+        progress = findViewById(R.id.work_detail_progress);
+        errorView = findViewById(R.id.work_detail_error);
+        retryButton = findViewById(R.id.work_detail_retry);
+        recycler = findViewById(R.id.work_detail_units);
         masterLayout = (ViewGroup) stateView;
         layoutManager = new LinearLayoutManager(this);
         recycler.setLayoutManager(layoutManager);

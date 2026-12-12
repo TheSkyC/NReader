@@ -7,7 +7,7 @@
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/jm_detail_toolbar"
+        android:id="@+id/work_detail_toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorSurface" />
@@ -15,7 +15,7 @@
     <include layout="@layout/gallery_detail_header" />
 
     <TextView
-        android:id="@+id/jm_detail_description"
+        android:id="@+id/work_detail_description"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
@@ -31,7 +31,7 @@
         android:visibility="gone" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/jm_detail_description_toggle"
+        android:id="@+id/work_detail_description_toggle"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -41,7 +41,7 @@
         android:visibility="gone" />
 
     <TextView
-        android:id="@+id/jm_detail_authors"
+        android:id="@+id/work_detail_authors"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingStart="20dp"
@@ -52,7 +52,7 @@
         android:visibility="gone" />
 
     <TextView
-        android:id="@+id/jm_detail_tags"
+        android:id="@+id/work_detail_tags"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:maxLines="2"
@@ -66,7 +66,7 @@
         android:visibility="gone" />
 
     <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/jm_detail_chapter_order"
+        android:id="@+id/work_detail_chapter_order"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="48dp"
@@ -81,7 +81,7 @@
         android:layout_weight="1">
 
         <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/jm_chapters"
+            android:id="@+id/work_detail_units"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
@@ -90,7 +90,7 @@
             android:paddingBottom="16dp" />
 
         <FrameLayout
-            android:id="@+id/jm_detail_state"
+            android:id="@+id/work_detail_state"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="?attr/colorSurface">
@@ -103,12 +103,12 @@
             android:padding="32dp">
 
             <ProgressBar
-                android:id="@+id/jm_detail_progress"
+                android:id="@+id/work_detail_progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
 
             <TextView
-                android:id="@+id/jm_detail_error"
+                android:id="@+id/work_detail_error"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -119,7 +119,7 @@
                 android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/jm_detail_retry"
+                android:id="@+id/work_detail_retry"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
