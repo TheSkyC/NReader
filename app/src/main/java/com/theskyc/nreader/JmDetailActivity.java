@@ -458,7 +458,7 @@ public final class JmDetailActivity extends BaseActivity {
         if (position != null) {
             progressText = unit.pageCount() == null
                 ? getString(R.string.jmcomic_page_number_format, position.page)
-                : getString(R.string.jmcomic_page_indicator, position.page, unit.pageCount());
+                : getString(R.string.reader_page_indicator, position.page, unit.pageCount());
         } else if (unit.pageCount() != null) {
             progressText = getString(R.string.jmcomic_page_count_format, unit.pageCount());
         }

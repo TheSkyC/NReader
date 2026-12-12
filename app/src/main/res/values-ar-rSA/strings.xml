@@ -928,7 +928,7 @@
     <string name="jmcomic_stats_format">%1$s مشاهدة · %2$s إعجاب · %3$s تعليق · %4$d فصل</string>
     <string name="jmcomic_chapter_format">الفصل %1$d</string>
     <string name="jmcomic_page_count_format">%1$d صفحة</string>
-    <string name="jmcomic_page_indicator">الصفحة %1$d من %2$d</string>
+    <string name="reader_page_indicator">الصفحة %1$d من %2$d</string>
     <string name="jmcomic_page_load_failed">تعذر تحميل هذه الصفحة.</string>
     <string name="jmcomic_next_chapter">الفصل التالي</string>
     <string name="jmcomic_page_number_format">الصفحة %1$d</string>

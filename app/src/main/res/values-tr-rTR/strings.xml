@@ -916,7 +916,7 @@
     <string name="jmcomic_stats_format">%1$s görüntüleme · %2$s beğeni · %3$s yorum · %4$d bölüm</string>
     <string name="jmcomic_chapter_format">Bölüm %1$d</string>
     <string name="jmcomic_page_count_format">%1$d sayfa</string>
-    <string name="jmcomic_page_indicator">%2$d sayfanın %1$d. sayfası</string>
+    <string name="reader_page_indicator">%2$d sayfanın %1$d. sayfası</string>
     <string name="jmcomic_page_load_failed">Bu sayfa yüklenemedi.</string>
     <string name="jmcomic_next_chapter">Sonraki bölüm</string>
     <string name="jmcomic_page_number_format">%1$d. sayfa</string>

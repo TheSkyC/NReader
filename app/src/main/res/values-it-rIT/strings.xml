@@ -916,7 +916,7 @@
     <string name="jmcomic_stats_format">%1$s visualizzazioni · %2$s mi piace · %3$s commenti · %4$d capitoli</string>
     <string name="jmcomic_chapter_format">Capitolo %1$d</string>
     <string name="jmcomic_page_count_format">%1$d pagine</string>
-    <string name="jmcomic_page_indicator">Pagina %1$d di %2$d</string>
+    <string name="reader_page_indicator">Pagina %1$d di %2$d</string>
     <string name="jmcomic_page_load_failed">Impossibile caricare questa pagina.</string>
     <string name="jmcomic_next_chapter">Capitolo successivo</string>
     <string name="jmcomic_page_number_format">Pagina %1$d</string>

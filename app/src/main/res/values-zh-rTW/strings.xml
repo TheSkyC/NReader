@@ -913,7 +913,7 @@
     <string name="jmcomic_stats_format">%1$s 次瀏覽 · %2$s 個讚 · %3$s 則留言 · %4$d 個章節</string>
     <string name="jmcomic_chapter_format">第 %1$d 章</string>
     <string name="jmcomic_page_count_format">%1$d 頁</string>
-    <string name="jmcomic_page_indicator">第 %1$d 頁，共 %2$d 頁</string>
+    <string name="reader_page_indicator">第 %1$d 頁，共 %2$d 頁</string>
     <string name="jmcomic_page_load_failed">無法載入此頁面。</string>
     <string name="jmcomic_next_chapter">下一話</string>
     <string name="jmcomic_page_number_format">第 %1$d 頁</string>

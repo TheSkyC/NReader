@@ -90,7 +90,7 @@ public final class JmReaderActivity extends BaseActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_jm_reader);
+        setContentView(R.layout.activity_reader);
         sessionLoader = new JmReaderSessionLoader(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         if (detailRoute != null && SourceId.JMCOMIC.equals(detailRoute.workKey().sourceId())
@@ -126,19 +126,19 @@ public final class JmReaderActivity extends BaseActivity {
             unitTitles = null;
             unitIndex = 0;
         }
-        Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
-        toolbar.setTitle(unitTitle == null ? getString(R.string.jmcomic_explore) : unitTitle);
+        Toolbar toolbar = findViewById(R.id.reader_toolbar);
+        toolbar.setTitle(unitTitle == null ? "" : unitTitle);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
-        pager = findViewById(R.id.jm_reader_pages);
-        indicator = findViewById(R.id.jm_reader_indicator);
-        nextChapterButton = findViewById(R.id.jm_reader_next_chapter);
-        stateView = findViewById(R.id.jm_reader_state);
-        stateProgress = findViewById(R.id.jm_reader_progress);
-        stateError = findViewById(R.id.jm_reader_error);
-        stateRetry = findViewById(R.id.jm_reader_retry);
+        pager = findViewById(R.id.reader_pages);
+        indicator = findViewById(R.id.reader_indicator);
+        nextChapterButton = findViewById(R.id.reader_next_unit);
+        stateView = findViewById(R.id.reader_state);
+        stateProgress = findViewById(R.id.reader_progress);
+        stateError = findViewById(R.id.reader_error);
+        stateRetry = findViewById(R.id.reader_retry);
         recycler = (RecyclerView) pager.getChildAt(0);
         masterLayout = (ViewGroup) stateView;
         pageAdapter = new ReaderPageAdapter();
@@ -247,7 +247,7 @@ public final class JmReaderActivity extends BaseActivity {
             indicator.setText("");
             return;
         }
-        indicator.setText(getString(R.string.jmcomic_page_indicator,
+        indicator.setText(getString(R.string.reader_page_indicator,
             position + 1, current.pageCount()));
         nextChapterButton.setVisibility(position == current.pageCount() - 1
             && unitIds != null && unitIndex + 1 < unitIds.size() ? View.VISIBLE : View.GONE);
@@ -260,7 +260,7 @@ public final class JmReaderActivity extends BaseActivity {
         unitId = unitIds.get(unitIndex);
         unitTitle = unitTitles.get(unitIndex);
         restoredPage = 0;
-        Toolbar toolbar = findViewById(R.id.jm_reader_toolbar);
+        Toolbar toolbar = findViewById(R.id.reader_toolbar);
         toolbar.setTitle(unitTitle);
         resolveManifest();
     }

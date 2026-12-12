@@ -913,7 +913,7 @@
     <string name="jmcomic_stats_format">%1$s 閲覧 · %2$s いいね · %3$s コメント · %4$d 章</string>
     <string name="jmcomic_chapter_format">第%1$d話</string>
     <string name="jmcomic_page_count_format">%1$dページ</string>
-    <string name="jmcomic_page_indicator">%2$dページ中%1$dページ目</string>
+    <string name="reader_page_indicator">%2$dページ中%1$dページ目</string>
     <string name="jmcomic_page_load_failed">このページを読み込めませんでした。</string>
     <string name="jmcomic_next_chapter">次の話</string>
     <string name="jmcomic_page_number_format">%1$dページ</string>

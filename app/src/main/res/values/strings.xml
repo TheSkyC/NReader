@@ -1056,7 +1056,7 @@
     <string name="jmcomic_stats_format">%1$s views · %2$s likes · %3$s comments · %4$d chapters</string>
     <string name="jmcomic_chapter_format">Chapter %1$d</string>
     <string name="jmcomic_page_count_format">%1$d pages</string>
-    <string name="jmcomic_page_indicator">Page %1$d of %2$d</string>
+    <string name="reader_page_indicator">Page %1$d of %2$d</string>
     <string name="jmcomic_page_load_failed">Could not load this page.</string>
     <string name="jmcomic_next_chapter">Next chapter</string>
     <string name="jmcomic_page_number_format">Page %1$d</string>
