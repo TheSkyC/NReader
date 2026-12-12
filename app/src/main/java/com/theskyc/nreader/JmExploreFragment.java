@@ -296,12 +296,13 @@ public final class JmExploreFragment extends Fragment {
         showLoading(firstPage);
         String requestQuery = query;
         JmBrowseMode requestMode = browseMode;
+        JmComicSource requestSource = source;
         REQUESTS.execute(() -> {
             JmCataloguePage result;
             try {
                 result = requestQuery.isEmpty()
-                    ? source.browse(requestMode, page, signal)
-                    : source.search(requestQuery, page, signal);
+                    ? requestSource.browse(requestMode, page, signal)
+                    : requestSource.search(requestQuery, page, signal);
             } catch (IOException | RuntimeException failure) {
                 if (isAdded()) requireActivity().runOnUiThread(() -> onPageFailed(requestGeneration, failure));
                 return;
