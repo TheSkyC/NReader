@@ -13,7 +13,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.service.notification.StatusBarNotification;
 
-import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
@@ -585,7 +585,7 @@ public class ArchiveRequestClientTest {
         assertTrue((completed.flags & Notification.FLAG_AUTO_CANCEL) != 0);
         assertNotNull(completed.contentIntent);
         Intent open = Shadows.shadowOf(completed.contentIntent).getSavedIntent();
-        assertEquals(GalleryActivity.class.getName(), open.getComponent().getClassName());
+        assertEquals(WorkDetailHostActivity.class.getName(), open.getComponent().getClassName());
         assertTrue(open.getBooleanExtra(context.getPackageName() + ".ISLOCAL", false));
         LocalGallery local = open.getParcelableExtra(context.getPackageName() + ".GALLERY");
         assertNotNull(local);

@@ -422,7 +422,8 @@ public class GalleryOpeningTest {
                     ReflectionHelpers.ClassParameter.from(Gallery.class, partial));
                 Intent opened = Shadows.shadowOf(activity).getNextStartedActivity();
                 assertTrue(opened != null);
-                SimpleGallery shell = opened.getParcelableExtra(application.getPackageName() + ".GALLERY");
+                assertEquals(WorkDetailHostActivity.class.getName(), opened.getComponent().getClassName());
+                Gallery shell = opened.getParcelableExtra(application.getPackageName() + ".GALLERY");
                 assertEquals(117, shell.getId());
                 assertEquals(original.getTitle(), shell.getTitle());
                 assertEquals(original.getPageCount(), shell.getPageCount());
