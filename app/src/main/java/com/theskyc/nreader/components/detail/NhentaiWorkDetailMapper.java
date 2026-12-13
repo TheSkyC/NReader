@@ -19,11 +19,11 @@ import java.util.List;
 import java.util.Objects;
 
 /** Maps NH's resolved gallery record to the shared work-detail contract. */
-public final class NhentaiWorkDetailMapper {
+final class NhentaiWorkDetailMapper {
     private NhentaiWorkDetailMapper() { }
 
     @NonNull
-    public static WorkDetailContent toContent(@NonNull WorkKey workKey, @NonNull Gallery gallery) {
+    static WorkDetailContent toContent(@NonNull WorkKey workKey, @NonNull Gallery gallery) {
         Objects.requireNonNull(workKey, "workKey");
         Objects.requireNonNull(gallery, "gallery");
         if (gallery.getId() <= 0 || !Integer.toString(gallery.getId()).equals(workKey.nativeId())) {

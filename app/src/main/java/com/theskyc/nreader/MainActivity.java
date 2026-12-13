@@ -71,8 +71,6 @@ import com.theskyc.nreader.api.AccountSearchTags;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceDescriptor;
-import com.theskyc.nreader.api.source.WorkDetailRoute;
-import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.api.components.Gallery;
@@ -169,14 +167,9 @@ public class MainActivity extends BaseActivity
         @Override
         public void onSuccess(List<GenericGallery> galleries) {
             Gallery g = galleries.size() == 1 ? (Gallery) galleries.get(0) : Gallery.emptyGallery();
+            Intent intent = new Intent(MainActivity.this, GalleryActivity.class);
             LogUtility.d(g.toString());
-            Intent intent = new Intent(MainActivity.this,
-                g.isValid() ? WorkDetailHostActivity.class : GalleryActivity.class);
-            if (g.isValid()) {
-                new WorkDetailRoute(new WorkKey(SourceId.NHENTAI,
-                    Integer.toString(g.getId())), null, null).writeTo(intent);
-                intent.putExtra(WorkDetailHostActivity.EXTRA_NH_GALLERY, g);
-            } else intent.putExtra(getPackageName() + ".GALLERY", g);
+            intent.putExtra(getPackageName() + ".GALLERY", g);
             runOnUiThread(() -> {
                 startActivity(intent);
                 finish();

@@ -5,7 +5,6 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -30,19 +29,16 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
-import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
-import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
 import com.theskyc.nreader.components.directory.ReadingUnitRow;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresentation;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresenter;
-import com.theskyc.nreader.components.detail.NhentaiWorkDetailMapper;
 import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
@@ -74,7 +70,6 @@ public class WorkDetailHostActivity extends BaseActivity {
     public static final String EXTRA_WORK_ID = "jm.work_id";
     public static final String EXTRA_TITLE = "jm.title";
     public static final String EXTRA_COVER_URL = "jm.cover_url";
-    public static final String EXTRA_NH_GALLERY = "detail.nh_gallery";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
     private static final String WORK_SOURCE_STATE = "detail.source_id";
     private static final String WORK_NATIVE_ID_STATE = "detail.work_id";
@@ -103,7 +98,6 @@ public class WorkDetailHostActivity extends BaseActivity {
     private boolean downloadRefreshRunning;
     private boolean downloadRefreshRequested;
     private WorkKey workKey;
-    @Nullable private Gallery preloadedNhGallery;
     @Nullable private UnitKey requestedUnit;
     @Nullable private Integer requestedPage;
     private boolean requestedUnitOpened;
@@ -141,13 +135,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         workKey = savedInstanceState == null
             ? detailRoute != null ? detailRoute.workKey() : legacyWorkKey(getIntent().getStringExtra(EXTRA_WORK_ID))
             : restoredWorkKey(savedInstanceState);
-        preloadedNhGallery = readPreloadedNhGallery(getIntent());
-        if (preloadedNhGallery != null && (workKey == null
-                || !SourceId.NHENTAI.equals(workKey.sourceId())
-                || preloadedNhGallery.getId() <= 0
-                || !Integer.toString(preloadedNhGallery.getId()).equals(workKey.nativeId()))) {
-            preloadedNhGallery = null;
-        }
         if (savedInstanceState == null && detailRoute != null) {
             requestedUnit = detailRoute.requestedUnit();
             requestedPage = detailRoute.requestedPage();
@@ -215,15 +202,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         } else {
             loadDetail();
         }
-    }
-
-    @Nullable
-    private static Gallery readPreloadedNhGallery(@NonNull Intent intent) {
-        if (!intent.hasExtra(EXTRA_NH_GALLERY)) return null;
-        if (Build.VERSION.SDK_INT >= 33)
-            return intent.getParcelableExtra(EXTRA_NH_GALLERY, Gallery.class);
-        @SuppressWarnings("deprecation") Gallery gallery = intent.getParcelableExtra(EXTRA_NH_GALLERY);
-        return gallery;
     }
 
     private LinearLayoutManager layoutManager;
@@ -330,7 +308,6 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        GalleryOpenGate.release();
         if (!units.isEmpty()) loadReadingProgress(generation.get());
     }
 
@@ -347,9 +324,7 @@ public class WorkDetailHostActivity extends BaseActivity {
         REQUESTS.execute(() -> {
             WorkDetailContent detail;
             try {
-                if (preloadedNhGallery != null)
-                    detail = NhentaiWorkDetailMapper.toContent(workKey, preloadedNhGallery);
-                else detail = detailLoaders.load(workKey, signal);
+                detail = detailLoaders.load(workKey, signal);
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
