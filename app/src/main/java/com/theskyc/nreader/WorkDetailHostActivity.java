@@ -216,6 +216,7 @@ public class WorkDetailHostActivity extends BaseActivity {
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+
         titleView = findViewById(R.id.gallery_title);
         descriptionView = findViewById(R.id.work_detail_description);
         descriptionToggle = findViewById(R.id.work_detail_description_toggle);
@@ -382,10 +383,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!units.isEmpty()) {
-            updateManualBookmarkAction();
-            loadReadingProgress(generation.get());
-        }
+        if (!units.isEmpty()) loadReadingProgress(generation.get());
     }
 
     private void loadDetail() {
@@ -461,7 +459,6 @@ public class WorkDetailHostActivity extends BaseActivity {
                 }
                 stateView.setVisibility(View.GONE);
                 bindLocalFavoriteState();
-                updateManualBookmarkAction();
                 recycler.setVisibility(serialized ? View.VISIBLE : View.GONE);
                 loadReadingProgress(requestGeneration);
                 refreshDownloads();
@@ -528,15 +525,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         findViewById(R.id.favorite_manager).setEnabled(!favoriteMutationRunning);
         ((ImageView) findViewById(R.id.favorite_manager)).setImageResource(localFavorite
             ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
-    }
-
-    private void updateManualBookmarkAction() {
-        invalidateOptionsMenu();
-    }
-
-    private boolean isStandaloneWork() {
-        return workShape == DirectorySnapshot.WorkShape.STANDALONE
-            && units.size() == 1 && units.get(0).key().isDefaultUnit();
     }
 
     private void toggleLocalFavorite() {
@@ -835,19 +823,11 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.jm_detail, menu);
-        getMenuInflater().inflate(R.menu.work_detail, menu);
         return true;
     }
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
-        MenuItem manualBookmark = menu.findItem(R.id.manual_bookmark);
-        if (manualBookmark != null) {
-            boolean eligible = SourceId.NHENTAI.equals(workKey.sourceId()) && isStandaloneWork();
-            int page = eligible
-                ? Queries.ResumeTable.pageFromId(Integer.parseInt(workKey.nativeId())) : 0;
-            manualBookmark.setVisible(page > 0);
-        }
         MenuItem downloads = menu.findItem(R.id.jm_download_chapters);
         if (downloads != null) {
             downloads.setVisible(downloadStateLoaded && !units.isEmpty());
@@ -858,13 +838,6 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.manual_bookmark) {
-            if (SourceId.NHENTAI.equals(workKey.sourceId()) && isStandaloneWork()) {
-                int page = Queries.ResumeTable.pageFromId(Integer.parseInt(workKey.nativeId()));
-                if (page > 0) openReader(units.get(0), page);
-            }
-            return true;
-        }
         if (item.getItemId() == R.id.jm_download_chapters) {
             selectChaptersToDownload();
             return true;
