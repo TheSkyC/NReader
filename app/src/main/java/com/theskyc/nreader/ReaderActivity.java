@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
@@ -21,14 +23,15 @@ import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
 import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
-import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -85,6 +88,53 @@ public class ReaderActivity extends BaseActivity {
     @Override protected int getPortraitColumnCount() { return 1; }
     @Override protected int getLandscapeColumnCount() { return 1; }
     @Override protected void changeLayout(boolean landscape) { }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.reader_manual_bookmark, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem bookmark = menu.findItem(R.id.reader_manual_bookmark);
+        boolean available = hasManualBookmarkIdentity();
+        bookmark.setVisible(available);
+        if (available) {
+            int savedPage = Queries.ResumeTable.pageFromId(Integer.parseInt(currentUnit.workKey().nativeId()));
+            bookmark.setIcon(pageProgressReady && savedPage == pager.getCurrentItem() + 1
+                ? R.drawable.ic_bookmark : R.drawable.ic_bookmark_border);
+        }
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.reader_manual_bookmark) {
+            toggleManualBookmark();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private boolean hasManualBookmarkIdentity() {
+        return currentUnit != null && currentUnit.isDefaultUnit()
+            && SourceId.NHENTAI.equals(currentUnit.workKey().sourceId())
+            && currentUnit.workKey().nativeId().matches("[1-9][0-9]{0,8}");
+    }
+
+    private void toggleManualBookmark() {
+        if (!pageProgressReady || !hasManualBookmarkIdentity()) return;
+        toggleManualBookmarkAtPage(pager.getCurrentItem() + 1);
+    }
+
+    void toggleManualBookmarkAtPage(int page) {
+        if (!hasManualBookmarkIdentity() || page < 1) return;
+        int workId = Integer.parseInt(currentUnit.workKey().nativeId());
+        if (Queries.ResumeTable.pageFromId(workId) == page) Queries.ResumeTable.remove(workId);
+        else Queries.ResumeTable.insert(workId, page);
+        invalidateOptionsMenu();
+    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -183,6 +233,7 @@ public class ReaderActivity extends BaseActivity {
             ReaderSession current = session;
             if (pageProgressReady && current != null)
                 ReadingProgress.save(current.unitKey(), new ReadingPosition(position + 1, 0));
+            invalidateOptionsMenu();
         }
     };
 

@@ -383,6 +383,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        invalidateOptionsMenu();
         if (!units.isEmpty()) loadReadingProgress(generation.get());
     }
 
@@ -460,6 +461,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 stateView.setVisibility(View.GONE);
                 bindLocalFavoriteState();
                 recycler.setVisibility(serialized ? View.VISIBLE : View.GONE);
+                invalidateOptionsMenu();
                 loadReadingProgress(requestGeneration);
                 refreshDownloads();
                 openRequestedUnitIfReady();
@@ -823,11 +825,14 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.jm_detail, menu);
+        getMenuInflater().inflate(R.menu.work_detail, menu);
         return true;
     }
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem manualBookmark = menu.findItem(R.id.manual_bookmark);
+        if (manualBookmark != null) manualBookmark.setVisible(manualBookmarkPage() > 0);
         MenuItem downloads = menu.findItem(R.id.jm_download_chapters);
         if (downloads != null) {
             downloads.setVisible(downloadStateLoaded && !units.isEmpty());
@@ -838,11 +843,28 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.manual_bookmark) {
+            int page = manualBookmarkPage();
+            if (page > 0 && units.size() == 1) openReader(units.get(0), page);
+            return true;
+        }
         if (item.getItemId() == R.id.jm_download_chapters) {
             selectChaptersToDownload();
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    private int manualBookmarkPage() {
+        if (workKey == null || !SourceId.NHENTAI.equals(workKey.sourceId())
+            || !isStandaloneWork() || !workKey.nativeId().matches("[1-9][0-9]{0,8}")) return 0;
+        int page = Queries.ResumeTable.pageFromId(Integer.parseInt(workKey.nativeId()));
+        return page > 0 ? page : 0;
+    }
+
+    private boolean isStandaloneWork() {
+        return workShape == DirectorySnapshot.WorkShape.STANDALONE
+            && units.size() == 1 && units.get(0).key().isDefaultUnit();
     }
 
     private void selectChaptersToDownload() {
