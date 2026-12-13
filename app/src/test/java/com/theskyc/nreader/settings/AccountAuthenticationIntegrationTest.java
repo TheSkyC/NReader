@@ -11,6 +11,7 @@ import android.database.sqlite.SQLiteDatabase;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagDatabaseFixture;
 
@@ -111,6 +112,31 @@ public class AccountAuthenticationIntegrationTest {
         assertEquals(keyId, AuthStore.activeIdentity(application));
         repository.select(null);
         assertFalse(AuthStore.hasOnlineIdentity(application));
+    }
+
+    @Test public void activeJmSessionRequiresMatchingAccountAndSessionIdentities() throws Exception {
+        long expiry = System.currentTimeMillis() + 60_000;
+        String session = "{\"origin\":\"https://www.cdnhjk.net/\",\"userId\":42,"
+            + "\"username\":\"reader\",\"cookies\":[{\"name\":\"AVS\","
+            + "\"value\":\"opaque-session\",\"expiresAt\":" + expiry
+            + ",\"path\":\"/\",\"hostOnly\":false,\"secure\":true,\"httpOnly\":true}]}";
+        AccountVault.Account valid = new AccountVault.Account(SourceId.JMCOMIC, "jmcomic:42",
+            AccountVault.Type.PASSWORD, "reader", null, null, session, null,
+            Long.MAX_VALUE, Long.MAX_VALUE, false, 42, "reader", null);
+        assertTrue(repository.putAndSelect(valid, repository.identityGeneration()));
+        assertEquals(42, AccountRuntime.activeJmSession().userId());
+
+        AccountVault.Account mismatched = new AccountVault.Account(SourceId.JMCOMIC, "jmcomic:7",
+            AccountVault.Type.PASSWORD, "reader", null, null, session, null,
+            Long.MAX_VALUE, Long.MAX_VALUE, false, 7, "reader", null);
+        assertTrue(repository.putAndSelect(mismatched, repository.identityGeneration()));
+        assertNull(AccountRuntime.activeJmSession());
+
+        AccountVault.Account malformed = new AccountVault.Account(SourceId.JMCOMIC, "jmcomic:42",
+            AccountVault.Type.PASSWORD, "reader", null, null, "invalid-session", null,
+            Long.MAX_VALUE, Long.MAX_VALUE, false, 42, "reader", null);
+        assertTrue(repository.putAndSelect(malformed, repository.identityGeneration()));
+        assertNull(AccountRuntime.activeJmSession());
     }
 
     @Test public void successfulLoginStoresOnlyOptedInPasswordAndKeepsOtherAccounts() throws Exception {
