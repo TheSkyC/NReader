@@ -50,6 +50,9 @@ public class NhentaiWorkDetailMapperTest {
         assertNull(content.summaryFacts());
         assertTrue(content.categories().isEmpty());
         assertTrue(content.coverUrl().endsWith("cover-t.png"));
+        assertEquals(2, content.previewPages().size());
+        assertEquals(1L, content.previewPages().get(0).ordinal());
+        assertTrue(content.previewPages().get(0).imageUri().toString().endsWith("1t.png"));
     }
 
     @Test
@@ -68,6 +71,7 @@ public class NhentaiWorkDetailMapperTest {
         assertEquals(Collections.singletonList("Artist"), content.contributors());
         assertEquals(Collections.singletonList("Tag"), content.tags());
         assertEquals(Collections.singletonList("Manga"), content.categories());
+        assertEquals(2, content.previewPages().size());
     }
 
     @Test

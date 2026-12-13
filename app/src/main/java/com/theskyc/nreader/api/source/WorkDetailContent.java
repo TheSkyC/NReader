@@ -20,13 +20,14 @@ public final class WorkDetailContent {
     @NonNull private final List<String> categories;
     @Nullable private final CharSequence summaryFacts;
     @NonNull private final DirectorySnapshot directory;
+    @NonNull private final List<WorkDetailPreviewPage> previewPages;
 
     public WorkDetailContent(@NonNull WorkKey workKey, @NonNull String title,
                              @Nullable String description, @NonNull List<String> contributors,
                              @NonNull List<String> tags, @Nullable CharSequence summaryFacts,
                              @NonNull DirectorySnapshot directory) {
         this(workKey, title, null, description, contributors, tags,
-            Collections.emptyList(), summaryFacts, directory);
+            Collections.emptyList(), summaryFacts, directory, Collections.emptyList());
     }
 
     public WorkDetailContent(@NonNull WorkKey workKey, @NonNull String title,
@@ -35,7 +36,7 @@ public final class WorkDetailContent {
                              @Nullable CharSequence summaryFacts,
                              @NonNull DirectorySnapshot directory) {
         this(workKey, title, coverUrl, description, contributors, tags,
-            Collections.emptyList(), summaryFacts, directory);
+            Collections.emptyList(), summaryFacts, directory, Collections.emptyList());
     }
 
     public WorkDetailContent(@NonNull WorkKey workKey, @NonNull String title,
@@ -44,6 +45,17 @@ public final class WorkDetailContent {
                              @NonNull List<String> categories,
                              @Nullable CharSequence summaryFacts,
                              @NonNull DirectorySnapshot directory) {
+        this(workKey, title, coverUrl, description, contributors, tags, categories,
+            summaryFacts, directory, Collections.emptyList());
+    }
+
+    public WorkDetailContent(@NonNull WorkKey workKey, @NonNull String title,
+                             @Nullable String coverUrl, @Nullable String description,
+                             @NonNull List<String> contributors, @NonNull List<String> tags,
+                             @NonNull List<String> categories,
+                             @Nullable CharSequence summaryFacts,
+                             @NonNull DirectorySnapshot directory,
+                             @NonNull List<WorkDetailPreviewPage> previewPages) {
         this.workKey = Objects.requireNonNull(workKey, "workKey");
         this.title = Objects.requireNonNull(title, "title");
         this.coverUrl = coverUrl;
@@ -53,6 +65,8 @@ public final class WorkDetailContent {
         this.categories = immutableCopy(categories, "categories");
         this.summaryFacts = summaryFacts;
         this.directory = Objects.requireNonNull(directory, "directory");
+        this.previewPages = Collections.unmodifiableList(new ArrayList<>(
+            Objects.requireNonNull(previewPages, "previewPages")));
         if (!workKey.equals(directory.workKey())) {
             throw new IllegalArgumentException("Directory belongs to another work");
         }
@@ -78,4 +92,5 @@ public final class WorkDetailContent {
     @NonNull public List<String> categories() { return categories; }
     @Nullable public CharSequence summaryFacts() { return summaryFacts; }
     @NonNull public DirectorySnapshot directory() { return directory; }
+    @NonNull public List<WorkDetailPreviewPage> previewPages() { return previewPages; }
 }

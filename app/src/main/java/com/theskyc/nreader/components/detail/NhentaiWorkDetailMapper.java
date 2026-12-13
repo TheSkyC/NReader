@@ -14,6 +14,8 @@ import com.theskyc.nreader.api.source.UnitAccess;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.api.source.WorkDetailPreviewPage;
+import android.net.Uri;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,7 +65,18 @@ public final class NhentaiWorkDetailMapper {
             DirectorySnapshot.WorkShape.STANDALONE, Collections.singletonList(readingUnit));
         String coverUrl = gallery instanceof Gallery && ((Gallery) gallery).getCover() != null
             ? ((Gallery) gallery).getCover().toString() : null;
+        List<WorkDetailPreviewPage> previewPages = new ArrayList<>();
+        if (gallery instanceof Gallery && !gallery.getGalleryData().isIncomplete()) {
+            List<com.theskyc.nreader.api.components.Page> pages =
+                gallery.getGalleryData().getPages();
+            int previewCount = Math.min(12, pages.size());
+            for (int index = 0; index < previewCount; index++) {
+                Uri imageUri = pages.get(index).getThumbnailPath();
+                if (imageUri != null && "https".equalsIgnoreCase(imageUri.getScheme()))
+                    previewPages.add(new WorkDetailPreviewPage(index + 1L, imageUri));
+            }
+        }
         return new WorkDetailContent(workKey, gallery.getTitle(), coverUrl, null,
-            contributors, tags, categories, null, directory);
+            contributors, tags, categories, null, directory, previewPages);
     }
 }

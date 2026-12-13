@@ -14,6 +14,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -32,14 +33,16 @@ import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.DirectorySnapshot;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
-import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailContent;
+import com.theskyc.nreader.api.source.WorkDetailPreviewPage;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
+import com.theskyc.nreader.adapters.WorkDetailPreviewAdapter;
+import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.components.directory.ReadingUnitRow;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresentation;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresenter;
@@ -118,6 +121,11 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Nullable private UnitKey requestedUnit;
     @Nullable private Integer requestedPage;
     private boolean requestedUnitOpened;
+    @Nullable private RecyclerView previewRecycler;
+    @Nullable private LinearLayoutManager previewLayoutManager;
+    private int restoredPreviewPosition;
+    private int restoredPreviewOffset;
+    private boolean restorePreviewPosition;
     private WorkDetailLoaderRegistry detailLoaders;
     private ReadingUnitAdapter adapter;
     private TextView titleView;
@@ -178,10 +186,22 @@ public class WorkDetailHostActivity extends BaseActivity {
             usingLocalFallback = savedInstanceState.getBoolean(LOCAL_FALLBACK_STATE);
             detailLoadedFromLocal = getIntent().getBooleanExtra(getPackageName() + ".ISLOCAL", false)
                 || usingLocalFallback;
+            restorePreviewPosition = workKey != null
+                && workKey.sourceId().value().equals(savedInstanceState.getString("detail.preview_source"))
+                && workKey.nativeId().equals(savedInstanceState.getString("detail.preview_work"));
+            restoredPreviewPosition = Math.max(0,
+                savedInstanceState.getInt("detail.preview_position", 0));
+            restoredPreviewOffset = savedInstanceState.getInt("detail.preview_offset", 0);
         }
         reverseChapters = savedInstanceState != null && savedInstanceState.getBoolean(REVERSE_CHAPTERS_STATE);
         descriptionExpanded = savedInstanceState != null
             && savedInstanceState.getBoolean(DESCRIPTION_EXPANDED_STATE);
+        RecyclerView preview = findViewById(R.id.work_detail_preview_pages);
+        LinearLayoutManager previewManager = new LinearLayoutManager(this,
+            LinearLayoutManager.HORIZONTAL, false);
+        preview.setLayoutManager(previewManager);
+        previewRecycler = preview;
+        previewLayoutManager = previewManager;
         if (savedInstanceState != null) {
             restoreChapterId = savedInstanceState.getString(CHAPTER_ANCHOR_ID_STATE);
             restoreChapterPosition = savedInstanceState.getInt(CHAPTER_ANCHOR_POSITION_STATE,
@@ -309,6 +329,15 @@ public class WorkDetailHostActivity extends BaseActivity {
         outState.putBoolean(LOCAL_FALLBACK_STATE, usingLocalFallback);
         outState.putBoolean(REVERSE_CHAPTERS_STATE, reverseChapters);
         outState.putBoolean(DESCRIPTION_EXPANDED_STATE, descriptionExpanded);
+        if (previewRecycler != null && previewLayoutManager != null && workKey != null) {
+            int position = previewLayoutManager.findFirstVisibleItemPosition();
+            View previewFirst = position < 0 ? null : previewLayoutManager.findViewByPosition(position);
+            outState.putInt("detail.preview_position", Math.max(0, position));
+            outState.putInt("detail.preview_offset", previewFirst == null ? 0
+                : previewLayoutManager.getDecoratedTop(previewFirst) - previewRecycler.getPaddingTop());
+            outState.putString("detail.preview_source", workKey.sourceId().value());
+            outState.putString("detail.preview_work", workKey.nativeId());
+        }
         int firstVisible = layoutManager == null ? RecyclerView.NO_POSITION
             : layoutManager.findFirstVisibleItemPosition();
         View firstView = firstVisible < 0 || layoutManager == null
@@ -408,6 +437,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 bindMetadata(authorsView, loadedDetail.contributors(), R.string.work_detail_artists_label, ", ");
                 bindMetadata(tagsView, loadedDetail.tags(), R.string.work_detail_tags_label, " · ");
                 bindMetadata(categoriesView, loadedDetail.categories(), R.string.work_detail_category_label, " · ");
+                bindPreviewSection(loadedDetail.previewPages(), requestGeneration);
                 WorkDetailHeaderPresenter.bind(findViewById(R.id.master),
                     new WorkDetailHeaderPresentation(loadedDetail.title(), loadedDetail.summaryFacts(), null, null, false));
                 int oldSize = units.size();
@@ -435,6 +465,35 @@ public class WorkDetailHostActivity extends BaseActivity {
                 openRequestedUnitIfReady();
             });
         });
+    }
+
+    private void bindPreviewSection(@NonNull List<WorkDetailPreviewPage> previewPages,
+                                    int requestGeneration) {
+        LinearLayout section = findViewById(R.id.work_detail_preview_section);
+        if (previewPages.isEmpty()) {
+            section.setVisibility(View.GONE);
+            previewRecycler = null;
+            previewLayoutManager = null;
+            return;
+        }
+        RecyclerView preview = findViewById(R.id.work_detail_preview_pages);
+        LinearLayoutManager manager = new LinearLayoutManager(this,
+            LinearLayoutManager.HORIZONTAL, false);
+        preview.setLayoutManager(manager);
+        preview.setAdapter(new WorkDetailPreviewAdapter(previewPages, page -> {
+            if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+            UnitKey unit = UnitKey.defaultUnit(workKey);
+            ReadingUnit readingUnit = findUnit(unit);
+            if (readingUnit != null) openReader(readingUnit, Math.toIntExact(page));
+        }));
+        section.setVisibility(View.VISIBLE);
+        previewRecycler = preview;
+        previewLayoutManager = manager;
+        if (restorePreviewPosition) {
+            manager.scrollToPositionWithOffset(
+                Math.min(restoredPreviewPosition, previewPages.size() - 1), restoredPreviewOffset);
+            restorePreviewPosition = false;
+        }
     }
 
     @Nullable
