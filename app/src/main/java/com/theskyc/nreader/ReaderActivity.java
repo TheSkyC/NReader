@@ -64,6 +64,7 @@ public class ReaderActivity extends BaseActivity {
     private ViewPager2 pager;
     private TextView indicator;
     private MaterialButton nextChapterButton;
+    private MaterialButton previousChapterButton;
     private View stateView;
     private ProgressBar stateProgress;
     private TextView stateError;
@@ -141,6 +142,7 @@ public class ReaderActivity extends BaseActivity {
         pager = findViewById(R.id.reader_pages);
         indicator = findViewById(R.id.reader_indicator);
         nextChapterButton = findViewById(R.id.reader_next_unit);
+        previousChapterButton = findViewById(R.id.reader_previous_unit);
         stateView = findViewById(R.id.reader_state);
         stateProgress = findViewById(R.id.reader_progress);
         stateError = findViewById(R.id.reader_error);
@@ -152,6 +154,7 @@ public class ReaderActivity extends BaseActivity {
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
         nextChapterButton.setOnClickListener(view -> openNextChapter());
+        previousChapterButton.setOnClickListener(view -> openPreviousChapter());
         if (currentUnit == null) showPlanError();
         else resolveManifest();
     }
@@ -200,6 +203,7 @@ public class ReaderActivity extends BaseActivity {
         pageAdapter.showSession(null);
         updateIndicator(0);
         nextChapterButton.setVisibility(View.GONE);
+        previousChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {
             ReaderSession loadedSession;
@@ -268,18 +272,34 @@ public class ReaderActivity extends BaseActivity {
             position + 1, current.pageCount()));
         nextChapterButton.setVisibility(position == current.pageCount() - 1
             && unitIds != null && unitIndex + 1 < unitIds.size() ? View.VISIBLE : View.GONE);
+        previousChapterButton.setVisibility(position == 0
+            && unitIds != null && unitIndex > 0 ? View.VISIBLE : View.GONE);
     }
 
     private void openNextChapter() {
-        if (unitIds == null || unitTitles == null || unitIndex + 1 >= unitIds.size()
-            || unitIds.size() != unitTitles.size()) return;
-        unitIndex++;
+        openAdjacentChapter(1);
+    }
+
+    private void openPreviousChapter() {
+        openAdjacentChapter(-1);
+    }
+
+    private void openAdjacentChapter(int offset) {
+        if (unitIds == null || unitTitles == null || unitIds.size() != unitTitles.size()) return;
+        int targetIndex = adjacentUnitIndex(unitIndex, unitIds.size(), offset);
+        if (targetIndex < 0) return;
+        unitIndex = targetIndex;
         currentUnit = UnitKey.nativeUnit(currentUnit.workKey(), unitIds.get(unitIndex));
         unitTitle = unitTitles.get(unitIndex);
         initialPage = null;
         Toolbar toolbar = findViewById(R.id.reader_toolbar);
         toolbar.setTitle(unitTitle);
         resolveManifest();
+    }
+
+    static int adjacentUnitIndex(int currentIndex, int unitCount, int offset) {
+        int targetIndex = currentIndex + offset;
+        return targetIndex < 0 || targetIndex >= unitCount ? -1 : targetIndex;
     }
 
 }

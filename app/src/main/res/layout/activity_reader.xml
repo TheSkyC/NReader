@@ -69,6 +69,15 @@
         android:paddingStart="12dp"
         android:paddingEnd="12dp">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reader_previous_unit"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/reader_previous_unit"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/reader_indicator"
             android:layout_width="0dp"
@@ -84,7 +93,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
-            android:text="@string/next"
+            android:text="@string/reader_next_unit"
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>
