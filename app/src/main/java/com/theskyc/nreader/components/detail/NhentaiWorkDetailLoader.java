@@ -14,6 +14,7 @@ import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.local.LocalGallery;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -33,19 +34,26 @@ public final class NhentaiWorkDetailLoader implements SourceWorkDetailLoader {
                                   @Nullable Intent intent) throws IOException {
         if (intent != null) {
             String extra = context.getPackageName() + ".GALLERY";
-            Gallery seeded;
+            Object seeded;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                seeded = intent.getParcelableExtra(extra, Gallery.class);
+                seeded = intent.getParcelableExtra(extra, android.os.Parcelable.class);
             } else {
                 //noinspection deprecation
-                Object parcelable = intent.getParcelableExtra(extra);
-                seeded = parcelable instanceof Gallery ? (Gallery) parcelable : null;
+                seeded = intent.getParcelableExtra(extra);
             }
-            if (seeded != null) {
-                if (seeded.getId() <= 0 || !Integer.toString(seeded.getId()).equals(workKey.nativeId()))
+            if (seeded instanceof LocalGallery) {
+                LocalGallery local = (LocalGallery) seeded;
+                if (local.getId() <= 0 || !Integer.toString(local.getId()).equals(workKey.nativeId()))
+                    throw new IOException("Seeded NH local identity does not match its route");
+                signal.throwIfCanceled();
+                return NhentaiWorkDetailMapper.toContent(workKey, local);
+            }
+            Gallery gallery = seeded instanceof Gallery ? (Gallery) seeded : null;
+            if (gallery != null) {
+                if (gallery.getId() <= 0 || !Integer.toString(gallery.getId()).equals(workKey.nativeId()))
                     throw new IOException("Seeded NH detail identity does not match its route");
                 signal.throwIfCanceled();
-                return NhentaiWorkDetailMapper.toContent(workKey, seeded);
+                if (!gallery.getGalleryData().isIncomplete()) return NhentaiWorkDetailMapper.toContent(workKey, gallery);
             }
         }
         return load(workKey, signal);

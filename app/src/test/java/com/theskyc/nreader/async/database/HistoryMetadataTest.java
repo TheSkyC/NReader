@@ -68,4 +68,29 @@ public class HistoryMetadataTest {
             assertFalse(Queries.HistoryTable.getHistory().get(0).hasCompleteHistoryMetadata());
         }
     }
+
+    @Test
+    public void detailHistoryPlaceholderDoesNotHideLaterMetadata() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            helper.getWritableDatabase();
+            Global.initFromShared(context);
+            long openedAt = Queries.HistoryTable.addGallery(SimpleGallery.historyEntry("Title", 123));
+            SimpleGallery restored = Queries.HistoryTable.getHistory().get(0);
+            assertEquals("Title", restored.getTitle());
+            assertTrue(restored.hasCompleteHistoryMetadata());
+
+            String detail = "{\"id\":123,\"media_id\":1,\"num_pages\":1,\"title\":{\"pretty\":\"Title\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+                + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}],"
+                + "\"tags\":[{\"id\":7,\"name\":\"Artist\",\"type\":\"artist\"}]}";
+            SimpleGallery confirmed = new Gallery(context, detail, null, false).toSimpleGallery();
+            assertTrue(Queries.HistoryTable.updateMetadata(confirmed,
+                Queries.HistoryTable.generation(), openedAt));
+            assertEquals("Artist", Queries.HistoryTable.getHistory().get(0)
+                .getTags().getTag(TagType.ARTIST, 0).getName());
+        }
+    }
 }

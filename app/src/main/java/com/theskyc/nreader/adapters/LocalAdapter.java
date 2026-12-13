@@ -22,12 +22,15 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.LocalActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.local.LocalSortType;
 import com.theskyc.nreader.files.LocalDownloadState;
 import com.theskyc.nreader.async.converters.CreatePdfOrZip;
@@ -248,7 +251,9 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
         LocalGallery ent = new LocalGallery(directory);
         ent.calculateSizes();
         new Thread(() -> {
-            Intent intent = new Intent(context, GalleryActivity.class);
+            Intent intent = new Intent(context, WorkDetailHostActivity.class);
+            new WorkDetailRoute(new WorkKey(SourceId.NHENTAI, Integer.toString(ent.getId())), null, null)
+                .writeTo(intent);
             intent.putExtra(context.getPackageName() + ".GALLERY", ent);
             intent.putExtra(context.getPackageName() + ".ISLOCAL", true);
             context.runOnUiThread(() -> context.startActivity(intent));

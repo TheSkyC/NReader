@@ -161,6 +161,15 @@ public class SimpleGallery extends GenericGallery {
         this.tags = tags;
     }
 
+    @NonNull
+    public static SimpleGallery historyEntry(@NonNull String title, int id) {
+        if (id <= 0) throw new IllegalArgumentException("History identity must be positive");
+        SimpleGallery entry = new SimpleGallery(title, id, 0,
+            Uri.parse("https://t1." + Utility.getHost() + "/"), Language.UNKNOWN, null);
+        entry.historyMetadataComplete = true;
+        return entry;
+    }
+
     public SimpleGallery(Gallery gallery) {
         title = gallery.getTitle();
         mediaId = gallery.getMediaId();
