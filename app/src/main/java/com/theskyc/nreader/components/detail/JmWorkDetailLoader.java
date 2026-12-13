@@ -7,10 +7,11 @@ import android.os.CancellationSignal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.source.DirectorySnapshot;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkKey;
-import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -39,10 +40,13 @@ public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
         JmComicSource source = JmComicSource.create(Global.getClient(context), AccountRuntime.activeJmSession());
         JmAlbumDetail detail = source.detail(workKey.nativeId(), cancellationSignal);
         if (detail == null) return null;
-        int unitCount = detail.directory().units().size();
-        CharSequence facts = context.getString(R.string.jmcomic_stats_format,
-            formatCount(detail.views()), formatCount(detail.likes()),
-            formatCount(detail.comments()), unitCount);
+        String views = formatCount(detail.views());
+        String likes = formatCount(detail.likes());
+        String comments = formatCount(detail.comments());
+        CharSequence facts = detail.directory().workShape() == DirectorySnapshot.WorkShape.SERIALIZED
+            ? context.getString(R.string.jmcomic_stats_format, views, likes, comments,
+                detail.directory().units().size())
+            : context.getString(R.string.jmcomic_standalone_stats_format, views, likes, comments);
         return new WorkDetailContent(detail.workKey(), detail.title(), detail.description(),
             detail.authors(), detail.tags(), facts,
             detail.directory());
