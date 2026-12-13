@@ -7,6 +7,7 @@ import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.ApiKeyActivity;
 import com.theskyc.nreader.JmAccountLoginActivity;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.jm.JmAccountSession;
 import com.theskyc.nreader.settings.AccountVault;
 
 import org.junit.Test;
@@ -20,6 +21,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+
+import java.util.Collections;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -61,6 +64,30 @@ public class AccountSourceUiHandlersTest {
             .reauthenticationIntent(application, nhentaiAccount).getComponent().getClassName());
         assertEquals(JmAccountLoginActivity.class.getName(), jmcomic
             .reauthenticationIntent(application, jmcomicAccount).getComponent().getClassName());
+    }
+
+    @Test
+    public void jmSignInStateValidatesStoredSessionAndAccountIdentity() {
+        AccountSourceUiHandler jmcomic = AccountSourceUiHandlers.find(SourceId.JMCOMIC);
+        long expiry = System.currentTimeMillis() + 60_000;
+        String validSession = "{\"origin\":\"https://www.cdnhjk.net/\",\"userId\":42,"
+            + "\"username\":\"reader\",\"cookies\":[{\"name\":\"AVS\","
+            + "\"value\":\"opaque-session\",\"expiresAt\":" + expiry
+            + ",\"path\":\"/\",\"hostOnly\":false,\"secure\":true,\"httpOnly\":true}]}";
+
+        AccountVault.Account valid = new AccountVault.Account(SourceId.JMCOMIC, "jmcomic:42",
+            AccountVault.Type.PASSWORD, "reader", null, null, validSession, null,
+            Long.MAX_VALUE, Long.MAX_VALUE, false, 42, "reader", null);
+        AccountVault.Account malformed = new AccountVault.Account(SourceId.JMCOMIC, "jmcomic:42",
+            AccountVault.Type.PASSWORD, "reader", null, null, "invalid-session", null,
+            Long.MAX_VALUE, Long.MAX_VALUE, false, 42, "reader", null);
+        AccountVault.Account mismatched = new AccountVault.Account(SourceId.JMCOMIC, "jmcomic:7",
+            AccountVault.Type.PASSWORD, "reader", null, null, validSession, null,
+            Long.MAX_VALUE, Long.MAX_VALUE, false, 7, "reader", null);
+
+        assertFalse(jmcomic.needsSignIn(valid, System.currentTimeMillis()));
+        assertTrue(jmcomic.needsSignIn(malformed, System.currentTimeMillis()));
+        assertTrue(jmcomic.needsSignIn(mismatched, System.currentTimeMillis()));
     }
 
     @Test

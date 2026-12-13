@@ -85,9 +85,11 @@ public final class AccountRuntime {
 
     @Nullable public static JmAccountSession activeJmSession() {
         AccountVault.Account account = activeAccount(SourceId.JMCOMIC);
-        if (account == null || account.rejected || account.accessToken == null) return null;
+        if (account == null || account.rejected || account.accessToken == null || account.userId <= 0
+            || !account.id.equals("jmcomic:" + account.userId)) return null;
         try {
-            return JmAccountSession.restore(account.accessToken);
+            JmAccountSession session = JmAccountSession.restore(account.accessToken);
+            return session.userId() == account.userId ? session : null;
         } catch (IllegalArgumentException invalidSession) {
             LogUtility.w("Stored JM session is invalid");
             return null;

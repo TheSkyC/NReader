@@ -12,6 +12,7 @@ import com.theskyc.nreader.ApiKeyActivity;
 import com.theskyc.nreader.JmAccountLoginActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.jm.JmAccountSession;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.AccountVault;
 
@@ -85,7 +86,14 @@ public final class AccountSourceUiHandlers {
 
         @Override
         public boolean needsSignIn(@NonNull AccountVault.Account account, long now) {
-            return account.accessToken == null;
+            if (account.rejected || account.accessToken == null || account.accessToken.isEmpty()) return true;
+            try {
+                JmAccountSession session = JmAccountSession.restore(account.accessToken);
+                return session.userId() != account.userId
+                    || !account.id.equals("jmcomic:" + session.userId());
+            } catch (IllegalArgumentException invalidSession) {
+                return true;
+            }
         }
 
         @Nullable @Override public String avatarUrl(@NonNull AccountVault.Account account) { return null; }
