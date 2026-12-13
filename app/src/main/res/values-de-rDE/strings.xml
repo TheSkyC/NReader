@@ -927,4 +927,7 @@
     <string name="jmcomic_authors_format">Von %1$s</string>
     <string name="jmcomic_tags_format">Stichwörter · %1$s</string>
     <string name="source_picker_title">Quelle auswählen</string>
+    <string name="work_detail_artists_label">Künstler · %1$s</string>
+    <string name="work_detail_tags_label">Schlagwörter · %1$s</string>
+    <string name="work_detail_category_label">Kategorie · %1$s</string>
 </resources>

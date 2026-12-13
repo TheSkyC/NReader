@@ -11,6 +11,7 @@ import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.Before;
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.RuntimeEnvironment;
+import com.theskyc.nreader.async.database.DatabaseHelper;
 
 import java.util.Collections;
 
@@ -27,7 +29,10 @@ import java.util.Collections;
 public class NhentaiWorkDetailMapperTest {
     @Before
     public void initializeApplicationSettings() {
-        Global.initFromShared(RuntimeEnvironment.getApplication());
+        android.app.Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        DatabaseHelper database = new DatabaseHelper(application);
+        Queries.setDb(database.getWritableDatabase());
     }
 
     @Test
@@ -43,7 +48,26 @@ public class NhentaiWorkDetailMapperTest {
             Collections.singletonList(content.directory().units().get(0).key()));
         assertEquals(Long.valueOf(2), content.directory().units().get(0).pageCount());
         assertNull(content.summaryFacts());
+        assertTrue(content.categories().isEmpty());
         assertTrue(content.coverUrl().endsWith("cover-t.png"));
+    }
+
+    @Test
+    public void keepsGalleryCategoriesSeparateFromSearchTags() throws Exception {
+        Gallery gallery = new Gallery(null, "{\"id\":42,\"num_pages\":2,"
+            + "\"title\":{\"pretty\":\"Fixture\"},\"tags\":["
+            + "{\"id\":1,\"type\":\"artist\",\"name\":\"Artist\"},"
+            + "{\"id\":2,\"type\":\"tag\",\"name\":\"Tag\"},"
+            + "{\"id\":3,\"type\":\"category\",\"name\":\"Manga\"}],"
+            + "\"cover\":{\"path\":\"cover.png\",\"thumbnail\":\"cover-t.png\"},"
+            + "\"pages\":[{\"path\":\"1.png\",\"thumbnail\":\"1t.png\"},"
+            + "{\"path\":\"2.png\",\"thumbnail\":\"2t.png\"}]}", null, false);
+        WorkDetailContent content = NhentaiWorkDetailMapper.toContent(
+            new WorkKey(SourceId.NHENTAI, "42"), gallery);
+
+        assertEquals(Collections.singletonList("Artist"), content.contributors());
+        assertEquals(Collections.singletonList("Tag"), content.tags());
+        assertEquals(Collections.singletonList("Manga"), content.categories());
     }
 
     @Test

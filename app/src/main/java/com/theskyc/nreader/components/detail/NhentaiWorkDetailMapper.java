@@ -34,7 +34,12 @@ final class NhentaiWorkDetailMapper {
             for (Tag tag : gallery.getTags().retrieveForType(type)) contributors.add(tag.getName());
         }
         List<String> tags = new ArrayList<>();
-        for (Tag tag : gallery.getTags().getAllTagsList()) tags.add(tag.getName());
+        List<String> categories = new ArrayList<>();
+        for (Tag tag : gallery.getTags().getAllTagsList()) {
+            if (tag.getType() == TagType.ARTIST || tag.getType() == TagType.GROUP) continue;
+            if (tag.getType() == TagType.CATEGORY) categories.add(tag.getName());
+            else tags.add(tag.getName());
+        }
         UnitKey defaultUnit = UnitKey.defaultUnit(workKey);
         Long pageCount = gallery.getPageCount() > 0 ? (long) gallery.getPageCount() : null;
         ReadingUnit readingUnit = new ReadingUnit(defaultUnit, null, 0L, UnitAccess.AVAILABLE, pageCount);
@@ -42,6 +47,6 @@ final class NhentaiWorkDetailMapper {
             DirectorySnapshot.WorkShape.STANDALONE, Collections.singletonList(readingUnit));
         String coverUrl = gallery.getCover() == null ? null : gallery.getCover().toString();
         return new WorkDetailContent(workKey, gallery.getTitle(), coverUrl, null,
-            contributors, tags, null, directory);
+            contributors, tags, categories, null, directory);
     }
 }

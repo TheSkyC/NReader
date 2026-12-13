@@ -109,6 +109,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private TextView descriptionView;
     private TextView authorsView;
     private TextView tagsView;
+    private TextView categoriesView;
     private MaterialButton descriptionToggle;
     private MaterialSwitch chapterOrderSwitch;
     private ImageView coverView;
@@ -171,6 +172,7 @@ public class WorkDetailHostActivity extends BaseActivity {
         chapterOrderSwitch = findViewById(R.id.work_detail_chapter_order);
         authorsView = findViewById(R.id.work_detail_authors);
         tagsView = findViewById(R.id.work_detail_tags);
+        categoriesView = findViewById(R.id.work_detail_categories);
         coverView = findViewById(R.id.gallery_cover);
         stateView = findViewById(R.id.work_detail_state);
         progress = findViewById(R.id.work_detail_progress);
@@ -340,8 +342,9 @@ public class WorkDetailHostActivity extends BaseActivity {
                 WorkDetailHeaderPresenter.bindTitle(findViewById(R.id.master), detail.title());
                 bindDescription(detail.description());
                 if (detail.coverUrl() != null) loadCover(detail.coverUrl());
-                bindMetadata(authorsView, detail.contributors(), R.string.jmcomic_authors_format, ", ");
-                bindMetadata(tagsView, detail.tags(), R.string.jmcomic_tags_format, " · ");
+                bindMetadata(authorsView, detail.contributors(), R.string.work_detail_artists_label, ", ");
+                bindMetadata(tagsView, detail.tags(), R.string.work_detail_tags_label, " · ");
+                bindMetadata(categoriesView, detail.categories(), R.string.work_detail_category_label, " · ");
                 WorkDetailHeaderPresenter.bind(findViewById(R.id.master),
                     new WorkDetailHeaderPresentation(detail.title(), detail.summaryFacts(), null, null, false));
                 int oldSize = units.size();

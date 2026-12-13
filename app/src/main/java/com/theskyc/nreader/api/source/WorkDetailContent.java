@@ -17,6 +17,7 @@ public final class WorkDetailContent {
     @Nullable private final String description;
     @NonNull private final List<String> contributors;
     @NonNull private final List<String> tags;
+    @NonNull private final List<String> categories;
     @Nullable private final CharSequence summaryFacts;
     @NonNull private final DirectorySnapshot directory;
 
@@ -24,12 +25,23 @@ public final class WorkDetailContent {
                              @Nullable String description, @NonNull List<String> contributors,
                              @NonNull List<String> tags, @Nullable CharSequence summaryFacts,
                              @NonNull DirectorySnapshot directory) {
-        this(workKey, title, null, description, contributors, tags, summaryFacts, directory);
+        this(workKey, title, null, description, contributors, tags,
+            Collections.emptyList(), summaryFacts, directory);
     }
 
     public WorkDetailContent(@NonNull WorkKey workKey, @NonNull String title,
                              @Nullable String coverUrl, @Nullable String description,
                              @NonNull List<String> contributors, @NonNull List<String> tags,
+                             @Nullable CharSequence summaryFacts,
+                             @NonNull DirectorySnapshot directory) {
+        this(workKey, title, coverUrl, description, contributors, tags,
+            Collections.emptyList(), summaryFacts, directory);
+    }
+
+    public WorkDetailContent(@NonNull WorkKey workKey, @NonNull String title,
+                             @Nullable String coverUrl, @Nullable String description,
+                             @NonNull List<String> contributors, @NonNull List<String> tags,
+                             @NonNull List<String> categories,
                              @Nullable CharSequence summaryFacts,
                              @NonNull DirectorySnapshot directory) {
         this.workKey = Objects.requireNonNull(workKey, "workKey");
@@ -38,6 +50,7 @@ public final class WorkDetailContent {
         this.description = description;
         this.contributors = immutableCopy(contributors, "contributors");
         this.tags = immutableCopy(tags, "tags");
+        this.categories = immutableCopy(categories, "categories");
         this.summaryFacts = summaryFacts;
         this.directory = Objects.requireNonNull(directory, "directory");
         if (!workKey.equals(directory.workKey())) {
@@ -62,6 +75,7 @@ public final class WorkDetailContent {
     @Nullable public String description() { return description; }
     @NonNull public List<String> contributors() { return contributors; }
     @NonNull public List<String> tags() { return tags; }
+    @NonNull public List<String> categories() { return categories; }
     @Nullable public CharSequence summaryFacts() { return summaryFacts; }
     @NonNull public DirectorySnapshot directory() { return directory; }
 }

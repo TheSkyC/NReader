@@ -924,4 +924,7 @@
     <string name="jmcomic_authors_format">作者：%1$s</string>
     <string name="jmcomic_tags_format">タグ · %1$s</string>
     <string name="source_picker_title">ソースを選択</string>
+    <string name="work_detail_artists_label">作家 · %1$s</string>
+    <string name="work_detail_tags_label">タグ · %1$s</string>
+    <string name="work_detail_category_label">カテゴリー · %1$s</string>
 </resources>

@@ -933,4 +933,7 @@
     <string name="jmcomic_authors_format">Автор: %1$s</string>
     <string name="jmcomic_tags_format">Теги · %1$s</string>
     <string name="source_picker_title">Виберіть джерело</string>
+    <string name="work_detail_artists_label">Художники · %1$s</string>
+    <string name="work_detail_tags_label">Теги · %1$s</string>
+    <string name="work_detail_category_label">Категорія · %1$s</string>
 </resources>

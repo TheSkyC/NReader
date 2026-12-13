@@ -187,6 +187,9 @@
     <string name="parodies">原作</string>
     <string name="characters">角色</string>
     <string name="tags">標籤</string>
+    <string name="work_detail_artists_label">畫師 · %1$s</string>
+    <string name="work_detail_tags_label">標籤 · %1$s</string>
+    <string name="work_detail_category_label">分類 · %1$s</string>
     <string name="artists">繪師</string>
     <string name="groups">社團</string>
     <string name="languages">語言</string>
