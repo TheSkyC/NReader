@@ -12,12 +12,16 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.request.Request;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.HistoryActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.SimpleGallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.files.LocalDownloadState;
@@ -162,7 +166,9 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             if (!GalleryOpenGate.tryAcquire(ent.getId())) return;
             if (context instanceof MainActivity)
                 ((MainActivity) context).setIdOpenedGallery(ent.getId());
-            Intent intent = new Intent(context, GalleryActivity.class);
+            Intent intent = new Intent(context, WorkDetailHostActivity.class);
+            new WorkDetailRoute(new WorkKey(SourceId.NHENTAI, Integer.toString(ent.getId())), null, null)
+                .writeTo(intent);
             intent.putExtra(context.getPackageName() + ".GALLERY", ent);
             try {
                 context.startActivity(intent);

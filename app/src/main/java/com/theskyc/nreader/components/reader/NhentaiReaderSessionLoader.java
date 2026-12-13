@@ -9,6 +9,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.source.PageReference;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourcePageManifest;
@@ -23,17 +25,20 @@ import java.util.Objects;
 
 /** Builds a shared reader session from the requested NH default unit. */
 public final class NhentaiReaderSessionLoader implements SourceReaderSessionLoader {
+    @NonNull private final Context applicationContext;
     @Nullable private final NhentaiGalleryRepository galleries;
     @Nullable private final Gallery seededGallery;
     @Nullable private final GalleryFolder seededDirectory;
 
     public NhentaiReaderSessionLoader(@NonNull Context context) {
-        galleries = new NhentaiGalleryRepository(Objects.requireNonNull(context, "context"));
+        applicationContext = Objects.requireNonNull(context, "context").getApplicationContext();
+        galleries = new NhentaiGalleryRepository(applicationContext);
         seededGallery = null;
         seededDirectory = null;
     }
 
     NhentaiReaderSessionLoader(@NonNull Gallery gallery, @Nullable GalleryFolder directory) {
+        applicationContext = null;
         seededGallery = Objects.requireNonNull(gallery, "gallery");
         seededDirectory = directory == null ? gallery.getGalleryFolder() : directory;
         galleries = null;
@@ -80,5 +85,59 @@ public final class NhentaiReaderSessionLoader implements SourceReaderSessionLoad
             SourcePageManifest.Coverage.COMPLETE, pages);
         return new ReaderSession(unitKey, title, manifest,
             new NhentaiReaderPageAcquirer(gallery, directory));
+    }
+
+    @NonNull
+    @WorkerThread
+    public ReaderSession loadLocal(@NonNull UnitKey unitKey, @NonNull String title,
+                                   @NonNull CancellationSignal cancellationSignal) throws IOException {
+        if (!SourceId.NHENTAI.equals(unitKey.workKey().sourceId()) || !unitKey.isDefaultUnit())
+            throw new IllegalArgumentException("Expected the default NH reading unit");
+        cancellationSignal.throwIfCanceled();
+        final int galleryId;
+        try {
+            galleryId = Integer.parseInt(unitKey.workKey().nativeId());
+        } catch (NumberFormatException invalidId) {
+            throw new IOException("Invalid NH work identifier", invalidId);
+        }
+        java.io.File folder = com.theskyc.nreader.settings.Global.findGalleryFolder(
+            Objects.requireNonNull(applicationContext), galleryId);
+        cancellationSignal.throwIfCanceled();
+        if (folder == null || !folder.isDirectory()) throw new IOException("Local NH copy was not found");
+        LocalGallery local = new LocalGallery(folder);
+        if (!local.isValid() || local.getId() != galleryId
+            || !isManagedLocalCopy(folder, galleryId, cancellationSignal)) {
+            throw new IOException("Local NH copy is incomplete or invalid");
+        }
+        int pageCount = local.getPageCount();
+        if (pageCount <= 0) throw new IOException("Local NH copy has no readable pages");
+        ArrayList<PageReference> pages = new ArrayList<>(pageCount);
+        for (int index = 0; index < pageCount; index++) {
+            cancellationSignal.throwIfCanceled();
+            pages.add(new PageReference(index + 1L, null));
+        }
+        SourcePageManifest manifest = new SourcePageManifest(unitKey,
+            SourcePageManifest.Coverage.COMPLETE, pages);
+        return new ReaderSession(unitKey, title, manifest,
+            new NhentaiReaderPageAcquirer(local, local.getGalleryFolder(), true));
+    }
+
+    private boolean isManagedLocalCopy(@NonNull java.io.File folder, int galleryId,
+                                       @NonNull CancellationSignal cancellationSignal) {
+        try {
+            java.nio.file.Path candidate = folder.getCanonicalFile().toPath();
+            for (java.io.File root : com.theskyc.nreader.settings.Global.getUsableFolders(
+                Objects.requireNonNull(applicationContext))) {
+                cancellationSignal.throwIfCanceled();
+                java.io.File downloadRoot = new java.io.File(
+                    new java.io.File(root, com.theskyc.nreader.settings.Global.MAINFOLDER_NAME),
+                    com.theskyc.nreader.settings.Global.DOWNLOADFOLDER_NAME);
+                if (candidate.startsWith(downloadRoot.getCanonicalFile().toPath())
+                    && candidate.resolve("." + galleryId).toFile().isFile()) return true;
+            }
+        } catch (java.io.IOException | RuntimeException invalidPath) {
+            return false;
+        }
+        return false;
     }
 }

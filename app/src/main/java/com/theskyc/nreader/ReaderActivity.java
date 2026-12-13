@@ -50,6 +50,7 @@ public class ReaderActivity extends BaseActivity {
     private static final String UNIT_INDEX_STATE = "jm.reader.unit_index";
     private static final String UNIT_ID_STATE = "jm.reader.unit_id";
     private static final String UNIT_TITLE_STATE = "jm.reader.unit_title";
+    public static final String EXTRA_LOCAL_NH_COPY = "com.theskyc.nreader.reader.local_nh_copy";
 
     private final AtomicInteger generation = new AtomicInteger();
     private ReaderSessionLoaderRegistry sessionLoaders;
@@ -203,8 +204,15 @@ public class ReaderActivity extends BaseActivity {
         REQUESTS.execute(() -> {
             ReaderSession loadedSession;
             try {
-                loadedSession = sessionLoaders.require(requestedUnit.workKey().sourceId()).load(requestedUnit,
-                    requestUnitTitle == null ? "" : requestUnitTitle, signal);
+                com.theskyc.nreader.components.reader.SourceReaderSessionLoader loader =
+                    sessionLoaders.require(requestedUnit.workKey().sourceId());
+                if (getIntent().getBooleanExtra(EXTRA_LOCAL_NH_COPY, false)
+                    && loader instanceof com.theskyc.nreader.components.reader.NhentaiReaderSessionLoader) {
+                    loadedSession = ((com.theskyc.nreader.components.reader.NhentaiReaderSessionLoader) loader)
+                        .loadLocal(requestedUnit, requestUnitTitle == null ? "" : requestUnitTitle, signal);
+                } else {
+                    loadedSession = loader.load(requestedUnit, requestUnitTitle == null ? "" : requestUnitTitle, signal);
+                }
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())

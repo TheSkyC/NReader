@@ -2,6 +2,7 @@
 package com.theskyc.nreader.components.detail;
 
 import android.os.CancellationSignal;
+import android.content.Intent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,4 +22,12 @@ public interface SourceWorkDetailLoader {
     @WorkerThread
     WorkDetailContent load(@NonNull WorkKey workKey,
                            @NonNull CancellationSignal cancellationSignal) throws IOException;
+
+    @Nullable
+    @WorkerThread
+    default WorkDetailContent load(@NonNull WorkKey workKey,
+                                   @NonNull CancellationSignal cancellationSignal,
+                                   @Nullable Intent sourcePayload) throws IOException {
+        return load(workKey, cancellationSignal);
+    }
 }

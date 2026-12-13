@@ -4,6 +4,8 @@ package com.theskyc.nreader.components.detail;
 import androidx.annotation.NonNull;
 
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.components.GenericGallery;
+import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.source.DirectorySnapshot;
@@ -19,33 +21,48 @@ import java.util.List;
 import java.util.Objects;
 
 /** Maps NH's resolved gallery record to the shared work-detail contract. */
-final class NhentaiWorkDetailMapper {
+public final class NhentaiWorkDetailMapper {
     private NhentaiWorkDetailMapper() { }
 
     @NonNull
-    static WorkDetailContent toContent(@NonNull WorkKey workKey, @NonNull Gallery gallery) {
+    public static WorkDetailContent toContent(@NonNull WorkKey workKey, @NonNull Gallery gallery) {
+        return map(workKey, gallery);
+    }
+
+    @NonNull
+    public static WorkDetailContent toContent(@NonNull WorkKey workKey, @NonNull LocalGallery gallery) {
+        return map(workKey, gallery);
+    }
+
+    @NonNull
+    private static WorkDetailContent map(@NonNull WorkKey workKey,
+                                         @NonNull GenericGallery gallery) {
         Objects.requireNonNull(workKey, "workKey");
         Objects.requireNonNull(gallery, "gallery");
         if (gallery.getId() <= 0 || !Integer.toString(gallery.getId()).equals(workKey.nativeId())) {
             throw new IllegalArgumentException("Gallery identity does not match the requested work");
         }
         List<String> contributors = new ArrayList<>();
-        for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP}) {
-            for (Tag tag : gallery.getTags().retrieveForType(type)) contributors.add(tag.getName());
-        }
         List<String> tags = new ArrayList<>();
         List<String> categories = new ArrayList<>();
-        for (Tag tag : gallery.getTags().getAllTagsList()) {
-            if (tag.getType() == TagType.ARTIST || tag.getType() == TagType.GROUP) continue;
-            if (tag.getType() == TagType.CATEGORY) categories.add(tag.getName());
-            else tags.add(tag.getName());
+        if (gallery.hasGalleryData()) {
+            for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP}) {
+                for (Tag tag : gallery.getGalleryData().getTags().retrieveForType(type))
+                    contributors.add(tag.getName());
+            }
+            for (Tag tag : gallery.getGalleryData().getTags().getAllTagsList()) {
+                if (tag.getType() == TagType.ARTIST || tag.getType() == TagType.GROUP) continue;
+                if (tag.getType() == TagType.CATEGORY) categories.add(tag.getName());
+                else tags.add(tag.getName());
+            }
         }
         UnitKey defaultUnit = UnitKey.defaultUnit(workKey);
         Long pageCount = gallery.getPageCount() > 0 ? (long) gallery.getPageCount() : null;
         ReadingUnit readingUnit = new ReadingUnit(defaultUnit, null, 0L, UnitAccess.AVAILABLE, pageCount);
         DirectorySnapshot directory = new DirectorySnapshot(workKey, DirectorySnapshot.Coverage.COMPLETE,
             DirectorySnapshot.WorkShape.STANDALONE, Collections.singletonList(readingUnit));
-        String coverUrl = gallery.getCover() == null ? null : gallery.getCover().toString();
+        String coverUrl = gallery instanceof Gallery && ((Gallery) gallery).getCover() != null
+            ? ((Gallery) gallery).getCover().toString() : null;
         return new WorkDetailContent(workKey, gallery.getTitle(), coverUrl, null,
             contributors, tags, categories, null, directory);
     }

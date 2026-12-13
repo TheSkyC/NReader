@@ -70,7 +70,7 @@ public class Global {
     private static LocaleList notificationChannelLocales;
     public static final String MAINFOLDER_NAME = "NReader";
     public static final String READER_TAP_ACTION_KEY = "reader_tap_action";
-    private static final String DOWNLOADFOLDER_NAME = "Download";
+    public static final String DOWNLOADFOLDER_NAME = "Download";
     private static final String SCREENFOLDER_NAME = "Screen";
     private static final String PDFFOLDER_NAME = "PDF";
     private static final String UPDATEFOLDER_NAME = "Update";

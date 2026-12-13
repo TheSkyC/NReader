@@ -2,14 +2,18 @@
 package com.theskyc.nreader.components.detail;
 
 import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
 import android.os.CancellationSignal;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.api.components.Gallery;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -17,9 +21,34 @@ import java.util.Objects;
 /** Adapts resolved NH detail records to the shared work-detail model. */
 public final class NhentaiWorkDetailLoader implements SourceWorkDetailLoader {
     private final NhentaiGalleryRepository galleries;
+    private final Context context;
 
     public NhentaiWorkDetailLoader(@NonNull Context context) {
-        galleries = new NhentaiGalleryRepository(Objects.requireNonNull(context, "context"));
+        this.context = Objects.requireNonNull(context, "context").getApplicationContext();
+        galleries = new NhentaiGalleryRepository(this.context);
+    }
+
+    @Nullable @Override
+    public WorkDetailContent load(@NonNull WorkKey workKey, @NonNull CancellationSignal signal,
+                                  @Nullable Intent intent) throws IOException {
+        if (intent != null) {
+            String extra = context.getPackageName() + ".GALLERY";
+            Gallery seeded;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                seeded = intent.getParcelableExtra(extra, Gallery.class);
+            } else {
+                //noinspection deprecation
+                Object parcelable = intent.getParcelableExtra(extra);
+                seeded = parcelable instanceof Gallery ? (Gallery) parcelable : null;
+            }
+            if (seeded != null) {
+                if (seeded.getId() <= 0 || !Integer.toString(seeded.getId()).equals(workKey.nativeId()))
+                    throw new IOException("Seeded NH detail identity does not match its route");
+                signal.throwIfCanceled();
+                return NhentaiWorkDetailMapper.toContent(workKey, seeded);
+            }
+        }
+        return load(workKey, signal);
     }
 
     @NonNull @Override public SourceId sourceId() { return SourceId.NHENTAI; }

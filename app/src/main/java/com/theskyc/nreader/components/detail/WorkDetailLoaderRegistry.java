@@ -35,14 +35,22 @@ public final class WorkDetailLoaderRegistry {
     @NonNull
     public WorkDetailContent load(@NonNull WorkKey workKey,
                                   @NonNull CancellationSignal cancellationSignal) throws IOException {
+        return load(workKey, cancellationSignal, null);
+    }
+
+    @NonNull
+    public WorkDetailContent load(@NonNull WorkKey workKey,
+                                  @NonNull CancellationSignal cancellationSignal,
+                                  android.content.Intent sourcePayload) throws IOException {
         Objects.requireNonNull(workKey, "workKey");
         SourceWorkDetailLoader loader = loaders.get(workKey.sourceId());
         if (loader == null) throw new IOException("No detail provider is available for this source");
-        WorkDetailContent content = loader.load(workKey, cancellationSignal);
+        WorkDetailContent content = loader.load(workKey, cancellationSignal, sourcePayload);
         if (content == null) throw new IOException("Work was not found");
         if (!workKey.equals(content.workKey())) {
             throw new IOException("Detail provider returned a different work");
         }
         return content;
     }
+
 }

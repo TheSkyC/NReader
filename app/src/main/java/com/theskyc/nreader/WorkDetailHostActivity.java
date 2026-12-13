@@ -36,11 +36,13 @@ import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.components.directory.ReadingUnitAdapter;
 import com.theskyc.nreader.components.directory.ReadingUnitRow;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresentation;
 import com.theskyc.nreader.components.detail.WorkDetailHeaderPresenter;
 import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
+import com.theskyc.nreader.components.detail.NhentaiWorkDetailMapper;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
@@ -99,6 +101,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private boolean downloadRefreshRunning;
     private boolean downloadRefreshRequested;
     private WorkKey workKey;
+    private boolean usingLocalFallback;
     private DirectorySnapshot.WorkShape workShape = DirectorySnapshot.WorkShape.UNKNOWN;
     @Nullable private UnitKey requestedUnit;
     @Nullable private Integer requestedPage;
@@ -110,6 +113,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private TextView authorsView;
     private TextView tagsView;
     private TextView categoriesView;
+    private MaterialButton readFromStartButton;
     private MaterialButton descriptionToggle;
     private MaterialSwitch chapterOrderSwitch;
     private ImageView coverView;
@@ -173,6 +177,10 @@ public class WorkDetailHostActivity extends BaseActivity {
         authorsView = findViewById(R.id.work_detail_authors);
         tagsView = findViewById(R.id.work_detail_tags);
         categoriesView = findViewById(R.id.work_detail_categories);
+        readFromStartButton = findViewById(R.id.gallery_read_from_start);
+        readFromStartButton.setOnClickListener(view -> {
+            if (!units.isEmpty()) openReader(displayUnit(0));
+        });
         coverView = findViewById(R.id.gallery_cover);
         stateView = findViewById(R.id.work_detail_state);
         progress = findViewById(R.id.work_detail_progress);
@@ -197,7 +205,8 @@ public class WorkDetailHostActivity extends BaseActivity {
         findViewById(R.id.id_num).setVisibility(View.GONE);
         String initialTitle = getIntent().getStringExtra(EXTRA_TITLE);
         if (initialTitle != null) titleView.setText(initialTitle);
-        loadCover(getIntent().getStringExtra(EXTRA_COVER_URL));
+        String coverUrl = getIntent().getStringExtra(EXTRA_COVER_URL);
+        if (coverUrl != null) loadCover(coverUrl);
         descriptionToggle.setOnClickListener(view -> toggleDescription());
         chapterOrderSwitch.setChecked(reverseChapters);
         chapterOrderSwitch.setOnCheckedChangeListener((button, checked) -> setChapterOrder(checked));
@@ -328,32 +337,42 @@ public class WorkDetailHostActivity extends BaseActivity {
         REQUESTS.execute(() -> {
             WorkDetailContent detail;
             try {
-                detail = detailLoaders.load(workKey, signal);
+                WorkDetailContent loaded = loadWorkDetail(signal);
+                detail = loaded;
+                if (loaded == null) throw new IOException("Work detail was not found");
             } catch (IOException | RuntimeException failure) {
+                LocalGallery localFallback = findLocalFallback(signal);
+                if (localFallback != null) {
+                    detail = NhentaiWorkDetailMapper.toContent(workKey, localFallback);
+                    usingLocalFallback = true;
+                } else {
                 runOnUiThread(() -> {
                     if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
                         showError(failure);
                 });
                 return;
+                }
             }
+            WorkDetailContent loadedDetail = detail;
             runOnUiThread(() -> {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
                 requestSignal = null;
-                WorkDetailHeaderPresenter.bindTitle(findViewById(R.id.master), detail.title());
-                bindDescription(detail.description());
-                if (detail.coverUrl() != null) loadCover(detail.coverUrl());
-                bindMetadata(authorsView, detail.contributors(), R.string.work_detail_artists_label, ", ");
-                bindMetadata(tagsView, detail.tags(), R.string.work_detail_tags_label, " · ");
-                bindMetadata(categoriesView, detail.categories(), R.string.work_detail_category_label, " · ");
+                WorkDetailHeaderPresenter.bindTitle(findViewById(R.id.master), loadedDetail.title());
+                bindDescription(loadedDetail.description());
+                if (loadedDetail.coverUrl() != null) loadCover(loadedDetail.coverUrl());
+                if (usingLocalFallback && !units.isEmpty()) loadLocalCover();
+                bindMetadata(authorsView, loadedDetail.contributors(), R.string.work_detail_artists_label, ", ");
+                bindMetadata(tagsView, loadedDetail.tags(), R.string.work_detail_tags_label, " · ");
+                bindMetadata(categoriesView, loadedDetail.categories(), R.string.work_detail_category_label, " · ");
                 WorkDetailHeaderPresenter.bind(findViewById(R.id.master),
-                    new WorkDetailHeaderPresentation(detail.title(), detail.summaryFacts(), null, null, false));
+                    new WorkDetailHeaderPresentation(loadedDetail.title(), loadedDetail.summaryFacts(), null, null, false));
                 int oldSize = units.size();
                 units.clear();
                 if (oldSize > 0) adapter.notifyItemRangeRemoved(0, oldSize);
                 int start = units.size();
-                units.addAll(detail.directory().units());
+                units.addAll(loadedDetail.directory().units());
                 adapter.notifyItemRangeInserted(start, units.size() - start);
-                workShape = detail.directory().workShape();
+                workShape = loadedDetail.directory().workShape();
                 restoreChapterPosition();
                 boolean serialized = isSerializedWork();
                 chapterOrderSwitch.setVisibility(serialized && units.size() > 1 ? View.VISIBLE : View.GONE);
@@ -370,6 +389,66 @@ public class WorkDetailHostActivity extends BaseActivity {
                 openRequestedUnitIfReady();
             });
         });
+    }
+
+    @Nullable
+    private WorkDetailContent loadWorkDetail(@NonNull CancellationSignal signal) throws IOException {
+        return detailLoaders.load(workKey, signal, getIntent());
+    }
+
+    @Nullable
+    private LocalGallery findLocalFallback(@NonNull CancellationSignal signal) {
+        if (!SourceId.NHENTAI.equals(workKey.sourceId())) return null;
+        final int galleryId;
+        try {
+            galleryId = Integer.parseInt(workKey.nativeId());
+        } catch (NumberFormatException invalidId) {
+            return null;
+        }
+        if (galleryId <= 0) return null;
+        signal.throwIfCanceled();
+        java.io.File folder = com.theskyc.nreader.settings.Global.findGalleryFolder(
+            getApplicationContext(), galleryId);
+        signal.throwIfCanceled();
+        if (folder == null || !folder.isDirectory()) return null;
+        LocalGallery local = new LocalGallery(folder);
+        if (!local.isValid() || local.getId() != galleryId) return null;
+        if (!isManagedLocalCopy(folder, galleryId, signal)) return null;
+        return local;
+    }
+
+    private boolean isManagedLocalCopy(@NonNull java.io.File folder, int galleryId,
+                                       @NonNull CancellationSignal signal) {
+        try {
+            java.nio.file.Path candidate = folder.getCanonicalFile().toPath();
+            for (java.io.File root : com.theskyc.nreader.settings.Global.getUsableFolders(getApplicationContext())) {
+                signal.throwIfCanceled();
+                java.io.File downloadRoot = new java.io.File(
+                    new java.io.File(root, com.theskyc.nreader.settings.Global.MAINFOLDER_NAME),
+                    com.theskyc.nreader.settings.Global.DOWNLOADFOLDER_NAME);
+                if (candidate.startsWith(downloadRoot.getCanonicalFile().toPath())
+                    && candidate.resolve("." + galleryId).toFile().isFile()) return true;
+            }
+        } catch (java.io.IOException | RuntimeException invalidPath) {
+            return false;
+        }
+        return false;
+    }
+
+    private void loadLocalCover() {
+        if (units.isEmpty()) return;
+        java.io.File folder = com.theskyc.nreader.settings.Global.findGalleryFolder(
+            getApplicationContext(), Integer.parseInt(workKey.nativeId()));
+        int galleryId = Integer.parseInt(workKey.nativeId());
+        if (folder == null || !isManagedLocalCopy(folder, galleryId, new CancellationSignal())) return;
+        LocalGallery local = new LocalGallery(folder);
+        java.io.File cover = local.getPage(1);
+        if (cover == null || !cover.isFile()) return;
+        coverView.setVisibility(View.VISIBLE);
+        RequestManager images = GlideX.with(coverView);
+        if (images != null) images.load(cover).centerCrop()
+            .placeholder(R.drawable.ic_image_placeholder)
+            .error(R.drawable.ic_image_placeholder).into(coverView);
     }
 
     private void loadCover(@Nullable String coverUrl) {
@@ -477,18 +556,17 @@ public class WorkDetailHostActivity extends BaseActivity {
                 unitProgress.put(snapshot.unitKey, snapshot.position);
             }
             adapter.notifyDataSetChanged();
-            if (!units.isEmpty()) {
-                ReadingUnit firstUnit = displayUnit(0);
-                String readLabel = getString(R.string.gallery_start_reading);
-                bindHeaderActions(new WorkDetailHeaderPresentation.Action(readLabel, readLabel,
-                    true, view -> openReader(firstUnit)), null);
-            }
+            if (!units.isEmpty()) bindStartReadingAction();
             ReadingProgress.UnitSnapshot latest = positions.isEmpty() ? null : positions.get(0);
             if (latest == null) return;
             ReadingUnit latestUnit = findUnit(latest.unitKey);
-            if (latestUnit == null) return;
+            if (latestUnit == null) {
+                bindStartReadingAction();
+                return;
+            }
             if (!isSerializedWork()) {
                 String continueLabel = getString(R.string.gallery_continue_page, latest.position.page);
+                readFromStartButton.setVisibility(View.VISIBLE);
                 bindHeaderActions(new WorkDetailHeaderPresentation.Action(continueLabel, continueLabel,
                     true, view -> openReader(latestUnit)), null);
                 return;
@@ -502,9 +580,19 @@ public class WorkDetailHostActivity extends BaseActivity {
                 ? new WorkDetailHeaderPresentation.Action(getString(R.string.gallery_read_from_start),
                     getString(R.string.gallery_read_from_start), true, view -> openReader(firstUnit))
                 : null;
+            readFromStartButton.setVisibility(View.GONE);
             bindHeaderActions(new WorkDetailHeaderPresentation.Action(continueLabel, continueLabel,
                 true, view -> openReader(latestUnit)), secondary);
         }));
+    }
+
+    private void bindStartReadingAction() {
+        if (units.isEmpty()) return;
+        readFromStartButton.setVisibility(View.GONE);
+        ReadingUnit firstUnit = displayUnit(0);
+        String readLabel = getString(R.string.gallery_start_reading);
+        bindHeaderActions(new WorkDetailHeaderPresentation.Action(readLabel, readLabel,
+            true, view -> openReader(firstUnit)), null);
     }
 
     private void bindHeaderActions(@Nullable WorkDetailHeaderPresentation.Action primary,
@@ -785,6 +873,8 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     private void openReader(@NonNull ReadingUnit unit, @Nullable Integer requestedPage) {
         Intent intent = new Intent(this, ReaderActivity.class);
+        if (usingLocalFallback && SourceId.NHENTAI.equals(workKey.sourceId()))
+            intent.putExtra(ReaderActivity.EXTRA_LOCAL_NH_COPY, true);
         intent.putExtra(ReaderActivity.EXTRA_WORK_ID, unit.key().workKey().nativeId());
         if (unit.key().isDefaultUnit()) intent.removeExtra(ReaderActivity.EXTRA_UNIT_ID);
         else intent.putExtra(ReaderActivity.EXTRA_UNIT_ID, unit.key().nativeId());
