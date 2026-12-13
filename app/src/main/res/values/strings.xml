@@ -381,8 +381,6 @@
     <string name="share">Share</string>
     <string name="image">Image</string>
     <string name="next">Next</string>
-    <string name="reader_previous_unit">Previous chapter</string>
-    <string name="reader_next_unit">Next chapter</string>
     <string name="create_pdf">Create PDF</string>
     <string name="created_pdf">PDF created</string>
     <string name="error_pdf">Could not create PDF</string>

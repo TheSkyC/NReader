@@ -242,8 +242,6 @@
     <string name="share">分享</string>
     <string name="image">图片</string>
     <string name="next">下一个</string>
-    <string name="reader_previous_unit">上一章</string>
-    <string name="reader_next_unit">下一章</string>
     <string name="create_pdf">创建 PDF</string>
     <string name="created_pdf">PDF 创建成功</string>
     <string name="error_pdf">创建 PDF 时出错</string>
