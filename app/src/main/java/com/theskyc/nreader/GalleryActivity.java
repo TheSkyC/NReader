@@ -51,6 +51,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.adapters.GalleryAdapter;
 import com.theskyc.nreader.adapters.CommentAdapter;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.comments.CommentsFetcher;
@@ -61,6 +62,9 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -631,7 +635,9 @@ public class GalleryActivity extends BaseActivity {
 
     public void openLocalFallback() {
         if (!hasLocalFallback() || !GalleryOpenGate.tryAcquire(gallery.getId())) return;
-        Intent intent = new Intent(this, GalleryActivity.class);
+        Intent intent = new Intent(this, WorkDetailHostActivity.class);
+        new WorkDetailRoute(new WorkKey(SourceId.NHENTAI, Integer.toString(localFallbackGallery.getId())), null, null)
+            .writeTo(intent);
         intent.putExtra(getPackageName() + ".GALLERY", localFallbackGallery);
         intent.putExtra(getPackageName() + ".ISLOCAL", true);
         try {

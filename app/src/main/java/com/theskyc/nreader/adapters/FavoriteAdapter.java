@@ -13,11 +13,13 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.FavoriteActivity;
-import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.R;
-import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.AsyncCursorQuery;
 import com.theskyc.nreader.components.GalleryOpenGate;
@@ -109,10 +111,11 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
 
     private void startGallery(Gallery ent) {
         if (!GalleryOpenGate.tryAcquire(ent.getId())) return;
-        Intent intent = new Intent(activity, GalleryActivity.class);
+        Intent intent = new Intent(activity, WorkDetailHostActivity.class);
         LogUtility.d(ent + "");
-        intent.putExtra(activity.getPackageName() + ".GALLERY",
-            ent.getGalleryData().isIncomplete() ? new SimpleGallery(ent) : ent);
+        new WorkDetailRoute(new WorkKey(SourceId.NHENTAI, Integer.toString(ent.getId())), null, null)
+            .writeTo(intent);
+        intent.putExtra(activity.getPackageName() + ".GALLERY", ent);
         intent.putExtra(activity.getPackageName() + ".UNKNOWN", true);
         try {
             activity.startActivity(intent);

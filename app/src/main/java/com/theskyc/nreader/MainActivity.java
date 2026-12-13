@@ -63,6 +63,7 @@ import com.google.android.material.button.MaterialButton;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.navigation.NavigationView;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
@@ -70,6 +71,8 @@ import com.theskyc.nreader.adapters.ListAdapter;
 import com.theskyc.nreader.api.AccountSearchTags;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
@@ -167,7 +170,9 @@ public class MainActivity extends BaseActivity
         @Override
         public void onSuccess(List<GenericGallery> galleries) {
             Gallery g = galleries.size() == 1 ? (Gallery) galleries.get(0) : Gallery.emptyGallery();
-            Intent intent = new Intent(MainActivity.this, GalleryActivity.class);
+            Intent intent = new Intent(MainActivity.this, WorkDetailHostActivity.class);
+            new WorkDetailRoute(new WorkKey(SourceId.NHENTAI, Integer.toString(g.getId())), null, null)
+                .writeTo(intent);
             LogUtility.d(g.toString());
             intent.putExtra(getPackageName() + ".GALLERY", g);
             runOnUiThread(() -> {

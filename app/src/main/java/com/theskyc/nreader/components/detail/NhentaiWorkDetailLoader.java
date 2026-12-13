@@ -53,7 +53,8 @@ public final class NhentaiWorkDetailLoader implements SourceWorkDetailLoader {
                 if (gallery.getId() <= 0 || !Integer.toString(gallery.getId()).equals(workKey.nativeId()))
                     throw new IOException("Seeded NH detail identity does not match its route");
                 signal.throwIfCanceled();
-                if (!gallery.getGalleryData().isIncomplete()) return NhentaiWorkDetailMapper.toContent(workKey, gallery);
+                if (!gallery.getGalleryData().isIncomplete() || gallery.getPageCount() > 0)
+                    return NhentaiWorkDetailMapper.toContent(workKey, gallery);
             }
         }
         return load(workKey, signal);

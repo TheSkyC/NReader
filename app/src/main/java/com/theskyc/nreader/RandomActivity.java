@@ -15,6 +15,9 @@ import androidx.appcompat.widget.Toolbar;
 
 import com.theskyc.nreader.api.RandomLoader;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -81,7 +84,9 @@ public class RandomActivity extends GeneralActivity {
 
         thumbnail.setOnClickListener(v -> {
             if (loadedGallery != null) {
-                Intent intent = new Intent(RandomActivity.this, GalleryActivity.class);
+                Intent intent = new Intent(RandomActivity.this, WorkDetailHostActivity.class);
+                new WorkDetailRoute(new WorkKey(SourceId.NHENTAI,
+                    Integer.toString(loadedGallery.getId())), null, null).writeTo(intent);
                 intent.putExtra(RandomActivity.this.getPackageName() + ".GALLERY", loadedGallery);
                 RandomActivity.this.startActivity(intent);
             }

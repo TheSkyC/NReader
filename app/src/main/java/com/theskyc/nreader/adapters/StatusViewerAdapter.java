@@ -13,9 +13,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
@@ -66,8 +69,10 @@ public class StatusViewerAdapter extends RecyclerView.Adapter<GenericAdapter.Vie
         });
         holder.layout.setOnClickListener(v -> {
             //Global.setLoadedGallery(ent);
-            Intent intent = new Intent(context, GalleryActivity.class);
+            Intent intent = new Intent(context, WorkDetailHostActivity.class);
             LogUtility.d(ent + "");
+            new WorkDetailRoute(new WorkKey(SourceId.NHENTAI, Integer.toString(ent.getId())), null, null)
+                .writeTo(intent);
             intent.putExtra(context.getPackageName() + ".GALLERY", ent);
             context.startActivity(intent);
         });

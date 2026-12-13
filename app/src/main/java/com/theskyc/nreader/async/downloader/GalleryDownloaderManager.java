@@ -10,9 +10,13 @@ import android.net.Uri;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
-import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.WorkDetailHostActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.NotificationSettings;
 
@@ -110,8 +114,11 @@ public class GalleryDownloaderManager {
     }
 
     private PendingIntent createCompletionIntent(int completionId) {
-        Intent notifyIntent = new Intent(context, GalleryActivity.class);
-        notifyIntent.putExtra(context.getPackageName() + ".GALLERY", downloaderV2.localGallery());
+        LocalGallery localGallery = downloaderV2.localGallery();
+        Intent notifyIntent = new Intent(context, WorkDetailHostActivity.class);
+        new WorkDetailRoute(new WorkKey(SourceId.NHENTAI,
+            Integer.toString(localGallery.getId())), null, null).writeTo(notifyIntent);
+        notifyIntent.putExtra(context.getPackageName() + ".GALLERY", localGallery);
         notifyIntent.putExtra(context.getPackageName() + ".ISLOCAL", true);
         notifyIntent.setAction(context.getPackageName() + ".DOWNLOAD_COMPLETE." + downloaderV2.getId());
         return PendingIntent.getActivity(
