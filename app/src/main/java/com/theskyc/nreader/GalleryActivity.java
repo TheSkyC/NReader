@@ -65,6 +65,7 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -335,23 +336,16 @@ public class GalleryActivity extends BaseActivity {
         int id = galleryIdFromLink(data);
         int page = galleryPageFromLink(data);
         if (id > 0 && page >= 0) {
-            zoom = page;
-            InspectorV3.galleryInspector(this, id, new InspectorV3.DefaultInspectorResponse() {
-                @Override
-                public void onSuccess(List<GenericGallery> galleries) {
-                    if (!galleries.isEmpty()) {
-                        if (Intent.ACTION_VIEW.equals(getIntent().getAction())
-                            && OnboardingState.shouldShow(GalleryActivity.this)) {
-                            OnboardingState.complete(GalleryActivity.this);
-                        }
-                        Intent intent = new Intent(GalleryActivity.this, GalleryActivity.class);
-                        intent.putExtra(getPackageName() + ".GALLERY", galleries.get(0));
-                        intent.putExtra(getPackageName() + ".ZOOM", zoom);
-                        startActivity(intent);
-                    }
-                    finish();
-                }
-            }).start();
+            WorkKey workKey = new WorkKey(SourceId.NHENTAI, Integer.toString(id));
+            Intent intent = new Intent(this, WorkDetailHostActivity.class);
+            UnitKey unitKey = UnitKey.defaultUnit(workKey);
+            new WorkDetailRoute(workKey, page > 0 ? unitKey : null,
+                page > 0 ? page : null).writeTo(intent);
+            if (Intent.ACTION_VIEW.equals(getIntent().getAction())
+                && OnboardingState.shouldShow(GalleryActivity.this))
+                OnboardingState.complete(GalleryActivity.this);
+            startActivity(intent);
+            finish();
             return true;
         }
         return false;
