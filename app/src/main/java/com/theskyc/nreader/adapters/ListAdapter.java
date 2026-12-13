@@ -16,6 +16,10 @@ import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.HistoryActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.WorkDetailHostActivity;
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.GenericGallery;
@@ -162,8 +166,15 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             if (!GalleryOpenGate.tryAcquire(ent.getId())) return;
             if (context instanceof MainActivity)
                 ((MainActivity) context).setIdOpenedGallery(ent.getId());
-            Intent intent = new Intent(context, GalleryActivity.class);
-            intent.putExtra(context.getPackageName() + ".GALLERY", ent);
+            Intent intent;
+            if (context instanceof MainActivity && ent.getId() > 0) {
+                intent = new Intent(context, WorkDetailHostActivity.class);
+                new WorkDetailRoute(new WorkKey(SourceId.NHENTAI,
+                    Integer.toString(ent.getId())), null, null).writeTo(intent);
+            } else {
+                intent = new Intent(context, GalleryActivity.class);
+                intent.putExtra(context.getPackageName() + ".GALLERY", ent);
+            }
             try {
                 context.startActivity(intent);
             } catch (RuntimeException error) {
