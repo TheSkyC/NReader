@@ -29,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.source.ReadingUnit;
+import com.theskyc.nreader.api.source.DirectorySnapshot;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
@@ -98,6 +99,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private boolean downloadRefreshRunning;
     private boolean downloadRefreshRequested;
     private WorkKey workKey;
+    private DirectorySnapshot.WorkShape workShape = DirectorySnapshot.WorkShape.UNKNOWN;
     @Nullable private UnitKey requestedUnit;
     @Nullable private Integer requestedPage;
     private boolean requestedUnitOpened;
@@ -348,8 +350,10 @@ public class WorkDetailHostActivity extends BaseActivity {
                 int start = units.size();
                 units.addAll(detail.directory().units());
                 adapter.notifyItemRangeInserted(start, units.size() - start);
+                workShape = detail.directory().workShape();
                 restoreChapterPosition();
-                chapterOrderSwitch.setVisibility(units.size() > 1 ? View.VISIBLE : View.GONE);
+                boolean serialized = isSerializedWork();
+                chapterOrderSwitch.setVisibility(serialized && units.size() > 1 ? View.VISIBLE : View.GONE);
                 if (!units.isEmpty()) {
                     ReadingUnit firstUnit = displayUnit(0);
                     String readLabel = getString(R.string.gallery_start_reading);
@@ -357,7 +361,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                         true, view -> openReader(firstUnit)), null);
                 }
                 stateView.setVisibility(View.GONE);
-                recycler.setVisibility(View.VISIBLE);
+                recycler.setVisibility(serialized ? View.VISIBLE : View.GONE);
                 loadReadingProgress(requestGeneration);
                 refreshDownloads();
                 openRequestedUnitIfReady();
@@ -480,7 +484,7 @@ public class WorkDetailHostActivity extends BaseActivity {
             if (latest == null) return;
             ReadingUnit latestUnit = findUnit(latest.unitKey);
             if (latestUnit == null) return;
-            if (latest.unitKey.isDefaultUnit()) {
+            if (!isSerializedWork()) {
                 String continueLabel = getString(R.string.gallery_continue_page, latest.position.page);
                 bindHeaderActions(new WorkDetailHeaderPresentation.Action(continueLabel, continueLabel,
                     true, view -> openReader(latestUnit)), null);
@@ -515,8 +519,13 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     private String unitTitle(ReadingUnit unit, int index) {
         String title = unit.title();
+        if (!isSerializedWork()) return titleView.getText().toString();
         return title == null || title.trim().isEmpty()
             ? getString(R.string.jmcomic_chapter_format, index + 1) : title;
+    }
+
+    private boolean isSerializedWork() {
+        return workShape == DirectorySnapshot.WorkShape.SERIALIZED;
     }
 
     @NonNull
@@ -553,7 +562,10 @@ public class WorkDetailHostActivity extends BaseActivity {
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem downloads = menu.findItem(R.id.jm_download_chapters);
-        if (downloads != null) downloads.setVisible(downloadStateLoaded && !units.isEmpty());
+        if (downloads != null) {
+            downloads.setVisible(downloadStateLoaded && !units.isEmpty());
+            if (!isSerializedWork()) downloads.setTitle(R.string.download_gallery);
+        }
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -567,6 +579,10 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void selectChaptersToDownload() {
+        if (!isSerializedWork()) {
+            if (!units.isEmpty()) enqueueChapters(Collections.singletonList(units.get(0)));
+            return;
+        }
         List<ReadingUnit> available = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for (int index = 0; index < units.size(); index++) {
@@ -776,14 +792,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 : getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
         }
         intent.putExtra(ReaderActivity.EXTRA_UNIT_TITLE, title);
-        boolean hasDefaultUnit = false;
-        for (ReadingUnit readingUnit : units) {
-            if (readingUnit.key().isDefaultUnit()) {
-                hasDefaultUnit = true;
-                break;
-            }
-        }
-        if (!hasDefaultUnit) {
+        if (isSerializedWork()) {
             ArrayList<String> unitIds = new ArrayList<>();
             ArrayList<String> unitTitles = new ArrayList<>();
             for (int index = 0; index < units.size(); index++) {
