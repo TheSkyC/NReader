@@ -54,6 +54,26 @@ public final class SourceWorkAdapter extends RecyclerView.Adapter<SourceWorkAdap
             .placeholder(R.drawable.ic_image_placeholder)
             .error(R.drawable.ic_image_placeholder)
             .into(holder.cover);
+        if (holder.flag.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams layoutParams =
+                (ViewGroup.MarginLayoutParams) holder.flag.getLayoutParams();
+            layoutParams.width = 0;
+            layoutParams.height = 0;
+            holder.flag.setLayoutParams(layoutParams);
+        }
+        View favorite = holder.layout.findViewById(R.id.gallery_favorite);
+        if (favorite != null) favorite.setVisibility(View.GONE);
+        View download = holder.layout.findViewById(R.id.gallery_local_files);
+        if (download != null) download.setVisibility(View.GONE);
+        View actions = holder.layout.findViewById(R.id.gallery_actions);
+        if (actions != null) actions.setVisibility(View.GONE);
+        holder.layout.setVisibility(View.VISIBLE);
+        holder.cover.setVisibility(View.VISIBLE);
+        holder.title.setVisibility(View.VISIBLE);
+        holder.author.setMaxLines(1);
+        holder.layout.setContentDescription(work.subtitle() == null
+            ? work.title() : holder.itemView.getContext().getString(
+                R.string.accounts_detail_format, work.title(), work.subtitle()));
         holder.layout.setOnClickListener(view -> listener.onWorkClick(work));
         holder.title.setOnClickListener(view -> holder.layout.performClick());
     }

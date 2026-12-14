@@ -50,7 +50,7 @@ public final class JmCatalogueDecoder {
             if (row == null) throw malformed();
             String id = JmAlbumDecoder.validatedId(row.opt("id"));
             if (!ids.add(id)) throw malformed();
-            String title = requiredText(row.opt("name"));
+            String title = displayText(requiredText(row.opt("name")));
             if (title.trim().isEmpty()) throw malformed();
             String author = optionalText(row.opt("author"));
             Uri cover = coverUri(id, imageOrigin);
@@ -90,6 +90,15 @@ public final class JmCatalogueDecoder {
     private static String requiredText(Object value) {
         if (!(value instanceof String)) throw malformed();
         return (String) value;
+    }
+
+    private static String displayText(String value) {
+        StringBuilder normalized = new StringBuilder(value.length());
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            normalized.append(Character.isISOControl(character) ? ' ' : character);
+        }
+        return normalized.toString().trim();
     }
 
     private static String optionalText(Object value) {

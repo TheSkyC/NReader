@@ -31,12 +31,14 @@ public final class SourcePicker {
             .setTitle(R.string.source_picker_title)
             .setSingleChoiceItems(sources, selectedIndex, (dialog, which) -> {
                 SourceId target = descriptors.get(which).id();
-                SourceSelectionStore.select(activity, target, registry);
                 dialog.dismiss();
                 if (target.equals(currentSource)) return;
                 if (activity instanceof MainActivity) ((MainActivity) activity).selectSource(target);
-                else activity.startActivity(new android.content.Intent(activity, MainActivity.class)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                else {
+                    SourceSelectionStore.select(activity, target, registry);
+                    activity.startActivity(new android.content.Intent(activity, MainActivity.class)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                }
             })
             .setNegativeButton(R.string.cancel, null)
             .show();

@@ -73,4 +73,14 @@ public class JmCatalogueDecoderTest {
         assertThrows(IllegalArgumentException.class, () -> JmCatalogueDecoder.decode(
             new JSONObject("{\"total\":0,\"content\":[]}"), 1, HttpUrl.get("http://images.example/")));
     }
+
+    @Test
+    public void normalizesControlCharactersInTitlesForSharedCards() throws JSONException {
+        JSONObject payload = new JSONObject(
+            "{\"total\":1,\"content\":[{\"id\":\"7\",\"name\":\"Title\\nwith line break\"}]}");
+
+        JmCataloguePage result = JmCatalogueDecoder.decode(payload, 1, IMAGE_ORIGIN);
+
+        assertEquals("Title with line break", result.page().items().get(0).title());
+    }
 }

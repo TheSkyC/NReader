@@ -249,7 +249,6 @@ public final class JmExploreFragment extends Fragment {
 
     public void activate() {
         if (recycler != null && workAdapter != null) {
-            ((MainActivity) requireActivity()).setRecyclerPaddingForJm(true);
             recycler.setAdapter(workAdapter);
             if (!active && scrollListener != null) recycler.addOnScrollListener(scrollListener);
             active = true;

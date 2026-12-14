@@ -9,17 +9,20 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceRegistry;
-import com.theskyc.nreader.components.detail.JmWorkDetailLoader;
 import com.theskyc.nreader.components.detail.NhentaiWorkDetailLoader;
+import com.theskyc.nreader.components.detail.JmWorkDetailLoader;
 import com.theskyc.nreader.components.detail.SourceWorkDetailLoader;
 import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
-import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
+import com.theskyc.nreader.components.explore.JmExploreProvider;
+import com.theskyc.nreader.components.explore.SourceExploreProvider;
 import com.theskyc.nreader.components.reader.NhentaiReaderSessionLoader;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
+import com.theskyc.nreader.components.reader.JmReaderSessionLoader;
 import com.theskyc.nreader.components.reader.SourceReaderSessionLoader;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 /** Supplies localized metadata for sources shipped in this application build. */
 public final class BundledSources {
@@ -42,6 +45,11 @@ public final class BundledSources {
     public static WorkDetailLoaderRegistry workDetailLoaders(@NonNull Context context) {
         return new WorkDetailLoaderRegistry(Arrays.<SourceWorkDetailLoader>asList(
             new NhentaiWorkDetailLoader(context), new JmWorkDetailLoader(context)));
+    }
+
+    @NonNull
+    public static List<SourceExploreProvider> exploreProviders(@NonNull Context context) {
+        return Collections.<SourceExploreProvider>singletonList(new JmExploreProvider(context));
     }
 
     @NonNull

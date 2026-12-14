@@ -45,7 +45,6 @@ import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.source.SourceId;
-import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -60,7 +59,6 @@ import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
-import com.theskyc.nreader.settings.SourceSelectionStore;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LogUtility;
@@ -85,6 +83,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class SearchActivity extends GeneralActivity {
+    static final String EXTRA_SOURCE_ID = "search.source_id";
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
     }
@@ -145,8 +144,8 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
-        jmSourceSearch = SourceSelectionStore.selected(this, BundledSources.registry(), SourceId.NHENTAI)
-            .equals(SourceId.JMCOMIC);
+        jmSourceSearch = SourceId.JMCOMIC.value().equals(
+            getIntent().getStringExtra(EXTRA_SOURCE_ID));
         restoreSearchExpanded = savedInstanceState != null
             ? savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false)
             : getIntent().getBooleanExtra(getPackageName() + FOCUS_SEARCH_EXTRA, false);
@@ -198,6 +197,7 @@ public class SearchActivity extends GeneralActivity {
         findViewById(R.id.search_submit).setEnabled(false);
         findViewById(R.id.search_clear_filters).setEnabled(false);
         if (jmSourceSearch) {
+            findViewById(R.id.view_groups).setVisibility(View.GONE);
             findViewById(R.id.groups).setVisibility(View.GONE);
             findViewById(R.id.search_active_filters).setVisibility(View.GONE);
         }
@@ -342,7 +342,7 @@ public class SearchActivity extends GeneralActivity {
         if (jmSourceSearch) {
             if (!query.isEmpty()) adapter.addHistory(query);
             Intent intent = new Intent(this, MainActivity.class)
-                .putExtra(JmExploreFragment.EXTRA_SEARCH_QUERY, query)
+                .putExtra(MainActivity.JM_SEARCH_QUERY_EXTRA, query)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(intent);
             finish();

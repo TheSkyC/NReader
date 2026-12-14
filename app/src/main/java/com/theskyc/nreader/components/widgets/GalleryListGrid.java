@@ -111,6 +111,7 @@ public final class GalleryListGrid implements View.OnLayoutChangeListener, Recyc
     private void updateCard(View card) {
         if (!(card instanceof ConstraintLayout)) return;
         View cover = card.findViewById(R.id.gallery_cover);
+        if (cover == null) cover = card.findViewById(R.id.image);
         View title = card.findViewById(R.id.title);
         View author = card.findViewById(R.id.gallery_author);
         if (cover == null || title == null || author == null) return;
