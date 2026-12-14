@@ -22,6 +22,7 @@ import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.files.SourceDownloadFiles;
 import com.theskyc.nreader.settings.Database;
+import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -73,7 +74,7 @@ public final class NhentaiReaderSessionLoader implements SourceReaderSessionLoad
                 ReaderSession localSession = new SourceDownloadFiles(applicationContext, downloaded).open(title);
                 if (localSession != null) return localSession;
             } catch (IOException invalidLocalCopy) {
-                com.theskyc.nreader.utility.LogUtility.w("A completed NH download failed local verification");
+                LogUtility.w("A completed NH download failed local verification");
             }
             SourceDownloadTaskStore.invalidateCompleted(database, downloaded, System.currentTimeMillis());
         }
