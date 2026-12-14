@@ -929,4 +929,6 @@
     <string name="jmcomic_authors_format">作者：%1$s</string>
     <string name="jmcomic_tags_format">標籤 · %1$s</string>
     <string name="source_picker_title">選擇來源</string>
+    <string name="source_picker_current">目前來源</string>
+    <string name="source_picker_row_accessibility">%1$s，%2$s</string>
 </resources>
