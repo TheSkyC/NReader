@@ -28,14 +28,14 @@ public class MainContentStateLayoutTest {
         assertEquals(View.GONE, noticeSlot.getVisibility());
         ConstraintLayout.LayoutParams feedbackParams =
             (ConstraintLayout.LayoutParams) root.findViewById(R.id.feedback_host_slot).getLayoutParams();
-        assertEquals(R.id.account_notice_slot, feedbackParams.topToBottom);
+        assertEquals(R.id.explore_sections_scroll, feedbackParams.topToBottom);
         assertEquals(R.id.page_switcher, feedbackParams.bottomToTop);
         View feedbackSlot = root.findViewById(R.id.feedback_host_slot);
         assertEquals(View.GONE, feedbackSlot.getVisibility());
         for (int id : new int[] {R.id.refresher, R.id.content_state, R.id.cached_content_indicator}) {
             ConstraintLayout.LayoutParams params =
                 (ConstraintLayout.LayoutParams) root.findViewById(id).getLayoutParams();
-            assertEquals(R.id.account_notice_slot, params.topToBottom);
+            assertEquals(R.id.explore_sections_scroll, params.topToBottom);
         }
         assertEquals(View.GONE, root.findViewById(R.id.content_state).getVisibility());
         View action = root.findViewById(R.id.content_state_action);
