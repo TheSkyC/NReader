@@ -112,6 +112,7 @@ import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.explore.JmExploreProvider;
 import com.theskyc.nreader.components.explore.SourceExplorePage;
 import com.theskyc.nreader.components.explore.SourceExploreProvider;
+import com.theskyc.nreader.components.explore.SourceExploreState;
 import com.theskyc.nreader.components.explore.SourceExploreSection;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -280,22 +281,12 @@ public class MainActivity extends BaseActivity
     private int cachedAppendPage = -1;
     private int cachedAppendCount;
     private PageSwitcher pageSwitcher;
-    private static final Executor JM_EXPLORE_REQUESTS = Executors.newSingleThreadExecutor();
+    private static final Executor SOURCE_EXPLORE_REQUESTS = Executors.newSingleThreadExecutor();
     private final LinkedHashMap<SourceId, SourceExploreProvider> exploreProviders = new LinkedHashMap<>();
+    private final LinkedHashMap<SourceId, SourceExploreState> exploreStates = new LinkedHashMap<>();
+    private final LinkedHashMap<SourceId, SourceWorkAdapter> exploreAdapters = new LinkedHashMap<>();
     private final LinkedHashMap<String, Integer> sectionButtonIds = new LinkedHashMap<>();
     @Nullable private MaterialButtonToggleGroup exploreSections;
-    private final AtomicInteger jmExploreGeneration = new AtomicInteger();
-    private final ArrayList<SourceWorkSummary> jmWorks = new ArrayList<>();
-    @Nullable private SourceWorkAdapter jmWorkAdapter;
-    @Nullable private CancellationSignal jmRequestSignal;
-    @Nullable private String jmContinuation;
-    private String jmSectionId = JmExploreProvider.LATEST_SECTION;
-    private String jmQuery = "";
-    private int jmPage = 1;
-    private int jmRestorePage = 1;
-    @Nullable private Parcelable jmExploreLayoutState;
-    private boolean jmLoading;
-    private boolean jmRequestFailed;
     @Nullable private Snackbar jmPageError;
     private String activeJmAccountId;
     private long activeJmAccountGeneration = -1;
@@ -350,12 +341,6 @@ public class MainActivity extends BaseActivity
         if (savedInstanceState != null) {
             nhentaiExploreLayoutState = BundleCompat.getParcelable(savedInstanceState,
                 NHENTAI_EXPLORE_LAYOUT_STATE, Parcelable.class);
-            jmExploreLayoutState = savedInstanceState.getParcelable("main.explore.layout.jmcomic");
-            jmPage = Math.max(1, savedInstanceState.getInt("main.explore.page.jmcomic", 1));
-            jmRestorePage = jmPage;
-            jmQuery = savedInstanceState.getString("main.explore.query.jmcomic", "");
-            jmSectionId = savedInstanceState.getString("main.explore.section.jmcomic",
-                JmExploreProvider.LATEST_SECTION);
         }
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
@@ -392,6 +377,7 @@ public class MainActivity extends BaseActivity
 
         manageDrawer();
         initializeSourceContent();
+        restoreSourceExploreState(savedInstanceState);
         setActivityTitle();
         if (pendingSharedLinks != null) {
             List<Uri> links = pendingSharedLinks;
@@ -411,7 +397,7 @@ public class MainActivity extends BaseActivity
         if (firstTime) checkUpdate();
         if (inspector != null) {
             if (modeType == ModeType.NORMAL && selectedSource.equals(SourceId.JMCOMIC)) {
-                if (jmRestorePage > 1) restoreJmCatalogue();
+                if (exploreState(SourceId.JMCOMIC).restorePage > 1) restoreExploreSource(SourceId.JMCOMIC);
                 else refreshJmCatalogue();
             } else if (modeType != ModeType.NORMAL || selectedSource.equals(SourceId.NHENTAI)) {
                 nhentaiInitialLoadStarted = modeType == ModeType.NORMAL;
@@ -454,12 +440,7 @@ public class MainActivity extends BaseActivity
         if (modeType == ModeType.NORMAL) saveExploreLayoutState(selectedSource);
         if (nhentaiExploreLayoutState != null)
             outState.putParcelable(NHENTAI_EXPLORE_LAYOUT_STATE, nhentaiExploreLayoutState);
-        if (jmExploreLayoutState != null)
-            outState.putParcelable("main.explore.layout.jmcomic", jmExploreLayoutState);
-        int loadedJmPages = Math.max(jmRestorePage, Math.max(jmPage, previousJmPage()));
-        outState.putInt("main.explore.page.jmcomic", loadedJmPages);
-        outState.putString("main.explore.query.jmcomic", jmQuery);
-        outState.putString("main.explore.section.jmcomic", jmSectionId);
+        saveSourceExploreStates(outState);
         if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
             outState.putString(STARTUP_UPDATE_PROMPT_STATE, updatePromptDialog.getVersion());
         } else if (restoringUpdatePrompt != null) {
@@ -482,13 +463,43 @@ public class MainActivity extends BaseActivity
         }
     }
 
-    private int previousJmPage() {
-        if (jmContinuation == null) return 0;
-        try {
-            return Math.max(0, Integer.parseInt(jmContinuation) - 1);
-        } catch (NumberFormatException invalidContinuation) {
-            return jmPage;
+    private void restoreSourceExploreState(@Nullable Bundle savedInstanceState) {
+        if (savedInstanceState == null) return;
+        for (SourceExploreState state : exploreStates.values()) {
+            String sourceKey = state.sourceId.value();
+            state.layoutState = savedInstanceState.getParcelable("main.explore.layout." + sourceKey);
+            state.page = Math.max(1, savedInstanceState.getInt("main.explore.page." + sourceKey, 1));
+            state.restorePage = state.page;
+            state.query = savedInstanceState.getString("main.explore.query." + sourceKey, "");
+            state.sectionId = savedInstanceState.getString("main.explore.section." + sourceKey,
+                defaultExploreSection(state.sourceId));
         }
+    }
+
+    private void saveSourceExploreStates(@NonNull Bundle outState) {
+        for (SourceExploreState state : exploreStates.values()) {
+            String sourceKey = state.sourceId.value();
+            if (state.layoutState != null)
+                outState.putParcelable("main.explore.layout." + sourceKey, state.layoutState);
+            outState.putInt("main.explore.page." + sourceKey,
+                Math.max(state.restorePage, Math.max(state.page, previousExplorePage(state))));
+            outState.putString("main.explore.query." + sourceKey, state.query);
+            outState.putString("main.explore.section." + sourceKey, state.sectionId);
+        }
+    }
+
+    private int previousExplorePage(@NonNull SourceExploreState state) {
+        if (state.continuation == null) return 0;
+        try {
+            return Math.max(0, Integer.parseInt(state.continuation) - 1);
+        } catch (NumberFormatException invalidContinuation) {
+            return state.page;
+        }
+    }
+
+    private String defaultExploreSection(@NonNull SourceId source) {
+        SourceExploreProvider provider = exploreProviders.get(source);
+        return provider == null || provider.sections().isEmpty() ? "" : provider.sections().get(0).id();
     }
 
     @Override
@@ -499,7 +510,7 @@ public class MainActivity extends BaseActivity
             || !SourceId.JMCOMIC.equals(selectedSource)) return;
         String query = intent.getStringExtra(JM_SEARCH_QUERY_EXTRA);
         useNormalMode();
-        jmQuery = query == null ? "" : query;
+        exploreState(SourceId.JMCOMIC).query = query == null ? "" : query;
         SourceSelectionStore.select(this, SourceId.JMCOMIC, BundledSources.registry());
         selectedSource = SourceId.JMCOMIC;
         applySelectedSource();
@@ -966,11 +977,23 @@ public class MainActivity extends BaseActivity
             if (exploreProviders.put(provider.sourceId(), provider) != null)
                 throw new IllegalStateException("Duplicate Explore provider: " + provider.sourceId());
         }
-        jmWorkAdapter = new SourceWorkAdapter(jmWorks, this::openSourceWork);
+        for (SourceExploreProvider provider : exploreProviders.values()) {
+            SourceExploreState state = new SourceExploreState(provider.sourceId());
+            state.sectionId = defaultExploreSection(provider.sourceId());
+            exploreStates.put(provider.sourceId(), state);
+            exploreAdapters.put(provider.sourceId(), new SourceWorkAdapter(state.works, this::openSourceWork));
+        }
         exploreSections = findViewById(R.id.explore_sections);
         bindExploreSections();
         exploreSections.addOnButtonCheckedListener(this::onExploreSectionChecked);
         applySelectedSource();
+    }
+
+    @NonNull
+    private SourceExploreState exploreState(@NonNull SourceId source) {
+        SourceExploreState state = exploreStates.get(source);
+        if (state == null) throw new IllegalStateException("Explore provider is not registered: " + source);
+        return state;
     }
 
     private void bindExploreSections() {
@@ -1011,20 +1034,20 @@ public class MainActivity extends BaseActivity
     }
 
     private String exploreSectionFor(@NonNull SourceId source) {
-        if (SourceId.JMCOMIC.equals(source)) return jmSectionId;
-        return "";
+        return exploreState(source).sectionId;
     }
 
     private void setExploreSectionFor(@NonNull SourceId source, @NonNull String sectionId) {
-        if (SourceId.JMCOMIC.equals(source)) jmSectionId = sectionId;
+        exploreState(source).sectionId = sectionId;
     }
 
     private void resetExploreSource(@NonNull SourceId source) {
-        if (SourceId.JMCOMIC.equals(source)) refreshJmCatalogue();
+        refreshExploreSource(source, false);
     }
 
     public void selectSource(@NonNull SourceId source) {
         if (modeType != ModeType.NORMAL || selectedSource.equals(source)) return;
+        if (!exploreProviders.containsKey(source)) return;
         dismissJmPageError();
         saveExploreLayoutState(selectedSource);
         SourceSelectionStore.select(this, source, BundledSources.registry());
@@ -1032,21 +1055,24 @@ public class MainActivity extends BaseActivity
             nhentaiPageSwitcherVisibility = pageSwitcher.getVisibility();
         selectedSource = source;
         applySelectedSource();
-        if (source.equals(SourceId.JMCOMIC)) {
+        SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
+        if (sourceAdapter != null) {
             inspector.cancelRequest();
             inspector = null;
-            if (recycler != null) recycler.setAdapter(jmWorkAdapter);
+            if (recycler != null) recycler.setAdapter(sourceAdapter);
             pageSwitcher.setVisibility(View.GONE);
             cachedContentIndicator.setVisibility(View.GONE);
-            if (jmWorks.isEmpty()) {
-                if (jmPage > 1) restoreJmCatalogue();
-                else refreshJmCatalogue();
+            SourceExploreState state = exploreState(source);
+            if (state.works.isEmpty()) {
+                if (state.page > 1) restoreExploreSource(source);
+                else refreshExploreSource(source, false);
             } else {
                 restoreExploreLayoutState(source);
+                if (state.requestFailed) showExploreError(source, false);
             }
         } else if (recycler != null) {
             restoreExploreLayoutState(source);
-            cancelJmRequest();
+            for (SourceExploreState state : exploreStates.values()) cancelExploreRequest(state);
             recycler.setAdapter(adapter);
             cachedContentIndicator.setVisibility(View.VISIBLE);
             pageSwitcher.setVisibility(nhentaiPageSwitcherVisibility);
@@ -1061,11 +1087,12 @@ public class MainActivity extends BaseActivity
         refresher.setRefreshing(false);
         refresher.setVisibility(View.VISIBLE);
         contentState.setVisibility(View.GONE);
-        boolean jmSelected = modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource);
-        cachedContentIndicator.setVisibility(jmSelected ? View.GONE : View.VISIBLE);
-        if (jmSelected) {
-            if (recycler != null && jmWorkAdapter != null && recycler.getAdapter() != jmWorkAdapter)
-                recycler.setAdapter(jmWorkAdapter);
+        SourceWorkAdapter sourceAdapter = exploreAdapters.get(selectedSource);
+        boolean sourceFeedSelected = modeType == ModeType.NORMAL && sourceAdapter != null;
+        cachedContentIndicator.setVisibility(sourceFeedSelected ? View.GONE : View.VISIBLE);
+        if (sourceFeedSelected) {
+            if (recycler != null && recycler.getAdapter() != sourceAdapter)
+                recycler.setAdapter(sourceAdapter);
             pageSwitcher.setVisibility(View.GONE);
             bindExploreSections();
         } else {
@@ -1099,156 +1126,150 @@ public class MainActivity extends BaseActivity
     }
 
     private void refreshJmCatalogue() {
+        refreshExploreSource(SourceId.JMCOMIC, true);
+    }
+
+    private void restoreExploreSource(@NonNull SourceId source) {
+        refreshExploreSource(source, true);
+    }
+
+    private void refreshExploreSource(@NonNull SourceId source, boolean restorePosition) {
+        SourceExploreState state = exploreState(source);
         dismissJmPageError();
-        cancelJmRequest();
-        jmWorks.clear();
-        if (jmWorkAdapter != null) jmWorkAdapter.notifyDataSetChanged();
-        jmContinuation = "1";
-        jmPage = 1;
-        jmRestorePage = 1;
-        jmRequestFailed = false;
-        if (recycler != null && jmWorkAdapter != null && recycler.getAdapter() != jmWorkAdapter)
-            recycler.setAdapter(jmWorkAdapter);
+        cancelExploreRequest(state);
+        SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
+        state.works.clear();
+        if (sourceAdapter != null) sourceAdapter.notifyDataSetChanged();
+        state.continuation = "1";
+        state.page = restorePosition ? 0 : 1;
+        state.restorePage = restorePosition ? Math.max(1, state.restorePage) : 1;
+        state.requestFailed = false;
+        if (recycler != null && sourceAdapter != null && recycler.getAdapter() != sourceAdapter)
+            recycler.setAdapter(sourceAdapter);
         bindExploreSections();
-        loadNextJmPage(true);
+        loadNextExplorePage(source, true);
     }
 
-    private void restoreJmCatalogue() {
-        dismissJmPageError();
-        cancelJmRequest();
-        jmWorks.clear();
-        if (jmWorkAdapter != null) jmWorkAdapter.notifyDataSetChanged();
-        jmContinuation = "1";
-        jmPage = 0;
-        jmRequestFailed = false;
-        if (recycler != null && jmWorkAdapter != null && recycler.getAdapter() != jmWorkAdapter)
-            recycler.setAdapter(jmWorkAdapter);
-        loadNextJmPage(true);
-    }
-
-    private void loadNextJmPage(boolean replace) {
-        if (jmLoading || jmContinuation == null || modeType != ModeType.NORMAL
-            || !SourceId.JMCOMIC.equals(selectedSource)) return;
+    private void loadNextExplorePage(@NonNull SourceId source, boolean replace) {
+        SourceExploreState state = exploreState(source);
+        if (state.loading || state.continuation == null || modeType != ModeType.NORMAL
+            || !source.equals(selectedSource)) return;
         final int page;
         try {
-            page = Integer.parseInt(jmContinuation);
+            page = Integer.parseInt(state.continuation);
         } catch (NumberFormatException invalidContinuation) {
-            jmContinuation = null;
-            showJmError(jmWorks.isEmpty());
+            state.continuation = null;
+            showExploreError(source, state.works.isEmpty());
             return;
         }
-        int generation = jmExploreGeneration.incrementAndGet();
+        int generation = state.generation.incrementAndGet();
         CancellationSignal signal = new CancellationSignal();
-        jmRequestSignal = signal;
-        jmLoading = true;
+        state.requestSignal = signal;
+        state.loading = true;
         refresher.setRefreshing(replace);
-        SourceExploreProvider provider = exploreProviders.get(SourceId.JMCOMIC);
+        SourceExploreProvider provider = exploreProviders.get(source);
+        SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
         if (provider == null) {
-            jmLoading = false;
-            jmRequestFailed = true;
+            state.loading = false;
+            state.requestFailed = true;
             refresher.setRefreshing(false);
-            showJmError(jmWorks.isEmpty());
+            showExploreError(source, state.works.isEmpty());
             return;
         }
-        String query = jmQuery;
-        String sectionId = jmSectionId;
-        JM_EXPLORE_REQUESTS.execute(() -> {
+        String query = state.query;
+        String sectionId = state.sectionId;
+        SOURCE_EXPLORE_REQUESTS.execute(() -> {
             SourceExplorePage result;
             try {
                 result = query.isEmpty() ? provider.browse(sectionId, page, signal)
                     : provider.search(query, page, signal);
             } catch (java.io.IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
-                    if (generation != jmExploreGeneration.get() || isFinishing() || isDestroyed()) return;
-                    jmLoading = false;
-                    jmRequestSignal = null;
-                    refresher.setRefreshing(false);
-                    jmRequestFailed = true;
-                    LogUtility.w("Unable to load a JM Explore page", failure);
-                    showJmError(jmWorks.isEmpty());
+                    if (generation != state.generation.get() || isFinishing() || isDestroyed()) return;
+                    state.loading = false;
+                    state.requestSignal = null;
+                    if (source.equals(selectedSource)) refresher.setRefreshing(false);
+                    state.requestFailed = true;
+                    LogUtility.w("Unable to load a source Explore page", failure);
+                    if (source.equals(selectedSource)) showExploreError(source, state.works.isEmpty());
                 });
                 return;
             }
             runOnUiThread(() -> {
-                if (generation != jmExploreGeneration.get() || isFinishing() || isDestroyed()) return;
-                jmLoading = false;
-                jmRequestSignal = null;
-                refresher.setRefreshing(false);
+                if (generation != state.generation.get() || isFinishing() || isDestroyed()) return;
+                state.loading = false;
+                state.requestSignal = null;
+                if (source.equals(selectedSource)) refresher.setRefreshing(false);
                 if (result.directWork() != null) {
-                    openSourceWork(new SourceWorkSummary(result.directWork(), query,
-                        null, null));
+                    if (source.equals(selectedSource))
+                        openSourceWork(new SourceWorkSummary(result.directWork(), query, null, null));
                     return;
                 }
                 SourcePage<SourceWorkSummary> resultPage = result.page();
-                jmContinuation = resultPage.continuation();
-                jmPage = page;
+                state.continuation = resultPage.continuation();
+                state.page = page;
                 if (!resultPage.items().isEmpty()) {
-                    int start = jmWorks.size();
-                    jmWorks.addAll(resultPage.items());
-                    jmWorkAdapter.notifyItemRangeInserted(start, resultPage.items().size());
+                    int start = state.works.size();
+                    state.works.addAll(resultPage.items());
+                    if (sourceAdapter != null)
+                        sourceAdapter.notifyItemRangeInserted(start, resultPage.items().size());
                 }
-                jmRequestFailed = false;
-                if (jmWorks.isEmpty()) showJmEmpty();
+                state.requestFailed = false;
+                if (!source.equals(selectedSource)) return;
+                if (state.works.isEmpty()) showExploreEmpty(source);
                 else hideContentState();
-                if (page < jmRestorePage && jmContinuation != null) {
-                    loadNextJmPage(false);
+                if (page < state.restorePage && state.continuation != null) {
+                    loadNextExplorePage(source, false);
                     return;
                 }
-                jmRestorePage = 1;
-                if (jmExploreLayoutState != null) {
-                    Parcelable state = jmExploreLayoutState;
-                    jmExploreLayoutState = null;
+                state.restorePage = 1;
+                if (state.layoutState != null) {
+                    Parcelable layoutState = state.layoutState;
+                    state.layoutState = null;
                     recycler.post(() -> {
                         RecyclerView.LayoutManager currentLayout = recycler.getLayoutManager();
-                        if (SourceId.JMCOMIC.equals(selectedSource) && recycler.getAdapter() == jmWorkAdapter
-                            && currentLayout != null) currentLayout.onRestoreInstanceState(state);
+                        if (source.equals(selectedSource) && recycler.getAdapter() == sourceAdapter
+                            && currentLayout != null) currentLayout.onRestoreInstanceState(layoutState);
                     });
                 }
-                if (page <= jmPage && jmContinuation != null && recycler.getChildCount() == 0)
-                    loadNextJmPage(false);
+                if (page <= state.page && state.continuation != null && recycler.getChildCount() == 0)
+                    loadNextExplorePage(source, false);
             });
         });
     }
 
-    private void loadNextJmPageIfNeeded(@NonNull RecyclerView recyclerView) {
-        if (jmLoading || jmContinuation == null || jmRequestFailed
-            || !SourceId.JMCOMIC.equals(selectedSource) || jmWorks.isEmpty()) return;
+    private void loadNextExplorePageIfNeeded(@NonNull SourceId source,
+                                             @NonNull RecyclerView recyclerView) {
+        SourceExploreState state = exploreState(source);
+        if (state.loading || state.continuation == null || state.requestFailed
+            || !source.equals(selectedSource) || state.works.isEmpty()) return;
         RecyclerView.LayoutManager layoutManager = recyclerView.getLayoutManager();
         if (!(layoutManager instanceof CustomGridLayoutManager)) return;
         CustomGridLayoutManager manager = (CustomGridLayoutManager) layoutManager;
-        if (manager.findLastVisibleItemPosition() >= jmWorks.size() - 1 - manager.getSpanCount())
-            loadNextJmPage(false);
+        if (manager.findLastVisibleItemPosition() >= state.works.size() - 1 - manager.getSpanCount())
+            loadNextExplorePage(source, false);
     }
 
-    private void restoreJmExplorePosition() {
-        if (jmPage <= 1 || jmContinuation == null || jmLoading || jmRequestFailed
-            || !SourceId.JMCOMIC.equals(selectedSource)) return;
-        jmRestorePage = jmPage;
-        jmPage = 0;
-        jmContinuation = "1";
-        jmWorks.clear();
-        if (jmWorkAdapter != null) jmWorkAdapter.notifyDataSetChanged();
-        loadNextJmPage(true);
-    }
-
-    private void cancelJmRequest() {
-        CancellationSignal signal = jmRequestSignal;
+    private void cancelExploreRequest(@NonNull SourceExploreState state) {
+        CancellationSignal signal = state.requestSignal;
         if (signal != null) signal.cancel();
-        jmRequestSignal = null;
-        jmExploreGeneration.incrementAndGet();
-        jmLoading = false;
+        state.requestSignal = null;
+        state.generation.incrementAndGet();
+        state.loading = false;
         if (refresher != null) refresher.setRefreshing(false);
     }
 
-    private void showJmError(boolean fullScreen) {
+    private void showExploreError(@NonNull SourceId source, boolean fullScreen) {
+        SourceExploreState state = exploreState(source);
+        int message = exploreLoadErrorMessage(source);
         if (!fullScreen) {
             hideContentState();
             dismissJmPageError();
-            jmPageError = Snackbar.make(refresher, R.string.jmcomic_load_failed, Snackbar.LENGTH_INDEFINITE)
+            jmPageError = Snackbar.make(refresher, message, Snackbar.LENGTH_INDEFINITE)
                 .setAction(R.string.retry, view -> {
                     dismissJmPageError();
-                    jmRequestFailed = false;
-                    loadNextJmPage(false);
+                    state.requestFailed = false;
+                    loadNextExplorePage(source, false);
                 });
             jmPageError.addCallback(new Snackbar.Callback() {
                 @Override public void onDismissed(Snackbar transientBottomBar, int event) {
@@ -1259,17 +1280,21 @@ public class MainActivity extends BaseActivity
             return;
         }
         contentStateIcon.setImageResource(R.drawable.ic_refresh);
-        contentStateMessage.setText(R.string.jmcomic_load_failed);
+        contentStateMessage.setText(message);
         contentStateAction.setText(R.string.retry);
         contentStateAction.setVisibility(View.VISIBLE);
         contentStateAction.setOnClickListener(view -> {
-            if (jmWorks.isEmpty()) refreshJmCatalogue();
+            if (state.works.isEmpty()) refreshExploreSource(source, false);
             else {
-                jmRequestFailed = false;
-                loadNextJmPage(false);
+                state.requestFailed = false;
+                loadNextExplorePage(source, false);
             }
         });
         contentState.setVisibility(View.VISIBLE);
+    }
+
+    private int exploreLoadErrorMessage(@NonNull SourceId source) {
+        return SourceId.JMCOMIC.equals(source) ? R.string.jmcomic_load_failed : R.string.error_retrieving;
     }
 
     private void dismissJmPageError() {
@@ -1278,9 +1303,9 @@ public class MainActivity extends BaseActivity
         if (error != null) error.dismiss();
     }
 
-    private void showJmEmpty() {
+    private void showExploreEmpty(@NonNull SourceId source) {
         contentStateIcon.setImageResource(R.drawable.ic_search);
-        contentStateMessage.setText(R.string.jmcomic_no_results);
+        contentStateMessage.setText(R.string.no_entry_found);
         contentStateAction.setVisibility(View.GONE);
         contentState.setVisibility(View.VISIBLE);
     }
@@ -1375,14 +1400,16 @@ public class MainActivity extends BaseActivity
         recycler.setAdapter(adapter);
         GalleryListGrid grid = new GalleryListGrid(recycler);
         listGrid = grid;
-        if (SourceId.JMCOMIC.equals(selectedSource) && modeType == ModeType.NORMAL)
-            recycler.setAdapter(jmWorkAdapter);
+        SourceWorkAdapter selectedExploreAdapter = exploreAdapters.get(selectedSource);
+        if (modeType == ModeType.NORMAL && selectedExploreAdapter != null)
+            recycler.setAdapter(selectedExploreAdapter);
         //recycler.setItemViewCacheSize(24);
         recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                if (recyclerView.getAdapter() == jmWorkAdapter) {
-                    if (dy > 0) loadNextJmPageIfNeeded(recyclerView);
+                SourceWorkAdapter activeExploreAdapter = exploreAdapters.get(selectedSource);
+                if (activeExploreAdapter != null && recyclerView.getAdapter() == activeExploreAdapter) {
+                    if (dy > 0) loadNextExplorePageIfNeeded(selectedSource, recyclerView);
                     return;
                 }
                 if (inspecting) return;
@@ -1419,7 +1446,7 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onDestroy() {
         dismissJmPageError();
-        cancelJmRequest();
+        for (SourceExploreState state : exploreStates.values()) cancelExploreRequest(state);
         if (updatePromptDialog != null) updatePromptDialog.dismiss();
         if (updateActions != null) updateActions.cancel();
         startupUpdateStore.unregisterListener(startupUpdateListener);
@@ -1481,23 +1508,25 @@ public class MainActivity extends BaseActivity
         RecyclerView.LayoutManager layoutManager = recycler.getLayoutManager();
         if (layoutManager == null) return;
         Parcelable state = layoutManager.onSaveInstanceState();
-        if (source.equals(SourceId.NHENTAI)) nhentaiExploreLayoutState = state;
-        else if (source.equals(SourceId.JMCOMIC)) jmExploreLayoutState = state;
+        SourceExploreState sourceState = exploreStates.get(source);
+        if (sourceState == null) nhentaiExploreLayoutState = state;
+        else sourceState.layoutState = state;
     }
 
     private void restoreExploreLayoutState(@NonNull SourceId source) {
         RecyclerView.LayoutManager layoutManager = recycler.getLayoutManager();
         if (layoutManager == null) return;
-        Parcelable state = source.equals(SourceId.NHENTAI)
-            ? nhentaiExploreLayoutState : source.equals(SourceId.JMCOMIC) ? jmExploreLayoutState : null;
-        if (state != null && !source.equals(SourceId.JMCOMIC)) layoutManager.onRestoreInstanceState(state);
-        if (state != null && source.equals(SourceId.JMCOMIC)) {
+        SourceExploreState sourceState = exploreStates.get(source);
+        Parcelable state = sourceState == null ? nhentaiExploreLayoutState : sourceState.layoutState;
+        if (state != null && sourceState == null) layoutManager.onRestoreInstanceState(state);
+        if (state != null && sourceState != null) {
+            SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
             recycler.post(() -> {
                 RecyclerView.LayoutManager currentLayout = recycler.getLayoutManager();
-                if (SourceId.JMCOMIC.equals(selectedSource) && recycler.getAdapter() == jmWorkAdapter
+                if (source.equals(selectedSource) && recycler.getAdapter() == sourceAdapter
                     && currentLayout != null) currentLayout.onRestoreInstanceState(state);
             });
-            jmExploreLayoutState = null;
+            sourceState.layoutState = null;
         }
     }
 
@@ -2224,7 +2253,7 @@ public class MainActivity extends BaseActivity
             i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
             if (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource)) {
                 i.putExtra(SearchActivity.EXTRA_SOURCE_ID, SourceId.JMCOMIC.value());
-                i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, jmQuery);
+                i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, exploreState(SourceId.JMCOMIC).query);
             }
             if (modeType == ModeType.SEARCH && inspector != null)
                 i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, inspector.getSearchQuery());
