@@ -1082,6 +1082,7 @@ public class MainActivity extends BaseActivity
         if (SourceId.NHENTAI.equals(selectedSource) && modeType == ModeType.NORMAL)
             nhentaiPageSwitcherVisibility = pageSwitcher.getVisibility();
         selectedSource = source;
+        updateSourceNavigationItems();
         applySelectedSource();
         SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
         if (sourceAdapter != null) {
@@ -1563,6 +1564,14 @@ public class MainActivity extends BaseActivity
         navigationView.setNavigationItemSelectedListener(this);
         navigationView.getHeaderView(0).setOnClickListener(view -> startActivity(new Intent(this, AccountsActivity.class)));
         onlineFavoriteManager.setVisible(AuthStore.hasOnlineIdentity(this));
+        updateSourceNavigationItems();
+    }
+
+    private void updateSourceNavigationItems() {
+        boolean nhentaiSelected = SourceId.NHENTAI.equals(selectedSource);
+        navigationView.getMenu().findItem(R.id.random).setVisible(nhentaiSelected);
+        navigationView.getMenu().findItem(R.id.tag_manager).setVisible(nhentaiSelected);
+        onlineFavoriteManager.setVisible(nhentaiSelected && AuthStore.hasOnlineIdentity(this));
     }
 
     private void refreshAccountHeader() {
