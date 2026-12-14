@@ -1048,7 +1048,9 @@ public class MainActivity extends BaseActivity
 
     public void selectSource(@NonNull SourceId source) {
         if (modeType != ModeType.NORMAL || selectedSource.equals(source)) return;
-        if (!exploreProviders.containsKey(source)) return;
+        com.theskyc.nreader.api.source.SourceDescriptor descriptor =
+            BundledSources.registry().find(source);
+        if (descriptor == null || !descriptor.isAvailable()) return;
         dismissExplorePageError();
         saveExploreLayoutState(selectedSource);
         SourceSelectionStore.select(this, source, BundledSources.registry());
