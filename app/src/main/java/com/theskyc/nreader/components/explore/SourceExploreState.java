@@ -23,6 +23,7 @@ public final class SourceExploreState {
     public String query = "";
     public int page;
     public int restorePage = 1;
+    public boolean restorePending;
     @Nullable public Parcelable layoutState;
     public boolean loading;
     public boolean requestFailed;

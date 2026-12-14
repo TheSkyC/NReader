@@ -398,7 +398,7 @@ public class MainActivity extends BaseActivity
         if (inspector != null) {
             if (modeType == ModeType.NORMAL && exploreProviders.containsKey(selectedSource)) {
                 SourceExploreState state = exploreState(selectedSource);
-                if (state.restorePage > 1) restoreExploreSource(selectedSource);
+                if (state.restorePending) restoreExploreSource(selectedSource);
                 else refreshExploreSource(selectedSource, false);
             } else if (modeType != ModeType.NORMAL || selectedSource.equals(SourceId.NHENTAI)) {
                 nhentaiInitialLoadStarted = modeType == ModeType.NORMAL;
@@ -471,6 +471,8 @@ public class MainActivity extends BaseActivity
             state.layoutState = savedInstanceState.getParcelable("main.explore.layout." + sourceKey);
             state.page = Math.max(1, savedInstanceState.getInt("main.explore.page." + sourceKey, 1));
             state.restorePage = state.page;
+            state.restorePending = savedInstanceState.getBoolean("main.explore.restore." + sourceKey,
+                state.layoutState != null);
             state.query = savedInstanceState.getString("main.explore.query." + sourceKey, "");
             state.sectionId = savedInstanceState.getString("main.explore.section." + sourceKey,
                 defaultExploreSection(state.sourceId));
@@ -484,6 +486,7 @@ public class MainActivity extends BaseActivity
                 outState.putParcelable("main.explore.layout." + sourceKey, state.layoutState);
             outState.putInt("main.explore.page." + sourceKey,
                 Math.max(state.restorePage, state.page));
+            outState.putBoolean("main.explore.restore." + sourceKey, state.restorePending);
             outState.putString("main.explore.query." + sourceKey, state.query);
             outState.putString("main.explore.section." + sourceKey, state.sectionId);
         }
@@ -1044,6 +1047,7 @@ public class MainActivity extends BaseActivity
         state.layoutState = null;
         state.page = 1;
         state.restorePage = 1;
+        state.restorePending = false;
     }
 
     public void selectSource(@NonNull SourceId source) {
@@ -1067,7 +1071,7 @@ public class MainActivity extends BaseActivity
             cachedContentIndicator.setVisibility(View.GONE);
             SourceExploreState state = exploreState(source);
             if (state.works.isEmpty()) {
-                if (state.page > 1) restoreExploreSource(source);
+                if (state.restorePending) restoreExploreSource(source);
                 else refreshExploreSource(source, false);
             } else {
                 restoreExploreLayoutState(source);
@@ -1145,9 +1149,11 @@ public class MainActivity extends BaseActivity
         if (restorePosition) {
             state.page = 0;
             state.restorePage = Math.max(1, state.restorePage);
+            state.restorePending = true;
         } else {
             state.page = 0;
             state.restorePage = 1;
+            state.restorePending = false;
             state.layoutState = null;
         }
         state.requestFailed = false;
@@ -1224,6 +1230,7 @@ public class MainActivity extends BaseActivity
                     return;
                 }
                 state.restorePage = 1;
+                state.restorePending = false;
                 if (state.layoutState != null) {
                     Parcelable layoutState = state.layoutState;
                     state.layoutState = null;
@@ -1512,7 +1519,10 @@ public class MainActivity extends BaseActivity
         Parcelable state = layoutManager.onSaveInstanceState();
         SourceExploreState sourceState = exploreStates.get(source);
         if (sourceState == null) nhentaiExploreLayoutState = state;
-        else sourceState.layoutState = state;
+        else {
+            sourceState.layoutState = state;
+            sourceState.restorePending = true;
+        }
     }
 
     private void restoreExploreLayoutState(@NonNull SourceId source) {
@@ -1529,6 +1539,7 @@ public class MainActivity extends BaseActivity
                     && currentLayout != null) currentLayout.onRestoreInstanceState(state);
             });
             sourceState.layoutState = null;
+            sourceState.restorePending = false;
         }
     }
 
