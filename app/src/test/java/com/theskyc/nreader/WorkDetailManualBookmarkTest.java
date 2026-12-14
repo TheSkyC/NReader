@@ -15,6 +15,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.source.DirectorySnapshot;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
@@ -151,7 +152,7 @@ public class WorkDetailManualBookmarkTest {
     }
 
     @Test
-    public void jmDetailUsesSharedDownloadMenuAction() {
+    public void jmDetailUsesSharedDownloadMenuAction() throws Exception {
         Application application = org.robolectric.RuntimeEnvironment.getApplication();
         WorkKey workKey = new WorkKey(SourceId.JMCOMIC, "117");
         Intent intent = new Intent(application, WorkDetailHostActivity.class);
@@ -165,7 +166,18 @@ public class WorkDetailManualBookmarkTest {
 
             MenuItem downloadUnits = menu.findItem(R.id.work_detail_download_units);
             assertNotNull(downloadUnits);
-            assertTrue(downloadUnits.getTitle().length() > 0);
+
+            java.lang.reflect.Field workShape = WorkDetailHostActivity.class.getDeclaredField("workShape");
+            workShape.setAccessible(true);
+            workShape.set(activity, DirectorySnapshot.WorkShape.SERIALIZED);
+            activity.onPrepareOptionsMenu(menu);
+            assertEquals(application.getString(R.string.work_detail_download_units),
+                downloadUnits.getTitle().toString());
+
+            workShape.set(activity, DirectorySnapshot.WorkShape.STANDALONE);
+            activity.onPrepareOptionsMenu(menu);
+            assertEquals(application.getString(R.string.download_gallery),
+                downloadUnits.getTitle().toString());
         }
     }
 }
