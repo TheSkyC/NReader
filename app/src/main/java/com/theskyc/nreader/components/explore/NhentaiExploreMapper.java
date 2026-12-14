@@ -25,7 +25,7 @@ public final class NhentaiExploreMapper {
             android.net.Uri cover = gallery instanceof SimpleGallery
                 ? ((SimpleGallery) gallery).getThumbnail() : null;
             works.add(new SourceWorkSummary(new WorkKey(SourceId.NHENTAI, id), gallery.getTitle(),
-                null, cover, gallery));
+                null, cover));
         }
         return works;
     }

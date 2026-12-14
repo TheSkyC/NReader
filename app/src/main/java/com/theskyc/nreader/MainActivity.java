@@ -289,6 +289,7 @@ public class MainActivity extends BaseActivity
     private final LinkedHashMap<SourceId, SourceExploreState> exploreStates = new LinkedHashMap<>();
     private final LinkedHashMap<SourceId, SourceWorkAdapter> exploreAdapters = new LinkedHashMap<>();
     private final java.util.ArrayList<SourceWorkSummary> nhentaiExploreWorks = new java.util.ArrayList<>();
+    private final LinkedHashMap<String, GenericGallery> nhentaiGallerySeeds = new LinkedHashMap<>();
     @Nullable private SourceWorkAdapter nhentaiExploreAdapter;
     @Nullable private InspectorV3 nhentaiInspector;
     private final LinkedHashMap<String, Integer> sectionButtonIds = new LinkedHashMap<>();
@@ -1354,8 +1355,10 @@ public class MainActivity extends BaseActivity
         intent.putExtra(WorkDetailHostActivity.EXTRA_TITLE, work.title());
         intent.putExtra(WorkDetailHostActivity.EXTRA_COVER_URL,
             work.cover() == null ? null : work.cover().toString());
-        if (work.key().sourceId().equals(SourceId.NHENTAI) && work.legacySeed() != null)
-            intent.putExtra(getPackageName() + ".GALLERY", work.legacySeed());
+        if (SourceId.NHENTAI.equals(work.key().sourceId())) {
+            GenericGallery seed = nhentaiGallerySeeds.get(work.key().nativeId());
+            if (seed instanceof Gallery) intent.putExtra(getPackageName() + ".GALLERY", seed);
+        }
         startActivity(intent);
     }
 
@@ -1375,22 +1378,44 @@ public class MainActivity extends BaseActivity
 
     private void restartNhentaiExploreWorks(@NonNull List<GenericGallery> galleries) {
         nhentaiExploreWorks.clear();
-        nhentaiExploreWorks.addAll(NhentaiExploreMapper.map(galleries));
+        nhentaiGallerySeeds.clear();
+        appendNhentaiExploreWorks(galleries);
         nhentaiExploreAdapter.notifyDataSetChanged();
     }
 
     private void addNhentaiExploreWorks(@NonNull List<GenericGallery> galleries) {
         int start = nhentaiExploreWorks.size();
-        nhentaiExploreWorks.addAll(NhentaiExploreMapper.map(galleries));
+        appendNhentaiExploreWorks(galleries);
         nhentaiExploreAdapter.notifyItemRangeInserted(start, nhentaiExploreWorks.size() - start);
     }
 
     private void replaceLastNhentaiExploreWorks(int previousCount, @NonNull List<GenericGallery> galleries) {
         int retainedCount = Math.max(0, nhentaiExploreWorks.size() - Math.max(0, previousCount));
         List<SourceWorkSummary> replacement = NhentaiExploreMapper.map(galleries);
-        while (nhentaiExploreWorks.size() > retainedCount) nhentaiExploreWorks.remove(nhentaiExploreWorks.size() - 1);
+        while (nhentaiExploreWorks.size() > retainedCount) {
+            SourceWorkSummary removed = nhentaiExploreWorks.remove(nhentaiExploreWorks.size() - 1);
+            nhentaiGallerySeeds.remove(removed.key().nativeId());
+        }
         nhentaiExploreWorks.addAll(replacement);
+        cacheNhentaiGallerySeeds(galleries);
         nhentaiExploreAdapter.notifyDataSetChanged();
+    }
+
+    private void appendNhentaiExploreWorks(@NonNull List<GenericGallery> galleries) {
+        nhentaiExploreWorks.addAll(NhentaiExploreMapper.map(galleries));
+        cacheNhentaiGallerySeeds(galleries);
+    }
+
+    private void cacheNhentaiGallerySeeds(@NonNull List<GenericGallery> galleries) {
+        for (GenericGallery gallery : galleries) {
+            if (gallery != null && gallery.getId() > 0 && gallery.isValid())
+                nhentaiGallerySeeds.put(Integer.toString(gallery.getId()), gallery);
+        }
+    }
+
+    private int displayedBrowseItemCount() {
+        if (usesSharedNhentaiExplore()) return nhentaiExploreWorks.size();
+        return adapter == null ? 0 : adapter.getItemCount();
     }
 
     private void initializeToolbar() {
@@ -2693,7 +2718,7 @@ public class MainActivity extends BaseActivity
             }
             super.onSuccess(galleries);
             if (adapter != null) adapter.resetStatuses();
-            if (galleries.isEmpty() && (adapter == null || adapter.getItemCount() == 0))
+            if (galleries.isEmpty() && displayedBrowseItemCount() == 0)
                 showContentState(R.string.no_entry_found, R.drawable.ic_search, null);
             else
                 runOnUiThread(MainActivity.this::hideContentState);
@@ -2717,7 +2742,7 @@ public class MainActivity extends BaseActivity
                 }
             }
             updatePageSwitcher(galleries.isEmpty());
-            if (galleries.isEmpty() && (adapter == null || adapter.getItemCount() == 0))
+            if (galleries.isEmpty() && displayedBrowseItemCount() == 0)
                 showContentState(R.string.no_entry_found, R.drawable.ic_search, null);
             else
                 runOnUiThread(MainActivity.this::hideContentState);
@@ -2790,7 +2815,7 @@ public class MainActivity extends BaseActivity
             };
             if (modeType == ModeType.FAVORITE && showingCachedFavoritePage) {
                 setCachedContentRefreshFailure(R.string.online_favorite_cache_refresh_failed, retry);
-                if (adapter == null || adapter.getItemCount() == 0)
+                if (displayedBrowseItemCount() == 0)
                     showContentState(R.string.online_favorite_cache_refresh_failed, R.drawable.ic_refresh, retry);
                 else
                     hideError();
@@ -2800,13 +2825,13 @@ public class MainActivity extends BaseActivity
                 String cachedFailure = e instanceof com.theskyc.nreader.api.ApiRateLimitException
                     ? failureMessage : getString(R.string.search_page_cache_refresh_failed);
                 setCachedContentRefreshFailure(cachedFailure, retry);
-                if (adapter == null || adapter.getItemCount() == 0)
+                if (displayedBrowseItemCount() == 0)
                     showContentState(cachedFailure, R.drawable.ic_refresh, retry);
                 else
                     hideError();
                 return;
             }
-            if (adapter == null || adapter.getItemCount() == 0)
+            if (displayedBrowseItemCount() == 0)
                 showContentState(failureMessage, R.drawable.ic_refresh, retry);
             else
                 showError(failureMessage, retry, e instanceof com.theskyc.nreader.api.ApiRateLimitException);

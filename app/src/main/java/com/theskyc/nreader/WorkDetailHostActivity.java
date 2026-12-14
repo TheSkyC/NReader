@@ -218,6 +218,24 @@ public class WorkDetailHostActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
         titleView = findViewById(R.id.gallery_title);
+        TextView workIdView = findViewById(R.id.id_num);
+        if (workKey != null && SourceId.JMCOMIC.equals(workKey.sourceId())) {
+            workIdView.setText(workKey.nativeId());
+            workIdView.setVisibility(View.VISIBLE);
+            workIdView.setContentDescription(workKey.nativeId());
+            workIdView.setOnClickListener(view -> {
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                    getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                        getString(R.string.id_copied_to_clipboard), workKey.nativeId()));
+                    Snackbar.make(findViewById(R.id.master), R.string.id_copied_to_clipboard,
+                        Snackbar.LENGTH_SHORT).show();
+                }
+            });
+        } else {
+            workIdView.setVisibility(View.GONE);
+        }
         descriptionView = findViewById(R.id.work_detail_description);
         descriptionToggle = findViewById(R.id.work_detail_description_toggle);
         chapterOrderSwitch = findViewById(R.id.work_detail_chapter_order);
@@ -249,7 +267,6 @@ public class WorkDetailHostActivity extends BaseActivity {
         });
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
-        findViewById(R.id.id_num).setVisibility(View.GONE);
         findViewById(R.id.favorite_manager).setOnClickListener(view -> toggleLocalFavorite());
         String initialTitle = getIntent().getStringExtra(EXTRA_TITLE);
         if (initialTitle != null) titleView.setText(initialTitle);
