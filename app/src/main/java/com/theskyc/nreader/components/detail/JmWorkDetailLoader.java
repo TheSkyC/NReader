@@ -40,6 +40,7 @@ public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
         JmComicSource source = JmComicSource.create(Global.getClient(context), AccountRuntime.activeJmSession());
         JmAlbumDetail detail = source.detail(workKey.nativeId(), cancellationSignal);
         if (detail == null) return null;
+        String coverUrl = source.coverUri(workKey.nativeId(), cancellationSignal).toString();
         String views = formatCount(detail.views());
         String likes = formatCount(detail.likes());
         String comments = formatCount(detail.comments());
@@ -47,7 +48,7 @@ public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
             ? context.getString(R.string.jmcomic_stats_format, views, likes, comments,
                 detail.directory().units().size())
             : context.getString(R.string.jmcomic_standalone_stats_format, views, likes, comments);
-        return new WorkDetailContent(detail.workKey(), detail.title(), detail.description(),
+        return new WorkDetailContent(detail.workKey(), detail.title(), coverUrl, detail.description(),
             detail.authors(), detail.tags(), facts,
             detail.directory());
     }

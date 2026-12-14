@@ -53,9 +53,7 @@ public final class JmCatalogueDecoder {
             String title = requiredText(row.opt("name"));
             if (title.trim().isEmpty()) throw malformed();
             String author = optionalText(row.opt("author"));
-            String coverUrl = imageOrigin.newBuilder().addPathSegments("media/albums")
-                .addPathSegment(id + "_3x4.jpg").build().toString();
-            Uri cover = Uri.parse(coverUrl);
+            Uri cover = coverUri(id, imageOrigin);
             works.add(new SourceWorkSummary(new WorkKey(SourceId.JMCOMIC, id), title, author, cover));
         }
 
@@ -63,6 +61,14 @@ public final class JmCatalogueDecoder {
         long consumed = (long) page * PAGE_SIZE;
         if (!works.isEmpty() && redirect == null && consumed < total) continuation = Integer.toString(page + 1);
         return new JmCataloguePage(new SourcePage<>(works, continuation, total), redirect);
+    }
+
+    @NonNull
+    static Uri coverUri(@NonNull String nativeWorkId, @NonNull HttpUrl imageOrigin) {
+        String id = JmAlbumDecoder.validatedId(nativeWorkId);
+        if (!validOrigin(imageOrigin)) throw malformed();
+        return Uri.parse(imageOrigin.newBuilder().addPathSegments("media/albums")
+            .addPathSegment(id + "_3x4.jpg").build().toString());
     }
 
     private static boolean validOrigin(HttpUrl origin) {

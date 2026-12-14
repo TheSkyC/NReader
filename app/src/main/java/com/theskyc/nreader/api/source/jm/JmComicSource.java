@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import okhttp3.OkHttpClient;
+import okhttp3.HttpUrl;
 
 /** Public browse, search and work-detail operations for the bundled JM provider. */
 public final class JmComicSource {
@@ -110,6 +111,17 @@ public final class JmComicSource {
         }
         return api.downloadPage(plan, plan.manifest().pages().pages().get(oneBasedOrdinal - 1),
             destination, maxBytes, cancellationSignal);
+    }
+
+    @NonNull
+    public HttpUrl imageOrigin(@NonNull CancellationSignal cancellationSignal) throws IOException {
+        return api.imageOrigin(cancellationSignal);
+    }
+
+    @NonNull
+    public android.net.Uri coverUri(@NonNull String nativeWorkId,
+                                    @NonNull CancellationSignal cancellationSignal) throws IOException {
+        return JmCatalogueDecoder.coverUri(nativeWorkId, imageOrigin(cancellationSignal));
     }
 
     private static boolean containsControl(String value) {

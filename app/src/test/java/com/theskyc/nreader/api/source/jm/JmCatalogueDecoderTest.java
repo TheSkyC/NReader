@@ -33,7 +33,19 @@ public class JmCatalogueDecoderTest {
             result.page().items().get(0).cover().toString());
         assertEquals("2", result.page().continuation());
         assertEquals(Long.valueOf(81), result.page().total());
+        assertEquals("https://images.example/media/albums/0007_3x4.jpg",
+            JmCatalogueDecoder.coverUri("0007", IMAGE_ORIGIN).toString());
         assertNull(result.redirectWork());
+    }
+
+    @Test
+    public void rejectsInvalidWorkIdentityOrUntrustedCoverOrigin() {
+        assertThrows(IllegalArgumentException.class,
+            () -> JmCatalogueDecoder.coverUri("../7", IMAGE_ORIGIN));
+        assertThrows(IllegalArgumentException.class,
+            () -> JmCatalogueDecoder.coverUri("7", HttpUrl.get("http://images.example/")));
+        assertThrows(IllegalArgumentException.class,
+            () -> JmCatalogueDecoder.coverUri("7", HttpUrl.get("https://images.example/path/")));
     }
 
     @Test
