@@ -21,7 +21,7 @@ public final class SourceExploreState {
     @Nullable public String continuation;
     public String sectionId = "";
     public String query = "";
-    public int page = 1;
+    public int page;
     public int restorePage = 1;
     @Nullable public Parcelable layoutState;
     public boolean loading;

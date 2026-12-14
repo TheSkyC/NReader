@@ -10,6 +10,7 @@ import com.theskyc.nreader.api.source.jm.JmBrowseMode;
 import org.junit.Test;
 
 import java.util.Arrays;
+import java.io.IOException;
 
 public class JmExploreProviderTest {
     @Test
@@ -26,6 +27,15 @@ public class JmExploreProviderTest {
         assertEquals(JmBrowseMode.POPULAR, JmExploreProvider.modeForSection(JmExploreProvider.POPULAR_SECTION));
         assertThrows(IllegalArgumentException.class,
             () -> JmExploreProvider.modeForSection("unknown"));
+    }
+
+    @Test
+    public void mapsOpaqueContinuationToPositivePageNumbers() throws Exception {
+        assertEquals(1, JmExploreProvider.pageFor("1"));
+        assertEquals(27, JmExploreProvider.pageFor("27"));
+        assertThrows(IOException.class, () -> JmExploreProvider.pageFor(null));
+        assertThrows(IOException.class, () -> JmExploreProvider.pageFor("cursor-token"));
+        assertThrows(IOException.class, () -> JmExploreProvider.pageFor("0"));
     }
 
 }

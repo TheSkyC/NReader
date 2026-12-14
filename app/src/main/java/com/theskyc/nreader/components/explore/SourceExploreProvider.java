@@ -4,6 +4,7 @@ package com.theskyc.nreader.components.explore;
 import android.os.CancellationSignal;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.theskyc.nreader.R;
@@ -17,8 +18,9 @@ public interface SourceExploreProvider {
     @NonNull SourceId sourceId();
     @NonNull List<SourceExploreSection> sections();
     @StringRes default int loadErrorMessageResource() { return R.string.error_retrieving; }
-    @NonNull SourceExplorePage browse(@NonNull String sectionId, int page,
+    @NonNull default String firstPageToken() { return "1"; }
+    @NonNull SourceExplorePage browse(@NonNull String sectionId, @Nullable String continuation,
                                       @NonNull CancellationSignal cancellationSignal) throws IOException;
-    @NonNull SourceExplorePage search(@NonNull String query, int page,
+    @NonNull SourceExplorePage search(@NonNull String query, @Nullable String continuation,
                                       @NonNull CancellationSignal cancellationSignal) throws IOException;
 }

@@ -483,18 +483,9 @@ public class MainActivity extends BaseActivity
             if (state.layoutState != null)
                 outState.putParcelable("main.explore.layout." + sourceKey, state.layoutState);
             outState.putInt("main.explore.page." + sourceKey,
-                Math.max(state.restorePage, Math.max(state.page, previousExplorePage(state))));
+                Math.max(state.restorePage, state.page));
             outState.putString("main.explore.query." + sourceKey, state.query);
             outState.putString("main.explore.section." + sourceKey, state.sectionId);
-        }
-    }
-
-    private int previousExplorePage(@NonNull SourceExploreState state) {
-        if (state.continuation == null) return 0;
-        try {
-            return Math.max(0, Integer.parseInt(state.continuation) - 1);
-        } catch (NumberFormatException invalidContinuation) {
-            return state.page;
         }
     }
 
@@ -1147,8 +1138,9 @@ public class MainActivity extends BaseActivity
         SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
         state.works.clear();
         if (sourceAdapter != null) sourceAdapter.notifyDataSetChanged();
-        state.continuation = "1";
-        state.page = restorePosition ? 0 : 1;
+        SourceExploreProvider provider = exploreProviders.get(source);
+        state.continuation = provider == null ? null : provider.firstPageToken();
+        state.page = 0;
         state.restorePage = restorePosition ? Math.max(1, state.restorePage) : 1;
         state.requestFailed = false;
         if (recycler != null && sourceAdapter != null && recycler.getAdapter() != sourceAdapter)
@@ -1161,14 +1153,8 @@ public class MainActivity extends BaseActivity
         SourceExploreState state = exploreState(source);
         if (state.loading || state.continuation == null || modeType != ModeType.NORMAL
             || !source.equals(selectedSource)) return;
-        final int page;
-        try {
-            page = Integer.parseInt(state.continuation);
-        } catch (NumberFormatException invalidContinuation) {
-            state.continuation = null;
-            showExploreError(source, state.works.isEmpty());
-            return;
-        }
+        String continuation = state.continuation;
+        int page = state.page + 1;
         int generation = state.generation.incrementAndGet();
         CancellationSignal signal = new CancellationSignal();
         state.requestSignal = signal;
@@ -1188,8 +1174,8 @@ public class MainActivity extends BaseActivity
         SOURCE_EXPLORE_REQUESTS.execute(() -> {
             SourceExplorePage result;
             try {
-                result = query.isEmpty() ? provider.browse(sectionId, page, signal)
-                    : provider.search(query, page, signal);
+                result = query.isEmpty() ? provider.browse(sectionId, continuation, signal)
+                    : provider.search(query, continuation, signal);
             } catch (java.io.IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
                     if (generation != state.generation.get() || isFinishing() || isDestroyed()) return;

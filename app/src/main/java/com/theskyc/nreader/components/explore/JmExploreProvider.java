@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.CancellationSignal;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceId;
@@ -46,9 +47,9 @@ public final class JmExploreProvider implements SourceExploreProvider {
     }
 
     @NonNull @Override
-    public SourceExplorePage browse(@NonNull String sectionId, int page,
+    public SourceExplorePage browse(@NonNull String sectionId, @Nullable String continuation,
                                     @NonNull CancellationSignal cancellationSignal) throws IOException {
-        return adapt(source().browse(modeForSection(sectionId), page, cancellationSignal));
+        return adapt(source().browse(modeForSection(sectionId), pageFor(continuation), cancellationSignal));
     }
 
     @NonNull
@@ -61,9 +62,20 @@ public final class JmExploreProvider implements SourceExploreProvider {
     }
 
     @NonNull @Override
-    public SourceExplorePage search(@NonNull String query, int page,
+    public SourceExplorePage search(@NonNull String query, @Nullable String continuation,
                                    @NonNull CancellationSignal cancellationSignal) throws IOException {
-        return adapt(source().search(query, page, cancellationSignal));
+        return adapt(source().search(query, pageFor(continuation), cancellationSignal));
+    }
+
+    static int pageFor(@Nullable String continuation) throws IOException {
+        if (continuation == null) throw new IOException("JM catalogue continuation is missing");
+        try {
+            int page = Integer.parseInt(continuation);
+            if (page < 1) throw new NumberFormatException("Page must be positive");
+            return page;
+        } catch (NumberFormatException invalidContinuation) {
+            throw new IOException("Invalid JM catalogue continuation", invalidContinuation);
+        }
     }
 
     @NonNull
