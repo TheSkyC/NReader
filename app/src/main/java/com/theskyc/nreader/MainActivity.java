@@ -287,7 +287,7 @@ public class MainActivity extends BaseActivity
     private final LinkedHashMap<SourceId, SourceWorkAdapter> exploreAdapters = new LinkedHashMap<>();
     private final LinkedHashMap<String, Integer> sectionButtonIds = new LinkedHashMap<>();
     @Nullable private MaterialButtonToggleGroup exploreSections;
-    @Nullable private Snackbar jmPageError;
+    @Nullable private Snackbar explorePageError;
     private String activeJmAccountId;
     private long activeJmAccountGeneration = -1;
     private final Runnable jmAccountObserver = this::refreshJmAccount;
@@ -511,12 +511,14 @@ public class MainActivity extends BaseActivity
             || !SourceId.JMCOMIC.equals(selectedSource)) return;
         String query = intent.getStringExtra(JM_SEARCH_QUERY_EXTRA);
         useNormalMode();
-        exploreState(SourceId.JMCOMIC).query = query == null ? "" : query;
+        SourceExploreState state = exploreState(SourceId.JMCOMIC);
+        state.query = query == null ? "" : query;
+        resetExplorePosition(state);
         SourceSelectionStore.select(this, SourceId.JMCOMIC, BundledSources.registry());
         selectedSource = SourceId.JMCOMIC;
         applySelectedSource();
         setActivityTitle();
-        refreshJmCatalogue();
+        refreshExploreSource(SourceId.JMCOMIC, false);
     }
 
     private boolean restoreAccountTagFallback(@Nullable Bundle state) {
@@ -1043,13 +1045,20 @@ public class MainActivity extends BaseActivity
     }
 
     private void resetExploreSource(@NonNull SourceId source) {
+        resetExplorePosition(exploreState(source));
         refreshExploreSource(source, false);
+    }
+
+    private void resetExplorePosition(@NonNull SourceExploreState state) {
+        state.layoutState = null;
+        state.page = 1;
+        state.restorePage = 1;
     }
 
     public void selectSource(@NonNull SourceId source) {
         if (modeType != ModeType.NORMAL || selectedSource.equals(source)) return;
         if (!exploreProviders.containsKey(source)) return;
-        dismissJmPageError();
+        dismissExplorePageError();
         saveExploreLayoutState(selectedSource);
         SourceSelectionStore.select(this, source, BundledSources.registry());
         if (SourceId.NHENTAI.equals(selectedSource))
@@ -1123,11 +1132,8 @@ public class MainActivity extends BaseActivity
         if (identityGeneration == activeJmAccountGeneration && Objects.equals(accountId, activeJmAccountId)) return;
         activeJmAccountGeneration = identityGeneration;
         activeJmAccountId = accountId;
-        if (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource)) refreshJmCatalogue();
-    }
-
-    private void refreshJmCatalogue() {
-        refreshExploreSource(SourceId.JMCOMIC, true);
+        if (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource))
+            refreshExploreSource(SourceId.JMCOMIC, false);
     }
 
     private void restoreExploreSource(@NonNull SourceId source) {
@@ -1136,7 +1142,7 @@ public class MainActivity extends BaseActivity
 
     private void refreshExploreSource(@NonNull SourceId source, boolean restorePosition) {
         SourceExploreState state = exploreState(source);
-        dismissJmPageError();
+        dismissExplorePageError();
         cancelExploreRequest(state);
         SourceWorkAdapter sourceAdapter = exploreAdapters.get(source);
         state.works.clear();
@@ -1265,19 +1271,19 @@ public class MainActivity extends BaseActivity
         int message = exploreLoadErrorMessage(source);
         if (!fullScreen) {
             hideContentState();
-            dismissJmPageError();
-            jmPageError = Snackbar.make(refresher, message, Snackbar.LENGTH_INDEFINITE)
+            dismissExplorePageError();
+            explorePageError = Snackbar.make(refresher, message, Snackbar.LENGTH_INDEFINITE)
                 .setAction(R.string.retry, view -> {
-                    dismissJmPageError();
+                    dismissExplorePageError();
                     state.requestFailed = false;
                     loadNextExplorePage(source, false);
                 });
-            jmPageError.addCallback(new Snackbar.Callback() {
+            explorePageError.addCallback(new Snackbar.Callback() {
                 @Override public void onDismissed(Snackbar transientBottomBar, int event) {
-                    if (jmPageError == transientBottomBar) jmPageError = null;
+                    if (explorePageError == transientBottomBar) explorePageError = null;
                 }
             });
-            jmPageError.show();
+            explorePageError.show();
             return;
         }
         contentStateIcon.setImageResource(R.drawable.ic_refresh);
@@ -1295,12 +1301,13 @@ public class MainActivity extends BaseActivity
     }
 
     private int exploreLoadErrorMessage(@NonNull SourceId source) {
-        return SourceId.JMCOMIC.equals(source) ? R.string.jmcomic_load_failed : R.string.error_retrieving;
+        SourceExploreProvider provider = exploreProviders.get(source);
+        return provider == null ? R.string.error_retrieving : provider.loadErrorMessageResource();
     }
 
-    private void dismissJmPageError() {
-        Snackbar error = jmPageError;
-        jmPageError = null;
+    private void dismissExplorePageError() {
+        Snackbar error = explorePageError;
+        explorePageError = null;
         if (error != null) error.dismiss();
     }
 
@@ -1446,7 +1453,7 @@ public class MainActivity extends BaseActivity
 
     @Override
     protected void onDestroy() {
-        dismissJmPageError();
+        dismissExplorePageError();
         for (SourceExploreState state : exploreStates.values()) cancelExploreRequest(state);
         if (updatePromptDialog != null) updatePromptDialog.dismiss();
         if (updateActions != null) updateActions.cancel();

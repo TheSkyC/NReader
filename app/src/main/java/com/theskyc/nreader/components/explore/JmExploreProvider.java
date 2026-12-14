@@ -38,6 +38,7 @@ public final class JmExploreProvider implements SourceExploreProvider {
 
     @NonNull @Override public SourceId sourceId() { return SourceId.JMCOMIC; }
     @NonNull @Override public List<SourceExploreSection> sections() { return sectionsForSource(); }
+    @Override public int loadErrorMessageResource() { return R.string.jmcomic_load_failed; }
 
     @NonNull
     static List<SourceExploreSection> sectionsForSource() {
