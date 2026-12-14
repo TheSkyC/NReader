@@ -540,11 +540,11 @@ public class WorkDetailHostActivity extends BaseActivity {
     private void bindLocalFavoriteState() {
         View favoriteButton = findViewById(R.id.favorite_manager);
         if (favoriteButton == null) return;
-        if (!SourceId.NHENTAI.equals(workKey.sourceId()) || detailLoadedFromLocal) {
+        int galleryId = localFavoriteGalleryId();
+        if (galleryId == 0 || detailLoadedFromLocal) {
             favoriteButton.setVisibility(View.GONE);
             return;
         }
-        int galleryId = Integer.parseInt(workKey.nativeId());
         localFavorite = Queries.FavoriteTable.isFavorite(galleryId);
         favoriteButton.setContentDescription(getString(R.string.favorite_action_local_accessibility));
         favoriteButton.setSelected(localFavorite);
@@ -554,7 +554,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void toggleLocalFavorite() {
-        if (!SourceId.NHENTAI.equals(workKey.sourceId()) || detailLoadedFromLocal || favoriteMutationRunning) return;
+        if (localFavoriteGalleryId() == 0 || detailLoadedFromLocal || favoriteMutationRunning) return;
         favoriteMutationRunning = true;
         bindLocalFavoriteState();
         CancellationSignal signal = new CancellationSignal();
@@ -591,6 +591,16 @@ public class WorkDetailHostActivity extends BaseActivity {
                         Snackbar.LENGTH_SHORT).show();
             });
         });
+    }
+
+    private int localFavoriteGalleryId() {
+        if (workKey == null || !SourceId.NHENTAI.equals(workKey.sourceId())) return 0;
+        try {
+            int galleryId = Integer.parseInt(workKey.nativeId());
+            return galleryId > 0 ? galleryId : 0;
+        } catch (NumberFormatException invalidId) {
+            return 0;
+        }
     }
 
     @Nullable
