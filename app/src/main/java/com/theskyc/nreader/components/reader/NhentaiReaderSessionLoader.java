@@ -69,8 +69,13 @@ public final class NhentaiReaderSessionLoader implements SourceReaderSessionLoad
         android.database.sqlite.SQLiteDatabase database = Database.getDatabase();
         SourceDownloadTask downloaded = database == null ? null : SourceDownloadTaskStore.find(database, unitKey);
         if (downloaded != null && downloaded.state() == SourceDownloadTask.State.COMPLETE) {
-            ReaderSession localSession = new SourceDownloadFiles(applicationContext, downloaded).open(title);
-            if (localSession != null) return localSession;
+            try {
+                ReaderSession localSession = new SourceDownloadFiles(applicationContext, downloaded).open(title);
+                if (localSession != null) return localSession;
+            } catch (IOException invalidLocalCopy) {
+                com.theskyc.nreader.utility.LogUtility.w("A completed NH download failed local verification");
+            }
+            SourceDownloadTaskStore.invalidateCompleted(database, downloaded, System.currentTimeMillis());
         }
 
         Gallery gallery;

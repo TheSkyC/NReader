@@ -25,9 +25,6 @@ import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
-import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
-import com.theskyc.nreader.files.SourceDownloadFiles;
-import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
@@ -262,17 +259,6 @@ public class ReaderActivity extends BaseActivity {
         REQUESTS.execute(() -> {
             ReaderSession loadedSession;
             try {
-                android.database.sqlite.SQLiteDatabase database = Database.getDatabase();
-                SourceDownloadTask downloaded = database == null ? null
-                    : SourceDownloadTaskStore.find(database, requestedUnit);
-                if (downloaded != null && downloaded.state() == SourceDownloadTask.State.COMPLETE) {
-                    loadedSession = new SourceDownloadFiles(getApplicationContext(), downloaded)
-                        .open(requestUnitTitle == null ? "" : requestUnitTitle);
-                    if (loadedSession != null) {
-                        showLoadedSession(requestGeneration, loadedSession);
-                        return;
-                    }
-                }
                 com.theskyc.nreader.components.reader.SourceReaderSessionLoader loader =
                     sessionLoaders.require(requestedUnit.workKey().sourceId());
                 if (getIntent().getBooleanExtra(EXTRA_LOCAL_NH_COPY, false)
