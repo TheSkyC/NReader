@@ -175,10 +175,10 @@ public class WorkDetailHostActivity extends BaseActivity {
         boolean localRoute = getIntent().getBooleanExtra(getPackageName() + ".ISLOCAL", false);
         if (savedInstanceState == null) {
             historyGeneration = Queries.HistoryTable.generation();
-            if (!localRoute && workKey != null && SourceId.NHENTAI.equals(workKey.sourceId())
-                && workKey.nativeId().matches("[1-9][0-9]{0,8}")) {
+            int galleryId = nhentaiGalleryId();
+            if (!localRoute && galleryId > 0) {
                 historyOpenedAt = Queries.HistoryTable.addGallery(SimpleGallery.historyEntry(
-                    "", Integer.parseInt(workKey.nativeId())));
+                    "", galleryId));
             }
         } else {
             historyOpenedAt = savedInstanceState.getLong("detail.history_opened_at");
@@ -450,9 +450,10 @@ public class WorkDetailHostActivity extends BaseActivity {
                         Gallery seeded = loadSeedGallery();
                         if (seeded != null) Queries.HistoryTable.updateMetadata(
                             seeded.toSimpleGallery(), historyGeneration, historyOpenedAt);
-                    } else if (historyGeneration == Queries.HistoryTable.generation()) {
+                    } else if (historyGeneration == Queries.HistoryTable.generation()
+                        && nhentaiGalleryId() > 0) {
                         historyOpenedAt = Queries.HistoryTable.addGallery(SimpleGallery.historyEntry(
-                            loadedDetail.title(), Integer.parseInt(workKey.nativeId())));
+                            loadedDetail.title(), nhentaiGalleryId()));
                     }
                 }
                 bindDescription(loadedDetail.description());
@@ -540,7 +541,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private void bindLocalFavoriteState() {
         View favoriteButton = findViewById(R.id.favorite_manager);
         if (favoriteButton == null) return;
-        int galleryId = localFavoriteGalleryId();
+        int galleryId = nhentaiGalleryId();
         if (galleryId == 0 || detailLoadedFromLocal) {
             favoriteButton.setVisibility(View.GONE);
             return;
@@ -554,7 +555,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void toggleLocalFavorite() {
-        if (localFavoriteGalleryId() == 0 || detailLoadedFromLocal || favoriteMutationRunning) return;
+        if (nhentaiGalleryId() == 0 || detailLoadedFromLocal || favoriteMutationRunning) return;
         favoriteMutationRunning = true;
         bindLocalFavoriteState();
         CancellationSignal signal = new CancellationSignal();
@@ -593,11 +594,11 @@ public class WorkDetailHostActivity extends BaseActivity {
         });
     }
 
-    private int localFavoriteGalleryId() {
+    private int nhentaiGalleryId() {
         if (workKey == null || !SourceId.NHENTAI.equals(workKey.sourceId())) return 0;
         try {
             int galleryId = Integer.parseInt(workKey.nativeId());
-            return galleryId > 0 ? galleryId : 0;
+            return galleryId > 0 && galleryId <= 999999999 ? galleryId : 0;
         } catch (NumberFormatException invalidId) {
             return 0;
         }
@@ -648,10 +649,10 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void loadLocalCover() {
-        if (units.isEmpty()) return;
+        int galleryId = nhentaiGalleryId();
+        if (units.isEmpty() || galleryId == 0) return;
         java.io.File folder = com.theskyc.nreader.settings.Global.findGalleryFolder(
-            getApplicationContext(), Integer.parseInt(workKey.nativeId()));
-        int galleryId = Integer.parseInt(workKey.nativeId());
+            getApplicationContext(), galleryId);
         if (folder == null || !isManagedLocalCopy(folder, galleryId, new CancellationSignal())) return;
         LocalGallery local = new LocalGallery(folder);
         java.io.File cover = local.getPage(1);
