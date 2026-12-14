@@ -1142,8 +1142,14 @@ public class MainActivity extends BaseActivity
         if (sourceAdapter != null) sourceAdapter.notifyDataSetChanged();
         SourceExploreProvider provider = exploreProviders.get(source);
         state.continuation = provider == null ? null : provider.firstPageToken();
-        state.page = 0;
-        state.restorePage = restorePosition ? Math.max(1, state.restorePage) : 1;
+        if (restorePosition) {
+            state.page = 0;
+            state.restorePage = Math.max(1, state.restorePage);
+        } else {
+            state.page = 0;
+            state.restorePage = 1;
+            state.layoutState = null;
+        }
         state.requestFailed = false;
         if (recycler != null && sourceAdapter != null && recycler.getAdapter() != sourceAdapter)
             recycler.setAdapter(sourceAdapter);
