@@ -929,6 +929,8 @@
     <string name="jmcomic_authors_format">Di %1$s</string>
     <string name="jmcomic_tags_format">Tag · %1$s</string>
     <string name="source_picker_title">Scegli una fonte</string>
+    <string name="source_picker_current">Selezionata</string>
+    <string name="source_picker_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Artisti · %1$s</string>
     <string name="work_detail_tags_label">Tag · %1$s</string>
     <string name="work_detail_category_label">Categoria · %1$s</string>

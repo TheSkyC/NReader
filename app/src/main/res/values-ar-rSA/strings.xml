@@ -941,6 +941,8 @@
     <string name="jmcomic_authors_format">بقلم %1$s</string>
     <string name="jmcomic_tags_format">الوسوم · %1$s</string>
     <string name="source_picker_title">اختر المصدر</string>
+    <string name="source_picker_current">المصدر المحدد</string>
+    <string name="source_picker_row_accessibility">%1$s، %2$s</string>
     <string name="work_detail_artists_label">الفنانون · %1$s</string>
     <string name="work_detail_tags_label">الوسوم · %1$s</string>
     <string name="work_detail_category_label">الصنف · %1$s</string>
