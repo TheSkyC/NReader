@@ -88,12 +88,12 @@ public class WorkDetailHostActivity extends BaseActivity {
     private static final String REQUESTED_UNIT_ID_STATE = "detail.requested_unit_id";
     private static final String REQUESTED_PAGE_STATE = "detail.requested_page";
     private static final String REQUESTED_UNIT_OPENED_STATE = "detail.requested_unit_opened";
-    private static final String REVERSE_CHAPTERS_STATE = "jm.detail.reverse_chapters";
-    private static final String DESCRIPTION_EXPANDED_STATE = "jm.detail.description_expanded";
+    private static final String REVERSE_CHAPTERS_STATE = "detail.reverse_chapters";
+    private static final String DESCRIPTION_EXPANDED_STATE = "detail.description_expanded";
     private static final String LOCAL_FALLBACK_STATE = "detail.local_fallback";
-    private static final String CHAPTER_ANCHOR_ID_STATE = "jm.detail.chapter_anchor_id";
-    private static final String CHAPTER_ANCHOR_POSITION_STATE = "jm.detail.chapter_anchor_position";
-    private static final String CHAPTER_ANCHOR_OFFSET_STATE = "jm.detail.chapter_anchor_offset";
+    private static final String CHAPTER_ANCHOR_ID_STATE = "detail.chapter_anchor_id";
+    private static final String CHAPTER_ANCHOR_POSITION_STATE = "detail.chapter_anchor_position";
+    private static final String CHAPTER_ANCHOR_OFFSET_STATE = "detail.chapter_anchor_offset";
     private static final ExecutorService REQUESTS = Executors.newSingleThreadExecutor();
     private static final ExecutorService DOWNLOAD_TASKS = Executors.newSingleThreadExecutor();
     private static final long DOWNLOAD_REFRESH_MILLIS = 1500L;
@@ -278,8 +278,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 return null;
             }
         }
-        String legacyId = state.getString(WORK_ID_STATE);
-        return legacyWorkKey(legacyId);
+        return legacyWorkKey(state.getString(WORK_ID_STATE));
     }
 
     @Nullable

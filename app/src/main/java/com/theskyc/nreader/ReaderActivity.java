@@ -25,6 +25,9 @@ import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
+import com.theskyc.nreader.files.SourceDownloadFiles;
+import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
@@ -44,15 +47,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class ReaderActivity extends BaseActivity {
     public static final String EXTRA_WORK_ID = "jm.reader.work_id";
     public static final String EXTRA_UNIT_ID = "jm.reader.unit_id";
-    public static final String EXTRA_UNIT_TITLE = "jm.reader.unit_title";
-    public static final String EXTRA_UNIT_IDS = "jm.reader.unit_ids";
-    public static final String EXTRA_UNIT_TITLES = "jm.reader.unit_titles";
-    public static final String EXTRA_UNIT_INDEX = "jm.reader.unit_index";
+    public static final String EXTRA_UNIT_TITLE = "reader.unit_title";
+    public static final String EXTRA_UNIT_IDS = "reader.unit_ids";
+    public static final String EXTRA_UNIT_TITLES = "reader.unit_titles";
+    public static final String EXTRA_UNIT_INDEX = "reader.unit_index";
     private static final ExecutorService REQUESTS = Executors.newFixedThreadPool(2);
-    private static final String PAGE_STATE = "jm.reader.page";
-    private static final String UNIT_INDEX_STATE = "jm.reader.unit_index";
-    private static final String UNIT_ID_STATE = "jm.reader.unit_id";
-    private static final String UNIT_TITLE_STATE = "jm.reader.unit_title";
+    private static final String PAGE_STATE = "reader.page";
+    private static final String UNIT_INDEX_STATE = "reader.unit_index";
+    private static final String UNIT_ID_STATE = "reader.unit_id";
+    private static final String UNIT_TITLE_STATE = "reader.unit_title";
     public static final String EXTRA_LOCAL_NH_COPY = "com.theskyc.nreader.reader.local_nh_copy";
 
     private final AtomicInteger generation = new AtomicInteger();
@@ -148,7 +151,11 @@ public class ReaderActivity extends BaseActivity {
             String legacyWorkId = getIntent().getStringExtra(EXTRA_WORK_ID);
             String legacyUnitId = getIntent().getStringExtra(EXTRA_UNIT_ID);
             if (legacyWorkId != null && legacyUnitId != null) {
-                currentUnit = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, legacyWorkId), legacyUnitId);
+                try {
+                    currentUnit = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, legacyWorkId), legacyUnitId);
+                } catch (IllegalArgumentException invalidRoute) {
+                    currentUnit = null;
+                }
             }
         }
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
@@ -255,6 +262,17 @@ public class ReaderActivity extends BaseActivity {
         REQUESTS.execute(() -> {
             ReaderSession loadedSession;
             try {
+                android.database.sqlite.SQLiteDatabase database = Database.getDatabase();
+                SourceDownloadTask downloaded = database == null ? null
+                    : SourceDownloadTaskStore.find(database, requestedUnit);
+                if (downloaded != null && downloaded.state() == SourceDownloadTask.State.COMPLETE) {
+                    loadedSession = new SourceDownloadFiles(getApplicationContext(), downloaded)
+                        .open(requestUnitTitle == null ? "" : requestUnitTitle);
+                    if (loadedSession != null) {
+                        showLoadedSession(requestGeneration, loadedSession);
+                        return;
+                    }
+                }
                 com.theskyc.nreader.components.reader.SourceReaderSessionLoader loader =
                     sessionLoaders.require(requestedUnit.workKey().sourceId());
                 if (getIntent().getBooleanExtra(EXTRA_LOCAL_NH_COPY, false)
@@ -272,24 +290,27 @@ public class ReaderActivity extends BaseActivity {
                 LogUtility.w("Unable to resolve the reader manifest", failure);
                 return;
             }
-            ReaderSession resolvedSession = loadedSession;
-            runOnUiThread(() -> {
+            showLoadedSession(requestGeneration, loadedSession);
+        });
+    }
+
+    private void showLoadedSession(int requestGeneration, ReaderSession resolvedSession) {
+        runOnUiThread(() -> {
+            if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
+            planSignal = null;
+            ReadingProgress.loadSnapshot(resolvedSession.unitKey(), snapshot -> runOnUiThread(() -> {
                 if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
-                planSignal = null;
-                ReadingProgress.loadSnapshot(resolvedSession.unitKey(), snapshot -> runOnUiThread(() -> {
-                    if (requestGeneration != generation.get() || isFinishing() || isDestroyed()) return;
-                    int page = initialPage != null ? initialPage : 0;
-                    if (initialPage == null && snapshot.isCurrent() && snapshot.position != null)
-                        page = snapshot.position.page - 1;
-                    session = resolvedSession;
-                    pager.setVisibility(View.VISIBLE);
-                    stateView.setVisibility(View.GONE);
-                    pageAdapter.showSession(session);
-                    pager.setCurrentItem(Math.max(0, Math.min(page, session.pageCount() - 1)), false);
-                    pageProgressReady = true;
-                    updateIndicator(pager.getCurrentItem());
-                }));
-            });
+                int page = initialPage != null ? initialPage : 0;
+                if (initialPage == null && snapshot.isCurrent() && snapshot.position != null)
+                    page = snapshot.position.page - 1;
+                session = resolvedSession;
+                pager.setVisibility(View.VISIBLE);
+                stateView.setVisibility(View.GONE);
+                pageAdapter.showSession(session);
+                pager.setCurrentItem(Math.max(0, Math.min(page, session.pageCount() - 1)), false);
+                pageProgressReady = true;
+                updateIndicator(pager.getCurrentItem());
+            }));
         });
     }
 

@@ -18,6 +18,10 @@ import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.components.detail.NhentaiGalleryRepository;
 import com.theskyc.nreader.files.GalleryFolder;
+import com.theskyc.nreader.async.database.SourceDownloadTask;
+import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
+import com.theskyc.nreader.files.SourceDownloadFiles;
+import com.theskyc.nreader.settings.Database;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -61,6 +65,13 @@ public final class NhentaiReaderSessionLoader implements SourceReaderSessionLoad
         if (!SourceId.NHENTAI.equals(unitKey.workKey().sourceId()) || !unitKey.isDefaultUnit())
             throw new IllegalArgumentException("Expected the default NH reading unit");
         cancellationSignal.throwIfCanceled();
+
+        android.database.sqlite.SQLiteDatabase database = Database.getDatabase();
+        SourceDownloadTask downloaded = database == null ? null : SourceDownloadTaskStore.find(database, unitKey);
+        if (downloaded != null && downloaded.state() == SourceDownloadTask.State.COMPLETE) {
+            ReaderSession localSession = new SourceDownloadFiles(applicationContext, downloaded).open(title);
+            if (localSession != null) return localSession;
+        }
 
         Gallery gallery;
         GalleryFolder directory;

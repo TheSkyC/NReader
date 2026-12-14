@@ -16,6 +16,7 @@ import com.theskyc.nreader.api.source.jm.JmAlbumDetail;
 import com.theskyc.nreader.api.source.jm.JmComicSource;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.text.NumberFormat;
@@ -40,7 +41,13 @@ public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
         JmComicSource source = JmComicSource.create(Global.getClient(context), AccountRuntime.activeJmSession());
         JmAlbumDetail detail = source.detail(workKey.nativeId(), cancellationSignal);
         if (detail == null) return null;
-        String coverUrl = source.coverUri(workKey.nativeId(), cancellationSignal).toString();
+        String coverUrl = null;
+        try {
+            coverUrl = source.coverUri(workKey.nativeId(), cancellationSignal).toString();
+        } catch (IOException coverFailure) {
+            cancellationSignal.throwIfCanceled();
+            LogUtility.w("Unable to resolve JM work cover", coverFailure);
+        }
         String views = formatCount(detail.views());
         String likes = formatCount(detail.likes());
         String comments = formatCount(detail.comments());

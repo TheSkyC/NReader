@@ -181,8 +181,7 @@ public class LocalActivity extends BaseActivity {
         recycler.setAdapter(downloads);
         updateDownloadProjection();
         refresher.setOnRefreshListener(() -> {
-            if (sourceFilter == SourceFilter.JMCOMIC) refresher.setRefreshing(false);
-            else new FakeInspector(this, folder).execute(this);
+            new FakeInspector(this, folder).execute(this);
             loadSourceTasks();
         });
         new FakeInspector(this, folder).execute(this);
@@ -242,7 +241,7 @@ public class LocalActivity extends BaseActivity {
         if (menu == null) return;
         MultichoiceAdapter.Mode mode = adapter == null ? MultichoiceAdapter.Mode.NORMAL : adapter.getMode();
         boolean normalMode = mode == MultichoiceAdapter.Mode.NORMAL;
-        boolean showNhControls = normalMode && sourceFilter != SourceFilter.JMCOMIC;
+        boolean showNhControls = normalMode;
         if (!normalMode && searchBar.isEditing()) searchBar.hide();
         searchBar.setEnabled(normalMode);
         searchBar.getEditText().setEnabled(normalMode);
@@ -514,7 +513,6 @@ public class LocalActivity extends BaseActivity {
         if (downloads == null) return;
         boolean selecting = adapter != null && adapter.getMode() == MultichoiceAdapter.Mode.SELECTING;
         boolean showSourceTasks = !selecting;
-        boolean showNh = sourceFilter != SourceFilter.JMCOMIC;
         if (showSourceTasks) {
             if (!downloads.getAdapters().contains(sourceDownloads)) downloads.addAdapter(0, sourceDownloads);
         } else {
@@ -527,11 +525,7 @@ public class LocalActivity extends BaseActivity {
             downloads.removeAdapter(nhHeading);
         }
         if (adapter != null) {
-            if (showNh) {
-                if (!downloads.getAdapters().contains(adapter)) downloads.addAdapter(adapter);
-            } else {
-                downloads.removeAdapter(adapter);
-            }
+            if (!downloads.getAdapters().contains(adapter)) downloads.addAdapter(adapter);
         }
         updateSourceRows();
     }
@@ -547,9 +541,6 @@ public class LocalActivity extends BaseActivity {
         }
         int message = 0;
         if (sourceReadFailed) message = R.string.source_download_list_error;
-        else if (sourceFilter == SourceFilter.JMCOMIC && matching.isEmpty()) {
-            message = keyword.isEmpty() ? R.string.source_download_empty : R.string.source_download_no_matches;
-        }
         sourceDownloads.showTasks(matching, busySourceTask, message, sourceFilter.sourceId);
     }
 
@@ -603,7 +594,10 @@ public class LocalActivity extends BaseActivity {
         PopupMenu popup = new PopupMenu(this, anchor);
         if (task.state() == SourceDownloadTask.State.COMPLETE) popup.getMenu().add(R.string.source_download_read);
         if (isActiveTask(task)) popup.getMenu().add(R.string.pause_download);
-        if (task.state() == SourceDownloadTask.State.PAUSED) popup.getMenu().add(R.string.resume);
+        if (task.state() == SourceDownloadTask.State.PAUSED) {
+            popup.getMenu().add(R.string.resume);
+            popup.getMenu().add(R.string.retry);
+        }
         if (task.state() == SourceDownloadTask.State.FAILED) popup.getMenu().add(R.string.retry);
         if (!isActiveTask(task)) popup.getMenu().add(R.string.source_download_remove);
         popup.setOnMenuItemClickListener(item -> {
