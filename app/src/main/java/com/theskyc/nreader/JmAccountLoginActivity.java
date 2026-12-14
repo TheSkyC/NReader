@@ -121,6 +121,7 @@ public final class JmAccountLoginActivity extends GeneralActivity {
             try {
                 session = JmComicSource.create(Global.getClient(this))
                     .login(loginName, loginPassword, signal);
+                signal.throwIfCanceled();
             } catch (Exception failure) {
                 postIfActive(() -> showFailure(failure));
                 return;
@@ -137,6 +138,8 @@ public final class JmAccountLoginActivity extends GeneralActivity {
                 savePassword ? loginPassword : null, null, session.serialize(), null,
                 Long.MAX_VALUE, Long.MAX_VALUE, false, session.userId(), loginName, null);
             AccountRuntime.execute(store -> {
+                if (signal.isCanceled())
+                    throw new IOException("JM sign-in was cancelled");
                 if (!store.putAndSelect(account, generation))
                     throw new IOException("Account selection changed during sign-in");
             }, error -> {
