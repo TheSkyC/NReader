@@ -366,8 +366,8 @@ public class MainActivity extends BaseActivity
         initializeRecyclerView();
         initializePageSwitcherActions();
         refresher.setOnRefreshListener(() -> {
-            if (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource)) {
-                refreshJmCatalogue();
+            if (modeType == ModeType.NORMAL && exploreProviders.containsKey(selectedSource)) {
+                refreshExploreSource(selectedSource, true);
                 return;
             }
             inspector = inspector.cloneInspector(MainActivity.this, resetDataset);
@@ -396,9 +396,10 @@ public class MainActivity extends BaseActivity
         }
         if (firstTime) checkUpdate();
         if (inspector != null) {
-            if (modeType == ModeType.NORMAL && selectedSource.equals(SourceId.JMCOMIC)) {
-                if (exploreState(SourceId.JMCOMIC).restorePage > 1) restoreExploreSource(SourceId.JMCOMIC);
-                else refreshJmCatalogue();
+            if (modeType == ModeType.NORMAL && exploreProviders.containsKey(selectedSource)) {
+                SourceExploreState state = exploreState(selectedSource);
+                if (state.restorePage > 1) restoreExploreSource(selectedSource);
+                else refreshExploreSource(selectedSource, false);
             } else if (modeType != ModeType.NORMAL || selectedSource.equals(SourceId.NHENTAI)) {
                 nhentaiInitialLoadStarted = modeType == ModeType.NORMAL;
                 startInspector();
@@ -531,8 +532,8 @@ public class MainActivity extends BaseActivity
     }
 
     private void startInspector() {
-        if (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource)) {
-            refreshJmCatalogue();
+        if (modeType == ModeType.NORMAL && exploreProviders.containsKey(selectedSource)) {
+            refreshExploreSource(selectedSource, false);
             return;
         }
         cancelRequestError();
@@ -764,7 +765,7 @@ public class MainActivity extends BaseActivity
 
     private void refreshAccountFilter() {
         if (isFinishing() || isDestroyed() || inspector == null
-            || (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource))) return;
+            || (modeType == ModeType.NORMAL && exploreProviders.containsKey(selectedSource))) return;
         if (modeType != ModeType.NORMAL) {
             if (!inspector.isAccountTagScopeCurrent()) stopStaleAccountSearch(inspector);
             else {
@@ -858,7 +859,7 @@ public class MainActivity extends BaseActivity
     }
 
     private void loadInitialOnlineTags(InspectorV3 pendingInspector) {
-        if (SourceId.JMCOMIC.equals(selectedSource)) return;
+        if (exploreProviders.containsKey(selectedSource)) return;
         if (blacklistLoadingInspector == pendingInspector) return;
         hideError();
         blacklistLoadingInspector = pendingInspector;
@@ -2447,7 +2448,7 @@ public class MainActivity extends BaseActivity
 
     private void refreshTagRules() {
         if (readingTagRules || inspector == null || isFinishing() || isDestroyed()
-            || (modeType == ModeType.NORMAL && SourceId.JMCOMIC.equals(selectedSource))
+            || (modeType == ModeType.NORMAL && exploreProviders.containsKey(selectedSource))
             || Login.isRestoringTagData()
             || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
         long revision = TagRuleEdits.revision();
