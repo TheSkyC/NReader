@@ -197,11 +197,13 @@ public class WorkDetailHostActivity extends BaseActivity {
         descriptionExpanded = savedInstanceState != null
             && savedInstanceState.getBoolean(DESCRIPTION_EXPANDED_STATE);
         RecyclerView preview = findViewById(R.id.work_detail_preview_pages);
-        LinearLayoutManager previewManager = new LinearLayoutManager(this,
-            LinearLayoutManager.HORIZONTAL, false);
-        preview.setLayoutManager(previewManager);
-        previewRecycler = preview;
-        previewLayoutManager = previewManager;
+        if (preview != null) {
+            LinearLayoutManager previewManager = new LinearLayoutManager(this,
+                LinearLayoutManager.HORIZONTAL, false);
+            preview.setLayoutManager(previewManager);
+            previewRecycler = preview;
+            previewLayoutManager = previewManager;
+        }
         if (savedInstanceState != null) {
             restoreChapterId = savedInstanceState.getString(CHAPTER_ANCHOR_ID_STATE);
             restoreChapterPosition = savedInstanceState.getInt(CHAPTER_ANCHOR_POSITION_STATE,
@@ -219,7 +221,7 @@ public class WorkDetailHostActivity extends BaseActivity {
 
         titleView = findViewById(R.id.gallery_title);
         TextView workIdView = findViewById(R.id.id_num);
-        if (workKey != null && SourceId.JMCOMIC.equals(workKey.sourceId())) {
+        if (workIdView != null && workKey != null && SourceId.JMCOMIC.equals(workKey.sourceId())) {
             workIdView.setText(workKey.nativeId());
             workIdView.setVisibility(View.VISIBLE);
             workIdView.setContentDescription(workKey.nativeId());
@@ -233,7 +235,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                         Snackbar.LENGTH_SHORT).show();
                 }
             });
-        } else {
+        } else if (workIdView != null) {
             workIdView.setVisibility(View.GONE);
         }
         descriptionView = findViewById(R.id.work_detail_description);
@@ -243,9 +245,11 @@ public class WorkDetailHostActivity extends BaseActivity {
         tagsView = findViewById(R.id.work_detail_tags);
         categoriesView = findViewById(R.id.work_detail_categories);
         readFromStartButton = findViewById(R.id.gallery_read_from_start);
-        readFromStartButton.setOnClickListener(view -> {
-            if (!units.isEmpty()) openReader(displayUnit(0));
-        });
+        if (readFromStartButton != null) {
+            readFromStartButton.setOnClickListener(view -> {
+                if (!units.isEmpty()) openReader(displayUnit(0));
+            });
+        }
         coverView = findViewById(R.id.gallery_cover);
         stateView = findViewById(R.id.work_detail_state);
         progress = findViewById(R.id.work_detail_progress);
@@ -267,7 +271,9 @@ public class WorkDetailHostActivity extends BaseActivity {
         });
         recycler.setAdapter(adapter);
         retryButton.setOnClickListener(view -> loadDetail());
-        findViewById(R.id.favorite_manager).setOnClickListener(view -> toggleLocalFavorite());
+        View favoriteButton = findViewById(R.id.favorite_manager);
+        if (favoriteButton != null)
+            favoriteButton.setOnClickListener(view -> toggleLocalFavorite());
         String initialTitle = getIntent().getStringExtra(EXTRA_TITLE);
         if (initialTitle != null) titleView.setText(initialTitle);
         String coverUrl = getIntent().getStringExtra(EXTRA_COVER_URL);
@@ -488,13 +494,13 @@ public class WorkDetailHostActivity extends BaseActivity {
     private void bindPreviewSection(@NonNull List<WorkDetailPreviewPage> previewPages,
                                     int requestGeneration) {
         LinearLayout section = findViewById(R.id.work_detail_preview_section);
-        if (previewPages.isEmpty()) {
-            section.setVisibility(View.GONE);
+        RecyclerView preview = findViewById(R.id.work_detail_preview_pages);
+        if (section == null || preview == null || previewPages.isEmpty()) {
+            if (section != null) section.setVisibility(View.GONE);
             previewRecycler = null;
             previewLayoutManager = null;
             return;
         }
-        RecyclerView preview = findViewById(R.id.work_detail_preview_pages);
         LinearLayoutManager manager = new LinearLayoutManager(this,
             LinearLayoutManager.HORIZONTAL, false);
         preview.setLayoutManager(manager);
@@ -532,16 +538,18 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void bindLocalFavoriteState() {
+        View favoriteButton = findViewById(R.id.favorite_manager);
+        if (favoriteButton == null) return;
         if (!SourceId.NHENTAI.equals(workKey.sourceId()) || detailLoadedFromLocal) {
-            findViewById(R.id.favorite_manager).setVisibility(View.GONE);
+            favoriteButton.setVisibility(View.GONE);
             return;
         }
         int galleryId = Integer.parseInt(workKey.nativeId());
         localFavorite = Queries.FavoriteTable.isFavorite(galleryId);
-        findViewById(R.id.favorite_manager).setContentDescription(getString(R.string.favorite_action_local_accessibility));
-        findViewById(R.id.favorite_manager).setSelected(localFavorite);
-        findViewById(R.id.favorite_manager).setEnabled(!favoriteMutationRunning);
-        ((ImageView) findViewById(R.id.favorite_manager)).setImageResource(localFavorite
+        favoriteButton.setContentDescription(getString(R.string.favorite_action_local_accessibility));
+        favoriteButton.setSelected(localFavorite);
+        favoriteButton.setEnabled(!favoriteMutationRunning);
+        ((ImageView) favoriteButton).setImageResource(localFavorite
             ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
     }
 
@@ -660,8 +668,8 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void bindDescription(@Nullable String description) {
-        if (description == null || description.trim().isEmpty()) {
-            descriptionView.setVisibility(View.GONE);
+        if (descriptionView == null || description == null || description.trim().isEmpty()) {
+            if (descriptionView != null) descriptionView.setVisibility(View.GONE);
             descriptionToggle.setVisibility(View.GONE);
             return;
         }
@@ -733,6 +741,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     }
 
     private void bindMetadata(TextView view, List<String> values, int formatResource, String separator) {
+        if (view == null) return;
         if (values.isEmpty()) {
             view.setVisibility(View.GONE);
             return;

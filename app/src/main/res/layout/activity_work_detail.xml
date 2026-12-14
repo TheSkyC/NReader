@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface"
-    android:orientation="vertical">
+    android:fitsSystemWindows="true">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/work_detail_toolbar"
@@ -12,9 +12,25 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorSurface" />
 
-    <include layout="@layout/gallery_detail_header" />
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/work_detail_app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="?attr/actionBarSize"
+        android:fitsSystemWindows="true"
+        android:background="?attr/colorSurface"
+        app:liftOnScroll="true">
 
-    <TextView
+        <LinearLayout
+            android:id="@+id/work_detail_overview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_scrollFlags="scroll|enterAlways">
+
+            <include layout="@layout/gallery_detail_header" />
+
+            <TextView
         android:id="@+id/work_detail_description"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -28,9 +44,9 @@
         android:paddingBottom="8dp"
         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:visibility="gone" />
+                android:visibility="gone" />
 
-    <com.google.android.material.button.MaterialButton
+            <com.google.android.material.button.MaterialButton
         android:id="@+id/work_detail_description_toggle"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
@@ -38,9 +54,9 @@
         android:layout_gravity="end"
         android:layout_marginEnd="16dp"
         android:text="@string/jmcomic_show_more"
-        android:visibility="gone" />
+                android:visibility="gone" />
 
-    <TextView
+            <TextView
         android:id="@+id/work_detail_authors"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -49,9 +65,9 @@
         android:paddingEnd="20dp"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:visibility="gone" />
+                android:visibility="gone" />
 
-    <TextView
+            <TextView
         android:id="@+id/work_detail_tags"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -63,9 +79,9 @@
         android:paddingBottom="8dp"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:visibility="gone" />
+                android:visibility="gone" />
 
-    <TextView
+            <TextView
         android:id="@+id/work_detail_categories"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -77,64 +93,67 @@
         android:paddingBottom="8dp"
         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:visibility="gone" />
+                android:visibility="gone" />
 
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/work_detail_chapter_order"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
-        android:text="@string/descending_order"
-        android:visibility="gone" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/work_detail_chapter_order"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:text="@string/descending_order"
+                android:visibility="gone"
+                app:layout_scrollFlags="scroll|enterAlways" />
 
-    <LinearLayout
-        android:id="@+id/work_detail_preview_section"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone">
+            <LinearLayout
+                android:id="@+id/work_detail_preview_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                app:layout_scrollFlags="scroll|enterAlways">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="8dp"
-            android:text="@string/gallery_tab_pages"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:paddingStart="20dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="8dp"
+                    android:text="@string/gallery_tab_pages"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/work_detail_preview_pages"
-            android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:clipToPadding="false"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp" />
-    </LinearLayout>
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/work_detail_preview_pages"
+                    android:layout_width="match_parent"
+                    android:layout_height="180dp"
+                    android:clipToPadding="false"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp" />
+            </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        </LinearLayout>
+    </com.google.android.material.appbar.AppBarLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
+    <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/work_detail_units"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:fitsSystemWindows="true"
             android:clipToPadding="false"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="16dp" />
+            android:paddingBottom="16dp"
+            app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior" />
 
-        <FrameLayout
+    <FrameLayout
             android:id="@+id/work_detail_state"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="?attr/colorSurface">
+            android:background="?attr/colorSurface"
+            app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -168,6 +187,5 @@
                 android:text="@string/jmcomic_retry"
                 android:visibility="gone" />
         </LinearLayout>
-        </FrameLayout>
     </FrameLayout>
-</LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
