@@ -110,6 +110,7 @@ import com.theskyc.nreader.components.SourcePicker;
 import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.explore.JmExploreProvider;
+import com.theskyc.nreader.components.explore.NhentaiExploreMapper;
 import com.theskyc.nreader.components.explore.SourceExplorePage;
 import com.theskyc.nreader.components.explore.SourceExploreProvider;
 import com.theskyc.nreader.components.explore.SourceExploreState;
@@ -210,14 +211,16 @@ public class MainActivity extends BaseActivity
         @Override
         public void onSuccess(List<GenericGallery> galleries) {
             if (cachedAppendPage == inspector.getPage()) {
-                adapter.replaceLastGalleries(cachedAppendCount, galleries);
+                if (usesSharedNhentaiExplore()) replaceLastNhentaiExploreWorks(cachedAppendCount, galleries);
+                else adapter.replaceLastGalleries(cachedAppendCount, galleries);
                 if (cachedContentStatus != null
                     && Objects.equals(cachedContentStatus.requestKey, cacheRequestKey()))
                     setCachedContentStatus(null);
                 cachedAppendPage = -1;
                 cachedAppendCount = 0;
             } else {
-                adapter.addGalleries(galleries);
+                if (usesSharedNhentaiExplore()) addNhentaiExploreWorks(galleries);
+                else adapter.addGalleries(galleries);
             }
             if (showingCachedBrowsePage) {
                 showingCachedBrowsePage = false;
@@ -285,6 +288,9 @@ public class MainActivity extends BaseActivity
     private final LinkedHashMap<SourceId, SourceExploreProvider> exploreProviders = new LinkedHashMap<>();
     private final LinkedHashMap<SourceId, SourceExploreState> exploreStates = new LinkedHashMap<>();
     private final LinkedHashMap<SourceId, SourceWorkAdapter> exploreAdapters = new LinkedHashMap<>();
+    private final java.util.ArrayList<SourceWorkSummary> nhentaiExploreWorks = new java.util.ArrayList<>();
+    @Nullable private SourceWorkAdapter nhentaiExploreAdapter;
+    @Nullable private InspectorV3 nhentaiInspector;
     private final LinkedHashMap<String, Integer> sectionButtonIds = new LinkedHashMap<>();
     @Nullable private MaterialButtonToggleGroup exploreSections;
     @Nullable private Snackbar explorePageError;
@@ -296,7 +302,8 @@ public class MainActivity extends BaseActivity
         @Override
         public void onSuccess(List<GenericGallery> galleries) {
             super.onSuccess(galleries);
-            adapter.restartDataset(galleries);
+            if (usesSharedNhentaiExplore()) restartNhentaiExploreWorks(galleries);
+            else adapter.restartDataset(galleries);
             updatePageSwitcher(galleries.isEmpty());
             if (galleries.isEmpty())
                 showContentState(R.string.no_entry_found, R.drawable.ic_search, null);
@@ -370,6 +377,10 @@ public class MainActivity extends BaseActivity
                 refreshExploreSource(selectedSource, true);
                 return;
             }
+            if (modeType == ModeType.NORMAL && SourceId.NHENTAI.equals(selectedSource)) {
+                refreshNhentaiExplore();
+                return;
+            }
             inspector = inspector.cloneInspector(MainActivity.this, resetDataset);
             if (Global.isInfiniteScrollMain()) inspector.setPage(1);
             startInspector();
@@ -438,7 +449,9 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (modeType == ModeType.NORMAL) saveExploreLayoutState(selectedSource);
+        if (modeType == ModeType.NORMAL && SourceId.NHENTAI.equals(selectedSource))
+            saveNhentaiExploreLayoutState();
+        else if (modeType == ModeType.NORMAL) saveExploreLayoutState(selectedSource);
         if (nhentaiExploreLayoutState != null)
             outState.putParcelable(NHENTAI_EXPLORE_LAYOUT_STATE, nhentaiExploreLayoutState);
         saveSourceExploreStates(outState);
@@ -532,6 +545,8 @@ public class MainActivity extends BaseActivity
             refreshExploreSource(selectedSource, false);
             return;
         }
+        if (modeType == ModeType.NORMAL && SourceId.NHENTAI.equals(selectedSource))
+            nhentaiInspector = inspector;
         cancelRequestError();
         favoriteMutationRetry = null;
         if (modeType == ModeType.NORMAL && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) {
@@ -974,6 +989,7 @@ public class MainActivity extends BaseActivity
             if (exploreProviders.put(provider.sourceId(), provider) != null)
                 throw new IllegalStateException("Duplicate Explore provider: " + provider.sourceId());
         }
+        nhentaiExploreAdapter = new SourceWorkAdapter(nhentaiExploreWorks, this::openSourceWork);
         for (SourceExploreProvider provider : exploreProviders.values()) {
             SourceExploreState state = new SourceExploreState(provider.sourceId());
             state.sectionId = defaultExploreSection(provider.sourceId());
@@ -1056,9 +1072,13 @@ public class MainActivity extends BaseActivity
             BundledSources.registry().find(source);
         if (descriptor == null || !descriptor.isAvailable()) return;
         dismissExplorePageError();
-        saveExploreLayoutState(selectedSource);
+        if (SourceId.NHENTAI.equals(selectedSource)) saveNhentaiExploreLayoutState();
+        else saveExploreLayoutState(selectedSource);
+        if (SourceId.NHENTAI.equals(selectedSource) && modeType == ModeType.NORMAL)
+            nhentaiInspector = inspector;
         SourceSelectionStore.select(this, source, BundledSources.registry());
-        if (SourceId.NHENTAI.equals(selectedSource))
+        boolean switchingToNhentai = SourceId.NHENTAI.equals(source);
+        if (SourceId.NHENTAI.equals(selectedSource) && modeType == ModeType.NORMAL)
             nhentaiPageSwitcherVisibility = pageSwitcher.getVisibility();
         selectedSource = source;
         applySelectedSource();
@@ -1077,15 +1097,21 @@ public class MainActivity extends BaseActivity
                 restoreExploreLayoutState(source);
                 if (state.requestFailed) showExploreError(source, false);
             }
-        } else if (recycler != null) {
+        } else if (recycler != null && switchingToNhentai) {
             restoreExploreLayoutState(source);
             for (SourceExploreState state : exploreStates.values()) cancelExploreRequest(state);
-            recycler.setAdapter(adapter);
+            recycler.setAdapter(nhentaiExploreAdapter);
             cachedContentIndicator.setVisibility(View.VISIBLE);
             pageSwitcher.setVisibility(nhentaiPageSwitcherVisibility);
-            inspector = InspectorV3.searchInspector(this, null, null, 1, Global.getSortType(), null, resetDataset);
-            nhentaiInitialLoadStarted = true;
-            startInspector();
+            if (inspector != null) inspector.cancelRequest();
+            inspector = nhentaiInspector;
+            if (inspector == null) {
+                inspector = InspectorV3.searchInspector(this, null, null, 1,
+                    Global.getSortType(), null, resetDataset);
+                nhentaiInspector = inspector;
+                nhentaiInitialLoadStarted = true;
+                startInspector();
+            }
         }
         invalidateOptionsMenu();
     }
@@ -1095,12 +1121,14 @@ public class MainActivity extends BaseActivity
         refresher.setVisibility(View.VISIBLE);
         contentState.setVisibility(View.GONE);
         SourceWorkAdapter sourceAdapter = exploreAdapters.get(selectedSource);
-        boolean sourceFeedSelected = modeType == ModeType.NORMAL && sourceAdapter != null;
+        boolean sourceFeedSelected = modeType == ModeType.NORMAL
+            && (sourceAdapter != null || (SourceId.NHENTAI.equals(selectedSource)
+            && nhentaiExploreAdapter != null));
         cachedContentIndicator.setVisibility(sourceFeedSelected ? View.GONE : View.VISIBLE);
         if (sourceFeedSelected) {
-            if (recycler != null && recycler.getAdapter() != sourceAdapter)
-                recycler.setAdapter(sourceAdapter);
-            pageSwitcher.setVisibility(View.GONE);
+            RecyclerView.Adapter<?> activeAdapter = sourceAdapter == null ? nhentaiExploreAdapter : sourceAdapter;
+            if (recycler != null && recycler.getAdapter() != activeAdapter) recycler.setAdapter(activeAdapter);
+            pageSwitcher.setVisibility(sourceAdapter == null ? nhentaiPageSwitcherVisibility : View.GONE);
             bindExploreSections();
         } else {
             pageSwitcher.setVisibility(nhentaiPageSwitcherVisibility);
@@ -1326,7 +1354,43 @@ public class MainActivity extends BaseActivity
         intent.putExtra(WorkDetailHostActivity.EXTRA_TITLE, work.title());
         intent.putExtra(WorkDetailHostActivity.EXTRA_COVER_URL,
             work.cover() == null ? null : work.cover().toString());
+        if (work.key().sourceId().equals(SourceId.NHENTAI) && work.legacySeed() != null)
+            intent.putExtra(getPackageName() + ".GALLERY", work.legacySeed());
         startActivity(intent);
+    }
+
+    private void refreshNhentaiExplore() {
+        if (inspector != null) inspector.cancelRequest();
+        inspector = InspectorV3.searchInspector(this, null, null, 1,
+            Global.getSortType(), null, resetDataset);
+        nhentaiInspector = inspector;
+        nhentaiInitialLoadStarted = true;
+        startInspector();
+    }
+
+    private boolean usesSharedNhentaiExplore() {
+        return modeType == ModeType.NORMAL && SourceId.NHENTAI.equals(selectedSource)
+            && nhentaiExploreAdapter != null;
+    }
+
+    private void restartNhentaiExploreWorks(@NonNull List<GenericGallery> galleries) {
+        nhentaiExploreWorks.clear();
+        nhentaiExploreWorks.addAll(NhentaiExploreMapper.map(galleries));
+        nhentaiExploreAdapter.notifyDataSetChanged();
+    }
+
+    private void addNhentaiExploreWorks(@NonNull List<GenericGallery> galleries) {
+        int start = nhentaiExploreWorks.size();
+        nhentaiExploreWorks.addAll(NhentaiExploreMapper.map(galleries));
+        nhentaiExploreAdapter.notifyItemRangeInserted(start, nhentaiExploreWorks.size() - start);
+    }
+
+    private void replaceLastNhentaiExploreWorks(int previousCount, @NonNull List<GenericGallery> galleries) {
+        int retainedCount = Math.max(0, nhentaiExploreWorks.size() - Math.max(0, previousCount));
+        List<SourceWorkSummary> replacement = NhentaiExploreMapper.map(galleries);
+        while (nhentaiExploreWorks.size() > retainedCount) nhentaiExploreWorks.remove(nhentaiExploreWorks.size() - 1);
+        nhentaiExploreWorks.addAll(replacement);
+        nhentaiExploreAdapter.notifyDataSetChanged();
     }
 
     private void initializeToolbar() {
@@ -1412,6 +1476,8 @@ public class MainActivity extends BaseActivity
         SourceWorkAdapter selectedExploreAdapter = exploreAdapters.get(selectedSource);
         if (modeType == ModeType.NORMAL && selectedExploreAdapter != null)
             recycler.setAdapter(selectedExploreAdapter);
+        else if (modeType == ModeType.NORMAL && SourceId.NHENTAI.equals(selectedSource)
+            && nhentaiExploreAdapter != null) recycler.setAdapter(nhentaiExploreAdapter);
         //recycler.setItemViewCacheSize(24);
         recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -1523,6 +1589,17 @@ public class MainActivity extends BaseActivity
             sourceState.layoutState = state;
             sourceState.restorePending = true;
         }
+    }
+
+    private void saveNhentaiExploreLayoutState() {
+        RecyclerView.LayoutManager layoutManager = recycler.getLayoutManager();
+        if (layoutManager != null) nhentaiExploreLayoutState = layoutManager.onSaveInstanceState();
+    }
+
+    private void restoreNhentaiExploreLayoutState() {
+        RecyclerView.LayoutManager layoutManager = recycler.getLayoutManager();
+        if (layoutManager != null && nhentaiExploreLayoutState != null)
+            layoutManager.onRestoreInstanceState(nhentaiExploreLayoutState);
     }
 
     private void restoreExploreLayoutState(@NonNull SourceId source) {
@@ -2629,12 +2706,14 @@ public class MainActivity extends BaseActivity
             if (adapter != null) {
                 adapter.resetStatuses();
                 if (this == addDataset) {
-                    if (cachedAppendPage == inspector.getPage())
-                        adapter.replaceLastGalleries(cachedAppendCount, galleries);
-                    else
-                        adapter.addGalleries(galleries);
+                    if (cachedAppendPage == inspector.getPage()) {
+                        if (usesSharedNhentaiExplore()) replaceLastNhentaiExploreWorks(cachedAppendCount, galleries);
+                        else adapter.replaceLastGalleries(cachedAppendCount, galleries);
+                    } else if (usesSharedNhentaiExplore()) addNhentaiExploreWorks(galleries);
+                    else adapter.addGalleries(galleries);
                 } else {
-                    adapter.restartDataset(galleries);
+                    if (usesSharedNhentaiExplore()) restartNhentaiExploreWorks(galleries);
+                    else adapter.restartDataset(galleries);
                 }
             }
             updatePageSwitcher(galleries.isEmpty());
