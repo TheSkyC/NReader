@@ -22,13 +22,9 @@ public final class SourcePicker {
 
     public static void show(@NonNull Activity activity, @NonNull SourceId currentSource) {
         SourceRegistry registry = BundledSources.registry();
-        java.util.List<SourceDescriptor> descriptors = registry.all();
-        String[] sources = new String[descriptors.size()];
-        int selectedIndex = 0;
-        for (int index = 0; index < descriptors.size(); index++) {
-            SourceDescriptor descriptor = descriptors.get(index);
-            sources[index] = activity.getString(descriptor.displayNameResource());
-            if (descriptor.id().equals(currentSource)) selectedIndex = index;
+        java.util.List<SourceDescriptor> descriptors = new java.util.ArrayList<>();
+        for (SourceDescriptor descriptor : registry.all()) {
+            if (descriptor.isAvailable()) descriptors.add(descriptor);
         }
         BottomSheetDialog dialog = new BottomSheetDialog(activity);
         View content = LayoutInflater.from(activity).inflate(R.layout.sheet_source_picker, null, false);
@@ -40,14 +36,15 @@ public final class SourcePicker {
             View row = LayoutInflater.from(activity).inflate(R.layout.row_source_picker, list, false);
             TextView name = row.findViewById(R.id.source_picker_name);
             TextView selected = row.findViewById(R.id.source_picker_selected);
-            name.setText(sources[index]);
-            boolean isSelected = index == selectedIndex;
+            String sourceName = activity.getString(descriptor.displayNameResource());
+            name.setText(sourceName);
+            boolean isSelected = descriptor.id().equals(currentSource);
             selected.setVisibility(isSelected ? View.VISIBLE : View.GONE);
             if (isSelected) selected.setText(R.string.source_picker_current);
             row.setContentDescription(isSelected
-                ? activity.getString(R.string.source_picker_row_accessibility, sources[index],
+                ? activity.getString(R.string.source_picker_row_accessibility, sourceName,
                     activity.getString(R.string.source_picker_current))
-                : sources[index]);
+                : sourceName);
             row.setOnClickListener(view -> {
                 dialog.dismiss();
                 SourceId target = descriptor.id();
