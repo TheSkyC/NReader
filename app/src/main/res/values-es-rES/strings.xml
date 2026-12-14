@@ -151,6 +151,8 @@
     <string name="downloaded_manga">Descargas</string>
     <string name="downloads_title">Descargas</string>
     <string name="download_gallery">Descargar galería</string>
+    <string name="work_detail_download_units">Descargar capítulos</string>
+    <string name="work_detail_no_download_units_available">No hay elementos disponibles para descargar.</string>
     <string name="share_with">Compartir con</string>
     <string name="link_copied_to_clipboard">Enlace copiado al portapapeles</string>
     <string name="open_in_browser">Abrir en el navegador</string>

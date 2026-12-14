@@ -151,6 +151,8 @@
     <string name="downloaded_manga">Завантажені галереї</string>
     <string name="downloads_title">Завантаження</string>
     <string name="download_gallery">Завантажити галерею</string>
+    <string name="work_detail_download_units">Завантажити розділи</string>
+    <string name="work_detail_no_download_units_available">Немає елементів, доступних для завантаження.</string>
     <string name="share_with">Поділитися через</string>
     <string name="link_copied_to_clipboard">Посилання скопійовано до буфера обміну</string>
     <string name="open_in_browser">Відкрити у браузері</string>

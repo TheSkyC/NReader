@@ -151,6 +151,8 @@
     <string name="downloaded_manga">Heruntergeladene Galerien</string>
     <string name="downloads_title">Downloads</string>
     <string name="download_gallery">Galerie herunterladen</string>
+    <string name="work_detail_download_units">Kapitel herunterladen</string>
+    <string name="work_detail_no_download_units_available">Keine herunterladbaren Elemente verfügbar.</string>
     <string name="share_with">Teilen mit</string>
     <string name="link_copied_to_clipboard">Link in die Zwischenablage kopiert</string>
     <string name="open_in_browser">Im Browser öffnen</string>

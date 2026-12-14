@@ -151,6 +151,8 @@
     <string name="downloaded_manga">المعارض المُنزّلة</string>
     <string name="downloads_title">التنزيلات</string>
     <string name="download_gallery">نزِّل العمل</string>
+    <string name="work_detail_download_units">تنزيل الفصول</string>
+    <string name="work_detail_no_download_units_available">لا توجد عناصر متاحة للتنزيل.</string>
     <string name="share_with">شاركه مع</string>
     <string name="link_copied_to_clipboard">تم نسخ الرابط إلى الحافظة</string>
     <string name="open_in_browser">افتح في المُتصفِّح</string>

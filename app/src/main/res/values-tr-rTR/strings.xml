@@ -151,6 +151,8 @@
     <string name="downloaded_manga">İndirilenler</string>
     <string name="downloads_title">İndirilenler</string>
     <string name="download_gallery">Bu galeriyi indir</string>
+    <string name="work_detail_download_units">Bölümleri indir</string>
+    <string name="work_detail_no_download_units_available">İndirilebilecek öğe yok.</string>
     <string name="share_with">Şununla paylaş</string>
     <string name="link_copied_to_clipboard">Link panoya kopyalandı</string>
     <string name="open_in_browser">Tarayıcıda aç</string>

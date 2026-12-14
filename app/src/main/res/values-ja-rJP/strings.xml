@@ -151,6 +151,8 @@
     <string name="downloaded_manga">ダウンロードしたギャラリー一覧</string>
     <string name="downloads_title">ダウンロード</string>
     <string name="download_gallery">ギャラリーをダウンロード</string>
+    <string name="work_detail_download_units">章をダウンロード</string>
+    <string name="work_detail_no_download_units_available">ダウンロードできる項目はありません。</string>
     <string name="share_with">共有</string>
     <string name="link_copied_to_clipboard">リンクをクリップボードにコピーしました</string>
     <string name="open_in_browser">ブラウザで開く</string>
