@@ -824,7 +824,6 @@ public class WorkDetailHostActivity extends BaseActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.jm_detail, menu);
         getMenuInflater().inflate(R.menu.work_detail, menu);
         return true;
     }
@@ -833,10 +832,11 @@ public class WorkDetailHostActivity extends BaseActivity {
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem manualBookmark = menu.findItem(R.id.manual_bookmark);
         if (manualBookmark != null) manualBookmark.setVisible(manualBookmarkPage() > 0);
-        MenuItem downloads = menu.findItem(R.id.jm_download_chapters);
+        MenuItem downloads = menu.findItem(R.id.work_detail_download_units);
         if (downloads != null) {
             downloads.setVisible(downloadStateLoaded && !units.isEmpty());
-            if (!isSerializedWork()) downloads.setTitle(R.string.download_gallery);
+            downloads.setTitle(isSerializedWork()
+                ? R.string.work_detail_download_units : R.string.download_gallery);
         }
         return super.onPrepareOptionsMenu(menu);
     }
@@ -848,7 +848,7 @@ public class WorkDetailHostActivity extends BaseActivity {
             if (page > 0 && units.size() == 1) openReader(units.get(0), page);
             return true;
         }
-        if (item.getItemId() == R.id.jm_download_chapters) {
+        if (item.getItemId() == R.id.work_detail_download_units) {
             selectChaptersToDownload();
             return true;
         }
@@ -881,12 +881,12 @@ public class WorkDetailHostActivity extends BaseActivity {
             labels.add(unitTitle(unit, index));
         }
         if (available.isEmpty()) {
-            showDownloadMessage(R.string.jmcomic_download_none_available);
+            showDownloadMessage(R.string.work_detail_no_download_units_available);
             return;
         }
         Set<ReadingUnit> selected = new HashSet<>();
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.jmcomic_download_chapters)
+            .setTitle(R.string.work_detail_download_units)
             .setMultiChoiceItems(labels.toArray(new String[0]), null, (choice, index, checked) -> {
                 ReadingUnit unit = available.get(index);
                 if (checked) selected.add(unit);

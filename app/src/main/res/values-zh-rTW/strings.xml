@@ -256,6 +256,8 @@
     <string name="downloaded_manga">已下載的圖庫</string>
     <string name="downloads_title">下載</string>
     <string name="download_gallery">下載圖庫</string>
+    <string name="work_detail_download_units">下載章節</string>
+    <string name="work_detail_no_download_units_available">沒有可下載的內容。</string>
     <string name="share_with">分享</string>
     <string name="link_copied_to_clipboard">連結已複製到剪貼簿</string>
     <string name="open_in_browser">在瀏覽器中開啟</string>

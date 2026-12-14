@@ -149,4 +149,23 @@ public class WorkDetailManualBookmarkTest {
             }
         }
     }
+
+    @Test
+    public void jmDetailUsesSharedDownloadMenuAction() {
+        Application application = org.robolectric.RuntimeEnvironment.getApplication();
+        WorkKey workKey = new WorkKey(SourceId.JMCOMIC, "117");
+        Intent intent = new Intent(application, WorkDetailHostActivity.class);
+        new WorkDetailRoute(workKey, null, null).writeTo(intent);
+
+        try (ActivityController<WorkDetailHostActivity> controller =
+                 Robolectric.buildActivity(WorkDetailHostActivity.class, intent).setup()) {
+            WorkDetailHostActivity activity = controller.get();
+            Menu menu = ((Toolbar) activity.findViewById(R.id.work_detail_toolbar)).getMenu();
+            activity.onCreateOptionsMenu(menu);
+
+            MenuItem downloadUnits = menu.findItem(R.id.work_detail_download_units);
+            assertNotNull(downloadUnits);
+            assertTrue(downloadUnits.getTitle().length() > 0);
+        }
+    }
 }

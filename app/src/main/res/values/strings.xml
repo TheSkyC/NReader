@@ -395,6 +395,8 @@
     <string name="downloaded_manga">Downloaded galleries</string>
     <string name="downloads_title">Downloads</string>
     <string name="download_gallery">Download gallery</string>
+    <string name="work_detail_download_units">Download chapters</string>
+    <string name="work_detail_no_download_units_available">No downloadable items are available.</string>
     <string name="share_with">Share with</string>
     <string name="link_copied_to_clipboard">Link copied to clipboard</string>
     <string name="open_in_browser">Open in browser</string>
