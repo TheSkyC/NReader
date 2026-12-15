@@ -2,6 +2,8 @@ package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
@@ -77,6 +79,24 @@ public class SourceSelectionStoreTest {
     public void rejectsSourcesWithoutAnExploreRoute() {
         assertThrows(IllegalArgumentException.class,
             () -> SourceSelectionStore.select(context, SourceId.of("future_source"), registry()));
+    }
+
+    @Test
+    public void persistsSourceEnablementSeparatelyFromSelection() {
+        SourceDescriptor jm = registry().find(SourceId.JMCOMIC);
+        assertTrue(SourceSelectionStore.isEnabled(context, registry(), jm));
+        SourceSelectionStore.select(context, SourceId.JMCOMIC, registry());
+
+        SourceSelectionStore.setEnabled(context, registry(), SourceId.JMCOMIC, false);
+
+        assertFalse(SourceSelectionStore.isEnabled(context, registry(), jm));
+        assertEquals(SourceId.NHENTAI,
+            SourceSelectionStore.selected(context, registry(), SourceId.NHENTAI));
+        assertThrows(IllegalArgumentException.class,
+            () -> SourceSelectionStore.select(context, SourceId.JMCOMIC, registry()));
+
+        SourceSelectionStore.setEnabled(context, registry(), SourceId.NHENTAI, false);
+        assertTrue(SourceSelectionStore.isEnabled(context, registry(), registry().find(SourceId.NHENTAI)));
     }
 
     private SourceRegistry registry() {

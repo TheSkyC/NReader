@@ -24,7 +24,9 @@ public final class SourcePicker {
         SourceRegistry registry = BundledSources.registry();
         java.util.List<SourceDescriptor> descriptors = new java.util.ArrayList<>();
         for (SourceDescriptor descriptor : registry.all()) {
-            if (descriptor.isAvailable()) descriptors.add(descriptor);
+            if (descriptor.isAvailable() && SourceSelectionStore.isEnabled(activity, registry, descriptor)) {
+                descriptors.add(descriptor);
+            }
         }
         BottomSheetDialog dialog = new BottomSheetDialog(activity);
         View content = LayoutInflater.from(activity).inflate(R.layout.sheet_source_picker, null, false);

@@ -1071,7 +1071,8 @@ public class MainActivity extends BaseActivity
         if (modeType != ModeType.NORMAL || selectedSource.equals(source)) return;
         com.theskyc.nreader.api.source.SourceDescriptor descriptor =
             BundledSources.registry().find(source);
-        if (descriptor == null || !descriptor.isAvailable()) return;
+        if (descriptor == null || !descriptor.isAvailable()
+            || !SourceSelectionStore.isEnabled(this, BundledSources.registry(), descriptor)) return;
         dismissExplorePageError();
         if (SourceId.NHENTAI.equals(selectedSource)) saveNhentaiExploreLayoutState();
         else saveExploreLayoutState(selectedSource);
@@ -2150,6 +2151,10 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onResume() {
         super.onResume();
+        SourceId persistedSource = SourceSelectionStore.selected(this, BundledSources.registry(), SourceId.NHENTAI);
+        if (modeType == ModeType.NORMAL && !persistedSource.equals(selectedSource)) {
+            selectSource(persistedSource);
+        }
         if (modeType == ModeType.FAVORITE && favoriteSearchExpanded) {
             favoriteSearchBar.show();
             favoriteSearchExpanded = false;

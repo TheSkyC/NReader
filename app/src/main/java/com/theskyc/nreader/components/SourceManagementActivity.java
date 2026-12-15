@@ -13,6 +13,7 @@ import androidx.appcompat.widget.Toolbar;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.settings.SourceSelectionStore;
 
 /** Lists the source adapters available in this build from a shared settings route. */
 public final class SourceManagementActivity extends GeneralActivity {
@@ -32,12 +33,16 @@ public final class SourceManagementActivity extends GeneralActivity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         for (SourceDescriptor descriptor : BundledSources.registry().all()) {
-            TextView row = new TextView(this);
+            android.widget.Switch row = new android.widget.Switch(this);
             row.setText(getString(descriptor.displayNameResource()));
             row.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setMinHeight(Math.round(56 * getResources().getDisplayMetrics().density));
             row.setContentDescription(getString(descriptor.displayNameResource()));
+            row.setEnabled(descriptor.isAvailable());
+            row.setChecked(SourceSelectionStore.isEnabled(this, BundledSources.registry(), descriptor));
+            row.setOnCheckedChangeListener((button, checked) ->
+                SourceSelectionStore.setEnabled(this, BundledSources.registry(), descriptor.id(), checked));
             content.addView(row, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
