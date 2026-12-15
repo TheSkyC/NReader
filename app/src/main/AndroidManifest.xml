@@ -113,6 +113,7 @@
         </activity-alias>
 
         <activity android:name=".StatusViewerActivity" android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".components.SourceManagementActivity" android:theme="@style/AppTheme.Material3" />
         <activity android:name=".JmExploreActivity" android:exported="false"
             android:theme="@style/AppTheme.Material3" />
         <activity android:name=".WorkDetailHostActivity" android:exported="false"

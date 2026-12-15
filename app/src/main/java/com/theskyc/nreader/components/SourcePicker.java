@@ -58,6 +58,12 @@ public final class SourcePicker {
             });
             list.addView(row);
         }
+        TextView manage = content.findViewById(R.id.source_picker_manage);
+        manage.setContentDescription(activity.getString(R.string.accounts_manage));
+        manage.setOnClickListener(view -> {
+            dialog.dismiss();
+            activity.startActivity(new android.content.Intent(activity, SourceManagementActivity.class));
+        });
         dialog.setContentView(content);
         dialog.show();
     }
