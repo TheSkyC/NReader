@@ -269,17 +269,11 @@ final class GalleryActionSheet {
                     sheet.dismiss();
                     return;
                 }
-                boolean acquired = resolved.getId() > 0 ? GalleryOpenGate.tryAcquire(resolved.getId())
-                    : GalleryOpenGate.tryAcquireLocal(((LocalGallery) resolved).getDirectory());
-                if (!acquired) { failed(R.string.context_state_failed); return; }
-                Intent intent = ReaderActivity.createNhentaiIntent(activity, resolved, position.page)
-                    .putExtra(ReaderActivity.EXTRA_RELEASE_GALLERY_OPEN_GATE, true);
                 try {
-                    activity.startActivity(intent);
+                    activity.startActivity(ReaderActivity.createNhentaiIntent(activity, resolved, position.page));
                     preparation.recordOpened(resolved);
                     sheet.dismiss();
                 } catch (RuntimeException error) {
-                    GalleryOpenGate.release();
                     LogUtility.w("Unable to open prepared reader", error);
                     failed(R.string.context_state_failed);
                 }
