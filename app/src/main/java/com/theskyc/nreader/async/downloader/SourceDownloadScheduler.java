@@ -64,7 +64,7 @@ public final class SourceDownloadScheduler {
             for (SourceDownloadTask task : SourceDownloadTaskStore.list(database)) {
                 if (task.state() != SourceDownloadTask.State.QUEUED) continue;
                 if (isSourceEnabled(context, task.unitKey())) schedule(context, task);
-                else SourceDownloadTaskStore.pauseForDisabledSource(database, task.taskId(),
+                else SourceDownloadTaskStore.pauseForDisabledSource(database, task.taskId(), null,
                     System.currentTimeMillis());
             }
         } catch (RuntimeException failure) {
@@ -86,7 +86,7 @@ public final class SourceDownloadScheduler {
                         SourceDownloadTask queued = SourceDownloadTaskStore.findById(database, task.taskId());
                         if (queued != null) schedule(appContext, queued);
                     }
-                } else if (SourceDownloadTaskStore.pauseForDisabledSource(database, task.taskId(), now)) {
+            } else if (SourceDownloadTaskStore.pauseForDisabledSource(database, task.taskId(), task.claimId(), now)) {
                     WorkManager.getInstance(appContext).cancelAllWorkByTag(workTag(task));
                 }
             }

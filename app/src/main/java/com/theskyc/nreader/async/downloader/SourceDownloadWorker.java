@@ -46,7 +46,7 @@ public final class SourceDownloadWorker extends Worker {
             System.currentTimeMillis());
         if (task == null) return Result.success();
         if (!SourceDownloadScheduler.isSourceEnabled(getApplicationContext(), task.unitKey())) {
-            SourceDownloadTaskStore.pauseForDisabledSource(db, task.taskId(), System.currentTimeMillis());
+            SourceDownloadTaskStore.pauseForDisabledSource(db, task.taskId(), task.claimId(), System.currentTimeMillis());
             return Result.success();
         }
         SourceDownloadFiles files = new SourceDownloadFiles(getApplicationContext(), task);
@@ -74,6 +74,10 @@ public final class SourceDownloadWorker extends Worker {
                 return Result.success();
             long downloadedBytes = 0;
             for (int ordinal = 1; ordinal <= total; ordinal++) {
+                if (!SourceDownloadScheduler.isSourceEnabled(getApplicationContext(), task.unitKey())) {
+                    SourceDownloadTaskStore.pauseForDisabledSource(db, task.taskId(), task.claimId(), System.currentTimeMillis());
+                    return Result.success();
+                }
                 cancellationSignal.throwIfCanceled();
                 long limit = Math.min(MAX_PAGE_BYTES, MAX_UNIT_BYTES - downloadedBytes);
                 if (limit <= 0) throw new IOException("Reading unit exceeds the download size limit");
@@ -110,6 +114,11 @@ public final class SourceDownloadWorker extends Worker {
             db.beginTransaction();
             try {
                 cancellationSignal.throwIfCanceled();
+                if (!SourceDownloadScheduler.isSourceEnabled(getApplicationContext(), task.unitKey())) {
+                    SourceDownloadTaskStore.pauseForDisabledSource(db, task.taskId(), task.claimId(),
+                        System.currentTimeMillis());
+                    return Result.success();
+                }
                 if (update(db, task, SourceDownloadTask.State.COMPLETE, total, total, null)) {
                     files.publish(staging, plan.manifest());
                     staging = null;

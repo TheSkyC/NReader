@@ -207,20 +207,29 @@ public final class SourceDownloadTaskStore {
         return transition(db, taskId, "'QUEUED','DOWNLOADING'", SourceDownloadTask.State.PAUSED, now);
     }
 
-    public static boolean pauseForDisabledSource(@NonNull SQLiteDatabase db, @NonNull String taskId, long now) {
+    public static boolean pauseForDisabledSource(@NonNull SQLiteDatabase db,
+            @NonNull String taskId, @Nullable String claimId, long now) {
         try (SQLiteStatement update = db.compileStatement("UPDATE " + TABLE_NAME
-            + " SET state='PAUSED', claim_id=NULL, revision=revision+1, completed_pages=0, total_pages=0,"
+            + " SET state='PAUSED', claim_id=NULL, revision=revision+1,"
             + " failure_code='SOURCE_DISABLED', updated_at=MAX(updated_at,?)"
-            + " WHERE task_id=? AND state IN ('QUEUED','DOWNLOADING')")) {
+            + " WHERE task_id=? AND state IN ('QUEUED','DOWNLOADING')"
+            + " AND ((state='QUEUED' AND ? IS NULL) OR (state='DOWNLOADING' AND claim_id=?))")) {
             update.bindLong(1, now);
             update.bindString(2, taskId);
+            if (claimId == null) {
+                update.bindNull(3);
+                update.bindNull(4);
+            } else {
+                update.bindString(3, claimId);
+                update.bindString(4, claimId);
+            }
             return update.executeUpdateDelete() == 1;
         }
     }
 
     public static boolean resumeForEnabledSource(@NonNull SQLiteDatabase db, @NonNull String taskId, long now) {
         try (SQLiteStatement update = db.compileStatement("UPDATE " + TABLE_NAME
-            + " SET state='QUEUED', claim_id=NULL, revision=revision+1, completed_pages=0, total_pages=0,"
+            + " SET state='QUEUED', claim_id=NULL, revision=revision+1,"
             + " failure_code=NULL, updated_at=MAX(updated_at,?)"
             + " WHERE task_id=? AND state='PAUSED' AND failure_code='SOURCE_DISABLED'")) {
             update.bindLong(1, now);

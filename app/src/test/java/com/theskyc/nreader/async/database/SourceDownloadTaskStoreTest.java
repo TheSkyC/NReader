@@ -178,15 +178,24 @@ public class SourceDownloadTaskStoreTest {
         UnitKey nh = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, "shared-work"));
         SourceDownloadTask jmTask = SourceDownloadTaskStore.create(database, jm, "JM chapter", null, 100);
         SourceDownloadTask nhTask = SourceDownloadTaskStore.create(database, nh, "NH work", null, 101);
+        SourceDownloadTask claim = SourceDownloadTaskStore.claim(database, jmTask.taskId(),
+            "77777777777777777777777777777777", 102);
+        assertNotNull(claim);
+        assertTrue(SourceDownloadTaskStore.updateProgress(database, jmTask.taskId(), claim.claimId(),
+            claim.revision(), SourceDownloadTask.State.DOWNLOADING, 3, 8, null, 103));
 
-        assertTrue(SourceDownloadTaskStore.pauseForDisabledSource(database, jmTask.taskId(), 102));
+        assertTrue(SourceDownloadTaskStore.pauseForDisabledSource(database, jmTask.taskId(), claim.claimId(), 104));
         assertEquals(SourceDownloadTask.State.PAUSED, SourceDownloadTaskStore.find(database, jm).state());
         assertEquals("SOURCE_DISABLED", SourceDownloadTaskStore.find(database, jm).failureCode());
+        assertEquals(3, SourceDownloadTaskStore.find(database, jm).completedPages());
+        assertEquals(8, SourceDownloadTaskStore.find(database, jm).totalPages());
         assertEquals(SourceDownloadTask.State.QUEUED, SourceDownloadTaskStore.find(database, nh).state());
 
-        assertTrue(SourceDownloadTaskStore.resumeForEnabledSource(database, jmTask.taskId(), 103));
+        assertTrue(SourceDownloadTaskStore.resumeForEnabledSource(database, jmTask.taskId(), 105));
         assertEquals(SourceDownloadTask.State.QUEUED, SourceDownloadTaskStore.find(database, jm).state());
         assertNull(SourceDownloadTaskStore.find(database, jm).failureCode());
+        assertEquals(3, SourceDownloadTaskStore.find(database, jm).completedPages());
+        assertEquals(8, SourceDownloadTaskStore.find(database, jm).totalPages());
         assertEquals(nhTask.taskId(), SourceDownloadTaskStore.find(database, nh).taskId());
     }
 
