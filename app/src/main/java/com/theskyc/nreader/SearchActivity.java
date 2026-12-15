@@ -215,7 +215,6 @@ public class SearchActivity extends GeneralActivity {
         findViewById(R.id.search_submit).setEnabled(false);
         findViewById(R.id.search_clear_filters).setEnabled(false);
         if (sourceSearch != null) {
-            findViewById(R.id.view_groups).setVisibility(View.GONE);
             findViewById(R.id.groups).setVisibility(View.GONE);
             findViewById(R.id.search_active_filters).setVisibility(View.GONE);
         }
