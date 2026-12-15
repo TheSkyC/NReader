@@ -125,12 +125,14 @@ public class SearchActivity extends GeneralActivity {
     private boolean groupsPopulated;
     private boolean filtersVisible;
     private boolean showAllSelected;
-    private boolean jmSourceSearch;
+    @Nullable private SourceId sourceSearch;
 
     @NonNull
-    static Intent createJmSearchIntent(@NonNull Context context, @NonNull String query) {
+    static Intent createSourceSearchIntent(@NonNull Context context, @NonNull SourceId sourceId,
+                                           @NonNull String query) {
         return new Intent(context, MainActivity.class)
-            .putExtra(MainActivity.JM_SEARCH_QUERY_EXTRA, query)
+            .putExtra(MainActivity.SOURCE_SEARCH_ID_EXTRA, sourceId.value())
+            .putExtra(MainActivity.SOURCE_SEARCH_QUERY_EXTRA, query)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
@@ -151,8 +153,14 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
-        jmSourceSearch = SourceId.JMCOMIC.value().equals(
-            getIntent().getStringExtra(EXTRA_SOURCE_ID));
+        String sourceIdValue = getIntent().getStringExtra(EXTRA_SOURCE_ID);
+        if (sourceIdValue != null) {
+            try {
+                sourceSearch = SourceId.of(sourceIdValue);
+            } catch (IllegalArgumentException invalidSource) {
+                sourceSearch = null;
+            }
+        }
         restoreSearchExpanded = savedInstanceState != null
             ? savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false)
             : getIntent().getBooleanExtra(getPackageName() + FOCUS_SEARCH_EXTRA, false);
@@ -203,7 +211,7 @@ public class SearchActivity extends GeneralActivity {
         RecyclerView recyclerView = findViewById(R.id.recycler);
         findViewById(R.id.search_submit).setEnabled(false);
         findViewById(R.id.search_clear_filters).setEnabled(false);
-        if (jmSourceSearch) {
+        if (sourceSearch != null) {
             findViewById(R.id.view_groups).setVisibility(View.GONE);
             findViewById(R.id.groups).setVisibility(View.GONE);
             findViewById(R.id.search_active_filters).setVisibility(View.GONE);
@@ -273,14 +281,14 @@ public class SearchActivity extends GeneralActivity {
             return false;
         });
 
-        if (!jmSourceSearch) populateGroup();
+        if (sourceSearch == null) populateGroup();
         TagTranslationCatalog.changes().observe(this, ignored -> {
             if (tagEntry != null) tagEntry.refreshSuggestions();
             refreshTagLabels();
         });
         AuthStore.observeIdentityChanges(authObserver);
         Login.observeOnlineTags(authObserver);
-        if (!jmSourceSearch) {
+        if (sourceSearch == null) {
             synchronizeOnlineSearchTags();
             if (Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) loadOnlineSearchTags();
         }
@@ -346,9 +354,9 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private void submitSearch(String query, boolean withoutOnlineTags) {
-        if (jmSourceSearch) {
+        if (sourceSearch != null) {
             if (!query.isEmpty()) adapter.addHistory(query);
-            startActivity(createJmSearchIntent(this, query));
+            startActivity(createSourceSearchIntent(this, sourceSearch, query));
             finish();
             return;
         }
@@ -1288,7 +1296,7 @@ public class SearchActivity extends GeneralActivity {
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.search, menu);
         MenuItem filterItem = menu.findItem(R.id.view_groups);
-        if (jmSourceSearch) filterItem.setVisible(false);
+        if (sourceSearch != null) filterItem.setVisible(false);
         filterItem.setIcon(filtersVisible ? R.drawable.ic_close : R.drawable.ic_filter_list);
         filterItem.setTitle(filtersVisible ? R.string.search_hide_filters : R.string.search_show_filters);
         Utility.tintMenu(this, menu);

@@ -158,7 +158,8 @@ public class MainActivity extends BaseActivity
     private static final String FAVORITE_SEARCH_EXPANDED_STATE = "main.favorite.search.expanded";
     private static final String FAVORITE_SEARCH_ACTIVE_STATE = "main.favorite.search.active";
     private static final String FAVORITE_SEARCH_PAGE_STATE = "main.favorite.search.page";
-    static final String JM_SEARCH_QUERY_EXTRA = "source.jm.search_query";
+    static final String SOURCE_SEARCH_QUERY_EXTRA = "source.search.query";
+    static final String SOURCE_SEARCH_ID_EXTRA = "source.search.id";
     private static final String ACCOUNT_TAG_FALLBACK_STATE = "accountTagFallback";
     private static final String ACCOUNT_TAG_FALLBACK_ACCEPTED_STATE = "accountTagFallbackAccepted";
     private static final String FALLBACK_BROWSED_TAG_STATE = "fallbackBrowsedTag";
@@ -382,6 +383,7 @@ public class MainActivity extends BaseActivity
         manageDrawer();
         initializeSourceContent();
         restoreSourceExploreState(savedInstanceState);
+        handleSourceSearchIntent(getIntent());
         setActivityTitle();
         if (pendingSharedLinks != null) {
             List<Uri> links = pendingSharedLinks;
@@ -514,18 +516,30 @@ public class MainActivity extends BaseActivity
             if (modeType == ModeType.NORMAL) refreshExploreSource(selectedSource, false);
             return;
         }
-        if (!intent.hasExtra(JM_SEARCH_QUERY_EXTRA)
-            || !SourceId.JMCOMIC.equals(selectedSource)) return;
-        String query = intent.getStringExtra(JM_SEARCH_QUERY_EXTRA);
+        if (handleSourceSearchIntent(intent)) return;
+        selectStartMode(intent, getPackageName());
+        if (modeType == ModeType.NORMAL) refreshExploreSource(selectedSource, false);
+    }
+
+    private boolean handleSourceSearchIntent(@NonNull Intent intent) {
+        if (!intent.hasExtra(SOURCE_SEARCH_QUERY_EXTRA)
+            || !intent.hasExtra(SOURCE_SEARCH_ID_EXTRA) || intent.getStringExtra(SOURCE_SEARCH_QUERY_EXTRA) == null)
+            return false;
+        SourceId searchSource;
+        try {
+            searchSource = SourceId.of(intent.getStringExtra(SOURCE_SEARCH_ID_EXTRA));
+        } catch (IllegalArgumentException invalidSource) {
+            return false;
+        }
+        if (!searchSource.equals(selectedSource) || !exploreProviders.containsKey(searchSource)) return false;
+        String query = intent.getStringExtra(SOURCE_SEARCH_QUERY_EXTRA);
         useNormalMode();
-        SourceExploreState state = exploreState(SourceId.JMCOMIC);
+        SourceExploreState state = exploreState(searchSource);
         state.query = query == null ? "" : query;
         resetExplorePosition(state);
-        SourceSelectionStore.select(this, SourceId.JMCOMIC, BundledSources.registry());
-        selectedSource = SourceId.JMCOMIC;
         applySelectedSource();
-        setActivityTitle();
-        refreshExploreSource(SourceId.JMCOMIC, false);
+        refreshExploreSource(searchSource, false);
+        return true;
     }
 
     private boolean restoreAccountTagFallback(@Nullable Bundle state) {
