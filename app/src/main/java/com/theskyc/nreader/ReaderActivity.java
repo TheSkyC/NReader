@@ -28,6 +28,7 @@ import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.components.BundledSources;
+import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
 import com.theskyc.nreader.components.reader.ReaderSession;
@@ -56,6 +57,7 @@ public class ReaderActivity extends BaseActivity {
     private static final String UNIT_ID_STATE = "reader.unit_id";
     private static final String UNIT_TITLE_STATE = "reader.unit_title";
     public static final String EXTRA_LOCAL_NH_COPY = "com.theskyc.nreader.reader.local_nh_copy";
+    public static final String EXTRA_RELEASE_GALLERY_OPEN_GATE = "com.theskyc.nreader.reader.release_gallery_open_gate";
 
     @NonNull
     public static Intent createNhentaiIntent(@NonNull Context context, @NonNull GenericGallery gallery,
@@ -153,6 +155,8 @@ public class ReaderActivity extends BaseActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getIntent().getBooleanExtra(EXTRA_RELEASE_GALLERY_OPEN_GATE, false))
+            GalleryOpenGate.release();
         setContentView(R.layout.activity_reader);
         sessionLoaders = BundledSources.readerSessionLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());

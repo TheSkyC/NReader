@@ -1,6 +1,7 @@
 package com.theskyc.nreader.adapters;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -14,6 +15,7 @@ import com.theskyc.nreader.ReaderActivity;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.async.database.GalleryState;
 import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.ReadingProgress;
@@ -267,11 +269,17 @@ final class GalleryActionSheet {
                     sheet.dismiss();
                     return;
                 }
+                boolean acquired = resolved.getId() > 0 ? GalleryOpenGate.tryAcquire(resolved.getId())
+                    : GalleryOpenGate.tryAcquireLocal(((LocalGallery) resolved).getDirectory());
+                if (!acquired) { failed(R.string.context_state_failed); return; }
+                Intent intent = ReaderActivity.createNhentaiIntent(activity, resolved, position.page)
+                    .putExtra(ReaderActivity.EXTRA_RELEASE_GALLERY_OPEN_GATE, true);
                 try {
-                    activity.startActivity(ReaderActivity.createNhentaiIntent(activity, resolved, position.page));
+                    activity.startActivity(intent);
                     preparation.recordOpened(resolved);
                     sheet.dismiss();
                 } catch (RuntimeException error) {
+                    GalleryOpenGate.release();
                     LogUtility.w("Unable to open prepared reader", error);
                     failed(R.string.context_state_failed);
                 }
