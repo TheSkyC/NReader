@@ -20,6 +20,7 @@ import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.ReaderActivity;
 import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -496,11 +497,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
 
     private void startGallery(int page) {
         if (page < 1 || page > gallery.getPageCount()) return;
-        Intent intent = new Intent(context, ZoomActivity.class);
-        intent.putExtra(context.getPackageName() + ".GALLERY", gallery);
-        intent.putExtra(context.getPackageName() + ".DIRECTORY", directory);
-        intent.putExtra(context.getPackageName() + ".PAGE", page);
-        context.startActivity(intent);
+        context.startActivity(ReaderActivity.createNhentaiIntent(context, gallery, page));
     }
 
     private void loadImageOnPolicy(ImageView imgView, int pos) {

@@ -1,7 +1,6 @@
 package com.theskyc.nreader.adapters;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -11,7 +10,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.R;
-import com.theskyc.nreader.ZoomActivity;
+import com.theskyc.nreader.ReaderActivity;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.local.LocalGallery;
@@ -20,7 +19,6 @@ import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
-import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.GalleryReaderPreparation;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.views.ContextActionSheet;
@@ -269,21 +267,11 @@ final class GalleryActionSheet {
                     sheet.dismiss();
                     return;
                 }
-                boolean acquired = resolved.getId() > 0 ? GalleryOpenGate.tryAcquire(resolved.getId())
-                    : GalleryOpenGate.tryAcquireLocal(((LocalGallery) resolved).getDirectory());
-                if (!acquired) { failed(R.string.context_state_failed); return; }
-                Intent intent = new Intent(activity, ZoomActivity.class)
-                    .putExtra(activity.getPackageName() + ".GALLERY", resolved)
-                    .putExtra(activity.getPackageName() + ".DIRECTORY", folder)
-                    .putExtra(activity.getPackageName() + ".PREPARED_SOURCE", true)
-                    .putExtra(activity.getPackageName() + ".PAGE", position.page)
-                    .putExtra(activity.getPackageName() + ".OFFSET", position.offset);
                 try {
-                    activity.startActivity(intent);
+                    activity.startActivity(ReaderActivity.createNhentaiIntent(activity, resolved, position.page));
                     preparation.recordOpened(resolved);
                     sheet.dismiss();
                 } catch (RuntimeException error) {
-                    GalleryOpenGate.release();
                     LogUtility.w("Unable to open prepared reader", error);
                     failed(R.string.context_state_failed);
                 }

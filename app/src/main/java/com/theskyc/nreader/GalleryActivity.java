@@ -421,11 +421,7 @@ public class GalleryActivity extends BaseActivity {
             shellStartedAt = -1;
         }
         if (zoom > 0) {
-            Intent intent = new Intent(this, ZoomActivity.class);
-            intent.putExtra(getPackageName() + ".GALLERY", this.gallery);
-            intent.putExtra(getPackageName() + ".DIRECTORY", adapter.getDirectory());
-            intent.putExtra(getPackageName() + ".PAGE", zoom);
-            startActivity(intent);
+            startActivity(ReaderActivity.createNhentaiIntent(this, this.gallery, zoom));
             initialReaderLaunched = true;
         }
     }
@@ -974,15 +970,9 @@ public class GalleryActivity extends BaseActivity {
     private void openPagedReader(ReadingPosition position) {
         if (!detailReady || adapter == null || gallery.getPageCount() <= 0) return;
         ReadingPosition target = position.clamp(gallery.getPageCount());
-        int page = target.page;
-        Intent intent = new Intent(this, ZoomActivity.class);
         saveScrollPosition();
         scrollDirty = false;
-        intent.putExtra(getPackageName() + ".GALLERY", gallery);
-        intent.putExtra(getPackageName() + ".DIRECTORY", adapter.getDirectory());
-        intent.putExtra(getPackageName() + ".PAGE", page);
-        intent.putExtra(getPackageName() + ".OFFSET", target.offset);
-        startActivity(intent);
+        startActivity(ReaderActivity.createNhentaiIntent(this, gallery, target.page));
     }
 
     private void setupTabs(@Nullable Bundle state) {

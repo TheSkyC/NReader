@@ -24,6 +24,7 @@ import com.theskyc.nreader.api.source.SourceDisabledException;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.components.BundledSources;
@@ -55,6 +56,18 @@ public class ReaderActivity extends BaseActivity {
     private static final String UNIT_ID_STATE = "reader.unit_id";
     private static final String UNIT_TITLE_STATE = "reader.unit_title";
     public static final String EXTRA_LOCAL_NH_COPY = "com.theskyc.nreader.reader.local_nh_copy";
+
+    @NonNull
+    public static Intent createNhentaiIntent(@NonNull Context context, @NonNull GenericGallery gallery,
+                                              int page) {
+        if (gallery.getId() <= 0) throw new IllegalArgumentException("NH work ID must be positive");
+        UnitKey unit = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI,
+            Integer.toString(gallery.getId())));
+        Intent intent = new Intent(context, ReaderActivity.class)
+            .putExtra(EXTRA_UNIT_TITLE, gallery.getTitle());
+        if (gallery.isLocal()) intent.putExtra(EXTRA_LOCAL_NH_COPY, true);
+        return new WorkDetailRoute(unit.workKey(), unit, page).writeTo(intent);
+    }
 
     private final AtomicInteger generation = new AtomicInteger();
     private ReaderSessionLoaderRegistry sessionLoaders;
