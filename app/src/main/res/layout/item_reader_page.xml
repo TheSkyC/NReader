@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <ImageView
+    <com.theskyc.nreader.github.chrisbanes.photoview.PhotoView
         android:id="@+id/reader_page_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

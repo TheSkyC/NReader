@@ -5,7 +5,6 @@ import android.os.CancellationSignal;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 
 import androidx.annotation.NonNull;
@@ -15,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.RequestManager;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -66,7 +66,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     }
 
     final class PageHolder extends RecyclerView.ViewHolder {
-        private final ImageView image;
+        private final PhotoView image;
         private final ProgressBar progress;
         private final View error;
         private int requestGeneration;
@@ -76,6 +76,9 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
         PageHolder(@NonNull View itemView) {
             super(itemView);
             image = itemView.findViewById(R.id.reader_page_image);
+            image.setZoomable(true);
+            image.setAllowParentInterceptOnEdge(true);
+            image.setParentInterceptVertical(false);
             progress = itemView.findViewById(R.id.reader_page_progress);
             error = itemView.findViewById(R.id.reader_page_error);
             itemView.findViewById(R.id.reader_page_retry).setOnClickListener(view -> bind(position));
@@ -101,6 +104,8 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             progress.setVisibility(View.VISIBLE);
             RequestManager manager = GlideX.with(image);
             if (manager != null) manager.clear(image);
+            image.setScale(1f, false);
+            image.setImageDrawable(null);
             PAGE_REQUESTS.execute(() -> {
                 ReaderPage acquired = null;
                 Exception failure = null;
@@ -144,6 +149,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             }
             RequestManager manager = GlideX.with(image);
             if (manager != null) manager.clear(image);
+            image.setScale(1f, false);
             image.setImageDrawable(null);
             error.setVisibility(View.GONE);
             progress.setVisibility(View.VISIBLE);
