@@ -80,6 +80,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Host-owned work detail composition backed by the active source contract. */
 public class WorkDetailHostActivity extends BaseActivity {
     public static final String EXTRA_WORK_ID = "jm.work_id";
+    public static final String EXTRA_LEGACY_NH_ROUTE = "detail.legacy_nh_route";
     public static final String EXTRA_TITLE = "jm.title";
     public static final String EXTRA_COVER_URL = "jm.cover_url";
     private static final String WORK_ID_STATE = "jm.detail.work_id";
@@ -161,7 +162,9 @@ public class WorkDetailHostActivity extends BaseActivity {
         detailLoaders = BundledSources.workDetailLoaders(this);
         WorkDetailRoute detailRoute = WorkDetailRoute.readFrom(getIntent());
         workKey = savedInstanceState == null
-            ? detailRoute != null ? detailRoute.workKey() : legacyWorkKey(getIntent().getStringExtra(EXTRA_WORK_ID))
+            ? detailRoute != null ? detailRoute.workKey()
+                : legacyWorkKey(getIntent().getStringExtra(EXTRA_WORK_ID),
+                    getIntent().getBooleanExtra(EXTRA_LEGACY_NH_ROUTE, false))
             : restoredWorkKey(savedInstanceState);
         if (savedInstanceState == null && detailRoute != null) {
             requestedUnit = detailRoute.requestedUnit();
@@ -302,14 +305,14 @@ public class WorkDetailHostActivity extends BaseActivity {
                 return null;
             }
         }
-        return legacyWorkKey(state.getString(WORK_ID_STATE));
+        return legacyWorkKey(state.getString(WORK_ID_STATE), false);
     }
 
     @Nullable
-    private static WorkKey legacyWorkKey(@Nullable String nativeId) {
+    private static WorkKey legacyWorkKey(@Nullable String nativeId, boolean nhentai) {
         if (nativeId == null || nativeId.trim().isEmpty()) return null;
         try {
-            return new WorkKey(SourceId.JMCOMIC, nativeId);
+            return new WorkKey(nhentai ? SourceId.NHENTAI : SourceId.JMCOMIC, nativeId);
         } catch (IllegalArgumentException invalidKey) {
             return null;
         }

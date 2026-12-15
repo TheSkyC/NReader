@@ -37,6 +37,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -248,6 +249,7 @@ public class GalleryActivity extends BaseActivity {
             new WorkDetailRoute(sharedWorkKey, initialPage > 0 ? initialUnit : null,
                 initialPage > 0 ? initialPage : null).writeTo(sharedDetail);
             sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_WORK_ID, sharedWorkKey.nativeId());
+            sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_LEGACY_NH_ROUTE, true);
             sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_TITLE, gal.getTitle());
             sharedDetail.putExtra(getPackageName() + ".GALLERY", gal);
             sharedDetail.putExtra(getPackageName() + ".ISLOCAL", gal.isLocal());
@@ -255,6 +257,22 @@ public class GalleryActivity extends BaseActivity {
             finish();
             return;
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                Intent sharedDetail = new Intent(GalleryActivity.this, WorkDetailHostActivity.class);
+                WorkKey sharedWorkKey = new WorkKey(SourceId.NHENTAI, Integer.toString(gallery.getId()));
+                new WorkDetailRoute(sharedWorkKey, null, null).writeTo(sharedDetail);
+                sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_WORK_ID, sharedWorkKey.nativeId());
+                sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_LEGACY_NH_ROUTE, true);
+                sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_TITLE, gallery.getTitle());
+                sharedDetail.putExtra(getPackageName() + ".GALLERY", gallery);
+                sharedDetail.putExtra(getPackageName() + ".ISLOCAL", isLocal);
+                startActivity(sharedDetail);
+                finish();
+            }
+        });
 
         // Existing activity state continues through its original restoration path.
         this.gallery = gal;

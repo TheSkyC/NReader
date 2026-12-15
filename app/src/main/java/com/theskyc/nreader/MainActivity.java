@@ -502,6 +502,18 @@ public class MainActivity extends BaseActivity
     protected void onNewIntent(@NonNull Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            WorkDetailRoute route = nhentaiWorkLinkRoute(intent.getData());
+            if (route != null) {
+                Intent detailIntent = new Intent(this, WorkDetailHostActivity.class);
+                route.writeTo(detailIntent);
+                startActivity(detailIntent);
+                return;
+            }
+            selectStartMode(intent, getPackageName());
+            if (modeType == ModeType.NORMAL) refreshExploreSource(selectedSource, false);
+            return;
+        }
         if (!intent.hasExtra(JM_SEARCH_QUERY_EXTRA)
             || !SourceId.JMCOMIC.equals(selectedSource)) return;
         String query = intent.getStringExtra(JM_SEARCH_QUERY_EXTRA);
