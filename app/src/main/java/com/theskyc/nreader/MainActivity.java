@@ -284,6 +284,7 @@ public class MainActivity extends BaseActivity
     private int cachedAppendCount;
     private PageSwitcher pageSwitcher;
     private static final Executor SOURCE_EXPLORE_REQUESTS = Executors.newSingleThreadExecutor();
+    private final LinkedHashMap<SourceId, CancellationSignal> nativeExploreRequests = new LinkedHashMap<>();
     private final LinkedHashMap<SourceId, SourceExploreProvider> exploreProviders = new LinkedHashMap<>();
     private final LinkedHashMap<SourceId, SourceExploreState> exploreStates = new LinkedHashMap<>();
     private final LinkedHashMap<SourceId, SourceWorkAdapter> exploreAdapters = new LinkedHashMap<>();
@@ -1170,6 +1171,13 @@ public class MainActivity extends BaseActivity
             state.layoutState = null;
         }
         state.requestFailed = false;
+        if (provider != null && provider.usesNativeRefresh()) {
+            if (recycler != null && sourceAdapter != null && recycler.getAdapter() != sourceAdapter)
+                recycler.setAdapter(sourceAdapter);
+            bindExploreSections();
+            loadNextExplorePage(source, true);
+            return;
+        }
         if (recycler != null && sourceAdapter != null && recycler.getAdapter() != sourceAdapter)
             recycler.setAdapter(sourceAdapter);
         bindExploreSections();
@@ -1196,6 +1204,19 @@ public class MainActivity extends BaseActivity
             showExploreError(source, state.works.isEmpty());
             return;
         }
+        if (provider.usesNativeRefresh()) {
+            CancellationSignal previous = nativeExploreRequests.put(source, signal);
+            if (previous != null) previous.cancel();
+            try {
+                provider.refreshNative(continuation, signal,
+                    result -> runOnUiThread(() -> applyExplorePage(source, state, sourceAdapter, signal,
+                        generation, page, result)),
+                    failure -> runOnUiThread(() -> failExplorePage(source, state, signal, generation, failure)));
+            } catch (java.io.IOException | RuntimeException failure) {
+                failExplorePage(source, state, signal, generation, failure);
+            }
+            return;
+        }
         String query = state.query;
         String sectionId = state.sectionId;
         SOURCE_EXPLORE_REQUESTS.execute(() -> {
@@ -1216,47 +1237,66 @@ public class MainActivity extends BaseActivity
                 return;
             }
             runOnUiThread(() -> {
-                if (generation != state.generation.get() || isFinishing() || isDestroyed()) return;
-                state.loading = false;
-                state.requestSignal = null;
-                if (source.equals(selectedSource)) refresher.setRefreshing(false);
-                if (result.directWork() != null) {
-                    if (source.equals(selectedSource))
-                        openSourceWork(new SourceWorkSummary(result.directWork(), query, null, null));
-                    return;
-                }
-                SourcePage<SourceWorkSummary> resultPage = result.page();
-                state.continuation = resultPage.continuation();
-                state.page = page;
-                if (!resultPage.items().isEmpty()) {
-                    int start = state.works.size();
-                    state.works.addAll(resultPage.items());
-                    if (sourceAdapter != null)
-                        sourceAdapter.notifyItemRangeInserted(start, resultPage.items().size());
-                }
-                state.requestFailed = false;
-                if (!source.equals(selectedSource)) return;
-                if (state.works.isEmpty()) showExploreEmpty(source);
-                else hideContentState();
-                if (page < state.restorePage && state.continuation != null) {
-                    loadNextExplorePage(source, false);
-                    return;
-                }
-                state.restorePage = 1;
-                state.restorePending = false;
-                if (state.layoutState != null) {
-                    Parcelable layoutState = state.layoutState;
-                    state.layoutState = null;
-                    recycler.post(() -> {
-                        RecyclerView.LayoutManager currentLayout = recycler.getLayoutManager();
-                        if (source.equals(selectedSource) && recycler.getAdapter() == sourceAdapter
-                            && currentLayout != null) currentLayout.onRestoreInstanceState(layoutState);
-                    });
-                }
-                if (page <= state.page && state.continuation != null && recycler.getChildCount() == 0)
-                    loadNextExplorePage(source, false);
+                applyExplorePage(source, state, sourceAdapter, signal, generation, page, result);
             });
         });
+    }
+
+    private void applyExplorePage(@NonNull SourceId source, @NonNull SourceExploreState state,
+                                  @Nullable SourceWorkAdapter sourceAdapter, @NonNull CancellationSignal signal,
+                                  int generation, int page, @NonNull SourceExplorePage result) {
+        if (generation != state.generation.get() || signal.isCanceled() || isFinishing() || isDestroyed()) return;
+        state.loading = false;
+        state.requestSignal = null;
+        nativeExploreRequests.remove(source, signal);
+        if (source.equals(selectedSource)) refresher.setRefreshing(false);
+        if (result.directWork() != null) {
+            if (source.equals(selectedSource))
+                openSourceWork(new SourceWorkSummary(result.directWork(), state.query, null, null));
+            return;
+        }
+        SourcePage<SourceWorkSummary> resultPage = result.page();
+        state.continuation = resultPage.continuation();
+        state.page = page;
+        if (!resultPage.items().isEmpty()) {
+            int start = state.works.size();
+            state.works.addAll(resultPage.items());
+            if (sourceAdapter != null)
+                sourceAdapter.notifyItemRangeInserted(start, resultPage.items().size());
+        }
+        state.requestFailed = false;
+        if (!source.equals(selectedSource)) return;
+        if (state.works.isEmpty()) showExploreEmpty(source);
+        else hideContentState();
+        if (page < state.restorePage && state.continuation != null) {
+            loadNextExplorePage(source, false);
+            return;
+        }
+        state.restorePage = 1;
+        state.restorePending = false;
+        if (state.layoutState != null) {
+            Parcelable layoutState = state.layoutState;
+            state.layoutState = null;
+            recycler.post(() -> {
+                RecyclerView.LayoutManager currentLayout = recycler.getLayoutManager();
+                if (source.equals(selectedSource) && recycler.getAdapter() == sourceAdapter
+                    && currentLayout != null) currentLayout.onRestoreInstanceState(layoutState);
+            });
+        }
+        if (page <= state.page && state.continuation != null && recycler.getChildCount() == 0)
+            loadNextExplorePage(source, false);
+    }
+
+    private void failExplorePage(@NonNull SourceId source, @NonNull SourceExploreState state,
+                                 @NonNull CancellationSignal signal, int generation, @NonNull Exception failure) {
+        if (generation != state.generation.get() || signal.isCanceled() || isFinishing() || isDestroyed()) return;
+        state.loading = false;
+        state.requestSignal = null;
+        nativeExploreRequests.remove(source, signal);
+        if (source.equals(selectedSource)) refresher.setRefreshing(false);
+        state.requestFailed = true;
+        LogUtility.w("Unable to load a source Explore page", failure);
+        if (source.equals(selectedSource)) showExploreError(source, state.works.isEmpty());
     }
 
     private void loadNextExplorePageIfNeeded(@NonNull SourceId source,
@@ -1277,6 +1317,10 @@ public class MainActivity extends BaseActivity
         state.requestSignal = null;
         state.generation.incrementAndGet();
         state.loading = false;
+        SourceExploreProvider provider = exploreProviders.get(state.sourceId);
+        if (provider != null && provider.usesNativeRefresh()) provider.cancelRequests();
+        CancellationSignal nativeSignal = nativeExploreRequests.remove(state.sourceId);
+        if (nativeSignal != null) nativeSignal.cancel();
         if (refresher != null) refresher.setRefreshing(false);
     }
 

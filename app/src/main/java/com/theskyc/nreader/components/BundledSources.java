@@ -14,6 +14,7 @@ import com.theskyc.nreader.components.detail.JmWorkDetailLoader;
 import com.theskyc.nreader.components.detail.SourceWorkDetailLoader;
 import com.theskyc.nreader.components.detail.WorkDetailLoaderRegistry;
 import com.theskyc.nreader.components.explore.JmExploreProvider;
+import com.theskyc.nreader.components.explore.NhentaiExploreProvider;
 import com.theskyc.nreader.components.explore.SourceExploreProvider;
 import com.theskyc.nreader.components.reader.NhentaiReaderSessionLoader;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
@@ -49,7 +50,8 @@ public final class BundledSources {
 
     @NonNull
     public static List<SourceExploreProvider> exploreProviders(@NonNull Context context) {
-        return Collections.<SourceExploreProvider>singletonList(new JmExploreProvider(context));
+        return Arrays.<SourceExploreProvider>asList(
+            new NhentaiExploreProvider(context), new JmExploreProvider(context));
     }
 
     @NonNull
