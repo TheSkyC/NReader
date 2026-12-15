@@ -240,6 +240,23 @@ public class GalleryActivity extends BaseActivity {
             if (!tryLoadFromURL()) finish();
             return;
         }
+        if (savedInstanceState == null) {
+            WorkKey sharedWorkKey = new WorkKey(SourceId.NHENTAI, Integer.toString(gal.getId()));
+            UnitKey initialUnit = UnitKey.defaultUnit(sharedWorkKey);
+            int initialPage = getIntent().getIntExtra(getPackageName() + ".ZOOM", 0);
+            Intent sharedDetail = new Intent(this, WorkDetailHostActivity.class);
+            new WorkDetailRoute(sharedWorkKey, initialPage > 0 ? initialUnit : null,
+                initialPage > 0 ? initialPage : null).writeTo(sharedDetail);
+            sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_WORK_ID, sharedWorkKey.nativeId());
+            sharedDetail.putExtra(WorkDetailHostActivity.EXTRA_TITLE, gal.getTitle());
+            sharedDetail.putExtra(getPackageName() + ".GALLERY", gal);
+            sharedDetail.putExtra(getPackageName() + ".ISLOCAL", gal.isLocal());
+            startActivity(sharedDetail);
+            finish();
+            return;
+        }
+
+        // Existing activity state continues through its original restoration path.
         this.gallery = gal;
         if (gal instanceof SimpleGallery && !gal.getTitle().trim().isEmpty()) entryTitle = gal.getTitle();
         isLocal = gallery.isLocal() || getIntent().getBooleanExtra(getPackageName() + ".ISLOCAL", false);

@@ -157,27 +157,16 @@
                 <data android:pathPrefix="/group/" />
                 <data android:pathPrefix="/language/" />
                 <data android:pathPrefix="/category/" />
+                <data android:pathPattern="/g/.*" />
             </intent-filter>
         </activity>
         <activity
             android:name=".GalleryActivity"
-            android:exported="true"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:label="@string/title_activity_gallery"
             android:theme="@style/AppTheme.Material3"
             android:parentActivityName=".MainActivity">
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="nhentai.net" />
-                <data android:pathPattern="/g/.*" />
-            </intent-filter>
-
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="com.theskyc.nreader.MainActivity" />
