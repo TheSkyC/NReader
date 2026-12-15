@@ -127,6 +127,13 @@ public class SearchActivity extends GeneralActivity {
     private boolean showAllSelected;
     private boolean jmSourceSearch;
 
+    @NonNull
+    static Intent createJmSearchIntent(@NonNull Context context, @NonNull String query) {
+        return new Intent(context, MainActivity.class)
+            .putExtra(MainActivity.JM_SEARCH_QUERY_EXTRA, query)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
     public void setQuery(String str, boolean submit) {
         runOnUiThread(() -> {
             setSearchText(str);
@@ -341,10 +348,7 @@ public class SearchActivity extends GeneralActivity {
     private void submitSearch(String query, boolean withoutOnlineTags) {
         if (jmSourceSearch) {
             if (!query.isEmpty()) adapter.addHistory(query);
-            Intent intent = new Intent(this, MainActivity.class)
-                .putExtra(MainActivity.JM_SEARCH_QUERY_EXTRA, query)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            startActivity(intent);
+            startActivity(createJmSearchIntent(this, query));
             finish();
             return;
         }
