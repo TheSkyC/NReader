@@ -30,6 +30,7 @@ import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.settings.SourceSelectionStore;
 
 import java.util.Objects;
 
@@ -159,9 +160,13 @@ public final class AccountsActivity extends GeneralActivity {
         java.util.List<SourceDescriptor> descriptors = registry.all();
         java.util.List<SourceDescriptor> accountSources = new java.util.ArrayList<>();
         for (int index = 0; index < descriptors.size(); index++) {
-            if (AccountSourceUiHandlers.find(descriptors.get(index).id()) != null)
+            SourceDescriptor descriptor = descriptors.get(index);
+            if (descriptor.isAvailable()
+                && SourceSelectionStore.isEnabled(this, registry, descriptor)
+                && AccountSourceUiHandlers.find(descriptor.id()) != null)
                 accountSources.add(descriptors.get(index));
         }
+        if (accountSources.isEmpty()) return;
         String[] sources = new String[accountSources.size()];
         for (int index = 0; index < accountSources.size(); index++)
             sources[index] = getString(accountSources.get(index).displayNameResource());

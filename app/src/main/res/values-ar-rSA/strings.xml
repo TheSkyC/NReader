@@ -943,6 +943,12 @@
     <string name="source_picker_title">اختر المصدر</string>
     <string name="source_picker_current">المصدر المحدد</string>
     <string name="source_picker_row_accessibility">%1$s، %2$s</string>
+    <string name="source_management_title">إدارة المصادر</string>
+    <string name="source_management_section">المصادر المتاحة</string>
+    <string name="source_management_enabled">مفعّل</string>
+    <string name="source_management_disabled">معطّل</string>
+    <string name="source_management_toggle">تفعيل %1$s</string>
+    <string name="source_management_row_accessibility">%1$s، %2$s</string>
     <string name="work_detail_artists_label">الفنانون · %1$s</string>
     <string name="work_detail_tags_label">الوسوم · %1$s</string>
     <string name="work_detail_category_label">الصنف · %1$s</string>

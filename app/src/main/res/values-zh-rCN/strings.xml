@@ -931,4 +931,10 @@
     <string name="source_picker_title">选择来源</string>
     <string name="source_picker_current">当前来源</string>
     <string name="source_picker_row_accessibility">%1$s，%2$s</string>
+    <string name="source_management_title">管理来源</string>
+    <string name="source_management_section">可用来源</string>
+    <string name="source_management_enabled">已启用</string>
+    <string name="source_management_disabled">已停用</string>
+    <string name="source_management_toggle">启用%1$s</string>
+    <string name="source_management_row_accessibility">%1$s，%2$s</string>
 </resources>

@@ -937,6 +937,12 @@
     <string name="source_picker_title">Выберите источник</string>
     <string name="source_picker_current">Выбран</string>
     <string name="source_picker_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_title">Управление источниками</string>
+    <string name="source_management_section">Доступные источники</string>
+    <string name="source_management_enabled">Включён</string>
+    <string name="source_management_disabled">Отключён</string>
+    <string name="source_management_toggle">Включить %1$s</string>
+    <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Художники · %1$s</string>
     <string name="work_detail_tags_label">Теги · %1$s</string>
     <string name="work_detail_category_label">Категория · %1$s</string>

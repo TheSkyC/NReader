@@ -931,6 +931,12 @@
     <string name="source_picker_title">Kaynağı seçin</string>
     <string name="source_picker_current">Seçili</string>
     <string name="source_picker_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_title">Kaynakları yönet</string>
+    <string name="source_management_section">Kullanılabilir kaynaklar</string>
+    <string name="source_management_enabled">Etkin</string>
+    <string name="source_management_disabled">Devre dışı</string>
+    <string name="source_management_toggle">%1$s kaynağını etkinleştir</string>
+    <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Sanatçılar · %1$s</string>
     <string name="work_detail_tags_label">Etiketler · %1$s</string>
     <string name="work_detail_category_label">Kategori · %1$s</string>

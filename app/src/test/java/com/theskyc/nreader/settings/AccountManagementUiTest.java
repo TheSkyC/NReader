@@ -463,6 +463,23 @@ public class AccountManagementUiTest {
         }
     }
 
+    @Test public void addAccountSourceChooserOmitsDisabledSources() throws Exception {
+        SourceSelectionStore.setEnabled(application, com.theskyc.nreader.components.BundledSources.registry(),
+            com.theskyc.nreader.api.source.SourceId.JMCOMIC, false);
+        try (ActivityController<AccountsActivity> controller =
+                 Robolectric.buildActivity(AccountsActivity.class).setup()) {
+            AccountsActivity activity = controller.get();
+            java.lang.reflect.Method chooseSource = AccountsActivity.class.getDeclaredMethod("chooseSource");
+            chooseSource.setAccessible(true);
+            chooseSource.invoke(activity);
+            androidx.appcompat.app.AlertDialog dialog =
+                (androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertEquals(1, dialog.getListView().getCount());
+            assertEquals(activity.getString(R.string.source_nhentai),
+                dialog.getListView().getItemAtPosition(0).toString());
+        }
+    }
+
     @Test public void accountOperationFailureSurvivesRecreationWhileRunning() throws Exception {
         try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
             AccountsActivity activity = controller.get();

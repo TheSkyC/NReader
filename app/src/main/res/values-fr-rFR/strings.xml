@@ -931,6 +931,12 @@
     <string name="source_picker_title">Choisir une source</string>
     <string name="source_picker_current">Sélectionnée</string>
     <string name="source_picker_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_title">Gérer les sources</string>
+    <string name="source_management_section">Sources disponibles</string>
+    <string name="source_management_enabled">Activée</string>
+    <string name="source_management_disabled">Désactivée</string>
+    <string name="source_management_toggle">Activer %1$s</string>
+    <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Artistes · %1$s</string>
     <string name="work_detail_tags_label">Étiquettes · %1$s</string>
     <string name="work_detail_category_label">Catégorie · %1$s</string>

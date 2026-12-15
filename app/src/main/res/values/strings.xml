@@ -1074,6 +1074,12 @@
     <string name="source_picker_title">Choose source</string>
     <string name="source_picker_current">Selected</string>
     <string name="source_picker_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_title">Manage sources</string>
+    <string name="source_management_section">Available sources</string>
+    <string name="source_management_enabled">Enabled</string>
+    <string name="source_management_disabled">Disabled</string>
+    <string name="source_management_toggle">Enable %1$s</string>
+    <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="source_nhentai" translatable="false">NHentai</string>
     <string name="source_jmcomic" translatable="false">JMComic</string>
 </resources>
