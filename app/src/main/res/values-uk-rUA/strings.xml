@@ -944,6 +944,11 @@
     <string name="source_disabled_remote_access">JMComic вимкнено. Увімкніть його в керуванні джерелами, щоб завантажувати вміст з мережі.</string>
     <string name="source_management_toggle">Увімкнути %1$s</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_nh_capabilities">Огляд, пошук, спільні відомості та читання</string>
+    <string name="source_management_guest_access">Для перегляду без входу потрібне підключення до інтернету</string>
+    <string name="source_management_nh_account">Обліковий запис: доступний для обраного, тегів і коментарів</string>
+    <string name="source_management_jm_capabilities">Огляд, пошук, спільні відомості, розділи, читання та завантаження</string>
+    <string name="source_management_jm_account">Обліковий запис: вхід для захищеного доступу доступний у налаштуваннях</string>
     <string name="work_detail_artists_label">Художники · %1$s</string>
     <string name="work_detail_tags_label">Теги · %1$s</string>
     <string name="work_detail_category_label">Категорія · %1$s</string>

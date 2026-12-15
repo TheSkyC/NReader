@@ -87,14 +87,15 @@ public final class SourceManagementActivity extends GeneralActivity {
     }
 
     private void addSourceRow(SourceDescriptor descriptor) {
+        LinearLayout source = new LinearLayout(this);
+        source.setOrientation(LinearLayout.VERTICAL);
+        source.setPadding(0, 0, 0, dp(16));
+
         LinearLayout row = new LinearLayout(this);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(Math.round(24 * getResources().getDisplayMetrics().density),
-            Math.round(8 * getResources().getDisplayMetrics().density),
-            Math.round(16 * getResources().getDisplayMetrics().density),
-            Math.round(8 * getResources().getDisplayMetrics().density));
-        row.setMinimumHeight(Math.round(72 * getResources().getDisplayMetrics().density));
+        row.setPadding(dp(24), dp(8), dp(16), dp(8));
+        row.setMinimumHeight(dp(64));
 
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
@@ -160,7 +161,28 @@ public final class SourceManagementActivity extends GeneralActivity {
                 return super.performAccessibilityAction(host, action, arguments);
             }
         });
-        sources.addView(row, new LinearLayout.LayoutParams(
+        source.addView(row, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addSourceInfo(source, descriptor.capabilitiesResource());
+        addSourceInfo(source, descriptor.accessResource());
+        addSourceInfo(source, descriptor.accountResource());
+        sources.addView(source, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void addSourceInfo(@NonNull LinearLayout source, int resource) {
+        if (resource == 0) return;
+        TextView info = new TextView(this);
+        info.setText(resource);
+        info.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        info.setTextColor(com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0));
+        info.setPadding(dp(24), dp(2), dp(24), dp(2));
+        source.addView(info, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }

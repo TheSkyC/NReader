@@ -950,6 +950,11 @@
     <string name="source_disabled_remote_access">JMComic معطّل. فعّله من إدارة المصادر لتحميل المحتوى عبر الإنترنت.</string>
     <string name="source_management_toggle">تفعيل %1$s</string>
     <string name="source_management_row_accessibility">%1$s، %2$s</string>
+    <string name="source_management_nh_capabilities">استكشاف وبحث وتفاصيل مشتركة وقراءة</string>
+    <string name="source_management_guest_access">يتطلب التصفح كضيف اتصالاً بالإنترنت</string>
+    <string name="source_management_nh_account">الحساب: متاح للمفضلة والوسوم والتعليقات</string>
+    <string name="source_management_jm_capabilities">استكشاف وبحث وتفاصيل مشتركة وفصول وقراءة وتنزيلات</string>
+    <string name="source_management_jm_account">الحساب: تسجيل الدخول للمحتوى المحمي متاح في الإعدادات</string>
     <string name="work_detail_artists_label">الفنانون · %1$s</string>
     <string name="work_detail_tags_label">الوسوم · %1$s</string>
     <string name="work_detail_category_label">الصنف · %1$s</string>

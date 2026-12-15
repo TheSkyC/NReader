@@ -938,6 +938,11 @@
     <string name="source_disabled_remote_access">JMComic devre dışı. Çevrim içi içeriği yüklemek için Kaynakları yönet bölümünden etkinleştirin.</string>
     <string name="source_management_toggle">%1$s kaynağını etkinleştir</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_nh_capabilities">Keşfet, ara, ortak ayrıntılar ve okuma</string>
+    <string name="source_management_guest_access">Misafir olarak gezinmek için internet bağlantısı gerekir</string>
+    <string name="source_management_nh_account">Hesap: favoriler, etiketler ve yorumlar için kullanılabilir</string>
+    <string name="source_management_jm_capabilities">Keşfet, ara, ortak ayrıntılar, bölümler, okuma ve indirmeler</string>
+    <string name="source_management_jm_account">Hesap: korumalı erişim için giriş Ayarlar bölümünde kullanılabilir</string>
     <string name="work_detail_artists_label">Sanatçılar · %1$s</string>
     <string name="work_detail_tags_label">Etiketler · %1$s</string>
     <string name="work_detail_category_label">Kategori · %1$s</string>

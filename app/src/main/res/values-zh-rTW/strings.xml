@@ -938,4 +938,9 @@
     <string name="source_disabled_remote_access">JMComic 已停用。請在「管理來源」中啟用後載入線上內容。</string>
     <string name="source_management_toggle">啟用%1$s</string>
     <string name="source_management_row_accessibility">%1$s，%2$s</string>
+    <string name="source_management_nh_capabilities">探索、搜尋、共用詳情與閱讀</string>
+    <string name="source_management_guest_access">訪客瀏覽需要網路連線</string>
+    <string name="source_management_nh_account">帳號：可用於收藏、標籤與評論</string>
+    <string name="source_management_jm_capabilities">探索、搜尋、共用詳情、章節列表、閱讀與下載</string>
+    <string name="source_management_jm_account">帳號：可在設定中登入以存取受限內容</string>
 </resources>

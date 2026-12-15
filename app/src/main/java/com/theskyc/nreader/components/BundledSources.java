@@ -55,7 +55,11 @@ public final class BundledSources {
     @NonNull
     private static SourceRegistry createRegistry() {
         return new SourceRegistry(Arrays.asList(
-            new SourceDescriptor(SourceId.NHENTAI, R.string.source_nhentai, true),
-            new SourceDescriptor(SourceId.JMCOMIC, R.string.source_jmcomic, true)));
+            new SourceDescriptor(SourceId.NHENTAI, R.string.source_nhentai, true, true,
+                R.string.source_management_nh_capabilities, R.string.source_management_guest_access,
+                R.string.source_management_nh_account),
+            new SourceDescriptor(SourceId.JMCOMIC, R.string.source_jmcomic, true, true,
+                R.string.source_management_jm_capabilities, R.string.source_management_guest_access,
+                R.string.source_management_jm_account)));
     }
 }

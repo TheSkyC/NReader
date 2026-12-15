@@ -938,6 +938,11 @@
     <string name="source_disabled_remote_access">JMComic è disattivato. Attivalo in Gestisci fonti per caricare i contenuti online.</string>
     <string name="source_management_toggle">Attiva %1$s</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_nh_capabilities">Esplora, cerca, dettagli condivisi e lettura</string>
+    <string name="source_management_guest_access">La navigazione ospite richiede una connessione Internet</string>
+    <string name="source_management_nh_account">Account: disponibile per preferiti, tag e commenti</string>
+    <string name="source_management_jm_capabilities">Esplora, cerca, dettagli condivisi, capitoli, lettura e download</string>
+    <string name="source_management_jm_account">Account: accesso disponibile nelle impostazioni per i contenuti protetti</string>
     <string name="work_detail_artists_label">Artisti · %1$s</string>
     <string name="work_detail_tags_label">Tag · %1$s</string>
     <string name="work_detail_category_label">Categoria · %1$s</string>

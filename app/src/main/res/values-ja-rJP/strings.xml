@@ -935,6 +935,11 @@
     <string name="source_disabled_remote_access">JMComic は無効です。オンラインコンテンツを読み込むには、ソース管理で有効にしてください。</string>
     <string name="source_management_toggle">%1$sを有効にする</string>
     <string name="source_management_row_accessibility">%1$s、%2$s</string>
+    <string name="source_management_nh_capabilities">探索、検索、共通詳細、閲覧</string>
+    <string name="source_management_guest_access">ゲスト閲覧にはインターネット接続が必要です</string>
+    <string name="source_management_nh_account">アカウント：お気に入り、タグ、コメントで利用可能</string>
+    <string name="source_management_jm_capabilities">探索、検索、共通詳細、章、閲覧、ダウンロード</string>
+    <string name="source_management_jm_account">アカウント：保護コンテンツへのログインは設定から利用できます</string>
     <string name="work_detail_artists_label">作家 · %1$s</string>
     <string name="work_detail_tags_label">タグ · %1$s</string>
     <string name="work_detail_category_label">カテゴリー · %1$s</string>

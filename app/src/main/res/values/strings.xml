@@ -1081,6 +1081,11 @@
     <string name="source_disabled_remote_access">JMComic is disabled. Enable it in Manage sources to load online content.</string>
     <string name="source_management_toggle">Enable %1$s</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
+    <string name="source_management_nh_capabilities">Explore, search, shared details and reading</string>
+    <string name="source_management_guest_access">Guest browsing requires an internet connection</string>
+    <string name="source_management_nh_account">Account: available for favorites, tags and comments</string>
+    <string name="source_management_jm_capabilities">Explore, search, shared details, chapter lists, reading and downloads</string>
+    <string name="source_management_jm_account">Account: sign in is available in Settings for protected access</string>
     <string name="source_nhentai" translatable="false">NHentai</string>
     <string name="source_jmcomic" translatable="false">JMComic</string>
 </resources>
