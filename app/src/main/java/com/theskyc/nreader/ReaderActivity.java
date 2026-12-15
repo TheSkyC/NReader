@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.slider.Slider;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceDisabledException;
 import com.theskyc.nreader.api.source.UnitKey;
@@ -81,6 +82,10 @@ public class ReaderActivity extends BaseActivity {
     private ViewPager2 pager;
     private TextView indicator;
     private MaterialButton nextChapterButton;
+    private Slider pageSlider;
+    private View bottomControls;
+    private View toolbar;
+    private boolean controlsHidden;
     private View stateView;
     private ProgressBar stateProgress;
     private TextView stateError;
@@ -201,6 +206,7 @@ public class ReaderActivity extends BaseActivity {
             unitIndex = 0;
         }
         Toolbar toolbar = findViewById(R.id.reader_toolbar);
+        this.toolbar = toolbar;
         toolbar.setTitle(unitTitle == null ? "" : unitTitle);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -215,7 +221,12 @@ public class ReaderActivity extends BaseActivity {
         stateRetry = findViewById(R.id.reader_retry);
         recycler = (RecyclerView) pager.getChildAt(0);
         masterLayout = (ViewGroup) stateView;
-        pageAdapter = new ReaderPageAdapter();
+        bottomControls = findViewById(R.id.reader_bottom_controls);
+        pageSlider = findViewById(R.id.reader_page_slider);
+        pageSlider.addOnChangeListener((slider, value, fromUser) -> {
+            if (fromUser) pager.setCurrentItem(Math.round(value), false);
+        });
+        pageAdapter = new ReaderPageAdapter(this::toggleReaderControls);
         pager.setAdapter(pageAdapter);
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
@@ -248,6 +259,7 @@ public class ReaderActivity extends BaseActivity {
     private final ViewPager2.OnPageChangeCallback pageChangeCallback = new ViewPager2.OnPageChangeCallback() {
         @Override public void onPageSelected(int position) {
             updateIndicator(position);
+            if (pageSlider.getValue() != position) pageSlider.setValue(position);
             ReaderSession current = session;
             if (pageProgressReady && current != null)
                 ReadingProgress.save(current.unitKey(), new ReadingPosition(position + 1, 0));
@@ -345,8 +357,21 @@ public class ReaderActivity extends BaseActivity {
         }
         indicator.setText(getString(R.string.reader_page_indicator,
             position + 1, current.pageCount()));
+        pageSlider.setValueTo(Math.max(1, current.pageCount() - 1));
+        pageSlider.setEnabled(current.pageCount() > 1);
         nextChapterButton.setVisibility(position == current.pageCount() - 1
             && unitIds != null && unitIndex + 1 < unitIds.size() ? View.VISIBLE : View.GONE);
+    }
+
+    private void toggleReaderControls() {
+        controlsHidden = !controlsHidden;
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (controlsHidden) flags |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+        toolbar.setVisibility(controlsHidden ? View.GONE : View.VISIBLE);
+        bottomControls.setVisibility(controlsHidden ? View.GONE : View.VISIBLE);
     }
 
     private void openNextChapter() {

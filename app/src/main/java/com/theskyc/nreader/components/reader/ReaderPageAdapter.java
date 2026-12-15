@@ -22,13 +22,19 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.Objects;
 
 /** Shared paged reader adapter for source-pinned reader sessions. */
 public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdapter.PageHolder> {
     private static final ExecutorService PAGE_REQUESTS = Executors.newFixedThreadPool(2);
 
     private final Set<CancellationSignal> pendingRequests = new HashSet<>();
+    private final Runnable pageTap;
     @Nullable private ReaderSession session;
+
+    public ReaderPageAdapter(@NonNull Runnable pageTap) {
+        this.pageTap = Objects.requireNonNull(pageTap, "pageTap");
+    }
 
     public void showSession(@Nullable ReaderSession session) {
         cancelPendingRequests();
@@ -79,6 +85,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             image.setZoomable(true);
             image.setAllowParentInterceptOnEdge(true);
             image.setParentInterceptVertical(false);
+            image.setOnClickListener(view -> pageTap.run());
             progress = itemView.findViewById(R.id.reader_page_progress);
             error = itemView.findViewById(R.id.reader_page_error);
             itemView.findViewById(R.id.reader_page_retry).setOnClickListener(view -> bind(position));
