@@ -223,8 +223,15 @@ public class ReaderActivity extends BaseActivity {
         masterLayout = (ViewGroup) stateView;
         bottomControls = findViewById(R.id.reader_bottom_controls);
         pageSlider = findViewById(R.id.reader_page_slider);
-        pageSlider.addOnChangeListener((slider, value, fromUser) -> {
-            if (fromUser) pager.setCurrentItem(Math.round(value), false);
+        pageSlider.setLabelFormatter(value -> getString(R.string.display_integer, Math.round(value) + 1));
+        pageSlider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override
+            public void onStartTrackingTouch(@NonNull Slider slider) { }
+
+            @Override
+            public void onStopTrackingTouch(@NonNull Slider slider) {
+                pager.setCurrentItem(Math.round(slider.getValue()), false);
+            }
         });
         pageAdapter = new ReaderPageAdapter(this::toggleReaderControls);
         pager.setAdapter(pageAdapter);
