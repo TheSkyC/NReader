@@ -53,7 +53,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="end"
         android:layout_marginEnd="16dp"
-        android:text="@string/jmcomic_show_more"
+        android:text="@string/comment_show_more"
                 android:visibility="gone" />
 
             <TextView
@@ -173,7 +173,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:gravity="center"
-                android:text="@string/jmcomic_load_failed"
+                android:text="@string/error_retrieving"
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
@@ -184,7 +184,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="@string/jmcomic_retry"
+                android:text="@string/retry"
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>

@@ -699,7 +699,7 @@ public class WorkDetailHostActivity extends BaseActivity {
             android.text.Html.FROM_HTML_MODE_COMPACT));
         descriptionView.setMaxLines(descriptionExpanded ? Integer.MAX_VALUE : 3);
         descriptionView.setVisibility(View.VISIBLE);
-        descriptionToggle.setText(descriptionExpanded ? R.string.jmcomic_show_less : R.string.jmcomic_show_more);
+        descriptionToggle.setText(descriptionExpanded ? R.string.comment_show_less : R.string.comment_show_more);
         descriptionView.post(() -> {
             android.text.Layout textLayout = descriptionView.getLayout();
             boolean truncated = false;
@@ -738,7 +738,7 @@ public class WorkDetailHostActivity extends BaseActivity {
     private void toggleDescription() {
         descriptionExpanded = !descriptionExpanded;
         descriptionView.setMaxLines(descriptionExpanded ? Integer.MAX_VALUE : 3);
-        descriptionToggle.setText(descriptionExpanded ? R.string.jmcomic_show_less : R.string.jmcomic_show_more);
+        descriptionToggle.setText(descriptionExpanded ? R.string.comment_show_less : R.string.comment_show_more);
     }
 
     private void setChapterOrder(boolean reversed) {
@@ -977,9 +977,9 @@ public class WorkDetailHostActivity extends BaseActivity {
                     if (task != null) accepted.put(request.getKey(), task);
                 } catch (SourceDownloadTaskStore.QueueFullException failure) {
                     queueFull.set(true);
-                    LogUtility.w("JM chapter download queue is full", failure);
+                    LogUtility.w("Work-unit download queue is full", failure);
                 } catch (RuntimeException failure) {
-                    LogUtility.w("Unable to enqueue JM chapter", failure);
+                    LogUtility.w("Unable to enqueue work unit", failure);
                 }
             }
             boolean capacityReached = queueFull.get();
@@ -1013,7 +1013,7 @@ public class WorkDetailHostActivity extends BaseActivity {
                 SQLiteDatabase db = Database.getDatabase();
                 if (db != null) tasks = SourceDownloadTaskStore.listForWork(db, work);
             } catch (RuntimeException failure) {
-                LogUtility.w("Unable to read JM chapter download state", failure);
+                LogUtility.w("Unable to read work-unit download state", failure);
             }
             List<SourceDownloadTask> snapshots = tasks;
             runOnUiThread(() -> {
