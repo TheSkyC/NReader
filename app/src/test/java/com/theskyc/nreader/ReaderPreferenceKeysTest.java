@@ -1,0 +1,27 @@
+package com.theskyc.nreader;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+
+import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.UnitKey;
+import com.theskyc.nreader.api.source.WorkKey;
+import com.theskyc.nreader.components.reader.ReaderPreferenceKeys;
+
+import org.junit.Test;
+
+public class ReaderPreferenceKeysTest {
+    @Test public void preservesExistingNhWorkPreferenceKey() {
+        UnitKey nhUnit = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, "12345"));
+
+        assertEquals("reader_tap_action_12345", ReaderPreferenceKeys.tapAction(nhUnit.workKey()));
+    }
+
+    @Test public void sameNativeIdUsesDifferentPreferenceKeysForEachSource() {
+        WorkKey nhWork = new WorkKey(SourceId.NHENTAI, "12345");
+        WorkKey jmWork = new WorkKey(SourceId.JMCOMIC, "12345");
+
+        assertNotEquals(ReaderPreferenceKeys.tapAction(nhWork), ReaderPreferenceKeys.tapAction(jmWork));
+        assertEquals("reader_tap_action_source_jmcomic_12345", ReaderPreferenceKeys.tapAction(jmWork));
+    }
+}

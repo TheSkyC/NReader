@@ -33,6 +33,7 @@ import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.reader.ReaderPageAdapter;
+import com.theskyc.nreader.components.reader.ReaderPreferenceKeys;
 import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
 import com.theskyc.nreader.components.classes.ReadingPosition;
@@ -93,8 +94,6 @@ public class ReaderActivity extends BaseActivity {
     private static final int READER_TAP_CONTROLS = 0;
     private static final int READER_TAP_EDGE = 1;
     private static final int READER_TAP_NONE = 2;
-    private static final String READER_TAP_ACTION_KEY_PREFIX = "reader_tap_action_";
-    private static final String READER_TAP_ACTION_SOURCE_KEY_PREFIX = "reader_tap_action_source_";
     private View stateView;
     private ProgressBar stateProgress;
     private TextView stateError;
@@ -432,11 +431,9 @@ public class ReaderActivity extends BaseActivity {
 
     @NonNull
     private String readerTapActionPreferenceKey() {
-        if (!hasPerWorkReaderTapAction()) return Global.READER_TAP_ACTION_KEY;
-        if (SourceId.NHENTAI.equals(currentUnit.workKey().sourceId()))
-            return READER_TAP_ACTION_KEY_PREFIX + currentUnit.workKey().nativeId();
-        return READER_TAP_ACTION_SOURCE_KEY_PREFIX + currentUnit.workKey().sourceId()
-            + "_" + currentUnit.workKey().nativeId();
+        return hasPerWorkReaderTapAction()
+            ? ReaderPreferenceKeys.tapAction(currentUnit.workKey())
+            : Global.READER_TAP_ACTION_KEY;
     }
 
     private void handlePageTap(float horizontalPosition) {
