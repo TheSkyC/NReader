@@ -80,6 +80,7 @@ import com.theskyc.nreader.api.source.SourcePage;
 import com.theskyc.nreader.api.source.SourceWorkSummary;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
+import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkKey;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.SearchPageStore;
@@ -2071,9 +2072,41 @@ public class MainActivity extends BaseActivity
             useNormalMode();
             return;
         }
+        if ("g".equalsIgnoreCase(datas.get(0))) {
+            WorkDetailRoute route = nhentaiWorkLinkRoute(data);
+            if (route == null) {
+                useNormalMode();
+                return;
+            }
+            Intent intent = new Intent(this, WorkDetailHostActivity.class);
+            route.writeTo(intent);
+            startActivity(intent);
+            finish();
+            return;
+        }
         dataType = TagType.typeByName(datas.get(0));
         if (dataType != TagType.UNKNOWN) useDataTagMode(datas, dataType);
         else useDataSearchMode(data, datas);
+    }
+
+    @Nullable
+    static WorkDetailRoute nhentaiWorkLinkRoute(@Nullable Uri data) {
+        if (!isTrustedLink(data)) return null;
+        List<String> pathSegments = data.getPathSegments();
+        if (pathSegments.size() < 2 || !"g".equalsIgnoreCase(pathSegments.get(0))
+            || !pathSegments.get(1).matches("[1-9][0-9]{0,8}")) return null;
+        int page = 0;
+        if (pathSegments.size() > 2) {
+            try {
+                page = Integer.parseInt(pathSegments.get(2));
+            } catch (NumberFormatException invalidPage) {
+                return null;
+            }
+            if (page < 1) return null;
+        }
+        WorkKey workKey = new WorkKey(SourceId.NHENTAI, pathSegments.get(1));
+        UnitKey unitKey = UnitKey.defaultUnit(workKey);
+        return new WorkDetailRoute(workKey, page == 0 ? null : unitKey, page == 0 ? null : page);
     }
 
     private void useDataSearchMode(Uri data, List<String> datas) {
