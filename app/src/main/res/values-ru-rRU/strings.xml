@@ -941,6 +941,7 @@
     <string name="source_management_section">Доступные источники</string>
     <string name="source_management_enabled">Включён</string>
     <string name="source_management_disabled">Отключён</string>
+    <string name="source_disabled_remote_access">JMComic отключён. Включите его в разделе управления источниками, чтобы загружать материалы из сети.</string>
     <string name="source_management_toggle">Включить %1$s</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Художники · %1$s</string>

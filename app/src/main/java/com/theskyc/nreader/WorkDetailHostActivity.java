@@ -33,6 +33,7 @@ import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.DirectorySnapshot;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourceDisabledException;
 import com.theskyc.nreader.api.source.WorkDetailContent;
 import com.theskyc.nreader.api.source.WorkDetailPreviewPage;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
@@ -434,8 +435,15 @@ public class WorkDetailHostActivity extends BaseActivity {
                     detailLoadedFromLocal = true;
                 } else {
                 runOnUiThread(() -> {
-                    if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
+                    if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed()) {
                         showError(failure);
+                        if (failure instanceof SourceDisabledException) {
+                            errorView.setText(R.string.source_disabled_remote_access);
+                            retryButton.setText(R.string.source_management_title);
+                            retryButton.setOnClickListener(view -> startActivity(new Intent(
+                                this, com.theskyc.nreader.components.SourceManagementActivity.class)));
+                        }
+                    }
                 });
                 return;
                 }

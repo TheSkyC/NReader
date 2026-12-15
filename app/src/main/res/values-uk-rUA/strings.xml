@@ -941,6 +941,7 @@
     <string name="source_management_section">Доступні джерела</string>
     <string name="source_management_enabled">Увімкнено</string>
     <string name="source_management_disabled">Вимкнено</string>
+    <string name="source_disabled_remote_access">JMComic вимкнено. Увімкніть його в керуванні джерелами, щоб завантажувати вміст з мережі.</string>
     <string name="source_management_toggle">Увімкнути %1$s</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Художники · %1$s</string>

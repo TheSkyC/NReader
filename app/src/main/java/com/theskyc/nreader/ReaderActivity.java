@@ -20,6 +20,7 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourceDisabledException;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.WorkDetailRoute;
 import com.theskyc.nreader.api.source.WorkKey;
@@ -270,8 +271,15 @@ public class ReaderActivity extends BaseActivity {
                 }
             } catch (IOException | RuntimeException failure) {
                 runOnUiThread(() -> {
-                    if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed())
+                    if (requestGeneration == generation.get() && !isFinishing() && !isDestroyed()) {
                         showPlanError();
+                        if (failure instanceof SourceDisabledException) {
+                            stateError.setText(R.string.source_disabled_remote_access);
+                            stateRetry.setText(R.string.source_management_title);
+                            stateRetry.setOnClickListener(view -> startActivity(new Intent(
+                                this, com.theskyc.nreader.components.SourceManagementActivity.class)));
+                        }
+                    }
                 });
                 LogUtility.w("Unable to resolve the reader manifest", failure);
                 return;

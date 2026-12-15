@@ -932,6 +932,7 @@
     <string name="source_management_section">利用可能なソース</string>
     <string name="source_management_enabled">有効</string>
     <string name="source_management_disabled">無効</string>
+    <string name="source_disabled_remote_access">JMComic は無効です。オンラインコンテンツを読み込むには、ソース管理で有効にしてください。</string>
     <string name="source_management_toggle">%1$sを有効にする</string>
     <string name="source_management_row_accessibility">%1$s、%2$s</string>
     <string name="work_detail_artists_label">作家 · %1$s</string>

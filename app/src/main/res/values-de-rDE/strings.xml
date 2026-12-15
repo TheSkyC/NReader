@@ -935,6 +935,7 @@
     <string name="source_management_section">Verfügbare Quellen</string>
     <string name="source_management_enabled">Aktiviert</string>
     <string name="source_management_disabled">Deaktiviert</string>
+    <string name="source_disabled_remote_access">JMComic ist deaktiviert. Aktiviere die Quelle unter „Quellen verwalten“, um Online-Inhalte zu laden.</string>
     <string name="source_management_toggle">%1$s aktivieren</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Künstler · %1$s</string>

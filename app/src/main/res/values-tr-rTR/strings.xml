@@ -935,6 +935,7 @@
     <string name="source_management_section">Kullanılabilir kaynaklar</string>
     <string name="source_management_enabled">Etkin</string>
     <string name="source_management_disabled">Devre dışı</string>
+    <string name="source_disabled_remote_access">JMComic devre dışı. Çevrim içi içeriği yüklemek için Kaynakları yönet bölümünden etkinleştirin.</string>
     <string name="source_management_toggle">%1$s kaynağını etkinleştir</string>
     <string name="source_management_row_accessibility">%1$s, %2$s</string>
     <string name="work_detail_artists_label">Sanatçılar · %1$s</string>

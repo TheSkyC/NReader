@@ -935,6 +935,7 @@
     <string name="source_management_section">可用來源</string>
     <string name="source_management_enabled">已啟用</string>
     <string name="source_management_disabled">已停用</string>
+    <string name="source_disabled_remote_access">JMComic 已停用。請在「管理來源」中啟用後載入線上內容。</string>
     <string name="source_management_toggle">啟用%1$s</string>
     <string name="source_management_row_accessibility">%1$s，%2$s</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.WorkerThread;
 
 import com.theskyc.nreader.api.source.SourceId;
+import com.theskyc.nreader.api.source.SourceDisabledException;
 import com.theskyc.nreader.api.source.SourcePageManifest;
 import com.theskyc.nreader.api.source.UnitKey;
 import com.theskyc.nreader.api.source.jm.JmChapterAccessPlan;
@@ -19,6 +20,9 @@ import com.theskyc.nreader.files.SourceDownloadFiles;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.SourceSelectionStore;
+import com.theskyc.nreader.components.BundledSources;
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
@@ -65,6 +69,12 @@ public final class JmReaderSessionLoader implements SourceReaderSessionLoader {
         }
 
         cancellationSignal.throwIfCanceled();
+        com.theskyc.nreader.api.source.SourceDescriptor descriptor =
+            BundledSources.registry().find(SourceId.JMCOMIC);
+        if (descriptor == null || !SourceSelectionStore.isEnabled(applicationContext,
+            BundledSources.registry(), descriptor)) {
+            throw new SourceDisabledException(applicationContext.getString(R.string.source_jmcomic));
+        }
         JmComicSource source = JmComicSource.create(Global.getClient(applicationContext),
             AccountRuntime.activeJmSession());
         JmChapterAccessPlan plan = source.pagePlan(unitKey.workKey().nativeId(), unitKey.nativeId(), cancellationSignal);
