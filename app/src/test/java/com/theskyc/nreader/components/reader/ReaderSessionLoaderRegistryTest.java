@@ -38,6 +38,17 @@ public class ReaderSessionLoaderRegistryTest {
             new FakeLoader(SourceId.JMCOMIC), new FakeLoader(SourceId.JMCOMIC))));
     }
 
+    @Test
+    public void jmComicChapterResolvesThroughTheSameSharedReaderRegistry() {
+        FakeLoader jmcomic = new FakeLoader(SourceId.JMCOMIC);
+        ReaderSessionLoaderRegistry registry = new ReaderSessionLoaderRegistry(
+            Arrays.asList(new FakeLoader(SourceId.NHENTAI), jmcomic));
+        UnitKey chapter = UnitKey.nativeUnit(
+            new com.theskyc.nreader.api.source.WorkKey(SourceId.JMCOMIC, "1488063"), "24681");
+
+        assertSame(jmcomic, registry.require(chapter.workKey().sourceId()));
+    }
+
     private static final class FakeLoader implements SourceReaderSessionLoader {
         private final SourceId sourceId;
 
