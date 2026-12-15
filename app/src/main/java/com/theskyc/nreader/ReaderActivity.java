@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.Menu;
@@ -19,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.slider.Slider;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceDisabledException;
@@ -35,6 +37,7 @@ import com.theskyc.nreader.components.reader.ReaderSession;
 import com.theskyc.nreader.components.reader.ReaderSessionLoaderRegistry;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.async.database.ReadingProgress;
+import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -87,6 +90,11 @@ public class ReaderActivity extends BaseActivity {
     private View bottomControls;
     private Toolbar toolbar;
     private boolean controlsHidden;
+    private static final int READER_TAP_CONTROLS = 0;
+    private static final int READER_TAP_EDGE = 1;
+    private static final int READER_TAP_NONE = 2;
+    private static final String READER_TAP_ACTION_KEY_PREFIX = "reader_tap_action_";
+    private static final String READER_TAP_ACTION_SOURCE_KEY_PREFIX = "reader_tap_action_source_";
     private View stateView;
     private ProgressBar stateProgress;
     private TextView stateError;
@@ -112,6 +120,9 @@ public class ReaderActivity extends BaseActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.reader_manual_bookmark, menu);
+        menu.add(Menu.NONE, R.id.reader_settings, Menu.NONE, R.string.reader_settings_title)
+            .setIcon(R.drawable.ic_settings)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
         return true;
     }
 
@@ -132,6 +143,10 @@ public class ReaderActivity extends BaseActivity {
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == R.id.reader_manual_bookmark) {
             toggleManualBookmark();
+            return true;
+        }
+        if (item.getItemId() == R.id.reader_settings) {
+            showReaderSettings();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -234,7 +249,7 @@ public class ReaderActivity extends BaseActivity {
                 pager.setCurrentItem(Math.round(slider.getValue()), false);
             }
         });
-        pageAdapter = new ReaderPageAdapter(this::toggleReaderControls);
+        pageAdapter = new ReaderPageAdapter(this::handlePageTap);
         pager.setAdapter(pageAdapter);
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
@@ -386,6 +401,71 @@ public class ReaderActivity extends BaseActivity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
         toolbar.setVisibility(controlsHidden ? View.GONE : View.VISIBLE);
         bottomControls.setVisibility(controlsHidden ? View.GONE : View.VISIBLE);
+    }
+
+    private void showReaderSettings() {
+        int currentAction = readerTapAction();
+        int selectedItem = currentAction == READER_TAP_EDGE ? 1
+            : currentAction == READER_TAP_NONE ? 2 : 0;
+        int[] actions = {READER_TAP_CONTROLS, READER_TAP_EDGE, READER_TAP_NONE};
+        CharSequence[] labels = {getString(R.string.reader_tap_action_controls),
+            getString(R.string.reader_tap_action_edge), getString(R.string.reader_tap_action_none)};
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_tap_action_title)
+            .setSingleChoiceItems(labels, selectedItem, (dialog, which) -> {
+                int action = actions[which];
+                SharedPreferences preferences = getSharedPreferences("Settings", 0);
+                preferences.edit().putInt(readerTapActionPreferenceKey(), action).apply();
+                if (isDefaultReaderTapAction()) Global.setButtonChangePage(this, action == READER_TAP_EDGE);
+                dialog.dismiss();
+            })
+            .show();
+    }
+
+    private boolean hasPerWorkReaderTapAction() {
+        return currentUnit != null && currentUnit.workKey().nativeId().matches("[1-9][0-9]{0,8}");
+    }
+
+    private boolean isDefaultReaderTapAction() {
+        return currentUnit == null;
+    }
+
+    @NonNull
+    private String readerTapActionPreferenceKey() {
+        if (!hasPerWorkReaderTapAction()) return Global.READER_TAP_ACTION_KEY;
+        if (SourceId.NHENTAI.equals(currentUnit.workKey().sourceId()))
+            return READER_TAP_ACTION_KEY_PREFIX + currentUnit.workKey().nativeId();
+        return READER_TAP_ACTION_SOURCE_KEY_PREFIX + currentUnit.workKey().sourceId()
+            + "_" + currentUnit.workKey().nativeId();
+    }
+
+    private void handlePageTap(float horizontalPosition) {
+        int action = readerTapAction();
+        boolean atEdge = horizontalPosition < 0.2f || horizontalPosition > 0.8f;
+        if (action == READER_TAP_EDGE && atEdge) {
+            boolean next = horizontalPosition > 0.8f;
+            if (!Global.useRtl()) next = !next;
+            pager.setCurrentItem(Math.max(0, Math.min(pageAdapter.getItemCount() - 1,
+                pager.getCurrentItem() + (next ? 1 : -1))), true);
+        } else if (action != READER_TAP_NONE || controlsHidden && !atEdge) {
+            toggleReaderControls();
+        }
+    }
+
+    private int readerTapAction() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = readerTapActionPreferenceKey();
+        try {
+            if (!preferences.contains(key) && preferences.contains(Global.READER_TAP_ACTION_KEY))
+                key = Global.READER_TAP_ACTION_KEY;
+            if (!preferences.contains(key))
+                return Global.isButtonChangePage() ? READER_TAP_EDGE : READER_TAP_CONTROLS;
+            int value = preferences.getInt(key, READER_TAP_CONTROLS);
+            return value >= READER_TAP_CONTROLS && value <= READER_TAP_NONE
+                ? value : READER_TAP_CONTROLS;
+        } catch (ClassCastException invalidPreference) {
+            return READER_TAP_CONTROLS;
+        }
     }
 
     private void openNextChapter() {

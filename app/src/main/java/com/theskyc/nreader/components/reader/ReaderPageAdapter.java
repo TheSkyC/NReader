@@ -29,11 +29,15 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     private static final ExecutorService PAGE_REQUESTS = Executors.newFixedThreadPool(2);
 
     private final Set<CancellationSignal> pendingRequests = new HashSet<>();
-    private final Runnable pageTap;
+    @NonNull private final PageInteractionListener pageInteractionListener;
     @Nullable private ReaderSession session;
 
-    public ReaderPageAdapter(@NonNull Runnable pageTap) {
-        this.pageTap = Objects.requireNonNull(pageTap, "pageTap");
+    public interface PageInteractionListener {
+        void onTap(float horizontalPosition);
+    }
+
+    public ReaderPageAdapter(@NonNull PageInteractionListener pageInteractionListener) {
+        this.pageInteractionListener = Objects.requireNonNull(pageInteractionListener, "pageInteractionListener");
     }
 
     public void showSession(@Nullable ReaderSession session) {
@@ -85,7 +89,9 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             image.setZoomable(true);
             image.setAllowParentInterceptOnEdge(true);
             image.setParentInterceptVertical(false);
-            image.setOnClickListener(view -> pageTap.run());
+            image.setOnViewTapListener((view, x, y) -> {
+                if (view.getWidth() > 0) pageInteractionListener.onTap(x / view.getWidth());
+            });
             progress = itemView.findViewById(R.id.reader_page_progress);
             error = itemView.findViewById(R.id.reader_page_error);
             itemView.findViewById(R.id.reader_page_retry).setOnClickListener(view -> bind(position));
