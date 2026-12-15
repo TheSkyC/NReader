@@ -82,9 +82,10 @@ public class ReaderActivity extends BaseActivity {
     private ViewPager2 pager;
     private TextView indicator;
     private MaterialButton nextChapterButton;
+    private MaterialButton previousChapterButton;
     private Slider pageSlider;
     private View bottomControls;
-    private View toolbar;
+    private Toolbar toolbar;
     private boolean controlsHidden;
     private View stateView;
     private ProgressBar stateProgress;
@@ -205,8 +206,7 @@ public class ReaderActivity extends BaseActivity {
             unitTitles = null;
             unitIndex = 0;
         }
-        Toolbar toolbar = findViewById(R.id.reader_toolbar);
-        this.toolbar = toolbar;
+        toolbar = findViewById(R.id.reader_toolbar);
         toolbar.setTitle(unitTitle == null ? "" : unitTitle);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -215,6 +215,7 @@ public class ReaderActivity extends BaseActivity {
         pager = findViewById(R.id.reader_pages);
         indicator = findViewById(R.id.reader_indicator);
         nextChapterButton = findViewById(R.id.reader_next_unit);
+        previousChapterButton = findViewById(R.id.reader_previous_unit);
         stateView = findViewById(R.id.reader_state);
         stateProgress = findViewById(R.id.reader_progress);
         stateError = findViewById(R.id.reader_error);
@@ -238,6 +239,7 @@ public class ReaderActivity extends BaseActivity {
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
         nextChapterButton.setOnClickListener(view -> openNextChapter());
+        previousChapterButton.setOnClickListener(view -> openPreviousChapter());
         if (currentUnit == null) showPlanError();
         else resolveManifest();
     }
@@ -288,6 +290,7 @@ public class ReaderActivity extends BaseActivity {
         pageAdapter.showSession(null);
         updateIndicator(0);
         nextChapterButton.setVisibility(View.GONE);
+        previousChapterButton.setVisibility(View.GONE);
         showPlanLoading();
         REQUESTS.execute(() -> {
             ReaderSession loadedSession;
@@ -366,8 +369,12 @@ public class ReaderActivity extends BaseActivity {
             position + 1, current.pageCount()));
         pageSlider.setValueTo(Math.max(1, current.pageCount() - 1));
         pageSlider.setEnabled(current.pageCount() > 1);
-        nextChapterButton.setVisibility(position == current.pageCount() - 1
-            && unitIds != null && unitIndex + 1 < unitIds.size() ? View.VISIBLE : View.GONE);
+        boolean hasChapterNavigation = unitIds != null && unitTitles != null
+            && unitIds.size() == unitTitles.size() && unitIndex >= 0 && unitIndex < unitIds.size();
+        nextChapterButton.setVisibility(hasChapterNavigation && position == current.pageCount() - 1
+            && unitIndex + 1 < unitIds.size() ? View.VISIBLE : View.GONE);
+        previousChapterButton.setVisibility(hasChapterNavigation && position == 0 && unitIndex > 0
+            ? View.VISIBLE : View.GONE);
     }
 
     private void toggleReaderControls() {
@@ -388,7 +395,17 @@ public class ReaderActivity extends BaseActivity {
         currentUnit = UnitKey.nativeUnit(currentUnit.workKey(), unitIds.get(unitIndex));
         unitTitle = unitTitles.get(unitIndex);
         initialPage = null;
-        Toolbar toolbar = findViewById(R.id.reader_toolbar);
+        toolbar.setTitle(unitTitle);
+        resolveManifest();
+    }
+
+    private void openPreviousChapter() {
+        if (unitIds == null || unitTitles == null || unitIndex <= 0
+            || unitIds.size() != unitTitles.size()) return;
+        unitIndex--;
+        currentUnit = UnitKey.nativeUnit(currentUnit.workKey(), unitIds.get(unitIndex));
+        unitTitle = unitTitles.get(unitIndex);
+        initialPage = null;
         toolbar.setTitle(unitTitle);
         resolveManifest();
     }

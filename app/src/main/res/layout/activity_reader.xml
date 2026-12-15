@@ -79,6 +79,15 @@
             android:valueFrom="0"
             android:valueTo="1" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reader_previous_unit"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/prev"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/reader_indicator"
             android:layout_width="wrap_content"
