@@ -383,7 +383,7 @@ public class MainActivity extends BaseActivity
         manageDrawer();
         initializeSourceContent();
         restoreSourceExploreState(savedInstanceState);
-        handleSourceSearchIntent(getIntent());
+        handleSourceSearchIntent(getIntent(), false);
         setActivityTitle();
         if (pendingSharedLinks != null) {
             List<Uri> links = pendingSharedLinks;
@@ -516,12 +516,12 @@ public class MainActivity extends BaseActivity
             if (modeType == ModeType.NORMAL) refreshExploreSource(selectedSource, false);
             return;
         }
-        if (handleSourceSearchIntent(intent)) return;
+        if (handleSourceSearchIntent(intent, true)) return;
         selectStartMode(intent, getPackageName());
         if (modeType == ModeType.NORMAL) refreshExploreSource(selectedSource, false);
     }
 
-    private boolean handleSourceSearchIntent(@NonNull Intent intent) {
+    private boolean handleSourceSearchIntent(@NonNull Intent intent, boolean refresh) {
         if (!intent.hasExtra(SOURCE_SEARCH_QUERY_EXTRA)
             || !intent.hasExtra(SOURCE_SEARCH_ID_EXTRA) || intent.getStringExtra(SOURCE_SEARCH_QUERY_EXTRA) == null)
             return false;
@@ -538,7 +538,7 @@ public class MainActivity extends BaseActivity
         state.query = query == null ? "" : query;
         resetExplorePosition(state);
         applySelectedSource();
-        refreshExploreSource(searchSource, false);
+        if (refresh) refreshExploreSource(searchSource, false);
         return true;
     }
 

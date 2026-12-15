@@ -97,6 +97,7 @@ public class SearchActivity extends GeneralActivity {
     static final String INITIAL_TAGS_EXTRA = ".SEARCH_INITIAL_TAGS";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
+    private static final String STATE_SOURCE_SEARCH = "search.source";
     private Ranges ranges = new Ranges();
     private final ArrayList<ChipTag> tags = new ArrayList<>();
     private final ArrayList<ChipTag> onlineChips = new ArrayList<>();
@@ -153,7 +154,9 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
-        String sourceIdValue = getIntent().getStringExtra(EXTRA_SOURCE_ID);
+        String sourceIdValue = savedInstanceState == null
+            ? getIntent().getStringExtra(EXTRA_SOURCE_ID)
+            : savedInstanceState.getString(STATE_SOURCE_SEARCH);
         if (sourceIdValue != null) {
             try {
                 sourceSearch = SourceId.of(sourceIdValue);
@@ -317,6 +320,7 @@ public class SearchActivity extends GeneralActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (sourceSearch != null) outState.putString(STATE_SOURCE_SEARCH, sourceSearch.value());
         outState.putParcelable("search.ranges", ranges);
         outState.putBoolean("search.advanced", advanced);
         outState.putBoolean("search.filtersVisible", filtersVisible);
