@@ -17,20 +17,27 @@ import com.theskyc.nreader.async.database.SourceDownloadTask;
 import com.theskyc.nreader.async.database.SourceDownloadTaskStore;
 import com.theskyc.nreader.files.SourceDownloadFiles;
 import com.theskyc.nreader.settings.Database;
+import com.theskyc.nreader.settings.SourceSelectionStore;
+import com.theskyc.nreader.components.BundledSources;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class SourceDownloadScheduler {
     static final String TASK_ID = "source_download_task_id";
     static final String REVISION = "source_download_revision";
+    private static final ExecutorService SOURCE_STATE_CHANGES = Executors.newSingleThreadExecutor();
 
     private SourceDownloadScheduler() {}
 
     @WorkerThread
     public static synchronized SourceDownloadTask enqueue(Context context, UnitKey key, String title, @Nullable String coverUrl) {
+        if (!isSourceEnabled(context, key.workKey().sourceId()))
+            throw new IllegalStateException("Source is disabled");
         if (!SourceDownloadPlan.supports(key))
             throw new IllegalArgumentException("Source does not support unit downloads");
         SQLiteDatabase database = Database.getDatabase();
@@ -55,11 +62,35 @@ public final class SourceDownloadScheduler {
                 LogUtility.w("Unable to recover interrupted source downloads");
             }
             for (SourceDownloadTask task : SourceDownloadTaskStore.list(database)) {
-                if (task.state() == SourceDownloadTask.State.QUEUED) schedule(context, task);
+                if (task.state() != SourceDownloadTask.State.QUEUED) continue;
+                if (isSourceEnabled(context, task.unitKey())) schedule(context, task);
+                else SourceDownloadTaskStore.pauseForDisabledSource(database, task.taskId(),
+                    System.currentTimeMillis());
             }
         } catch (RuntimeException failure) {
             LogUtility.w("Unable to schedule pending source downloads", failure);
         }
+    }
+
+    public static void sourceEnablementChanged(Context context,
+            com.theskyc.nreader.api.source.SourceId sourceId, boolean enabled) {
+        Context appContext = context.getApplicationContext();
+        SOURCE_STATE_CHANGES.execute(() -> {
+            boolean currentlyEnabled = isSourceEnabled(appContext, sourceId);
+            SQLiteDatabase database = Database.getDatabase();
+            if (database == null) return;
+            long now = System.currentTimeMillis();
+            for (SourceDownloadTask task : SourceDownloadTaskStore.listForSource(database, sourceId)) {
+                if (currentlyEnabled) {
+                    if (SourceDownloadTaskStore.resumeForEnabledSource(database, task.taskId(), now)) {
+                        SourceDownloadTask queued = SourceDownloadTaskStore.findById(database, task.taskId());
+                        if (queued != null) schedule(appContext, queued);
+                    }
+                } else if (SourceDownloadTaskStore.pauseForDisabledSource(database, task.taskId(), now)) {
+                    WorkManager.getInstance(appContext).cancelAllWorkByTag(workTag(task));
+                }
+            }
+        });
     }
 
     @WorkerThread
@@ -73,12 +104,22 @@ public final class SourceDownloadScheduler {
 
     @WorkerThread
     public static synchronized boolean retry(Context context, UnitKey key) {
+        if (!isSourceEnabled(context, key.workKey().sourceId())) return false;
         SQLiteDatabase db = Database.getDatabase();
         SourceDownloadTask task = db == null ? null : SourceDownloadTaskStore.find(db, key);
         if (task == null || !SourceDownloadTaskStore.requeue(db, task.taskId(), System.currentTimeMillis())) return false;
         SourceDownloadTask queued = SourceDownloadTaskStore.findById(db, task.taskId());
         if (queued != null && queued.state() == SourceDownloadTask.State.QUEUED) schedule(context, queued);
         return true;
+    }
+
+    static boolean isSourceEnabled(Context context, UnitKey key) {
+        return isSourceEnabled(context, key.workKey().sourceId());
+    }
+
+    private static boolean isSourceEnabled(Context context, com.theskyc.nreader.api.source.SourceId sourceId) {
+        com.theskyc.nreader.api.source.SourceDescriptor descriptor = BundledSources.registry().find(sourceId);
+        return descriptor != null && SourceSelectionStore.isEnabled(context, BundledSources.registry(), descriptor);
     }
 
     @WorkerThread

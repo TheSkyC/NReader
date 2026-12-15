@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 import com.theskyc.nreader.api.source.SourceId;
 import com.theskyc.nreader.api.source.SourceDescriptor;
 import com.theskyc.nreader.api.source.SourceRegistry;
+import com.theskyc.nreader.async.downloader.SourceDownloadScheduler;
 
 /** Persists the source selected for Explore. */
 public final class SourceSelectionStore {
@@ -46,12 +47,17 @@ public final class SourceSelectionStore {
         if (!enabled && enabled(context, registry).size() <= 1) return;
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .putBoolean(ENABLED_PREFIX + sourceId.value(), enabled).apply();
+        reconcileSourceDownloads(context, sourceId, enabled);
         if (!enabled && sourceId.value().equals(
             context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .getString(SELECTED_SOURCE, ""))) {
             SourceId replacement = firstEnabled(registry, context);
             if (replacement != null) select(context, replacement, registry);
         }
+    }
+
+    private static void reconcileSourceDownloads(Context context, SourceId sourceId, boolean enabled) {
+        SourceDownloadScheduler.sourceEnablementChanged(context, sourceId, enabled);
     }
 
     @NonNull

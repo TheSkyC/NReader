@@ -45,6 +45,10 @@ public final class SourceDownloadWorker extends Worker {
         SourceDownloadTask task = SourceDownloadTaskStore.claim(db, taskId, claimId, revision,
             System.currentTimeMillis());
         if (task == null) return Result.success();
+        if (!SourceDownloadScheduler.isSourceEnabled(getApplicationContext(), task.unitKey())) {
+            SourceDownloadTaskStore.pauseForDisabledSource(db, task.taskId(), System.currentTimeMillis());
+            return Result.success();
+        }
         SourceDownloadFiles files = new SourceDownloadFiles(getApplicationContext(), task);
         try {
             SourcePageManifest existingManifest = null;

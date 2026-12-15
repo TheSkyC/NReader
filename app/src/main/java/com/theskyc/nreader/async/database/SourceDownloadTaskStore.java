@@ -94,6 +94,12 @@ public final class SourceDownloadTaskStore {
         return listMatching(db, null, null);
     }
 
+    @NonNull
+    public static List<SourceDownloadTask> listForSource(@NonNull SQLiteDatabase db,
+                                                           @NonNull SourceId sourceId) {
+        return listMatching(db, "source_id=?", new String[]{sourceId.value()});
+    }
+
     @Nullable
     public static SourceDownloadTask findById(@NonNull SQLiteDatabase db, @NonNull String taskId) {
         try (Cursor cursor = db.query(TABLE_NAME, null, "task_id=?", new String[]{taskId}, null, null, null)) {
@@ -199,6 +205,28 @@ public final class SourceDownloadTaskStore {
 
     public static boolean pause(@NonNull SQLiteDatabase db, String taskId, long now) {
         return transition(db, taskId, "'QUEUED','DOWNLOADING'", SourceDownloadTask.State.PAUSED, now);
+    }
+
+    public static boolean pauseForDisabledSource(@NonNull SQLiteDatabase db, @NonNull String taskId, long now) {
+        try (SQLiteStatement update = db.compileStatement("UPDATE " + TABLE_NAME
+            + " SET state='PAUSED', claim_id=NULL, revision=revision+1, completed_pages=0, total_pages=0,"
+            + " failure_code='SOURCE_DISABLED', updated_at=MAX(updated_at,?)"
+            + " WHERE task_id=? AND state IN ('QUEUED','DOWNLOADING')")) {
+            update.bindLong(1, now);
+            update.bindString(2, taskId);
+            return update.executeUpdateDelete() == 1;
+        }
+    }
+
+    public static boolean resumeForEnabledSource(@NonNull SQLiteDatabase db, @NonNull String taskId, long now) {
+        try (SQLiteStatement update = db.compileStatement("UPDATE " + TABLE_NAME
+            + " SET state='QUEUED', claim_id=NULL, revision=revision+1, completed_pages=0, total_pages=0,"
+            + " failure_code=NULL, updated_at=MAX(updated_at,?)"
+            + " WHERE task_id=? AND state='PAUSED' AND failure_code='SOURCE_DISABLED'")) {
+            update.bindLong(1, now);
+            update.bindString(2, taskId);
+            return update.executeUpdateDelete() == 1;
+        }
     }
 
     public static boolean requeue(@NonNull SQLiteDatabase db, String taskId, long now) {

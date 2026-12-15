@@ -173,6 +173,34 @@ public class SourceDownloadTaskStoreTest {
     }
 
     @Test
+    public void disablingSourcePausesOnlyItsActiveTasksAndReenableResumesThem() {
+        UnitKey jm = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "shared-work"), "chapter-1");
+        UnitKey nh = UnitKey.defaultUnit(new WorkKey(SourceId.NHENTAI, "shared-work"));
+        SourceDownloadTask jmTask = SourceDownloadTaskStore.create(database, jm, "JM chapter", null, 100);
+        SourceDownloadTask nhTask = SourceDownloadTaskStore.create(database, nh, "NH work", null, 101);
+
+        assertTrue(SourceDownloadTaskStore.pauseForDisabledSource(database, jmTask.taskId(), 102));
+        assertEquals(SourceDownloadTask.State.PAUSED, SourceDownloadTaskStore.find(database, jm).state());
+        assertEquals("SOURCE_DISABLED", SourceDownloadTaskStore.find(database, jm).failureCode());
+        assertEquals(SourceDownloadTask.State.QUEUED, SourceDownloadTaskStore.find(database, nh).state());
+
+        assertTrue(SourceDownloadTaskStore.resumeForEnabledSource(database, jmTask.taskId(), 103));
+        assertEquals(SourceDownloadTask.State.QUEUED, SourceDownloadTaskStore.find(database, jm).state());
+        assertNull(SourceDownloadTaskStore.find(database, jm).failureCode());
+        assertEquals(nhTask.taskId(), SourceDownloadTaskStore.find(database, nh).taskId());
+    }
+
+    @Test
+    public void enablingSourceDoesNotResumeUserPausedTask() {
+        UnitKey jm = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "user-paused"), "chapter-1");
+        SourceDownloadTask task = SourceDownloadTaskStore.create(database, jm, "JM chapter", null, 100);
+        assertTrue(SourceDownloadTaskStore.pause(database, task.taskId(), 101));
+
+        assertFalse(SourceDownloadTaskStore.resumeForEnabledSource(database, task.taskId(), 102));
+        assertEquals(SourceDownloadTask.State.PAUSED, SourceDownloadTaskStore.find(database, jm).state());
+    }
+
+    @Test
     public void completedTaskCannotBeRecreatedAndRemovedUnitCanBeQueuedAgain() {
         UnitKey unit = UnitKey.nativeUnit(new WorkKey(SourceId.JMCOMIC, "repeat-work"), "chapter-3");
         SourceDownloadTask original = SourceDownloadTaskStore.create(database, unit, "Chapter 3", null, 100);
