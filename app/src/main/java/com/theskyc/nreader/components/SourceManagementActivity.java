@@ -3,7 +3,9 @@ package com.theskyc.nreader.components;
 
 import android.os.Bundle;
 import android.view.MenuItem;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -48,10 +50,14 @@ public final class SourceManagementActivity extends GeneralActivity {
         content.addView(heading, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         sources = new LinearLayout(this);
         sources.setOrientation(LinearLayout.VERTICAL);
-        content.addView(sources, new LinearLayout.LayoutParams(
+        scroll.addView(sources, new ScrollView.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        content.addView(scroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         renderSources();
 
         setContentView(content);
@@ -105,13 +111,21 @@ public final class SourceManagementActivity extends GeneralActivity {
 
         com.google.android.material.materialswitch.MaterialSwitch toggle =
             new com.google.android.material.materialswitch.MaterialSwitch(this);
+        toggle.setTag(R.string.source_management_enabled, SourceSelectionStore.isEnabled(this,
+            BundledSources.registry(), descriptor));
         toggle.setContentDescription(getString(R.string.source_management_toggle,
             getString(descriptor.displayNameResource())));
+        toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         toggle.setEnabled(descriptor.isAvailable());
         toggle.setChecked(SourceSelectionStore.isEnabled(this, BundledSources.registry(), descriptor));
         toggle.setOnCheckedChangeListener((button, checked) -> {
             SourceSelectionStore.setEnabled(this, BundledSources.registry(), descriptor.id(), checked);
-            renderSources();
+            boolean enabled = SourceSelectionStore.isEnabled(this, BundledSources.registry(), descriptor);
+            if (button.isChecked() != enabled) button.setChecked(enabled);
+            button.setTag(R.string.source_management_enabled, enabled);
+            state.setText(enabled ? R.string.source_management_enabled : R.string.source_management_disabled);
+            row.setContentDescription(getString(R.string.source_management_row_accessibility,
+                getString(descriptor.displayNameResource()), state.getText()));
         });
         row.addView(toggle, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -122,6 +136,29 @@ public final class SourceManagementActivity extends GeneralActivity {
         row.setClickable(true);
         row.setOnClickListener(view -> {
             if (toggle.isEnabled()) toggle.setChecked(!toggle.isChecked());
+        });
+        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host,
+                    android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(toggle.isChecked());
+                info.setEnabled(toggle.isEnabled());
+                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,
+                    getString(R.string.source_management_toggle, getString(descriptor.displayNameResource()))));
+            }
+
+            @Override
+            public boolean performAccessibilityAction(View host, int action, Bundle arguments) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && toggle.isEnabled()) {
+                    toggle.setChecked(!toggle.isChecked());
+                    return true;
+                }
+                return super.performAccessibilityAction(host, action, arguments);
+            }
         });
         sources.addView(row, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
