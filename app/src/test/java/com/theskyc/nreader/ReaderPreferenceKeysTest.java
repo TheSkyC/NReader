@@ -24,4 +24,12 @@ public class ReaderPreferenceKeysTest {
         assertNotEquals(ReaderPreferenceKeys.tapAction(nhWork), ReaderPreferenceKeys.tapAction(jmWork));
         assertEquals("reader_tap_action_source_jmcomic_12345", ReaderPreferenceKeys.tapAction(jmWork));
     }
+
+    @Test public void imageFiltersKeepNhKeysAndIsolateOtherSources() {
+        WorkKey nhWork = new WorkKey(SourceId.NHENTAI, "12345");
+        WorkKey jmWork = new WorkKey(SourceId.JMCOMIC, "12345");
+
+        assertEquals("reader_filter_12345", ReaderPreferenceKeys.imageFilter(nhWork));
+        assertEquals("reader_filter_source_jmcomic_12345", ReaderPreferenceKeys.imageFilter(jmWork));
+    }
 }

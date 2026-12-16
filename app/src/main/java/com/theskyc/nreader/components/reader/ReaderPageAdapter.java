@@ -29,8 +29,10 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     private static final ExecutorService PAGE_REQUESTS = Executors.newFixedThreadPool(2);
 
     private final Set<CancellationSignal> pendingRequests = new HashSet<>();
+    private final Set<PageHolder> boundHolders = new HashSet<>();
     @NonNull private final PageInteractionListener pageInteractionListener;
     @Nullable private ReaderSession session;
+    private int imageFilter = ReaderImageFilter.NONE;
 
     public interface PageInteractionListener {
         void onTap(float horizontalPosition);
@@ -44,6 +46,11 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
         cancelPendingRequests();
         this.session = session;
         notifyDataSetChanged();
+    }
+
+    public void setImageFilter(int imageFilter) {
+        this.imageFilter = ReaderImageFilter.sanitize(imageFilter);
+        for (PageHolder holder : boundHolders) ReaderImageFilter.apply(holder.image, this.imageFilter);
     }
 
     public void cancelPendingRequests() {
@@ -60,6 +67,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
 
     @Override
     public void onBindViewHolder(@NonNull PageHolder holder, int position) {
+        boundHolders.add(holder);
         holder.bind(position);
     }
 
@@ -71,6 +79,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
 
     @Override
     public void onViewRecycled(@NonNull PageHolder holder) {
+        boundHolders.remove(holder);
         holder.cancelRequest();
         super.onViewRecycled(holder);
     }
@@ -142,6 +151,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
                     }
                     RequestManager requestManager = GlideX.with(image);
                     if (requestManager != null) requestManager.load(result.glideModel()).fitCenter().into(image);
+                    ReaderImageFilter.apply(image, imageFilter);
                 });
             });
         }

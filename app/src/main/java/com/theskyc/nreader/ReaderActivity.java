@@ -94,6 +94,12 @@ public class ReaderActivity extends BaseActivity {
     private static final int READER_TAP_CONTROLS = 0;
     private static final int READER_TAP_EDGE = 1;
     private static final int READER_TAP_NONE = 2;
+    private static final int READER_FILTER_MENU_ID = 0x4e5201;
+    private static final String READER_FILTER_KEY = "reader_filter";
+    private static final int[] READER_FILTERS = {com.theskyc.nreader.components.reader.ReaderImageFilter.NONE,
+        com.theskyc.nreader.components.reader.ReaderImageFilter.GRAYSCALE,
+        com.theskyc.nreader.components.reader.ReaderImageFilter.INVERT,
+        com.theskyc.nreader.components.reader.ReaderImageFilter.SEPIA};
     private View stateView;
     private ProgressBar stateProgress;
     private TextView stateError;
@@ -122,6 +128,8 @@ public class ReaderActivity extends BaseActivity {
         menu.add(Menu.NONE, R.id.reader_settings, Menu.NONE, R.string.reader_settings_title)
             .setIcon(R.drawable.ic_settings)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        menu.add(Menu.NONE, READER_FILTER_MENU_ID, Menu.NONE, R.string.reader_filter_title)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         return true;
     }
 
@@ -146,6 +154,10 @@ public class ReaderActivity extends BaseActivity {
         }
         if (item.getItemId() == R.id.reader_settings) {
             showReaderSettings();
+            return true;
+        }
+        if (item.getItemId() == READER_FILTER_MENU_ID) {
+            showImageFilterSettings();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -249,6 +261,7 @@ public class ReaderActivity extends BaseActivity {
             }
         });
         pageAdapter = new ReaderPageAdapter(this::handlePageTap);
+        pageAdapter.setImageFilter(readerImageFilter());
         pager.setAdapter(pageAdapter);
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
@@ -419,6 +432,45 @@ public class ReaderActivity extends BaseActivity {
                 dialog.dismiss();
             })
             .show();
+    }
+
+    private void showImageFilterSettings() {
+        int currentFilter = readerImageFilter();
+        CharSequence[] labels = {getString(R.string.reader_filter_none),
+            getString(R.string.reader_filter_grayscale), getString(R.string.reader_filter_invert),
+            getString(R.string.reader_filter_sepia)};
+        int selected = 0;
+        for (int index = 0; index < READER_FILTERS.length; index++) {
+            if (READER_FILTERS[index] == currentFilter) selected = index;
+        }
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_filter_title)
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                int filter = READER_FILTERS[which];
+                SharedPreferences preferences = getSharedPreferences("Settings", 0);
+                String key = currentUnit == null ? READER_FILTER_KEY
+                    : ReaderPreferenceKeys.imageFilter(currentUnit.workKey());
+                preferences.edit().putInt(key, filter).apply();
+                pageAdapter.setImageFilter(filter);
+                dialog.dismiss();
+            })
+            .show();
+    }
+
+    private int readerImageFilter() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = currentUnit == null ? READER_FILTER_KEY
+            : ReaderPreferenceKeys.imageFilter(currentUnit.workKey());
+        try {
+            if (preferences.contains(key)) return com.theskyc.nreader.components.reader.ReaderImageFilter
+                .sanitize(preferences.getInt(key, com.theskyc.nreader.components.reader.ReaderImageFilter.NONE));
+            if (currentUnit != null && !SourceId.NHENTAI.equals(currentUnit.workKey().sourceId()))
+                return com.theskyc.nreader.components.reader.ReaderImageFilter.NONE;
+            return com.theskyc.nreader.components.reader.ReaderImageFilter.sanitize(preferences.getInt(
+                READER_FILTER_KEY, com.theskyc.nreader.components.reader.ReaderImageFilter.NONE));
+        } catch (ClassCastException invalidPreference) {
+            return com.theskyc.nreader.components.reader.ReaderImageFilter.NONE;
+        }
     }
 
     private boolean hasPerWorkReaderTapAction() {
