@@ -678,7 +678,7 @@ public class ReaderActivity extends BaseActivity {
     }
 
     private boolean hasPerWorkReaderTapAction() {
-        return currentUnit != null && currentUnit.workKey().nativeId().matches("[1-9][0-9]{0,8}");
+        return currentUnit != null;
     }
 
     private boolean isDefaultReaderTapAction() {
@@ -709,10 +709,13 @@ public class ReaderActivity extends BaseActivity {
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
         String key = readerTapActionPreferenceKey();
         try {
-            if (!preferences.contains(key) && preferences.contains(Global.READER_TAP_ACTION_KEY))
+            boolean nhentaiWork = currentUnit == null
+                || SourceId.NHENTAI.equals(currentUnit.workKey().sourceId());
+            if (nhentaiWork && !preferences.contains(key)
+                && preferences.contains(Global.READER_TAP_ACTION_KEY))
                 key = Global.READER_TAP_ACTION_KEY;
             if (!preferences.contains(key))
-                return Global.isButtonChangePage() ? READER_TAP_EDGE : READER_TAP_CONTROLS;
+                return nhentaiWork && Global.isButtonChangePage() ? READER_TAP_EDGE : READER_TAP_CONTROLS;
             int value = preferences.getInt(key, READER_TAP_CONTROLS);
             return value >= READER_TAP_CONTROLS && value <= READER_TAP_NONE
                 ? value : READER_TAP_CONTROLS;
