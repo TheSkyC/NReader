@@ -24,6 +24,8 @@ public final class ReaderPreferenceKeys {
     private static final String SOURCE_CONTRAST_PREFIX = "reader_contrast_source_";
     private static final String NH_SATURATION_PREFIX = "reader_saturation_";
     private static final String SOURCE_SATURATION_PREFIX = "reader_saturation_source_";
+    private static final String NH_PAGING_ORIENTATION_PREFIX = "reader_paging_orientation_";
+    private static final String SOURCE_PAGING_ORIENTATION_PREFIX = "reader_paging_orientation_source_";
 
     private ReaderPreferenceKeys() {}
 
@@ -65,6 +67,11 @@ public final class ReaderPreferenceKeys {
     @NonNull
     public static String saturation(@NonNull WorkKey workKey) {
         return workPreferenceKey(workKey, NH_SATURATION_PREFIX, SOURCE_SATURATION_PREFIX);
+    }
+
+    @NonNull
+    public static String pagingOrientation(@NonNull WorkKey workKey) {
+        return workPreferenceKey(workKey, NH_PAGING_ORIENTATION_PREFIX, SOURCE_PAGING_ORIENTATION_PREFIX);
     }
 
     @NonNull

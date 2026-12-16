@@ -23,6 +23,9 @@ public class ReaderPreferenceKeysTest {
 
         assertNotEquals(ReaderPreferenceKeys.tapAction(nhWork), ReaderPreferenceKeys.tapAction(jmWork));
         assertEquals("reader_tap_action_source_jmcomic_12345", ReaderPreferenceKeys.tapAction(jmWork));
+        assertEquals("reader_paging_orientation_12345", ReaderPreferenceKeys.pagingOrientation(nhWork));
+        assertEquals("reader_paging_orientation_source_jmcomic_12345",
+            ReaderPreferenceKeys.pagingOrientation(jmWork));
     }
 
     @Test public void imageFiltersKeepNhKeysAndIsolateOtherSources() {

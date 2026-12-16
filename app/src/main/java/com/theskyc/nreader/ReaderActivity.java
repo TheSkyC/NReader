@@ -4,6 +4,7 @@ package com.theskyc.nreader;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.Menu;
@@ -21,6 +22,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
+import androidx.viewpager2.widget.MarginPageTransformer;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -107,6 +109,12 @@ public class ReaderActivity extends BaseActivity {
     private static final String READER_BRIGHTNESS_KEY = "reader_brightness";
     private static final String READER_CONTRAST_KEY = "reader_contrast";
     private static final String READER_SATURATION_KEY = "reader_saturation";
+    private static final String READER_PAGING_ORIENTATION_KEY = "zoomScrollType";
+    private static final int READER_ORIENTATION_HORIZONTAL = ViewPager2.ORIENTATION_HORIZONTAL;
+    private static final int READER_ORIENTATION_VERTICAL = ViewPager2.ORIENTATION_VERTICAL;
+    private static final int SCREEN_ORIENTATION_SYSTEM = 0;
+    private static final int SCREEN_ORIENTATION_PORTRAIT = 1;
+    private static final int SCREEN_ORIENTATION_LANDSCAPE = 2;
     private static final int[] READER_FILTERS = {com.theskyc.nreader.components.reader.ReaderImageFilter.NONE,
         com.theskyc.nreader.components.reader.ReaderImageFilter.GRAYSCALE,
         com.theskyc.nreader.components.reader.ReaderImageFilter.INVERT,
@@ -206,6 +214,7 @@ public class ReaderActivity extends BaseActivity {
                 }
             }
         }
+        applyReaderScreenOrientation(readerScreenOrientation());
         unitTitle = getIntent().getStringExtra(EXTRA_UNIT_TITLE);
         if (savedInstanceState != null && savedInstanceState.containsKey(PAGE_STATE)) {
             initialPage = savedInstanceState.getInt(PAGE_STATE);
@@ -244,6 +253,8 @@ public class ReaderActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
         pager = findViewById(R.id.reader_pages);
+        pager.setOrientation(readerPagingOrientation());
+        pager.setPageTransformer(new MarginPageTransformer(Math.round(8 * getResources().getDisplayMetrics().density)));
         indicator = findViewById(R.id.reader_indicator);
         nextChapterButton = findViewById(R.id.reader_next_unit);
         previousChapterButton = findViewById(R.id.reader_previous_unit);
@@ -428,16 +439,117 @@ public class ReaderActivity extends BaseActivity {
 
     private void showReaderSettings() {
         CharSequence[] sections = {getString(R.string.reader_tap_action_title),
+            getString(R.string.change_scroll_type), getString(R.string.reader_orientation_title),
             getString(R.string.reader_filter_title), getString(R.string.reader_adjustments_title),
             getString(R.string.reader_background_title), getString(R.string.reader_scale_title)};
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.reader_settings_title)
             .setItems(sections, (dialog, which) -> {
                 if (which == 0) showTapActionSettings();
-                else if (which == 1) showImageFilterSettings();
-                else if (which == 2) showImageAdjustmentSettings();
-                else if (which == 3) showReaderBackgroundSettings();
-                else if (which == 4) showReaderScaleSettings();
+                else if (which == 1) showPagingOrientationSettings();
+                else if (which == 2) showScreenOrientationSettings();
+                else if (which == 3) showImageFilterSettings();
+                else if (which == 4) showImageAdjustmentSettings();
+                else if (which == 5) showReaderBackgroundSettings();
+                else if (which == 6) showReaderScaleSettings();
+            })
+            .show();
+    }
+
+    private int readerPagingOrientation() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = currentUnit == null ? READER_PAGING_ORIENTATION_KEY
+            : ReaderPreferenceKeys.pagingOrientation(currentUnit.workKey());
+        try {
+            if (preferences.contains(key)) return sanitizePagingOrientation(preferences.getInt(key,
+                READER_ORIENTATION_HORIZONTAL));
+            boolean nhentaiWork = currentUnit == null
+                || SourceId.NHENTAI.equals(currentUnit.workKey().sourceId());
+            return nhentaiWork ? sanitizePagingOrientation(preferences.getInt(
+                READER_PAGING_ORIENTATION_KEY, READER_ORIENTATION_HORIZONTAL)) : READER_ORIENTATION_HORIZONTAL;
+        } catch (ClassCastException invalidPreference) {
+            return READER_ORIENTATION_HORIZONTAL;
+        }
+    }
+
+    private static int sanitizePagingOrientation(int orientation) {
+        return orientation == READER_ORIENTATION_VERTICAL
+            ? READER_ORIENTATION_VERTICAL : READER_ORIENTATION_HORIZONTAL;
+    }
+
+    private void showPagingOrientationSettings() {
+        int currentOrientation = readerPagingOrientation();
+        String[] choices = getResources().getStringArray(R.array.scroll_type);
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.change_scroll_type)
+            .setSingleChoiceItems(choices, currentOrientation, (dialog, which) -> {
+                int orientation = sanitizePagingOrientation(which);
+                String key = currentUnit == null ? READER_PAGING_ORIENTATION_KEY
+                    : ReaderPreferenceKeys.pagingOrientation(currentUnit.workKey());
+                getSharedPreferences("Settings", 0).edit().putInt(key, orientation).apply();
+                pager.setOrientation(orientation);
+                pager.setCurrentItem(pager.getCurrentItem(), false);
+                dialog.dismiss();
+            })
+            .show();
+    }
+
+    private int readerScreenOrientation() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = readerScreenOrientationPreferenceKey();
+        try {
+            if (preferences.contains(key)) return sanitizeScreenOrientation(preferences.getInt(key,
+                SCREEN_ORIENTATION_SYSTEM));
+            if (currentUnit == null || SourceId.NHENTAI.equals(currentUnit.workKey().sourceId())) {
+                String legacyWorkKey = currentUnit == null ? null
+                    : "reader_orientation_" + currentUnit.workKey().nativeId();
+                if (legacyWorkKey != null && preferences.contains(legacyWorkKey))
+                    return sanitizeScreenOrientation(preferences.getInt(legacyWorkKey, SCREEN_ORIENTATION_SYSTEM));
+                return sanitizeScreenOrientation(preferences.getInt("reader_orientation", SCREEN_ORIENTATION_SYSTEM));
+            }
+            return SCREEN_ORIENTATION_SYSTEM;
+        } catch (ClassCastException invalidPreference) {
+            return SCREEN_ORIENTATION_SYSTEM;
+        }
+    }
+
+    private int sanitizeScreenOrientation(int orientation) {
+        return orientation >= SCREEN_ORIENTATION_SYSTEM && orientation <= SCREEN_ORIENTATION_LANDSCAPE
+            ? orientation : SCREEN_ORIENTATION_SYSTEM;
+    }
+
+    private String readerScreenOrientationPreferenceKey() {
+        if (currentUnit == null) return "reader_orientation";
+        if (SourceId.NHENTAI.equals(currentUnit.workKey().sourceId())
+            && currentUnit.workKey().nativeId().matches("[1-9][0-9]{0,8}")) {
+            return "reader_orientation_" + currentUnit.workKey().nativeId();
+        }
+        return "reader_orientation_source_" + currentUnit.workKey().sourceId().value() + "_"
+            + currentUnit.workKey().nativeId();
+    }
+
+    private void applyReaderScreenOrientation(int orientation) {
+        setRequestedOrientation(orientation == SCREEN_ORIENTATION_PORTRAIT
+            ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            : orientation == SCREEN_ORIENTATION_LANDSCAPE
+                ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    }
+
+    private void showScreenOrientationSettings() {
+        int[] values = {SCREEN_ORIENTATION_SYSTEM, SCREEN_ORIENTATION_PORTRAIT, SCREEN_ORIENTATION_LANDSCAPE};
+        CharSequence[] labels = {getString(R.string.reader_orientation_system),
+            getString(R.string.reader_orientation_portrait), getString(R.string.reader_orientation_landscape)};
+        int current = readerScreenOrientation();
+        int selected = current >= SCREEN_ORIENTATION_SYSTEM && current <= SCREEN_ORIENTATION_LANDSCAPE ? current : 0;
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_orientation_title)
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                int orientation = values[which];
+                getSharedPreferences("Settings", 0).edit()
+                    .putInt(readerScreenOrientationPreferenceKey(), orientation).apply();
+                applyReaderScreenOrientation(orientation);
+                dialog.dismiss();
             })
             .show();
     }
