@@ -6,12 +6,17 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
+import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.RequestManager;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
@@ -23,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.Objects;
+import java.util.function.IntSupplier;
 
 /** Shared paged reader adapter for source-pinned reader sessions. */
 public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdapter.PageHolder> {
@@ -36,13 +42,26 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     private int brightness;
     private int contrast;
     private int saturation;
+    private int scaleMode = ReaderScaleMode.SMART;
+    @NonNull private final IntSupplier deviceWidth;
+    @NonNull private final IntSupplier deviceHeight;
+    @NonNull private final java.util.function.DoubleSupplier smartZoom;
 
     public interface PageInteractionListener {
         void onTap(float horizontalPosition);
     }
 
     public ReaderPageAdapter(@NonNull PageInteractionListener pageInteractionListener) {
+        this(pageInteractionListener, () -> 0, () -> 0, () -> 1d);
+    }
+
+    public ReaderPageAdapter(@NonNull PageInteractionListener pageInteractionListener,
+                             @NonNull IntSupplier deviceWidth, @NonNull IntSupplier deviceHeight,
+                             @NonNull java.util.function.DoubleSupplier smartZoom) {
         this.pageInteractionListener = Objects.requireNonNull(pageInteractionListener, "pageInteractionListener");
+        this.deviceWidth = Objects.requireNonNull(deviceWidth, "deviceWidth");
+        this.deviceHeight = Objects.requireNonNull(deviceHeight, "deviceHeight");
+        this.smartZoom = Objects.requireNonNull(smartZoom, "smartZoom");
     }
 
     public void showSession(@Nullable ReaderSession session) {
@@ -61,6 +80,11 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
         this.contrast = ReaderImageFilter.sanitizeAdjustment(contrast);
         this.saturation = ReaderImageFilter.sanitizeAdjustment(saturation);
         applyImageAdjustments();
+    }
+
+    public void setScaleMode(int scaleMode) {
+        this.scaleMode = ReaderScaleMode.sanitize(scaleMode);
+        for (PageHolder holder : boundHolders) holder.scheduleScaleMode();
     }
 
     private void applyImageAdjustments() {
@@ -111,6 +135,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             super(itemView);
             image = itemView.findViewById(R.id.reader_page_image);
             image.setZoomable(true);
+            image.setMaximumScale(8f);
             image.setAllowParentInterceptOnEdge(true);
             image.setParentInterceptVertical(false);
             image.setOnViewTapListener((view, x, y) -> {
@@ -143,6 +168,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             if (manager != null) manager.clear(image);
             image.setScale(1f, false);
             image.setImageDrawable(null);
+            image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             PAGE_REQUESTS.execute(() -> {
                 ReaderPage acquired = null;
                 Exception failure = null;
@@ -165,10 +191,42 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
                         return;
                     }
                     RequestManager requestManager = GlideX.with(image);
-                    if (requestManager != null) requestManager.load(result.glideModel()).fitCenter().into(image);
-                    ReaderImageFilter.apply(image, imageFilter, brightness, contrast, saturation);
+                    if (requestManager != null) requestManager.load(result.glideModel()).fitCenter()
+                        .listener(new RequestListener<Drawable>() {
+                            @Override
+                            public boolean onLoadFailed(@Nullable GlideException exception, Object model,
+                                                        Target<Drawable> target, boolean firstResource) {
+                                return false;
+                            }
+
+                            @Override
+                            public boolean onResourceReady(Drawable resource, Object model,
+                                                           Target<Drawable> target, DataSource dataSource,
+                                                           boolean firstResource) {
+                                image.post(() -> {
+                                    ReaderImageFilter.apply(image, imageFilter, brightness, contrast, saturation);
+                                    applyScaleMode();
+                                });
+                                return false;
+                            }
+                        }).into(image);
                 });
             });
+        }
+
+        void scheduleScaleMode() {
+            image.post(this::applyScaleMode);
+        }
+
+        void applyScaleMode() {
+            Drawable drawable = image.getDrawable();
+            if (drawable == null) return;
+            int width = image.getWidth();
+            int height = image.getHeight();
+            float scale = ReaderScaleMode.calculate(scaleMode, drawable.getIntrinsicWidth(),
+                drawable.getIntrinsicHeight(), width, height, deviceWidth.getAsInt(), deviceHeight.getAsInt(),
+                (float) smartZoom.getAsDouble(), 8f);
+            image.setScale(scale, width / 2f, height / 2f, false);
         }
 
         private void showPageError(int request) {

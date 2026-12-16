@@ -16,6 +16,8 @@ public final class ReaderPreferenceKeys {
     private static final String SOURCE_FILTER_PREFIX = "reader_filter_source_";
     private static final String NH_BACKGROUND_PREFIX = "reader_background_";
     private static final String SOURCE_BACKGROUND_PREFIX = "reader_background_source_";
+    private static final String NH_SCALE_MODE_PREFIX = "reader_scale_mode_";
+    private static final String SOURCE_SCALE_MODE_PREFIX = "reader_scale_mode_source_";
     private static final String NH_BRIGHTNESS_PREFIX = "reader_brightness_";
     private static final String SOURCE_BRIGHTNESS_PREFIX = "reader_brightness_source_";
     private static final String NH_CONTRAST_PREFIX = "reader_contrast_";
@@ -43,6 +45,11 @@ public final class ReaderPreferenceKeys {
     @NonNull
     public static String background(@NonNull WorkKey workKey) {
         return workPreferenceKey(workKey, NH_BACKGROUND_PREFIX, SOURCE_BACKGROUND_PREFIX);
+    }
+
+    @NonNull
+    public static String scaleMode(@NonNull WorkKey workKey) {
+        return workPreferenceKey(workKey, NH_SCALE_MODE_PREFIX, SOURCE_SCALE_MODE_PREFIX);
     }
 
     @NonNull

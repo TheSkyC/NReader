@@ -99,6 +99,7 @@ public class ReaderActivity extends BaseActivity {
     private static final int READER_TAP_NONE = 2;
     private static final String READER_FILTER_KEY = "reader_filter";
     private static final String READER_BACKGROUND_KEY = "reader_background";
+    private static final String READER_SCALE_MODE_KEY = "reader_scale_mode";
     private static final int READER_BACKGROUND_AUTO = 0;
     private static final int READER_BACKGROUND_BLACK = 1;
     private static final int READER_BACKGROUND_GRAY = 2;
@@ -265,8 +266,10 @@ public class ReaderActivity extends BaseActivity {
                 pager.setCurrentItem(Math.round(slider.getValue()), false);
             }
         });
-        pageAdapter = new ReaderPageAdapter(this::handlePageTap);
+        pageAdapter = new ReaderPageAdapter(this::handlePageTap,
+            () -> Global.getDeviceWidth(this), () -> Global.getDeviceHeight(this), Global::getDefaultZoom);
         pageAdapter.setImageFilter(readerImageFilter());
+        pageAdapter.setScaleMode(readerScaleMode());
         pageAdapter.setImageAdjustments(readerAdjustment(READER_BRIGHTNESS_KEY, ReaderPreferenceKeys::brightness),
             readerAdjustment(READER_CONTRAST_KEY, ReaderPreferenceKeys::contrast),
             readerAdjustment(READER_SATURATION_KEY, ReaderPreferenceKeys::saturation));
@@ -426,7 +429,7 @@ public class ReaderActivity extends BaseActivity {
     private void showReaderSettings() {
         CharSequence[] sections = {getString(R.string.reader_tap_action_title),
             getString(R.string.reader_filter_title), getString(R.string.reader_adjustments_title),
-            getString(R.string.reader_background_title)};
+            getString(R.string.reader_background_title), getString(R.string.reader_scale_title)};
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.reader_settings_title)
             .setItems(sections, (dialog, which) -> {
@@ -434,6 +437,7 @@ public class ReaderActivity extends BaseActivity {
                 else if (which == 1) showImageFilterSettings();
                 else if (which == 2) showImageAdjustmentSettings();
                 else if (which == 3) showReaderBackgroundSettings();
+                else if (which == 4) showReaderScaleSettings();
             })
             .show();
     }
@@ -626,6 +630,51 @@ public class ReaderActivity extends BaseActivity {
         int resolved = getColor(color);
         pager.setBackgroundColor(resolved);
         stateView.setBackgroundColor(resolved);
+    }
+
+    private void showReaderScaleSettings() {
+        int[] modes = {com.theskyc.nreader.components.reader.ReaderScaleMode.SMART,
+            com.theskyc.nreader.components.reader.ReaderScaleMode.FIT_SCREEN,
+            com.theskyc.nreader.components.reader.ReaderScaleMode.FIT_WIDTH,
+            com.theskyc.nreader.components.reader.ReaderScaleMode.FIT_HEIGHT,
+            com.theskyc.nreader.components.reader.ReaderScaleMode.ORIGINAL,
+            com.theskyc.nreader.components.reader.ReaderScaleMode.FILL};
+        CharSequence[] labels = {getString(R.string.reader_scale_smart),
+            getString(R.string.reader_scale_screen), getString(R.string.reader_scale_width),
+            getString(R.string.reader_scale_height), getString(R.string.reader_scale_original),
+            getString(R.string.reader_scale_fill)};
+        int currentMode = readerScaleMode();
+        int selected = 0;
+        for (int index = 0; index < modes.length; index++) {
+            if (modes[index] == currentMode) selected = index;
+        }
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_scale_title)
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                int mode = modes[which];
+                String key = currentUnit == null ? READER_SCALE_MODE_KEY
+                    : ReaderPreferenceKeys.scaleMode(currentUnit.workKey());
+                getSharedPreferences("Settings", 0).edit().putInt(key, mode).apply();
+                pageAdapter.setScaleMode(mode);
+                dialog.dismiss();
+            })
+            .show();
+    }
+
+    private int readerScaleMode() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = currentUnit == null ? READER_SCALE_MODE_KEY
+            : ReaderPreferenceKeys.scaleMode(currentUnit.workKey());
+        try {
+            if (preferences.contains(key)) return com.theskyc.nreader.components.reader.ReaderScaleMode
+                .sanitize(preferences.getInt(key, com.theskyc.nreader.components.reader.ReaderScaleMode.SMART));
+            if (currentUnit != null && !SourceId.NHENTAI.equals(currentUnit.workKey().sourceId()))
+                return com.theskyc.nreader.components.reader.ReaderScaleMode.SMART;
+            return com.theskyc.nreader.components.reader.ReaderScaleMode.sanitize(preferences.getInt(
+                READER_SCALE_MODE_KEY, com.theskyc.nreader.components.reader.ReaderScaleMode.SMART));
+        } catch (ClassCastException invalidPreference) {
+            return com.theskyc.nreader.components.reader.ReaderScaleMode.SMART;
+        }
     }
 
     private boolean hasPerWorkReaderTapAction() {
