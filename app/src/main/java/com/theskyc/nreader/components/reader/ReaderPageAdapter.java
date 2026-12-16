@@ -33,6 +33,9 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     @NonNull private final PageInteractionListener pageInteractionListener;
     @Nullable private ReaderSession session;
     private int imageFilter = ReaderImageFilter.NONE;
+    private int brightness;
+    private int contrast;
+    private int saturation;
 
     public interface PageInteractionListener {
         void onTap(float horizontalPosition);
@@ -50,7 +53,19 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
 
     public void setImageFilter(int imageFilter) {
         this.imageFilter = ReaderImageFilter.sanitize(imageFilter);
-        for (PageHolder holder : boundHolders) ReaderImageFilter.apply(holder.image, this.imageFilter);
+        applyImageAdjustments();
+    }
+
+    public void setImageAdjustments(int brightness, int contrast, int saturation) {
+        this.brightness = ReaderImageFilter.sanitizeAdjustment(brightness);
+        this.contrast = ReaderImageFilter.sanitizeAdjustment(contrast);
+        this.saturation = ReaderImageFilter.sanitizeAdjustment(saturation);
+        applyImageAdjustments();
+    }
+
+    private void applyImageAdjustments() {
+        for (PageHolder holder : boundHolders) ReaderImageFilter.apply(
+            holder.image, imageFilter, brightness, contrast, saturation);
     }
 
     public void cancelPendingRequests() {
@@ -151,7 +166,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
                     }
                     RequestManager requestManager = GlideX.with(image);
                     if (requestManager != null) requestManager.load(result.glideModel()).fitCenter().into(image);
-                    ReaderImageFilter.apply(image, imageFilter);
+                    ReaderImageFilter.apply(image, imageFilter, brightness, contrast, saturation);
                 });
             });
         }

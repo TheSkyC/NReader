@@ -14,6 +14,12 @@ public final class ReaderPreferenceKeys {
     private static final String SOURCE_TAP_ACTION_PREFIX = "reader_tap_action_source_";
     private static final String NH_FILTER_PREFIX = "reader_filter_";
     private static final String SOURCE_FILTER_PREFIX = "reader_filter_source_";
+    private static final String NH_BRIGHTNESS_PREFIX = "reader_brightness_";
+    private static final String SOURCE_BRIGHTNESS_PREFIX = "reader_brightness_source_";
+    private static final String NH_CONTRAST_PREFIX = "reader_contrast_";
+    private static final String SOURCE_CONTRAST_PREFIX = "reader_contrast_source_";
+    private static final String NH_SATURATION_PREFIX = "reader_saturation_";
+    private static final String SOURCE_SATURATION_PREFIX = "reader_saturation_source_";
 
     private ReaderPreferenceKeys() {}
 
@@ -29,11 +35,32 @@ public final class ReaderPreferenceKeys {
 
     @NonNull
     public static String imageFilter(@NonNull WorkKey workKey) {
+        return workPreferenceKey(workKey, NH_FILTER_PREFIX, SOURCE_FILTER_PREFIX);
+    }
+
+    @NonNull
+    public static String brightness(@NonNull WorkKey workKey) {
+        return workPreferenceKey(workKey, NH_BRIGHTNESS_PREFIX, SOURCE_BRIGHTNESS_PREFIX);
+    }
+
+    @NonNull
+    public static String contrast(@NonNull WorkKey workKey) {
+        return workPreferenceKey(workKey, NH_CONTRAST_PREFIX, SOURCE_CONTRAST_PREFIX);
+    }
+
+    @NonNull
+    public static String saturation(@NonNull WorkKey workKey) {
+        return workPreferenceKey(workKey, NH_SATURATION_PREFIX, SOURCE_SATURATION_PREFIX);
+    }
+
+    @NonNull
+    private static String workPreferenceKey(@NonNull WorkKey workKey, @NonNull String nhPrefix,
+                                            @NonNull String sourcePrefix) {
         WorkKey checked = Objects.requireNonNull(workKey, "workKey");
         String nativeId = checked.nativeId();
         if (SourceId.NHENTAI.equals(checked.sourceId()) && nativeId.matches("[1-9][0-9]{0,8}")) {
-            return NH_FILTER_PREFIX + nativeId;
+            return nhPrefix + nativeId;
         }
-        return SOURCE_FILTER_PREFIX + checked.sourceId().value() + "_" + nativeId;
+        return sourcePrefix + checked.sourceId().value() + "_" + nativeId;
     }
 }

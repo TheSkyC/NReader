@@ -31,5 +31,11 @@ public class ReaderPreferenceKeysTest {
 
         assertEquals("reader_filter_12345", ReaderPreferenceKeys.imageFilter(nhWork));
         assertEquals("reader_filter_source_jmcomic_12345", ReaderPreferenceKeys.imageFilter(jmWork));
+        assertEquals("reader_brightness_12345", ReaderPreferenceKeys.brightness(nhWork));
+        assertEquals("reader_brightness_source_jmcomic_12345", ReaderPreferenceKeys.brightness(jmWork));
+        assertEquals("reader_contrast_12345", ReaderPreferenceKeys.contrast(nhWork));
+        assertEquals("reader_contrast_source_jmcomic_12345", ReaderPreferenceKeys.contrast(jmWork));
+        assertEquals("reader_saturation_12345", ReaderPreferenceKeys.saturation(nhWork));
+        assertEquals("reader_saturation_source_jmcomic_12345", ReaderPreferenceKeys.saturation(jmWork));
     }
 }

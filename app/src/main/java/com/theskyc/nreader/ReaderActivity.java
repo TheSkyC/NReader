@@ -10,11 +10,14 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
@@ -94,8 +97,10 @@ public class ReaderActivity extends BaseActivity {
     private static final int READER_TAP_CONTROLS = 0;
     private static final int READER_TAP_EDGE = 1;
     private static final int READER_TAP_NONE = 2;
-    private static final int READER_FILTER_MENU_ID = 0x4e5201;
     private static final String READER_FILTER_KEY = "reader_filter";
+    private static final String READER_BRIGHTNESS_KEY = "reader_brightness";
+    private static final String READER_CONTRAST_KEY = "reader_contrast";
+    private static final String READER_SATURATION_KEY = "reader_saturation";
     private static final int[] READER_FILTERS = {com.theskyc.nreader.components.reader.ReaderImageFilter.NONE,
         com.theskyc.nreader.components.reader.ReaderImageFilter.GRAYSCALE,
         com.theskyc.nreader.components.reader.ReaderImageFilter.INVERT,
@@ -128,8 +133,6 @@ public class ReaderActivity extends BaseActivity {
         menu.add(Menu.NONE, R.id.reader_settings, Menu.NONE, R.string.reader_settings_title)
             .setIcon(R.drawable.ic_settings)
             .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        menu.add(Menu.NONE, READER_FILTER_MENU_ID, Menu.NONE, R.string.reader_filter_title)
-            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         return true;
     }
 
@@ -154,10 +157,6 @@ public class ReaderActivity extends BaseActivity {
         }
         if (item.getItemId() == R.id.reader_settings) {
             showReaderSettings();
-            return true;
-        }
-        if (item.getItemId() == READER_FILTER_MENU_ID) {
-            showImageFilterSettings();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -262,6 +261,9 @@ public class ReaderActivity extends BaseActivity {
         });
         pageAdapter = new ReaderPageAdapter(this::handlePageTap);
         pageAdapter.setImageFilter(readerImageFilter());
+        pageAdapter.setImageAdjustments(readerAdjustment(READER_BRIGHTNESS_KEY, ReaderPreferenceKeys::brightness),
+            readerAdjustment(READER_CONTRAST_KEY, ReaderPreferenceKeys::contrast),
+            readerAdjustment(READER_SATURATION_KEY, ReaderPreferenceKeys::saturation));
         pager.setAdapter(pageAdapter);
         pager.registerOnPageChangeCallback(pageChangeCallback);
         stateRetry.setOnClickListener(view -> resolveManifest());
@@ -416,6 +418,19 @@ public class ReaderActivity extends BaseActivity {
     }
 
     private void showReaderSettings() {
+        CharSequence[] sections = {getString(R.string.reader_tap_action_title),
+            getString(R.string.reader_filter_title), getString(R.string.reader_adjustments_title)};
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_settings_title)
+            .setItems(sections, (dialog, which) -> {
+                if (which == 0) showTapActionSettings();
+                else if (which == 1) showImageFilterSettings();
+                else if (which == 2) showImageAdjustmentSettings();
+            })
+            .show();
+    }
+
+    private void showTapActionSettings() {
         int currentAction = readerTapAction();
         int selectedItem = currentAction == READER_TAP_EDGE ? 1
             : currentAction == READER_TAP_NONE ? 2 : 0;
@@ -471,6 +486,85 @@ public class ReaderActivity extends BaseActivity {
         } catch (ClassCastException invalidPreference) {
             return com.theskyc.nreader.components.reader.ReaderImageFilter.NONE;
         }
+    }
+
+    private interface PreferenceKeyFactory {
+        String key(WorkKey workKey);
+    }
+
+    private int readerAdjustment(String globalKey, PreferenceKeyFactory keyFactory) {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = currentUnit == null ? globalKey : keyFactory.key(currentUnit.workKey());
+        try {
+            if (preferences.contains(key)) return com.theskyc.nreader.components.reader.ReaderImageFilter
+                .sanitizeAdjustment(preferences.getInt(key, 0));
+            if (currentUnit != null && !SourceId.NHENTAI.equals(currentUnit.workKey().sourceId())) return 0;
+            return com.theskyc.nreader.components.reader.ReaderImageFilter
+                .sanitizeAdjustment(preferences.getInt(globalKey, 0));
+        } catch (ClassCastException invalidPreference) {
+            return 0;
+        }
+    }
+
+    private void showImageAdjustmentSettings() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String[] keys = {READER_BRIGHTNESS_KEY, READER_CONTRAST_KEY, READER_SATURATION_KEY};
+        PreferenceKeyFactory[] keyFactories = {ReaderPreferenceKeys::brightness,
+            ReaderPreferenceKeys::contrast, ReaderPreferenceKeys::saturation};
+        int[] values = {readerAdjustment(keys[0], keyFactories[0]),
+            readerAdjustment(keys[1], keyFactories[1]), readerAdjustment(keys[2], keyFactories[2])};
+        int[] labels = {R.string.reader_brightness, R.string.reader_contrast, R.string.reader_saturation};
+        TextView[] valueLabels = new TextView[labels.length];
+        Slider[] sliders = new Slider[labels.length];
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int horizontalPadding = (int) (24 * getResources().getDisplayMetrics().density);
+        content.setPadding(horizontalPadding, 0, horizontalPadding, 0);
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(content);
+        for (int index = 0; index < labels.length; index++) {
+            final int adjustmentIndex = index;
+            TextView label = new TextView(this);
+            valueLabels[index] = label;
+            label.setText(getString(R.string.reader_setting_value, getString(labels[index]),
+                getString(R.string.reader_adjustment_value, values[index])));
+            content.addView(label);
+            Slider slider = new Slider(this);
+            sliders[index] = slider;
+            slider.setValueFrom(-100);
+            slider.setValueTo(100);
+            slider.setStepSize(1);
+            slider.setValue(values[index]);
+            content.addView(slider);
+            slider.addOnChangeListener((changedSlider, value, fromUser) -> {
+                int adjustment = Math.round(value);
+                values[adjustmentIndex] = adjustment;
+                label.setText(getString(R.string.reader_setting_value, getString(labels[adjustmentIndex]),
+                    getString(R.string.reader_adjustment_value, adjustment)));
+                String key = currentUnit == null ? keys[adjustmentIndex]
+                    : keyFactories[adjustmentIndex].key(currentUnit.workKey());
+                preferences.edit().putInt(key, adjustment).apply();
+                pageAdapter.setImageAdjustments(values[0], values[1], values[2]);
+            });
+        }
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_adjustments_title)
+            .setView(scrollView)
+            .setNeutralButton(R.string.reader_adjustments_reset, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+                for (int index = 0; index < keys.length; index++) {
+                    values[index] = 0;
+                    sliders[index].setValue(0);
+                    valueLabels[index].setText(getString(R.string.reader_setting_value,
+                        getString(labels[index]), getString(R.string.reader_adjustment_value, 0)));
+                    String key = currentUnit == null ? keys[index] : keyFactories[index].key(currentUnit.workKey());
+                    preferences.edit().putInt(key, 0).apply();
+                }
+                pageAdapter.setImageAdjustments(0, 0, 0);
+            });
     }
 
     private boolean hasPerWorkReaderTapAction() {
