@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import com.theskyc.nreader.api.source.DirectorySnapshot;
+import com.theskyc.nreader.api.source.ReadingUnit;
 import com.theskyc.nreader.api.source.UnitAccess;
 
 import org.json.JSONException;
@@ -41,6 +42,7 @@ public class JmAlbumDecoderTest {
         assertEquals("10002", detail.directory().units().get(1).key().nativeId());
         assertEquals("10003", detail.directory().units().get(2).key().nativeId());
         assertEquals("First", detail.directory().units().get(0).title());
+        assertEquals(ReadingUnit.Kind.CHAPTER, detail.directory().units().get(0).kind());
         assertEquals(UnitAccess.UNKNOWN, detail.directory().units().get(0).access());
     }
 
@@ -54,6 +56,7 @@ public class JmAlbumDecoderTest {
         assertEquals(DirectorySnapshot.WorkShape.STANDALONE, detail.directory().workShape());
         assertEquals(1, detail.directory().units().size());
         assertEquals("00042", detail.directory().units().get(0).key().nativeId());
+        assertEquals(ReadingUnit.Kind.PAGE_SET, detail.directory().units().get(0).kind());
         assertEquals(Long.valueOf(0), detail.views());
     }
 

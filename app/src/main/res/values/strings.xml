@@ -37,6 +37,8 @@
     <string name="feedback_category_error">Error</string>
     <string name="comment_show_more">Show more</string>
     <string name="comment_show_less">Show less</string>
+    <string name="work_detail_chapter_number">Chapter %1$d</string>
+    <string name="work_detail_unit_number">Unit %1$d</string>
     <string name="random_gallery_loading">Loading a random gallery…</string>
     <string name="random_gallery_load_failed">Could not load a gallery. Tap the shuffle button to retry.</string>
     <string name="random_gallery_retry">Could not load another gallery.</string>

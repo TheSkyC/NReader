@@ -930,6 +930,8 @@
     <string name="jmcomic_stats_format">%1$s مشاهدة · %2$s إعجاب · %3$s تعليق · %4$d فصل</string>
     <string name="jmcomic_standalone_stats_format">%1$s مشاهدة · %2$s إعجاب · %3$s تعليق</string>
     <string name="jmcomic_chapter_format">الفصل %1$d</string>
+    <string name="work_detail_chapter_number">الفصل %1$d</string>
+    <string name="work_detail_unit_number">الوحدة %1$d</string>
     <string name="jmcomic_page_count_format">%1$d صفحة</string>
     <string name="reader_page_indicator">الصفحة %1$d من %2$d</string>
     <string name="jmcomic_page_load_failed">تعذر تحميل هذه الصفحة.</string>

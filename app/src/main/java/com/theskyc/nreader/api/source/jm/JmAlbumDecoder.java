@@ -53,8 +53,8 @@ public final class JmAlbumDecoder {
                                                JSONArray rows) {
         if (rows.length() == 0) {
             if (!"0".equals(seriesId)) throw malformed();
-            ReadingUnit standalone = new ReadingUnit(UnitKey.nativeUnit(workKey, workId), null,
-                0L, UnitAccess.UNKNOWN, null);
+            ReadingUnit standalone = new ReadingUnit(UnitKey.nativeUnit(workKey, workId),
+                ReadingUnit.Kind.PAGE_SET, null, 0L, UnitAccess.UNKNOWN, null);
             return new DirectorySnapshot(workKey, DirectorySnapshot.Coverage.COMPLETE,
                 DirectorySnapshot.WorkShape.STANDALONE, java.util.Collections.singletonList(standalone));
         }
@@ -75,8 +75,8 @@ public final class JmAlbumDecoder {
 
         List<ReadingUnit> units = new ArrayList<>(decoded.size());
         for (ChapterRow row : decoded) {
-            units.add(new ReadingUnit(UnitKey.nativeUnit(workKey, row.id), row.name,
-                row.sort, UnitAccess.UNKNOWN, null));
+            units.add(new ReadingUnit(UnitKey.nativeUnit(workKey, row.id), ReadingUnit.Kind.CHAPTER,
+                row.name, row.sort, UnitAccess.UNKNOWN, null));
         }
         return new DirectorySnapshot(workKey, DirectorySnapshot.Coverage.COMPLETE,
             DirectorySnapshot.WorkShape.SERIALIZED, units);

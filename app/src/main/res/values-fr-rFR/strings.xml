@@ -918,6 +918,8 @@
     <string name="jmcomic_stats_format">%1$s vues · %2$s j’aime · %3$s commentaires · %4$d chapitres</string>
     <string name="jmcomic_standalone_stats_format">%1$s vues · %2$s j’aime · %3$s commentaires</string>
     <string name="jmcomic_chapter_format">Chapitre %1$d</string>
+    <string name="work_detail_chapter_number">Chapitre %1$d</string>
+    <string name="work_detail_unit_number">Unité %1$d</string>
     <string name="jmcomic_page_count_format">%1$d pages</string>
     <string name="reader_page_indicator">Page %1$d sur %2$d</string>
     <string name="jmcomic_page_load_failed">Impossible de charger cette page.</string>

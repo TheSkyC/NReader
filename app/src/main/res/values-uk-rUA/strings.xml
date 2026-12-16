@@ -924,6 +924,8 @@
     <string name="jmcomic_stats_format">%1$s переглядів · %2$s вподобань · %3$s коментарів · %4$d розділів</string>
     <string name="jmcomic_standalone_stats_format">%1$s переглядів · %2$s вподобань · %3$s коментарів</string>
     <string name="jmcomic_chapter_format">Розділ %1$d</string>
+    <string name="work_detail_chapter_number">Розділ %1$d</string>
+    <string name="work_detail_unit_number">Одиниця %1$d</string>
     <string name="jmcomic_page_count_format">%1$d стор.</string>
     <string name="reader_page_indicator">Сторінка %1$d з %2$d</string>
     <string name="jmcomic_page_load_failed">Не вдалося завантажити цю сторінку.</string>

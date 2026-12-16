@@ -8,8 +8,11 @@ import java.util.Objects;
 
 /** Source-neutral display and ordering data for one reading unit. */
 public final class ReadingUnit {
+    public enum Kind { PAGE_SET, CHAPTER }
+
     private static final int MAX_TITLE_LENGTH = 1024;
     private final UnitKey key;
+    private final Kind kind;
     @Nullable
     private final String title;
     private final long readingOrder;
@@ -19,7 +22,14 @@ public final class ReadingUnit {
 
     public ReadingUnit(@NonNull UnitKey key, @Nullable String title, long readingOrder,
                        @NonNull UnitAccess access, @Nullable Long pageCount) {
+        this(key, key.isDefaultUnit() ? Kind.PAGE_SET : Kind.CHAPTER, title,
+            readingOrder, access, pageCount);
+    }
+
+    public ReadingUnit(@NonNull UnitKey key, @NonNull Kind kind, @Nullable String title,
+                       long readingOrder, @NonNull UnitAccess access, @Nullable Long pageCount) {
         this.key = Objects.requireNonNull(key, "key");
+        this.kind = Objects.requireNonNull(kind, "kind");
         this.title = title == null ? null : requireTitle(title);
         this.readingOrder = readingOrder;
         this.access = Objects.requireNonNull(access, "access");
@@ -30,6 +40,11 @@ public final class ReadingUnit {
     @Nullable
     public UnitKey key() {
         return key;
+    }
+
+    @NonNull
+    public Kind kind() {
+        return kind;
     }
 
     @Nullable

@@ -837,7 +837,8 @@ public class WorkDetailHostActivity extends BaseActivity {
         String title = unit.title();
         if (!isSerializedWork()) return titleView.getText().toString();
         return title == null || title.trim().isEmpty()
-            ? getString(R.string.jmcomic_chapter_format, index + 1) : title;
+            ? getString(unit.kind() == ReadingUnit.Kind.CHAPTER
+                ? R.string.work_detail_chapter_number : R.string.work_detail_unit_number, index + 1) : title;
     }
 
     private boolean isSerializedWork() {
@@ -1127,7 +1128,9 @@ public class WorkDetailHostActivity extends BaseActivity {
         String title = unit.title();
         if (title == null || title.trim().isEmpty()) {
             title = unit.key().isDefaultUnit() ? titleView.getText().toString()
-                : getString(R.string.jmcomic_chapter_format, units.indexOf(unit) + 1);
+                : getString(unit.kind() == ReadingUnit.Kind.CHAPTER
+                    ? R.string.work_detail_chapter_number : R.string.work_detail_unit_number,
+                    units.indexOf(unit) + 1);
         }
         intent.putExtra(ReaderActivity.EXTRA_UNIT_TITLE, title);
         if (isSerializedWork()) {
@@ -1138,7 +1141,9 @@ public class WorkDetailHostActivity extends BaseActivity {
                 unitIds.add(readingUnit.key().nativeId());
                 String unitTitle = readingUnit.title();
                 unitTitles.add(unitTitle == null || unitTitle.trim().isEmpty()
-                    ? getString(R.string.jmcomic_chapter_format, units.indexOf(readingUnit) + 1) : unitTitle);
+                    ? getString(readingUnit.kind() == ReadingUnit.Kind.CHAPTER
+                        ? R.string.work_detail_chapter_number : R.string.work_detail_unit_number,
+                        units.indexOf(readingUnit) + 1) : unitTitle);
             }
             intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_IDS, unitIds);
             intent.putStringArrayListExtra(ReaderActivity.EXTRA_UNIT_TITLES, unitTitles);
