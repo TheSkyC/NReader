@@ -26,6 +26,8 @@ public class ReaderPreferenceKeysTest {
         assertEquals("reader_paging_orientation_12345", ReaderPreferenceKeys.pagingOrientation(nhWork));
         assertEquals("reader_paging_orientation_source_jmcomic_12345",
             ReaderPreferenceKeys.pagingOrientation(jmWork));
+        assertEquals("reader_auto_crop_12345", ReaderPreferenceKeys.autoCrop(nhWork));
+        assertEquals("reader_auto_crop_source_jmcomic_12345", ReaderPreferenceKeys.autoCrop(jmWork));
     }
 
     @Test public void imageFiltersKeepNhKeysAndIsolateOtherSources() {

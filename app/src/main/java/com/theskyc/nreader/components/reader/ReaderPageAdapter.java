@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.RequestManager;
+import com.bumptech.glide.load.MultiTransformation;
+import com.bumptech.glide.load.resource.bitmap.FitCenter;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.theskyc.nreader.R;
@@ -43,6 +45,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     private int brightness;
     private int contrast;
     private int saturation;
+    private boolean autoCrop;
     private int scaleMode = ReaderScaleMode.SMART;
     @NonNull private final IntSupplier deviceWidth;
     @NonNull private final IntSupplier deviceHeight;
@@ -94,6 +97,12 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     public void setScaleMode(int scaleMode) {
         this.scaleMode = ReaderScaleMode.sanitize(scaleMode);
         for (PageHolder holder : boundHolders) holder.scheduleScaleMode();
+    }
+
+    public void setAutoCrop(boolean enabled) {
+        if (autoCrop == enabled) return;
+        autoCrop = enabled;
+        for (PageHolder holder : boundHolders) holder.reload();
     }
 
     private void applyImageAdjustments() {
@@ -203,7 +212,10 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
                         return;
                     }
                     RequestManager requestManager = GlideX.with(image);
-                    if (requestManager != null) requestManager.load(result.glideModel()).fitCenter()
+                    if (requestManager != null) requestManager.load(result.glideModel())
+                        .transform(autoCrop
+                            ? new MultiTransformation<>(new FitCenter(), new ReaderAutoCropTransformation())
+                            : new FitCenter())
                         .listener(new RequestListener<Drawable>() {
                             @Override
                             public boolean onLoadFailed(@Nullable GlideException exception, Object model,
@@ -228,6 +240,10 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
 
         void scheduleScaleMode() {
             image.post(this::applyScaleMode);
+        }
+
+        void reload() {
+            bind(position);
         }
 
         void applyScaleMode() {

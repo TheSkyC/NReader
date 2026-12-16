@@ -111,6 +111,7 @@ public class ReaderActivity extends BaseActivity {
     private static final String READER_SATURATION_KEY = "reader_saturation";
     private static final String READER_PAGING_ORIENTATION_KEY = "zoomScrollType";
     private static final String READER_SCREEN_ORIENTATION_KEY = "reader_orientation";
+    private static final String READER_AUTO_CROP_KEY = "reader_auto_crop";
     private static final int READER_ORIENTATION_HORIZONTAL = ViewPager2.ORIENTATION_HORIZONTAL;
     private static final int READER_ORIENTATION_VERTICAL = ViewPager2.ORIENTATION_VERTICAL;
     private static final int SCREEN_ORIENTATION_SYSTEM = 0;
@@ -283,6 +284,7 @@ public class ReaderActivity extends BaseActivity {
             this::readerPagingOrientation);
         pageAdapter.setImageFilter(readerImageFilter());
         pageAdapter.setScaleMode(readerScaleMode());
+        pageAdapter.setAutoCrop(readerAutoCrop());
         pageAdapter.setImageAdjustments(readerAdjustment(READER_BRIGHTNESS_KEY, ReaderPreferenceKeys::brightness),
             readerAdjustment(READER_CONTRAST_KEY, ReaderPreferenceKeys::contrast),
             readerAdjustment(READER_SATURATION_KEY, ReaderPreferenceKeys::saturation));
@@ -442,8 +444,9 @@ public class ReaderActivity extends BaseActivity {
     private void showReaderSettings() {
         CharSequence[] sections = {getString(R.string.reader_tap_action_title),
             getString(R.string.change_scroll_type), getString(R.string.reader_orientation_title),
-            getString(R.string.reader_filter_title), getString(R.string.reader_adjustments_title),
-            getString(R.string.reader_background_title), getString(R.string.reader_scale_title)};
+            getString(R.string.reader_filter_title), getString(R.string.reader_auto_crop_title),
+            getString(R.string.reader_adjustments_title), getString(R.string.reader_background_title),
+            getString(R.string.reader_scale_title)};
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.reader_settings_title)
             .setItems(sections, (dialog, which) -> {
@@ -451,11 +454,34 @@ public class ReaderActivity extends BaseActivity {
                 else if (which == 1) showPagingOrientationSettings();
                 else if (which == 2) showScreenOrientationSettings();
                 else if (which == 3) showImageFilterSettings();
-                else if (which == 4) showImageAdjustmentSettings();
-                else if (which == 5) showReaderBackgroundSettings();
-                else if (which == 6) showReaderScaleSettings();
+                else if (which == 4) toggleAutoCrop();
+                else if (which == 5) showImageAdjustmentSettings();
+                else if (which == 6) showReaderBackgroundSettings();
+                else if (which == 7) showReaderScaleSettings();
             })
             .show();
+    }
+
+    private boolean readerAutoCrop() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = currentUnit == null ? READER_AUTO_CROP_KEY
+            : ReaderPreferenceKeys.autoCrop(currentUnit.workKey());
+        try {
+            if (preferences.contains(key)) return preferences.getBoolean(key, false);
+            if (currentUnit == null || SourceId.NHENTAI.equals(currentUnit.workKey().sourceId()))
+                return preferences.getBoolean(READER_AUTO_CROP_KEY, false);
+            return false;
+        } catch (ClassCastException invalidPreference) {
+            return false;
+        }
+    }
+
+    private void toggleAutoCrop() {
+        boolean enabled = !readerAutoCrop();
+        String key = currentUnit == null ? READER_AUTO_CROP_KEY
+            : ReaderPreferenceKeys.autoCrop(currentUnit.workKey());
+        getSharedPreferences("Settings", 0).edit().putBoolean(key, enabled).apply();
+        pageAdapter.setAutoCrop(enabled);
     }
 
     private int readerPagingOrientation() {
