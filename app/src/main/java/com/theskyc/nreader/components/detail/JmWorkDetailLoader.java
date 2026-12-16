@@ -57,13 +57,12 @@ public final class JmWorkDetailLoader implements SourceWorkDetailLoader {
             cancellationSignal.throwIfCanceled();
             LogUtility.w("Unable to resolve JM work cover", coverFailure);
         }
-        String views = formatCount(detail.views());
-        String likes = formatCount(detail.likes());
-        String comments = formatCount(detail.comments());
-        CharSequence facts = detail.directory().workShape() == DirectorySnapshot.WorkShape.SERIALIZED
-            ? context.getString(R.string.jmcomic_stats_format, views, likes, comments,
+        String facts = detail.directory().workShape() == DirectorySnapshot.WorkShape.SERIALIZED
+            ? context.getString(R.string.jmcomic_stats_format, formatCount(detail.views()),
+                formatCount(detail.likes()), formatCount(detail.comments()),
                 detail.directory().units().size())
-            : context.getString(R.string.jmcomic_standalone_stats_format, views, likes, comments);
+            : context.getString(R.string.jmcomic_standalone_stats_format, formatCount(detail.views()),
+                formatCount(detail.likes()), formatCount(detail.comments()));
         return new WorkDetailContent(detail.workKey(), detail.title(), coverUrl, detail.description(),
             detail.authors(), detail.tags(), facts,
             detail.directory());
