@@ -37,6 +37,7 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     private final Set<CancellationSignal> pendingRequests = new HashSet<>();
     private final Set<PageHolder> boundHolders = new HashSet<>();
     @NonNull private final PageInteractionListener pageInteractionListener;
+    @NonNull private final IntSupplier pageOrientation;
     @Nullable private ReaderSession session;
     private int imageFilter = ReaderImageFilter.NONE;
     private int brightness;
@@ -52,16 +53,24 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
     }
 
     public ReaderPageAdapter(@NonNull PageInteractionListener pageInteractionListener) {
-        this(pageInteractionListener, () -> 0, () -> 0, () -> 1d);
+        this(pageInteractionListener, () -> 0, () -> 0, () -> 1d, () -> 0);
     }
 
     public ReaderPageAdapter(@NonNull PageInteractionListener pageInteractionListener,
                              @NonNull IntSupplier deviceWidth, @NonNull IntSupplier deviceHeight,
                              @NonNull java.util.function.DoubleSupplier smartZoom) {
+        this(pageInteractionListener, deviceWidth, deviceHeight, smartZoom, () -> 0);
+    }
+
+    public ReaderPageAdapter(@NonNull PageInteractionListener pageInteractionListener,
+                             @NonNull IntSupplier deviceWidth, @NonNull IntSupplier deviceHeight,
+                             @NonNull java.util.function.DoubleSupplier smartZoom,
+                             @NonNull IntSupplier pageOrientation) {
         this.pageInteractionListener = Objects.requireNonNull(pageInteractionListener, "pageInteractionListener");
         this.deviceWidth = Objects.requireNonNull(deviceWidth, "deviceWidth");
         this.deviceHeight = Objects.requireNonNull(deviceHeight, "deviceHeight");
         this.smartZoom = Objects.requireNonNull(smartZoom, "smartZoom");
+        this.pageOrientation = Objects.requireNonNull(pageOrientation, "pageOrientation");
     }
 
     public void showSession(@Nullable ReaderSession session) {
@@ -139,7 +148,10 @@ public final class ReaderPageAdapter extends RecyclerView.Adapter<ReaderPageAdap
             image.setAllowParentInterceptOnEdge(true);
             image.setParentInterceptVertical(false);
             image.setOnViewTapListener((view, x, y) -> {
-                if (view.getWidth() > 0) pageInteractionListener.onTap(x / view.getWidth());
+                if (pageOrientation.getAsInt() == RecyclerView.VERTICAL && view.getHeight() > 0)
+                    pageInteractionListener.onTap(y / view.getHeight());
+                else if (view.getWidth() > 0)
+                    pageInteractionListener.onTap(x / view.getWidth());
             });
             progress = itemView.findViewById(R.id.reader_page_progress);
             error = itemView.findViewById(R.id.reader_page_error);

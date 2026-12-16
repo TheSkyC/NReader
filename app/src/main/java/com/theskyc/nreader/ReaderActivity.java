@@ -110,6 +110,7 @@ public class ReaderActivity extends BaseActivity {
     private static final String READER_CONTRAST_KEY = "reader_contrast";
     private static final String READER_SATURATION_KEY = "reader_saturation";
     private static final String READER_PAGING_ORIENTATION_KEY = "zoomScrollType";
+    private static final String READER_SCREEN_ORIENTATION_KEY = "reader_orientation";
     private static final int READER_ORIENTATION_HORIZONTAL = ViewPager2.ORIENTATION_HORIZONTAL;
     private static final int READER_ORIENTATION_VERTICAL = ViewPager2.ORIENTATION_VERTICAL;
     private static final int SCREEN_ORIENTATION_SYSTEM = 0;
@@ -278,7 +279,8 @@ public class ReaderActivity extends BaseActivity {
             }
         });
         pageAdapter = new ReaderPageAdapter(this::handlePageTap,
-            () -> Global.getDeviceWidth(this), () -> Global.getDeviceHeight(this), Global::getDefaultZoom);
+            () -> Global.getDeviceWidth(this), () -> Global.getDeviceHeight(this), Global::getDefaultZoom,
+            this::readerPagingOrientation);
         pageAdapter.setImageFilter(readerImageFilter());
         pageAdapter.setScaleMode(readerScaleMode());
         pageAdapter.setImageAdjustments(readerAdjustment(READER_BRIGHTNESS_KEY, ReaderPreferenceKeys::brightness),
@@ -505,7 +507,7 @@ public class ReaderActivity extends BaseActivity {
                     : "reader_orientation_" + currentUnit.workKey().nativeId();
                 if (legacyWorkKey != null && preferences.contains(legacyWorkKey))
                     return sanitizeScreenOrientation(preferences.getInt(legacyWorkKey, SCREEN_ORIENTATION_SYSTEM));
-                return sanitizeScreenOrientation(preferences.getInt("reader_orientation", SCREEN_ORIENTATION_SYSTEM));
+                return sanitizeScreenOrientation(preferences.getInt(READER_SCREEN_ORIENTATION_KEY, SCREEN_ORIENTATION_SYSTEM));
             }
             return SCREEN_ORIENTATION_SYSTEM;
         } catch (ClassCastException invalidPreference) {
@@ -519,7 +521,7 @@ public class ReaderActivity extends BaseActivity {
     }
 
     private String readerScreenOrientationPreferenceKey() {
-        if (currentUnit == null) return "reader_orientation";
+        if (currentUnit == null) return READER_SCREEN_ORIENTATION_KEY;
         if (SourceId.NHENTAI.equals(currentUnit.workKey().sourceId())
             && currentUnit.workKey().nativeId().matches("[1-9][0-9]{0,8}")) {
             return "reader_orientation_" + currentUnit.workKey().nativeId();
@@ -804,12 +806,12 @@ public class ReaderActivity extends BaseActivity {
             : Global.READER_TAP_ACTION_KEY;
     }
 
-    private void handlePageTap(float horizontalPosition) {
+    private void handlePageTap(float position) {
         int action = readerTapAction();
-        boolean atEdge = horizontalPosition < 0.2f || horizontalPosition > 0.8f;
+        boolean atEdge = position < 0.2f || position > 0.8f;
         if (action == READER_TAP_EDGE && atEdge) {
-            boolean next = horizontalPosition > 0.8f;
-            if (!Global.useRtl()) next = !next;
+            boolean next = position > 0.8f;
+            if (readerPagingOrientation() == READER_ORIENTATION_HORIZONTAL && !Global.useRtl()) next = !next;
             pager.setCurrentItem(Math.max(0, Math.min(pageAdapter.getItemCount() - 1,
                 pager.getCurrentItem() + (next ? 1 : -1))), true);
         } else if (action != READER_TAP_NONE || controlsHidden && !atEdge) {
