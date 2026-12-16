@@ -31,6 +31,8 @@ public class ReaderPreferenceKeysTest {
 
         assertEquals("reader_filter_12345", ReaderPreferenceKeys.imageFilter(nhWork));
         assertEquals("reader_filter_source_jmcomic_12345", ReaderPreferenceKeys.imageFilter(jmWork));
+        assertEquals("reader_background_12345", ReaderPreferenceKeys.background(nhWork));
+        assertEquals("reader_background_source_jmcomic_12345", ReaderPreferenceKeys.background(jmWork));
         assertEquals("reader_brightness_12345", ReaderPreferenceKeys.brightness(nhWork));
         assertEquals("reader_brightness_source_jmcomic_12345", ReaderPreferenceKeys.brightness(jmWork));
         assertEquals("reader_contrast_12345", ReaderPreferenceKeys.contrast(nhWork));

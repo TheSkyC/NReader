@@ -98,6 +98,11 @@ public class ReaderActivity extends BaseActivity {
     private static final int READER_TAP_EDGE = 1;
     private static final int READER_TAP_NONE = 2;
     private static final String READER_FILTER_KEY = "reader_filter";
+    private static final String READER_BACKGROUND_KEY = "reader_background";
+    private static final int READER_BACKGROUND_AUTO = 0;
+    private static final int READER_BACKGROUND_BLACK = 1;
+    private static final int READER_BACKGROUND_GRAY = 2;
+    private static final int READER_BACKGROUND_WHITE = 3;
     private static final String READER_BRIGHTNESS_KEY = "reader_brightness";
     private static final String READER_CONTRAST_KEY = "reader_contrast";
     private static final String READER_SATURATION_KEY = "reader_saturation";
@@ -242,6 +247,7 @@ public class ReaderActivity extends BaseActivity {
         nextChapterButton = findViewById(R.id.reader_next_unit);
         previousChapterButton = findViewById(R.id.reader_previous_unit);
         stateView = findViewById(R.id.reader_state);
+        applyReaderBackground();
         stateProgress = findViewById(R.id.reader_progress);
         stateError = findViewById(R.id.reader_error);
         stateRetry = findViewById(R.id.reader_retry);
@@ -419,13 +425,15 @@ public class ReaderActivity extends BaseActivity {
 
     private void showReaderSettings() {
         CharSequence[] sections = {getString(R.string.reader_tap_action_title),
-            getString(R.string.reader_filter_title), getString(R.string.reader_adjustments_title)};
+            getString(R.string.reader_filter_title), getString(R.string.reader_adjustments_title),
+            getString(R.string.reader_background_title)};
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.reader_settings_title)
             .setItems(sections, (dialog, which) -> {
                 if (which == 0) showTapActionSettings();
                 else if (which == 1) showImageFilterSettings();
                 else if (which == 2) showImageAdjustmentSettings();
+                else if (which == 3) showReaderBackgroundSettings();
             })
             .show();
     }
@@ -565,6 +573,59 @@ public class ReaderActivity extends BaseActivity {
                 }
                 pageAdapter.setImageAdjustments(0, 0, 0);
             });
+    }
+
+    private void showReaderBackgroundSettings() {
+        int[] backgrounds = {READER_BACKGROUND_AUTO, READER_BACKGROUND_BLACK,
+            READER_BACKGROUND_GRAY, READER_BACKGROUND_WHITE};
+        CharSequence[] labels = {getString(R.string.reader_background_auto),
+            getString(R.string.reader_background_black), getString(R.string.reader_background_gray),
+            getString(R.string.reader_background_white)};
+        int selected = readerBackground();
+        new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reader_background_title)
+            .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                int background = backgrounds[which];
+                String key = currentUnit == null ? READER_BACKGROUND_KEY
+                    : ReaderPreferenceKeys.background(currentUnit.workKey());
+                getSharedPreferences("Settings", 0).edit().putInt(key, background).apply();
+                applyReaderBackground(background);
+                dialog.dismiss();
+            })
+            .show();
+    }
+
+    private int readerBackground() {
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        String key = currentUnit == null ? READER_BACKGROUND_KEY
+            : ReaderPreferenceKeys.background(currentUnit.workKey());
+        try {
+            if (preferences.contains(key)) return sanitizeReaderBackground(preferences.getInt(key, READER_BACKGROUND_AUTO));
+            if (currentUnit != null && !SourceId.NHENTAI.equals(currentUnit.workKey().sourceId()))
+                return READER_BACKGROUND_AUTO;
+            return sanitizeReaderBackground(preferences.getInt(READER_BACKGROUND_KEY, READER_BACKGROUND_AUTO));
+        } catch (ClassCastException invalidPreference) {
+            return READER_BACKGROUND_AUTO;
+        }
+    }
+
+    private static int sanitizeReaderBackground(int background) {
+        return background >= READER_BACKGROUND_AUTO && background <= READER_BACKGROUND_WHITE
+            ? background : READER_BACKGROUND_AUTO;
+    }
+
+    private void applyReaderBackground() {
+        applyReaderBackground(readerBackground());
+    }
+
+    private void applyReaderBackground(int background) {
+        int color = background == READER_BACKGROUND_BLACK ? android.R.color.black
+            : background == READER_BACKGROUND_GRAY ? R.color.theme_reader_gray_background
+            : background == READER_BACKGROUND_WHITE ? android.R.color.white
+            : R.color.theme_reader_background;
+        int resolved = getColor(color);
+        pager.setBackgroundColor(resolved);
+        stateView.setBackgroundColor(resolved);
     }
 
     private boolean hasPerWorkReaderTapAction() {
