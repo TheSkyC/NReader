@@ -111,7 +111,7 @@ public class ContextualPageActionsDeviceTest {
         assertEquals(2, Queries.ReaderBookmarkTable.getForGallery(GALLERY_ID).get(0).page);
         assertEquals(1, Queries.ResumeTable.pageFromId(GALLERY_ID));
         await(() -> onMain(() -> !sheet(session).isShowing()));
-        instrumentation.runOnMainSync(() -> activity.findViewById(R.id.reader_page_actions).performClick());
+        longPress(image);
         Object exportSession = awaitSession(2);
         instrumentation.runOnMainSync(() -> ((View) field(exportSession, "save")).performClick());
         await(() -> exports.listFiles() != null && exports.listFiles().length == 1
@@ -126,15 +126,9 @@ public class ContextualPageActionsDeviceTest {
         longPress(pageImage(2));
         Object session = awaitSession(3);
         instrumentation.runOnMainSync(() -> sheet(session).dismiss());
+        await(() -> onMain(() -> !sheet(session).isShowing()));
         instrumentation.waitForIdleSync();
-        instrumentation.runOnMainSync(() -> activity.findViewById(R.id.reader_page_actions).performClick());
-        instrumentation.waitForIdleSync();
-        assertFalse(onMain(() -> sheet(session).isShowing()));
-        android.view.accessibility.AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
-        android.view.accessibility.AccessibilityNodeInfo choice = findAccessibleText(root,
-            activity.getString(R.string.bookmark_page_format, 2));
-        assertNotNull("Spread picker exposes both logical pages", choice);
-        assertTrue(choice.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
+        longPress(pageImage(1));
         awaitSession(2);
     }
 
@@ -156,15 +150,10 @@ public class ContextualPageActionsDeviceTest {
         awaitSession(1);
     }
 
-    @Test public void visiblePageActionsOpenByAccessibilityAndStayReachable() throws Exception {
+    @Test public void pageActionsOpenByAccessibilityAndAnchorStaysReachable() throws Exception {
         launch(false, false, 2);
-        setReaderControlsHidden(false);
-        View entry = activity.findViewById(R.id.reader_page_actions);
-        await(() -> onMain(() -> entry.isShown() && entry.isEnabled()));
-        AccessibilityNodeInfo entryNode = findAccessibleText(
-            instrumentation.getUiAutomation().getRootInActiveWindow(), onMainText((TextView) entry));
-        assertNotNull(entryNode);
-        assertTrue(entryNode.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        View image = pageImage(1);
+        assertTrue(onMain(() -> image.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)));
         Object session = awaitSession(2);
         instrumentation.runOnMainSync(() -> {
             android.view.ViewGroup rows = sheet(session).findViewById(R.id.sheet_actions);
@@ -177,11 +166,9 @@ public class ContextualPageActionsDeviceTest {
         instrumentation.runOnMainSync(() -> sheet(session).dismiss());
         await(() -> onMain(() -> !sheet(session).isShowing()));
         instrumentation.waitForIdleSync();
-        assertTrue(onMain(() -> entry.isShown() && entry.isEnabled() && entry.isClickable()));
-        AccessibilityNodeInfo entryNodeAfterDismissal = findAccessibleText(
-            instrumentation.getUiAutomation().getRootInActiveWindow(), onMainText((TextView) entry));
-        assertNotNull(entryNodeAfterDismissal);
-        assertTrue(entryNodeAfterDismissal.isClickable());
+        assertTrue(onMain(() -> image.isShown() && image.isEnabled()
+            && image.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null)));
+        awaitSession(2);
     }
 
     private void launch(boolean continuous, boolean spread, int page) {
@@ -194,22 +181,6 @@ public class ContextualPageActionsDeviceTest {
         activity = (ZoomActivity) instrumentation.startActivitySync(intent);
         Global.SCREENFOLDER = exports;
         instrumentation.waitForIdleSync();
-    }
-
-    private void setReaderControlsHidden(boolean hidden) {
-        try {
-            Method method = ZoomActivity.class.getDeclaredMethod("setReaderControlsHidden", boolean.class);
-            method.setAccessible(true);
-            instrumentation.runOnMainSync(() -> {
-                try {
-                    method.invoke(activity, hidden);
-                } catch (ReflectiveOperationException error) {
-                    throw new AssertionError(error);
-                }
-            });
-        } catch (NoSuchMethodException error) {
-            throw new AssertionError(error);
-        }
     }
 
     private View pageImage(int page) throws Exception {
@@ -257,17 +228,6 @@ public class ContextualPageActionsDeviceTest {
             }
         });
         return value.get();
-    }
-
-    private android.view.accessibility.AccessibilityNodeInfo findAccessibleText(
-        android.view.accessibility.AccessibilityNodeInfo node, String text) {
-        if (node == null) return null;
-        if (text.contentEquals(node.getText() == null ? "" : node.getText())) return node;
-        for (int index = 0; index < node.getChildCount(); index++) {
-            android.view.accessibility.AccessibilityNodeInfo found = findAccessibleText(node.getChild(index), text);
-            if (found != null) return found;
-        }
-        return null;
     }
 
     private String onMainText(TextView view) {

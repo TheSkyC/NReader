@@ -9,8 +9,9 @@
   saved rules, edit query conflicts explicitly, and confirm online block removal.
 - Share page actions across previews and single, spread, and continuous readers.
   Add or edit a bookmark for the selected page, save or share its original image,
-  and keep page identity through editors and permission requests. Retain visible
-  alternatives to long presses and translate the new controls in all UI locales.
+  and keep page identity through editors and permission requests. Keep actions
+  reachable through accessibility long clicks and translate the shared menus in
+  all UI locales.
 
 ## 1.0.0-beta.9 — 2026-12-09
 

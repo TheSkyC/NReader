@@ -53,10 +53,11 @@ existing confirmation.
 ## Contextual page actions
 
 Detail previews and all reader modes share page actions with a one-based page
-label and a visible entry point. A spread's visible entry asks which logical
-page to act on; pressing an image targets that pane. Continuous-reader movement,
-pinch entry, double taps, and recycled rows cancel pending long presses. Opening
-page actions stops automatic scrolling and does not restart it on dismissal.
+label. Previews and reader pages expose actions through long press and the
+accessibility long-click action; pressing a reader image targets that pane.
+Continuous-reader movement, pinch entry, double taps, and recycled rows cancel
+pending long presses. Opening page actions stops automatic scrolling and does
+not restart it on dismissal.
 
 The menu captures the gallery, logical page, restore generation, and page source
 before editing or requesting storage permission. Bookmark lookup does not wait

@@ -100,7 +100,6 @@ import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.ZoomFragment;
-import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.components.views.DoublePageFragment;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.settings.DefaultDialogs;
@@ -443,7 +442,6 @@ public class ZoomActivity extends GeneralActivity {
         previewButton.setOnClickListener(v -> showPagePreview());
         View settingsButton = findViewById(R.id.reader_settings);
         settingsButton.setVisibility(View.VISIBLE);
-        findViewById(R.id.reader_page_actions).setOnClickListener(this::choosePageActions);
         settingsButton.setOnClickListener(v -> showReaderSettings());
         pageSlider.setValueTo(Math.max(1, gallery.getPageCount() - 1));
         pageSlider.setEnabled(gallery.getPageCount() > 1);
@@ -1012,7 +1010,6 @@ public class ZoomActivity extends GeneralActivity {
 
     private void setPageText(int page) {
         pageManagerLabel.setText(getString(R.string.page_format, page, gallery.getPageCount()));
-        ((TextView) findViewById(R.id.reader_page_actions)).setText(getString(R.string.context_page_actions, page));
         if (readerStatusOverlay != null) readerStatusOverlay.setProgress(page, gallery.getPageCount());
         updateReaderCacheStatusMenu();
     }
@@ -2689,23 +2686,6 @@ public class ZoomActivity extends GeneralActivity {
 
     private ZoomFragment getActualFragment() {
         return getActualFragment(readerNavigation.currentPage());
-    }
-
-    private void choosePageActions(View anchor) {
-        if (readerNavigation == null) return;
-        int page = readerNavigation.currentPage();
-        int[] range = visiblePageRange(page);
-        if (range[1] <= range[0]) { showPageActions(anchor, page); return; }
-        stopAutoScroll();
-        ContextActionSheet picker = new ContextActionSheet(anchor, getString(R.string.context_page_actions, page + 1));
-        for (int index = range[0]; index <= range[1]; index++) {
-            final int selected = index;
-            picker.action(R.string.context_read, () -> {
-                picker.dismiss();
-                showPageActions(anchor, selected);
-            }).setText(getString(R.string.bookmark_page_format, selected + 1));
-        }
-        picker.show();
     }
 
     public void showPageActions(View anchor, int page) {
