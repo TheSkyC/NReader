@@ -67,6 +67,7 @@ public class RandomActivityLoadingTest {
             throw new com.theskyc.nreader.api.ApiRateLimitException(60000, true);
         }).build();
         RandomActivity.loadedGallery = null;
+        long windowStart = System.currentTimeMillis();
         try (ActivityController<RandomActivity> controller = Robolectric.buildActivity(RandomActivity.class).setup()) {
             RandomActivity activity = controller.get();
             TextView state = activity.findViewById(R.id.random_state);
@@ -76,10 +77,19 @@ public class RandomActivityLoadingTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 Thread.sleep(10);
             }
-            String time = android.text.format.DateUtils.formatDateTime(activity,
-                System.currentTimeMillis() + 60000, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-            assertEquals(activity.getString(R.string.api_rate_limited_until, time), state.getText().toString());
+            long windowEnd = System.currentTimeMillis();
+            long firstMinute = (windowStart + 60000) / 60000 * 60000;
+            long lastMinute = (windowEnd + 60000) / 60000 * 60000;
+            boolean retryTimeMatches = false;
+            for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += 60000) {
+                String time = android.text.format.DateUtils.formatDateTime(activity, retryTime,
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                if (state.getText().toString().contentEquals(activity.getString(R.string.api_rate_limited_until, time))) {
+                    retryTimeMatches = true;
+                    break;
+                }
+            }
+            assertTrue("Retry time should reflect the request's one-minute rate limit", retryTimeMatches);
             assertTrue(shuffle.isEnabled());
             assertEquals(detail ? 2 : 1, requests.get());
         } finally {
