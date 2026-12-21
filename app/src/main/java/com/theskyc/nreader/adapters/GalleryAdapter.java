@@ -306,31 +306,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         holder.master.findViewById(R.id.upload_stat).setVisibility(hasTags() ? View.VISIBLE : View.GONE);
         holder.master.findViewById(R.id.gallery_tag_loading)
             .setVisibility(hasTags() && tagNamesLoading ? View.VISIBLE : View.GONE);
-        View tagActions = holder.master.findViewById(R.id.gallery_tag_actions);
-        tagActions.setVisibility(hasTags() && !tagNamesLoading ? View.VISIBLE : View.GONE);
-        TagActionMenu.clear(tagActions);
-        tagActions.setOnClickListener(view -> {
-            ArrayList<Tag> available = new ArrayList<>();
-            ArrayList<String> labels = new ArrayList<>();
-            for (TagType type : TagType.values) {
-                for (Tag tag : getDisplayTags(gallery.getGalleryData().getTags(), type)) {
-                    if (tag.getName() == null || tag.getName().isEmpty()) continue;
-                    available.add(tag);
-                    labels.add(context.getString(TAG_NAMES[type.getId()]) + ": "
-                        + TagLabel.format(view, tag.getName(), tagDisplayNames.get(tag.getId())));
-                }
-            }
-            com.theskyc.nreader.components.views.ContextActionMenu picker =
-                new com.theskyc.nreader.components.views.ContextActionMenu(view,
-                    context.getString(R.string.context_tag_actions));
-            for (int index = 0; index < available.size(); index++) {
-                Tag selected = available.get(index);
-                CharSequence displayName = TagLabel.format(view, selected.getName(), tagDisplayNames.get(selected.getId()));
-                picker.action(labels.get(index), false,
-                    () -> TagActionMenu.show(view, selected, displayName, false, false));
-            }
-            picker.show();
-        });
         vg.setVisibility(tagNamesLoading ? View.GONE : View.VISIBLE);
         if (hasPageCount) ((TextView) holder.master.findViewById(R.id.page_stat))
             .setText(context.getResources().getQuantityString(R.plurals.page_count_format,

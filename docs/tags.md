@@ -269,7 +269,6 @@ keep the existing labels visible while refreshing. A translated tag button
 follows the tag name display setting and can wrap onto multiple lines.
 Tapping searches by the original site tag. Long press opens a tag menu with
 Copy original name first; opening it alone does not change the clipboard.
-The labeled Tag actions control provides the same menu through a tag picker.
 When showing both names together, the app ignores explicit text direction
 controls in the labels so neither can reorder the other.
 

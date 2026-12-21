@@ -47,6 +47,7 @@ public class GalleryTagLoadingTest {
 
         adapter.beginTagDisplayNames();
         bind(adapter, holder);
+        assertEquals(null, findText(holder.itemView, activity.getString(R.string.context_tag_actions)));
         assertEquals(View.VISIBLE, holder.itemView.findViewById(R.id.gallery_tag_loading).getVisibility());
         assertEquals(View.GONE, holder.itemView.findViewById(R.id.tag_master).getVisibility());
         assertEquals(View.VISIBLE, holder.itemView.findViewById(R.id.gallery_metadata).getVisibility());
@@ -70,6 +71,18 @@ public class GalleryTagLoadingTest {
     private static void bind(GalleryAdapter adapter, GalleryAdapter.ViewHolder holder) {
         ReflectionHelpers.callInstanceMethod(adapter, "loadTagLayout",
             ReflectionHelpers.ClassParameter.from(GalleryAdapter.ViewHolder.class, holder));
+    }
+
+    private static View findText(View view, CharSequence text) {
+        if (view instanceof TextView && text.equals(((TextView) view).getText())) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View found = findText(group.getChildAt(index), text);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static TextView label(GalleryAdapter.ViewHolder holder) {
