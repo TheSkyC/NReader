@@ -114,6 +114,7 @@ def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> di
         for attempt in range(1, MAX_SNAPSHOT_ATTEMPTS + 1):
             type_observed = {}
             page_count = None
+            page_size = None
             matched = 0
             try:
                 for page in range(1, MAX_PAGES + 1):
@@ -126,14 +127,22 @@ def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> di
                             f"Inconsistent page count for {name}: page {page}, "
                             f"previously {page_count}, now {advertised}")
                     page_count = advertised
+                    advertised_page_size = result.get("per_page", PAGE_SIZE)
+                    if type(advertised_page_size) is not int or not 1 <= advertised_page_size <= MAX_ROWS:
+                        raise ValueError(f"Invalid page size for {name} page {page}: {advertised_page_size}")
+                    if page_size is not None and page_size != advertised_page_size:
+                        raise CatalogSnapshotChanged(
+                            f"Inconsistent page size for {name}: page {page}, "
+                            f"previously {page_size}, now {advertised_page_size}")
+                    page_size = advertised_page_size
                     rows = result.get("result")
-                    if not isinstance(rows, list) or len(rows) > PAGE_SIZE:
+                    if not isinstance(rows, list) or len(rows) > page_size:
                         raise ValueError(f"Invalid tag API result for {name} page {page}")
-                    if (not rows or (page < page_count and len(rows) != PAGE_SIZE)):
+                    if (not rows or (page < page_count and len(rows) != page_size)):
                         row_count = str(len(rows))
                         raise CatalogSnapshotChanged(
                             f"Incomplete page for {name}: page {page} of {page_count}, "
-                            f"received {row_count} rows (requested {PAGE_SIZE})")
+                            f"received {row_count} rows (expected {page_size})")
                     for row in rows:
                         if not isinstance(row, dict) or not {"id", "name", "count"} <= row.keys():
                             raise ValueError(f"Invalid tag API row in {name} page {page}")

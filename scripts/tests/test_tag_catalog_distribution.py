@@ -132,6 +132,18 @@ class CatalogCollectorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Too many known group IDs missing"):
             self.collect_small()
 
+    def test_collection_accepts_server_advertised_page_size(self):
+        self.previous = {}
+        for name, category in TAG_TYPES:
+            rows = [{"id": category * 1000 + index, "name": f"name-{index}", "count": 100}
+                    for index in range(120)]
+            self.previous.update({row["id"]: TagInfo(row["id"], row["name"], row["count"], category)
+                                  for row in rows})
+            page = self.pages[f"tags/{name}?page=1&per_page=100"]
+            page["per_page"] = 120
+            page["result"] = rows
+        self.assertEqual(self.previous, self.collect_small())
+
     def test_duplicate_id_and_type_changes_are_not_collapsed(self):
         row = {"id": 1, "name": "name", "count": 100}
         self.pages["tags/parody?page=1&per_page=100"]["result"].append(row)
@@ -161,7 +173,7 @@ class CatalogCollectorTest(unittest.TestCase):
         page["num_pages"] = 2
         with self.assertRaises(ValueError) as failure:
             self.collect_small()
-        self.assertIn("Incomplete page for parody: page 1 of 2, received 1 rows (requested 100)",
+        self.assertIn("Incomplete page for parody: page 1 of 2, received 1 rows (expected 100)",
                       str(failure.exception))
         page["result"] += [{"id": id_, "name": "extra", "count": 1} for id_ in range(100, 199)]
         self.pages["tags/parody?page=2&per_page=100"] = {"num_pages": 3, "result": []}
