@@ -308,7 +308,13 @@ class ApiRatePolicyTest(unittest.TestCase):
                 self.assertEqual((root / "docs/api-policy-candidate.json").exists(), changed)
                 self.assertEqual(output.read_text(encoding="utf-8"), f"changed={str(changed).lower()}\n")
                 reported = "invalid_result" if status == "unexpected" else status
-                self.assertEqual(summary.read_text(encoding="utf-8"), f"API policy check: {reported}\n")
+                expected_summary = f"API policy check: {reported}\n"
+                if changed:
+                    expected_summary += (
+                        "Candidate saved to docs/api-policy-candidate.json and uploaded as an artifact; "
+                        "manual review is required.\n"
+                    )
+                self.assertEqual(summary.read_text(encoding="utf-8"), expected_summary)
 
     def test_workflow_rejects_checker_crash_after_writing_match(self):
         workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
@@ -325,6 +331,13 @@ class ApiRatePolicyTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual((root / "summary").read_text(encoding="utf-8"), "API policy check: invalid_result\n")
             self.assertFalse((root / "docs/api-policy-candidate.json").exists())
+
+    def test_workflow_uploads_candidates_without_creating_branches(self):
+        workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
+        contents = workflow.read_text(encoding="utf-8")
+        self.assertNotIn("create-pull-request@", contents)
+        self.assertIn("docs/api-policy-candidate.json", contents)
+        self.assertIn("manual review is required", contents)
 
     def test_cli_reports_unrecognized_description_for_review(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description.replace(

@@ -41,8 +41,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         permissions:
-            contents: write
-            pull-requests: write
+            contents: read
         steps:
             -   name: Checkout sources
                 uses: actions/checkout@v7
@@ -85,6 +84,11 @@ jobs:
                         output.write(f'changed={str(changed).lower()}\n')
                     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
                         summary.write('API policy check: ' + str(status) + '\n')
+                        if changed:
+                            summary.write(
+                                'Candidate saved to docs/api-policy-candidate.json and uploaded as an artifact; '
+                                'manual review is required.\n'
+                            )
                     if status not in {'match', 'version_changed', 'rules_changed', 'unrecognized_rules'}:
                         raise SystemExit('API policy check failed; inspect the structured report artifact')
                     PY
@@ -94,30 +98,8 @@ jobs:
                 uses: actions/upload-artifact@v7
                 with:
                     name: api-policy-report
-                    path: ${{ runner.temp }}/api-policy-report.json
+                    path: |
+                        ${{ runner.temp }}/api-policy-report.json
+                        docs/api-policy-candidate.json
                     if-no-files-found: ignore
                     retention-days: 14
-
-            -   name: Create review pull request
-                if: steps.compare.outputs.changed == 'true'
-                uses: peter-evans/create-pull-request@v8
-                with:
-                    add-paths: docs/api-policy-candidate.json
-                    branch: ci/check-api-rate-policy
-                    commit-message: 'chore(api): record upstream policy candidate'
-                    title: 'Review upstream API rate policy changes'
-                    body: |
-                        The official OpenAPI differs from the reviewed API policy. Inspect the
-                        bounded comparison in `docs/api-policy-candidate.json`, including the source,
-                        versions, description, and any parsed rules. An unrecognized description has
-                        no inferred candidate rules and requires manual investigation.
-
-                        The packaged policy has not been changed or reviewed by automation. Verify
-                        the official contract, update the policy version and review date if needed,
-                        run the Android policy and limiter tests, and remove the candidate file before
-                        merging. The checker tests ran in the workflow that created this PR; the
-                        default GitHub token may leave pull-request checks untriggered or awaiting
-                        approval; run the required checks through the repository's approved process.
-                        This workflow does not
-                        merge updates automatically.
-                    delete-branch: true
