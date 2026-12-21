@@ -169,14 +169,12 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
     public void onBindViewHolder(@NonNull final TagsAdapter.ViewHolder holder, int position) {
         TagActionMenu.clear(holder.master);
         TagActionMenu.clear(holder.rule);
-        TagActionMenu.clear(holder.overflow);
         TagRowPages.Row row = rows.get(position);
         if (row == null) {
             holder.title.setText(null);
             holder.count.setText(null);
             holder.imgView.setImageDrawable(null);
             holder.rule.setEnabled(false);
-            holder.overflow.setEnabled(false);
             holder.master.setOnClickListener(null);
             holder.master.setOnLongClickListener(null);
             holder.master.setClickable(false);
@@ -190,7 +188,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         holder.master.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         final Tag ent = row.tag;
         holder.rule.setEnabled(true);
-        holder.overflow.setEnabled(true);
         String canonical = ent.getName().isEmpty() ? Integer.toString(ent.getId()) : ent.getName();
         holder.title.setText(TagLabel.format(holder.title, canonical, row.displayName));
         holder.count.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getCount()));
@@ -214,9 +211,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             R.string.context_tag_actions, view -> {
                 if (canAct()) TagActionMenu.show(view, ent, displayName, true, tagMode == TagMode.ONLINE);
             });
-        holder.overflow.setOnClickListener(view -> {
-            if (canAct()) TagActionMenu.show(view, ent, displayName, true, tagMode == TagMode.ONLINE);
-        });
         holder.rule.setVisibility(tagMode == TagMode.ONLINE ? View.GONE : View.VISIBLE);
         holder.rule.setOnClickListener(view -> {
             if (canAct()) TagActionMenu.editRule(view, ent, displayName);
@@ -271,7 +265,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         final TextView title, count;
         final ConstraintLayout master;
         final android.widget.Button rule;
-        final View overflow;
 
         ViewHolder(View v) {
             super(v);
@@ -280,7 +273,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             count = v.findViewById(R.id.count);
             master = v.findViewById(R.id.master_layout);
             rule = v.findViewById(R.id.tag_rule);
-            overflow = v.findViewById(R.id.tag_actions);
         }
     }
 

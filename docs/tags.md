@@ -330,7 +330,7 @@ Cached rows remain usable while a directory update is holding the database;
 an uncached position waits asynchronously and cannot be edited before its
 row loads. Changing the search or leaving the list discards pending results.
 Account blacklist rows are cleared when their account or revision changes.
-Their tap, overflow, and long press open actions; removal requires an explicit
+Their tap and long press open actions; removal requires an explicit
 choice and confirmation. Detail and directory menus can add a block, while
 removal stays in the online list. Commands retain account and restore generations.
 An in-flight write keeps its reservation for that identity through an account

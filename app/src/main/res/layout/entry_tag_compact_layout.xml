@@ -51,20 +51,8 @@
             android:layout_marginEnd="6dp"
             android:textColor="?attr/colorOnSurfaceVariant"
             app:layout_constraintBottom_toBottomOf="@id/title"
-            app:layout_constraintEnd_toStartOf="@id/tag_actions"
-            app:layout_constraintTop_toTopOf="@id/title" />
-
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/tag_actions"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/context_tag_actions"
-            android:padding="12dp"
-            app:srcCompat="@drawable/ic_account_more"
-            app:tint="?attr/colorOnSurface"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="@id/title" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tag_rule"
