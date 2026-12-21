@@ -35,9 +35,8 @@ recreation as well. Other reader entry points retain their existing fallback.
 
 ## Local card and task actions
 
-Downloaded cards keep long-press selection and expose single-gallery actions
-through their overflow button. Selection owns the full card, including nested
-badges and overflow, for touch, keyboard focus, and accessibility. Leaving
+Downloaded cards keep long-press selection. Selection owns the full card,
+including nested badges, for touch, keyboard focus, and accessibility. Leaving
 selection restores ordinary controls. Download progress rebinds keep the menu
 open while its exact task instance remains bound; replaced tasks cannot receive
 commands through an older menu.

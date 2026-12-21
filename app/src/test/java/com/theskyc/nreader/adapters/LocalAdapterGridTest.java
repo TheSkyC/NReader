@@ -3,6 +3,7 @@ package com.theskyc.nreader.adapters;
 
 import android.app.Application;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -44,9 +45,23 @@ public class LocalAdapterGridTest {
                 assertNotNull(card.findViewById(R.id.gallery_download_progress));
                 assertNotNull(card.findViewById(R.id.censor));
                 assertNull(card.findViewById(R.id.cancelButton));
+                assertNull(findDescription(card, activity.getString(R.string.context_gallery_actions)));
             }
         } finally {
             adapter.removeObserver();
         }
+    }
+
+    private static View findDescription(View view, String description) {
+        if (description.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription()))
+            return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View found = findDescription(group.getChildAt(index), description);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 }

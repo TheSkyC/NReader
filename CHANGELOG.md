@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Add contextual gallery actions with direct reading, explicit favorites, and
-  local file inspection. Keep downloaded-card selection and expose individual
-  actions through overflow; reject stale task and repair commands.
+  local file inspection. Keep downloaded-card selection and reject stale task
+  and repair commands.
 - Add tag, search-history, and saved-search menus. Browse tags without changing
   saved rules, edit query conflicts explicitly, and confirm online block removal.
 - Share page actions across previews and single, spread, and continuous readers.
