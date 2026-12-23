@@ -127,9 +127,7 @@ public final class ContextActionMenu {
         for (Action action : actions) {
             MaterialButton button = new MaterialButton(anchor.getContext());
             style(button, action);
-            LinearLayout.LayoutParams actionParams = rowParams();
-            actionParams.setMargins(0, dp(2), 0, dp(2));
-            content.addView(button, actionParams);
+            content.addView(button, rowParams());
         }
         int availableWidth = initialWindow.width() - dp(16);
         content.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
@@ -194,7 +192,7 @@ public final class ContextActionMenu {
         button.setText(action.label);
         button.setAllCaps(false);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setMinHeight(dp(52));
+        button.setMinHeight(dp(48));
         button.setCheckable(true);
         button.setChecked(action.selected);
         int accent = MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary);
