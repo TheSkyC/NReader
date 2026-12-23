@@ -489,6 +489,10 @@ public class MainActivity extends BaseActivity
                 }
                 @Override public void onFailure(Exception error) {
                     deliver(() -> {
+                        OnlineFavoritePageStore.Request pageRequest = request.getFavoritePageDeliveryRequest();
+                        if (pageRequest != null
+                            && OnlineFavoritePageStore.mutationStatus(pageRequest)
+                                != OnlineFavoritePageStore.MutationStatus.NONE) return;
                         failureDelivered = true;
                         delegate.onFailure(error);
                     });
@@ -585,6 +589,9 @@ public class MainActivity extends BaseActivity
                 && OnlineFavoritePageStore.mutationStatus(request) != OnlineFavoritePageStore.MutationStatus.NONE)
                 mutationRequest = request;
         }
+        OnlineFavoritePageStore.MutationStatus mutationStatus = mutationRequest == null
+            ? OnlineFavoritePageStore.MutationStatus.NONE
+            : OnlineFavoritePageStore.mutationStatus(mutationRequest);
         clearDisplayedFavoritePages();
         inspector.cancelRequest();
         pendingFavoriteUiRequest = null;
@@ -592,7 +599,14 @@ public class MainActivity extends BaseActivity
         inspector.setPage(1);
         inspecting = false;
         refresher.setRefreshing(false);
-        resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        if (mutationStatus == OnlineFavoritePageStore.MutationStatus.NONE
+            || mutationStatus == OnlineFavoritePageStore.MutationStatus.BLOCKED) {
+            resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        } else {
+            hideError();
+            if (mutationStatus == OnlineFavoritePageStore.MutationStatus.ACTIVE)
+                refresher.setRefreshing(true);
+        }
         favoriteMutationRetry = mutationRequest;
         favoriteMutationRetryGeneration = favoriteInspectorGeneration;
         resumeFavoriteMutationRetry();

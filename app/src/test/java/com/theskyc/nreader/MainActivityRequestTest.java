@@ -771,6 +771,66 @@ public class MainActivityRequestTest {
         invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(true);
     }
 
+    @Test public void activeFavoriteMutationDoesNotShowConnectionErrorBeforeReload() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-mutation-ui-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
+            .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+            .body(ResponseBody.create("{\"num_pages\":1,\"result\":"
+                + "[{\"id\":704,\"media_id\":\"1\",\"num_pages\":1}]}", null))
+            .build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 initial = (InspectorV3) fieldValue(activity, "inspector");
+                initial.join(5000);
+                assertFalse(initial.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                OnlineFavoritePageStore.Mutation mutation = OnlineFavoritePageStore.beginMutation(app, identity);
+                try {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    assertEquals(0, activity.adapter.getItemCount());
+                    assertEquals(android.view.View.GONE,
+                        activity.findViewById(R.id.content_state).getVisibility());
+                    assertTrue(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
+                } finally {
+                    OnlineFavoritePageStore.finishMutation(app, mutation, false);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                InspectorV3 reloaded = (InspectorV3) fieldValue(activity, "inspector");
+                assertNotSame(initial, reloaded);
+                reloaded.join(5000);
+                assertFalse(reloaded.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                assertEquals(android.view.View.GONE,
+                    activity.findViewById(R.id.content_state).getVisibility());
+                assertFalse(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
+            }
+        } finally {
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
+    }
+
     private void invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(boolean duringMutation) throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         AuthSessionStore.clear(app);
