@@ -8,7 +8,7 @@
     <string name="context_download_task">Download-Auftrag anzeigen</string>
     <string name="context_local_files">Lokale Dateien anzeigen</string>
     <string name="context_state_failed">Laden oder Aktualisieren fehlgeschlagen. Bitte erneut versuchen.</string>
-    <string name="context_progress_failed">Lesefortschritt konnte nicht geladen werden. Erneut versuchen oder von vorne lesen.</string>
+    <string name="context_progress_failed">Deine gespeicherte Leseposition konnte nicht geladen werden. Versuch es erneut oder lies von vorne.</string>
     <string name="context_account_changed">Konto gewechselt. Menü erneut öffnen.</string>
     <string name="context_missing_page">Diese Seite fehlt lokal. Online lesen, von vorne beginnen oder lokale Dateien prüfen und reparieren.</string>
     <string name="context_read_online">Online lesen</string>

@@ -7,6 +7,8 @@ import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.view.View;
 
+import androidx.annotation.Nullable;
+
 import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.MainActivity;
@@ -24,6 +26,7 @@ import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagV2;
+import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.concurrent.ExecutorService;
@@ -44,11 +47,12 @@ final class TagActionMenu {
     private Future<?> read;
     private LoadTags onlineRead;
 
-    private TagActionMenu(View anchor, Tag tag, CharSequence displayName) {
+    private TagActionMenu(View anchor, Tag tag, @Nullable String translation) {
         clear(anchor);
         this.anchor = anchor;
         this.tag = new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.DEFAULT);
-        title = TextUtils.equals(displayName, tag.getName()) ? displayName : displayName + "\n" + tag.getName();
+        String canonical = TextUtils.isEmpty(tag.getName()) ? Integer.toString(tag.getId()) : tag.getName();
+        title = TagLabel.formatActionTitle(anchor, canonical, translation);
         identity = AuthStore.activeIdentity(anchor.getContext());
         accountGeneration = AuthStore.identityGeneration();
         restoreGeneration = Login.onlineTagsRestoreGeneration();
@@ -62,14 +66,14 @@ final class TagActionMenu {
         anchor.setTag(R.id.contextual_tag_owner, null);
     }
 
-    static void bind(View anchor, Tag tag, CharSequence displayName, boolean managed, boolean onlineOnly) {
+    static void bind(View anchor, Tag tag, @Nullable String translation, boolean managed, boolean onlineOnly) {
         clear(anchor);
         ContextActionMenu.bindLongPress(anchor, R.string.context_tag_actions,
-            (view, touchX) -> show(view, tag, displayName, managed, onlineOnly));
+            (view, touchX) -> show(view, tag, translation, managed, onlineOnly));
     }
 
-    static void show(View anchor, Tag tag, CharSequence displayName, boolean managed, boolean onlineOnly) {
-        TagActionMenu owner = new TagActionMenu(anchor, tag, displayName);
+    static void show(View anchor, Tag tag, @Nullable String translation, boolean managed, boolean onlineOnly) {
+        TagActionMenu owner = new TagActionMenu(anchor, tag, translation);
         ContextActionMenu menu = new ContextActionMenu(anchor, owner.title)
             .action(R.string.context_copy_tag, () -> {
                 CopyToClipboardActivity.copyTextToClipboard(anchor.getContext(), owner.tag.getName());
@@ -86,8 +90,8 @@ final class TagActionMenu {
         menu.show();
     }
 
-    static void editRule(View anchor, Tag tag, CharSequence displayName) {
-        new TagActionMenu(anchor, tag, displayName).showRule();
+    static void editRule(View anchor, Tag tag, @Nullable String translation) {
+        new TagActionMenu(anchor, tag, translation).showRule();
     }
 
     static void viewResults(View anchor, Tag tag) {

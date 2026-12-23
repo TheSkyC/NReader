@@ -10,6 +10,6 @@
     <string name="context_block_tag">إضافة إلى قائمة الحظر على الإنترنت</string>
     <string name="context_unblock_tag">إزالة من قائمة الحظر على الإنترنت</string>
     <string name="context_rule_state" formatted="true">القاعدة المحلية: %1$s</string>
-    <string name="context_tag_search_conflict">تستبعد عوامل التصفية الحالية هذه الوسمة. عدّل هذا البحث لاختيار كيفية استخدامها.</string>
+    <string name="context_tag_search_conflict">تستبعد عوامل التصفية الحالية هذا الوسم. عدّل هذا البحث لتحديد كيفية استخدامه.</string>
     <string name="context_edit_this_search">تعديل هذا البحث</string>
 </resources>

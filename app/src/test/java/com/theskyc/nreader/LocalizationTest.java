@@ -220,6 +220,29 @@ public class LocalizationTest {
     }
 
     @Test
+    public void searchSuggestionConfirmationUsesLocalizedSettingsLabels() {
+        String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        Resources english = resources("en-US");
+        for (String languageTag : locales) {
+            Resources localized = resources(languageTag);
+            String settings = localized.getString(R.string.settings);
+            String search = localized.getString(R.string.search_settings);
+            String limit = localized.getString(R.string.settings_popular_tags);
+            String message = localized.getString(R.string.search_suggestions_turn_off_message, settings, search, limit);
+            int settingsIndex = message.indexOf(settings);
+            int searchIndex = message.indexOf(search, settingsIndex + settings.length());
+            assertTrue(languageTag, settingsIndex >= 0 && searchIndex > settingsIndex
+                && message.indexOf(limit, searchIndex + search.length()) > searchIndex);
+            assertFalse(languageTag, message.contains("%"));
+            if (!languageTag.equals("en-US")) {
+                assertFalse(languageTag, english.getString(R.string.search_suggestions_turn_off_message)
+                    .equals(localized.getString(R.string.search_suggestions_turn_off_message)));
+            }
+        }
+    }
+
+    @Test
     public void searchPageCacheSettingsAreLocalizedAndFormatCounts() {
         String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
             "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};

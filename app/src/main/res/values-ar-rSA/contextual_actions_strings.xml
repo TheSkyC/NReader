@@ -8,7 +8,7 @@
     <string name="context_download_task">عرض مهمة التنزيل</string>
     <string name="context_local_files">عرض الملفات المحلية</string>
     <string name="context_state_failed">تعذر التحميل أو التحديث. حاول مجددًا.</string>
-    <string name="context_progress_failed">تعذر تحميل تقدم القراءة. أعد المحاولة أو ابدأ من البداية.</string>
+    <string name="context_progress_failed">تعذّر تحميل موضع القراءة المحفوظ. حاول مجددًا أو ابدأ من البداية.</string>
     <string name="context_account_changed">تم تغيير الحساب. أعد فتح القائمة.</string>
     <string name="context_missing_page">هذه الصفحة مفقودة من النسخة المحلية. اقرأ عبر الإنترنت أو ابدأ من البداية أو افحص الملفات المحلية وأصلحها.</string>
     <string name="context_read_online">قراءة عبر الإنترنت</string>

@@ -676,9 +676,6 @@ public class SearchActivity extends GeneralActivity {
         ((TextView) pageRangeLayout.findViewById(R.id.range_error)).setText(R.string.search_page_range_conflict);
         ((TextView) uploadRangeLayout.findViewById(R.id.from_label)).setText(R.string.search_range_from_time);
         ((TextView) uploadRangeLayout.findViewById(R.id.to_label)).setText(R.string.search_range_to_time);
-        TextView timeHelp = uploadRangeLayout.findViewById(R.id.range_help);
-        timeHelp.setText(R.string.search_range_relative_time);
-        timeHelp.setVisibility(View.VISIBLE);
         Button fromPage = pageRangeLayout.findViewById(R.id.fromButton);
         Button toPage = pageRangeLayout.findViewById(R.id.toButton);
         Button fromDate = uploadRangeLayout.findViewById(R.id.fromButton);
@@ -1399,8 +1396,8 @@ public class SearchActivity extends GeneralActivity {
         summary.setVisibility(selected.isEmpty() && ranges.isDefault() ? View.VISIBLE : View.GONE);
         TextView automatic = findViewById(R.id.search_account_filters);
         automatic.setVisibility(automaticTags.isEmpty() ? View.GONE : View.VISIBLE);
-        automatic.setText(getString(R.string.search_filter_section_count,
-            getString(R.string.search_editor_rules), automaticTags.size()));
+        automatic.setText(getString(R.string.search_editor_label_value,
+            getString(R.string.search_editor_rules), getString(R.string.display_integer, automaticTags.size())));
         ChipGroup rules = findViewById(R.id.search_rule_filters);
         rules.setVisibility(rulesExpanded && !automaticTags.isEmpty() ? View.VISIBLE : View.GONE);
         rules.removeAllViews();
@@ -1942,7 +1939,7 @@ public class SearchActivity extends GeneralActivity {
         MenuItem filterItem = menu.findItem(R.id.view_groups);
         if (filtersVisible) {
             filterItem.setIcon(R.drawable.ic_close);
-            filterItem.setTitle(R.string.search_editor_history);
+            filterItem.setTitle(R.string.search_hide_filters);
         } else if (activeFilterCount > 0) {
             filterItem.setIcon(R.drawable.ic_filter_list_active);
             filterItem.setTitle(getString(R.string.search_filter_section_count,

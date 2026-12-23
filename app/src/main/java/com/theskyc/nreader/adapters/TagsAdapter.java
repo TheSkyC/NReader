@@ -195,25 +195,24 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             if (!canAct()) return;
             switch (tagMode) {
                 case OFFLINE:
-                    TagActionMenu.editRule(v, ent, holder.title.getText());
+                    TagActionMenu.editRule(v, ent, row.displayName);
                     break;
                 case TYPE:
                     TagActionMenu.viewResults(v, ent);
                     break;
                 case ONLINE:
-                    TagActionMenu.show(v, ent, holder.title.getText(), true, true);
+                    TagActionMenu.show(v, ent, row.displayName, true, true);
                     break;
             }
 
         });
-        CharSequence displayName = holder.title.getText();
         com.theskyc.nreader.components.views.ContextActionMenu.bindLongPress(holder.master,
             R.string.context_tag_actions, (view, touchX) -> {
-                if (canAct()) TagActionMenu.show(view, ent, displayName, true, tagMode == TagMode.ONLINE);
+                if (canAct()) TagActionMenu.show(view, ent, row.displayName, true, tagMode == TagMode.ONLINE);
             });
         holder.rule.setVisibility(tagMode == TagMode.ONLINE ? View.GONE : View.VISIBLE);
         holder.rule.setOnClickListener(view -> {
-            if (canAct()) TagActionMenu.editRule(view, ent, displayName);
+            if (canAct()) TagActionMenu.editRule(view, ent, row.displayName);
         });
         TagStatus status = tagMode == TagMode.ONLINE ? TagStatus.AVOIDED : ent.getStatus();
         int statusLabel = tagMode == TagMode.ONLINE ? R.string.tag_rule_online_blocked

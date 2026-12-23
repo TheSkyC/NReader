@@ -44,6 +44,17 @@ public class TagLabelTest {
         }
     }
 
+    @Test public void actionTitleShowsEachNameOnceInBothModes() {
+        View view = view(Locale.US, View.LAYOUT_DIRECTION_LTR);
+        for (String mode : new String[]{TagDisplayMode.TRANSLATED_ONLY, TagDisplayMode.BILINGUAL}) {
+            setMode(mode);
+            assertEquals("Display text\ncanonical-tag",
+                TagLabel.formatActionTitle(view, "canonical-\u202Etag", " Display \u2069text "));
+            assertEquals("canonical-tag", TagLabel.formatActionTitle(view, "canonical-tag", "canonical-tag"));
+            assertEquals("canonical-tag", TagLabel.formatActionTitle(view, "canonical-tag", null));
+        }
+    }
+
     @Test public void invalidStoredModeDefaultsToTranslated() {
         View view = view(Locale.US, View.LAYOUT_DIRECTION_LTR);
         setMode("invalid");

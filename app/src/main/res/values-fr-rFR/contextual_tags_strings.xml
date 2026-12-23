@@ -9,7 +9,7 @@
     <string name="context_online_blocklist">Liste de blocage en ligne</string>
     <string name="context_block_tag">Ajouter à la liste de blocage en ligne</string>
     <string name="context_unblock_tag">Retirer de la liste de blocage en ligne</string>
-    <string name="context_rule_state" formatted="true">Règle locale : %1$s</string>
+    <string name="context_rule_state" formatted="true">Règle locale : %1$s</string>
     <string name="context_tag_search_conflict">Les filtres actifs excluent ce tag. Modifiez cette recherche pour choisir comment l’utiliser.</string>
     <string name="context_edit_this_search">Modifier cette recherche</string>
 </resources>

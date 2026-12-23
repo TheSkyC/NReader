@@ -347,8 +347,9 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                     intent.putExtra(context.getPackageName() + ".ISBYTAG", true);
                     context.startActivity(intent);
                 });
-                action.setText(TagLabel.format(cg, tag.getName(), tagDisplayNames.get(tag.getId())));
-                TagActionMenu.bind(action, tag, action.getText(), false, false);
+                String translation = tagDisplayNames.get(tag.getId());
+                action.setText(TagLabel.format(cg, tag.getName(), translation));
+                TagActionMenu.bind(action, tag, translation, false, false);
                 boolean hasName = tag.getName() != null && !tag.getName().isEmpty();
                 cg.setTagAvailable(action, hasName);
             }

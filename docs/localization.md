@@ -113,6 +113,22 @@ coverage measurements, and validation limits.
 - Search page bounds describe a gallery's minimum and maximum page count, not
   the first and last page to download. The legacy `from_page` and `to_page`
   dialog titles alias the same translated labels as the corresponding fields.
+- In advanced search, use suggested tags for the recommendations and search
+  criteria for the active query conditions. Hiding a suggestion also removes
+  its associated explicit criterion when present. Undo restores both, while
+  restoring a hidden suggestion from the management dialog restores visibility.
+  The disable confirmation uses the actual localized settings labels in
+  navigation order. Counts for automatically applied rules describe those
+  rules separately from the criteria selected in the editor.
+- Use the saved-search terminology for saving, editing, duplicating, and
+  deleting a search. The shared management screen contains bookmarks and saved
+  searches. The history menu edits or copies the query text.
+- Range summaries use localized wording for lower and upper limits. The clear
+  confirmation names the page-count, upload-age, and tag filters it resets and
+  identifies the query, sort order, and existing rules that stay in effect.
+- The tag action menu shows the translated tag name and its original site name
+  on separate lines when they differ. The copy action uses the original name.
+- Page actions save or share the original image for the selected page.
 - Saved reading positions identify the last displayed page, including after a
   page jump; they do not certify that every preceding page was read. Color
   validation rejects solid black and solid white, not grayscale images.

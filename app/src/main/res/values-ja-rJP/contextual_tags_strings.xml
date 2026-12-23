@@ -9,7 +9,7 @@
     <string name="context_online_blocklist">オンラインブロックリスト</string>
     <string name="context_block_tag">オンラインブロックリストに追加</string>
     <string name="context_unblock_tag">オンラインブロックリストから削除</string>
-    <string name="context_rule_state" formatted="true">ローカルルール：%1$s</string>
+    <string name="context_rule_state" formatted="true">端末のルール：%1$s</string>
     <string name="context_tag_search_conflict">現在のフィルターでこのタグは除外されています。検索を編集して使用方法を選んでください。</string>
     <string name="context_edit_this_search">この検索を編集</string>
 </resources>

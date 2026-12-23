@@ -15,6 +15,9 @@
   and keep page identity through editors and permission requests. Keep actions
   reachable through accessibility long clicks and translate the shared menus in
   all UI locales.
+- Complete advanced-search translations across all supported languages. Clarify
+  filter ranges, saved searches, and contextual actions, and show each tag name
+  once in bilingual action menus.
 
 ## 1.0.0-beta.9 — 2026-12-09
 

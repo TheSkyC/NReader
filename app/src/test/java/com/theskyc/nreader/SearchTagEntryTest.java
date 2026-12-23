@@ -191,8 +191,8 @@ public class SearchTagEntryTest {
                 assertEquals(TagStatus.AVOIDED, ((ChipTag) restoredGroup.getChildAt(0)).getTag().getStatus());
                 Ranges restoredRanges = ReflectionHelpers.getField(restored, "ranges");
                 assertEquals("pages:>=20 uploaded:<=2w", restoredRanges.toQuery());
-                assertEquals("Page range · ≥ 20", ((TextView) restored.findViewById(R.id.search_pages_toggle)).getText().toString());
-                assertEquals("Upload time · ≤ 2 weeks", ((TextView) restored.findViewById(R.id.search_upload_toggle)).getText().toString());
+                assertEquals("Page count · At least 20", ((TextView) restored.findViewById(R.id.search_pages_toggle)).getText().toString());
+                assertEquals("Time since upload · At most 2 weeks", ((TextView) restored.findViewById(R.id.search_upload_toggle)).getText().toString());
                 View pageRange = restored.findViewById(R.id.page_range);
                 assertEquals("20", ((android.widget.Button) pageRange.findViewById(R.id.fromButton)).getText().toString());
                 ViewGroup summary = restored.findViewById(R.id.search_selected_filters);
@@ -432,12 +432,12 @@ public class SearchTagEntryTest {
                 InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
                 Menu menu = searchBar.getMenu();
                 String filters = activity.getString(R.string.search_show_filters);
-                String history = activity.getString(R.string.search_editor_history);
+                String closeFilters = activity.getString(R.string.search_hide_filters);
                 assertFilterAction(menu, filters, R.drawable.ic_filter_list);
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 activity.findViewById(R.id.tag_header).performClick();
                 SearchUiTestSupport.selectStatus((ChipTag) group.getChildAt(0), 2);
-                assertFilterAction(menu, history, R.drawable.ic_close);
+                assertFilterAction(menu, closeFilters, R.drawable.ic_close);
 
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 assertFilterAction(menu, activity.getString(R.string.search_filter_section_count, filters, 1),
@@ -448,7 +448,7 @@ public class SearchTagEntryTest {
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 assertEquals(View.GONE, activity.findViewById(R.id.recycler).getVisibility());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.groups).getVisibility());
-                assertFilterAction(menu, history, R.drawable.ic_close);
+                assertFilterAction(menu, closeFilters, R.drawable.ic_close);
                 ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
                 assertTrue(((Chip) selected.getChildAt(0)).performCloseIconClick());
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));

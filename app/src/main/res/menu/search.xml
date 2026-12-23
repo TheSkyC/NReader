@@ -14,6 +14,6 @@
         app:showAsAction="always" />
     <item
         android:id="@+id/search_saved_plans"
-        android:title="@string/search_editor_saved"
+        android:title="@string/manage_bookmarks"
         app:showAsAction="never" />
 </menu>

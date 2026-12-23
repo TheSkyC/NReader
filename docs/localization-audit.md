@@ -1,4 +1,33 @@
-# Localization audit — December 8–9, 2026
+# Localization audit
+
+## December 24, 2026
+
+The review compared the current interface with `1.0.0-beta.9` and checked
+coverage across the full catalog. Ten translations lacked the same 28 advanced
+search entries. All twelve translations now cover the 1,275 translatable
+resource keys in the English catalog.
+
+- Suggested tag labels match the shared per-category setting. The disable
+  confirmation identifies the route back to that setting using the actual menu
+  labels. Arabic uses sequential wording for the right-to-left interface.
+- Page filters describe gallery page count and time elapsed since upload, with
+  three localized range summaries. The clear confirmation explains which filters
+  reset and which criteria remain. The toolbar labels the close action according
+  to its behavior, and automatically applied rules display their own count.
+- Saved searches have consistent labels across the save dialog and action menu.
+  The shared management screen identifies both bookmarks and saved searches.
+  History actions edit or copy the query text.
+- The contextual menus describe the original page image as the export target
+  and the saved reading position as the data needed to resume. Search actions
+  distinguish hiding a recommendation, removing its criterion, and restoring it.
+- Tag action titles display each name once on a separate line when a translation
+  differs from the original. Copying the original name still uses the site value.
+
+The follow-up passed the catalog check, all 37 catalog-checker tests, and
+`git diff --check`. Standalone AAPT2 compilation passed for the 73 changed
+resource XML files. The follow-up did not run Gradle, Robolectric, or a device.
+
+## December 8–9, 2026
 
 This audit covers English and all twelve existing UI translations. The source
 baseline is `c4a6022f8f23c31ea143059374e144028e5e3438`. Resource contracts and

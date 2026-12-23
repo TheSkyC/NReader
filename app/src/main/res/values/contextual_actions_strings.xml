@@ -3,12 +3,12 @@
     <string name="context_gallery_actions">More gallery actions</string>
     <string name="context_read">Read</string>
     <string name="context_local_favorites">Manage local favorites</string>
-    <string name="context_online_favorites">Retry online favorite check</string>
+    <string name="context_online_favorites">Check online favorite status again</string>
     <string name="context_online_favorites_checking">Checking online favorite status…</string>
     <string name="context_download_task">View download task</string>
     <string name="context_local_files">View local files</string>
     <string name="context_state_failed">Could not load or update this item. Try again.</string>
-    <string name="context_progress_failed">Could not load reading progress. Retry Read or choose to start from the beginning.</string>
+    <string name="context_progress_failed">Could not load your saved reading position. Try again or start from the beginning.</string>
     <string name="context_account_changed">Account changed. Reopen this menu.</string>
     <string name="context_missing_page">This page is missing from the local copy. Read online, start from the beginning, or check and repair local files.</string>
     <string name="context_read_online">Read online</string>

@@ -6,10 +6,10 @@
     <string name="context_local_rule">Задать локальное правило</string>
     <string name="context_clear_rule">Удалить правило</string>
     <string name="context_view_results">Показать результаты</string>
-    <string name="context_online_blocklist">Онлайн-список блокировки</string>
-    <string name="context_block_tag">Добавить в онлайн-список блокировки</string>
-    <string name="context_unblock_tag">Удалить из онлайн-списка блокировки</string>
+    <string name="context_online_blocklist">Сетевой список блокировки</string>
+    <string name="context_block_tag">Добавить в сетевой список блокировки</string>
+    <string name="context_unblock_tag">Удалить из сетевого списка блокировки</string>
     <string name="context_rule_state" formatted="true">Локальное правило: %1$s</string>
-    <string name="context_tag_search_conflict">Активные фильтры исключают этот тег. Измените этот поиск, чтобы выбрать способ его использования.</string>
+    <string name="context_tag_search_conflict">Текущие фильтры исключают этот тег. Измените запрос, чтобы указать, как его использовать.</string>
     <string name="context_edit_this_search">Изменить этот поиск</string>
 </resources>
