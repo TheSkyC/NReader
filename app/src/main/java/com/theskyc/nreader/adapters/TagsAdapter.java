@@ -168,13 +168,11 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull final TagsAdapter.ViewHolder holder, int position) {
         TagActionMenu.clear(holder.master);
-        TagActionMenu.clear(holder.rule);
         TagRowPages.Row row = rows.get(position);
         if (row == null) {
             holder.title.setText(null);
             holder.count.setText(null);
             holder.imgView.setImageDrawable(null);
-            holder.rule.setEnabled(false);
             holder.master.setOnClickListener(null);
             holder.master.setOnLongClickListener(null);
             holder.master.setClickable(false);
@@ -187,7 +185,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         holder.master.setFocusable(true);
         holder.master.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         final Tag ent = row.tag;
-        holder.rule.setEnabled(true);
         String canonical = ent.getName().isEmpty() ? Integer.toString(ent.getId()) : ent.getName();
         holder.title.setText(TagLabel.format(holder.title, canonical, row.displayName));
         holder.count.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getCount()));
@@ -210,16 +207,11 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             R.string.context_tag_actions, (view, touchX) -> {
                 if (canAct()) TagActionMenu.show(view, ent, row.displayName, true, tagMode == TagMode.ONLINE);
             });
-        holder.rule.setVisibility(tagMode == TagMode.ONLINE ? View.GONE : View.VISIBLE);
-        holder.rule.setOnClickListener(view -> {
-            if (canAct()) TagActionMenu.editRule(view, ent, row.displayName);
-        });
         TagStatus status = tagMode == TagMode.ONLINE ? TagStatus.AVOIDED : ent.getStatus();
         int statusLabel = tagMode == TagMode.ONLINE ? R.string.tag_rule_online_blocked
             : status == TagStatus.ACCEPTED ? R.string.tag_rule_accepted
             : status == TagStatus.AVOIDED ? R.string.tag_rule_avoided : R.string.tag_rule_unset;
         ViewCompat.setStateDescription(holder.master, context.getString(statusLabel));
-        holder.rule.setText(context.getString(R.string.context_rule_state, context.getString(statusLabel)));
         updateLogo(holder.imgView, status);
     }
 
@@ -263,7 +255,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         final ImageView imgView;
         final TextView title, count;
         final ConstraintLayout master;
-        final android.widget.Button rule;
 
         ViewHolder(View v) {
             super(v);
@@ -271,7 +262,6 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             title = v.findViewById(R.id.title);
             count = v.findViewById(R.id.count);
             master = v.findViewById(R.id.master_layout);
-            rule = v.findViewById(R.id.tag_rule);
         }
     }
 

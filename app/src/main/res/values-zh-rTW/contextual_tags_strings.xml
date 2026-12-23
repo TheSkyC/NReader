@@ -5,7 +5,7 @@
     <string name="context_copy_tag">複製原名</string>
     <string name="context_local_rule">設定本機標籤規則</string>
     <string name="context_clear_rule">清除規則</string>
-    <string name="context_view_results">查看結果</string>
+    <string name="context_view_results">查看作品</string>
     <string name="context_online_blocklist">線上封鎖清單</string>
     <string name="context_block_tag">加入線上封鎖清單</string>
     <string name="context_unblock_tag">移出線上封鎖清單</string>
