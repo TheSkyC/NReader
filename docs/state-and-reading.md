@@ -91,10 +91,12 @@ current page. Initial bookmark lookup cannot replace an action's error message.
 
 ## Gallery title and comment actions
 
-When collapsed, the detail header aligns the title and metadata column with
-the cover. The title wraps within its available space and ends with an ellipsis
-if it does not fit. Tapping a truncated title expands it in place and moves
-the content below it down. Tapping it again collapses the title.
+The language flag and gallery ID sit below the cover. They share a row when
+there is room and stack when the ID needs more space. The ID remains tappable
+to copy it. When collapsed, the title uses the space beside the cover and its
+metadata and ends with an ellipsis if it does not fit. Tapping the title expands
+it in place. The lines beside the cover keep the same width and wrapping; the
+remaining lines use the full width below the metadata. Tapping again collapses it.
 
 Long-pressing the toolbar title opens its action menu. Copy title always applies.
 Copy gallery ID appears for a gallery with a server identity, and Share link

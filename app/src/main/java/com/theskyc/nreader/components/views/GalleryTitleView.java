@@ -1,23 +1,26 @@
 package com.theskyc.nreader.components.views;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.View;
-import android.view.ViewGroup;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.appcompat.widget.AppCompatTextView;
 import androidx.core.widget.TextViewCompat;
 
-import com.theskyc.nreader.R;
+import java.util.Arrays;
 
 public final class GalleryTitleView extends AppCompatTextView {
     private boolean expanded;
+    private int coverInset;
+    private int coverBlockHeight;
+    private StaticLayout expandedLayout;
 
     public GalleryTitleView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -35,11 +38,36 @@ public final class GalleryTitleView extends AppCompatTextView {
         requestLayout();
     }
 
+    boolean isExpanded() {
+        return expanded;
+    }
+
+    void setCoverExclusion(int inset, int height) {
+        if (coverInset == inset && coverBlockHeight == height) return;
+        coverInset = inset;
+        coverBlockHeight = height;
+        if (expanded) {
+            forceLayout();
+            invalidate();
+        }
+    }
+
+    Layout getDisplayedLayout() {
+        return expanded ? expandedLayout : getLayout();
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec) - getCompoundPaddingLeft() - getCompoundPaddingRight();
         int height = MeasureSpec.getSize(heightMeasureSpec) - getCompoundPaddingTop() - getCompoundPaddingBottom();
-        if (!expanded && width > 0 && height > 0 && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+        if (expanded && width > 0) {
+            expandedLayout = layoutAroundCover(width);
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),
+                expandedLayout.getHeight() + getCompoundPaddingTop() + getCompoundPaddingBottom());
+            return;
+        }
+        expandedLayout = null;
+        if (width > 0 && height > 0 && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             int lines = fittingLines(width, height);
             if (getMaxLines() != lines) setMaxLines(lines);
         }
@@ -47,19 +75,10 @@ public final class GalleryTitleView extends AppCompatTextView {
     }
 
     private int fittingLines(int width, int height) {
-        CharSequence title = getText();
-        StaticLayout.Builder builder = StaticLayout.Builder.obtain(title, 0, title.length(), getPaint(), width)
-            .setTextDirection(TextViewCompat.getTextMetricsParams(this).getTextDirection())
-            .setBreakStrategy(getBreakStrategy())
-            .setHyphenationFrequency(getHyphenationFrequency())
-            .setLineSpacing(getLineSpacingExtra(), getLineSpacingMultiplier())
-            .setIncludePad(getIncludeFontPadding())
+        StaticLayout text = newLayout(width)
             .setEllipsize(getEllipsize())
-            .setMaxLines(Math.max(1, height / Math.max(1, getLineHeight()) + 1));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            builder.setUseLineSpacingFromFallbacks(isFallbackLineSpacing());
-        }
-        StaticLayout text = builder.build();
+            .setMaxLines(Math.max(1, height / Math.max(1, getLineHeight()) + 1))
+            .build();
         int lines = text.getLineCount();
         if (text.getHeight() > height) {
             do {
@@ -69,10 +88,67 @@ public final class GalleryTitleView extends AppCompatTextView {
         return Math.max(1, lines);
     }
 
+    private StaticLayout layoutAroundCover(int width) {
+        if (coverInset <= 0 || coverInset >= width) return newLayout(width).build();
+        int exclusionHeight = Math.max(1, coverBlockHeight - getCompoundPaddingTop());
+        StaticLayout narrow = newLayout(width - coverInset).build();
+        int besideCover = narrow.getLineForVertical(exclusionHeight - 1) + 1;
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        // A trailing zero lets every line below the cover use the full width.
+        while (true) {
+            int[] insets = new int[besideCover + 1];
+            Arrays.fill(insets, 0, besideCover, coverInset);
+            StaticLayout wrapped = newLayout(width)
+                .setIndents(rtl ? null : insets, rtl ? insets : null)
+                .build();
+            if (besideCover >= wrapped.getLineCount() || wrapped.getLineTop(besideCover) >= exclusionHeight) {
+                return wrapped;
+            }
+            besideCover++;
+        }
+    }
+
+    private StaticLayout.Builder newLayout(int width) {
+        CharSequence title = getText();
+        StaticLayout.Builder builder = StaticLayout.Builder.obtain(title, 0, title.length(), getPaint(), width)
+            .setTextDirection(TextViewCompat.getTextMetricsParams(this).getTextDirection())
+            .setBreakStrategy(getBreakStrategy())
+            .setHyphenationFrequency(getHyphenationFrequency())
+            .setLineSpacing(getLineSpacingExtra(), getLineSpacingMultiplier())
+            .setIncludePad(getIncludeFontPadding());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            builder.setUseLineSpacingFromFallbacks(isFallbackLineSpacing());
+        }
+        return builder;
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (expandedLayout == null) {
+            super.onDraw(canvas);
+            return;
+        }
+        getPaint().setColor(getCurrentTextColor());
+        getPaint().drawableState = getDrawableState();
+        int saved = canvas.save();
+        canvas.translate(getCompoundPaddingLeft(), getCompoundPaddingTop());
+        expandedLayout.draw(canvas);
+        canvas.restoreToCount(saved);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (expanded && event.getActionMasked() == MotionEvent.ACTION_DOWN && event.getY() < coverBlockHeight) {
+            float fromCoverSide = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - event.getX() : event.getX();
+            if (fromCoverSide < coverInset) return false;
+        }
+        return super.onTouchEvent(event);
+    }
+
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        Layout text = getLayout();
+        Layout text = getDisplayedLayout();
         int lastLine = text == null ? -1 : text.getLineCount() - 1;
         boolean truncated = lastLine >= 0 && text.getEllipsisCount(lastLine) > 0;
         setClickable(expanded || truncated);
@@ -99,11 +175,7 @@ public final class GalleryTitleView extends AppCompatTextView {
 
     private void setExpanded(boolean expanded) {
         this.expanded = expanded;
-        if (expanded) setMaxLines(Integer.MAX_VALUE);
-        View column = (View) getParent();
-        ViewGroup.LayoutParams params = column.getLayoutParams();
-        params.height = expanded ? ViewGroup.LayoutParams.WRAP_CONTENT
-            : getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height);
-        column.setLayoutParams(params);
+        requestLayout();
+        invalidate();
     }
 }

@@ -7,10 +7,9 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <LinearLayout
+    <com.theskyc.nreader.components.views.GalleryDetailHeading
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content">
 
         <ImageView
             android:id="@+id/gallery_cover"
@@ -19,57 +18,40 @@
             android:contentDescription="@string/gallery_cover"
             android:scaleType="fitCenter" />
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="@dimen/gallery_detail_cover_height"
-            android:layout_marginStart="16dp"
-            android:layout_weight="1"
-            android:minHeight="@dimen/gallery_detail_cover_height"
-            android:orientation="vertical">
+        <ImageView
+            android:id="@+id/gallery_shell_language"
+            android:layout_width="24dp"
+            android:layout_height="18dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/unknown_language"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
 
-            <com.theskyc.nreader.components.views.GalleryTitleView
-                android:id="@+id/gallery_title"
-                style="@style/TextAppearance.Material3.TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textSize="20sp" />
+        <TextView
+            android:id="@+id/id_num"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="?attr/selectableItemBackground"
+            android:focusable="true"
+            android:gravity="end|center_vertical"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ImageView
-                    android:id="@+id/gallery_shell_language"
-                    android:layout_width="24dp"
-                    android:layout_height="18dp"
-                    android:layout_marginEnd="8dp"
-                    android:contentDescription="@string/unknown_language"
-                    android:scaleType="fitCenter"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/id_num"
-                    style="@style/TextAppearance.Material3.BodyMedium"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackground"
-                    android:ellipsize="end"
-                    android:focusable="true"
-                    android:gravity="end|center_vertical"
-                    android:maxLines="2"
-                    android:minWidth="48dp"
-                    android:minHeight="48dp"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
-
-        </LinearLayout>
-    </LinearLayout>
+        <com.theskyc.nreader.components.views.GalleryTitleView
+            android:id="@+id/gallery_title"
+            style="@style/TextAppearance.Material3.TitleLarge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:breakStrategy="simple"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:textSize="20sp" />
+    </com.theskyc.nreader.components.views.GalleryDetailHeading>
 
     <LinearLayout
         android:id="@+id/gallery_load_error"
