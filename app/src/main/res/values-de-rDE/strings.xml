@@ -395,8 +395,8 @@
     <string name="resume_from_page">Mit Seite %d fortsetzen</string>
     <string name="new_beta_version_found">Neue Beta-Version gefunden</string>
     <string name="check_beta_releases">Nach Beta-Versionen suchen</string>
-    <string name="page_range">Seitenbereich:</string>
-    <string name="upload_time">Uploadzeit:</string>
+    <string name="page_range">Seitenbereich</string>
+    <string name="upload_time">Uploadzeit</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">Von Zeit:</string>

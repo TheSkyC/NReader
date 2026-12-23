@@ -189,9 +189,9 @@
                 android:title="@string/ignore_tags"
                 app:iconSpaceReserved="false" />
             <com.theskyc.nreader.components.views.MaterialSliderPreference
-                android:defaultValue="10"
+                android:defaultValue="@integer/search_suggestions_default_count"
                 android:key="@string/preference_key_favorite_limit"
-                android:max="20"
+                android:max="@integer/search_suggestions_max_count"
                 android:summary="@string/popular_tag_count"
                 android:title="@string/settings_popular_tags"
                 app:iconSpaceReserved="false" />

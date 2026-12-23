@@ -2,7 +2,6 @@ package com.theskyc.nreader;
 
 import android.os.Looper;
 import android.view.View;
-import android.graphics.Rect;
 
 import com.theskyc.nreader.components.widgets.ChipTag;
 import com.theskyc.nreader.components.views.ContextActionSheet;
@@ -23,9 +22,7 @@ final class SearchUiTestSupport {
     }
 
     static void removeTag(ChipTag chip) {
-        View anchor = open(chip);
-        java.util.List<com.google.android.material.button.MaterialButton> actions = ContextMenuTestSupport.actions(anchor);
-        assertTrue(actions.get(actions.size() - 1).performClick());
+        selectStatus(chip, 0);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
@@ -35,17 +32,12 @@ final class SearchUiTestSupport {
         root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
         root.layout(0, 0, 1080, 1920);
-        if (chip.getGlobalVisibleRect(new Rect())) {
-            assertTrue(chip.performLongClick());
-            return chip;
-        }
-        // State tests also edit collapsed groups; use the visible selector host.
+        // The selector also serves conditions whose source chip is outside the viewport.
         View anchor = activity.findViewById(R.id.toolbar);
         boolean editable = chip.getTag().getType() != TagType.CATEGORY && chip.getTag().getType() != TagType.LANGUAGE;
         ReflectionHelpers.callInstanceMethod(activity, "showTagStatusDialog",
             ReflectionHelpers.ClassParameter.from(View.class, anchor),
             ReflectionHelpers.ClassParameter.from(ChipTag.class, chip),
-            ReflectionHelpers.ClassParameter.from(boolean.class, editable),
             ReflectionHelpers.ClassParameter.from(boolean.class, editable));
         return anchor;
     }

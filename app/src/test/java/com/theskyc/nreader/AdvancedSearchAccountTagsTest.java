@@ -52,6 +52,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.HttpUrl;
@@ -185,7 +186,6 @@ public class AdvancedSearchAccountTagsTest {
             ReflectionHelpers.callInstanceMethod(activity, "showTagStatusDialog",
                 ReflectionHelpers.ClassParameter.from(View.class, anchor),
                 ReflectionHelpers.ClassParameter.from(ChipTag.class, merged),
-                ReflectionHelpers.ClassParameter.from(boolean.class, true),
                 ReflectionHelpers.ClassParameter.from(boolean.class, true));
             View include = ContextMenuTestSupport.actions(anchor).get(1);
             settings.edit().putBoolean(setting, false).commit();
@@ -553,13 +553,41 @@ public class AdvancedSearchAccountTagsTest {
             neutral = chip(group, MANUAL_ID);
             assertNotNull(neutral);
             assertEquals(TagStatus.DEFAULT, neutral.getTag().getStatus());
-            assertTrue(chip(group, AUTOMATIC_ID) == null);
+            assertEquals(TagStatus.DEFAULT, chip(group, AUTOMATIC_ID).getTag().getStatus());
             replaceBlacklist(Arrays.asList(
                 new Tag("manual selection", 100000, MANUAL_ID, TagType.TAG, TagStatus.DEFAULT),
                 new Tag("automatic selection", 1, AUTOMATIC_ID, TagType.TAG, TagStatus.DEFAULT)));
             awaitBlacklist(activity);
             assertEquals(TagStatus.DEFAULT, neutral.getTag().getStatus());
-            assertTrue(chip(group, AUTOMATIC_ID) == null);
+            assertEquals(TagStatus.DEFAULT, chip(group, AUTOMATIC_ID).getTag().getStatus());
+        }
+    }
+
+    @Test public void lazyCandidatesPreserveAccountExclusionsUntilTheirRevisionChanges() throws Exception {
+        int artistId = 58003;
+        Tag artist = new Tag("artist fixture", 1_000_000_000, artistId, TagType.ARTIST, TagStatus.DEFAULT);
+        Queries.TagTable.insert(artist);
+        replaceBlacklist(Collections.singletonList(artist));
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            ViewGroup artists = activity.findViewById(R.id.artist_group);
+            awaitBlacklist(activity);
+            ChipTag chip = chip(artists, artistId);
+            assertNotNull(chip);
+            assertEquals(TagStatus.AVOIDED, chip.getTag().getStatus());
+
+            activity.findViewById(R.id.artist_header).performClick();
+            ExecutorService loader = ReflectionHelpers.getField(activity, "tagLoader");
+            loader.submit(() -> {}).get(5, TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(TagStatus.AVOIDED, chip.getTag().getStatus());
+            assertEquals(View.GONE, chip.getVisibility());
+
+            replaceBlacklist(Collections.emptyList());
+            awaitBlacklist(activity);
+            assertEquals(chip, chip(artists, artistId));
+            assertEquals(TagStatus.DEFAULT, chip.getTag().getStatus());
+            assertEquals(View.VISIBLE, chip.getVisibility());
         }
     }
 

@@ -12,4 +12,8 @@
         android:icon="@drawable/ic_filter_list"
         android:title="@string/search_show_filters"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/search_saved_plans"
+        android:title="@string/search_editor_saved"
+        app:showAsAction="never" />
 </menu>

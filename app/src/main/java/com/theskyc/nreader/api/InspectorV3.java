@@ -305,7 +305,9 @@ public class InspectorV3 extends Thread implements Parcelable {
         inspector.submittedSearch = submittedSearch;
         inspector.custom = tags != null;
         inspector.tags = inspector.custom ? new HashSet<>(tags) : getDefaultTags();
-        inspector.tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
+        if (!submittedSearch && inspector.custom) {
+            inspector.tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
+        }
         if (accountSelection != null) {
             inspector.applyAccountTags(accountSelection.scope, accountSelection.tags);
         } else if (!submittedSearch && !inspector.custom) {
@@ -483,6 +485,15 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public String getSearchQuery() {
         return query;
+    }
+
+    @Nullable
+    public Ranges getSearchRanges() {
+        return ranges == null ? null : new Ranges(ranges);
+    }
+
+    public boolean hasCurrentAccountTagScope() {
+        return accountTagScope != null && isAccountTagScopeCurrent();
     }
 
     public void initialize(Context context, InspectorResponse response) {

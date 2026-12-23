@@ -343,6 +343,24 @@ chips and handles automatic account exclusions through the existing scoped path.
 Choosing Include explicitly overrides that condition for this query. Browsing
 and editing leave persistent rules, account blocks, and global preferences intact.
 
+The search editor shows explicit conditions separately from automatically
+applied rules and suggestions. When reopening a search, the editor shows its
+carried-over conditions before the background tag lookup finishes. Suggestions
+load for the current category and are reused when switching back to it in the
+same editor. Manage adjusts the shared per-category suggestion limit or turns
+the card off. A zero limit hides the card and skips suggestion reads; only the
+search settings can re-enable it. The limit does not affect the current draft,
+automatic rules, or manual tag entry. The filters card distinguishes
+unrestricted fields from selected values and always shows the current sort
+order. The toolbar toggles between
+history and filters; a dot on the filter icon indicates explicit tag or range
+conditions in the draft. Hiding
+an automatic suggestion stores its typed tag identity on the device and clears
+its explicit condition in the current draft. Undo restores both. Manage can
+restore one or all hidden suggestions without adding any condition.
+Hidden tags are still available through the tag picker. Hiding a suggestion
+leaves persistent and account rules intact.
+
 ## Backups
 
 Version 4 exports `TagRules` rows with `idTag`, `name`, `type`, and

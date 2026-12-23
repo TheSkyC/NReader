@@ -4,28 +4,37 @@ import android.app.Application;
 import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Looper;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Filterable;
+import android.widget.ListView;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 
 import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.components.widgets.ChipTag;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.settings.TagV2;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.search.SearchView;
+import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.Test;
@@ -106,7 +115,7 @@ public class SearchTagEntryTest {
                     root.layout(0, 0, size[0], size[1]);
                     assertTrue("search content extends below the viewport", content.getBottom() <= root.getHeight());
                     assertTrue("search action extends below the viewport",
-                        content.getTop() + actions.getBottom() <= root.getHeight());
+                    content.getTop() + actions.getBottom() <= root.getHeight());
                     assertTrue("filter list needs room to scroll", groups.getHeight() > 0);
                 }
             }
@@ -182,6 +191,8 @@ public class SearchTagEntryTest {
                 assertEquals(TagStatus.AVOIDED, ((ChipTag) restoredGroup.getChildAt(0)).getTag().getStatus());
                 Ranges restoredRanges = ReflectionHelpers.getField(restored, "ranges");
                 assertEquals("pages:>=20 uploaded:<=2w", restoredRanges.toQuery());
+                assertEquals("Page range · ≥ 20", ((TextView) restored.findViewById(R.id.search_pages_toggle)).getText().toString());
+                assertEquals("Upload time · ≤ 2 weeks", ((TextView) restored.findViewById(R.id.search_upload_toggle)).getText().toString());
                 View pageRange = restored.findViewById(R.id.page_range);
                 assertEquals("20", ((android.widget.Button) pageRange.findViewById(R.id.fromButton)).getText().toString());
                 ViewGroup summary = restored.findViewById(R.id.search_selected_filters);
@@ -192,6 +203,7 @@ public class SearchTagEntryTest {
                 assertTrue(((Chip) summary.getChildAt(0)).performCloseIconClick());
                 assertEquals(Ranges.UNDEFINED, restoredRanges.getFromPage());
                 assertEquals("uploaded:<=2w", restoredRanges.toQuery());
+                assertUnrestrictedRow(restored, R.id.search_pages_toggle, R.string.page_range);
                 assertEquals(restored.getString(R.string.search_range_any),
                     ((android.widget.Button) pageRange.findViewById(R.id.fromButton)).getText().toString());
             }
@@ -214,9 +226,19 @@ public class SearchTagEntryTest {
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.groups).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.recycler).getVisibility());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.search_actions).getVisibility());
+                assertUnrestrictedRow(activity, R.id.language_header, R.string.languages);
+                assertUnrestrictedRow(activity, R.id.search_pages_toggle, R.string.page_range);
+                assertUnrestrictedRow(activity, R.id.search_upload_toggle, R.string.upload_time);
+                assertUnrestrictedRow(activity, R.id.category_header, R.string.categories);
+                TextView sort = activity.findViewById(R.id.search_sort);
+                SortType order = ReflectionHelpers.getField(activity, "sortType");
+                assertEquals(activity.getString(R.string.search_editor_label_value,
+                    activity.getString(R.string.search_editor_sort), activity.getString(order.getNameId())),
+                    sort.getText().toString());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.tag_group).getVisibility());
-                activity.findViewById(R.id.tag_header).performClick();
+                activity.findViewById(R.id.artist_header).performClick();
                 assertEquals(View.GONE, activity.findViewById(R.id.tag_group).getVisibility());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.artist_group).getVisibility());
                 activity.findViewById(R.id.tag_header).performClick();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.tag_group).getVisibility());
                 View pageRange = activity.findViewById(R.id.page_range);
@@ -235,7 +257,7 @@ public class SearchTagEntryTest {
         }
     }
 
-    @Test public void tappingTagCyclesStatusWithoutChangingChipWidth() throws Exception {
+    @Test public void addingAndEditingTagPreservesChipWidth() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);
         app.getSharedPreferences("Settings", 0).edit()
@@ -259,12 +281,61 @@ public class SearchTagEntryTest {
                 assertTrue(chip.performClick());
                 assertEquals(TagStatus.ACCEPTED, chip.getTag().getStatus());
                 assertEquals(defaultWidth, measureChipWidth(chip));
-                assertTrue(chip.performClick());
+                SearchUiTestSupport.selectStatus(chip, 2);
                 assertEquals(TagStatus.AVOIDED, chip.getTag().getStatus());
                 assertEquals(defaultWidth, measureChipWidth(chip));
-                assertTrue(chip.performClick());
+                SearchUiTestSupport.selectStatus(chip, 0);
                 assertEquals(TagStatus.DEFAULT, chip.getTag().getStatus());
                 assertEquals(defaultWidth, measureChipWidth(chip));
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    @Test public void hidingSuggestedTagClearsConditionAndPersistsAcrossEditorInstances() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        app.getSharedPreferences("Settings", 0).edit()
+            .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Queries.TagTable.insert(new Tag("Candidate fixture", 100, 501005, TagType.TAG, TagStatus.DEFAULT));
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                SearchActivity activity = controller.get();
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() > 0);
+                ChipTag candidate = (ChipTag) candidates.getChildAt(0);
+                assertTrue(candidate.performClick());
+                ViewGroup conditions = activity.findViewById(R.id.search_selected_filters);
+                assertEquals(1, conditions.getChildCount());
+
+                ReflectionHelpers.callInstanceMethod(activity, "hideCandidate",
+                    ReflectionHelpers.ClassParameter.from(ChipTag.class, candidate));
+                assertEquals(TagStatus.DEFAULT, candidate.getTag().getStatus());
+                assertEquals(0, conditions.getChildCount());
+                assertEquals(View.GONE, candidate.getVisibility());
+
+                ReflectionHelpers.callInstanceMethod(activity, "undoCandidateHide",
+                    ReflectionHelpers.ClassParameter.from(String.class, "3:501005"),
+                    ReflectionHelpers.ClassParameter.from(TagStatus.class, TagStatus.ACCEPTED),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, true));
+                assertEquals(TagStatus.ACCEPTED, candidate.getTag().getStatus());
+                assertEquals(View.VISIBLE, candidate.getVisibility());
+                ReflectionHelpers.callInstanceMethod(activity, "hideCandidate",
+                    ReflectionHelpers.ClassParameter.from(ChipTag.class, candidate));
+            }
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                ViewGroup candidates = controller.get().findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() > 0);
+                assertEquals(View.GONE, candidates.getChildAt(0).getVisibility());
+                AlertDialog dialog = openTagDialog(controller.get());
+                AppCompatAutoCompleteTextView entry = dialog.findViewById(R.id.edit);
+                entry.setText("Candidate fixture", false);
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                ViewGroup conditions = controller.get().findViewById(R.id.search_selected_filters);
+                await(() -> conditions.getChildCount() == 1);
+                assertEquals(View.GONE, candidates.getChildAt(0).getVisibility());
             }
         } finally {
             Queries.setDb(null);
@@ -288,19 +359,17 @@ public class SearchTagEntryTest {
                 activity.onOptionsItemSelected(popup.getMenu().findItem(R.id.view_groups));
                 ChipTag chip = (ChipTag) group.getChildAt(0);
                 View decor = activity.getWindow().getDecorView();
+                activity.findViewById(R.id.search_page).setMinimumHeight(1600);
                 layoutSearch(decor);
                 int[] position = new int[2];
                 chip.getLocationOnScreen(position);
                 int originalY = position[1];
-                TagStatus[] states = {TagStatus.ACCEPTED, TagStatus.AVOIDED, TagStatus.DEFAULT};
-                for (TagStatus state : states) {
-                    assertTrue(chip.performClick());
-                    layoutSearch(decor);
-                    decor.getViewTreeObserver().dispatchOnPreDraw();
-                    chip.getLocationOnScreen(position);
-                    assertEquals(state, chip.getTag().getStatus());
-                    assertEquals(originalY, position[1]);
-                }
+                assertTrue(chip.performClick());
+                layoutSearch(decor);
+                decor.getViewTreeObserver().dispatchOnPreDraw();
+                chip.getLocationOnScreen(position);
+                assertEquals(TagStatus.ACCEPTED, chip.getTag().getStatus());
+                assertEquals(originalY, position[1]);
             }
         } finally {
             Queries.setDb(null);
@@ -309,8 +378,8 @@ public class SearchTagEntryTest {
 
     private static void layoutSearch(View decor) {
         decor.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY));
-        decor.layout(0, 0, 1080, 500);
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, 1080, 1080);
     }
 
     @Test public void tappingCategoryTagCyclesOnlySupportedStatuses() throws Exception {
@@ -347,7 +416,7 @@ public class SearchTagEntryTest {
         return chip.getMeasuredWidth();
     }
 
-    @Test public void activeFiltersRemainVisibleAndReachableInHistoryMode() throws Exception {
+    @Test public void toolbarIndicatesActiveFiltersOnlyInHistoryMode() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);
         app.getSharedPreferences("Settings", 0).edit()
@@ -360,29 +429,245 @@ public class SearchTagEntryTest {
                 ViewGroup group = activity.findViewById(R.id.tag_group);
                 await(() -> group.getChildCount() > 0);
 
-                android.widget.PopupMenu popup = new android.widget.PopupMenu(activity, activity.findViewById(R.id.toolbar));
-                activity.onCreateOptionsMenu(popup.getMenu());
-                activity.onOptionsItemSelected(popup.getMenu().findItem(R.id.view_groups));
+                InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
+                Menu menu = searchBar.getMenu();
+                String filters = activity.getString(R.string.search_show_filters);
+                String history = activity.getString(R.string.search_editor_history);
+                assertFilterAction(menu, filters, R.drawable.ic_filter_list);
+                assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 activity.findViewById(R.id.tag_header).performClick();
                 SearchUiTestSupport.selectStatus((ChipTag) group.getChildAt(0), 2);
+                assertFilterAction(menu, history, R.drawable.ic_close);
 
-                activity.onOptionsItemSelected(popup.getMenu().findItem(R.id.view_groups));
-                View activeFilters = activity.findViewById(R.id.search_active_filters);
-                assertEquals(View.VISIBLE, activeFilters.getVisibility());
-                assertEquals(activity.getString(R.string.search_filter_section_count,
-                    activity.getString(R.string.search_show_filters), 1),
-                    ((android.widget.Button) activeFilters).getText().toString());
+                assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
+                assertFilterAction(menu, activity.getString(R.string.search_filter_section_count, filters, 1),
+                    R.drawable.ic_filter_list_active);
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.recycler).getVisibility());
                 assertEquals(View.GONE, activity.findViewById(R.id.groups).getVisibility());
 
-                activeFilters.performClick();
-                assertEquals(View.GONE, activeFilters.getVisibility());
+                assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 assertEquals(View.GONE, activity.findViewById(R.id.recycler).getVisibility());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.groups).getVisibility());
+                assertFilterAction(menu, history, R.drawable.ic_close);
+                ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
+                assertTrue(((Chip) selected.getChildAt(0)).performCloseIconClick());
+                assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
+                assertFilterAction(menu, filters, R.drawable.ic_filter_list);
             }
         } finally {
             Queries.setDb(null);
         }
+    }
+
+    private static void assertFilterAction(Menu menu, String title, int icon) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(32, TimeUnit.MILLISECONDS);
+        MenuItem item = menu.findItem(R.id.view_groups);
+        assertNotNull(item);
+        assertEquals(title, item.getTitle().toString());
+        assertEquals(icon, Shadows.shadowOf(item.getIcon()).getCreatedFromResId());
+    }
+
+    @Test public void returnedConditionsRenderBeforeTheCatalogAndDoNotReappearAfterClearing() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Queries.TagTable.insert(new Tag("fixture", 100, 501002, TagType.TAG, TagStatus.DEFAULT));
+            ArrayList<Tag> carried = new ArrayList<>();
+            carried.add(new Tag("fixture", 100, 501002, TagType.TAG, TagStatus.ACCEPTED));
+            Ranges ranges = new Ranges();
+            ranges.setFromPage(20);
+            Intent intent = SearchActivity.editorIntent(app, "", carried, ranges, SortType.RECENT_ALL_TIME, false);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, intent)) {
+                SearchActivity activity = controller.get();
+                ExecutorService loader = ReflectionHelpers.getField(activity, "tagLoader");
+                CountDownLatch release = new CountDownLatch(1);
+                loader.submit(() -> {
+                    release.await();
+                    return null;
+                });
+                try {
+                    controller.setup();
+                    assertFalse(activity.findViewById(R.id.tag_add).isEnabled());
+                    ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
+                    assertEquals(2, selected.getChildCount());
+                    Chip condition = (Chip) selected.getChildAt(1);
+                    assertTrue(condition.getText().toString().contains("fixture"));
+                    assertTrue(condition.performCloseIconClick());
+                    assertEquals(1, selected.getChildCount());
+                } finally {
+                    release.countDown();
+                }
+                await(() -> activity.findViewById(R.id.tag_add).isEnabled());
+                ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
+                assertEquals(1, selected.getChildCount());
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                assertEquals(1, candidates.getChildCount());
+                assertEquals(TagStatus.DEFAULT, ((ChipTag) candidates.getChildAt(0)).getTag().getStatus());
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    @Test public void suggestionsLoadForTheSelectedCategoryAndAreReused() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        app.getSharedPreferences("Settings", 0).edit()
+            .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Queries.TagTable.insert(new Tag("fixture tag", 1_000_000_000, 501001, TagType.TAG, TagStatus.DEFAULT));
+            Queries.TagTable.insert(new Tag("fixture artist", 1_000_000_000, 501002, TagType.ARTIST, TagStatus.DEFAULT));
+            Queries.TagTable.insert(new Tag("fixture character", 1_000_000_000, 501003, TagType.CHARACTER, TagStatus.DEFAULT));
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                SearchActivity activity = controller.get();
+                ViewGroup tags = activity.findViewById(R.id.tag_group);
+                ViewGroup artists = activity.findViewById(R.id.artist_group);
+                ViewGroup characters = activity.findViewById(R.id.character_group);
+                await(() -> tags.getChildCount() == 1);
+                assertEquals(0, artists.getChildCount());
+                assertEquals(0, characters.getChildCount());
+
+                activity.findViewById(R.id.artist_header).performClick();
+                await(() -> artists.getChildCount() == 1);
+                ChipTag artist = (ChipTag) artists.getChildAt(0);
+                assertEquals(501002, artist.getTag().getId());
+                activity.findViewById(R.id.tag_header).performClick();
+                activity.findViewById(R.id.artist_header).performClick();
+                assertEquals(View.VISIBLE, artists.getVisibility());
+                assertEquals(1, artists.getChildCount());
+                assertEquals(artist, artists.getChildAt(0));
+                assertEquals(0, characters.getChildCount());
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    @Test public void manageAdjustsTheSharedLimitAndTurnsOffSuggestionsWithoutClearingConditions() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        Global.setSearchSuggestionLimit(app, 1);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Queries.TagTable.insert(new Tag("first tag", 200, 501001, TagType.TAG, TagStatus.DEFAULT));
+            Queries.TagTable.insert(new Tag("second tag", 100, 501002, TagType.TAG, TagStatus.DEFAULT));
+            Intent intent = SearchActivity.editorIntent(app, "", new ArrayList<>(), null, SortType.RECENT_ALL_TIME, false);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, intent).setup()) {
+                SearchActivity activity = controller.get();
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() == 1);
+                setSuggestionLimitInManage(activity, 2);
+                assertEquals(2, Global.getSearchSuggestionLimit(app));
+                await(() -> candidates.getChildCount() == 2);
+                ChipTag selected = (ChipTag) candidates.getChildAt(1);
+                assertTrue(selected.performClick());
+                setSuggestionLimitInManage(activity, 1);
+                assertEquals(View.GONE, selected.getVisibility());
+                assertEquals(TagStatus.ACCEPTED, selected.getTag().getStatus());
+
+                AlertDialog manager = openSuggestionManager(activity);
+                assertTrue(manager.findViewById(R.id.search_suggestions_disable).performClick());
+                AlertDialog confirmation = (AlertDialog) ShadowDialog.getLatestDialog();
+                confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                assertEquals(1, Global.getSearchSuggestionLimit(app));
+                assertTrue(manager.isShowing());
+                assertTrue(manager.findViewById(R.id.search_suggestions_disable).performClick());
+                confirmation = (AlertDialog) ShadowDialog.getLatestDialog();
+                confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertFalse(manager.isShowing());
+                assertEquals(0, Global.getSearchSuggestionLimit(app));
+                assertEquals(View.GONE, activity.findViewById(R.id.search_suggestions_card).getVisibility());
+                assertEquals(1, ((ViewGroup) activity.findViewById(R.id.search_selected_filters)).getChildCount());
+
+                controller.recreate();
+                SearchActivity reopened = controller.get();
+                await(() -> reopened.findViewById(R.id.tag_add).isEnabled());
+                assertEquals(View.GONE, reopened.findViewById(R.id.search_suggestions_card).getVisibility());
+                java.util.Map<?, ?> requests = ReflectionHelpers.getField(reopened, "requestedCandidateLimits");
+                assertTrue(requests.isEmpty());
+                AlertDialog addTag = openTagDialog(reopened);
+                addTag.dismiss();
+
+                controller.pause();
+                Global.setSearchSuggestionLimit(app, 2);
+                controller.resume();
+                assertEquals(View.VISIBLE, reopened.findViewById(R.id.search_suggestions_card).getVisibility());
+                ViewGroup reopenedCandidates = reopened.findViewById(R.id.tag_group);
+                await(() -> reopenedCandidates.getChildCount() == 2);
+                ChipTag reopenedCondition = (ChipTag) reopenedCandidates.getChildAt(1);
+                assertEquals(TagStatus.ACCEPTED, reopenedCondition.getTag().getStatus());
+                assertEquals(View.VISIBLE, reopenedCondition.getVisibility());
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    @Test public void manageRestoresOneOrAllHiddenCandidatesWithoutAddingConditions() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        Global.setSearchSuggestionLimit(app, 2);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Queries.TagTable.insert(new Tag("first hidden", 200, 501001, TagType.TAG, TagStatus.DEFAULT));
+            Queries.TagTable.insert(new Tag("second hidden", 100, 501002, TagType.TAG, TagStatus.DEFAULT));
+            Intent intent = SearchActivity.editorIntent(app, "", new ArrayList<>(), null, SortType.RECENT_ALL_TIME, false);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, intent).setup()) {
+                SearchActivity activity = controller.get();
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() == 2);
+                ChipTag first = (ChipTag) candidates.getChildAt(0);
+                ChipTag second = (ChipTag) candidates.getChildAt(1);
+                assertTrue(first.performClick());
+                ReflectionHelpers.callInstanceMethod(activity, "hideCandidate",
+                    ReflectionHelpers.ClassParameter.from(ChipTag.class, first));
+                ReflectionHelpers.callInstanceMethod(activity, "hideCandidate",
+                    ReflectionHelpers.ClassParameter.from(ChipTag.class, second));
+
+                AlertDialog manager = openSuggestionManager(activity);
+                TextView hidden = manager.findViewById(R.id.search_suggestions_hidden);
+                AlertDialog hiddenList = openHiddenCandidates(manager, hidden);
+                ListView list = hiddenList.getListView();
+                assertEquals(2, list.getCount());
+                assertTrue(list.performItemClick(list.getAdapter().getView(0, null, list), 0, list.getItemIdAtPosition(0)));
+                AlertDialog restoreOne = (AlertDialog) ShadowDialog.getLatestDialog();
+                restoreOne.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertEquals(View.VISIBLE, first.getVisibility());
+                assertEquals(View.GONE, second.getVisibility());
+
+                hiddenList = openHiddenCandidates(manager, hidden);
+                assertEquals(1, hiddenList.getListView().getCount());
+                hiddenList.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+                assertEquals(View.VISIBLE, second.getVisibility());
+                assertFalse(hidden.isEnabled());
+                assertEquals(0, ((ViewGroup) activity.findViewById(R.id.search_selected_filters)).getChildCount());
+                manager.dismiss();
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    private static AlertDialog openSuggestionManager(SearchActivity activity) {
+        assertTrue(activity.findViewById(R.id.search_manage_candidates).performClick());
+        return (AlertDialog) ShadowDialog.getLatestDialog();
+    }
+
+    private static void setSuggestionLimitInManage(SearchActivity activity, int value) {
+        AlertDialog manager = openSuggestionManager(activity);
+        Slider slider = manager.findViewById(R.id.search_suggestions_limit);
+        slider.setValue(value);
+        manager.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    }
+
+    private static AlertDialog openHiddenCandidates(AlertDialog manager, TextView row) throws InterruptedException {
+        assertTrue(row.performClick());
+        await(() -> ShadowDialog.getLatestDialog() != manager
+            && ((AlertDialog) ShadowDialog.getLatestDialog()).getListView() != null
+            && ShadowDialog.getLatestDialog().isShowing());
+        return (AlertDialog) ShadowDialog.getLatestDialog();
     }
 
     @Test public void editingPageBoundsPreservesConflictingValuesUntilCorrected() throws Exception {
@@ -925,7 +1210,7 @@ public class SearchTagEntryTest {
         }
     }
 
-    @Test public void invalidNameShowsInlineErrorAndClearsOnEdit() throws Exception {
+    @Test public void tagEntryHasPaddedInputAndClearActionResetsInlineError() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
@@ -934,16 +1219,30 @@ public class SearchTagEntryTest {
                 AlertDialog dialog = openTagDialog(controller.get());
                 AppCompatAutoCompleteTextView entry = dialog.findViewById(R.id.edit);
                 TextInputLayout input = dialog.findViewById(R.id.autocomplete_input);
+                assertTrue(entry.getPaddingStart() > 0);
+                assertEquals(entry.getPaddingStart(), entry.getPaddingEnd());
+                assertEquals(TextInputLayout.END_ICON_CLEAR_TEXT, input.getEndIconMode());
                 entry.setText("   ", false);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 assertTrue(dialog.isShowing());
                 assertEquals(app.getString(R.string.search_tag_invalid_name), input.getError().toString());
-                entry.setText("valid tag", false);
+                assertTrue(input.findViewById(com.google.android.material.R.id.text_input_end_icon).performClick());
+                assertEquals("", entry.getText().toString());
                 assertNull(input.getError());
+                assertTrue(dialog.isShowing());
             }
         } finally {
             Queries.setDb(null);
         }
+    }
+
+    private static void assertUnrestrictedRow(SearchActivity activity, int rowId, int title) {
+        TextView row = activity.findViewById(rowId);
+        Spanned text = (Spanned) row.getText();
+        String unrestricted = activity.getString(R.string.search_tag_any);
+        assertEquals(activity.getString(R.string.search_editor_label_value, activity.getString(title), unrestricted),
+            text.toString());
+        assertEquals(1, text.getSpans(text.length() - unrestricted.length(), text.length(), ForegroundColorSpan.class).length);
     }
 
     private static void setSearchQuery(SearchActivity activity, String query, boolean submit) {

@@ -395,8 +395,8 @@
     <string name="resume_from_page">Riprendi da pagina %d</string>
     <string name="new_beta_version_found">Nuova versione beta trovata</string>
     <string name="check_beta_releases">Controlla versioni beta</string>
-    <string name="page_range">Intervallo pagine:</string>
-    <string name="upload_time">Tempo di caricamento:</string>
+    <string name="page_range">Intervallo pagine</string>
+    <string name="upload_time">Tempo di caricamento</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">Da tempo:</string>

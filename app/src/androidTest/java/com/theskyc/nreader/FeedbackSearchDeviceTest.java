@@ -277,8 +277,9 @@ public class FeedbackSearchDeviceTest {
         try {
             instrumentation.runOnMainSync(() -> {
                 activity.getWindow().setLayout(800, 600);
-                activity.findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
-                ((InlineSearchBar) activity.findViewById(R.id.toolbar)).show();
+                InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
+                assertTrue(searchBar.getMenu().performIdentifierAction(R.id.view_groups, 0));
+                searchBar.show();
             });
             SystemClock.sleep(1500);
             instrumentation.waitForIdleSync();
@@ -316,7 +317,8 @@ public class FeedbackSearchDeviceTest {
             instrumentation.runOnMainSync(() -> {
                 float density = activity.getResources().getDisplayMetrics().density;
                 activity.getWindow().setLayout(Math.round(300 * density), Math.round(230 * density));
-                activity.findViewById(R.id.search_actions).setVisibility(View.VISIBLE);
+                InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
+                assertTrue(searchBar.getMenu().performIdentifierAction(R.id.view_groups, 0));
                 activity.findViewById(R.id.search_page).setMinimumHeight(Math.round(480 * density));
                 FeedbackCenter.show(activity, new FeedbackMessage(message,
                     FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL, "device-scroll-error",
@@ -324,7 +326,7 @@ public class FeedbackSearchDeviceTest {
             });
             SystemClock.sleep(2000);
             instrumentation.waitForIdleSync();
-            NestedScrollView page = activity.findViewById(R.id.search_page_scroll);
+            NestedScrollView page = activity.findViewById(R.id.groups);
             AtomicReference<Rect> target = new AtomicReference<>();
             AtomicReference<ScrollView> scroll = new AtomicReference<>();
             instrumentation.runOnMainSync(() -> {

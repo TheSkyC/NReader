@@ -395,8 +395,8 @@
     <string name="resume_from_page">Возобновить со страницы %d</string>
     <string name="new_beta_version_found">Найдена новая бета-версия</string>
     <string name="check_beta_releases">Проверить наличие бета-релизов</string>
-    <string name="page_range">Диапазон страниц:</string>
-    <string name="upload_time">Время загрузки:</string>
+    <string name="page_range">Диапазон страниц</string>
+    <string name="upload_time">Время загрузки</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">Со времени:</string>

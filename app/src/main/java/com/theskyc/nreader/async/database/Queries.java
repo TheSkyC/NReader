@@ -769,7 +769,7 @@ public class Queries {
          * Get the first <code>count</code> tags of <code>type</code>, ordered by tag count
          */
         public static List<Tag> getTopTags(TagType type, int count) {
-            String query = METADATA_SELECT + " WHERE t.type = ? ORDER BY t.count DESC LIMIT ?";
+            String query = METADATA_SELECT + " WHERE t.type = ? ORDER BY t.count DESC, t.idTag LIMIT ?";
             Cursor cursor = db.rawQuery(query, new String[]{"" + type.getId(), "" + count});
             return TagTable.getTagsFromCursor(cursor);
         }

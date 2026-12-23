@@ -395,8 +395,8 @@
     <string name="resume_from_page">اِستأنِف من الصفحة %d</string>
     <string name="new_beta_version_found">هناك إصدار beta مُتوفِّر</string>
     <string name="check_beta_releases">اِلتمس إصدارات beta</string>
-    <string name="page_range">نطاق الصفحات:</string>
-    <string name="upload_time">رُفع منذ:</string>
+    <string name="page_range">نطاق الصفحات</string>
+    <string name="upload_time">رُفع منذ</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">من الوقت:</string>

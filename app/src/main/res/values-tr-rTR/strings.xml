@@ -395,8 +395,8 @@
     <string name="resume_from_page">%d. sayfadan devam et</string>
     <string name="new_beta_version_found">Yeni beta sürümü bulundu</string>
     <string name="check_beta_releases">Beta sürümlerini kontrol et</string>
-    <string name="page_range">Sayfa aralığı:</string>
-    <string name="upload_time">Yüklenme zamanı:</string>
+    <string name="page_range">Sayfa aralığı</string>
+    <string name="upload_time">Yüklenme zamanı</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">Bu tarihten:</string>

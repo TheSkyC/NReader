@@ -395,8 +395,8 @@
     <string name="resume_from_page">Reprendre à partir de la page %d</string>
     <string name="new_beta_version_found">Nouvelle version bêta trouvée</string>
     <string name="check_beta_releases">Vérifier la présence de versions bêta</string>
-    <string name="page_range">Plage de pages :</string>
-    <string name="upload_time">Date de mise en ligne :</string>
+    <string name="page_range">Plage de pages</string>
+    <string name="upload_time">Date de mise en ligne</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">Depuis :</string>

@@ -22,6 +22,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.BookmarkActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.SearchActivity;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.async.database.SearchPlanStore;
@@ -114,6 +115,11 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
         boolean pinned = plan.getAsInteger("pinned") == 1;
         new ContextActionMenu(anchor, plan.getAsString("name"))
             .action(R.string.search_plan_edit, () -> edit(plan, generation))
+            .action(R.string.search_open_plan_editor, () -> {
+                if (generation != Login.onlineTagsRestoreGeneration() || Login.isRestoringTagData()) return;
+                activity.startActivity(SearchActivity.editorIntent(activity, plan.getAsString("query"),
+                    new ArrayList<>(), null, SortType.findFromAddition(plan.getAsString("sort")), false));
+            })
             .action(R.string.search_plan_copy, () -> {
                 ContentValues copy = new ContentValues(plan);
                 copy.remove("id");

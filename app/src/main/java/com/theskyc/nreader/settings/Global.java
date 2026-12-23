@@ -120,8 +120,21 @@ public class Global {
         return exactTagMatch;
     }
 
-    public static int getFavoriteLimit(Context context) {
-        return context.getSharedPreferences("Settings", 0).getInt(context.getString(R.string.preference_key_favorite_limit), 10);
+    public static int getSearchSuggestionLimit(Context context) {
+        int fallback = context.getResources().getInteger(R.integer.search_suggestions_default_count);
+        int limit = context.getSharedPreferences("Settings", 0)
+            .getInt(context.getString(R.string.preference_key_favorite_limit), fallback);
+        return boundSearchSuggestionLimit(context, limit);
+    }
+
+    public static void setSearchSuggestionLimit(Context context, int limit) {
+        context.getSharedPreferences("Settings", 0).edit()
+            .putInt(context.getString(R.string.preference_key_favorite_limit), boundSearchSuggestionLimit(context, limit))
+            .apply();
+    }
+
+    private static int boundSearchSuggestionLimit(Context context, int limit) {
+        return Math.max(0, Math.min(limit, context.getResources().getInteger(R.integer.search_suggestions_max_count)));
     }
 
     public static String getLastVersion(Context context) {

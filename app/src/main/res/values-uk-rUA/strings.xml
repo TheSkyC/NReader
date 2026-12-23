@@ -395,8 +395,8 @@
     <string name="resume_from_page">Продовжити зі сторінки %d</string>
     <string name="new_beta_version_found">Знайдена нова бета-версія</string>
     <string name="check_beta_releases">Перевірити наявність бета-версій</string>
-    <string name="page_range">Діапазон сторінок:</string>
-    <string name="upload_time">Час завантаження:</string>
+    <string name="page_range">Діапазон сторінок</string>
+    <string name="upload_time">Час завантаження</string>
     <string name="from_page">@string/search_range_min_pages</string>
     <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">Від часу:</string>

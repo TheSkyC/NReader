@@ -350,6 +350,9 @@ Plans can be edited, copied, pinned, shared as search links, or deleted after
 confirmation. Sharing includes the query, sort and page, not the private name.
 Opening a search link preserves its encoded query without adding local default
 tags. Missing, invalid or nonpositive page parameters fall back to page one.
+Reopening a search in the editor keeps its portable query, tag conditions,
+ranges and sort. A new editor submission starts at page one. Older saved
+queries keep their encoded search terms in the keyword field.
 
 Favorite search query, page, sort and search expansion survive activity recreation.
 Collapsing search retains its query; clearing text explicitly while expanded resets
