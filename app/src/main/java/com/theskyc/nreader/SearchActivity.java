@@ -10,6 +10,7 @@ import android.icu.util.MeasureUnit;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -249,6 +250,12 @@ public class SearchActivity extends GeneralActivity {
 
 
         searchBar.getEditText().setOnEditorActionListener((textView, actionId, event) -> {
+            if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    submitSearchFromQuery(textView.getText());
+                }
+                return true;
+            }
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                 submitSearchFromQuery(textView.getText());
                 return true;

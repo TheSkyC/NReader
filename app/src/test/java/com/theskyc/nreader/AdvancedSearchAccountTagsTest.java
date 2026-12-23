@@ -7,6 +7,7 @@ import android.os.Binder;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.Parcel;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -62,6 +63,7 @@ import okhttp3.ResponseBody;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -399,6 +401,25 @@ public class AdvancedSearchAccountTagsTest {
             Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
             assertNotNull(intent);
             assertEquals("fixture", intent.getStringExtra(app.getPackageName() + ".QUERY"));
+        }
+    }
+
+    @Test public void hardwareEnterSubmitsCurrentQueryOnce() {
+        settings.edit().putBoolean(setting, false).commit();
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            com.theskyc.nreader.components.widgets.InlineSearchBar searchView = activity.findViewById(R.id.toolbar);
+            searchView.show();
+            searchView.setQuery(" fixture ");
+            EditText editor = searchView.getEditText();
+
+            editor.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+            editor.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+
+            Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull("Hardware Enter should launch search results", intent);
+            assertEquals("fixture", intent.getStringExtra(app.getPackageName() + ".QUERY"));
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
         }
     }
 
