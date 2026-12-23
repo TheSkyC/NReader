@@ -166,11 +166,13 @@ When accepting a change, update the policy version and review date, verify the
 source contract, and run the policy and limiter tests for both Android flavors.
 The scheduled API policy workflow records a bounded, unreviewed comparison in
 `docs/api-policy-candidate.json` and uploads it with the structured report when
-it detects a version, rule, or description change. That file is evidence for
-maintainers, not an app configuration. Open a review change manually from the
-artifact, then remove the candidate file when incorporating an approved policy
-update. The workflow never changes the packaged policy or its review date. The
-workflow operates on the default branch and also supports manual dispatch.
+it detects a version, rule, or description change. The run emits a warning and
+marks the summary as requiring manual review. A missing, malformed, or
+inconsistent checker result fails the workflow and is identified in the summary.
+Use the candidate as evidence for a manual review change, then remove it when
+incorporating an approved policy update. The workflow never changes the
+packaged policy or its review date. It runs on the default branch and supports
+manual dispatch.
 
 This is a per-process estimate, not a guarantee that the server will accept a
 request: other applications, devices, or a shared network can consume the same

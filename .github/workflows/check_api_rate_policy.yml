@@ -55,7 +55,6 @@ jobs:
                 run: python -m unittest discover -s scripts/tests -p test_check_api_rate_policy.py
 
             -   name: Compare official OpenAPI
-                id: compare
                 run: |
                     api_check_exit=0
                     python scripts/check_api_rate_policy.py --report "${RUNNER_TEMP}/api-policy-report.json" > "${RUNNER_TEMP}/api-policy.log" 2>&1 || api_check_exit=$?
@@ -67,30 +66,32 @@ jobs:
                     import shutil
 
                     report = Path(os.environ['RUNNER_TEMP']) / 'api-policy-report.json'
-                    data = json.loads(report.read_text(encoding='utf-8'))
-                    status = data.get('status')
-                    if status not in {'match', 'version_changed', 'rules_changed', 'unrecognized_rules',
-                                       'invalid_policy', 'invalid_spec', 'fetch_error'}:
-                        status = 'invalid_result'
                     expected_exit = {'match': '0', 'version_changed': '1', 'rules_changed': '1',
                                      'unrecognized_rules': '2', 'invalid_policy': '2',
                                      'invalid_spec': '2', 'fetch_error': '2'}
-                    if expected_exit.get(status) != os.environ['API_CHECK_EXIT']:
+                    try:
+                        data = json.loads(report.read_text(encoding='utf-8'))
+                    except (OSError, ValueError):
+                        data = None
+                    status = data.get('status') if isinstance(data, dict) else None
+                    if not isinstance(status, str) or expected_exit.get(status) != os.environ['API_CHECK_EXIT']:
                         status = 'invalid_result'
-                    changed = status in {'version_changed', 'rules_changed', 'unrecognized_rules'}
-                    if changed:
+                    review_required = status in {'version_changed', 'rules_changed', 'unrecognized_rules'}
+                    if review_required:
                         shutil.copyfile(report, 'docs/api-policy-candidate.json')
-                    with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-                        output.write(f'changed={str(changed).lower()}\n')
                     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
                         summary.write('API policy check: ' + str(status) + '\n')
-                        if changed:
+                        if review_required:
                             summary.write(
                                 'Candidate saved to docs/api-policy-candidate.json and uploaded as an artifact; '
                                 'manual review is required.\n'
                             )
-                    if status not in {'match', 'version_changed', 'rules_changed', 'unrecognized_rules'}:
-                        raise SystemExit('API policy check failed; inspect the structured report artifact')
+                    if review_required:
+                        print(f'::warning title=API rate policy review required::{status}. Inspect the api-policy-report artifact.')
+                    elif status == 'invalid_result':
+                        raise SystemExit('API policy checker returned a missing, malformed, or inconsistent report.')
+                    elif status != 'match':
+                        raise SystemExit(f'API policy check failed ({status}). Inspect the api-policy-report artifact.')
                     PY
 
             -   name: Upload structured check result

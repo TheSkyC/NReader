@@ -296,17 +296,16 @@ class ApiRatePolicyTest(unittest.TestCase):
                 root = Path(directory)
                 (root / "docs").mkdir()
                 (root / "api-policy-report.json").write_text(json.dumps({"status": status}), encoding="utf-8")
-                output = root / "outputs"
                 summary = root / "summary"
                 exit_code = {"match": "0", "version_changed": "1", "rules_changed": "1"}.get(status, "2")
-                environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_OUTPUT=str(output),
+                environment = dict(os.environ, RUNNER_TEMP=directory,
                                    GITHUB_STEP_SUMMARY=str(summary), API_CHECK_EXIT=exit_code)
                 result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
                                         capture_output=True, text=True, encoding="utf-8", check=False)
                 changed = status in {"version_changed", "rules_changed", "unrecognized_rules"}
                 self.assertEqual(result.returncode == 0, changed or status == "match", result.stderr)
                 self.assertEqual((root / "docs/api-policy-candidate.json").exists(), changed)
-                self.assertEqual(output.read_text(encoding="utf-8"), f"changed={str(changed).lower()}\n")
+                self.assertEqual("::warning title=API rate policy review required::" in result.stdout, changed)
                 reported = "invalid_result" if status == "unexpected" else status
                 expected_summary = f"API policy check: {reported}\n"
                 if changed:
@@ -316,21 +315,23 @@ class ApiRatePolicyTest(unittest.TestCase):
                     )
                 self.assertEqual(summary.read_text(encoding="utf-8"), expected_summary)
 
-    def test_workflow_rejects_checker_crash_after_writing_match(self):
+    def test_workflow_summarizes_invalid_checker_reports(self):
         workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
         contents = workflow.read_text(encoding="utf-8")
         script = textwrap.dedent(contents.split("python - <<'PY'\n", 1)[1].split("\n                    PY", 1)[0])
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "docs").mkdir()
-            (root / "api-policy-report.json").write_text('{"status":"match"}', encoding="utf-8")
-            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_OUTPUT=str(root / "outputs"),
-                               GITHUB_STEP_SUMMARY=str(root / "summary"), API_CHECK_EXIT="1")
-            result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
-                                    capture_output=True, text=True, encoding="utf-8", check=False)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual((root / "summary").read_text(encoding="utf-8"), "API policy check: invalid_result\n")
-            self.assertFalse((root / "docs/api-policy-candidate.json").exists())
+        for report in (None, '{invalid', '[]', '{"status":[]}', '{"status":"match"}'):
+            with self.subTest(report=report), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                if report is not None:
+                    (root / "api-policy-report.json").write_text(report, encoding="utf-8")
+                summary = root / "summary"
+                environment = dict(os.environ, RUNNER_TEMP=directory,
+                                   GITHUB_STEP_SUMMARY=str(summary), API_CHECK_EXIT="1")
+                result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
+                                        capture_output=True, text=True, encoding="utf-8", check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(summary.read_text(encoding="utf-8"), "API policy check: invalid_result\n")
+                self.assertFalse((root / "docs/api-policy-candidate.json").exists())
 
     def test_workflow_uploads_candidates_without_creating_branches(self):
         workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
