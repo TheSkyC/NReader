@@ -821,6 +821,7 @@
     <string name="download_save_default">设为默认下载方式</string>
     <string name="download_invalid_pages">请输入 1 到 %1$d 之间的页码，起始页不能大于结束页。</string>
     <string name="download_added_to_queue">已加入下载队列</string>
+    <string name="download_view_action">查看</string>
     <string name="download_zip_account_error">当前账号无法整包下载，请检查登录状态和整包下载权限。</string>
     <string name="download_switch_to_pages">改为逐页下载</string>
     <string name="download_options">下载选项</string>

@@ -247,7 +247,7 @@ public class DownloadGalleryV2 extends Worker {
                 queued ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
                 queued ? FeedbackMessage.Priority.ROUTINE : FeedbackMessage.Priority.IMPORTANT,
                 queued ? "download-queued" : "download-enqueue-" + message, queued ? 3500 : 5000, false,
-                queued ? activity.getString(R.string.downloads_title) : null,
+                queued ? activity.getString(R.string.download_view_action) : null,
                 queued ? current -> current.startActivity(new Intent(current, LocalActivity.class)) : null));
         });
     }

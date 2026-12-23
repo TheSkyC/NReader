@@ -821,6 +821,7 @@
     <string name="download_save_default">設為預設下載方式</string>
     <string name="download_invalid_pages">請輸入 1 到 %1$d 之間的頁碼，起始頁不能大於結束頁。</string>
     <string name="download_added_to_queue">已加入下載佇列</string>
+    <string name="download_view_action">查看</string>
     <string name="download_zip_account_error">目前帳號無法整包下載，請檢查登入狀態和整包下載權限。</string>
     <string name="download_switch_to_pages">改為逐頁下載</string>
     <string name="download_options">下載選項</string>

@@ -795,6 +795,7 @@
     <string name="download_save_default">Establecer como método de descarga predeterminado</string>
     <string name="download_invalid_pages">Introduce páginas entre 1 y %1$d en orden ascendente.</string>
     <string name="download_added_to_queue">Se ha añadido a la cola de descargas</string>
+    <string name="download_view_action">Ver</string>
     <string name="download_zip_account_error">Esta cuenta no puede descargar el ZIP. Comprueba el inicio de sesión y los permisos de descarga.</string>
     <string name="download_switch_to_pages">Cambiar a descarga por páginas</string>
     <string name="download_options">Opciones de descarga</string>

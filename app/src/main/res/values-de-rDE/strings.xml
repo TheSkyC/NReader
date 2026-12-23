@@ -795,6 +795,7 @@
     <string name="download_save_default">Als Standard-Downloadmethode festlegen</string>
     <string name="download_invalid_pages">Gib Seitenzahlen von 1 bis %1$d in aufsteigender Reihenfolge ein.</string>
     <string name="download_added_to_queue">Zur Download-Warteschlange hinzugefügt</string>
+    <string name="download_view_action">Ansehen</string>
     <string name="download_zip_account_error">Dieses Konto kann keine ZIP-Dateien herunterladen. Prüfe die Anmeldung und die Downloadberechtigung.</string>
     <string name="download_switch_to_pages">Seiten einzeln herunterladen</string>
     <string name="download_options">Downloadoptionen</string>

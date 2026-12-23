@@ -807,6 +807,7 @@
     <string name="download_save_default">التعيين كطريقة التنزيل الافتراضية</string>
     <string name="download_invalid_pages">أدخل الصفحات بالترتيب التصاعدي من 1 إلى %1$d.</string>
     <string name="download_added_to_queue">تمت الإضافة إلى قائمة انتظار التنزيلات</string>
+    <string name="download_view_action">عرض</string>
     <string name="download_zip_account_error">لا يمكن لهذا الحساب تنزيل ملف ZIP. تحقق من تسجيل الدخول وإذن التنزيل.</string>
     <string name="download_switch_to_pages">التبديل إلى تنزيل الصفحات منفردة</string>
     <string name="download_options">خيارات التنزيل</string>

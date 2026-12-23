@@ -795,6 +795,7 @@
     <string name="download_save_default">Varsayılan indirme yöntemi olarak ayarla</string>
     <string name="download_invalid_pages">1 ile %1$d arasındaki sayfaları artan sırayla girin.</string>
     <string name="download_added_to_queue">İndirme kuyruğuna eklendi</string>
+    <string name="download_view_action">Görüntüle</string>
     <string name="download_zip_account_error">Bu hesap ZIP dosyasını indiremiyor. Oturum durumunu ve indirme iznini kontrol edin.</string>
     <string name="download_switch_to_pages">Sayfa sayfa indirmeye geç</string>
     <string name="download_options">İndirme seçenekleri</string>

@@ -992,6 +992,7 @@
     <string name="download_save_default">Set as default download method</string>
     <string name="download_invalid_pages">Enter pages in order from 1 to %1$d.</string>
     <string name="download_added_to_queue">Added to the download queue</string>
+    <string name="download_view_action">View</string>
     <string name="download_zip_account_error">This account cannot download a ZIP. Check your sign-in and download permission.</string>
     <string name="download_switch_to_pages">Switch to page download</string>
     <string name="download_options">Download options</string>

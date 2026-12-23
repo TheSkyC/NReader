@@ -792,6 +792,7 @@
     <string name="download_save_default">既定のダウンロード方法に設定</string>
     <string name="download_invalid_pages">1〜%1$d の範囲で、終了ページが開始ページ以降になるように入力してください。</string>
     <string name="download_added_to_queue">ダウンロードキューに追加しました</string>
+    <string name="download_view_action">表示</string>
     <string name="download_zip_account_error">このアカウントでは ZIP をダウンロードできません。ログイン状態と権限を確認してください。</string>
     <string name="download_switch_to_pages">ページごとのダウンロードに切り替える</string>
     <string name="download_options">ダウンロードオプション</string>

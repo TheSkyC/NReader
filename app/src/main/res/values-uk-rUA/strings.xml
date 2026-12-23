@@ -801,6 +801,7 @@
     <string name="download_save_default">Зробити типовим способом завантаження</string>
     <string name="download_invalid_pages">Введіть номери сторінок від 1 до %1$d за зростанням.</string>
     <string name="download_added_to_queue">Додано до черги завантажень</string>
+    <string name="download_view_action">Переглянути</string>
     <string name="download_zip_account_error">Цей обліковий запис не може завантажити ZIP. Перевірте вхід і дозвіл на завантаження.</string>
     <string name="download_switch_to_pages">Завантажити посторінково</string>
     <string name="download_options">Параметри завантаження</string>

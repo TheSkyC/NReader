@@ -801,6 +801,7 @@
     <string name="download_save_default">Сделать способом загрузки по умолчанию</string>
     <string name="download_invalid_pages">Введите номера страниц от 1 до %1$d по возрастанию.</string>
     <string name="download_added_to_queue">Добавлено в очередь загрузок</string>
+    <string name="download_view_action">Посмотреть</string>
     <string name="download_zip_account_error">Этот аккаунт не может скачать ZIP-архив. Проверьте вход и разрешение на скачивание.</string>
     <string name="download_switch_to_pages">Скачать постранично</string>
     <string name="download_options">Параметры загрузки</string>
