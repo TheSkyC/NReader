@@ -236,6 +236,10 @@ final class GalleryActionSheet {
                     if (!sheet.isShowing()) return;
                     membershipRead = null;
                     onlinePending = false;
+                    if (!checking && sameAccount()) {
+                        sheet.dismiss();
+                        return;
+                    }
                     onlineState = favorited;
                     renderOnline();
                 });

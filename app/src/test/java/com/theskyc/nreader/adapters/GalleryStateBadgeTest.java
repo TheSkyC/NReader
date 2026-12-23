@@ -626,7 +626,7 @@ public class GalleryStateBadgeTest {
     }
 
     @Test
-    public void openingGalleryMenuChecksOnlineFavoriteAndRefreshesTheCover() throws Exception {
+    public void galleryMenuChecksOnlineFavoriteAndClosesAfterAConfirmedChange() throws Exception {
         AuthStore.saveApiKey(activity, "menu-lookup-test-key", true);
         activity.getSharedPreferences("Settings", Activity.MODE_PRIVATE).edit()
             .putString(activity.getString(R.string.preference_key_favorite_action_mode), "local").apply();
@@ -640,15 +640,19 @@ public class GalleryStateBadgeTest {
         assertFalse(badge.isSelected());
 
         List<String> requests = new CopyOnWriteArrayList<>();
+        AtomicBoolean favorited = new AtomicBoolean(true);
         OkHttpClient previous = Global.client;
         Global.client = new OkHttpClient.Builder()
             .addInterceptor(new ApiAuthInterceptor(activity))
             .addInterceptor(chain -> {
-                requests.add(chain.request().method());
+                String method = chain.request().method();
+                requests.add(method);
                 boolean failFirst = requests.size() == 1;
+                if ("DELETE".equals(method)) favorited.set(false);
+                if ("POST".equals(method)) favorited.set(true);
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(failFirst ? 500 : 200).message(failFirst ? "Error" : "OK")
-                    .body(ResponseBody.create(failFirst ? "{}" : "{\"favorited\":true}", null)).build();
+                    .body(ResponseBody.create(failFirst ? "{}" : "{\"favorited\":" + favorited.get() + "}", null)).build();
             }).build();
         try {
             GalleryActionSheet.bind(card, gallery);
@@ -662,6 +666,7 @@ public class GalleryStateBadgeTest {
             assertNull(OnlineFavoriteClient.cachedState(activity, gallery.getId()));
             assertTrue(online.performClick());
             awaitMenuAction(online, R.string.cover_online_favorite_remove);
+            assertTrue(menu.isShowing());
             assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
             assertTrue(badge.isSelected());
             menu.dismiss();
@@ -671,6 +676,20 @@ public class GalleryStateBadgeTest {
             assertEquals(activity.getString(R.string.cover_online_favorite_remove), lastAction(reopened).getText());
             assertTrue(lastAction(reopened).isEnabled());
             assertEquals(List.of("GET", "GET"), requests);
+
+            assertTrue(lastAction(reopened).performClick());
+            awaitMenuDismissal(reopened);
+            assertEquals(Boolean.FALSE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertFalse(badge.isSelected());
+
+            assertTrue(card.performLongClick());
+            ContextActionSheet addMenu = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            assertEquals(activity.getString(R.string.cover_online_favorite_add), lastAction(addMenu).getText());
+            assertTrue(lastAction(addMenu).performClick());
+            awaitMenuDismissal(addMenu);
+            assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertTrue(badge.isSelected());
+            assertEquals(List.of("GET", "GET", "GET", "DELETE", "GET", "POST"), requests);
         } finally {
             GalleryActionSheet.clear(card);
             Global.client = previous;
@@ -692,6 +711,15 @@ public class GalleryStateBadgeTest {
         }
         assertEquals(expected, action.getText().toString());
         assertTrue(action.isEnabled());
+    }
+
+    private static void awaitMenuDismissal(ContextActionSheet menu) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (menu.isShowing() && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (menu.isShowing()) Thread.sleep(10);
+        }
+        assertFalse(menu.isShowing());
     }
 
     @Test

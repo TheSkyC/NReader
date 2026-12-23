@@ -25,7 +25,9 @@ Online actions retain the account identity and generation captured when the
 menu opened. The sheet shows the confirmed online favorite action immediately
 when the current account has a fresh cached state. Otherwise it checks the
 state on open, offers a retry if the check fails, and shares successful results
-with cover badges through the account cache. The check only reads the state.
+with cover badges through the account cache. Checking the state keeps the sheet
+open. A successful add or removal dismisses it, and a failed change leaves it
+open so the user can recover.
 
 Reading from a card prepares automatic progress and a usable page source before
 launching the configured reader directly. Dismissal cancels preparation and its
