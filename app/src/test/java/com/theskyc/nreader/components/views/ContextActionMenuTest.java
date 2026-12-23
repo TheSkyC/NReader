@@ -3,8 +3,10 @@ package com.theskyc.nreader.components.views;
 import android.app.Application;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,6 +18,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
@@ -83,6 +86,59 @@ public class ContextActionMenuTest {
             action.performClick();
             assertEquals(0, calls.get());
             assertNull(anchor.getTag(R.id.contextual_popup_owner));
+        }
+    }
+
+    @Test public void viewportResizeKeepsTheMenuWhileItFits() {
+        try (ActivityController<Host> controller = Robolectric.buildActivity(Host.class).setup().visible()) {
+            Rect frame = new Rect(0, 0, 500, 800);
+            FrameLayout root = new FrameLayout(controller.get());
+            View anchor = new View(controller.get()) {
+                @Override public void getWindowVisibleDisplayFrame(Rect result) {
+                    result.set(frame);
+                }
+            };
+            root.addView(anchor, new FrameLayout.LayoutParams(200, 60));
+            controller.get().setContentView(root);
+            root.layout(0, 0, 500, 800);
+            anchor.layout(20, 20, 220, 80);
+            ContextActionMenu menu = new ContextActionMenu(anchor, "Target")
+                .action(R.string.edit, () -> { });
+            menu.show();
+            assertSame(menu, anchor.getTag(R.id.contextual_popup_owner));
+
+            frame.bottom = 550;
+            anchor.getViewTreeObserver().dispatchOnGlobalLayout();
+            assertSame(menu, anchor.getTag(R.id.contextual_popup_owner));
+
+            frame.bottom = 100;
+            anchor.getViewTreeObserver().dispatchOnGlobalLayout();
+            assertNull(anchor.getTag(R.id.contextual_popup_owner));
+        }
+    }
+
+    @Test public void dismissKeepsFocusInTheActiveEditor() {
+        try (ActivityController<Host> controller = Robolectric.buildActivity(Host.class).setup().visible()) {
+            FrameLayout root = new FrameLayout(controller.get());
+            EditText editor = new EditText(controller.get());
+            View anchor = new View(controller.get());
+            anchor.setFocusableInTouchMode(true);
+            root.addView(editor, new FrameLayout.LayoutParams(200, 60));
+            root.addView(anchor, new FrameLayout.LayoutParams(200, 60));
+            controller.get().setContentView(root);
+            root.layout(0, 0, 500, 800);
+            editor.layout(20, 0, 220, 60);
+            anchor.layout(20, 70, 220, 130);
+            assertTrue(editor.requestFocus());
+
+            ContextActionMenu menu = new ContextActionMenu(anchor, "Target")
+                .action(R.string.edit, () -> { });
+            menu.show();
+            assertSame(menu, anchor.getTag(R.id.contextual_popup_owner));
+            menu.dismiss();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+            assertTrue(editor.hasFocus());
         }
     }
 }

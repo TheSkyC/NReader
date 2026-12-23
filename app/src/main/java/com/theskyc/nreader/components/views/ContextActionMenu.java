@@ -49,7 +49,7 @@ public final class ContextActionMenu {
     private boolean awaitingNewTouch;
     private boolean closed;
     private final Rect initialAnchor = new Rect();
-    private final Rect initialWindow = new Rect();
+    private final Rect popupBounds = new Rect();
     private final View.OnAttachStateChangeListener attachment = new View.OnAttachStateChangeListener() {
         @Override public void onViewAttachedToWindow(View view) { }
         @Override public void onViewDetachedFromWindow(View view) { dismiss(); }
@@ -61,7 +61,7 @@ public final class ContextActionMenu {
         Rect bounds = visibleAnchor();
         Rect window = new Rect();
         anchor.getWindowVisibleDisplayFrame(window);
-        if (!initialAnchor.equals(bounds) || !initialWindow.equals(window)) dismiss();
+        if (!initialAnchor.equals(bounds) || !window.contains(popupBounds)) dismiss();
     }
     private final DefaultLifecycleObserver lifecycle = new DefaultLifecycleObserver() {
         @Override public void onStop(@NonNull LifecycleOwner owner) { dismiss(); }
@@ -105,6 +105,7 @@ public final class ContextActionMenu {
         clear(anchor);
         anchor.setTag(R.id.contextual_popup_owner, this);
         initialAnchor.set(visibleAnchor());
+        Rect initialWindow = new Rect();
         anchor.getWindowVisibleDisplayFrame(initialWindow);
         if (initialAnchor.isEmpty()) { dismiss(); return; }
         awaitingNewTouch = anchor.isPressed();
@@ -150,19 +151,22 @@ public final class ContextActionMenu {
         background.setColor(MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorSurface));
         background.setCornerRadius(dp(12));
         popup = new PopupWindow(content, width, height, true);
+        // This menu has no editor. Keep the host's IME connection when it takes key focus.
+        popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         popup.setBackgroundDrawable(background);
         popup.setElevation(dp(8));
         popup.setOutsideTouchable(true);
         popup.setClippingEnabled(true);
         popup.setTouchInterceptor((view, event) -> consumeOpeningTouch(event));
         popup.setOnDismissListener(this::finish);
+        int x = Math.max(initialWindow.left + gap,
+            Math.min(initialAnchor.left, initialWindow.right - width - gap));
+        popupBounds.set(x, y, x + width, y + height);
         anchor.addOnAttachStateChangeListener(attachment);
         anchor.getViewTreeObserver().addOnGlobalLayoutListener(layout);
         anchor.getViewTreeObserver().addOnScrollChangedListener(scroll);
         Activity activity = ContextActionSheet.activity(anchor.getContext());
         if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().addObserver(lifecycle);
-        int x = Math.max(initialWindow.left + gap,
-            Math.min(initialAnchor.left, initialWindow.right - width - gap));
         int[] root = new int[2];
         anchor.getRootView().getLocationOnScreen(root);
         popup.showAtLocation(anchor, Gravity.TOP | Gravity.LEFT, x - root[0], y - root[1]);
@@ -226,7 +230,7 @@ public final class ContextActionMenu {
         Activity activity = ContextActionSheet.activity(anchor.getContext());
         if (activity instanceof LifecycleOwner) ((LifecycleOwner) activity).getLifecycle().removeObserver(lifecycle);
         if (anchor.getTag(R.id.contextual_popup_owner) == this) anchor.setTag(R.id.contextual_popup_owner, null);
-        ContextActionSheet.restoreFocus(anchor);
+        if (sheet == null) ContextActionSheet.restoreFocus(anchor, true);
     }
 
     private Rect visibleAnchor() {

@@ -88,9 +88,16 @@ public final class ContextActionSheet extends BottomSheetDialog {
 
     // Dismissal ends in the popup's own window, so restore the source once that window is gone.
     static void restoreFocus(View anchor) {
+        restoreFocus(anchor, false);
+    }
+
+    static void restoreFocus(View anchor, boolean keepEditorFocus) {
         anchor.post(() -> {
             if (!anchor.isAttachedToWindow()) return;
-            anchor.requestFocus();
+            View focused = anchor.getRootView().findFocus();
+            if (!keepEditorFocus || focused == null || !focused.onCheckIsTextEditor()) {
+                anchor.requestFocus();
+            }
             anchor.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
         });
     }
