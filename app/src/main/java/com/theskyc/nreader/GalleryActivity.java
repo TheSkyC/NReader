@@ -897,8 +897,8 @@ public class GalleryActivity extends BaseActivity {
         ContextActionMenu.bindLongPress(toolbar, R.string.context_title_actions, this::showTitleActions);
     }
 
-    private void showTitleActions(View anchor) {
-        GalleryTitleMenu.show(anchor, getDisplayTitle(), gallery.getId(),
+    private void showTitleActions(View anchor, @Nullable Float touchX) {
+        GalleryTitleMenu.show(anchor, getDisplayTitle(), gallery.getId(), touchX,
             gallery.isValid() ? () -> Global.shareGallery(this, gallery) : null);
     }
 

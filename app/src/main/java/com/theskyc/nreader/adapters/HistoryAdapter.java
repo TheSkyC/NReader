@@ -46,12 +46,13 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         holder.text.setText(entry);
         holder.master.setOnClickListener(v -> context.setQuery(entry, true));
         ContextActionMenu.clear(holder.imageButton);
-        holder.imageButton.setOnClickListener(v -> showActions(v, historyEntry));
-        ContextActionMenu.bindLongPress(holder.master, R.string.options, v -> showActions(v, historyEntry));
+        holder.imageButton.setOnClickListener(v -> showActions(v, historyEntry, null));
+        ContextActionMenu.bindLongPress(holder.master, R.string.options,
+            (view, touchX) -> showActions(view, historyEntry, touchX));
     }
 
-    private void showActions(View anchor, History entry) {
-        new ContextActionMenu(anchor, entry.getValue())
+    private void showActions(View anchor, History entry, Float touchX) {
+        new ContextActionMenu(anchor, entry.getValue(), touchX)
             .action(R.string.context_edit_search, () -> context.setQuery(entry.getValue(), false))
             .action(R.string.context_copy_search, () -> {
                 CopyToClipboardActivity.copyTextToClipboard(context, entry.getValue());

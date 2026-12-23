@@ -10,12 +10,15 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.theskyc.nreader.ContextMenuTestSupport;
 import com.theskyc.nreader.R;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
@@ -23,6 +26,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 
@@ -42,6 +46,37 @@ public class ContextActionMenuTest {
         assertEquals(108, ContextActionMenu.placementY(window, new Rect(20, 40, 200, 100), 200, 8));
         assertEquals(Integer.MIN_VALUE,
             ContextActionMenu.placementY(window, new Rect(20, 300, 200, 350), 500, 8));
+    }
+
+    @Test public void placementFollowsTouchAndClampsToWindowEdges() {
+        Rect window = new Rect(10, 30, 400, 700);
+        Rect anchor = new Rect(10, 300, 390, 350);
+        assertEquals(210, ContextActionMenu.placementX(window, anchor, 290f, 160, 8));
+        assertEquals(18, ContextActionMenu.placementX(window, anchor, 20f, 160, 8));
+        assertEquals(232, ContextActionMenu.placementX(window, anchor, 390f, 160, 8));
+        assertEquals(18, ContextActionMenu.placementX(window, anchor, null, 160, 8));
+    }
+
+    @Test public void longPressUsesTouchXAndAccessibilityUsesAnchorFallback() {
+        View anchor = new View(RuntimeEnvironment.getApplication());
+        AtomicReference<Float> touchX = new AtomicReference<>();
+        ContextActionMenu.bindLongPress(anchor, R.string.options,
+            (view, position) -> touchX.set(position));
+        MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 290, 20, 0);
+        MotionEvent up = MotionEvent.obtain(0, 500, MotionEvent.ACTION_UP, 290, 20, 0);
+        try {
+            anchor.dispatchTouchEvent(down);
+            assertTrue(anchor.performLongClick());
+            assertEquals(Float.valueOf(290), touchX.get());
+            touchX.set(290f);
+            assertTrue(ViewCompat.performAccessibilityAction(anchor,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK.getId(), null));
+            assertNull(touchX.get());
+        } finally {
+            anchor.dispatchTouchEvent(up);
+            down.recycle();
+            up.recycle();
+        }
     }
 
     @Test public void popupWidthAdaptsToContentWithinMinimumAndWindowLimit() {

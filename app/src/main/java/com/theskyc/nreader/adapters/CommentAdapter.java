@@ -112,7 +112,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         holder.date.setText(format.format(c.getPostDate()));
         holder.close.setOnClickListener(v -> delete(c));
         ContextActionMenu.bindLongPress(holder.layout, R.string.context_comment_actions,
-            anchor -> showActions(anchor, c));
+            (anchor, touchX) -> showActions(anchor, c, touchX));
         ImageDownloadUtility.loadAvatarImage(context,
             Global.getDownloadPolicy() == Global.DataUsageType.FULL ? c.getAvatarUrl() : null, holder.userImage);
     }
@@ -125,12 +125,12 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         return !(readOnly && deleteComment == null) && comment.getPosterId() == ownerId();
     }
 
-    private void showActions(View anchor, Comment comment) {
+    private void showActions(View anchor, Comment comment, @Nullable Float touchX) {
         boolean deleteAllowed = deletable(comment);
         String identity = AuthStore.activeIdentity(anchor.getContext());
         long generation = AuthStore.identityGeneration();
         ContextActionMenu menu = new ContextActionMenu(anchor,
-            anchor.getResources().getString(R.string.context_comment_actions));
+            anchor.getResources().getString(R.string.context_comment_actions), touchX);
         menu.action(R.string.context_copy_comment, () -> copyComment(anchor, comment));
         if (deleteAllowed && (deleteComment != null || identity != null)) {
             menu.action(R.string.context_delete_comment, () -> {

@@ -208,7 +208,7 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         });
         CharSequence displayName = holder.title.getText();
         com.theskyc.nreader.components.views.ContextActionMenu.bindLongPress(holder.master,
-            R.string.context_tag_actions, view -> {
+            R.string.context_tag_actions, (view, touchX) -> {
                 if (canAct()) TagActionMenu.show(view, ent, displayName, true, tagMode == TagMode.ONLINE);
             });
         holder.rule.setVisibility(tagMode == TagMode.ONLINE ? View.GONE : View.VISIBLE);

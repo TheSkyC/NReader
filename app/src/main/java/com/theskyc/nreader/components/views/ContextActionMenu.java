@@ -14,6 +14,7 @@ import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
@@ -29,6 +30,11 @@ import java.util.function.Consumer;
 
 /** Short object menus, with the same actions in a sheet when the window is too small. */
 public final class ContextActionMenu {
+    @FunctionalInterface
+    public interface LongPressHandler {
+        void open(View anchor, @Nullable Float touchX);
+    }
+
     private static final class Action {
         final CharSequence label;
         final boolean selected;
@@ -43,6 +49,7 @@ public final class ContextActionMenu {
 
     private final View anchor;
     private final CharSequence title;
+    @Nullable private final Float touchX;
     private final List<Action> actions = new ArrayList<>();
     private PopupWindow popup;
     private ContextActionSheet sheet;
@@ -69,8 +76,13 @@ public final class ContextActionMenu {
     };
 
     public ContextActionMenu(View anchor, CharSequence title) {
+        this(anchor, title, null);
+    }
+
+    public ContextActionMenu(View anchor, CharSequence title, @Nullable Float touchX) {
         this.anchor = anchor;
         this.title = title;
+        this.touchX = touchX;
     }
 
     public ContextActionMenu action(int label, Runnable action) {
@@ -88,12 +100,26 @@ public final class ContextActionMenu {
     }
 
     public static void bindLongPress(View view, int label, Consumer<View> open) {
+        bindLongPress(view, label, (anchor, touchX) -> open.accept(anchor));
+    }
+
+    public static void bindLongPress(View view, int label, LongPressHandler open) {
         clear(view);
-        view.setOnLongClickListener(anchor -> { open.accept(anchor); return true; });
+        float[] pressedX = {Float.NaN};
+        view.setOnTouchListener((anchor, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) pressedX[0] = event.getRawX();
+            else if (event.getActionMasked() == MotionEvent.ACTION_UP
+                || event.getActionMasked() == MotionEvent.ACTION_CANCEL) pressedX[0] = Float.NaN;
+            return false;
+        });
+        view.setOnLongClickListener(anchor -> {
+            open.open(anchor, Float.isNaN(pressedX[0]) ? null : pressedX[0]);
+            return true;
+        });
         ViewCompat.replaceAccessibilityAction(view,
             AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
             view.getResources().getString(label), (target, arguments) -> {
-                open.accept(target);
+                open.open(target, null);
                 return true;
             });
     }
@@ -159,8 +185,7 @@ public final class ContextActionMenu {
         popup.setClippingEnabled(true);
         popup.setTouchInterceptor((view, event) -> consumeOpeningTouch(event));
         popup.setOnDismissListener(this::finish);
-        int x = Math.max(initialWindow.left + gap,
-            Math.min(initialAnchor.left, initialWindow.right - width - gap));
+        int x = placementX(initialWindow, initialAnchor, touchX, width, gap);
         popupBounds.set(x, y, x + width, y + height);
         anchor.addOnAttachStateChangeListener(attachment);
         anchor.getViewTreeObserver().addOnGlobalLayoutListener(layout);
@@ -176,6 +201,13 @@ public final class ContextActionMenu {
         if (anchor.top - height - gap >= window.top + gap) return anchor.top - height - gap;
         if (anchor.bottom + gap + height <= window.bottom - gap) return anchor.bottom + gap;
         return Integer.MIN_VALUE;
+    }
+
+    static int placementX(Rect window, Rect anchor, @Nullable Float touchX, int width, int gap) {
+        int minimum = window.left + gap;
+        int maximum = Math.max(minimum, window.right - width - gap);
+        int requested = touchX == null ? anchor.left : Math.round(touchX - width / 2f);
+        return Math.max(minimum, Math.min(requested, maximum));
     }
 
     static int popupWidth(int contentWidth, int minWidth, int maxWidth) {

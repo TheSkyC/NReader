@@ -90,10 +90,11 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
             ? activity.getString(R.string.search_plan_pinned_format, name) : name);
         holder.page.setText(activity.getString(R.string.bookmark_page_format, plan.getAsInteger("page")));
         ContextActionMenu.clear(holder.actions);
-        holder.actions.setOnClickListener(view -> showActions(view, plan, generation));
+        holder.actions.setOnClickListener(view -> showActions(view, plan, generation, null));
         View master = holder.itemView.findViewById(R.id.master_layout);
         master.setOnClickListener(view -> open(plan));
-        ContextActionMenu.bindLongPress(master, R.string.options, view -> showActions(view, plan, generation));
+        ContextActionMenu.bindLongPress(master, R.string.options,
+            (view, touchX) -> showActions(view, plan, generation, touchX));
     }
 
     private void open(ContentValues plan) {
@@ -106,14 +107,14 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
         IntentUtility.startAnotherActivity(activity, intent);
     }
 
-    private void showActions(View anchor, ContentValues plan, long generation) {
+    private void showActions(View anchor, ContentValues plan, long generation, Float touchX) {
         if (generation != Login.onlineTagsRestoreGeneration() || Login.isRestoringTagData()) {
             reportError(new IllegalStateException("Search plan selection predates a restore"));
             reload();
             return;
         }
         boolean pinned = plan.getAsInteger("pinned") == 1;
-        new ContextActionMenu(anchor, plan.getAsString("name"))
+        new ContextActionMenu(anchor, plan.getAsString("name"), touchX)
             .action(R.string.search_plan_edit, () -> edit(plan, generation))
             .action(R.string.search_open_plan_editor, () -> {
                 if (generation != Login.onlineTagsRestoreGeneration() || Login.isRestoringTagData()) return;

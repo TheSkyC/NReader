@@ -14,8 +14,13 @@ public final class GalleryTitleMenu {
     private GalleryTitleMenu() {}
 
     public static void show(View anchor, CharSequence title, long galleryId, @Nullable Runnable share) {
+        show(anchor, title, galleryId, null, share);
+    }
+
+    public static void show(View anchor, CharSequence title, long galleryId, @Nullable Float touchX,
+                            @Nullable Runnable share) {
         ContextActionMenu menu = new ContextActionMenu(anchor,
-            anchor.getResources().getString(R.string.context_title_actions));
+            anchor.getResources().getString(R.string.context_title_actions), touchX);
         menu.action(R.string.context_copy_title,
             () -> copy(anchor, title.toString(), R.string.title_copied_to_clipboard));
         if (galleryId > 0) {

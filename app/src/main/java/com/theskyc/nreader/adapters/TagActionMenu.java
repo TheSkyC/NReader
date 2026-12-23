@@ -65,7 +65,7 @@ final class TagActionMenu {
     static void bind(View anchor, Tag tag, CharSequence displayName, boolean managed, boolean onlineOnly) {
         clear(anchor);
         ContextActionMenu.bindLongPress(anchor, R.string.context_tag_actions,
-            view -> show(view, tag, displayName, managed, onlineOnly));
+            (view, touchX) -> show(view, tag, displayName, managed, onlineOnly));
     }
 
     static void show(View anchor, Tag tag, CharSequence displayName, boolean managed, boolean onlineOnly) {
