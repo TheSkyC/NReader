@@ -117,6 +117,16 @@ class ApiRatePolicyTest(unittest.TestCase):
             invalid["operation"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 policy.validate_policy(invalid)
+        for key, value in (("schema", 10), ("rate_limit_source_version", ""),
+                           ("rate_limit_source_version", "bad version")):
+            invalid = copy.deepcopy(self.reviewed)
+            invalid[key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                policy.validate_policy(invalid)
+        missing = copy.deepcopy(self.reviewed)
+        del missing["rate_limit_source_version"]
+        with self.assertRaises(ValueError):
+            policy.validate_policy(missing)
 
     def test_official_json_shape_is_required(self):
         for invalid in ({}, {"info": {"version": "1"}}, [],
@@ -129,6 +139,10 @@ class ApiRatePolicyTest(unittest.TestCase):
         self.assertEqual(result["status"], "rates_unpublished")
         self.assertFalse(result["rate_limits_published"])
         self.assertEqual(result["candidate_version"], self.reviewed["openapi_version"])
+        self.assertEqual(
+            result["reviewed_rate_limit_source_version"],
+            self.reviewed["rate_limit_source_version"],
+        )
         self.assertNotIn("candidate_operation", result)
         self.assertEqual(result["description"], "Search.")
 
@@ -331,6 +345,23 @@ class ApiRatePolicyTest(unittest.TestCase):
             self.assertEqual(data["status"], "rates_unpublished")
             self.assertEqual(data["description"], "Search.")
             self.assertNotIn("candidate_operation", data)
+
+    def test_cli_candidate_uses_current_version_for_published_rules(self):
+        changed = copy.deepcopy(self.spec)
+        changed["info"]["version"] = "next"
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "openapi.json"
+            report = Path(directory) / "report.json"
+            fixture.write_text(json.dumps(changed), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(Path(policy.__file__)), "--spec", str(fixture), "--report", str(report)],
+                capture_output=True, text=True, encoding="utf-8", check=False,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('"rate_limit_source_version": "next"', result.stdout)
+            data = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(data["status"], "version_changed")
+            self.assertEqual(data["candidate_version"], "next")
 
     def test_workflow_classifies_results_without_modifying_policy(self):
         workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"

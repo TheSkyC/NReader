@@ -38,13 +38,14 @@ def parse_json(data, limit):
 
 def validate_policy(policy):
     if not isinstance(policy, dict) or set(policy) != {
-        "schema", "policy_version", "source", "openapi_version", "reviewed_at", "mutation_429_fallback_seconds", "operation", "detail_operation",
+        "schema", "policy_version", "source", "openapi_version", "rate_limit_source_version",
+        "reviewed_at", "mutation_429_fallback_seconds", "operation", "detail_operation",
         "list_operation", "random_operation", "comments_operation", "archive_operation", "tag_ids_operation",
         "favorite_check_operation", "favorites_operation", "favorites_random_operation",
         "blacklist_operation", "blacklist_ids_operation", "user_profile_operation"
     }:
         raise ValueError("Unexpected policy fields")
-    if type(policy["schema"]) is not int or policy["schema"] != 10:
+    if type(policy["schema"]) is not int or policy["schema"] != 11:
         raise ValueError("Unsupported policy schema")
     if type(policy["mutation_429_fallback_seconds"]) is not int or not 1 <= policy["mutation_429_fallback_seconds"] <= 86400:
         raise ValueError("Invalid mutation 429 fallback")
@@ -52,10 +53,11 @@ def validate_policy(policy):
         raise ValueError("Invalid policy version")
     if policy["source"] != SOURCE:
         raise ValueError("Invalid source")
-    if not isinstance(policy["openapi_version"], str) or not re.fullmatch(
-        r"[0-9A-Za-z.+_-]{1,80}", policy["openapi_version"]
-    ):
-        raise ValueError("Invalid OpenAPI version")
+    for key in ("openapi_version", "rate_limit_source_version"):
+        if not isinstance(policy[key], str) or not re.fullmatch(
+            r"[0-9A-Za-z.+_-]{1,80}", policy[key]
+        ):
+            raise ValueError("Invalid OpenAPI version")
     if not isinstance(policy["reviewed_at"], str):
         raise ValueError("Invalid review date")
     try:
@@ -477,6 +479,7 @@ def main():
     if result["status"] != "match":
         version, operation = result["candidate_version"], result["candidate_operation"]
         candidate = dict(policy, openapi_version=version, operation=operation,
+                         rate_limit_source_version=version,
                          detail_operation=result["candidate_detail_operation"],
                          list_operation=result["candidate_list_operation"],
                          random_operation=result["candidate_random_operation"],

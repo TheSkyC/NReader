@@ -139,11 +139,16 @@ in the normal sliding-window history. This reduces a restart burst but cannot
 reconstruct previous traffic or a server deadline.
 
 The reviewed limits and their OpenAPI baseline are packaged from
-`app/src/main/assets/api-rate-policy.json`. The app validates that policy before
-the first covered request; a missing, malformed, or unsupported policy prevents covered
-requests rather than sending them without limits. Updates to the upstream
-specification are reviewed and shipped with the application; they are never
-applied directly from the network.
+`app/src/main/assets/api-rate-policy.json`. `openapi_version` records the
+official specification revision reviewed by the app; `rate_limit_source_version`
+records the revision whose published rate-limit descriptions supplied the
+retained limits. When the current upstream description omits those limits, the
+policy may retain the older source version while advancing the reviewed
+baseline. The app validates that policy before the first covered request; a
+missing, malformed, or unsupported policy prevents covered requests rather than
+sending them without limits. Updates to the upstream specification are reviewed
+and shipped with the application; they are never applied directly from the
+network.
 
 An API version check may fetch only the fixed official OpenAPI document, using
 an independent client without account credentials or cookies. It rejects
@@ -165,9 +170,13 @@ unrecognized description requires human review and does not edit the policy.
 When every covered operation omits the published rate-limit section, the checker
 reports `rates_unpublished` for review and retains the packaged limits instead of
 treating them as absent or unlimited. Partially published or malformed rate-limit
-sections remain unrecognized-rule failures.
-When accepting a change, update the policy version and review date, verify the
-source contract, and run the policy and limiter tests for both Android flavors.
+sections remain unrecognized-rule failures. If review accepts that state, advance
+`openapi_version` while keeping `rate_limit_source_version` at the revision that
+supplied the retained limits.
+When accepting a rate-limit change, update the policy version and review date,
+set `rate_limit_source_version` to the revision that supplied the reviewed limits,
+verify the source contract, and run the policy and limiter tests for both Android
+flavors.
 The scheduled API policy workflow records a bounded, unreviewed comparison in
 `docs/api-policy-candidate.json` and uploads it with the structured report when
 it detects a version, rule, description, or rate-limit publication change. The

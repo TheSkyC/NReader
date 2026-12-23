@@ -7,6 +7,9 @@
   and repair commands.
 - Add tag, search-history, and saved-search menus. Browse tags without changing
   saved rules, edit query conflicts explicitly, and confirm online block removal.
+- Refresh the reviewed API baseline to `2.0.0+31a48cf` while retaining the
+  previously reviewed request limits, because upstream no longer publishes
+  rate-limit descriptions.
 - Share page actions across previews and single, spread, and continuous readers.
   Add or edit a bookmark for the selected page, save or share its original image,
   and keep page identity through editors and permission requests. Keep actions
