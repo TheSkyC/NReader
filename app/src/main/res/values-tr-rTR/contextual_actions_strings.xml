@@ -3,7 +3,8 @@
     <string name="context_gallery_actions">Diğer galeri işlemleri</string>
     <string name="context_read">Oku</string>
     <string name="context_local_favorites">Yerel favorileri yönet</string>
-    <string name="context_online_favorites">Çevrimiçi favorileri yönet</string>
+    <string name="context_online_favorites">Çevrimiçi favori durumunu yeniden kontrol et</string>
+    <string name="context_online_favorites_checking">Çevrimiçi favori durumu kontrol ediliyor…</string>
     <string name="context_download_task">İndirme görevini göster</string>
     <string name="context_local_files">Yerel dosyaları göster</string>
     <string name="context_state_failed">Yüklenemedi veya güncellenemedi. Yeniden deneyin.</string>

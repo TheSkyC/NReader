@@ -3,7 +3,8 @@
     <string name="context_gallery_actions">更多作品操作</string>
     <string name="context_read">閱讀</string>
     <string name="context_local_favorites">管理本機收藏</string>
-    <string name="context_online_favorites">管理線上收藏</string>
+    <string name="context_online_favorites">重試查詢線上收藏</string>
+    <string name="context_online_favorites_checking">正在查詢線上收藏…</string>
     <string name="context_download_task">檢視下載工作</string>
     <string name="context_local_files">檢視本機檔案</string>
     <string name="context_state_failed">無法讀取或更新此項目，請重試。</string>

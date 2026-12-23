@@ -77,6 +77,7 @@ final class GalleryActionSheet {
         anchor.setTag(R.id.contextual_action_owner, menu);
         menu.sheet.show();
         menu.refresh();
+        if (menu.online != null && menu.onlineState == null) menu.onlineFavorite();
     }
 
     private GalleryActionSheet(View anchor, GenericGallery gallery) {
@@ -213,20 +214,27 @@ final class GalleryActionSheet {
 
     private void renderOnline() {
         if (online == null) return;
-        online.setEnabled(sameAccount() && !onlinePending);
-        online.setText(!sameAccount() ? R.string.context_account_changed
-            : onlineState == null ? R.string.context_online_favorites
-            : onlineState ? R.string.cover_online_favorite_remove : R.string.cover_online_favorite_add);
+        boolean accountMatches = sameAccount();
+        online.setEnabled(accountMatches && !onlinePending);
+        if (!accountMatches) {
+            online.setText(R.string.context_account_changed);
+        } else if (onlineState == null) {
+            online.setText(onlinePending ? R.string.context_online_favorites_checking : R.string.context_online_favorites);
+        } else {
+            online.setText(onlineState ? R.string.cover_online_favorite_remove : R.string.cover_online_favorite_add);
+        }
     }
 
     private void onlineFavorite() {
-        if (onlinePending || !sameAccount()) { renderOnline(); return; }
+        if (!sheet.isShowing() || onlinePending || !sameAccount()) { renderOnline(); return; }
+        boolean checking = onlineState == null;
         onlinePending = true;
         renderOnline();
         OnlineFavoriteClient.Result callback = new OnlineFavoriteClient.Result() {
             @Override public void onSuccess(boolean favorited) {
                 main.post(() -> {
                     if (!sheet.isShowing()) return;
+                    membershipRead = null;
                     onlinePending = false;
                     onlineState = favorited;
                     renderOnline();
@@ -235,10 +243,11 @@ final class GalleryActionSheet {
             @Override public void onFailure() {
                 main.post(() -> {
                     if (!sheet.isShowing()) return;
+                    membershipRead = null;
                     onlinePending = false;
                     onlineState = null;
                     renderOnline();
-                    sheet.detail(R.string.context_state_failed);
+                    if (!checking) sheet.detail(R.string.context_state_failed);
                 });
             }
             @Override public void onRateLimited(long retryAfterMillis) {
@@ -246,7 +255,7 @@ final class GalleryActionSheet {
                 main.post(() -> { if (sheet.isShowing()) sheet.detail(R.string.api_rate_limited); });
             }
         };
-        if (onlineState == null)
+        if (checking)
             membershipRead = OnlineFavoriteClient.resolve(anchor.getContext(), gallery.getId(), identity, identityGeneration, callback);
         else OnlineFavoriteClient.setFavorite(anchor.getContext(), gallery.getId(), !onlineState,
             identity, identityGeneration, callback);

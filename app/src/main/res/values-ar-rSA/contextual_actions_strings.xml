@@ -3,7 +3,8 @@
     <string name="context_gallery_actions">المزيد من إجراءات المعرض</string>
     <string name="context_read">قراءة</string>
     <string name="context_local_favorites">إدارة المفضلة المحلية</string>
-    <string name="context_online_favorites">إدارة المفضلة عبر الإنترنت</string>
+    <string name="context_online_favorites">إعادة التحقق من حالة المفضلة عبر الإنترنت</string>
+    <string name="context_online_favorites_checking">جارٍ التحقق من حالة المفضلة عبر الإنترنت…</string>
     <string name="context_download_task">عرض مهمة التنزيل</string>
     <string name="context_local_files">عرض الملفات المحلية</string>
     <string name="context_state_failed">تعذر التحميل أو التحديث. حاول مجددًا.</string>

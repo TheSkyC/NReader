@@ -3,7 +3,8 @@
     <string name="context_gallery_actions">Другие действия с галереей</string>
     <string name="context_read">Читать</string>
     <string name="context_local_favorites">Локальное избранное</string>
-    <string name="context_online_favorites">Избранное в сети</string>
+    <string name="context_online_favorites">Повторить проверку избранного в сети</string>
+    <string name="context_online_favorites_checking">Проверка статуса избранного в сети…</string>
     <string name="context_download_task">Показать задачу загрузки</string>
     <string name="context_local_files">Показать локальные файлы</string>
     <string name="context_state_failed">Не удалось загрузить или обновить. Повторите попытку.</string>

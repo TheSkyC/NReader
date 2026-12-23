@@ -29,6 +29,8 @@ import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.views.ContextActionSheet;
+import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
 import com.theskyc.nreader.settings.Global;
@@ -49,8 +51,15 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
@@ -614,6 +623,75 @@ public class GalleryStateBadgeTest {
         } finally {
             Global.client = previous;
         }
+    }
+
+    @Test
+    public void openingGalleryMenuChecksOnlineFavoriteAndRefreshesTheCover() throws Exception {
+        AuthStore.saveApiKey(activity, "menu-lookup-test-key", true);
+        activity.getSharedPreferences("Settings", Activity.MODE_PRIVATE).edit()
+            .putString(activity.getString(R.string.preference_key_favorite_action_mode), "local").apply();
+        SimpleGallery gallery = SimpleGallery.fromV2ListItem(activity, new JSONObject(
+            "{\"id\":8135,\"media_id\":\"1\",\"english_title\":\"Favorite lookup\",\"num_pages\":2}"));
+        View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
+        activity.setContentView(card);
+        new GalleryStateBadge(card).bind(gallery);
+        awaitProgress(card, activity.getResources().getQuantityString(R.plurals.page_count_format, 2, 2));
+        View badge = card.findViewById(R.id.gallery_online_favorite);
+        assertFalse(badge.isSelected());
+
+        List<String> requests = new CopyOnWriteArrayList<>();
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder()
+            .addInterceptor(new ApiAuthInterceptor(activity))
+            .addInterceptor(chain -> {
+                requests.add(chain.request().method());
+                boolean failFirst = requests.size() == 1;
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(failFirst ? 500 : 200).message(failFirst ? "Error" : "OK")
+                    .body(ResponseBody.create(failFirst ? "{}" : "{\"favorited\":true}", null)).build();
+            }).build();
+        try {
+            GalleryActionSheet.bind(card, gallery);
+            assertTrue(card.performLongClick());
+            ContextActionSheet menu = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            TextView online = lastAction(menu);
+            assertEquals(activity.getString(R.string.context_online_favorites_checking), online.getText());
+            assertFalse(online.isEnabled());
+
+            awaitMenuAction(online, R.string.context_online_favorites);
+            assertNull(OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertTrue(online.performClick());
+            awaitMenuAction(online, R.string.cover_online_favorite_remove);
+            assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertTrue(badge.isSelected());
+            menu.dismiss();
+
+            assertTrue(card.performLongClick());
+            ContextActionSheet reopened = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            assertEquals(activity.getString(R.string.cover_online_favorite_remove), lastAction(reopened).getText());
+            assertTrue(lastAction(reopened).isEnabled());
+            assertEquals(List.of("GET", "GET"), requests);
+        } finally {
+            GalleryActionSheet.clear(card);
+            Global.client = previous;
+        }
+    }
+
+    private static TextView lastAction(ContextActionSheet menu) {
+        ViewGroup actions = menu.findViewById(R.id.sheet_actions);
+        return (TextView) actions.getChildAt(actions.getChildCount() - 1);
+    }
+
+    private void awaitMenuAction(TextView action, int label) throws InterruptedException {
+        String expected = activity.getString(label);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (action.isEnabled() && expected.contentEquals(action.getText())) return;
+            Thread.sleep(10);
+        }
+        assertEquals(expected, action.getText().toString());
+        assertTrue(action.isEnabled());
     }
 
     @Test

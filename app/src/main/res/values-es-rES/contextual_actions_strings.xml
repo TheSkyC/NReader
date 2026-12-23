@@ -3,7 +3,8 @@
     <string name="context_gallery_actions">Más acciones de la galería</string>
     <string name="context_read">Leer</string>
     <string name="context_local_favorites">Gestionar favoritos locales</string>
-    <string name="context_online_favorites">Gestionar favoritos en línea</string>
+    <string name="context_online_favorites">Volver a comprobar el estado del favorito en línea</string>
+    <string name="context_online_favorites_checking">Comprobando el estado del favorito en línea…</string>
     <string name="context_download_task">Ver tarea de descarga</string>
     <string name="context_local_files">Ver archivos locales</string>
     <string name="context_state_failed">No se pudo cargar o actualizar. Inténtalo de nuevo.</string>
