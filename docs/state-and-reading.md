@@ -16,8 +16,13 @@ and validate it after acquiring the database writer.
 Long presses on online gallery cards open a scrollable action sheet. The card
 still opens details on tap, and its favorite/download badges keep their own
 shortcuts. The sheet uses the title without fetching or revealing a cover.
-Reading and favorite state update fixed action slots. Online actions retain
-the account identity and generation captured when the menu opened.
+The page count uses a single line when it fits. The primary reading action
+updates in place. When progress is available, the sheet shows the saved page
+and offers a separate action to start from the beginning. An unavailable
+progress snapshot also offers that action. With no saved position, Start
+reading is the only reading action and no space is reserved for a second row.
+Online actions retain the account identity and generation captured when the
+menu opened.
 
 Reading from a card prepares automatic progress and a usable page source before
 launching the configured reader directly. Dismissal cancels preparation and its

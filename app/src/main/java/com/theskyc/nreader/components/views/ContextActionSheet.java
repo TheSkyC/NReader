@@ -41,6 +41,10 @@ public final class ContextActionSheet extends BottomSheetDialog {
     };
 
     public ContextActionSheet(View anchor, CharSequence title) {
+        this(anchor, title, 2);
+    }
+
+    public ContextActionSheet(View anchor, CharSequence title, int minDetailLines) {
         super(anchor.getContext());
         this.anchor = anchor;
         awaitingNewTouch = true;
@@ -53,7 +57,7 @@ public final class ContextActionSheet extends BottomSheetDialog {
         heading.setEllipsize(TextUtils.TruncateAt.END);
         heading.setContentDescription(title);
         detail = findViewById(R.id.sheet_detail);
-        detail.setMinLines(2);
+        detail.setMinLines(minDetailLines);
         detail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         actions = findViewById(R.id.sheet_actions);
         anchor.addOnAttachStateChangeListener(attachment);

@@ -84,10 +84,10 @@ final class GalleryActionSheet {
         this.gallery = gallery;
         identity = OnlineFavoriteClient.sessionIdentity(anchor.getContext());
         identityGeneration = AuthStore.identityGeneration();
-        sheet = new ContextActionSheet(anchor, gallery.getTitle());
+        sheet = new ContextActionSheet(anchor, gallery.getTitle(), 1);
         read = sheet.action(R.string.context_read, () -> prepare(onlineRecovery && recoveryFromBeginning, onlineRecovery));
         beginning = sheet.action(R.string.gallery_read_from_start, () -> prepare(true, false));
-        beginning.setVisibility(View.INVISIBLE);
+        beginning.setVisibility(View.GONE);
         favorite = gallery.getId() > 0 ? sheet.action(R.string.context_local_favorites, this::favorite) : null;
         workflow = sheet.action(R.string.download_options, this::workflow);
         if (gallery.getId() > 0) sheet.action(R.string.share, () -> {
@@ -149,7 +149,7 @@ final class GalleryActionSheet {
             } else {
                 read.setText(snapshot.position == null ? anchor.getContext().getString(R.string.gallery_start_reading)
                     : anchor.getContext().getString(R.string.gallery_continue_page, snapshot.position.page));
-                beginning.setVisibility(snapshot.position == null ? View.INVISIBLE : View.VISIBLE);
+                beginning.setVisibility(snapshot.position == null ? View.GONE : View.VISIBLE);
             }
         }));
     }
