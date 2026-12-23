@@ -67,6 +67,7 @@ jobs:
 
                     report = Path(os.environ['RUNNER_TEMP']) / 'api-policy-report.json'
                     expected_exit = {'match': '0', 'version_changed': '1', 'rules_changed': '1',
+                                     'rates_unpublished': '1',
                                      'unrecognized_rules': '2', 'invalid_policy': '2',
                                      'invalid_spec': '2', 'fetch_error': '2'}
                     try:
@@ -76,7 +77,8 @@ jobs:
                     status = data.get('status') if isinstance(data, dict) else None
                     if not isinstance(status, str) or expected_exit.get(status) != os.environ['API_CHECK_EXIT']:
                         status = 'invalid_result'
-                    review_required = status in {'version_changed', 'rules_changed', 'unrecognized_rules'}
+                    review_required = status in {'version_changed', 'rules_changed',
+                                                 'rates_unpublished', 'unrecognized_rules'}
                     if review_required:
                         shutil.copyfile(report, 'docs/api-policy-candidate.json')
                     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:

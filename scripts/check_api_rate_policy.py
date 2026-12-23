@@ -15,6 +15,7 @@ SOURCE = "https://nhentai.net/api/v2/openapi.json"
 POLICY = Path(__file__).resolve().parents[1] / "app/src/main/assets/api-rate-policy.json"
 MAX_SPEC_BYTES = 4 * 1024 * 1024
 MAX_POLICY_BYTES = 8192
+RATE_LIMITS_MARKER = "**Rate limits:**"
 
 
 def unique_object(pairs):
@@ -111,9 +112,9 @@ def validate_archive(op):
 
 def extract_archive(spec):
     description = spec["paths"]["/api/v2/galleries/{gallery_id}/download"]["post"]["description"]
-    if not isinstance(description, str) or description.count("**Rate limits:**") != 1:
-        raise ValueError("Missing or ambiguous archive rate limits")
-    limits = description.split("**Rate limits:**", 1)[1]
+    limits = split_rate_limits(description, "archive")
+    if limits is None:
+        return None
     pattern = (
         r"\s*When\s+`format=torrent`:\s*-\s*\d+/\d+min\s+per\s+IP\s*"
         r"-\s*\d+/\d+min\s+per\s+user\s*-\s*\d+/\d+min\s+per\s+API\s+key\s+owner\s*"
@@ -152,11 +153,22 @@ def validate_account_operation(op, path, scope):
             raise ValueError(f"Invalid account {key}")
 
 
+def split_rate_limits(description, label):
+    if not isinstance(description, str):
+        raise ValueError(f"Missing {label} rate limits")
+    count = description.count(RATE_LIMITS_MARKER)
+    if count == 0:
+        return None
+    if count != 1:
+        raise ValueError(f"Ambiguous {label} rate limits")
+    return description.split(RATE_LIMITS_MARKER, 1)[1]
+
+
 def extract_account_operation(spec, path, scope):
     description = spec["paths"][path]["get"]["description"]
-    if not isinstance(description, str) or description.count("**Rate limits:**") != 1:
-        raise ValueError("Missing or ambiguous account rate limits")
-    limits = description.split("**Rate limits:**", 1)[1]
+    limits = split_rate_limits(description, "account")
+    if limits is None:
+        return None
     if scope == "user|key_owner":
         match = re.fullmatch(
             r"\s*-\s*(\d+)/(\d+)min\s+per\s+user\s*"
@@ -181,9 +193,9 @@ def extract_account_operation(spec, path, scope):
 
 def extract_tag_ids(spec):
     description = spec["paths"]["/api/v2/tags/ids"]["get"]["description"]
-    if not isinstance(description, str) or description.count("**Rate limits:**") != 1:
-        raise ValueError("Missing or ambiguous tag ID rate limits")
-    limits = description.split("**Rate limits:**", 1)[1]
+    limits = split_rate_limits(description, "tag ID")
+    if limits is None:
+        return None
     match = re.fullmatch(r"\s*-\s*(\d+)/(\d+)min\s+per\s+IP\s*", limits)
     if match is None:
         raise ValueError("Unsupported tag ID rate-limit description")
@@ -210,9 +222,16 @@ def extract_operation(spec, path):
         raise ValueError("Missing search operation or version") from error
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
         raise ValueError("Invalid OpenAPI version")
-    if not isinstance(description, str) or description.count("**Rate limits:**") != 1:
-        raise ValueError("Missing or ambiguous search rate limits")
-    limits = description.split("**Rate limits:**", 1)[1]
+    label = {
+        "/api/v2/search": "search",
+        "/api/v2/galleries": "gallery list",
+        "/api/v2/galleries/random": "random gallery",
+        "/api/v2/galleries/{gallery_id}": "gallery detail",
+        "/api/v2/galleries/{gallery_id}/comments": "gallery comments",
+    }.get(path, "search")
+    limits = split_rate_limits(description, label)
+    if limits is None:
+        return version, None, None
     pattern = (
         r"\s*When\s+`auth=anon`:\s*-\s*(\d+)/(\d+)min\s+per\s+IP\s*"
         r"When\s+`auth=user\|key`:\s*-\s*(\d+)/(\d+)min\s+per\s+IP\s*"
@@ -249,6 +268,7 @@ def compare_spec(policy, spec):
     result = {
         "source": SOURCE,
         "reviewed_version": policy["openapi_version"],
+        "reviewed_rate_limit_source_version": policy.get("rate_limit_source_version"),
         "reviewed_operation": policy["operation"],
         "reviewed_detail_operation": policy["detail_operation"],
         "reviewed_list_operation": policy["list_operation"],
@@ -296,7 +316,7 @@ def compare_spec(policy, spec):
         return dict(result, status="invalid_spec", error="Missing search operation or version")
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+_-]{1,80}", version):
         return dict(result, status="invalid_spec", error="Invalid OpenAPI version")
-    if not all(isinstance(value, str) for value in
+    if not all(isinstance(value, str) and value.strip() for value in
                (description, detail_description, list_description, random_description, comments_description,
                 archive_description, tag_ids_description, *account_descriptions.values())):
         return dict(result, status="invalid_spec", error="Missing operation description")
@@ -335,6 +355,13 @@ def compare_spec(policy, spec):
             ("user_profile_operation", "/api/v2/user", "user|key_owner"),
         ):
             account_operations[key] = extract_account_operation(spec, path, scope)
+        candidates = (operation, detail, listing, random, comments, archive, tag_ids,
+                      *account_operations.values())
+        if any(candidate is None for candidate in candidates):
+            if not all(candidate is None for candidate in candidates):
+                raise ValueError("Rate-limit documentation is partially published")
+            result.update(rate_limits_published=False, status="rates_unpublished")
+            return result
         validate_policy(dict(policy, openapi_version=version, operation=operation, detail_operation=detail,
                              list_operation=listing, random_operation=random, comments_operation=comments,
                              archive_operation=archive, tag_ids_operation=tag_ids,
@@ -349,6 +376,7 @@ def compare_spec(policy, spec):
     result["candidate_archive_operation"] = archive
     result["candidate_tag_ids_operation"] = tag_ids
     result["candidate_account_read_operations"] = account_operations
+    result["rate_limits_published"] = True
     result["status"] = ("rules_changed" if operation != policy["operation"] or detail != policy["detail_operation"]
                         or listing != policy["list_operation"] or random != policy["random_operation"]
                         or comments != policy["comments_operation"] or archive != policy["archive_operation"]
@@ -439,6 +467,10 @@ def main():
         print(description)
         if result["account_descriptions_truncated"][key]:
             print("[Description truncated after 8192 characters]")
+    if result["status"] == "rates_unpublished":
+        print("\nReview required: upstream rate-limit documentation is unpublished. "
+              "The packaged policy and its limits were not changed.")
+        return 1
     if result["status"] in ("invalid_spec", "unrecognized_rules"):
         print(f"API policy check failed: {result['error']}", file=sys.stderr)
         return 2

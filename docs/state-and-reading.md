@@ -162,13 +162,18 @@ policy. `--spec <path>` checks a local fixture; `--validate-only` validates the
 packaged policy without accessing the network. The comparison prints the
 relevant upstream description and a candidate diff; a difference or an
 unrecognized description requires human review and does not edit the policy.
+When every covered operation omits the published rate-limit section, the checker
+reports `rates_unpublished` for review and retains the packaged limits instead of
+treating them as absent or unlimited. Partially published or malformed rate-limit
+sections remain unrecognized-rule failures.
 When accepting a change, update the policy version and review date, verify the
 source contract, and run the policy and limiter tests for both Android flavors.
 The scheduled API policy workflow records a bounded, unreviewed comparison in
 `docs/api-policy-candidate.json` and uploads it with the structured report when
-it detects a version, rule, or description change. The run emits a warning and
-marks the summary as requiring manual review. A missing, malformed, or
-inconsistent checker result fails the workflow and is identified in the summary.
+it detects a version, rule, description, or rate-limit publication change. The
+run emits a warning and marks the summary as requiring manual review. A missing,
+malformed, or inconsistent checker result fails the workflow and is identified
+in the summary.
 Use the candidate as evidence for a manual review change, then remove it when
 incorporating an approved policy update. The workflow never changes the
 packaged policy or its review date. It runs on the default branch and supports
