@@ -938,6 +938,7 @@ public class GalleryOpeningTest {
             Gallery gallery = new Gallery(application, DETAIL, null, false);
             Intent intent = new Intent(application, GalleryActivity.class);
             intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(gallery));
+            long requestWindowStart = System.currentTimeMillis();
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -951,12 +952,24 @@ public class GalleryOpeningTest {
                 android.widget.TextView header = activity.findViewById(R.id.gallery_load_error_message);
                 android.widget.TextView pages = activity.findViewById(R.id.gallery_pages_message);
                 String message = header.getText().toString();
+                long requestWindowEnd = System.currentTimeMillis();
                 assertEquals(message, pages.getText().toString());
                 if (hasTime) {
-                    String time = android.text.format.DateUtils.formatDateTime(activity,
-                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                    assertEquals(activity.getString(R.string.api_rate_limited_until, time), message);
+                    // The UI formats only to the minute, and the request can cross a minute boundary.
+                    long minuteMillis = TimeUnit.MINUTES.toMillis(1);
+                    long firstMinute = (requestWindowStart + wait) / minuteMillis * minuteMillis;
+                    long lastMinute = (requestWindowEnd + wait) / minuteMillis * minuteMillis;
+                    int flags = android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME;
+                    boolean retryTimeMatches = false;
+                    for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += minuteMillis) {
+                        String time = android.text.format.DateUtils.formatDateTime(activity, retryTime, flags);
+                        if (message.equals(activity.getString(R.string.api_rate_limited_until, time))) {
+                            retryTimeMatches = true;
+                            break;
+                        }
+                    }
+                    assertTrue("Retry time should reflect the request's rate limit: " + message, retryTimeMatches);
                 } else assertEquals(activity.getString(R.string.api_rate_limited), message);
             }
         } finally {
