@@ -32,6 +32,7 @@ import com.theskyc.nreader.api.components.TagList;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.components.views.GalleryTitleView;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.CollapsibleTagGroup;
 import com.theskyc.nreader.components.reader.PageActions;
@@ -197,8 +198,8 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     }
 
     private void loadHeader(ViewHolder holder) {
-        TextView title = holder.master.findViewById(R.id.gallery_title);
-        title.setText(context.getDisplayTitle());
+        GalleryTitleView title = holder.master.findViewById(R.id.gallery_title);
+        title.bindTitle(context.getDisplayTitle());
         ImageView language = holder.master.findViewById(R.id.gallery_shell_language);
         if (gallery instanceof SimpleGallery) {
             LanguageFlag.bind(language, ((SimpleGallery) gallery).getLanguage());

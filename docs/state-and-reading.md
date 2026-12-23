@@ -91,7 +91,12 @@ current page. Initial bookmark lookup cannot replace an action's error message.
 
 ## Gallery title and comment actions
 
-Long-pressing the detail title opens its action menu. Copy title always applies.
+When collapsed, the detail header aligns the title and metadata column with
+the cover. The title wraps within its available space and ends with an ellipsis
+if it does not fit. Tapping a truncated title expands it in place and moves
+the content below it down. Tapping it again collapses the title.
+
+Long-pressing the toolbar title opens its action menu. Copy title always applies.
 Copy gallery ID appears for a gallery with a server identity, and Share link
 appears when the detail supports the existing share flow. Copy commands change
 only the clipboard and report through the existing feedback channel; opening or

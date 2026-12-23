@@ -21,22 +21,25 @@
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/gallery_detail_cover_height"
             android:layout_marginStart="16dp"
             android:layout_weight="1"
+            android:minHeight="@dimen/gallery_detail_cover_height"
             android:orientation="vertical">
 
-            <TextView
+            <com.theskyc.nreader.components.views.GalleryTitleView
                 android:id="@+id/gallery_title"
                 style="@style/TextAppearance.Material3.TitleLarge"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textIsSelectable="true" />
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:textSize="20sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
