@@ -98,6 +98,13 @@ metadata and ends with an ellipsis if it does not fit. Tapping the title expands
 it in place. The lines beside the cover keep the same width and wrapping; the
 remaining lines use the full width below the metadata. Tapping again collapses it.
 
+Long-pressing the title beside the cover selects the word under the press.
+If the title is truncated, it expands in place and keeps the press active so
+readers can drag to extend the selection before lifting their finger. The
+system selection handles and Copy action let readers copy any part of the
+title. Dismissing selection leaves the title expanded so it can still be
+collapsed with a tap.
+
 Long-pressing the toolbar title opens its action menu. Copy title always applies.
 Copy gallery ID appears for a gallery with a server identity, and Share link
 appears when the detail supports the existing share flow. Copy commands change
