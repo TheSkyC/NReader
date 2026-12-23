@@ -837,6 +837,7 @@ public class SearchActivity extends GeneralActivity {
                     bindCandidates(initialType, loadLimit, top.copyCandidates(), top.displayNames);
                 } else if (loadLimit > 0) {
                     requestedCandidateLimits.put(initialType, loadedCandidateLimits.getOrDefault(initialType, 0));
+                    if (initialLimit == candidateLimit) loadCandidates(initialType);
                 }
                 for (Tag tag : categories) {
                     tag.setStatus(TagStatus.DEFAULT);
@@ -1318,6 +1319,7 @@ public class SearchActivity extends GeneralActivity {
 
     private void restoreCandidates(Set<String> keys) {
         updateHiddenCandidates(keys, false);
+        updateCandidateVisibility();
         updateFilterSummary();
     }
 

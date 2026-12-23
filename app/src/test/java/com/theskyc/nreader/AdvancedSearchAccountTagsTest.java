@@ -83,6 +83,7 @@ public class AdvancedSearchAccountTagsTest {
 
     @Before public void setUp() {
         app = RuntimeEnvironment.getApplication();
+        ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
         previousClient = Global.client;
         firstTime = ReflectionHelpers.getStaticField(MainActivity.class, "firstTime");
         ReflectionHelpers.setStaticField(MainActivity.class, "firstTime", false);
@@ -585,6 +586,8 @@ public class AdvancedSearchAccountTagsTest {
 
             replaceBlacklist(Collections.emptyList());
             awaitBlacklist(activity);
+            await(() -> chip(artists, artistId) == chip && chip.getVisibility() == View.VISIBLE
+                && chip.getTag().getStatus() == TagStatus.DEFAULT);
             assertEquals(chip, chip(artists, artistId));
             assertEquals(TagStatus.DEFAULT, chip.getTag().getStatus());
             assertEquals(View.VISIBLE, chip.getVisibility());
@@ -600,6 +603,16 @@ public class AdvancedSearchAccountTagsTest {
             Thread.sleep(20);
         }
         throw new AssertionError("Search form did not apply the blacklist revision");
+    }
+
+    private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        do {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            if (condition.getAsBoolean()) return;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        assertTrue(condition.getAsBoolean());
     }
 
     private Intent submit() throws Exception {

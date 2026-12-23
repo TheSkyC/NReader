@@ -38,6 +38,7 @@ import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.Test;
+import org.junit.Before;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
@@ -69,6 +70,14 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class, qualifiers = "en-rUS")
 @LooperMode(LooperMode.Mode.PAUSED)
 public class SearchTagEntryTest {
+    @Before public void resetSearchState() {
+        Application app = RuntimeEnvironment.getApplication();
+        Queries.setDb(null);
+        app.deleteDatabase("Entries.db");
+        app.getSharedPreferences(SearchActivity.class.getSimpleName(), 0).edit().clear().commit();
+        ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
+    }
+
     @Test public void openingFromResultsPrefillsAndFocusesWithoutOverwritingRestoredDraft() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);
@@ -557,10 +566,10 @@ public class SearchTagEntryTest {
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, intent).setup()) {
                 SearchActivity activity = controller.get();
                 ViewGroup candidates = activity.findViewById(R.id.tag_group);
-                await(() -> candidates.getChildCount() == 1);
+                await(() -> visibleCandidateCount(candidates) == 1);
                 setSuggestionLimitInManage(activity, 2);
                 assertEquals(2, Global.getSearchSuggestionLimit(app));
-                await(() -> candidates.getChildCount() == 2);
+                await(() -> visibleCandidateCount(candidates) == 2);
                 ChipTag selected = (ChipTag) candidates.getChildAt(1);
                 assertTrue(selected.performClick());
                 setSuggestionLimitInManage(activity, 1);
@@ -576,6 +585,7 @@ public class SearchTagEntryTest {
                 assertTrue(manager.findViewById(R.id.search_suggestions_disable).performClick());
                 confirmation = (AlertDialog) ShadowDialog.getLatestDialog();
                 confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertFalse(manager.isShowing());
                 assertEquals(0, Global.getSearchSuggestionLimit(app));
                 assertEquals(View.GONE, activity.findViewById(R.id.search_suggestions_card).getVisibility());
@@ -634,12 +644,14 @@ public class SearchTagEntryTest {
                 assertTrue(list.performItemClick(list.getAdapter().getView(0, null, list), 0, list.getItemIdAtPosition(0)));
                 AlertDialog restoreOne = (AlertDialog) ShadowDialog.getLatestDialog();
                 restoreOne.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(View.VISIBLE, first.getVisibility());
                 assertEquals(View.GONE, second.getVisibility());
 
                 hiddenList = openHiddenCandidates(manager, hidden);
                 assertEquals(1, hiddenList.getListView().getCount());
                 hiddenList.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(View.VISIBLE, second.getVisibility());
                 assertFalse(hidden.isEnabled());
                 assertEquals(0, ((ViewGroup) activity.findViewById(R.id.search_selected_filters)).getChildCount());
@@ -660,6 +672,7 @@ public class SearchTagEntryTest {
         Slider slider = manager.findViewById(R.id.search_suggestions_limit);
         slider.setValue(value);
         manager.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
     private static AlertDialog openHiddenCandidates(AlertDialog manager, TextView row) throws InterruptedException {
@@ -1259,6 +1272,14 @@ public class SearchTagEntryTest {
         Global.initFromShared(app);
         Login.initLogin(app);
         TagV2.initMinCount(app);
+    }
+
+    private static int visibleCandidateCount(ViewGroup group) {
+        int count = 0;
+        for (int index = 0; index < group.getChildCount(); index++) {
+            if (group.getChildAt(index).getVisibility() == View.VISIBLE) count++;
+        }
+        return count;
     }
 
     private static AlertDialog openTagDialog(SearchActivity activity) throws InterruptedException {
