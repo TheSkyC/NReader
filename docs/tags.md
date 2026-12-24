@@ -272,9 +272,9 @@ Copy original name first; opening it alone does not change the clipboard.
 When showing both names together, the app ignores explicit text direction
 controls in the labels so neither can reorder the other.
 
-Local rule evaluation retains its existing context-specific behavior. The
-directory row opens results, with a separate labeled rule control. Applied
-filters opens the rule selector directly. The selector offers Accepted,
+Tapping a tag directory row opens results. To edit its local rule, long-press
+the row and choose Local rule. Applied filters opens the rule selector
+directly. The selector offers Accepted,
 Avoided, and Clear rule with the saved choice selected. Edits and clear
 operations run in the background in the order submitted.
 Each edit reads the saved status inside its write transaction, so a delayed
