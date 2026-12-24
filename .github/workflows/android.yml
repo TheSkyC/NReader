@@ -1,5 +1,4 @@
 # Modified for NReader by TheSkyC (2026); see NOTICE.
-# Baseline run for the Android build performance comparison.
 name: Android CI
 
 on:
@@ -72,7 +71,7 @@ jobs:
                         --catalog-feed "${RUNNER_TEMP}/tag-catalog-feed" \
                         --translation-feed "${RUNNER_TEMP}/tag-translation-feed"
 
-    build:
+    build-checks:
         runs-on: ubuntu-latest
         timeout-minutes: 45
         steps:
@@ -130,26 +129,32 @@ jobs:
                         -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
                         -PnreaderTagTranslationManifestUrl=https://feed.example/translations/manifest-v2.json help
 
-            -   name: Assemble Debug with Gradle
-                run: ./gradlew assembleDebug
-
-            -   name: Bundle Debug with Gradle
-                run: ./gradlew bundleDebug
-
-            -   name: Compile instrumentation test APKs
-                run: ./gradlew :app:assembleMinApi26TagBenchmarkAndroidTest :app:assembleMinApi28TagBenchmarkAndroidTest
-
-            -   name: Run Android lint
-                run: ./gradlew :app:lintMinApi26Debug :app:lintMinApi28Debug
-
-            -   name: Upload lint reports
-                if: always()
-                uses: actions/upload-artifact@v7
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
                 with:
-                    name: Android lint reports
-                    path: app/build/reports/lint-results-*
-                    if-no-files-found: warn
-                    retention-days: 14
+                    persist-credentials: false
+
+            -   name: Set up JDK 17
+                uses: actions/setup-java@v6.3.0
+                with:
+                    java-version: '17'
+                    distribution: 'temurin'
+                    cache: gradle
+
+            -   name: Set up Python
+                uses: actions/setup-python@v7
+                with:
+                    python-version: '3.14'
+
+            -   name: Build debug APKs, bundles, and instrumentation test APKs
+                run: |
+                    ./gradlew assembleDebug bundleDebug \
+                        :app:assembleMinApi26TagBenchmarkAndroidTest \
+                        :app:assembleMinApi28TagBenchmarkAndroidTest
 
             -   name: Check packaged ICU data and license
                 run: |
@@ -175,6 +180,34 @@ jobs:
                     name: Debug APKs
                     path: app/build/outputs/apk/
                     retention-days: 30
+
+    lint:
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Set up JDK 17
+                uses: actions/setup-java@v6.3.0
+                with:
+                    java-version: '17'
+                    distribution: 'temurin'
+                    cache: gradle
+
+            -   name: Run Android lint
+                run: ./gradlew :app:lintMinApi26Debug :app:lintMinApi28Debug
+
+            -   name: Upload lint reports
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Android lint reports
+                    path: app/build/reports/lint-results-*
+                    if-no-files-found: warn
+                    retention-days: 14
 
     unit-tests:
         name: Unit tests (${{ matrix.flavor }})
