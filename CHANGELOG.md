@@ -1,43 +1,36 @@
 # NReader changes
 
-## Unreleased
+## 1.0.0-beta.10 — 2026-12-24
 
-- Preview and drag reader status items in a viewport-shaped editor with quick
-  corners and expandable fine adjustments. Save position changes together or
-  discard them when leaving the editor.
-- Snap dragged reader status items to alignment guides and offer a quick fix
-  when two items overlap. Near a neighboring item, snap beside it with an
-  even gap before considering the preview center.
-- Arrange status items with top or bottom layout presets and preview the
-  current appearance on a light or dark sample page.
-- Keep the status position editor steady while dragging across other items.
-- Scale down status text, icons, and backgrounds in the miniature preview
-  while keeping the drag targets large enough to grab.
-- Show display cutouts and reserved system insets in the position preview,
-  and scale its edge padding to match the smaller viewport.
-
-- Open reader settings at one height with scrollable options and swipe-to-close.
-
+- Arrange the reader's time, battery, and page progress in a live preview with
+  drag handles, corner shortcuts, top and bottom presets, and fine adjustments.
+  Preview on a light or dark sample page with display cutouts and system insets
+  marked. Alignment guides help space items evenly, and overlapping items get a
+  quick fix. Save all position changes together or discard the draft.
+- Open reader settings at a consistent height, scroll the options, and swipe
+  down to close.
 - Fill the reader's battery icon in proportion to the current charge and keep
   the fill visible when showing the charging indicator. Center the icon on a
   square background in icon-only mode.
-
-- Add contextual gallery actions with direct reading, explicit favorites, and
-  local file inspection. Keep downloaded-card selection and reject stale task
-  and repair commands.
-- Add tag, search-history, and saved-search menus. Browse tags without changing
-  saved rules, edit query conflicts explicitly, and confirm online block removal.
+- Long-press a page in gallery previews or in single-page, spread, and
+  continuous readers to add or edit its bookmark, save its original image,
+  or share the image. The same actions are available through accessibility
+  long clicks.
+- Add contextual actions for galleries, comments, and downloads. Open the
+  reader directly, add or remove favorites, inspect local files, and copy
+  comments or delete your own. Keep downloaded-card selection available,
+  and expand long gallery titles in place.
+- Separate explicit filters, automatic rules, and tag suggestions in advanced
+  search. Switch between history and filters, manage suggestions by category,
+  and submit a query with the hardware Enter key.
+- Add tag, search-history, and saved-search menus. Browse tags while keeping
+  saved rules intact, resolve filter conflicts for a single query, and confirm
+  online block removal.
+- Complete advanced search and contextual action translations across supported
+  languages, and show each tag name once in bilingual action menus.
 - Refresh the reviewed API baseline to `2.0.0+31a48cf` while retaining the
   previously reviewed request limits, because upstream no longer publishes
   rate-limit descriptions.
-- Share page actions across previews and single, spread, and continuous readers.
-  Add or edit a bookmark for the selected page, save or share its original image,
-  and keep page identity through editors and permission requests. Keep actions
-  reachable through accessibility long clicks and translate the shared menus in
-  all UI locales.
-- Complete advanced-search translations across all supported languages. Clarify
-  filter ranges, saved searches, and contextual actions, and show each tag name
-  once in bilingual action menus.
 
 ## 1.0.0-beta.9 — 2026-12-09
 
