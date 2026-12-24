@@ -101,6 +101,8 @@ jobs:
     build:
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        env:
+            GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g
         steps:
             -   name: Checkout sources
                 uses: actions/checkout@v7
