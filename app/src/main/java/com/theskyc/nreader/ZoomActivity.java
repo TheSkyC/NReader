@@ -51,8 +51,10 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.FileProvider;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -152,6 +154,7 @@ public class ZoomActivity extends GeneralActivity {
     private static final String SCROLL_TYPE_KEY = "zoomScrollType";
     private static final String INSTANT_PAGE_TURN_KEY = "instant_page_turn";
     private static final int READER_SETTINGS_COMPACT_HEIGHT_DP = 480;
+    private static final float READER_SETTINGS_HEIGHT_FRACTION = 0.8f;
     private static final String READER_OFFSET_STATE = "readerOffset";
     private static final String CONTINUOUS_MODE_KEY = "reader_continuous_vertical";
     private static final String READER_MODE_KEY_PREFIX = "reader_mode_";
@@ -1431,24 +1434,46 @@ public class ZoomActivity extends GeneralActivity {
             dialog.dismiss();
             showReaderStatusSettings();
         });
-        BottomSheetBehavior<?> behavior = dialog.getBehavior();
-        behavior.setFitToContents(false);
-        behavior.setHalfExpandedRatio(0.5f);
-        dialog.setOnShowListener(ignored -> {
-            behavior.setState(getResources().getConfiguration().screenHeightDp < READER_SETTINGS_COMPACT_HEIGHT_DP
-                ? BottomSheetBehavior.STATE_EXPANDED : BottomSheetBehavior.STATE_HALF_EXPANDED);
-            View decor = Objects.requireNonNull(dialog.getWindow()).getDecorView();
-            decor.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                int height = bottom - top;
-                if (height == oldBottom - oldTop || height <= 0
-                    || height / getResources().getDisplayMetrics().density >= READER_SETTINGS_COMPACT_HEIGHT_DP) return;
-                view.post(() -> {
-                    if (dialog.isShowing() && behavior.getState() == BottomSheetBehavior.STATE_HALF_EXPANDED)
-                        behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-                });
-            });
-        });
+        configureReaderSettingsSheet(dialog, getWindow().getDecorView());
         dialog.show();
+    }
+
+    static void configureReaderSettingsSheet(@NonNull BottomSheetDialog dialog, @NonNull View readerWindow) {
+        BottomSheetBehavior<?> behavior = dialog.getBehavior();
+        behavior.setFitToContents(true);
+        behavior.setSkipCollapsed(true);
+        updateReaderSettingsSheetHeight(readerWindow, behavior);
+        behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+
+        View.OnLayoutChangeListener resize = (window, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) return;
+            if (updateReaderSettingsSheetHeight(window, behavior)) {
+                Objects.requireNonNull(dialog.getWindow()).getDecorView().requestLayout();
+            }
+        };
+        readerWindow.addOnLayoutChangeListener(resize);
+        dialog.setOnDismissListener(ignored -> readerWindow.removeOnLayoutChangeListener(resize));
+    }
+
+    private static boolean updateReaderSettingsSheetHeight(View readerWindow, BottomSheetBehavior<?> behavior) {
+        Configuration configuration = readerWindow.getResources().getConfiguration();
+        float density = readerWindow.getResources().getDisplayMetrics().density;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(readerWindow);
+        Insets safe = insets == null ? Insets.NONE : insets.getInsetsIgnoringVisibility(
+            WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+        int availableHeight = readerWindow.getHeight() > 0
+            ? Math.max(1, readerWindow.getHeight() - safe.top - safe.bottom)
+            : Math.max(1, Math.round(configuration.screenHeightDp * density));
+        boolean compact = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            || availableHeight < Math.round(READER_SETTINGS_COMPACT_HEIGHT_DP * density);
+        // The sheet extends to the bottom of the window and Material pads its contents for the navigation bar.
+        int height = (compact ? availableHeight : Math.round(availableHeight * READER_SETTINGS_HEIGHT_FRACTION))
+            + safe.bottom;
+        if (behavior.getMaxHeight() == height) return false;
+        behavior.setMaxHeight(height);
+        // Material can still request the collapsed state through an accessibility action.
+        behavior.setPeekHeight(height);
+        return true;
     }
 
     private void showReaderStatusSettings() {

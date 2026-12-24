@@ -14,6 +14,8 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.ContextThemeWrapper;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 
@@ -28,6 +30,37 @@ import java.util.Locale;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class, qualifiers = "w280dp-h640dp")
 public class ReaderSettingsRowLayoutTest {
+    @Test
+    public void readerSettingsOpensExpandedAndResizesAtTheSameStop() {
+        AppCompatActivity activity = Robolectric.buildActivity(AppCompatActivity.class).get();
+        Context context = new ContextThemeWrapper(activity, R.style.AppTheme_Material3);
+        View readerWindow = new View(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        int width = Math.round(280 * density);
+        int tallHeight = Math.round(640 * density);
+        int shortHeight = Math.round(360 * density);
+        readerWindow.layout(0, 0, width, tallHeight);
+        BottomSheetDialog dialog = new BottomSheetDialog(context);
+        dialog.setContentView(R.layout.reader_settings_sheet);
+
+        ZoomActivity.configureReaderSettingsSheet(dialog, readerWindow);
+
+        BottomSheetBehavior<?> behavior = dialog.getBehavior();
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, behavior.getState());
+        assertTrue(behavior.isFitToContents());
+        assertTrue(behavior.getSkipCollapsed());
+        assertEquals(Math.round(tallHeight * 0.8f), behavior.getMaxHeight());
+        assertEquals(behavior.getMaxHeight(), behavior.getPeekHeight());
+
+        dialog.show();
+        readerWindow.layout(0, 0, width, shortHeight);
+
+        assertEquals(BottomSheetBehavior.STATE_EXPANDED, behavior.getState());
+        assertEquals(shortHeight, behavior.getMaxHeight());
+        assertEquals(behavior.getMaxHeight(), behavior.getPeekHeight());
+        dialog.dismiss();
+    }
+
     @Test
     public void statusOptionsHaveAccessibleTouchTargets() {
         AppCompatActivity activity = Robolectric.buildActivity(AppCompatActivity.class).get();

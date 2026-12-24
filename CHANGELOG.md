@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open reader settings at one height with scrollable options and swipe-to-close.
+
 - Fill the reader's battery icon in proportion to the current charge and keep
   the fill visible when showing the charging indicator. Center the icon on a
   square background in icon-only mode.
