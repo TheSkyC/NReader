@@ -4,6 +4,8 @@ package com.theskyc.nreader.settings;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
+import android.app.Application;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -16,7 +18,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 28, application = Application.class)
 public class SearchRatePolicyTest {
     private static final String VALID = "{\"schema\":11,\"policy_version\":11,"
         + "\"source\":\"https://nhentai.net/api/v2/openapi.json\","
