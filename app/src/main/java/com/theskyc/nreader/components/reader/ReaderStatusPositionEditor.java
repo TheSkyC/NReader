@@ -3,6 +3,7 @@ package com.theskyc.nreader.components.reader;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -109,6 +110,11 @@ public final class ReaderStatusPositionEditor {
 
         bindSlider(horizontal, true);
         bindSlider(vertical, false);
+        for (int id : ITEM_BUTTONS) {
+            MaterialButton button = view(id);
+            button.setMaxLines(2);
+            button.setEllipsize(TextUtils.TruncateAt.END);
+        }
         itemGroup.addOnButtonCheckedListener((group, checkedId, checked) -> {
             if (!checked) return;
             for (int item = 0; item < ITEM_BUTTONS.length; item++) {
@@ -133,6 +139,10 @@ public final class ReaderStatusPositionEditor {
             updateControls());
 
         MaterialButton fine = view(R.id.reader_status_fine_toggle);
+        MaterialButton presets = view(R.id.reader_status_layout_presets);
+        LinearLayout actions = view(R.id.reader_status_position_actions);
+        actions.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+            layoutActions(actions, presets, fine));
         View finePanel = view(R.id.reader_status_fine_panel);
         fine.setOnClickListener(ignored -> {
             boolean expand = finePanel.getVisibility() != View.VISIBLE;
@@ -145,7 +155,7 @@ public final class ReaderStatusPositionEditor {
         });
         resolveOverlap.setOnClickListener(ignored -> resolveOverlap());
         configureSampleToggle();
-        view(R.id.reader_status_layout_presets).setOnClickListener(ignored -> showPresets());
+        presets.setOnClickListener(ignored -> showPresets());
         view(R.id.reader_status_position_more).setOnClickListener(this::showMore);
         view(R.id.reader_status_position_done).setOnClickListener(ignored -> {
             save();
@@ -170,6 +180,29 @@ public final class ReaderStatusPositionEditor {
         if (source != null) source.setPositionPreview(previewFrame, preview);
         dialog.show();
         select(selected);
+    }
+
+    private void layoutActions(LinearLayout actions, MaterialButton presets, MaterialButton fine) {
+        int width = actions.getWidth();
+        if (width == 0) return;
+        int presetsWidth = labelWidth(presets, R.string.reader_status_layout_presets);
+        int fineWidth = Math.max(labelWidth(fine, R.string.reader_status_position_fine),
+            labelWidth(fine, R.string.reader_status_position_hide_fine));
+        boolean stacked = 2 * Math.max(presetsWidth, fineWidth) > width;
+        int orientation = stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL;
+        if (actions.getOrientation() == orientation) return;
+        actions.setOrientation(orientation);
+        for (MaterialButton button : new MaterialButton[]{presets, fine}) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
+            params.width = stacked ? LinearLayout.LayoutParams.MATCH_PARENT : 0;
+            params.weight = stacked ? 0f : 1f;
+            button.setLayoutParams(params);
+        }
+    }
+
+    private int labelWidth(MaterialButton button, int label) {
+        return (int) Math.ceil(button.getPaint().measureText(activity.getString(label)))
+            + button.getPaddingLeft() + button.getPaddingRight();
     }
 
     private void layoutCorners(LinearLayout corners, LinearLayout top, LinearLayout bottom) {
