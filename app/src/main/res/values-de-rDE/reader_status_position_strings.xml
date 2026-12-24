@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Fertig</string>
+    <string name="reader_status_position_drag">Ziehe das umrandete Element an die gewünschte Stelle</string>
+    <string name="reader_status_position_safe_area">Schattierte Bereiche sind für die Systemoberfläche oder Displayaussparungen reserviert</string>
+    <string name="reader_status_position_hidden">%1$s ist beim Lesen ausgeblendet</string>
+    <string name="reader_status_position_default">Verwendet das Standardlayout</string>
+    <string name="reader_status_position_fine">Feineinstellung</string>
+    <string name="reader_status_position_hide_fine">Feineinstellung ausblenden</string>
+    <string name="reader_status_position_more">Weitere Positionsoptionen</string>
+    <string name="reader_status_reset_named">Standardposition wiederherstellen · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Änderungen an den Positionen der Statusanzeigen verwerfen?</string>
+    <string name="reader_status_position_keep_editing">Weiter bearbeiten</string>
+    <string name="reader_status_position_discard">Verwerfen</string>
+    <string name="reader_status_overlap_named">%1$s und %2$s überlappen sich</string>
+    <string name="reader_status_resolve_overlap">Auseinanderrücken</string>
+    <string name="reader_status_overlap_no_space">Verschiebe eines der Elemente in einen anderen Seitenbereich</string>
+    <string name="reader_status_sample_dark">Zur dunklen Vorschau wechseln</string>
+    <string name="reader_status_sample_light">Zur hellen Vorschau wechseln</string>
+    <string name="reader_status_layout_presets">Layoutvorlagen</string>
+    <string name="reader_status_layout_default">Standardlayout</string>
+    <string name="reader_status_layout_top">Oben gruppieren</string>
+    <string name="reader_status_layout_bottom">Unten gruppieren</string>
+</resources>

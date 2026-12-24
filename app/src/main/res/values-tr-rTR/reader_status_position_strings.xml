@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Bitti</string>
+    <string name="reader_status_position_drag">Taşımak için çerçeveli öğeyi sürükleyin</string>
+    <string name="reader_status_position_safe_area">Gölgeli alanlar sistem arayüzü veya ekran kesikleri için ayrılmıştır</string>
+    <string name="reader_status_position_hidden">%1$s okuma sırasında gizlenir</string>
+    <string name="reader_status_position_default">Varsayılan düzeni kullanır</string>
+    <string name="reader_status_position_fine">İnce ayar</string>
+    <string name="reader_status_position_hide_fine">İnce ayarı gizle</string>
+    <string name="reader_status_position_more">Diğer konum seçenekleri</string>
+    <string name="reader_status_reset_named">Varsayılan konumu geri yükle · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Durum öğelerinin konum değişiklikleri silinsin mi?</string>
+    <string name="reader_status_position_keep_editing">Düzenlemeye devam et</string>
+    <string name="reader_status_position_discard">Değişiklikleri sil</string>
+    <string name="reader_status_overlap_named">%1$s ve %2$s üst üste geliyor</string>
+    <string name="reader_status_resolve_overlap">Ayır</string>
+    <string name="reader_status_overlap_no_space">Öğelerden birini sayfanın başka bir bölümüne taşıyın</string>
+    <string name="reader_status_sample_dark">Koyu önizlemeye geç</string>
+    <string name="reader_status_sample_light">Açık önizlemeye geç</string>
+    <string name="reader_status_layout_presets">Hazır düzenler</string>
+    <string name="reader_status_layout_default">Varsayılan düzen</string>
+    <string name="reader_status_layout_top">Üstte grupla</string>
+    <string name="reader_status_layout_bottom">Altta grupla</string>
+</resources>

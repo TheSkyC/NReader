@@ -183,8 +183,38 @@ public class ReaderStatusOverlayViewTest {
         reader.copyPreviewStateTo(preview, null);
         layout(preview, 500, 1000);
         layout(preview, 500, 1000);
-        assertEquals(50 + dp(activity, 10),
+        assertEquals(50 + dp(activity, 6),
             preview.getChildAt(ReaderStatusSettings.ITEM_TIME).getY(), 0.01f);
+    }
+
+    @Test
+    public void draggingToThePreviewTopClearsTheCutoutOnEitherSide() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView reader = new ReaderStatusOverlayView(activity);
+        Insets cutoutInset = Insets.of(0, 120, 0, 0);
+        reader.setWindowInsets(cutoutInset, cutoutInset, Insets.NONE,
+            Collections.singletonList(new Rect(440, 0, 560, 120)));
+        reader.setTimeValue("21:38");
+        layout(reader, 1000, 2000);
+
+        ReaderStatusOverlayView preview = new ReaderStatusOverlayView(activity);
+        activity.setContentView(preview);
+        reader.copyPreviewStateTo(preview, null);
+        layout(preview, 500, 1000);
+        int time = ReaderStatusSettings.ITEM_TIME;
+        preview.setPosition(time, 0.2f, 0.3f);
+        float startX = preview.boundsForItem(time).centerX();
+        float startY = preview.boundsForItem(time).centerY();
+        float top = dp(activity, 7) + preview.boundsForItem(time).height() / 2f;
+        dispatch(preview, MotionEvent.ACTION_DOWN, startX, startY);
+
+        dispatch(preview, MotionEvent.ACTION_MOVE, 250, top);
+        assertEquals(60f, preview.boundsForItem(time).top, 0.01f);
+        dispatch(preview, MotionEvent.ACTION_MOVE, 125, top);
+        assertEquals(dp(activity, 6), preview.boundsForItem(time).top, 0.01f);
+        dispatch(preview, MotionEvent.ACTION_MOVE, 375, top);
+        assertEquals(dp(activity, 6), preview.boundsForItem(time).top, 0.01f);
+        dispatch(preview, MotionEvent.ACTION_UP, 375, top);
     }
 
     @Test
@@ -297,6 +327,158 @@ public class ReaderStatusOverlayViewTest {
         view.setHostState(true, false, true, false, false, false);
         for (int index = 0; index < 3; index++)
             assertEquals(View.INVISIBLE, view.getChildAt(index).getVisibility());
+    }
+
+    @Test
+    public void draggingSnapsToTheCenterAndCanLeaveTheGuide() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        view.setPosition(time, 0.2f, 0.5f);
+        float startX = view.boundsForItem(time).centerX();
+        float startY = view.boundsForItem(time).centerY();
+        dispatch(view, MotionEvent.ACTION_DOWN, startX, startY);
+        dispatch(view, MotionEvent.ACTION_MOVE, 250 + dp(activity, 3), startY);
+        assertEquals(250f, view.boundsForItem(time).centerX(), 0.01f);
+
+        dispatch(view, MotionEvent.ACTION_MOVE, 250 + dp(activity, 28), startY);
+        assertEquals(250f + dp(activity, 28), view.boundsForItem(time).centerX(), 0.01f);
+        dispatch(view, MotionEvent.ACTION_UP, 250 + dp(activity, 28), startY);
+    }
+
+    @Test
+    public void draggingBesideBatteryTakesPriorityOverCentering() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        int battery = ReaderStatusSettings.ITEM_BATTERY;
+        int gap = dp(activity, 6);
+        int edge = dp(activity, 10);
+        float center = view.getWidth() / 2f;
+        float timeWidth = view.boundsForItem(time).width();
+        float batteryWidth = view.boundsForItem(battery).width();
+        float batteryLeft = center + timeWidth / 2f + gap + dp(activity, 5);
+        view.setPosition(battery, (batteryLeft - edge) / (view.getWidth() - 2 * edge - batteryWidth), 0.4f);
+        view.setPosition(time, 0.2f, 0.4f);
+        float startX = view.boundsForItem(time).centerX();
+        float startY = view.boundsForItem(time).centerY();
+        float row = view.boundsForItem(battery).centerY();
+        dispatch(view, MotionEvent.ACTION_DOWN, startX, startY);
+        dispatch(view, MotionEvent.ACTION_MOVE, center, row + dp(activity, 3));
+
+        assertEquals(gap, view.boundsForItem(battery).left - view.boundsForItem(time).right, 0.01f);
+        assertEquals(row, view.boundsForItem(time).centerY(), 0.01f);
+        assertFalse(view.hasOverlappingItems());
+
+        float awayY = row + dp(activity, 28);
+        dispatch(view, MotionEvent.ACTION_MOVE, center, awayY);
+        assertEquals(center, view.boundsForItem(time).centerX(), 0.01f);
+        assertEquals(awayY, view.boundsForItem(time).centerY(), 0.01f);
+
+        float beyondBattery = view.boundsForItem(battery).right + gap + timeWidth / 2f;
+        dispatch(view, MotionEvent.ACTION_MOVE, beyondBattery + dp(activity, 3), row);
+        assertEquals(gap, view.boundsForItem(time).left - view.boundsForItem(battery).right, 0.01f);
+        assertEquals(row, view.boundsForItem(time).centerY(), 0.01f);
+        dispatch(view, MotionEvent.ACTION_UP, beyondBattery, row);
+    }
+
+    @Test
+    public void movingApartKeepsTheSelectedItemNearItsCorner() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        int battery = ReaderStatusSettings.ITEM_BATTERY;
+        view.setPosition(time, 1f, 0f);
+        view.setPosition(battery, 1f, 0f);
+        assertEquals(time, view.overlappingItems()[0]);
+        assertEquals(battery, view.overlappingItems()[1]);
+
+        ReaderStatusSettings.Position free = view.freePositionFor(time);
+        view.setPosition(time, free.x, free.y);
+        assertFalse(view.hasOverlappingItems());
+        assertTrue(view.boundsForItem(time).centerX() > 250f);
+        assertTrue(view.boundsForItem(time).centerY() < 350f);
+        assertEquals(1f, view.editorPositionFor(battery).x, 0f);
+        assertEquals(0f, view.editorPositionFor(battery).y, 0f);
+    }
+
+    @Test
+    public void previewAppearanceShrinksWithoutShrinkingItsTouchTargets() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        int battery = ReaderStatusSettings.ITEM_BATTERY;
+        int progress = ReaderStatusSettings.ITEM_PROGRESS;
+        TextView clock = (TextView) ((LinearLayout) view.getChildAt(time)).getChildAt(0);
+        View batteryIcon = ((LinearLayout) view.getChildAt(battery)).getChildAt(0);
+        View progressBadge = view.getChildAt(progress);
+        float originalClockTextSize = clock.getTextSize();
+        int originalIconWidth = batteryIcon.getLayoutParams().width;
+        int originalProgressHeight = progressBadge.getMinimumHeight();
+        view.setPreviewAppearanceScale(0.65f);
+        layout(view, 500, 700);
+        view.setPosition(progress, 0.5f, 0.5f);
+
+        assertEquals(originalClockTextSize * 0.65f, clock.getTextSize(), 0.01f);
+        assertTrue(batteryIcon.getLayoutParams().width < originalIconWidth);
+        assertTrue(progressBadge.getMinimumHeight() < originalProgressHeight);
+        float x = view.boundsForItem(progress).centerX();
+        float y = view.boundsForItem(progress).centerY() - dp(activity, 20);
+        MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, y, 0);
+        try {
+            assertTrue(view.dispatchTouchEvent(down));
+        } finally {
+            down.recycle();
+            dispatch(view, MotionEvent.ACTION_CANCEL, x, y);
+        }
+    }
+
+    @Test
+    public void bottomPresetKeepsItemsApartInACompactPreview() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(100, false);
+        view.setProgressValue(115, 256);
+        view.setEditorMode(true, null);
+        layout(view, dp(activity, 150), dp(activity, 300));
+
+        view.arrangeOnEdge(true);
+
+        assertFalse(view.hasOverlappingItems());
+        for (int item = ReaderStatusSettings.ITEM_TIME; item <= ReaderStatusSettings.ITEM_PROGRESS; item++) {
+            assertTrue(view.editorPositionFor(item).custom);
+            assertTrue(view.boundsForItem(item).centerY() > view.getHeight() / 2f);
+        }
     }
 
     @Test

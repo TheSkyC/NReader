@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Готово</string>
+    <string name="reader_status_position_drag">Перетащите элемент в рамке, чтобы переместить его</string>
+    <string name="reader_status_position_safe_area">Затенённые области зарезервированы для интерфейса системы или вырезов экрана</string>
+    <string name="reader_status_position_hidden">Элемент «%1$s» скрыт при чтении</string>
+    <string name="reader_status_position_default">Используется стандартное расположение</string>
+    <string name="reader_status_position_fine">Точная настройка</string>
+    <string name="reader_status_position_hide_fine">Скрыть точную настройку</string>
+    <string name="reader_status_position_more">Другие параметры положения</string>
+    <string name="reader_status_reset_named">Восстановить стандартное положение · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Отменить изменения положения индикаторов?</string>
+    <string name="reader_status_position_keep_editing">Продолжить редактирование</string>
+    <string name="reader_status_position_discard">Отменить изменения</string>
+    <string name="reader_status_overlap_named">«%1$s» и «%2$s» перекрываются</string>
+    <string name="reader_status_resolve_overlap">Раздвинуть</string>
+    <string name="reader_status_overlap_no_space">Переместите один из индикаторов в другую часть страницы</string>
+    <string name="reader_status_sample_dark">Включить тёмный фон предпросмотра</string>
+    <string name="reader_status_sample_light">Включить светлый фон предпросмотра</string>
+    <string name="reader_status_layout_presets">Варианты расположения</string>
+    <string name="reader_status_layout_default">Стандартное расположение</string>
+    <string name="reader_status_layout_top">Сгруппировать сверху</string>
+    <string name="reader_status_layout_bottom">Сгруппировать снизу</string>
+</resources>

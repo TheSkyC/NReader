@@ -77,7 +77,8 @@ public class ReaderWindowInsetsTest {
         ReaderStatusOverlayView preview = new ReaderStatusOverlayView(activity);
         overlay.copyPreviewStateTo(preview, null);
         layout(preview, 540, 960);
-        assertEquals(edge, preview.getChildAt(time).getY(), 0.01f);
+        int previewEdge = Math.round(6 * activity.getResources().getDisplayMetrics().density);
+        assertEquals(previewEdge, preview.getChildAt(time).getY(), 0.01f);
         preview.setPosition(time, 0.5f, 0f);
         assertEquals(48f, preview.getChildAt(time).getY(), 0.01f);
 

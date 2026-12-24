@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Done</string>
+    <string name="reader_status_position_drag">Drag the outlined item to move it</string>
+    <string name="reader_status_position_safe_area">Shaded areas are reserved for system UI or screen cutouts</string>
+    <string name="reader_status_position_hidden">%1$s is hidden while reading</string>
+    <string name="reader_status_position_default">Follows the default layout</string>
+    <string name="reader_status_position_fine">Fine adjustments</string>
+    <string name="reader_status_position_hide_fine">Hide fine adjustments</string>
+    <string name="reader_status_position_more">More position options</string>
+    <string name="reader_status_reset_named">Restore default position · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Discard changes to status item positions?</string>
+    <string name="reader_status_position_keep_editing">Keep editing</string>
+    <string name="reader_status_position_discard">Discard</string>
+    <string name="reader_status_overlap_named">%1$s and %2$s overlap</string>
+    <string name="reader_status_resolve_overlap">Move apart</string>
+    <string name="reader_status_overlap_no_space">Move one item to another part of the page</string>
+    <string name="reader_status_sample_dark">Switch to dark preview</string>
+    <string name="reader_status_sample_light">Switch to light preview</string>
+    <string name="reader_status_layout_presets">Layout presets</string>
+    <string name="reader_status_layout_default">Default layout</string>
+    <string name="reader_status_layout_top">Group at the top</string>
+    <string name="reader_status_layout_bottom">Group at the bottom</string>
+</resources>

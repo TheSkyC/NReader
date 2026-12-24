@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">完成</string>
+    <string name="reader_status_position_drag">拖曳有外框的狀態項目以調整位置</string>
+    <string name="reader_status_position_safe_area">陰影區域保留給系統介面或螢幕開孔</string>
+    <string name="reader_status_position_hidden">%1$s在閱讀時隱藏</string>
+    <string name="reader_status_position_default">使用預設版面</string>
+    <string name="reader_status_position_fine">微調位置</string>
+    <string name="reader_status_position_hide_fine">收合微調選項</string>
+    <string name="reader_status_position_more">更多位置選項</string>
+    <string name="reader_status_reset_named">還原%1$s的預設位置</string>
+    <string name="reader_status_position_discard_prompt">要捨棄對狀態項目位置的變更嗎？</string>
+    <string name="reader_status_position_keep_editing">繼續編輯</string>
+    <string name="reader_status_position_discard">捨棄變更</string>
+    <string name="reader_status_overlap_named">%1$s與%2$s重疊</string>
+    <string name="reader_status_resolve_overlap">錯開排列</string>
+    <string name="reader_status_overlap_no_space">請將其中一項移到頁面的其他位置</string>
+    <string name="reader_status_sample_dark">切換至深色預覽</string>
+    <string name="reader_status_sample_light">切換至淺色預覽</string>
+    <string name="reader_status_layout_presets">版面預設</string>
+    <string name="reader_status_layout_default">預設版面</string>
+    <string name="reader_status_layout_top">集中在頂部</string>
+    <string name="reader_status_layout_bottom">集中在底部</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Готово</string>
+    <string name="reader_status_position_drag">Перетягніть елемент у рамці, щоб перемістити його</string>
+    <string name="reader_status_position_safe_area">Затінені області зарезервовано для інтерфейсу системи або вирізів екрана</string>
+    <string name="reader_status_position_hidden">Елемент «%1$s» приховано під час читання</string>
+    <string name="reader_status_position_default">Використовується типове розташування</string>
+    <string name="reader_status_position_fine">Точне налаштування</string>
+    <string name="reader_status_position_hide_fine">Приховати точне налаштування</string>
+    <string name="reader_status_position_more">Інші параметри розташування</string>
+    <string name="reader_status_reset_named">Відновити типове положення · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Відхилити зміни розташування індикаторів?</string>
+    <string name="reader_status_position_keep_editing">Продовжити редагування</string>
+    <string name="reader_status_position_discard">Відхилити зміни</string>
+    <string name="reader_status_overlap_named">«%1$s» і «%2$s» перекриваються</string>
+    <string name="reader_status_resolve_overlap">Розсунути</string>
+    <string name="reader_status_overlap_no_space">Перемістіть один з індикаторів до іншої частини сторінки</string>
+    <string name="reader_status_sample_dark">Увімкнути темне тло перегляду</string>
+    <string name="reader_status_sample_light">Увімкнути світле тло перегляду</string>
+    <string name="reader_status_layout_presets">Варіанти розташування</string>
+    <string name="reader_status_layout_default">Типове розташування</string>
+    <string name="reader_status_layout_top">Згрупувати вгорі</string>
+    <string name="reader_status_layout_bottom">Згрупувати внизу</string>
+</resources>

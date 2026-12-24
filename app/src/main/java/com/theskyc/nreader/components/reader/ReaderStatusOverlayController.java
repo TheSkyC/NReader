@@ -11,8 +11,10 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.format.DateFormat;
+import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import java.util.Date;
@@ -33,6 +35,7 @@ public final class ReaderStatusOverlayController {
     private boolean receiversRegistered;
     private boolean clockReceiverRegistered;
     private boolean batteryReceiverRegistered;
+    @Nullable private View.OnLayoutChangeListener previewGeometryListener;
     private final BroadcastReceiver clockReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context receiverContext, Intent intent) {
             refreshClock();
@@ -89,6 +92,7 @@ public final class ReaderStatusOverlayController {
     public void close() {
         onPause();
         handler.removeCallbacksAndMessages(null);
+        setPositionPreview(null, null);
     }
 
     public void setControlsVisible(boolean visible) {
@@ -159,6 +163,22 @@ public final class ReaderStatusOverlayController {
     public void copyPreviewStateTo(@NonNull ReaderStatusOverlayView preview,
                                    @NonNull ReaderStatusOverlayView.PositionListener listener) {
         view.copyPreviewStateTo(preview, listener);
+    }
+
+    void setPositionPreview(@Nullable ReaderStatusPositionPreview frame, @Nullable ReaderStatusOverlayView preview) {
+        if (previewGeometryListener != null) {
+            view.removeOnLayoutChangeListener(previewGeometryListener);
+            previewGeometryListener = null;
+        }
+        if (frame != null && preview != null) {
+            frame.setViewport(view.getWidth(), view.getHeight());
+            view.copyPreviewGeometryTo(preview);
+            previewGeometryListener = (changed, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                frame.setViewport(right - left, bottom - top);
+                view.copyPreviewGeometryTo(preview);
+            };
+            view.addOnLayoutChangeListener(previewGeometryListener);
+        }
     }
 
     private void registerReceivers() {

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Preview and drag reader status items in a viewport-shaped editor with quick
+  corners and expandable fine adjustments. Save position changes together or
+  discard them when leaving the editor.
+- Snap dragged reader status items to alignment guides and offer a quick fix
+  when two items overlap. Near a neighboring item, snap beside it with an
+  even gap before considering the preview center.
+- Arrange status items with top or bottom layout presets and preview the
+  current appearance on a light or dark sample page.
+- Keep the status position editor steady while dragging across other items.
+- Scale down status text, icons, and backgrounds in the miniature preview
+  while keeping the drag targets large enough to grab.
+- Show display cutouts and reserved system insets in the position preview,
+  and scale its edge padding to match the smaller viewport.
+
 - Open reader settings at one height with scrollable options and swipe-to-close.
 
 - Fill the reader's battery icon in proportion to the current charge and keep

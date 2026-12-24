@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">تم</string>
+    <string name="reader_status_position_drag">اسحب العنصر المحدد بإطار لتحريكه</string>
+    <string name="reader_status_position_safe_area">المناطق المظللة مخصّصة لواجهة النظام أو فتحات الشاشة</string>
+    <string name="reader_status_position_hidden">%1$s مخفي أثناء القراءة</string>
+    <string name="reader_status_position_default">يتبع التخطيط الافتراضي</string>
+    <string name="reader_status_position_fine">ضبط دقيق</string>
+    <string name="reader_status_position_hide_fine">إخفاء الضبط الدقيق</string>
+    <string name="reader_status_position_more">المزيد من خيارات الموضع</string>
+    <string name="reader_status_reset_named">استعادة الموضع الافتراضي · %1$s</string>
+    <string name="reader_status_position_discard_prompt">هل تريد تجاهل تغييرات مواضع عناصر الحالة؟</string>
+    <string name="reader_status_position_keep_editing">متابعة التعديل</string>
+    <string name="reader_status_position_discard">تجاهل</string>
+    <string name="reader_status_overlap_named">يتداخل %1$s مع %2$s</string>
+    <string name="reader_status_resolve_overlap">إبعاد العناصر</string>
+    <string name="reader_status_overlap_no_space">انقل أحد العنصرين إلى جزء آخر من الصفحة</string>
+    <string name="reader_status_sample_dark">التبديل إلى المعاينة الداكنة</string>
+    <string name="reader_status_sample_light">التبديل إلى المعاينة الفاتحة</string>
+    <string name="reader_status_layout_presets">تخطيطات مسبقة</string>
+    <string name="reader_status_layout_default">التخطيط الافتراضي</string>
+    <string name="reader_status_layout_top">تجميع في الأعلى</string>
+    <string name="reader_status_layout_bottom">تجميع في الأسفل</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Fine</string>
+    <string name="reader_status_position_drag">Trascina l’elemento evidenziato per spostarlo</string>
+    <string name="reader_status_position_safe_area">Le aree ombreggiate sono riservate all’interfaccia di sistema o ai ritagli dello schermo</string>
+    <string name="reader_status_position_hidden">%1$s è nascosto durante la lettura</string>
+    <string name="reader_status_position_default">Segue la disposizione predefinita</string>
+    <string name="reader_status_position_fine">Regolazione fine</string>
+    <string name="reader_status_position_hide_fine">Nascondi regolazione fine</string>
+    <string name="reader_status_position_more">Altre opzioni di posizione</string>
+    <string name="reader_status_reset_named">Ripristina posizione predefinita · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Vuoi annullare le modifiche alla posizione degli indicatori?</string>
+    <string name="reader_status_position_keep_editing">Continua a modificare</string>
+    <string name="reader_status_position_discard">Annulla modifiche</string>
+    <string name="reader_status_overlap_named">%1$s e %2$s si sovrappongono</string>
+    <string name="reader_status_resolve_overlap">Separa</string>
+    <string name="reader_status_overlap_no_space">Sposta uno degli elementi in un’altra parte della pagina</string>
+    <string name="reader_status_sample_dark">Passa all’anteprima scura</string>
+    <string name="reader_status_sample_light">Passa all’anteprima chiara</string>
+    <string name="reader_status_layout_presets">Disposizioni predefinite</string>
+    <string name="reader_status_layout_default">Disposizione predefinita</string>
+    <string name="reader_status_layout_top">Raggruppa in alto</string>
+    <string name="reader_status_layout_bottom">Raggruppa in basso</string>
+</resources>
