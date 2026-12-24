@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Terminé</string>
+    <string name="reader_status_position_drag">Faites glisser l’élément encadré pour le déplacer</string>
+    <string name="reader_status_position_hidden">%1$s est masqué pendant la lecture</string>
+    <string name="reader_status_position_default">Suit la disposition par défaut</string>
+    <string name="reader_status_position_fine">Réglage précis</string>
+    <string name="reader_status_position_hide_fine">Masquer le réglage précis</string>
+    <string name="reader_status_position_more">Autres options de position</string>
+    <string name="reader_status_reset_named">Rétablir la position par défaut · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Abandonner les changements de position des indicateurs ?</string>
+    <string name="reader_status_position_keep_editing">Continuer la modification</string>
+    <string name="reader_status_position_discard">Abandonner</string>
+    <string name="reader_status_overlap_named">%1$s et %2$s se chevauchent</string>
+    <string name="reader_status_resolve_overlap">Séparer</string>
+    <string name="reader_status_overlap_no_space">Déplacez un élément vers une autre partie de la page</string>
+    <string name="reader_status_sample_dark">Aperçu sombre</string>
+    <string name="reader_status_sample_light">Aperçu clair</string>
+    <string name="reader_status_layout_presets">Dispositions prédéfinies</string>
+    <string name="reader_status_layout_default">Disposition par défaut</string>
+    <string name="reader_status_layout_top">Regrouper en haut</string>
+    <string name="reader_status_layout_bottom">Regrouper en bas</string>
+</resources>

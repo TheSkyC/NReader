@@ -15,11 +15,11 @@
         android:paddingBottom="8dp">
 
         <TextView
+            android:id="@+id/reader_status_position_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
             android:layout_weight="1"
-            android:accessibilityHeading="true"
             android:text="@string/reader_status_position_title"
             android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
 
@@ -147,10 +147,10 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/reader_status_corner_heading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:accessibilityHeading="true"
                 android:text="@string/reader_status_position_corners"
                 android:textAppearance="@style/TextAppearance.Material3.TitleSmall" />
 

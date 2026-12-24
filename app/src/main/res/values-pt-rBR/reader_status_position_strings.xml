@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">Concluir</string>
+    <string name="reader_status_position_drag">Arraste o item contornado para movê-lo</string>
+    <string name="reader_status_position_hidden">%1$s fica oculto durante a leitura</string>
+    <string name="reader_status_position_default">Segue o layout padrão</string>
+    <string name="reader_status_position_fine">Ajuste fino</string>
+    <string name="reader_status_position_hide_fine">Ocultar ajuste fino</string>
+    <string name="reader_status_position_more">Mais opções de posição</string>
+    <string name="reader_status_reset_named">Restaurar posição padrão · %1$s</string>
+    <string name="reader_status_position_discard_prompt">Descartar as alterações na posição dos indicadores?</string>
+    <string name="reader_status_position_keep_editing">Continuar editando</string>
+    <string name="reader_status_position_discard">Descartar</string>
+    <string name="reader_status_overlap_named">%1$s e %2$s estão sobrepostos</string>
+    <string name="reader_status_resolve_overlap">Separar</string>
+    <string name="reader_status_overlap_no_space">Mova um dos itens para outra parte da página</string>
+    <string name="reader_status_sample_dark">Prévia escura</string>
+    <string name="reader_status_sample_light">Prévia clara</string>
+    <string name="reader_status_layout_presets">Layouts predefinidos</string>
+    <string name="reader_status_layout_default">Layout padrão</string>
+    <string name="reader_status_layout_top">Agrupar no topo</string>
+    <string name="reader_status_layout_bottom">Agrupar na parte inferior</string>
+</resources>

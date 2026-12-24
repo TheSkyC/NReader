@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -60,6 +61,8 @@ public final class ReaderStatusPositionEditor {
         dialog = new BottomSheetDialog(activity);
         dialog.setContentView(R.layout.reader_status_position_sheet);
         dialog.setCanceledOnTouchOutside(false);
+        ViewCompat.setAccessibilityHeading(view(R.id.reader_status_position_title), true);
+        ViewCompat.setAccessibilityHeading(view(R.id.reader_status_corner_heading), true);
 
         previewFrame = view(R.id.reader_status_position_preview_frame);
         preview = view(R.id.reader_status_position_preview);
