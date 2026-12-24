@@ -8,8 +8,11 @@ import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 
+import androidx.core.content.FileProvider;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -37,6 +40,8 @@ public class ImageShareTest {
 
     @Test
     public void bitmapShareCreatesAReadableContentUri() {
+        // Reattach the manifest provider so it resolves roots from this test's application.
+        Robolectric.setupContentProvider(FileProvider.class);
         // FileProvider checks Android path separators, which do not match Windows paths in Robolectric.
         assumeFalse(java.io.File.separatorChar == '\\');
         Application application = RuntimeEnvironment.getApplication();

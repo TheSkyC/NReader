@@ -9,6 +9,7 @@ import android.app.Application;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -31,6 +32,8 @@ import okhttp3.RequestBody;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SessionRefreshTest {
+    @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
+
     private Application context;
     private OkHttpClient original;
     private final HttpUrl origin = HttpUrl.get("https://nhentai.net/");

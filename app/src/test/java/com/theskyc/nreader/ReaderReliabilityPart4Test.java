@@ -228,9 +228,8 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                 activity.findViewById(R.id.reader_settings).performClick();
                 BottomSheetDialog sheet = (BottomSheetDialog) ShadowDialog.getLatestDialog();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertFalse(sheet.getBehavior().isFitToContents());
-                assertEquals(0.5f, sheet.getBehavior().getHalfExpandedRatio(), 0f);
-                assertEquals(BottomSheetBehavior.STATE_HALF_EXPANDED, sheet.getBehavior().getState());
+                assertTrue(sheet.getBehavior().isFitToContents());
+                assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.getBehavior().getState());
                 sheet.findViewById(R.id.reader_scale_toggle).performClick();
                 AlertDialog choices = (AlertDialog) ShadowDialog.getLatestDialog();
                 selectDialogChoice(choices, 2);

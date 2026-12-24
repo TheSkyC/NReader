@@ -2,8 +2,11 @@ package com.theskyc.nreader.components.cache;
 
 import android.app.Application;
 
+import com.bumptech.glide.Glide;
 import com.theskyc.nreader.async.database.export.Importer;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -24,6 +27,12 @@ import static org.junit.Assert.assertTrue;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class ImageCacheManagerTest {
+    @Before
+    @After
+    public void resetGlide() {
+        Glide.tearDown();
+    }
+
     @Test
     public void imageCacheMeasurementDoesNotCountRestoreSnapshots() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
