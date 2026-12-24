@@ -1,4 +1,5 @@
 # Modified for NReader by TheSkyC (2026); see NOTICE.
+# Baseline run for the Android build performance comparison.
 name: Android CI
 
 on:
