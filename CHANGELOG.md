@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fill the reader's battery icon in proportion to the current charge and keep
+  the fill visible when showing the charging indicator. Center the icon on a
+  square background in icon-only mode.
+
 - Add contextual gallery actions with direct reading, explicit favorites, and
   local file inspection. Keep downloaded-card selection and reject stale task
   and repair commands.

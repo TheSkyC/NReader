@@ -106,6 +106,13 @@ public class ReaderStatusOverlayViewTest {
                         assertEquals(time.getHeight(), battery.getHeight());
                         assertEquals(time.getHeight(), progress.getHeight());
                         assertEquals(time.getY(), battery.getY(), 0f);
+                        if (style == ReaderStatusSettings.STYLE_BACKED
+                            && format == ReaderStatusSettings.BATTERY_ICON_ONLY) {
+                            View icon = battery.getChildAt(0);
+                            assertEquals(battery.getHeight(), battery.getWidth());
+                            assertEquals(battery.getWidth() / 2f,
+                                (icon.getLeft() + icon.getRight()) / 2f, 1f);
+                        }
                         if (previousHeight >= 0) assertEquals(previousHeight, time.getHeight());
                         previousHeight = time.getHeight();
                         for (int child = 0; child < battery.getChildCount(); child++) {

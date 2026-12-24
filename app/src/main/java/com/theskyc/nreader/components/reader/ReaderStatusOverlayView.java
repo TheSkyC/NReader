@@ -13,14 +13,12 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
-import androidx.core.widget.ImageViewCompat;
 
 import com.theskyc.nreader.R;
 
@@ -35,17 +33,12 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         ReaderStatusSettings.ITEM_BATTERY,
         ReaderStatusSettings.ITEM_PROGRESS
     };
-    private static final int[] BATTERY_ICONS = {
-        R.drawable.ic_reader_status_battery_low,
-        R.drawable.ic_reader_status_battery_half,
-        R.drawable.ic_reader_status_battery_full
-    };
 
     private final LinearLayout timeItem;
     private final LinearLayout batteryItem;
     private final LinearLayout progressItem;
     private final TextView timeText;
-    private final ImageView batteryIcon;
+    private final ReaderBatteryIconView batteryIcon;
     private final TextView batteryText;
     private final TextView progressText;
     private final View[] itemViews;
@@ -97,11 +90,10 @@ public final class ReaderStatusOverlayView extends FrameLayout {
 
         timeText = createText();
         timeItem = createItem(timeText);
-        batteryIcon = new ImageView(context);
+        batteryIcon = new ReaderBatteryIconView(context);
         batteryIcon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         batteryText = createText();
         batteryItem = new LinearLayout(context);
-        batteryItem.setGravity(Gravity.CENTER_VERTICAL);
         batteryItem.setOrientation(LinearLayout.HORIZONTAL);
         batteryItem.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         batteryItem.addView(batteryIcon, new LinearLayout.LayoutParams(dp(16), dp(16)));
@@ -325,7 +317,9 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         int safeBottom = Math.max(safeTop, getHeight() - safeInsets.bottom - edge);
         int availableWidth = Math.max(0, safeRight - safeLeft);
         for (View item : itemViews) {
-            int minimumWidth = Math.min(dp(28), availableWidth);
+            int preferredWidth = item == batteryItem && hasIconOnlyBatteryBackground()
+                ? batteryItem.getMinimumHeight() : dp(28);
+            int minimumWidth = Math.min(preferredWidth, availableWidth);
             if (item instanceof LinearLayout && item.getMinimumWidth() != minimumWidth) {
                 item.setMinimumWidth(minimumWidth);
             }
@@ -475,8 +469,12 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         int paddingHorizontal = dp(settings.style == ReaderStatusSettings.STYLE_BACKED ? 5 : 1);
         int paddingVertical = dp(settings.style == ReaderStatusSettings.STYLE_BACKED ? 3 : 1);
         int itemHeight = Math.max(timeText.getLineHeight(), iconSize) + 2 * paddingVertical;
+        boolean squareBattery = hasIconOnlyBatteryBackground();
+        batteryItem.setGravity(squareBattery ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
+        batteryItem.setMinimumWidth(squareBattery ? itemHeight : dp(28));
         for (View child : itemViews) {
-            child.setPadding(paddingHorizontal, paddingVertical, paddingHorizontal, paddingVertical);
+            int sidePadding = child == batteryItem && squareBattery ? paddingVertical : paddingHorizontal;
+            child.setPadding(sidePadding, paddingVertical, sidePadding, paddingVertical);
             child.setMinimumHeight(itemHeight);
             if (settings.style == ReaderStatusSettings.STYLE_BACKED) {
                 GradientDrawable background = new GradientDrawable();
@@ -489,9 +487,12 @@ public final class ReaderStatusOverlayView extends FrameLayout {
                 setTextShadow(true);
             }
         }
-        ImageViewCompat.setImageTintList(batteryIcon,
-            android.content.res.ColorStateList.valueOf(Color.WHITE));
         requestLayout();
+    }
+
+    private boolean hasIconOnlyBatteryBackground() {
+        return settings.style == ReaderStatusSettings.STYLE_BACKED
+            && settings.batteryFormat == ReaderStatusSettings.BATTERY_ICON_ONLY;
     }
 
     private void setTextShadow(boolean enabled) {
@@ -508,10 +509,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
             && settings.batteryFormat != ReaderStatusSettings.BATTERY_ICON_ONLY;
         batteryIcon.setVisibility(showBatteryIcon ? VISIBLE : GONE);
         if (showBatteryIcon) {
-            int icon = charging ? R.drawable.ic_reader_status_battery_charging
-                : batteryLevel < 20 ? BATTERY_ICONS[0]
-                : batteryLevel < 60 ? BATTERY_ICONS[1] : BATTERY_ICONS[2];
-            batteryIcon.setImageResource(icon);
+            batteryIcon.setBatteryValue(batteryLevel, charging);
         }
         batteryText.setVisibility(showBatteryPercent ? VISIBLE : GONE);
         batteryText.setText(getContext().getString(R.string.percentage_format, Math.max(0, batteryLevel)));
