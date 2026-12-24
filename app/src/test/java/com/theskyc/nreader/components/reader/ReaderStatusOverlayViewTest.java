@@ -351,6 +351,41 @@ public class ReaderStatusOverlayViewTest {
     }
 
     @Test
+    public void previewAppearanceShrinksWithoutShrinkingItsTouchTargets() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        int battery = ReaderStatusSettings.ITEM_BATTERY;
+        int progress = ReaderStatusSettings.ITEM_PROGRESS;
+        float originalTimeWidth = view.boundsForItem(time).width();
+        float originalBatteryWidth = view.boundsForItem(battery).width();
+        float originalProgressHeight = view.boundsForItem(progress).height();
+        view.setPreviewAppearanceScale(0.65f);
+        layout(view, 500, 700);
+        view.setPosition(progress, 0.5f, 0.5f);
+
+        assertTrue(view.boundsForItem(time).width() < originalTimeWidth);
+        assertTrue(view.boundsForItem(battery).width() < originalBatteryWidth);
+        assertTrue(view.boundsForItem(progress).height() < originalProgressHeight);
+        float x = view.boundsForItem(progress).centerX();
+        float y = view.boundsForItem(progress).centerY() - dp(activity, 20);
+        MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, y, 0);
+        try {
+            assertTrue(view.dispatchTouchEvent(down));
+        } finally {
+            down.recycle();
+            dispatch(view, MotionEvent.ACTION_CANCEL, x, y);
+        }
+    }
+
+    @Test
     public void bottomPresetKeepsItemsApartInACompactPreview() {
         Activity activity = themedActivity();
         ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);

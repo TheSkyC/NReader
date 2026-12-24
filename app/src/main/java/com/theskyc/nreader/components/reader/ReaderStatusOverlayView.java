@@ -61,6 +61,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     private int previewSourceWidth;
     private int previewSourceHeight;
     private ReaderStatusSettings settings;
+    private float appearanceScale = 1f;
     private CharSequence timeValue = "";
     private int batteryLevel = -1;
     private boolean charging;
@@ -296,6 +297,12 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         target.updatePreviewInsets(target.getWidth(), target.getHeight());
     }
 
+    void setPreviewAppearanceScale(float scale) {
+        if (appearanceScale == scale) return;
+        appearanceScale = scale;
+        refreshAppearance();
+    }
+
     private static Insets scaleInsets(Insets insets, float scaleX, float scaleY) {
         return Insets.of(Math.round(insets.left * scaleX), Math.round(insets.top * scaleY),
             Math.round(insets.right * scaleX), Math.round(insets.bottom * scaleY));
@@ -469,14 +476,14 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         int availableWidth = Math.max(0, safeRight - safeLeft);
         for (View item : itemViews) {
             int preferredWidth = item == batteryItem && hasIconOnlyBatteryBackground()
-                ? batteryItem.getMinimumHeight() : dp(28);
+                ? batteryItem.getMinimumHeight() : appearanceDp(28);
             int minimumWidth = Math.min(preferredWidth, availableWidth);
             if (item instanceof LinearLayout && item.getMinimumWidth() != minimumWidth) {
                 item.setMinimumWidth(minimumWidth);
             }
             if (item instanceof TextView) setMaxWidthIfChanged((TextView) item, availableWidth);
             if (item == timeItem) setMaxWidthIfChanged(timeText, availableWidth);
-            if (item == batteryItem) setMaxWidthIfChanged(batteryText, Math.max(0, availableWidth - dp(24)));
+            if (item == batteryItem) setMaxWidthIfChanged(batteryText, Math.max(0, availableWidth - appearanceDp(24)));
             if (item == progressItem) setMaxWidthIfChanged(progressText, availableWidth);
         }
         measureChildForLayout(timeItem, availableWidth);
@@ -607,22 +614,26 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private void refreshAppearance() {
-        timeText.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.textSizeSp);
-        batteryText.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.textSizeSp);
-        progressText.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.textSizeSp);
-        int iconSize = dp(Math.max(14, Math.min(24, Math.round(settings.textSizeSp + 4))));
+        float textSize = settings.textSizeSp * appearanceScale;
+        timeText.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        batteryText.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        progressText.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        int iconSize = appearanceDp(Math.max(14, Math.min(24, Math.round(settings.textSizeSp + 4))));
         ViewGroup.LayoutParams iconParams = batteryIcon.getLayoutParams();
         if (iconParams != null) {
             iconParams.width = iconSize;
             iconParams.height = iconSize;
             batteryIcon.setLayoutParams(iconParams);
         }
-        int paddingHorizontal = dp(settings.style == ReaderStatusSettings.STYLE_BACKED ? 5 : 1);
-        int paddingVertical = dp(settings.style == ReaderStatusSettings.STYLE_BACKED ? 3 : 1);
+        LinearLayout.LayoutParams batteryTextParams = (LinearLayout.LayoutParams) batteryText.getLayoutParams();
+        batteryTextParams.setMarginStart(appearanceDp(4));
+        batteryText.setLayoutParams(batteryTextParams);
+        int paddingHorizontal = appearanceDp(settings.style == ReaderStatusSettings.STYLE_BACKED ? 5 : 1);
+        int paddingVertical = appearanceDp(settings.style == ReaderStatusSettings.STYLE_BACKED ? 3 : 1);
         int itemHeight = Math.max(timeText.getLineHeight(), iconSize) + 2 * paddingVertical;
         boolean squareBattery = hasIconOnlyBatteryBackground();
         batteryItem.setGravity(squareBattery ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
-        batteryItem.setMinimumWidth(squareBattery ? itemHeight : dp(28));
+        batteryItem.setMinimumWidth(squareBattery ? itemHeight : appearanceDp(28));
         for (View child : itemViews) {
             int sidePadding = child == batteryItem && squareBattery ? paddingVertical : paddingHorizontal;
             child.setPadding(sidePadding, paddingVertical, sidePadding, paddingVertical);
@@ -630,7 +641,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
             if (settings.style == ReaderStatusSettings.STYLE_BACKED) {
                 GradientDrawable background = new GradientDrawable();
                 background.setColor(Color.argb(settings.backgroundOpacity * 255 / 100, 0, 0, 0));
-                background.setCornerRadius(dp(6));
+                background.setCornerRadius(appearanceDp(6));
                 child.setBackground(background);
                 setTextShadow(false);
             } else {
@@ -755,14 +766,14 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         View selected = itemViews[item];
         editorBounds.set(selected.getX(), selected.getY(),
             selected.getX() + selected.getWidth(), selected.getY() + selected.getHeight());
-        editorBounds.inset(-dp(2), -dp(2));
+        editorBounds.inset(-dp(1), -dp(1));
         editorPaint.setStyle(Paint.Style.STROKE);
         editorPaint.setPathEffect(null);
         editorPaint.setColor(selectionHalo);
-        editorPaint.setStrokeWidth(dp(4));
+        editorPaint.setStrokeWidth(dp(3));
         canvas.drawRoundRect(editorBounds, dp(8), dp(8), editorPaint);
         editorPaint.setColor(color);
-        editorPaint.setStrokeWidth(dp(2));
+        editorPaint.setStrokeWidth(Math.max(1f, dp(1)));
         editorPaint.setPathEffect(isEnabledInReader(item) ? null : hiddenOutline);
         canvas.drawRoundRect(editorBounds, dp(8), dp(8), editorPaint);
     }
@@ -919,6 +930,10 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         float maxY = Math.max(minY, getHeight() - safeInsets.bottom - edge - child.getHeight());
         return new float[]{maxX == minX ? 1f : (x - minX) / (maxX - minX),
             maxY == minY ? 1f : (y - minY) / (maxY - minY)};
+    }
+
+    private int appearanceDp(int amount) {
+        return Math.round(amount * getResources().getDisplayMetrics().density * appearanceScale);
     }
 
     private RectF boundsOf(View view) {

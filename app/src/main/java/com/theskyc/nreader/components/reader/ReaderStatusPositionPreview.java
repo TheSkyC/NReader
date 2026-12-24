@@ -13,12 +13,15 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.R;
+
 /** A local sample page behind the live status item renderer. */
 public final class ReaderStatusPositionPreview extends FrameLayout {
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path artwork = new Path();
     private final RectF bounds = new RectF();
     private float viewportRatio = 9f / 16f;
+    private int viewportWidth;
     private boolean darkSample;
 
     public ReaderStatusPositionPreview(@NonNull Context context, @Nullable AttributeSet attrs) {
@@ -34,8 +37,9 @@ public final class ReaderStatusPositionPreview extends FrameLayout {
     void setViewport(int width, int height) {
         if (width <= 0 || height <= 0) return;
         float ratio = (float) width / height;
-        if (viewportRatio == ratio) return;
+        if (viewportRatio == ratio && viewportWidth == width) return;
         viewportRatio = ratio;
+        viewportWidth = width;
         requestLayout();
     }
 
@@ -58,6 +62,11 @@ public final class ReaderStatusPositionPreview extends FrameLayout {
             heightLimit = Math.min(heightLimit, MeasureSpec.getSize(heightMeasureSpec));
         int width = Math.min(widthLimit, Math.round(heightLimit * viewportRatio));
         int height = Math.min(heightLimit, Math.round(width / viewportRatio));
+        ReaderStatusOverlayView overlay = findViewById(R.id.reader_status_position_preview);
+        if (overlay != null) {
+            float ratio = viewportWidth > 0 ? (float) width / viewportWidth : 0.72f;
+            overlay.setPreviewAppearanceScale(Math.max(0.65f, Math.min(0.8f, ratio)));
+        }
         super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
