@@ -71,9 +71,38 @@ jobs:
                         --catalog-feed "${RUNNER_TEMP}/tag-catalog-feed" \
                         --translation-feed "${RUNNER_TEMP}/tag-translation-feed"
 
+            -   name: Set up JDK 17
+                uses: actions/setup-java@v6.3.0
+                with:
+                    java-version: '17'
+                    distribution: 'temurin'
+                    cache: gradle
+
+            -   name: Check unsigned tag feed build guard
+                run: |
+                    set -euo pipefail
+                    if ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest.json help; then
+                        echo 'Unsigned tag catalog feed configuration unexpectedly succeeded' >&2
+                        exit 1
+                    fi
+                    if ./gradlew --no-daemon --console plain \
+                        -PnreaderTagTranslationManifestUrl=https://feed.example/tags/manifest.json help; then
+                        echo 'Unsigned tag translation feed configuration unexpectedly succeeded' >&2
+                        exit 1
+                    fi
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest.json \
+                        -PnreaderEnableUnsignedTagFeeds=true help
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
+                        -PnreaderTagTranslationManifestUrl=https://feed.example/translations/manifest-v2.json help
+
     build:
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        env:
+            GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g
         steps:
             -   name: Checkout sources
                 uses: actions/checkout@v7
@@ -108,26 +137,6 @@ jobs:
                     javac -cp app/build/tag-unicode/icu4j.jar -d "${RUNNER_TEMP}/tag-unicode" scripts/tests/TagUnicodeProbe.java
                     java -cp "app/build/tag-unicode/icu4j.jar:${RUNNER_TEMP}/tag-unicode" TagUnicodeProbe third_party/icu/LICENSE
                     python -m scripts.compare_tag_unicode --classpath "app/build/tag-unicode/icu4j.jar:${RUNNER_TEMP}/tag-unicode"
-
-            -   name: Check unsigned tag feed build guard
-                run: |
-                    set -euo pipefail
-                    if ./gradlew --no-daemon --console plain \
-                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest.json help; then
-                        echo 'Unsigned tag catalog feed configuration unexpectedly succeeded' >&2
-                        exit 1
-                    fi
-                    if ./gradlew --no-daemon --console plain \
-                        -PnreaderTagTranslationManifestUrl=https://feed.example/tags/manifest.json help; then
-                        echo 'Unsigned tag translation feed configuration unexpectedly succeeded' >&2
-                        exit 1
-                    fi
-                    ./gradlew --no-daemon --console plain \
-                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest.json \
-                        -PnreaderEnableUnsignedTagFeeds=true help
-                    ./gradlew --no-daemon --console plain \
-                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
-                        -PnreaderTagTranslationManifestUrl=https://feed.example/translations/manifest-v2.json help
 
             -   name: Assemble Debug with Gradle
                 run: ./gradlew assembleDebug
