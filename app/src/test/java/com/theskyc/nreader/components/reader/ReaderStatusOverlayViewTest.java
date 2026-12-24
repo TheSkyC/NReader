@@ -364,16 +364,19 @@ public class ReaderStatusOverlayViewTest {
         int time = ReaderStatusSettings.ITEM_TIME;
         int battery = ReaderStatusSettings.ITEM_BATTERY;
         int progress = ReaderStatusSettings.ITEM_PROGRESS;
-        float originalTimeWidth = view.boundsForItem(time).width();
-        float originalBatteryWidth = view.boundsForItem(battery).width();
-        float originalProgressHeight = view.boundsForItem(progress).height();
+        TextView clock = (TextView) ((LinearLayout) view.getChildAt(time)).getChildAt(0);
+        View batteryIcon = ((LinearLayout) view.getChildAt(battery)).getChildAt(0);
+        View progressBadge = view.getChildAt(progress);
+        float originalClockTextSize = clock.getTextSize();
+        int originalIconWidth = batteryIcon.getLayoutParams().width;
+        int originalProgressHeight = progressBadge.getMinimumHeight();
         view.setPreviewAppearanceScale(0.65f);
         layout(view, 500, 700);
         view.setPosition(progress, 0.5f, 0.5f);
 
-        assertTrue(view.boundsForItem(time).width() < originalTimeWidth);
-        assertTrue(view.boundsForItem(battery).width() < originalBatteryWidth);
-        assertTrue(view.boundsForItem(progress).height() < originalProgressHeight);
+        assertEquals(originalClockTextSize * 0.65f, clock.getTextSize(), 0.01f);
+        assertTrue(batteryIcon.getLayoutParams().width < originalIconWidth);
+        assertTrue(progressBadge.getMinimumHeight() < originalProgressHeight);
         float x = view.boundsForItem(progress).centerX();
         float y = view.boundsForItem(progress).centerY() - dp(activity, 20);
         MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, x, y, 0);
