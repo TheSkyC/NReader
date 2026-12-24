@@ -172,6 +172,17 @@ public final class ReaderStatusSettings {
         return Position.custom(x, y);
     }
 
+    static void writePosition(SharedPreferences.Editor editor, int item, Position position) {
+        String customKey = preferenceKey(item, "position_custom");
+        String xKey = preferenceKey(item, "position_x");
+        String yKey = preferenceKey(item, "position_y");
+        if (position.custom) {
+            editor.putBoolean(customKey, true).putFloat(xKey, position.x).putFloat(yKey, position.y);
+        } else {
+            editor.remove(customKey).remove(xKey).remove(yKey);
+        }
+    }
+
     private static int boundedInt(SharedPreferences preferences, String key, int fallback,
                                   int minimum, int maximum) {
         int value = getInt(preferences, key, fallback);

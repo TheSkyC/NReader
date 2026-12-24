@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">完成</string>
+    <string name="reader_status_position_drag">拖动描边的状态项调整位置</string>
+    <string name="reader_status_position_hidden">%1$s在阅读时隐藏</string>
+    <string name="reader_status_position_default">跟随默认布局</string>
+    <string name="reader_status_position_fine">精细调整</string>
+    <string name="reader_status_position_hide_fine">收起精细调整</string>
+    <string name="reader_status_position_more">更多位置选项</string>
+    <string name="reader_status_reset_named">恢复%1$s的默认位置</string>
+    <string name="reader_status_position_discard_prompt">放弃对状态项位置的修改？</string>
+    <string name="reader_status_position_keep_editing">继续编辑</string>
+    <string name="reader_status_position_discard">放弃修改</string>
+</resources>

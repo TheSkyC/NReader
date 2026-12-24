@@ -1,0 +1,275 @@
+package com.theskyc.nreader.components.reader;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.widget.PopupMenu;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.slider.Slider;
+import com.theskyc.nreader.R;
+
+import java.util.Objects;
+
+public final class ReaderStatusPositionEditor {
+    private static final int[] ITEM_BUTTONS = {
+        R.id.reader_status_position_time, R.id.reader_status_position_battery, R.id.reader_status_position_progress
+    };
+    private static final int[] ITEM_NAMES = {
+        R.string.reader_status_time, R.string.reader_status_battery, R.string.reader_status_progress_short
+    };
+    private static final int[] CORNER_BUTTONS = {
+        R.id.reader_status_corner_top_left, R.id.reader_status_corner_top_right,
+        R.id.reader_status_corner_bottom_left, R.id.reader_status_corner_bottom_right
+    };
+
+    private final Activity activity;
+    private final BottomSheetDialog dialog;
+    private final SharedPreferences preferences;
+    private final ReaderStatusSettings original;
+    private final ReaderStatusPositionPreview previewFrame;
+    private final ReaderStatusOverlayView preview;
+    private final MaterialButtonToggleGroup itemGroup;
+    private final Slider horizontal;
+    private final Slider vertical;
+    private final TextView horizontalLabel;
+    private final TextView verticalLabel;
+    private final TextView hint;
+    private final TextView mode;
+    private final TextView overlap;
+    private final MaterialButton reset;
+    private int selected = ReaderStatusSettings.ITEM_TIME;
+
+    private ReaderStatusPositionEditor(Activity activity, SharedPreferences preferences) {
+        this.activity = activity;
+        this.preferences = preferences;
+        original = ReaderStatusSettings.load(preferences);
+        dialog = new BottomSheetDialog(activity);
+        dialog.setContentView(R.layout.reader_status_position_sheet);
+        dialog.setCanceledOnTouchOutside(false);
+
+        previewFrame = view(R.id.reader_status_position_preview_frame);
+        preview = view(R.id.reader_status_position_preview);
+        itemGroup = view(R.id.reader_status_position_item_group);
+        horizontal = view(R.id.reader_status_position_horizontal);
+        vertical = view(R.id.reader_status_position_vertical);
+        horizontalLabel = view(R.id.reader_status_position_horizontal_value);
+        verticalLabel = view(R.id.reader_status_position_vertical_value);
+        hint = view(R.id.reader_status_position_hint);
+        mode = view(R.id.reader_status_position_mode);
+        overlap = view(R.id.reader_status_overlap);
+        reset = view(R.id.reader_status_reset_selected);
+        horizontal.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+    }
+
+    public static void show(@NonNull Activity activity, @NonNull SharedPreferences preferences,
+                            @Nullable ReaderStatusOverlayController source, @NonNull Runnable onSaved) {
+        new ReaderStatusPositionEditor(activity, preferences).show(source, onSaved);
+    }
+
+    private void show(@Nullable ReaderStatusOverlayController source, Runnable onSaved) {
+        ReaderStatusOverlayView.PositionListener listener = new ReaderStatusOverlayView.PositionListener() {
+            @Override
+            public void onSelected(int item) {
+                itemGroup.check(ITEM_BUTTONS[item]);
+            }
+
+            @Override
+            public void onMoved(int item, float x, float y) {
+                updateControls();
+            }
+        };
+        if (source != null) {
+            source.copyPreviewStateTo(preview, listener);
+        } else {
+            preview.setSettings(original);
+            preview.setTimeValue(android.text.format.DateFormat.getTimeFormat(activity).format(new java.util.Date()));
+            preview.setBatteryValue(76, false);
+            preview.setProgressValue(12, 48);
+            preview.setEditorMode(true, listener);
+        }
+
+        bindSlider(horizontal, true);
+        bindSlider(vertical, false);
+        itemGroup.addOnButtonCheckedListener((group, checkedId, checked) -> {
+            if (!checked) return;
+            for (int item = 0; item < ITEM_BUTTONS.length; item++) {
+                if (ITEM_BUTTONS[item] == checkedId) {
+                    select(item);
+                    break;
+                }
+            }
+        });
+        for (int corner = 0; corner < CORNER_BUTTONS.length; corner++) {
+            final int position = corner;
+            view(CORNER_BUTTONS[corner]).setOnClickListener(ignored ->
+                moveSelected(position % 2, position / 2));
+        }
+
+        LinearLayout topCorners = view(R.id.reader_status_corners_top);
+        LinearLayout bottomCorners = view(R.id.reader_status_corners_bottom);
+        LinearLayout corners = view(R.id.reader_status_corners);
+        corners.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+            layoutCorners(corners, topCorners, bottomCorners));
+        preview.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+            updateControls());
+
+        MaterialButton fine = view(R.id.reader_status_fine_toggle);
+        View finePanel = view(R.id.reader_status_fine_panel);
+        fine.setOnClickListener(ignored -> {
+            boolean expand = finePanel.getVisibility() != View.VISIBLE;
+            finePanel.setVisibility(expand ? View.VISIBLE : View.GONE);
+            fine.setText(expand ? R.string.reader_status_position_hide_fine : R.string.reader_status_position_fine);
+        });
+        reset.setOnClickListener(ignored -> {
+            preview.clearEditorPosition(selected);
+            updateControls();
+        });
+        view(R.id.reader_status_position_more).setOnClickListener(this::showMore);
+        view(R.id.reader_status_position_done).setOnClickListener(ignored -> {
+            save();
+            onSaved.run();
+            dialog.dismiss();
+        });
+
+        dialog.getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                requestClose();
+            }
+        });
+        dialog.setOnShowListener(ignored -> {
+            BottomSheetBehavior<?> behavior = dialog.getBehavior();
+            behavior.setDraggable(false);
+            behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        });
+        dialog.setOnDismissListener(ignored -> {
+            if (source != null) source.setPositionPreview(null, null);
+        });
+        if (source != null) source.setPositionPreview(previewFrame, preview);
+        dialog.show();
+        select(selected);
+    }
+
+    private void layoutCorners(LinearLayout corners, LinearLayout top, LinearLayout bottom) {
+        int margin = Math.round(8 * corners.getResources().getDisplayMetrics().density);
+        int available = corners.getWidth();
+        if (available == 0) return;
+        int widest = 0;
+        for (int id : CORNER_BUTTONS) {
+            MaterialButton button = view(id);
+            widest = Math.max(widest, (int) Math.ceil(button.getPaint().measureText(button.getText().toString()))
+                + button.getPaddingLeft() + button.getPaddingRight());
+        }
+        boolean singleRow = (widest * 4 + margin * 3) <= available;
+        if ((bottom.getVisibility() == View.GONE) == singleRow) return;
+        LinearLayout destination = singleRow ? top : bottom;
+        for (int index = 2; index < CORNER_BUTTONS.length; index++) {
+            View button = view(CORNER_BUTTONS[index]);
+            ((LinearLayout) button.getParent()).removeView(button);
+            destination.addView(button);
+        }
+        bottom.setVisibility(singleRow ? View.GONE : View.VISIBLE);
+        for (int index = 0; index < CORNER_BUTTONS.length; index++) {
+            View button = view(CORNER_BUTTONS[index]);
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
+            params.setMarginEnd(index == 3 || (!singleRow && index == 1) ? 0 : margin);
+            button.setLayoutParams(params);
+        }
+    }
+
+    private void bindSlider(Slider slider, boolean horizontalAxis) {
+        slider.setValueFrom(0);
+        slider.setValueTo(100);
+        slider.setStepSize(1);
+        slider.addOnChangeListener((control, value, fromUser) -> {
+            if (!fromUser) return;
+            float[] current = preview.normalizedPositionFor(selected);
+            moveSelected(horizontalAxis ? value / 100f : current[0],
+                horizontalAxis ? current[1] : value / 100f);
+        });
+    }
+
+    private void select(int item) {
+        selected = item;
+        preview.setSelectedItem(item);
+        updateControls();
+    }
+
+    private void moveSelected(float x, float y) {
+        preview.setPosition(selected, x, y);
+        updateControls();
+    }
+
+    private void updateControls() {
+        CharSequence name = activity.getText(ITEM_NAMES[selected]);
+        hint.setText(preview.isEnabledInReader(selected) ? activity.getText(R.string.reader_status_position_drag)
+            : activity.getString(R.string.reader_status_position_hidden, name));
+        reset.setText(activity.getString(R.string.reader_status_reset_named, name));
+        boolean custom = preview.editorPositionFor(selected).custom;
+        reset.setEnabled(custom);
+        mode.setVisibility(custom ? View.GONE : View.VISIBLE);
+
+        float[] coordinates = preview.normalizedPositionFor(selected);
+        int x = Math.round(Math.max(0f, Math.min(1f, coordinates[0])) * 100);
+        int y = Math.round(Math.max(0f, Math.min(1f, coordinates[1])) * 100);
+        horizontal.setValue(x);
+        vertical.setValue(y);
+        horizontalLabel.setText(custom ? activity.getString(R.string.reader_status_position_horizontal_value, x)
+            : activity.getText(R.string.reader_status_position_horizontal));
+        verticalLabel.setText(custom ? activity.getString(R.string.reader_status_position_vertical_value, y)
+            : activity.getText(R.string.reader_status_position_vertical));
+        overlap.setVisibility(preview.hasOverlappingItems() ? View.VISIBLE : View.GONE);
+    }
+
+    private void showMore(View anchor) {
+        PopupMenu menu = new PopupMenu(dialog.getContext(), anchor);
+        menu.getMenu().add(R.string.reader_status_reset_all).setOnMenuItemClickListener(item -> {
+            for (int index = 0; index < ITEM_BUTTONS.length; index++) preview.clearEditorPosition(index);
+            updateControls();
+            return true;
+        });
+        menu.show();
+    }
+
+    private void requestClose() {
+        for (int item = 0; item < ITEM_BUTTONS.length; item++) {
+            if (!changed(item)) continue;
+            new MaterialAlertDialogBuilder(dialog.getContext())
+                .setMessage(R.string.reader_status_position_discard_prompt)
+                .setNegativeButton(R.string.reader_status_position_keep_editing, null)
+                .setPositiveButton(R.string.reader_status_position_discard, (confirmation, which) -> dialog.dismiss())
+                .show();
+            return;
+        }
+        dialog.dismiss();
+    }
+
+    private boolean changed(int item) {
+        ReaderStatusSettings.Position before = original.positionFor(item);
+        ReaderStatusSettings.Position after = preview.editorPositionFor(item);
+        return before.custom != after.custom || (after.custom && (before.x != after.x || before.y != after.y));
+    }
+
+    private void save() {
+        SharedPreferences.Editor editor = preferences.edit();
+        for (int item = 0; item < ITEM_BUTTONS.length; item++) {
+            if (changed(item)) ReaderStatusSettings.writePosition(editor, item, preview.editorPositionFor(item));
+        }
+        editor.apply();
+    }
+
+    private <T extends View> T view(int id) {
+        return Objects.requireNonNull(dialog.findViewById(id));
+    }
+}

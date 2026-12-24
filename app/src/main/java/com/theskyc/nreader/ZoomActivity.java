@@ -90,6 +90,7 @@ import com.theskyc.nreader.components.reader.ReaderChoiceDialog;
 import com.theskyc.nreader.components.reader.ReaderPageExport;
 import com.theskyc.nreader.components.reader.ReaderPageRotations;
 import com.theskyc.nreader.components.reader.ReaderStatusOverlayController;
+import com.theskyc.nreader.components.reader.ReaderStatusPositionEditor;
 import com.theskyc.nreader.components.reader.ReaderStatusSettings;
 import com.theskyc.nreader.components.reader.ReaderStatusOverlayView;
 import com.theskyc.nreader.components.reader.ReaderScaleMode;
@@ -1593,7 +1594,7 @@ public class ZoomActivity extends GeneralActivity {
 
         dialog.findViewById(R.id.reader_status_positions).setOnClickListener(ignored -> {
             dialog.dismiss();
-            showReaderStatusPositionEditor();
+            ReaderStatusPositionEditor.show(this, preferences, readerStatusOverlay, this::refreshReaderStatusSettings);
         });
         dialog.findViewById(R.id.reader_status_reset).setOnClickListener(ignored -> {
             clearReaderStatusPreferences(preferences);
@@ -1646,161 +1647,6 @@ public class ZoomActivity extends GeneralActivity {
                 .remove(ReaderStatusSettings.preferenceKey(item, "position_y"));
         }
         editor.apply();
-    }
-
-    private void showReaderStatusPositionEditor() {
-        SharedPreferences preferences = getSharedPreferences("Settings", 0);
-        BottomSheetDialog dialog = new BottomSheetDialog(this);
-        dialog.setContentView(R.layout.reader_status_position_sheet);
-        ReaderStatusOverlayView preview = Objects.requireNonNull(
-            dialog.findViewById(R.id.reader_status_position_preview));
-        RadioGroup itemGroup = Objects.requireNonNull(dialog.findViewById(R.id.reader_status_position_item_group));
-        Slider horizontal = Objects.requireNonNull(dialog.findViewById(R.id.reader_status_position_horizontal));
-        Slider vertical = Objects.requireNonNull(dialog.findViewById(R.id.reader_status_position_vertical));
-        TextView horizontalLabel = Objects.requireNonNull(
-            dialog.findViewById(R.id.reader_status_position_horizontal_value));
-        TextView verticalLabel = Objects.requireNonNull(
-            dialog.findViewById(R.id.reader_status_position_vertical_value));
-        TextView overlap = Objects.requireNonNull(dialog.findViewById(R.id.reader_status_overlap));
-        horizontal.setValueFrom(0f);
-        horizontal.setValueTo(100f);
-        horizontal.setStepSize(1f);
-        vertical.setValueFrom(0f);
-        vertical.setValueTo(100f);
-        vertical.setStepSize(1f);
-        horizontal.setContentDescription(getString(R.string.reader_status_position_horizontal));
-        vertical.setContentDescription(getString(R.string.reader_status_position_vertical));
-        int[] selectedItem = {ReaderStatusSettings.ITEM_TIME};
-        boolean[] updatingControls = {false};
-
-        Runnable updatePositionControls = () -> {
-            float[] position = preview.normalizedPositionFor(selectedItem[0]);
-            int x = Math.max(0, Math.min(100, Math.round(position[0] * 100)));
-            int y = Math.max(0, Math.min(100, Math.round(position[1] * 100)));
-            updatingControls[0] = true;
-            horizontal.setValue(x);
-            vertical.setValue(y);
-            horizontalLabel.setText(getString(R.string.reader_status_position_horizontal_value, x));
-            verticalLabel.setText(getString(R.string.reader_status_position_vertical_value, y));
-            updatingControls[0] = false;
-            overlap.setVisibility(preview.hasOverlappingItems() ? View.VISIBLE : View.GONE);
-        };
-
-        itemGroup.check(R.id.reader_status_position_time);
-        itemGroup.setOnCheckedChangeListener((group, checkedId) -> {
-            selectedItem[0] = checkedId == R.id.reader_status_position_battery
-                ? ReaderStatusSettings.ITEM_BATTERY
-                : checkedId == R.id.reader_status_position_progress
-                    ? ReaderStatusSettings.ITEM_PROGRESS : ReaderStatusSettings.ITEM_TIME;
-            preview.setSelectedItem(selectedItem[0]);
-            updatePositionControls.run();
-        });
-
-        ReaderStatusOverlayView.PositionListener positionListener = new ReaderStatusOverlayView.PositionListener() {
-            @Override public void onSelected(int item) {
-                itemGroup.check(item == ReaderStatusSettings.ITEM_BATTERY
-                    ? R.id.reader_status_position_battery
-                    : item == ReaderStatusSettings.ITEM_PROGRESS
-                        ? R.id.reader_status_position_progress : R.id.reader_status_position_time);
-            }
-
-            @Override public void onMoved(int item, float x, float y) {
-                persistReaderStatusPosition(preferences, item, x, y);
-                selectedItem[0] = item;
-                updatePositionControls.run();
-            }
-        };
-        if (readerStatusOverlay != null) readerStatusOverlay.copyPreviewStateTo(preview, positionListener);
-        else {
-            ReaderStatusSettings settings = ReaderStatusSettings.load(preferences);
-            preview.setSettings(settings);
-            preview.setTimeValue(android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date()));
-            preview.setBatteryValue(76, false);
-            preview.setProgressValue(12, 48);
-            preview.setEditorMode(true, positionListener);
-        }
-        preview.setSelectedItem(selectedItem[0]);
-        preview.addOnLayoutChangeListener((view, left, top, right, bottom,
-                                           oldLeft, oldTop, oldRight, oldBottom) ->
-            preview.post(updatePositionControls));
-
-        horizontal.addOnChangeListener((slider, value, fromUser) -> {
-            int x = Math.round(value);
-            horizontalLabel.setText(getString(R.string.reader_status_position_horizontal_value, x));
-            if (fromUser && !updatingControls[0]) {
-                float[] current = preview.normalizedPositionFor(selectedItem[0]);
-                applyReaderStatusPosition(preferences, preview, selectedItem[0], x / 100f, current[1]);
-                updatePositionControls.run();
-            }
-        });
-        vertical.addOnChangeListener((slider, value, fromUser) -> {
-            int y = Math.round(value);
-            verticalLabel.setText(getString(R.string.reader_status_position_vertical_value, y));
-            if (fromUser && !updatingControls[0]) {
-                float[] current = preview.normalizedPositionFor(selectedItem[0]);
-                applyReaderStatusPosition(preferences, preview, selectedItem[0], current[0], y / 100f);
-                updatePositionControls.run();
-            }
-        });
-
-        dialog.findViewById(R.id.reader_status_corner_top_left).setOnClickListener(ignored -> {
-            applyReaderStatusPosition(preferences, preview, selectedItem[0], 0f, 0f);
-            updatePositionControls.run();
-        });
-        dialog.findViewById(R.id.reader_status_corner_top_right).setOnClickListener(ignored -> {
-            applyReaderStatusPosition(preferences, preview, selectedItem[0], 1f, 0f);
-            updatePositionControls.run();
-        });
-        dialog.findViewById(R.id.reader_status_corner_bottom_left).setOnClickListener(ignored -> {
-            applyReaderStatusPosition(preferences, preview, selectedItem[0], 0f, 1f);
-            updatePositionControls.run();
-        });
-        dialog.findViewById(R.id.reader_status_corner_bottom_right).setOnClickListener(ignored -> {
-            applyReaderStatusPosition(preferences, preview, selectedItem[0], 1f, 1f);
-            updatePositionControls.run();
-        });
-        dialog.findViewById(R.id.reader_status_reset_selected).setOnClickListener(ignored -> {
-            removeReaderStatusPosition(preferences, selectedItem[0]);
-            preview.clearEditorPosition(selectedItem[0]);
-            preview.setSettings(ReaderStatusSettings.load(preferences));
-            preview.post(updatePositionControls);
-        });
-        dialog.findViewById(R.id.reader_status_reset_all_positions).setOnClickListener(ignored -> {
-            for (int item = ReaderStatusSettings.ITEM_TIME; item <= ReaderStatusSettings.ITEM_PROGRESS; item++) {
-                removeReaderStatusPosition(preferences, item);
-                preview.clearEditorPosition(item);
-            }
-            preview.setSettings(ReaderStatusSettings.load(preferences));
-            preview.post(updatePositionControls);
-        });
-        dialog.setOnDismissListener(ignored -> refreshReaderStatusSettings());
-        dialog.setOnShowListener(ignored -> dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED));
-        dialog.show();
-    }
-
-    private void applyReaderStatusPosition(@NonNull SharedPreferences preferences,
-                                           @NonNull ReaderStatusOverlayView preview, int item,
-                                           float x, float y) {
-        persistReaderStatusPosition(preferences, item, x, y);
-        preview.setPosition(item, x, y);
-        preview.setSelectedItem(item);
-    }
-
-    private void persistReaderStatusPosition(@NonNull SharedPreferences preferences, int item,
-                                             float x, float y) {
-        preferences.edit()
-            .putBoolean(ReaderStatusSettings.preferenceKey(item, "position_custom"), true)
-            .putFloat(ReaderStatusSettings.preferenceKey(item, "position_x"), x)
-            .putFloat(ReaderStatusSettings.preferenceKey(item, "position_y"), y)
-            .apply();
-    }
-
-    private void removeReaderStatusPosition(@NonNull SharedPreferences preferences, int item) {
-        preferences.edit()
-            .remove(ReaderStatusSettings.preferenceKey(item, "position_custom"))
-            .remove(ReaderStatusSettings.preferenceKey(item, "position_x"))
-            .remove(ReaderStatusSettings.preferenceKey(item, "position_y"))
-            .apply();
     }
 
     private void bindReaderSettingChoice(@NonNull BottomSheetDialog dialog, int rowId, int valueId,

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_status_position_done">完成</string>
+    <string name="reader_status_position_drag">拖曳有外框的狀態項目以調整位置</string>
+    <string name="reader_status_position_hidden">%1$s在閱讀時隱藏</string>
+    <string name="reader_status_position_default">跟隨預設配置</string>
+    <string name="reader_status_position_fine">微調位置</string>
+    <string name="reader_status_position_hide_fine">收合微調選項</string>
+    <string name="reader_status_position_more">更多位置選項</string>
+    <string name="reader_status_reset_named">恢復%1$s的預設位置</string>
+    <string name="reader_status_position_discard_prompt">要捨棄對狀態項目位置的變更嗎？</string>
+    <string name="reader_status_position_keep_editing">繼續編輯</string>
+    <string name="reader_status_position_discard">捨棄變更</string>
+</resources>

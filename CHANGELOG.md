@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preview and drag reader status items in a viewport-shaped editor with quick
+  corners and expandable fine adjustments. Save position changes together or
+  discard them when leaving the editor.
+
 - Open reader settings at one height with scrollable options and swipe-to-close.
 
 - Fill the reader's battery icon in proportion to the current charge and keep
