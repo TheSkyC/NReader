@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
+<resources>
+    <string name="reader_page_loading">Cargando página…</string>
+    <string name="reader_page_load_failed">No se pudo cargar esta página.</string>
+    <string name="reader_page_load_offline">No se pudo cargar la página. Comprueba la conexión de red y vuelve a intentarlo.</string>
+    <string name="reader_page_unavailable">La imagen de esta página no está disponible para esta acción.</string>
+    <string name="reader_export_original_rotation">Al guardar o compartir se usará la imagen original sin girar. ¿Continuar?</string>
+    <string name="jump_first_page">Ir a la primera página</string>
+    <string name="jump_last_page">Ir a la última página</string>
+    <string name="title_reader_prefetch">Precarga de imágenes del lector</string>
+    <string name="summary_reader_prefetch">Descarga imágenes de páginas cercanas en la caché de imágenes</string>
+    <string name="title_reader_prefetch_metered">Permitir la precarga en redes de uso medido</string>
+    <string name="summary_reader_prefetch_metered">Mantiene la prioridad de la página actual y limita el trabajo en segundo plano a dos imágenes</string>
+    <string name="title_reader_prefetch_byte_budget">Límite de datos de precarga del lector</string>
+    <string name="summary_reader_prefetch_byte_budget">Limita los datos de imagen precargados por sesión de lectura. La página actual queda fuera de este límite.</string>
+    <string-array name="reader_prefetch_entries">
+        <item>Desactivada</item><item>2 páginas</item><item>4 páginas</item><item>8 páginas</item>
+    </string-array>
+    <string name="title_reader_prefetch_metrics">Actividad de precarga</string>
+    <string name="summary_reader_prefetch_metrics_checking">Cargando actividad de precarga…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Aún no hay datos de precarga ni solicitudes canceladas registrados.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">La actividad de precarga no está disponible.</string>
+    <string name="summary_reader_prefetch_metrics">Datos recibidos: %1$s. Solicitudes activas canceladas: %2$s.</string>
+    <string name="reader_cache_status_title">Origen de caché de imagen</string>
+    <string name="reader_cache_status_memory">Esta imagen se cargó desde la caché de memoria.</string>
+    <string name="reader_cache_status_disk">La imagen de esta página se ha cargado desde la caché de imágenes del dispositivo.</string>
+    <string name="title_reader_wait_metrics">Espera al mostrar una página</string>
+    <string name="summary_reader_wait_metrics_checking">Cargando las estadísticas de espera…</string>
+    <string name="summary_reader_wait_metrics_empty">Aún no se ha registrado el tiempo de espera de ninguna página que haya terminado de cargar.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Las estadísticas de espera no están disponibles.</string>
+    <string name="summary_reader_wait_metrics">Espera media en segundos: %1$s · Vistas completadas: %2$s. Las páginas ya cargadas cuentan como cero segundos. Se excluyen las cargas fallidas o interrumpidas.</string>
+</resources>

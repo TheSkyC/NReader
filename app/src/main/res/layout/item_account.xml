@@ -26,7 +26,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_person" />
+            android:src="@drawable/nav_account_placeholder" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -41,14 +41,24 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle1" />
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
 
             <TextView
                 android:id="@+id/account_detail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/account_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textColor="?attr/colorError"
+                android:visibility="gone" />
         </LinearLayout>
 
         <ImageView
@@ -59,17 +69,16 @@
             android:contentDescription="@null"
             android:visibility="invisible"
             app:srcCompat="@drawable/ic_check"
-            app:tint="?android:attr/textColorPrimary" />
+            app:tint="?attr/colorPrimary" />
     </LinearLayout>
 
-    <ImageButton
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/account_manage"
+        style="@style/NReaderIconButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_marginStart="4dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/accounts_manage"
-        android:padding="12dp"
         app:srcCompat="@drawable/ic_account_more"
-        app:tint="?android:attr/textColorSecondary" />
+        app:tint="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

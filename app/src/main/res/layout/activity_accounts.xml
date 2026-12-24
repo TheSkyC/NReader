@@ -5,16 +5,21 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.Toolbar
+    <com.theskyc.nreader.components.widgets.MultilineMaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorPrimary"
+        android:background="?attr/colorSurface"
         android:minHeight="?attr/actionBarSize"
-        android:theme="?attr/actionBarTheme"
-        app:title="@string/accounts_title" />
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        app:titleMarginTop="0dp"
+        app:titleMarginBottom="0dp"
+        app:title="@string/accounts_title"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
 
     <ScrollView
+        android:id="@+id/accounts_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -30,7 +35,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2" />
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/accounts_operation_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                android:textColor="?attr/colorError"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/accounts_list"
@@ -48,7 +64,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/accounts_guest"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/accounts_use_guest" />

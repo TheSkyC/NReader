@@ -1,0 +1,88 @@
+// NReader modifications by TheSkyC (2026); see NOTICE.
+package com.theskyc.nreader.async.database;
+
+import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.utility.LogUtility;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.io.IOException;
+
+public final class ReadingProgress {
+    private static final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private static final Object storageLock = new Object();
+    private static final AtomicLong generation = new AtomicLong();
+
+    private ReadingProgress() {}
+
+    public static final class Snapshot {
+        public final ReadingPosition position;
+        public final boolean available;
+        private final long version;
+
+        private Snapshot(ReadingPosition position, boolean available, long version) {
+            this.position = position;
+            this.available = available;
+            this.version = version;
+        }
+
+        public boolean isCurrent() {
+            return version == generation.get();
+        }
+    }
+
+    public static void save(int id, ReadingPosition position) {
+        if (id <= 0) return;
+        final long scheduledGeneration = generation.get();
+        executor.execute(() -> {
+            synchronized (storageLock) {
+                if (scheduledGeneration != generation.get()) return;
+                try {
+                    Queries.ReadingProgressTable.insert(id, position);
+                } catch (RuntimeException exception) {
+                    LogUtility.e("Unable to save reading position", exception);
+                }
+            }
+        });
+    }
+
+    public static void load(int id, Consumer<ReadingPosition> result) {
+        loadSnapshot(id, snapshot -> result.accept(snapshot.position));
+    }
+
+    public static void loadSnapshot(int id, Consumer<Snapshot> result) {
+        long requestedGeneration = generation.get();
+        executor.execute(() -> {
+            ReadingPosition position = null;
+            boolean available = false;
+            try {
+                synchronized (storageLock) {
+                    if (requestedGeneration == generation.get()) {
+                        if (id > 0) position = Queries.ReadingProgressTable.fromId(id);
+                        available = true;
+                    }
+                }
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to load reading position", exception);
+            }
+            result.accept(new Snapshot(position, available, requestedGeneration));
+        });
+    }
+
+    public static void restore(RestoreAction action) throws IOException {
+        synchronized (storageLock) {
+            generation.incrementAndGet();
+            try {
+                action.run();
+            } finally {
+                generation.incrementAndGet();
+            }
+        }
+    }
+
+    public interface RestoreAction {
+        void run() throws IOException;
+    }
+}

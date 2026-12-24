@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_gallery_actions">Інші дії з галереєю</string>
+    <string name="context_read">Читати</string>
+    <string name="context_local_favorites">Керувати локальним обраним</string>
+    <string name="context_online_favorites">Повторно перевірити онлайн-обране</string>
+    <string name="context_online_favorites_checking">Перевіряємо, чи є галерея в онлайн-обраному…</string>
+    <string name="context_download_task">Переглянути завдання завантаження</string>
+    <string name="context_local_files">Переглянути локальні файли</string>
+    <string name="context_state_failed">Не вдалося завантажити або оновити. Спробуйте ще раз.</string>
+    <string name="context_progress_failed">Не вдалося завантажити збережену позицію читання. Спробуйте ще раз або почніть читати спочатку.</string>
+    <string name="context_account_changed">Обліковий запис змінено. Відкрийте меню знову.</string>
+    <string name="context_missing_page">Цієї сторінки немає в локальній копії. Читайте онлайн, почніть спочатку або перевірте й відновіть файли.</string>
+    <string name="context_read_online">Читати онлайн</string>
+</resources>

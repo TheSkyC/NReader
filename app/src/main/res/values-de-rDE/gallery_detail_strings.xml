@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="gallery_tab_details">Details</string>
-    <string name="gallery_tab_pages">Vorschau</string>
+    <string name="gallery_tab_pages">Seiten</string>
     <string name="gallery_jump_page">Seite auswählen</string>
     <string name="gallery_start_reading">Lesen beginnen</string>
     <string name="gallery_continue_page">Weiterlesen · Seite %1$d</string>

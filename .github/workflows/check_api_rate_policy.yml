@@ -1,0 +1,108 @@
+# NReader modifications by TheSkyC (2026); see NOTICE.
+name: Check API rate policy
+
+on:
+    pull_request:
+    schedule:
+        - cron: '43 2 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: check-api-rate-policy
+    cancel-in-progress: false
+
+jobs:
+    validate:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+
+            -   name: Set up Python
+                uses: actions/setup-python@v7
+                with:
+                    python-version: '3.14'
+
+            -   name: Test policy checker
+                run: python -m unittest discover -s scripts/tests -p test_check_api_rate_policy.py
+
+            -   name: Validate reviewed policy
+                run: python scripts/check_api_rate_policy.py --validate-only
+
+    check:
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+
+            -   name: Set up Python
+                uses: actions/setup-python@v7
+                with:
+                    python-version: '3.14'
+
+            -   name: Test policy checker
+                run: python -m unittest discover -s scripts/tests -p test_check_api_rate_policy.py
+
+            -   name: Compare official OpenAPI
+                run: |
+                    api_check_exit=0
+                    python scripts/check_api_rate_policy.py --report "${RUNNER_TEMP}/api-policy-report.json" > "${RUNNER_TEMP}/api-policy.log" 2>&1 || api_check_exit=$?
+                    export API_CHECK_EXIT="$api_check_exit"
+                    python - <<'PY'
+                    import json
+                    import os
+                    from pathlib import Path
+                    import shutil
+
+                    report = Path(os.environ['RUNNER_TEMP']) / 'api-policy-report.json'
+                    expected_exit = {'match': '0', 'version_changed': '1', 'rules_changed': '1',
+                                     'rates_unpublished': '1',
+                                     'unrecognized_rules': '2', 'invalid_policy': '2',
+                                     'invalid_spec': '2', 'fetch_error': '2'}
+                    try:
+                        data = json.loads(report.read_text(encoding='utf-8'))
+                    except (OSError, ValueError):
+                        data = None
+                    status = data.get('status') if isinstance(data, dict) else None
+                    if not isinstance(status, str) or expected_exit.get(status) != os.environ['API_CHECK_EXIT']:
+                        status = 'invalid_result'
+                    review_required = status in {'version_changed', 'rules_changed',
+                                                 'rates_unpublished', 'unrecognized_rules'}
+                    if review_required:
+                        shutil.copyfile(report, 'docs/api-policy-candidate.json')
+                    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+                        summary.write('API policy check: ' + str(status) + '\n')
+                        if review_required:
+                            summary.write(
+                                'Candidate saved to docs/api-policy-candidate.json and uploaded as an artifact; '
+                                'manual review is required.\n'
+                            )
+                    if review_required:
+                        print(f'::warning title=API rate policy review required::{status}. Inspect the api-policy-report artifact.')
+                    elif status == 'invalid_result':
+                        raise SystemExit('API policy checker returned a missing, malformed, or inconsistent report.')
+                    elif status != 'match':
+                        raise SystemExit(f'API policy check failed ({status}). Inspect the api-policy-report artifact.')
+                    PY
+
+            -   name: Upload structured check result
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: api-policy-report
+                    path: |
+                        ${{ runner.temp }}/api-policy-report.json
+                        docs/api-policy-candidate.json
+                    if-no-files-found: ignore
+                    retention-days: 14

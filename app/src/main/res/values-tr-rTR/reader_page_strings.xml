@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
+<resources>
+    <string name="reader_page_loading">Sayfa yükleniyor…</string>
+    <string name="reader_page_load_failed">Bu sayfa yüklenemedi.</string>
+    <string name="reader_page_load_offline">Sayfa yüklenemedi. Ağ bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="reader_page_unavailable">Bu sayfanın görseli bu işlem için kullanılamıyor.</string>
+    <string name="reader_export_original_rotation">Kaydederken veya paylaşırken döndürülmemiş özgün görsel kullanılır. Devam edilsin mi?</string>
+    <string name="jump_first_page">İlk sayfaya git</string>
+    <string name="jump_last_page">Son sayfaya git</string>
+    <string name="title_reader_prefetch">Okuyucu görsellerini önceden yükle</string>
+    <string name="summary_reader_prefetch">Yakındaki sayfaların görsellerini görsel önbelleğine indirir</string>
+    <string name="title_reader_prefetch_metered">Veri kullanımı sınırlı ağlarda önceden yüklemeye izin ver</string>
+    <string name="summary_reader_prefetch_metered">Geçerli sayfaya öncelik verir ve arka plan işlemlerini en fazla iki görselle sınırlar</string>
+    <string name="title_reader_prefetch_byte_budget">Önceden yükleme veri sınırı</string>
+    <string name="summary_reader_prefetch_byte_budget">Her okuma oturumunda önceden yüklenen görsel verisini sınırlar. Geçerli sayfa bu sınıra dahil değildir.</string>
+    <string-array name="reader_prefetch_entries">
+        <item>Kapalı</item><item>2 sayfa</item><item>4 sayfa</item><item>8 sayfa</item>
+    </string-array>
+    <string name="title_reader_prefetch_metrics">Ön yükleme etkinliği</string>
+    <string name="summary_reader_prefetch_metrics_checking">Ön yükleme etkinliği yükleniyor…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Henüz ön yükleme verisi veya iptal edilen istek kaydedilmedi.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Ön yükleme etkinliği kullanılamıyor.</string>
+    <string name="summary_reader_prefetch_metrics">Alınan veri: %1$s. İptal edilen etkin istek: %2$s.</string>
+    <string name="reader_cache_status_title">Görsel önbelleği kaynağı</string>
+    <string name="reader_cache_status_memory">Bu sayfa görseli bellek önbelleğinden yüklendi.</string>
+    <string name="reader_cache_status_disk">Bu sayfanın görseli cihazdaki görsel önbelleğinden yüklendi.</string>
+    <string name="title_reader_wait_metrics">Sayfanın görüntülenmesi için bekleme</string>
+    <string name="summary_reader_wait_metrics_checking">Sayfa bekleme istatistikleri yükleniyor…</string>
+    <string name="summary_reader_wait_metrics_empty">Yüklemesi tamamlanan sayfalar için henüz bekleme süresi kaydedilmedi.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Sayfa bekleme istatistikleri kullanılamıyor.</string>
+    <string name="summary_reader_wait_metrics">Ortalama bekleme (saniye): %1$s · Tamamlanan görüntüleme: %2$s. Önceden yüklenmiş sayfalar sıfır saniye olarak sayılır. Başarısız veya kesintiye uğrayan yüklemeler hesaba katılmaz.</string>
+</resources>

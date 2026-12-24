@@ -13,5 +13,14 @@
     <string name="cover_undo">Отменить</string>
     <string name="cover_download_queued">Загрузка в очереди</string>
     <string name="cover_download_running">Загрузка: %1$d%%</string>
+    <string name="cover_download_archive_running">Загрузка ZIP-архива: %1$d%%</string>
     <string name="cover_download_paused">Загрузка приостановлена</string>
+    <string name="cover_archive_requesting">Запрос ZIP-архива</string>
+    <string name="cover_archive_transferring">Загрузка ZIP-архива</string>
+    <string name="cover_archive_validating">Проверка ZIP-архива</string>
+    <string name="cover_archive_publishing">Сохранение страниц</string>
+    <string name="cover_local_favorite_selected">В локальном избранном</string>
+    <string name="cover_local_favorite_unselected">Нет в локальном избранном</string>
+    <string name="cover_online_favorite_selected">В онлайн-избранном</string>
+    <string name="cover_online_favorite_unselected">Нет в онлайн-избранном</string>
 </resources>
