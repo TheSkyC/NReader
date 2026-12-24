@@ -14,4 +14,10 @@
     <string name="reader_status_overlap_named">%1$s與%2$s重疊</string>
     <string name="reader_status_resolve_overlap">錯開排列</string>
     <string name="reader_status_overlap_no_space">請將其中一項移到頁面的其他位置</string>
+    <string name="reader_status_sample_dark">深色預覽</string>
+    <string name="reader_status_sample_light">淺色預覽</string>
+    <string name="reader_status_layout_presets">配置預設</string>
+    <string name="reader_status_layout_default">預設配置</string>
+    <string name="reader_status_layout_top">集中在頂部</string>
+    <string name="reader_status_layout_bottom">集中在底部</string>
 </resources>

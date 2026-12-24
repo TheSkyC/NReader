@@ -19,7 +19,7 @@ public final class ReaderStatusPositionPreview extends FrameLayout {
     private final Path artwork = new Path();
     private final RectF bounds = new RectF();
     private float viewportRatio = 9f / 16f;
-    private boolean darkSample = true;
+    private boolean darkSample;
 
     public ReaderStatusPositionPreview(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -39,10 +39,21 @@ public final class ReaderStatusPositionPreview extends FrameLayout {
         requestLayout();
     }
 
+    void setDarkSample(boolean dark) {
+        if (darkSample == dark) return;
+        darkSample = dark;
+        invalidate();
+    }
+
+    boolean isDarkSample() {
+        return darkSample;
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int widthLimit = Math.min(MeasureSpec.getSize(widthMeasureSpec), dp(480));
-        int heightLimit = getResources().getConfiguration().screenHeightDp < 480 ? dp(184) : dp(336);
+        int windowHeight = getResources().getConfiguration().screenHeightDp;
+        int heightLimit = dp(Math.max(184, Math.min(312, windowHeight / 3 + 16)));
         if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED)
             heightLimit = Math.min(heightLimit, MeasureSpec.getSize(heightMeasureSpec));
         int width = Math.min(widthLimit, Math.round(heightLimit * viewportRatio));

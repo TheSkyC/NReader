@@ -351,6 +351,26 @@ public class ReaderStatusOverlayViewTest {
     }
 
     @Test
+    public void bottomPresetKeepsItemsApartInACompactPreview() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(100, false);
+        view.setProgressValue(115, 256);
+        view.setEditorMode(true, null);
+        layout(view, dp(activity, 150), dp(activity, 300));
+
+        view.arrangeOnEdge(true);
+
+        assertFalse(view.hasOverlappingItems());
+        for (int item = ReaderStatusSettings.ITEM_TIME; item <= ReaderStatusSettings.ITEM_PROGRESS; item++) {
+            assertTrue(view.editorPositionFor(item).custom);
+            assertTrue(view.boundsForItem(item).centerY() > view.getHeight() / 2f);
+        }
+    }
+
+    @Test
     public void statusItemsPassReaderTouchesThroughUntilEditorModeIsEnabled() {
         Activity activity = themedActivity();
         FrameLayout root = new FrameLayout(activity);

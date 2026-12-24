@@ -111,6 +111,15 @@
                 android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/reader_status_sample_toggle"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:minHeight="48dp"
+                android:text="@string/reader_status_sample_dark" />
+
             <LinearLayout
                 android:id="@+id/reader_status_overlap_panel"
                 android:layout_width="match_parent"
@@ -218,6 +227,16 @@
                 android:gravity="center_vertical">
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/reader_status_layout_presets"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="48dp"
+                    android:text="@string/reader_status_layout_presets" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/reader_status_fine_toggle"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="0dp"
@@ -225,6 +244,8 @@
                     android:layout_weight="1"
                     android:gravity="start|center_vertical"
                     android:minHeight="48dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
                     android:text="@string/reader_status_position_fine" />
 
                 <ImageButton

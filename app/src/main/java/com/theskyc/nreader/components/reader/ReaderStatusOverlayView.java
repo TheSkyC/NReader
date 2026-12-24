@@ -346,10 +346,14 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private int overlappingItemFor(int item) {
-        if (!participatesInOverlap(item)) return -1;
+        return overlappingItemFor(item, false);
+    }
+
+    private int overlappingItemFor(int item, boolean includeHidden) {
+        if (!includeHidden && !participatesInOverlap(item)) return -1;
         RectF itemBounds = boundsOf(itemViews[item]);
         for (int other : ITEMS) {
-            if (other != item && participatesInOverlap(other)
+            if (other != item && (includeHidden || participatesInOverlap(other))
                 && RectF.intersects(itemBounds, boundsOf(itemViews[other]))) return other;
         }
         return -1;
@@ -361,6 +365,11 @@ public final class ReaderStatusOverlayView extends FrameLayout {
 
     @Nullable
     ReaderStatusSettings.Position freePositionFor(int item) {
+        return freePositionFor(item, false);
+    }
+
+    @Nullable
+    private ReaderStatusSettings.Position freePositionFor(int item, boolean includeHidden) {
         View moving = itemViews[item];
         RectF original = boundsOf(moving);
         if (original.isEmpty()) return null;
@@ -375,7 +384,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         candidatesY.add((float) (safeInsets.top + edge));
         candidatesY.add((float) (getHeight() - safeInsets.bottom - edge - moving.getHeight()));
         for (int other : ITEMS) {
-            if (other == item || !participatesInOverlap(other)) continue;
+            if (other == item || (!includeHidden && !participatesInOverlap(other))) continue;
             RectF obstacle = boundsOf(itemViews[other]);
             candidatesX.add(obstacle.left - gap - moving.getWidth());
             candidatesX.add(obstacle.right + gap);
@@ -396,7 +405,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
                 float[] point = clampViewPosition(moving, x, y);
                 candidate.set(point[0], point[1], point[0] + moving.getWidth(), point[1] + moving.getHeight());
                 if (!clearsCutouts(candidate.left, candidate.top, moving.getWidth(), moving.getHeight())
-                    || intersectsAnotherItem(item, candidate)) continue;
+                    || intersectsAnotherItem(item, candidate, includeHidden)) continue;
                 float dx = candidate.left - original.left;
                 float dy = candidate.top - original.top;
                 double distance = Math.hypot(dx, dy * 2);
@@ -414,12 +423,24 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         return closest;
     }
 
-    private boolean intersectsAnotherItem(int item, RectF candidate) {
+    private boolean intersectsAnotherItem(int item, RectF candidate, boolean includeHidden) {
         for (int other : ITEMS) {
-            if (other != item && participatesInOverlap(other)
+            if (other != item && (includeHidden || participatesInOverlap(other))
                 && RectF.intersects(candidate, boundsOf(itemViews[other]))) return true;
         }
         return false;
+    }
+
+    void arrangeOnEdge(boolean bottom) {
+        float edge = bottom ? 1f : 0f;
+        setPosition(ReaderStatusSettings.ITEM_TIME, 0f, edge);
+        setPosition(ReaderStatusSettings.ITEM_BATTERY, 1f, edge);
+        setPosition(ReaderStatusSettings.ITEM_PROGRESS, 0.5f, edge);
+        for (int item = ReaderStatusSettings.ITEM_PROGRESS; item >= ReaderStatusSettings.ITEM_TIME; item--) {
+            if (overlappingItemFor(item, true) < 0) continue;
+            ReaderStatusSettings.Position free = freePositionFor(item, true);
+            if (free != null) setPosition(item, free.x, free.y);
+        }
     }
 
     @Nullable

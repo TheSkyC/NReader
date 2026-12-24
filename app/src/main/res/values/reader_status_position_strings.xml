@@ -14,4 +14,10 @@
     <string name="reader_status_overlap_named">%1$s and %2$s overlap</string>
     <string name="reader_status_resolve_overlap">Move apart</string>
     <string name="reader_status_overlap_no_space">Move one item to another part of the page</string>
+    <string name="reader_status_sample_dark">Dark preview</string>
+    <string name="reader_status_sample_light">Light preview</string>
+    <string name="reader_status_layout_presets">Layout presets</string>
+    <string name="reader_status_layout_default">Default layout</string>
+    <string name="reader_status_layout_top">Group at the top</string>
+    <string name="reader_status_layout_bottom">Group at the bottom</string>
 </resources>

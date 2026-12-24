@@ -7,6 +7,8 @@
   discard them when leaving the editor.
 - Snap dragged reader status items to alignment guides and offer a quick fix
   when two items overlap.
+- Arrange status items with top or bottom layout presets and preview the
+  current appearance on a light or dark sample page.
 
 - Open reader settings at one height with scrollable options and swipe-to-close.
 

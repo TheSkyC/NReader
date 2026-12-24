@@ -2,6 +2,7 @@ package com.theskyc.nreader.components.reader;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -140,6 +141,8 @@ public final class ReaderStatusPositionEditor {
             updateControls();
         });
         resolveOverlap.setOnClickListener(ignored -> resolveOverlap());
+        configureSampleToggle();
+        view(R.id.reader_status_layout_presets).setOnClickListener(ignored -> showPresets());
         view(R.id.reader_status_position_more).setOnClickListener(this::showMore);
         view(R.id.reader_status_position_done).setOnClickListener(ignored -> {
             save();
@@ -264,11 +267,48 @@ public final class ReaderStatusPositionEditor {
     private void showMore(View anchor) {
         PopupMenu menu = new PopupMenu(dialog.getContext(), anchor);
         menu.getMenu().add(R.string.reader_status_reset_all).setOnMenuItemClickListener(item -> {
-            for (int index = 0; index < ITEM_BUTTONS.length; index++) preview.clearEditorPosition(index);
-            updateControls();
+            restoreDefaults();
             return true;
         });
         menu.show();
+    }
+
+    private void configureSampleToggle() {
+        MaterialButton toggle = view(R.id.reader_status_sample_toggle);
+        boolean deviceDark = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        previewFrame.setDarkSample(deviceDark);
+        toggle.setText(deviceDark ? R.string.reader_status_sample_light : R.string.reader_status_sample_dark);
+        toggle.setOnClickListener(ignored -> {
+            boolean dark = !previewFrame.isDarkSample();
+            previewFrame.setDarkSample(dark);
+            toggle.setText(dark ? R.string.reader_status_sample_light : R.string.reader_status_sample_dark);
+        });
+    }
+
+    private void showPresets() {
+        CharSequence[] labels = {
+            activity.getText(R.string.reader_status_layout_default),
+            activity.getText(R.string.reader_status_layout_top),
+            activity.getText(R.string.reader_status_layout_bottom)
+        };
+        new MaterialAlertDialogBuilder(dialog.getContext())
+            .setTitle(R.string.reader_status_layout_presets)
+            .setItems(labels, (choice, index) -> {
+                if (index == 0) {
+                    restoreDefaults();
+                } else {
+                    preview.arrangeOnEdge(index == 2);
+                    updateControls();
+                }
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    private void restoreDefaults() {
+        for (int index = 0; index < ITEM_BUTTONS.length; index++) preview.clearEditorPosition(index);
+        updateControls();
     }
 
     private void requestClose() {
