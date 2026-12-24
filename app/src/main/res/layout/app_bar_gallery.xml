@@ -5,23 +5,24 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.Toolbar
+    <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary" />
+        android:background="?attr/colorSurface"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/gallery_tabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorPrimary"
-        app:tabIndicatorColor="?attr/colorOnPrimary"
-        app:tabSelectedTextColor="?attr/colorOnPrimary"
-        app:tabTextColor="?attr/colorOnPrimary"
-        app:tabMode="fixed" />
+        android:background="?attr/colorSurface"
+        app:tabIndicatorColor="?attr/colorPrimary"
+        app:tabSelectedTextColor="?attr/colorOnSurface"
+        app:tabTextColor="?attr/colorOnSurfaceVariant"
+        app:tabMode="auto" />
 
-    <com.maxwai.nclientv3.components.widgets.GalleryTabSwipeLayout
+    <com.theskyc.nreader.components.widgets.GalleryTabSwipeLayout
         android:id="@+id/gallery_tab_content"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -61,11 +62,13 @@
                 android:padding="16dp"
                 android:visibility="gone" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/comments_retry"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
+                android:minHeight="48dp"
                 android:text="@string/retry"
                 android:visibility="gone" />
 
@@ -93,7 +96,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/comment_identity"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_weight="1"
@@ -120,10 +123,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    app:cardBackgroundColor="?attr/nreaderSurfaceVariant"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
                     app:cardCornerRadius="22dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="?attr/nreaderOutline"
+                    app:strokeColor="?attr/colorOutline"
                     app:strokeWidth="1dp">
 
                   <FrameLayout
@@ -137,29 +140,30 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="@null"
-                        android:gravity="top|start"
+                        android:gravity="center_vertical|start"
                         android:hint="@string/comment_input_hint"
                         android:importantForAutofill="no"
                         android:inputType="textCapSentences|textMultiLine"
                         android:maxLines="3"
-                        android:minHeight="44dp"
+                        android:minHeight="48dp"
+                        android:paddingStart="0dp"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
-                        android:paddingEnd="54dp"
+                        android:paddingEnd="58dp"
                         android:saveEnabled="false" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/comment_send"
-                        style="@style/Widget.MaterialComponents.Button.Icon"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        style="@style/Widget.Material3.Button.Icon"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_gravity="bottom|end"
                         android:contentDescription="@string/comment_send"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:minWidth="44dp"
-                        android:padding="10dp"
-                        app:cornerRadius="22dp"
+                        android:minWidth="48dp"
+                        android:padding="12dp"
+                        app:cornerRadius="24dp"
                         app:icon="@drawable/ic_comment_send"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
@@ -168,5 +172,5 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </LinearLayout>
-    </com.maxwai.nclientv3.components.widgets.GalleryTabSwipeLayout>
+    </com.theskyc.nreader.components.widgets.GalleryTabSwipeLayout>
 </LinearLayout>

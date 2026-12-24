@@ -6,12 +6,17 @@
     android:layout_height="match_parent"
     tools:context=".SettingsActivity">
 
-    <androidx.appcompat.widget.Toolbar
+    <com.theskyc.nreader.components.widgets.MultilineMaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorPrimaryVariant"
+        android:background="?attr/colorSurface"
         android:minHeight="?attr/actionBarSize"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        app:titleMarginTop="0dp"
+        app:titleMarginBottom="0dp"
+        app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -19,7 +24,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="?android:attr/colorBackground"
+        android:background="?attr/colorSurface"
         android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -28,7 +33,7 @@
 
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/fragment"
-            android:name="com.maxwai.nclientv3.components.views.GeneralPreferenceFragment"
+            android:name="com.theskyc.nreader.components.views.GeneralPreferenceFragment"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
     </LinearLayout>

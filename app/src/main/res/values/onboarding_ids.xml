@@ -1,0 +1,4 @@
+<resources>
+    <item name="onboarding_welcome_mark" type="id" />
+    <item name="onboarding_appearance_choices" type="id" />
+</resources>

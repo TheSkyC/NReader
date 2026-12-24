@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
+<resources>
+    <string name="settings_reader">閱讀器</string>
+    <string name="settings_reader_summary">翻頁、方向、縮放和預載</string>
+    <string name="settings_turning">翻頁</string>
+    <string name="settings_zoom">圖片與縮放</string>
+    <string name="settings_reading_experience">閱讀體驗</string>
+    <string name="settings_galleries">圖庫與清單</string>
+    <string name="settings_galleries_summary">標題、版面、收藏和歷史</string>
+    <string name="settings_gallery_display">圖庫顯示</string>
+    <string name="settings_list_layout">清單版面與捲動</string>
+    <string name="settings_history_status">閱讀歷史與狀態</string>
+    <string name="settings_search">搜尋、標籤與篩選</string>
+    <string name="settings_search_summary">搜尋行為、標籤語言和內容篩選</string>
+    <string name="settings_content_filter">內容篩選</string>
+    <string name="settings_tag_display">標籤顯示</string>
+    <string name="settings_tag_data">標籤資料與規則</string>
+    <string name="settings_downloads">下載與網路</string>
+    <string name="settings_downloads_summary">儲存、網路圖片和通知</string>
+    <string name="settings_storage">儲存</string>
+    <string name="settings_network_images">網路圖片</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_accounts_summary">管理帳號和恢復登入</string>
+    <string name="settings_appearance">外觀與語言</string>
+    <string name="settings_appearance_summary">主題和應用程式語言</string>
+    <string name="settings_privacy">隱私與安全</string>
+    <string name="secure_window_title">禁止截圖與螢幕錄影</string>
+    <string name="secure_window_summary">禁止截圖與螢幕錄影，並隱藏最近使用的應用程式清單中的預覽。</string>
+    <string name="settings_privacy_summary">螢幕保護、帳號快取、應用程式解鎖與偽裝</string>
+    <string name="settings_data_maintenance">資料與維護</string>
+    <string name="settings_data_summary">備份、快取和相容性</string>
+    <string name="settings_backup">備份與還原</string>
+    <string name="settings_storage_maintenance">儲存空間維護</string>
+    <string name="settings_compatibility">相容性與診斷</string>
+    <string name="settings_about">關於與更新</string>
+    <string name="settings_about_summary">更新、支援和授權</string>
+    <string name="settings_support">支援與診斷</string>
+    <string name="settings_popular_tags">每類推薦標籤數</string>
+    <string name="settings_tag_language_packs">標籤語言包</string>
+    <string name="settings_clear_web_cookies">清除網頁 Cookie</string>
+    <string name="settings_clear_web_cookies_summary">清除內建瀏覽器儲存的 Cookie，之後可能需要重新完成網站驗證。</string>
+    <string name="settings_account_tags_unavailable">登入帳號或新增 API 金鑰後，即可使用帳號的標籤偏好。</string>
+</resources>
