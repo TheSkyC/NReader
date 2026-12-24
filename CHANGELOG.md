@@ -13,6 +13,8 @@
 - Keep the status position editor steady while dragging across other items.
 - Scale down status text, icons, and backgrounds in the miniature preview
   while keeping the drag targets large enough to grab.
+- Show display cutouts and reserved system insets in the position preview,
+  and scale its edge padding to match the smaller viewport.
 
 - Open reader settings at one height with scrollable options and swipe-to-close.
 

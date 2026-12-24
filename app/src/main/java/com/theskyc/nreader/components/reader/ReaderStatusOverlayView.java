@@ -391,7 +391,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         ArrayList<Float> candidatesY = new ArrayList<>();
         candidatesX.add(original.left);
         candidatesY.add(original.top);
-        int edge = dp(10);
+        int edge = edgeMargin();
         candidatesX.add((float) (safeInsets.left + edge));
         candidatesX.add((float) (getWidth() - safeInsets.right - edge - moving.getWidth()));
         candidatesY.add((float) (safeInsets.top + edge));
@@ -470,7 +470,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
 
     private void layoutItems() {
         localCutoutBounds = settings.nearEdges ? cutoutBoundsInOverlay() : Collections.emptyList();
-        int edge = dp(10);
+        int edge = edgeMargin();
         int safeLeft = safeInsets.left + edge;
         int safeTop = safeInsets.top + edge;
         int safeRight = Math.max(safeLeft, getWidth() - safeInsets.right - edge);
@@ -564,7 +564,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
 
     private float[] positionOutsideCutouts(float x, float y, int width, int height) {
         if (clearsCutouts(x, y, width, height)) return new float[]{x, y};
-        int edge = dp(10);
+        int edge = edgeMargin();
         float[] best = {x, y};
         float distance = Float.POSITIVE_INFINITY;
         // Preserve horizontal alignment of the default time and battery row when possible.
@@ -608,7 +608,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private float[] normalizedCoordinates(@NonNull ReaderStatusSettings.Position position, View child) {
-        int edge = dp(10);
+        int edge = edgeMargin();
         int minX = safeInsets.left + edge;
         int minY = safeInsets.top + edge;
         int maxX = Math.max(minX, getWidth() - safeInsets.right - edge - child.getMeasuredWidth());
@@ -744,6 +744,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (editorMode) drawPlacementInsets(canvas);
         super.dispatchDraw(canvas);
         if (!editorMode) return;
         drawAlignmentGuides(canvas);
@@ -753,8 +754,25 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         drawItemOutline(canvas, selectedItem, overlappingItemFor(selectedItem) >= 0 ? conflictColor : selectionColor);
     }
 
+    private void drawPlacementInsets(Canvas canvas) {
+        int width = getWidth();
+        int height = getHeight();
+        editorPaint.setStyle(Paint.Style.FILL);
+        editorPaint.setPathEffect(null);
+        editorPaint.setColor(selectionColor);
+        editorPaint.setAlpha(40);
+        canvas.drawRect(0, 0, width, safeInsets.top, editorPaint);
+        canvas.drawRect(0, height - safeInsets.bottom, width, height, editorPaint);
+        canvas.drawRect(0, safeInsets.top, safeInsets.left, height - safeInsets.bottom, editorPaint);
+        canvas.drawRect(width - safeInsets.right, safeInsets.top, width, height - safeInsets.bottom, editorPaint);
+        editorPaint.setAlpha(120);
+        for (Rect cutout : localCutoutBounds) {
+            canvas.drawRect(cutout, editorPaint);
+        }
+    }
+
     private void drawAlignmentGuides(Canvas canvas) {
-        int edge = dp(10);
+        int edge = edgeMargin();
         editorPaint.setStyle(Paint.Style.STROKE);
         editorPaint.setColor(selectionHalo);
         editorPaint.setStrokeWidth(dp(2));
@@ -848,7 +866,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         float[] beside = snapBesideItem(view, x, y);
         if (beside != null) return beside;
 
-        int edge = dp(10);
+        int edge = edgeMargin();
         float left = safeInsets.left + edge;
         float right = getWidth() - safeInsets.right - edge;
         float top = safeInsets.top + edge;
@@ -946,7 +964,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private float[] clampViewPosition(View child, float x, float y) {
-        int edge = dp(10);
+        int edge = edgeMargin();
         float minX = safeInsets.left + edge;
         float minY = safeInsets.top + edge;
         float maxX = Math.max(minX, getWidth() - safeInsets.right - edge - child.getWidth());
@@ -960,13 +978,21 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private float[] normalizedPosition(View child, float x, float y) {
-        int edge = dp(10);
+        int edge = edgeMargin();
         float minX = safeInsets.left + edge;
         float minY = safeInsets.top + edge;
         float maxX = Math.max(minX, getWidth() - safeInsets.right - edge - child.getWidth());
         float maxY = Math.max(minY, getHeight() - safeInsets.bottom - edge - child.getHeight());
         return new float[]{maxX == minX ? 1f : (x - minX) / (maxX - minX),
             maxY == minY ? 1f : (y - minY) / (maxY - minY)};
+    }
+
+    private int edgeMargin() {
+        int readerMargin = dp(10);
+        if (previewSourceWidth <= 0) return readerMargin;
+        float scale = (float) getWidth() / previewSourceWidth;
+        // Leave room for the selection outline inside the rounded preview.
+        return Math.max(dp(6), Math.round(readerMargin * scale));
     }
 
     private int appearanceDp(int amount) {

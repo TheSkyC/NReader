@@ -183,8 +183,38 @@ public class ReaderStatusOverlayViewTest {
         reader.copyPreviewStateTo(preview, null);
         layout(preview, 500, 1000);
         layout(preview, 500, 1000);
-        assertEquals(50 + dp(activity, 10),
+        assertEquals(50 + dp(activity, 6),
             preview.getChildAt(ReaderStatusSettings.ITEM_TIME).getY(), 0.01f);
+    }
+
+    @Test
+    public void draggingToThePreviewTopClearsTheCutoutOnEitherSide() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView reader = new ReaderStatusOverlayView(activity);
+        Insets cutoutInset = Insets.of(0, 120, 0, 0);
+        reader.setWindowInsets(cutoutInset, cutoutInset, Insets.NONE,
+            Collections.singletonList(new Rect(440, 0, 560, 120)));
+        reader.setTimeValue("21:38");
+        layout(reader, 1000, 2000);
+
+        ReaderStatusOverlayView preview = new ReaderStatusOverlayView(activity);
+        activity.setContentView(preview);
+        reader.copyPreviewStateTo(preview, null);
+        layout(preview, 500, 1000);
+        int time = ReaderStatusSettings.ITEM_TIME;
+        preview.setPosition(time, 0.2f, 0.3f);
+        float startX = preview.boundsForItem(time).centerX();
+        float startY = preview.boundsForItem(time).centerY();
+        float top = dp(activity, 7) + preview.boundsForItem(time).height() / 2f;
+        dispatch(preview, MotionEvent.ACTION_DOWN, startX, startY);
+
+        dispatch(preview, MotionEvent.ACTION_MOVE, 250, top);
+        assertEquals(60f, preview.boundsForItem(time).top, 0.01f);
+        dispatch(preview, MotionEvent.ACTION_MOVE, 125, top);
+        assertEquals(dp(activity, 6), preview.boundsForItem(time).top, 0.01f);
+        dispatch(preview, MotionEvent.ACTION_MOVE, 375, top);
+        assertEquals(dp(activity, 6), preview.boundsForItem(time).top, 0.01f);
+        dispatch(preview, MotionEvent.ACTION_UP, 375, top);
     }
 
     @Test
