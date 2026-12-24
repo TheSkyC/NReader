@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Кешовані сторінки, показані після невдалого оновлення: %1$d.</string>
+    <string name="summary_cached_fallbacks">Невдалих оновлень, після яких далі показувався вміст із кешу: %1$d.</string>
     <string name="title_managed_cache_usage">Використання керованого кешу</string>
     <string name="managed_cache_usage_checking">Обчислення використання кешу…</string>
     <string name="summary_managed_cache_usage">Усього в керованому кеші: %1$s</string>
     <string name="cache_clear_never">Ще не очищено</string>
     <string name="cache_clear_just_now">Щойно</string>
-    <string name="summary_cache_last_cleared">Останнє: %1$s</string>
+    <string name="summary_cache_last_cleared">Останнє очищення: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Останнє повне очищення: %1$s</string>
     <string name="managed_cache_usage_unavailable">Не вдалося виміряти розмір деяких кешів.</string>
     <string name="managed_cache_size_unavailable">Недоступно</string>
-    <string name="managed_cache_usage_details">Зображення: %1$s\nБаза даних сторінок обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки сторінок читача: %4$s\nВідомості про галереї: %6$s\nУсього: %5$s</string>
+    <string name="managed_cache_usage_details">Зображення: %1$s\nБаза даних списку обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки сторінок: %4$s\nВідомості про галереї: %6$s\nУсього: %5$s</string>
     <string name="title_image_cache_quota">Обмеження кешу зображень</string>
     <string name="summary_image_cache_quota">Максимум: %1$s\nЗастосовується після перезапуску.</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -20,7 +21,7 @@
     <string name="image_cache_size_unavailable">Розмір кешу зображень недоступний</string>
     <string name="image_cache_cleared">Кеш зображень очищено</string>
     <string name="image_cache_clear_failed">Не вдалося очистити кеш зображень</string>
-    <string name="title_online_favorite_state_limit">Ліміт станів онлайн-обраного</string>
+    <string name="title_online_favorite_state_limit">Ліміт кешу станів обраного</string>
     <string name="summary_online_favorite_state_limit">Ліміт для цього облікового запису: %1$s. Спочатку видаляються стани, до яких давно не зверталися.</string>
     <string name="online_favorite_state_limit_default">512 станів</string>
     <string-array name="online_favorite_state_limit_entries">
@@ -75,19 +76,19 @@
     <string name="summary_search_page_metrics">На пристрої: влучання в кеш %1$d, промахи %2$d (%3$s); успішні оновлення %4$d, невдалі %5$d; вилучено сторінок %6$d.</string>
     <string name="summary_search_page_metrics_empty">Звернень до кешу ще немає. Успішні оновлення %1$d, невдалі %2$d; вилучено сторінок %3$d.</string>
     <string name="clear_search_pages">Очистити збережені сторінки перегляду</string>
-    <string name="message_clear_search_pages">Вилучити всі збережені сторінки результатів перегляду на цьому пристрої? Інші категорії кешу та завантажені галереї залишаться.</string>
+    <string name="message_clear_search_pages">Очистити на цьому пристрої кеш головної сторінки, сторінок тегів і результатів пошуку? Інші категорії кешу й завантажені галереї залишаться.</string>
     <string name="search_pages_cleared">Сторінки перегляду очищено</string>
     <string name="search_pages_clear_failed">Не вдалося очистити сторінки перегляду</string>
     <string name="search_page_cache_showing">Під час оновлення показано збережені результати перегляду від %1$s</string>
     <string name="search_page_cache_showing_stale">Під час оновлення показано старі збережені результати перегляду від %1$s</string>
     <string name="search_page_cache_refresh_failed">Не вдалося оновити результати перегляду. Показано збережені результати.</string>
     <string name="clear_managed_caches">Очистити керований кеш</string>
-    <string name="message_clear_managed_caches">Очистити кеш зображень, сторінок списків обраного, сторінок перегляду, відомостей про галереї та знімків читання на цьому пристрої? Знімки, які зараз використовує читач, можуть бути пропущені. Завантаження, дані облікового запису, стани обраного, знімки для відновлення, прогрес читання й закладки буде збережено.</string>
+    <string name="message_clear_managed_caches">Очистити кеш зображень, сторінок списків обраного, сторінок перегляду, відомостей про галереї та знімків сторінок на цьому пристрої? Знімки, відкриті на екрані читання, можуть бути пропущені. Завантаження, дані облікового запису, стани обраного, знімки для відновлення, прогрес читання й закладки буде збережено.</string>
     <string name="title_managed_cache_clear_result">Результат очищення кешу</string>
-    <string name="managed_cache_clear_result">Зображення: %1$s\nСторінки обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки читача: %4$s\nВідомості про галереї: %5$s</string>
+    <string name="managed_cache_clear_result">Зображення: %1$s\nСторінки обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки сторінок: %4$s\nВідомості про галереї: %5$s</string>
     <string name="managed_cache_clear_cleared">Очищено</string>
     <string name="managed_cache_clear_failed">Не вдалося очистити</string>
-    <string name="managed_cache_clear_skipped">Пропущено: читач активний</string>
+    <string name="managed_cache_clear_skipped">Пропущено, поки відкрито екран читання</string>
     <string name="settings_gallery_detail_cache">Кеш відомостей про галереї</string>
     <string name="title_gallery_detail_limit">Обмеження записів відомостей</string>
     <string name="summary_gallery_detail_limit">Спільний ліміт для облікових записів і джерел: %1$s. Спочатку видаляються давно не переглянуті відомості.</string>
@@ -101,9 +102,9 @@
     <string name="title_gallery_detail_metrics">Статистика кешу відомостей</string>
     <string name="gallery_detail_metrics_checking">Завантаження статистики кешу відомостей…</string>
     <string name="gallery_detail_metrics_unavailable">Статистика кешу відомостей недоступна.</string>
-    <string name="summary_gallery_detail_metrics">Влучання %1$d, промахи %2$d (%3$s); оновлення успішні/невдалі %4$d/%5$d; вилучено %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">Звернень немає; оновлення успішні/невдалі %1$d/%2$d; вилучено %3$d.</string>
-    <string name="clear_gallery_details">Очистити відомості про галереї</string>
+    <string name="summary_gallery_detail_metrics">Влучання в кеш: %1$d, промахи: %2$d (частка влучань: %3$s); успішні оновлення: %4$d, невдалі: %5$d; вилучені записи: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Звернень до кешу ще немає. Успішні оновлення: %1$d, невдалі: %2$d; вилучені записи: %3$d.</string>
+    <string name="clear_gallery_details">Очистити кеш відомостей про галереї</string>
     <string name="message_clear_gallery_details">Очистити кеш відомостей про галереї для всіх облікових записів і джерел? Завантаження, прогрес читання, закладки та обране буде збережено.</string>
     <string name="gallery_details_cleared">Відомості про галереї очищено</string>
     <string name="gallery_details_clear_failed">Не вдалося очистити відомості про галереї</string>
@@ -111,10 +112,10 @@
     <string name="settings_cache_management">Керування кешем</string>
     <string name="summary_cache_management">Налаштовуйте ліміти, переглядайте використання та керуйте збереженим вмістом за категоріями.</string>
     <string name="settings_image_cache">Кеш зображень</string>
-    <string name="summary_image_cache_management">Налаштуйте ліміт і видаляйте збережені зображення.</string>
+    <string name="summary_image_cache_management">Налаштуйте ліміт кешу зображень і очищайте його.</string>
     <string name="settings_online_favorite_cache">Кеш онлайн-обраного</string>
     <string name="summary_online_favorite_cache_management">Керуйте кешованими станами обраного й списками онлайн-обраного.</string>
-    <string name="summary_search_page_cache_management">Керуйте збереженими головними сторінками, тегами й результатами пошуку.</string>
+    <string name="summary_search_page_cache_management">Керуйте кешем головної сторінки, сторінок тегів і результатів пошуку.</string>
     <string name="summary_gallery_detail_cache_management">Керуйте кешем відомостей про нещодавно переглянуті галереї.</string>
     <string name="cached_content_status_title">Кешований вміст</string>
     <string name="cached_content_status_refreshing">Оновлення кешованого вмісту</string>

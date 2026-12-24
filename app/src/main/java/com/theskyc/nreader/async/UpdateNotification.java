@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.UpdateCenterActivity;
@@ -34,11 +35,12 @@ public final class UpdateNotification {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(context, NOTIFICATION_ID, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Context languageContext = ContextCompat.getContextForLanguage(context);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, Global.CHANNEL_ID4)
             .setSmallIcon(R.drawable.ic_file)
             .setContentIntent(pendingIntent)
-            .setContentTitle(context.getString(R.string.update_notification_downloading))
-            .setContentText(context.getString(R.string.update_notification_version, state.getVersion()))
+            .setContentTitle(languageContext.getString(R.string.update_notification_downloading))
+            .setContentText(languageContext.getString(R.string.update_notification_version, state.getVersion()))
             .setOnlyAlertOnce(true)
             .setOngoing(true);
         if (state.hasKnownProgress()) {
@@ -72,6 +74,7 @@ public final class UpdateNotification {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+        Context languageContext = ContextCompat.getContextForLanguage(context);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, Global.CHANNEL_ID4)
             .setSmallIcon(R.drawable.ic_file)
             .setContentIntent(pendingIntent)
@@ -79,17 +82,17 @@ public final class UpdateNotification {
             .setAutoCancel(state.getPhase() != UpdatePhase.DOWNLOADING && state.getPhase() != UpdatePhase.QUEUED);
         switch (state.getPhase()) {
             case AVAILABLE:
-                builder.setContentTitle(context.getString(R.string.update_notification_available))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_available))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 break;
             case QUEUED:
-                builder.setContentTitle(context.getString(R.string.update_queued))
-                    .setContentText(context.getString(R.string.update_notification_version, version))
+                builder.setContentTitle(languageContext.getString(R.string.update_queued))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version))
                     .setProgress(100, 0, true);
                 break;
             case DOWNLOADING:
-                builder.setContentTitle(context.getString(R.string.update_notification_downloading))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_downloading))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 if (state.hasKnownProgress()) {
                     int progress = (int) Math.min(100L, state.getDownloadedBytes() * 100L / state.getTotalBytes());
                     builder.setProgress(100, progress, false);
@@ -98,12 +101,12 @@ public final class UpdateNotification {
                 }
                 break;
             case READY_TO_INSTALL:
-                builder.setContentTitle(context.getString(R.string.update_notification_ready))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_ready))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 break;
             case ERROR:
-                builder.setContentTitle(context.getString(R.string.update_notification_failed))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_failed))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 break;
             default:
                 return;

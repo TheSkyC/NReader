@@ -1,10 +1,13 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.settings;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextWatcher;
+import android.text.method.DigitsKeyListener;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -18,8 +21,6 @@ import com.theskyc.nreader.R;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.slider.Slider;
-
-import java.util.Locale;
 
 public class DefaultDialogs {
     public static void pageChangerDialog(final Builder builder) {
@@ -40,11 +41,14 @@ public class DefaultDialogs {
         final Slider slider = v.findViewById(R.id.page_slider);
         int maxProgress = Math.max(0, builder.max - builder.min);
         slider.setValueTo(Math.max(1, maxProgress));
-        slider.setLabelFormatter(value -> Integer.toString(Math.round(value) + builder.min));
+        slider.setLabelFormatter(value -> builder.context.getString(R.string.display_integer, Math.round(value) + builder.min));
         slider.setEnabled(maxProgress > 0);
         if (Global.useRtl()) slider.setRotationY(180);
         final TextView totalPage = v.findViewById(R.id.page);
         final EditText actualPage = v.findViewById(R.id.edit_page);
+        actualPage.setKeyListener(DigitsKeyListener.getInstance("0123456789"
+            + builder.context.getString(R.string.display_integer, 1234567890)));
+        actualPage.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         if (builder.title != 0) {
             CharSequence label = builder.context.getText(builder.title);
             slider.setContentDescription(label);
@@ -53,22 +57,22 @@ public class DefaultDialogs {
         v.findViewById(R.id.prev).setOnClickListener(v12 -> {
             int progress = Math.max(0, Math.round(slider.getValue()) - 1);
             slider.setValue(progress);
-            actualPage.setText(String.format(Locale.US, "%d", progress + builder.min));
+            actualPage.setText(builder.context.getString(R.string.display_integer, progress + builder.min));
 
         });
         v.findViewById(R.id.next).setOnClickListener(v1 -> {
             int progress = Math.min(maxProgress, Math.round(slider.getValue()) + 1);
             slider.setValue(progress);
-            actualPage.setText(String.format(Locale.US, "%d", progress + builder.min));
+            actualPage.setText(builder.context.getString(R.string.display_integer, progress + builder.min));
         });
         slider.addOnChangeListener((view, value, fromUser) -> {
             if (fromUser)
-                actualPage.setText(String.format(Locale.US, "%d", Math.round(value) + builder.min));
+                actualPage.setText(builder.context.getString(R.string.display_integer, Math.round(value) + builder.min));
         });
-        actualPage.setText(String.format(Locale.US, "%d", builder.actual));
+        actualPage.setText(builder.context.getString(R.string.display_integer, builder.actual));
         int actualProgress = Math.max(0, Math.min(maxProgress, builder.actual - builder.min));
         slider.setValue(actualProgress);
-        totalPage.setText(String.format(Locale.US, "%d", builder.max));
+        totalPage.setText(builder.context.getString(R.string.display_integer, builder.max));
         InputFilter[] filterArray = new InputFilter[1];
         filterArray[0] = new InputFilter.LengthFilter(Integer.toString(builder.max).length());
         actualPage.setFilters(filterArray);

@@ -436,6 +436,25 @@ public class MainActivity extends BaseActivity
                 if (!normal) stopStaleAccountSearch(request);
                 return;
             }
+            if (modeType == ModeType.TAG && request.excludesTag(browsedTag)) {
+                request.cancelRequest();
+                inspecting = false;
+                refresher.setRefreshing(false);
+                adapter.restartDataset(java.util.Collections.emptyList());
+                pageSwitcher.setVisibility(View.GONE);
+                hideError();
+                showAccountNotice("tag-search-conflict", R.string.context_tag_search_conflict,
+                    R.string.context_edit_this_search, view -> {
+                        if (inspector != request || !request.isAccountTagScopeCurrent()) return;
+                        Intent editor = new Intent(this, SearchActivity.class);
+                        editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, browsedTag);
+                        editor.putParcelableArrayListExtra(getPackageName() + SearchActivity.INITIAL_TAGS_EXTRA,
+                            request.copyPortableTags());
+                        startActivity(editor);
+                    });
+                return;
+            }
+            hideAccountNotice("tag-search-conflict");
             java.util.function.BooleanSupplier current = () -> !isFinishing() && !isDestroyed() && inspector == request
                 && request.isFavoriteIdentityCurrent() && request.isAccountTagScopeCurrent() && (!normal
                 || (ruleRevision == TagRuleEdits.revision() && request.usesCurrentDefaultAccountTags()));
@@ -470,6 +489,10 @@ public class MainActivity extends BaseActivity
                 }
                 @Override public void onFailure(Exception error) {
                     deliver(() -> {
+                        OnlineFavoritePageStore.Request pageRequest = request.getFavoritePageDeliveryRequest();
+                        if (pageRequest != null
+                            && OnlineFavoritePageStore.mutationStatus(pageRequest)
+                                != OnlineFavoritePageStore.MutationStatus.NONE) return;
                         failureDelivered = true;
                         delegate.onFailure(error);
                     });
@@ -566,6 +589,9 @@ public class MainActivity extends BaseActivity
                 && OnlineFavoritePageStore.mutationStatus(request) != OnlineFavoritePageStore.MutationStatus.NONE)
                 mutationRequest = request;
         }
+        OnlineFavoritePageStore.MutationStatus mutationStatus = mutationRequest == null
+            ? OnlineFavoritePageStore.MutationStatus.NONE
+            : OnlineFavoritePageStore.mutationStatus(mutationRequest);
         clearDisplayedFavoritePages();
         inspector.cancelRequest();
         pendingFavoriteUiRequest = null;
@@ -573,7 +599,14 @@ public class MainActivity extends BaseActivity
         inspector.setPage(1);
         inspecting = false;
         refresher.setRefreshing(false);
-        resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        if (mutationStatus == OnlineFavoritePageStore.MutationStatus.NONE
+            || mutationStatus == OnlineFavoritePageStore.MutationStatus.BLOCKED) {
+            resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        } else {
+            hideError();
+            if (mutationStatus == OnlineFavoritePageStore.MutationStatus.ACTIVE)
+                refresher.setRefreshing(true);
+        }
         favoriteMutationRetry = mutationRequest;
         favoriteMutationRetryGeneration = favoriteInspectorGeneration;
         resumeFavoriteMutationRetry();
@@ -1311,16 +1344,19 @@ public class MainActivity extends BaseActivity
             }
             tags = new HashSet<>(tagArrayList);
         }
+        SortType sort = intent.hasExtra(packageName + SearchActivity.SORT_EXTRA)
+            ? SortType.findFromAddition(intent.getStringExtra(packageName + SearchActivity.SORT_EXTRA))
+            : Global.getSortType();
         if (intent.getBooleanExtra(packageName + SearchActivity.SEARCH_SUBMITTED_EXTRA, false)) {
             boolean expectsAccountTags = intent.getBooleanExtra(
                 packageName + SearchActivity.ACCOUNT_TAGS_EXPECTED_EXTRA, false);
             IBinder handoff = expectsAccountTags
                 ? intent.getExtras().getBinder(packageName + SearchActivity.ACCOUNT_TAGS_EXTRA) : null;
             AccountSearchTags accountTags = handoff instanceof AccountSearchTags ? (AccountSearchTags) handoff : null;
-            inspector = InspectorV3.submittedSearchInspector(this, query, tags, Global.getSortType(), ranges,
+            inspector = InspectorV3.submittedSearchInspector(this, query, tags, sort, ranges,
                 resetDataset, expectsAccountTags, accountTags);
         } else {
-            inspector = InspectorV3.searchInspector(this, query, tags, 1, Global.getSortType(), ranges, resetDataset);
+            inspector = InspectorV3.searchInspector(this, query, tags, 1, sort, ranges, resetDataset);
         }
         modeType = ModeType.SEARCH;
     }
@@ -1613,6 +1649,8 @@ public class MainActivity extends BaseActivity
         menu.findItem(R.id.random_favorite).setVisible(modeType == ModeType.FAVORITE);
         menu.findItem(R.id.save_search_plan).setVisible(canSaveSearchPlan());
         menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE);
+        menu.findItem(R.id.search).setTitle(modeType == ModeType.SEARCH && inspector != null
+            ? R.string.context_edit_this_search : R.string.search);
 
 
         if (modeType == ModeType.TAG) {
@@ -1679,10 +1717,17 @@ public class MainActivity extends BaseActivity
         } else if (item.getItemId() == R.id.only_language) {
             updateLanguageAndIcon(item);
         } else if (item.getItemId() == R.id.search) {
-            i = new Intent(this, SearchActivity.class);
+            if (modeType == ModeType.SEARCH && inspector != null) {
+                i = SearchActivity.editorIntent(this, inspector.getSearchQuery(), inspector.copyPortableTags(),
+                    inspector.getSearchRanges(), currentSortType(), inspector.hasCurrentAccountTagScope());
+                String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
+                i.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
+                String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
+                i.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
+            } else {
+                i = new Intent(this, SearchActivity.class);
+            }
             i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
-            if (modeType == ModeType.SEARCH && inspector != null)
-                i.putExtra(getPackageName() + SearchActivity.INITIAL_QUERY_EXTRA, inspector.getSearchQuery());
             startActivity(i);
             return true;
         } else if (item.getItemId() == R.id.open_browser) {

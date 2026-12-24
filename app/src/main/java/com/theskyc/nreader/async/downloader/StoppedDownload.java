@@ -72,6 +72,10 @@ public final class StoppedDownload {
         processIfReady();
     }
 
+    public boolean canUndo() {
+        return gallery != null || stoppedTask.getDownloadMode() != GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP;
+    }
+
     public synchronized void dismiss() {
         if (decision != Decision.PENDING) return;
         decision = Decision.CLEANUP;
@@ -103,10 +107,12 @@ public final class StoppedDownload {
 
     private void restore() {
         if (generation != DownloadTaskStore.generation()) return;
+        if (!canUndo()) return;
         try {
             GalleryDownloaderManager replacement = gallery == null
                 ? new GalleryDownloaderManager(application, title, thumbnail, id)
-                : new GalleryDownloaderManager(application, gallery, start, end);
+                : new GalleryDownloaderManager(application, gallery, start, end,
+                    stoppedTask.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP);
             if (repairFolder != null && repairPages != null)
                 replacement.downloader().configureRepair(repairFolder, repairPages);
             GalleryDownloaderV2.RetryState retryState = stoppedTask.stoppedRetryState(previousStatus);

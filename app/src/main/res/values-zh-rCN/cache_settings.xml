@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">刷新失败后保留的缓存页面：%1$d。</string>
+    <string name="summary_cached_fallbacks">刷新失败后继续显示缓存内容的次数：%1$d。</string>
     <string name="title_managed_cache_usage">缓存占用</string>
     <string name="managed_cache_usage_checking">正在统计缓存占用…</string>
     <string name="summary_managed_cache_usage">缓存共占用 %1$s</string>
     <string name="cache_clear_never">从未清理</string>
     <string name="cache_clear_just_now">刚刚</string>
-    <string name="summary_cache_last_cleared">上次：%1$s</string>
+    <string name="summary_cache_last_cleared">上次清理：%1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">上次完整清理：%1$s</string>
     <string name="managed_cache_usage_unavailable">部分缓存占用无法读取。</string>
     <string name="managed_cache_size_unavailable">无法读取</string>
-    <string name="managed_cache_usage_details">图片缓存：%1$s\n收藏列表数据库：%2$s\n浏览列表页面：%3$s\n阅读器页面快照：%4$s\n作品详情：%6$s\n合计：%5$s</string>
+    <string name="managed_cache_usage_details">图片缓存：%1$s\n收藏列表数据库：%2$s\n浏览列表页面：%3$s\n阅读器页面快照：%4$s\n画廊详情：%6$s\n合计：%5$s</string>
     <string name="title_image_cache_quota">图片缓存上限</string>
     <string name="summary_image_cache_quota">上限：%1$s\n重启后生效。</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -61,7 +62,7 @@
         <item>20 页</item><item>35 页</item><item>50 页</item><item>100 页</item>
     </string-array>
     <string name="settings_search_page_cache">浏览列表页面缓存</string>
-    <string name="title_search_page_quota">浏览列表页面缓存配额</string>
+    <string name="title_search_page_quota">浏览列表页面缓存容量</string>
     <string name="summary_search_page_quota">数据上限：%1$s。数据库可能占用更多空间，优先清除较旧页面。</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">已缓存浏览列表页面</string>
@@ -69,22 +70,22 @@
     <string name="search_page_usage_unavailable">无法获取浏览列表页面缓存占用</string>
     <string name="search_page_never_synced">从未同步</string>
     <string name="summary_search_page_usage">已访问并缓存的页面：%1$d（%2$s）。最近同步：%3$s。</string>
-    <string name="title_search_page_metrics">浏览列表页面缓存活动</string>
-    <string name="search_page_metrics_checking">正在读取缓存活动…</string>
-    <string name="search_page_metrics_unavailable">无法获取浏览列表页面缓存活动。</string>
+    <string name="title_search_page_metrics">浏览列表页面缓存统计</string>
+    <string name="search_page_metrics_checking">正在读取浏览列表页面缓存统计…</string>
+    <string name="search_page_metrics_unavailable">无法读取浏览列表页面缓存统计。</string>
     <string name="summary_search_page_metrics">此设备：缓存命中 %1$d、未命中 %2$d（命中率 %3$s）；刷新成功 %4$d、失败 %5$d；淘汰页面 %6$d。</string>
     <string name="summary_search_page_metrics_empty">尚无缓存读取。刷新成功 %1$d、失败 %2$d；淘汰页面 %3$d。</string>
     <string name="clear_search_pages">清除已缓存的浏览列表页面</string>
-    <string name="message_clear_search_pages">清除此设备保存的所有浏览结果页面？其他缓存类别和已下载作品会保留。</string>
+    <string name="message_clear_search_pages">清除此设备已缓存的所有主页、标签和搜索结果页？其他缓存和已下载画廊会保留。</string>
     <string name="search_pages_cleared">浏览列表页面已清除</string>
     <string name="search_pages_clear_failed">无法清除浏览列表页面</string>
     <string name="search_page_cache_showing">正在刷新，暂时显示 %1$s 的已缓存浏览结果</string>
     <string name="search_page_cache_showing_stale">正在刷新，暂时显示 %1$s 的较旧浏览结果</string>
     <string name="search_page_cache_refresh_failed">无法刷新浏览结果，正在显示已保存的结果。</string>
-    <string name="clear_managed_caches">清除受管缓存</string>
+    <string name="clear_managed_caches">清除各类缓存</string>
     <string name="message_clear_managed_caches">清除此设备的图片、收藏列表页、浏览结果页、画廊详情和阅读器快照缓存？正在使用的阅读器快照可能会跳过。已下载内容、账号数据、收藏状态、恢复快照、阅读进度和书签会保留。</string>
     <string name="title_managed_cache_clear_result">缓存清理结果</string>
-    <string name="managed_cache_clear_result">图片：%1$s\n收藏列表页：%2$s\n浏览列表页：%3$s\n阅读器快照：%4$s\n作品详情：%5$s</string>
+    <string name="managed_cache_clear_result">图片：%1$s\n收藏列表页：%2$s\n浏览列表页：%3$s\n阅读器快照：%4$s\n画廊详情：%5$s</string>
     <string name="managed_cache_clear_cleared">已清除</string>
     <string name="managed_cache_clear_failed">清除失败</string>
     <string name="managed_cache_clear_skipped">阅读器正在使用，已跳过</string>
@@ -99,11 +100,11 @@
     <string name="gallery_detail_usage_unavailable">无法获取画廊详情缓存用量。</string>
     <string name="gallery_detail_never_accessed">从未访问</string>
     <string name="summary_gallery_detail_usage">详情：%1$d 条（%2$s）。最近访问：%3$s。</string>
-    <string name="title_gallery_detail_metrics">详情缓存活动</string>
-    <string name="gallery_detail_metrics_checking">正在加载详情缓存活动…</string>
-    <string name="gallery_detail_metrics_unavailable">详情缓存活动不可用。</string>
-    <string name="summary_gallery_detail_metrics">命中 %1$d、未命中 %2$d（%3$s）；刷新成功/失败 %4$d/%5$d；淘汰 %6$d。</string>
-    <string name="summary_gallery_detail_metrics_empty">尚无读取；刷新成功/失败 %1$d/%2$d；淘汰 %3$d。</string>
+    <string name="title_gallery_detail_metrics">详情缓存统计</string>
+    <string name="gallery_detail_metrics_checking">正在读取详情缓存统计…</string>
+    <string name="gallery_detail_metrics_unavailable">无法读取详情缓存统计。</string>
+    <string name="summary_gallery_detail_metrics">缓存命中：%1$d 次，未命中：%2$d 次（命中率：%3$s）；刷新成功：%4$d 次，失败：%5$d 次；淘汰条目：%6$d 条。</string>
+    <string name="summary_gallery_detail_metrics_empty">尚无缓存读取记录。刷新成功：%1$d 次，失败：%2$d 次；淘汰条目：%3$d 条。</string>
     <string name="clear_gallery_details">清除画廊详情缓存</string>
     <string name="message_clear_gallery_details">清除所有账号和来源的画廊详情缓存？下载、阅读进度、书签和收藏会保留。</string>
     <string name="gallery_details_cleared">画廊详情缓存已清除</string>

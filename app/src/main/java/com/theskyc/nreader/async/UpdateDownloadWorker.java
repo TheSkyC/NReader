@@ -49,7 +49,6 @@ public final class UpdateDownloadWorker extends Worker {
             .readTimeout(60L, TimeUnit.SECONDS)
             .writeTimeout(60L, TimeUnit.SECONDS)
             .callTimeout(15L, TimeUnit.MINUTES)
-            .followSslRedirects(false)
             .build());
     }
 
@@ -105,10 +104,7 @@ public final class UpdateDownloadWorker extends Worker {
                     throw new IOException("Existing update artifact failed verification");
                 }
             } else {
-                OkHttpClient.Builder requestBuilder = Global.applyProxy(context, client.newBuilder());
-                if (record.getUrl().regionMatches(true, 0, "http:", 0, 5)) requestBuilder.followRedirects(false);
-                OkHttpClient requestClient = requestBuilder.build();
-                call = requestClient.newCall(new Request.Builder().url(record.getUrl())
+                call = UpdateRequestClient.newCall(context, client, new Request.Builder().url(record.getUrl())
                     .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME).build());
                 if (isStopped()) call.cancel();
                 try (Response response = call.execute()) {

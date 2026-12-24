@@ -13,6 +13,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -29,6 +30,7 @@ import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.database.TagViewStore;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.TagTypePage;
 import com.theskyc.nreader.settings.Global;
@@ -225,6 +227,7 @@ public class TagFilterWorkflowTest {
                 View found = firstRow(activity, 1);
                 assertTrue(((TextView) found.findViewById(R.id.title)).getText().toString().contains("Localized fixture"));
                 assertTrue(found.findViewById(R.id.master_layout).performClick());
+                acceptThroughRuleControl(activity, found, wanted);
                 search.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 activity.onOptionsItemSelected(toolbar.getMenu().findItem(R.id.recent_tags));
@@ -236,13 +239,24 @@ public class TagFilterWorkflowTest {
                 AlertDialog recentAgain = (AlertDialog) ShadowDialog.getLatestDialog();
                 assertNotNull(recentAgain);
                 assertTrue(recentAgain.getButton(AlertDialog.BUTTON_NEUTRAL).performClick());
+                tabs.getTabAt(0).select();
                 pager.setCurrentItem(0, false);
-                await(activity, () -> count(activity, 0) == 1 && firstRow(activity, 0) != null);
+                await(activity, () -> tabs.getSelectedTabPosition() == 0 && pager.getCurrentItem() == 0
+                    && count(activity, 0) == 1 && firstRow(activity, 0) != null);
                 assertEquals(TagStatus.ACCEPTED, Queries.TagTable.getStatus(wanted));
+                assertEquals(0, pager.getCurrentItem());
+                TagTypePage applied = (TagTypePage) activity.getSupportFragmentManager().findFragmentByTag("f0");
+                assertNotNull(applied);
+                assertEquals(TagType.UNKNOWN, applied.getTagType());
 
                 activity.onOptionsItemSelected(toolbar.getMenu().findItem(R.id.reset_tags));
                 AlertDialog confirm = (AlertDialog) ShadowDialog.getLatestDialog();
                 assertNotNull(confirm);
+                // Let delayed tab/page callbacks settle before the confirmation resolves the visible page.
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                pager.setCurrentItem(0, false);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(0, pager.getCurrentItem());
                 assertTrue(confirm.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 await(activity, () -> count(activity, 0) == 0);
                 assertEquals(TagStatus.DEFAULT, Queries.TagTable.getStatus(wanted));
@@ -450,6 +464,23 @@ public class TagFilterWorkflowTest {
         if (list == null) return null;
         RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(0);
         return holder == null ? null : holder.itemView;
+    }
+
+    private static void acceptThroughRuleControl(TagFilterActivity activity, View row, Tag tag) {
+        assertTrue(row.findViewById(R.id.tag_rule).performClick());
+        await(activity, () -> {
+            if (!(ShadowDialog.getLatestDialog() instanceof ContextActionSheet)) return false;
+            ViewGroup actions = ShadowDialog.getLatestDialog().findViewById(R.id.sheet_actions);
+            if (actions == null || actions.getChildCount() != 4) return false;
+            for (int index = 0; index < 4; index++)
+                if (!actions.getChildAt(index).isEnabled()) return false;
+            return true;
+        });
+        ContextActionSheet sheet = (ContextActionSheet) ShadowDialog.getLatestDialog();
+        ViewGroup actions = sheet.findViewById(R.id.sheet_actions);
+        assertTrue(actions.getChildAt(1).performClick());
+        await(activity, () -> Queries.TagTable.getStatus(tag) == TagStatus.ACCEPTED);
+        sheet.dismiss();
     }
 
     private static void await(TagFilterActivity activity, BooleanSupplier condition) {

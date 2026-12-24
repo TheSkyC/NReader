@@ -17,6 +17,7 @@ import com.theskyc.nreader.adapters.CommentAdapter;
 import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.api.comments.Comment;
 import com.theskyc.nreader.api.comments.CommentsFetcher;
+import com.theskyc.nreader.utility.network.NetworkUtil;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -154,9 +155,9 @@ public class GalleryTabsTest {
                 ((RecyclerView) activity.findViewById(R.id.comments_list)).setAdapter(adapter);
                 ReflectionHelpers.setField(activity, "commentsAdapter", adapter);
                 Class<?> callbackClass = Class.forName(GalleryActivity.class.getName() + "$CommentsResultCallback");
-                Constructor<?> constructor = callbackClass.getDeclaredConstructor(GalleryActivity.class, int.class);
+                Constructor<?> constructor = callbackClass.getDeclaredConstructor(GalleryActivity.class, int.class, long.class);
                 constructor.setAccessible(true);
-                CommentsFetcher.Callback callback = (CommentsFetcher.Callback) constructor.newInstance(activity, 2);
+                CommentsFetcher.Callback callback = (CommentsFetcher.Callback) constructor.newInstance(activity, 2, 0L);
                 long retryAfterMillis = TimeUnit.MINUTES.toMillis(1);
                 long retryAtMillis = System.currentTimeMillis() + retryAfterMillis;
                 callback.onResult(new ArrayList<>(), 0, false, new ApiRateLimitException(retryAfterMillis, true));
@@ -187,9 +188,9 @@ public class GalleryTabsTest {
             ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup();
             GalleryActivity activity = controller.get();
             Class<?> callbackClass = Class.forName(GalleryActivity.class.getName() + "$CommentsResultCallback");
-            Constructor<?> constructor = callbackClass.getDeclaredConstructor(GalleryActivity.class, int.class);
+            Constructor<?> constructor = callbackClass.getDeclaredConstructor(GalleryActivity.class, int.class, long.class);
             constructor.setAccessible(true);
-            CommentsFetcher.Callback callback = (CommentsFetcher.Callback) constructor.newInstance(activity, 1);
+            CommentsFetcher.Callback callback = (CommentsFetcher.Callback) constructor.newInstance(activity, 1, 0L);
             callback.onResult(new ArrayList<>(), 0, true, null);
             controller.pause().stop().destroy();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -202,19 +203,27 @@ public class GalleryTabsTest {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");
         CountDownLatch secondPageEntered = new CountDownLatch(1);
+        CountDownLatch firstPageEntered = new CountDownLatch(1);
         CountDownLatch releaseOldPage = new CountDownLatch(1);
         AtomicInteger secondPageRequests = new AtomicInteger();
+        AtomicInteger firstPageRequests = new AtomicInteger();
         AtomicReference<Call> oldCall = new AtomicReference<>();
         OkHttpClient previousClient = Global.client;
+        NetworkUtil.ConnectionType previousNetwork = NetworkUtil.getType();
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
             Global.initFromShared(application);
+            NetworkUtil.setType(NetworkUtil.ConnectionType.WIFI);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
                 if (!chain.request().url().encodedPath().endsWith("/comments")) {
                     return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                         .code(404).message("Synthetic response").body(ResponseBody.create("{}", null)).build();
                 }
                 String page = chain.request().url().queryParameter("page");
+                if ("1".equals(page)) {
+                    firstPageRequests.incrementAndGet();
+                    firstPageEntered.countDown();
+                }
                 if ("2".equals(page) && secondPageRequests.incrementAndGet() == 1) {
                     oldCall.set(chain.call());
                     secondPageEntered.countDown();
@@ -238,6 +247,8 @@ public class GalleryTabsTest {
             intent.putExtra(application.getPackageName() + ".GALLERY", gallery);
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
+                assertEquals(0, ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getSelectedTabPosition());
+                assertTrue(firstPageEntered.await(5, TimeUnit.SECONDS));
                 ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(2).select();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "commentsLoaded"))
@@ -259,11 +270,13 @@ public class GalleryTabsTest {
                 }
                 assertEquals(2, ((RecyclerView) activity.findViewById(R.id.comments_list)).getAdapter().getItemCount());
                 assertEquals(2, secondPageRequests.get());
+                assertEquals(1, firstPageRequests.get());
             } finally {
                 releaseOldPage.countDown();
             }
         } finally {
             Global.client = previousClient;
+            NetworkUtil.setType(previousNetwork);
         }
     }
 }

@@ -4,6 +4,8 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.theskyc.nreader.settings.ThemeSettings;
+
 public final class OnboardingState {
     private static final String PREFERENCES = "Onboarding";
     private static final String KEY_ELIGIBLE = "eligible";
@@ -39,7 +41,7 @@ public final class OnboardingState {
     }
 
     static String draftTheme(Context context) {
-        return preferences(context).getString(KEY_THEME, "light");
+        return preferences(context).getString(KEY_THEME, ThemeSettings.SYSTEM);
     }
 
     static void setDraftTheme(Context context, String theme) {

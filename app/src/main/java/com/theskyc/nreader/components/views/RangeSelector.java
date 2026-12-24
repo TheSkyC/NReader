@@ -3,7 +3,9 @@ package com.theskyc.nreader.components.views;
 
 import android.content.Context;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
+import android.text.method.DigitsKeyListener;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
@@ -54,6 +56,12 @@ public final class RangeSelector extends BottomSheetDialog {
         range = findViewById(R.id.download_range_group);
         firstPage = findViewById(R.id.download_first_page);
         lastPage = findViewById(R.id.download_last_page);
+        DigitsKeyListener pageDigits = DigitsKeyListener.getInstance("0123456789"
+            + context.getString(R.string.display_integer, 1234567890));
+        firstPage.setKeyListener(pageDigits);
+        firstPage.setRawInputType(InputType.TYPE_CLASS_NUMBER);
+        lastPage.setKeyListener(pageDigits);
+        lastPage.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         rangeError = findViewById(R.id.download_range_error);
         saveDefault = findViewById(R.id.download_save_default);
         hideOptions = findViewById(R.id.download_hide_options);

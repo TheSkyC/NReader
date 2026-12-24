@@ -52,16 +52,16 @@ public class DownloadQueue {
         return true;
     }
 
-    public static void addRestored(GalleryDownloaderManager task) {
+    public static boolean addRestored(GalleryDownloaderManager task) {
         int id = task.downloader().getId();
         while (true) {
             DeferredDownloadCleanup.beforeNewTask(id);
             synchronized (DownloadQueue.class) {
                 if (DeferredDownloadCleanup.hasPending(id)) continue;
                 for (GalleryDownloaderManager current : downloadQueue)
-                    if (current.downloader().getId() == id) return;
+                    if (current.downloader().getId() == id) return false;
                 downloadQueue.add(task);
-                return;
+                return true;
             }
         }
     }
@@ -127,6 +127,13 @@ public class DownloadQueue {
             if (manager.downloader() == downloader)
                 return manager;
         return null;
+    }
+
+    public static synchronized boolean runIfCurrent(GalleryDownloaderV2 downloader, java.util.function.BooleanSupplier command) {
+        if (findManagerFromDownloader(downloader) == null
+            || downloader.getStatus() == GalleryDownloaderV2.Status.CANCELED
+            || downloader.getStatus() == GalleryDownloaderV2.Status.FINISHED) return false;
+        return command.getAsBoolean();
     }
 
     static synchronized boolean replaceRejectedArchive(GalleryDownloaderV2 archive, GalleryDownloaderManager pages) {

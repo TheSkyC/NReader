@@ -332,10 +332,9 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                     boolean missingSelection = !selected.isEmpty() && !locales.contains(selected);
                     if (missingSelection) locales.add(selected);
                     locales.add(0, "");
-                    Locale uiLocale = getResources().getConfiguration().getLocales().get(0);
                     String[] labels = locales.stream().map(locale -> {
                         if (locale.isEmpty()) return getString(R.string.tag_display_language_follow_app);
-                        String name = Locale.forLanguageTag(locale).getDisplayName(uiLocale) + " (" + locale + ")";
+                        String name = TagLanguage.displayName(this, locale);
                         return missingSelection && locale.equals(selected)
                             ? getString(R.string.tag_display_language_uninstalled, name) : name;
                     }).toArray(String[]::new);
@@ -509,7 +508,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         } else {
             List<String> locales = new ArrayList<>(packs.keySet());
             String[] labels = locales.stream()
-                .map(locale -> getString(R.string.tag_translation_pack_item, locale, packs.get(locale).revision))
+                .map(locale -> getString(R.string.tag_translation_pack_item,
+                    TagLanguage.displayName(this, locale), packs.get(locale).revision))
                 .toArray(String[]::new);
             builder.setItems(labels, (dialog, which) -> {
                 String locale = locales.get(which);
@@ -521,7 +521,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
 
     private void showTranslationPackActions(String locale, TagTranslationCatalog.PackState state) {
         new MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.tag_translation_pack_item, locale, state.revision))
+            .setTitle(getString(R.string.tag_translation_pack_item,
+                TagLanguage.displayName(this, locale), state.revision))
             .setItems(new CharSequence[]{getText(R.string.tag_translation_export), getText(R.string.tag_translation_remove)},
                 (dialog, which) -> {
                     if (which == 0) beginTranslationExport(locale, state);
@@ -619,13 +620,13 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     private void confirmRemoveTranslationPack(String locale, TagTranslationCatalog.PackState state) {
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_translation_remove_title)
-            .setMessage(getString(R.string.tag_translation_remove_message, locale))
+            .setMessage(getString(R.string.tag_translation_remove_message, TagLanguage.displayName(this, locale)))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.tag_translation_remove, (dialog, which) -> new Thread(() -> {
                 try {
                     boolean removed = TagTranslationCatalog.removeIfUnchanged(Database.getDatabase(), locale, state);
                     runOnUiThread(() -> showSettingsFeedback(removed
-                        ? getString(R.string.tag_translation_removed, locale)
+                        ? getString(R.string.tag_translation_removed, TagLanguage.displayName(this, locale))
                         : getString(R.string.tag_translation_remove_changed),
                         removed ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.WARNING,
                         "translation-remove", 4500, false));
@@ -881,7 +882,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
             return;
         }
         Date actualTime = new Date();
-        COPY_LOGS.launch(String.format("NReader_Log_%s.log", new SimpleDateFormat("yyMMdd_HHmmss", Locale.getDefault()).format(actualTime)));
+        COPY_LOGS.launch(String.format("NReader_Log_%s.log", new SimpleDateFormat("yyMMdd_HHmmss", Locale.ROOT).format(actualTime)));
     }
 
     @Override

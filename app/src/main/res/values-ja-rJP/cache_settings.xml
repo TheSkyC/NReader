@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">更新失敗後に表示したキャッシュページ: %1$d。</string>
+    <string name="summary_cached_fallbacks">更新失敗後もキャッシュを表示した回数: %1$d。</string>
     <string name="title_managed_cache_usage">管理対象キャッシュの使用量</string>
     <string name="managed_cache_usage_checking">キャッシュ使用量を計算しています…</string>
     <string name="summary_managed_cache_usage">管理対象キャッシュの合計: %1$s</string>
     <string name="cache_clear_never">未削除</string>
     <string name="cache_clear_just_now">たった今</string>
-    <string name="summary_cache_last_cleared">最終: %1$s</string>
+    <string name="summary_cache_last_cleared">最終削除: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">キャッシュ全体の最終削除: %1$s</string>
     <string name="managed_cache_usage_unavailable">一部のキャッシュサイズを取得できません。</string>
     <string name="managed_cache_size_unavailable">取得できません</string>
-    <string name="managed_cache_usage_details">画像: %1$s\nお気に入りページのデータベース: %2$s\n閲覧ページ: %3$s\nリーダーのスナップショット: %4$s\n作品の詳細: %6$s\n合計: %5$s</string>
+    <string name="managed_cache_usage_details">画像: %1$s\nお気に入りページのデータベース: %2$s\n閲覧ページ: %3$s\nリーダーのスナップショット: %4$s\nギャラリーの詳細: %6$s\n合計: %5$s</string>
     <string name="title_image_cache_quota">画像キャッシュの上限</string>
     <string name="summary_image_cache_quota">上限: %1$s\n再起動後に適用</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -20,8 +21,8 @@
     <string name="image_cache_size_unavailable">画像キャッシュのサイズを取得できません</string>
     <string name="image_cache_cleared">画像キャッシュを削除しました</string>
     <string name="image_cache_clear_failed">画像キャッシュを削除できませんでした</string>
-    <string name="title_online_favorite_state_limit">オンラインお気に入り状態の上限</string>
-    <string name="summary_online_favorite_state_limit">このアカウントで保持する確認済み状態の上限は %1$s です。使用頻度の低い状態から削除されます。</string>
+    <string name="title_online_favorite_state_limit">お気に入り登録状態のキャッシュ上限</string>
+    <string name="summary_online_favorite_state_limit">このアカウントの上限は %1$s です。最後に使われた日時が古い記録から削除します。</string>
     <string name="online_favorite_state_limit_default">512 件</string>
     <string-array name="online_favorite_state_limit_entries">
         <item>512 件</item>
@@ -75,7 +76,7 @@
     <string name="summary_search_page_metrics">この端末: キャッシュヒット %1$d、ミス %2$d（ヒット率 %3$s）、更新成功 %4$d、失敗 %5$d、削除ページ %6$d。</string>
     <string name="summary_search_page_metrics_empty">キャッシュの読み込みはまだありません。更新成功 %1$d、失敗 %2$d、削除ページ %3$d。</string>
     <string name="clear_search_pages">保存済み閲覧ページを削除</string>
-    <string name="message_clear_search_pages">この端末に保存された閲覧結果ページをすべて削除しますか？他のキャッシュとダウンロード済みギャラリーは保持されます。</string>
+    <string name="message_clear_search_pages">この端末に保存されたホーム、タグ、検索結果のページをすべて消去しますか？他のキャッシュとダウンロード済みのギャラリーは保持されます。</string>
     <string name="search_pages_cleared">閲覧ページを削除しました</string>
     <string name="search_pages_clear_failed">閲覧ページを削除できませんでした</string>
     <string name="search_page_cache_showing">更新中: %1$s の保存済み閲覧結果を表示しています</string>
@@ -101,17 +102,17 @@
     <string name="title_gallery_detail_metrics">詳細キャッシュの利用状況</string>
     <string name="gallery_detail_metrics_checking">詳細キャッシュの利用状況を読み込み中…</string>
     <string name="gallery_detail_metrics_unavailable">詳細キャッシュの利用状況を取得できません。</string>
-    <string name="summary_gallery_detail_metrics">ヒット %1$d、ミス %2$d（%3$s）、更新成功/失敗 %4$d/%5$d、削除 %6$d。</string>
-    <string name="summary_gallery_detail_metrics_empty">読み込みなし。更新成功/失敗 %1$d/%2$d、削除 %3$d。</string>
+    <string name="summary_gallery_detail_metrics">キャッシュヒット: %1$d 回、ミス: %2$d 回（ヒット率: %3$s）。更新成功: %4$d 回、失敗: %5$d 回。削除された項目: %6$d 件。</string>
+    <string name="summary_gallery_detail_metrics_empty">キャッシュの読み込みはまだありません。更新成功: %1$d 回、失敗: %2$d 回。削除された項目: %3$d 件。</string>
     <string name="clear_gallery_details">キャッシュ済み作品詳細を消去</string>
     <string name="message_clear_gallery_details">すべてのアカウントとソースの作品詳細キャッシュを消去しますか？ダウンロード、読書位置、ブックマーク、お気に入りは保持されます。</string>
-    <string name="gallery_details_cleared">作品詳細を消去しました</string>
-    <string name="gallery_details_clear_failed">作品詳細を消去できませんでした</string>
+    <string name="gallery_details_cleared">作品詳細のキャッシュを消去しました</string>
+    <string name="gallery_details_clear_failed">作品詳細のキャッシュを消去できませんでした</string>
     <string-array name="gallery_detail_limit_entries"><item>250 件</item><item>500 件</item><item>1,000 件</item></string-array>
     <string name="settings_cache_management">キャッシュ管理</string>
     <string name="summary_cache_management">容量上限や使用量を確認し、種類ごとに保存データを管理します。</string>
     <string name="settings_image_cache">画像キャッシュ</string>
-    <string name="summary_image_cache_management">画像キャッシュの上限設定と保存画像の削除を行います。</string>
+    <string name="summary_image_cache_management">画像キャッシュの上限を設定したり、キャッシュ済みの画像を削除したりできます。</string>
     <string name="settings_online_favorite_cache">オンラインお気に入りキャッシュ</string>
     <string name="summary_online_favorite_cache_management">キャッシュしたお気に入り登録状態とオンラインのお気に入り一覧を管理します。</string>
     <string name="summary_search_page_cache_management">保存済みのホーム、タグ、検索結果ページを管理します。</string>

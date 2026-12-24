@@ -20,12 +20,14 @@ final class SearchRatePolicy {
     static final String ASSET = "api-rate-policy.json";
     private static final int MAX_BYTES = 8192;
     private static final String SOURCE = "https://nhentai.net/api/v2/openapi.json";
+    private static final String VERSION_PATTERN = "[0-9A-Za-z.+_-]{1,80}";
 
     final int anonymousLimit;
     final int authenticatedLimit;
     final long windowMillis;
     final int policyVersion;
     final String openApiVersion;
+    final String rateLimitSourceVersion;
     final long mutation429FallbackWindowMillis;
     final int detailAnonymousLimit;
     final int detailAuthenticatedLimit;
@@ -71,7 +73,8 @@ final class SearchRatePolicy {
             randomAnonymousLimit, randomAuthenticatedLimit, randomWindowSeconds,
             commentsAnonymousLimit, commentsAuthenticatedLimit, commentsWindowSeconds,
             archiveIpLimit, archiveUserLimit, archiveKeyOwnerLimit, archiveWindowSeconds,
-            tagIdsLimit, tagIdsWindowSeconds, policyVersion, openApiVersion, defaultAccountReadOperations(), 60);
+            tagIdsLimit, tagIdsWindowSeconds, policyVersion, openApiVersion, openApiVersion,
+            defaultAccountReadOperations(), 60);
     }
 
     private SearchRatePolicy(int anonymousLimit, int authenticatedLimit, int windowSeconds,
@@ -81,13 +84,14 @@ final class SearchRatePolicy {
                      int commentsAnonymousLimit, int commentsAuthenticatedLimit, int commentsWindowSeconds,
                      int archiveIpLimit, int archiveUserLimit, int archiveKeyOwnerLimit, int archiveWindowSeconds,
                      int tagIdsLimit, int tagIdsWindowSeconds,
-                     int policyVersion, String openApiVersion, Map<String, OperationLimit> accountReadOperations,
-                     int mutation429FallbackSeconds) {
+                     int policyVersion, String openApiVersion, String rateLimitSourceVersion,
+                     Map<String, OperationLimit> accountReadOperations, int mutation429FallbackSeconds) {
         this.anonymousLimit = anonymousLimit;
         this.authenticatedLimit = authenticatedLimit;
         this.windowMillis = windowSeconds * 1000L;
         this.policyVersion = policyVersion;
         this.openApiVersion = openApiVersion;
+        this.rateLimitSourceVersion = rateLimitSourceVersion;
         this.mutation429FallbackWindowMillis = mutation429FallbackSeconds * 1000L;
         this.detailAnonymousLimit = detailAnonymousLimit;
         this.detailAuthenticatedLimit = detailAuthenticatedLimit;
@@ -150,15 +154,18 @@ final class SearchRatePolicy {
             reader.setLenient(false);
             Map<String, Object> root = readObject(reader, false);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing API policy data");
-            requireKeys(root, "schema", "policy_version", "source", "openapi_version", "reviewed_at",
+            requireKeys(root, "schema", "policy_version", "source", "openapi_version",
+                "rate_limit_source_version", "reviewed_at",
                 "mutation_429_fallback_seconds", "operation", "detail_operation", "list_operation", "random_operation", "comments_operation", "archive_operation",
                 "tag_ids_operation", "favorite_check_operation", "favorites_operation", "favorites_random_operation",
                 "blacklist_operation", "blacklist_ids_operation", "user_profile_operation");
-            if (number(root, "schema", 10, 10) != 10 || !SOURCE.equals(string(root, "source")))
+            if (number(root, "schema", 11, 11) != 11 || !SOURCE.equals(string(root, "source")))
                 throw new IOException("Unsupported API policy");
             int policyVersion = number(root, "policy_version", 1, Integer.MAX_VALUE);
             String version = string(root, "openapi_version");
-            if (!version.matches("[0-9A-Za-z.+_-]{1,80}")) throw new IOException("Invalid API baseline version");
+            String rateLimitSourceVersion = string(root, "rate_limit_source_version");
+            if (!version.matches(VERSION_PATTERN) || !rateLimitSourceVersion.matches(VERSION_PATTERN))
+                throw new IOException("Invalid API baseline version");
             try {
                 String reviewedAt = string(root, "reviewed_at");
                 if (!reviewedAt.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -252,7 +259,7 @@ final class SearchRatePolicy {
                 number(archive, "ip_limit", 1, 10000), number(archive, "user_limit", 1, 10000),
                 number(archive, "key_owner_limit", 1, 10000), number(archive, "window_seconds", 1, 86400),
                 number(tagIds, "limit", 1, 10000), number(tagIds, "window_seconds", 1, 86400),
-                policyVersion, version, accountReadOperations,
+                policyVersion, version, rateLimitSourceVersion, accountReadOperations,
                 number(root, "mutation_429_fallback_seconds", 1, 86400));
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid API policy", error);

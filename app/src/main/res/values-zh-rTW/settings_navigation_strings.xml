@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="settings_reader">閱讀器</string>
     <string name="settings_reader_summary">翻頁、方向、縮放和預載</string>
     <string name="settings_turning">翻頁</string>
     <string name="settings_zoom">圖片與縮放</string>
     <string name="settings_reading_experience">閱讀體驗</string>
-    <string name="settings_galleries">圖庫與列表</string>
+    <string name="settings_galleries">圖庫與清單</string>
     <string name="settings_galleries_summary">標題、版面、收藏和歷史</string>
     <string name="settings_gallery_display">圖庫顯示</string>
-    <string name="settings_list_layout">列表版面與捲動</string>
+    <string name="settings_list_layout">清單版面與捲動</string>
     <string name="settings_history_status">閱讀歷史與狀態</string>
     <string name="settings_search">搜尋、標籤與篩選</string>
     <string name="settings_search_summary">搜尋行為、標籤語言和內容篩選</string>
@@ -24,7 +25,7 @@
     <string name="settings_appearance">外觀與語言</string>
     <string name="settings_appearance_summary">主題和應用程式語言</string>
     <string name="settings_privacy">隱私與安全</string>
-    <string name="secure_window_title">保護螢幕內容</string>
+    <string name="secure_window_title">禁止截圖與螢幕錄影</string>
     <string name="secure_window_summary">禁止截圖與螢幕錄影，並隱藏最近使用的應用程式清單中的預覽。</string>
     <string name="settings_privacy_summary">螢幕保護、帳號快取、應用程式解鎖與偽裝</string>
     <string name="settings_data_maintenance">資料與維護</string>
@@ -35,7 +36,7 @@
     <string name="settings_about">關於與更新</string>
     <string name="settings_about_summary">更新、支援和授權</string>
     <string name="settings_support">支援與診斷</string>
-    <string name="settings_popular_tags">進階搜尋熱門標籤數</string>
+    <string name="settings_popular_tags">每類推薦標籤數</string>
     <string name="settings_tag_language_packs">標籤語言包</string>
     <string name="settings_clear_web_cookies">清除網頁 Cookie</string>
     <string name="settings_clear_web_cookies_summary">清除內建瀏覽器儲存的 Cookie，之後可能需要重新完成網站驗證。</string>

@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+- Add contextual gallery actions with direct reading, explicit favorites, and
+  local file inspection. Keep downloaded-card selection and reject stale task
+  and repair commands.
+- Add tag, search-history, and saved-search menus. Browse tags without changing
+  saved rules, edit query conflicts explicitly, and confirm online block removal.
+- Refresh the reviewed API baseline to `2.0.0+31a48cf` while retaining the
+  previously reviewed request limits, because upstream no longer publishes
+  rate-limit descriptions.
+- Share page actions across previews and single, spread, and continuous readers.
+  Add or edit a bookmark for the selected page, save or share its original image,
+  and keep page identity through editors and permission requests. Keep actions
+  reachable through accessibility long clicks and translate the shared menus in
+  all UI locales.
+- Complete advanced-search translations across all supported languages. Clarify
+  filter ranges, saved searches, and contextual actions, and show each tag name
+  once in bilingual action menus.
+
+## 1.0.0-beta.9 — 2026-12-09
+
+- Add network proxy settings for Android system routing, direct connections, and
+  HTTP proxies with optional authentication. Store proxy credentials securely on
+  the device and test a draft configuration before saving it. Keep update
+  downloads on the configured proxy through redirects.
+- Follow the Android theme by default and keep the onboarding progress indicator
+  in sync when the theme changes.
+- Start reading with the controls hidden. During continuous auto-scroll, tap to
+  show the controls and drag or zoom to stop scrolling. Adjust the speed presets.
+- Reuse cached author and language details in reading history. Preload the first
+  page of comments and show a person icon for missing avatars.
+- Make stopping ZIP downloads recoverable with Undo and clean up canceled
+  transfers safely. Preserve page deletion when a download finishes during
+  confirmation and retain ZIPs that have already been published.
+- Refine all twelve interface translations, correcting reading-direction labels,
+  action meanings, plural forms, cache descriptions, and inconsistent terminology.
+- Localize saved bookmark labels, page-range numbers, and integer slider labels.
+  Keep export filename timestamps stable across locales and show localized ZIP
+  failure notifications.
+- Keep background notifications and Android notification categories in the app
+  language. Clarify tag matching, missing download metadata, and restore
+  snapshots created less than a day ago.
+- Show localized language names and script codes throughout tag language-pack
+  management, and clarify proxy credentials and reader inactivity messages.
+- Align translated catalogs with Crowdin source files and strengthen checks for
+  missing, duplicated, untranslated, or incompatible resource values.
+
 ## 1.0.0-beta.8 — 2026-12-07
 
 - Add official ZIP downloads for eligible accounts, with account selection,

@@ -19,4 +19,8 @@
     <string name="cover_archive_transferring">ZIP wird heruntergeladen</string>
     <string name="cover_archive_validating">ZIP wird geprüft</string>
     <string name="cover_archive_publishing">Seiten werden gespeichert</string>
+    <string name="cover_local_favorite_selected">In lokalen Favoriten</string>
+    <string name="cover_local_favorite_unselected">Nicht in lokalen Favoriten</string>
+    <string name="cover_online_favorite_selected">In Online-Favoriten</string>
+    <string name="cover_online_favorite_unselected">Nicht in Online-Favoriten</string>
 </resources>

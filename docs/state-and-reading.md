@@ -2,6 +2,125 @@
 
 NReader modifications by TheSkyC (2026); see NOTICE.
 
+## Contextual gallery reading
+
+Short saved-search and search-history menus share their overflow and long-press
+actions. They anchor inside visible window bounds when all wrapping rows fit,
+otherwise they use a scrollable sheet. Rebinding, scrolling the anchor, or
+stopping its host dismisses the menu. Opening-touch release does not select a row.
+Search history keeps Edit before searching, Copy search text, and Delete in that
+order. Search-plan pin commands change only the pinned column, and editing a plan
+does not overwrite its pin. Menu writes retain the bound plan's restore generation
+and validate it after acquiring the database writer.
+
+Long presses on online gallery cards open a scrollable action sheet. The card
+still opens details on tap, and its favorite/download badges keep their own
+shortcuts. The sheet uses the title without fetching or revealing a cover.
+The page count uses a single line when it fits. The primary reading action
+updates in place. When progress is available, the sheet shows the saved page
+and offers a separate action to start from the beginning. An unavailable
+progress snapshot also offers that action. With no saved position, Start
+reading is the only reading action and no space is reserved for a second row.
+Online actions retain the account identity and generation captured when the
+menu opened. The sheet shows the confirmed online favorite action immediately
+when the current account has a fresh cached state. Otherwise it checks the
+state on open, offers a retry if the check fails, and shares successful results
+with cover badges through the account cache. Checking the state keeps the sheet
+open. A successful add or removal dismisses it, and a failed change leaves it
+open so the user can recover.
+
+Reading from a card prepares automatic progress and a usable page source before
+launching the configured reader directly. Dismissal cancels preparation and its
+subscription to shared detail requests. No loading activity is added to the
+back stack. A progress read failure is distinct from no saved position; users
+can retry or explicitly start from the beginning. A local copy is preferred,
+but a missing target page requires an explicit online or local recovery choice.
+The saved page and within-page offset are passed together. Preparation and
+opening a menu do not write progress. Submitted favorite changes finish and
+notify model observers even if their original sheet has closed.
+Direct prepared launches set the application-namespaced `.PREPARED_SOURCE`
+extra. Its explicit `.DIRECTORY` value, including null for online reading,
+takes precedence over a local folder embedded in gallery metadata after
+recreation as well. Other reader entry points retain their existing fallback.
+
+## Local card and task actions
+
+Downloaded cards keep long-press selection. Selection owns the full card,
+including nested badges, for touch, keyboard focus, and accessibility. Leaving
+selection restores ordinary controls. Download progress rebinds keep the menu
+open while its exact task instance remains bound; replaced tasks cannot receive
+commands through an older menu.
+
+File inspection and repair previews run off the main thread. Closing the sheet
+cancels inspection and its metadata subscription. Starting repair is a separate
+command, bound to the inspected directory identity and task-store generation.
+Enqueue and page publication revalidate that identity. A healthy page appearing
+after inspection, including another supported extension for the same logical
+page, is retained. Stop continues to offer Undo, and file deletion keeps its
+existing confirmation.
+
+## Contextual page actions
+
+Detail previews and all reader modes share page actions with a one-based page
+label. Previews and reader pages expose actions through long press and the
+accessibility long-click action; pressing a reader image targets that pane.
+Continuous-reader movement, pinch entry, double taps, and recycled rows cancel
+pending long presses. Opening page actions stops automatic scrolling and does
+not restart it on dismissal.
+
+The menu captures the gallery, logical page, restore generation, and page source
+before editing or requesting storage permission. Bookmark lookup does not wait
+for image decoding. Add/Edit writes only `ReaderBookmarks`, with the restore
+epoch checked after acquiring the database transaction. The legacy single-page
+marker and automatic progress remain independent. A submitted bookmark write
+finishes after dismissal, without dismissing a newer editor.
+
+Save and Share copy the encoded original, retain the gallery/page in unique
+filenames, and honor debug image masking and cache-only network policy. Remote
+originals use the full-size URL even when previews use thumbnails. An explicit
+local source is never silently replaced with an online image. File attributes
+are captured off the main thread and checked before and after export; reopening
+after Retry uses its refreshed local slot. Rotation affects only the renderer.
+
+The sheet owns reads and export work until it closes. Sharing requires a current,
+visible session and a resumed host. Permission completion resumes only the
+request that still owns the workflow, using its captured page. If activity
+recreation loses that source snapshot, permission completion reports that the
+page is unavailable and requires a fresh selection. It cannot export a later
+current page. Initial bookmark lookup cannot replace an action's error message.
+
+## Gallery title and comment actions
+
+The language flag and gallery ID sit below the cover. They share a row when
+there is room and stack when the ID needs more space. The ID remains tappable
+to copy it. When collapsed, the title uses the space beside the cover and its
+metadata and ends with an ellipsis if it does not fit. Tapping the title expands
+it in place. The lines beside the cover keep the same width and wrapping; the
+remaining lines use the full width below the metadata. Tapping again collapses it.
+
+Long-pressing the title beside the cover selects the word under the press.
+If the title is truncated, it expands in place and keeps the press active so
+readers can drag to extend the selection before lifting their finger. The
+system selection handles and Copy action let readers copy any part of the
+title. Dismissing selection leaves the title expanded so it can still be
+collapsed with a tap.
+
+Long-pressing the toolbar title opens its action menu. Copy title always applies.
+Copy gallery ID appears for a gallery with a server identity, and Share link
+appears when the detail supports the existing share flow. Copy commands change
+only the clipboard and report through the existing feedback channel; opening or
+dismissing the menu leaves gallery, download, and reading state untouched. Both
+the toolbar and comment rows expose their long-press action by name.
+
+Comments keep tap-to-expand. A long press opens Copy full comment, plus Delete
+comment for the posting account where the host permits deletion. The comment and
+its position are not captured when the menu opens; a confirmed removal uses the
+comment at its current list position. The menu captures the account identity and
+generation, and Delete rechecks both, plus the current ownership rule, before it
+writes. A changed account requires a fresh menu and reports the existing
+account-changed state. Gallery detail routes deletion through its composer;
+other comment hosts keep the existing delete request.
+
 ## API request limits
 
 Search, gallery-list, random-gallery and gallery-detail requests use separate in-process
@@ -20,11 +139,16 @@ in the normal sliding-window history. This reduces a restart burst but cannot
 reconstruct previous traffic or a server deadline.
 
 The reviewed limits and their OpenAPI baseline are packaged from
-`app/src/main/assets/api-rate-policy.json`. The app validates that policy before
-the first covered request; a missing, malformed, or unsupported policy prevents covered
-requests rather than sending them without limits. Updates to the upstream
-specification are reviewed and shipped with the application; they are never
-applied directly from the network.
+`app/src/main/assets/api-rate-policy.json`. `openapi_version` records the
+official specification revision reviewed by the app; `rate_limit_source_version`
+records the revision whose published rate-limit descriptions supplied the
+retained limits. When the current upstream description omits those limits, the
+policy may retain the older source version while advancing the reviewed
+baseline. The app validates that policy before the first covered request; a
+missing, malformed, or unsupported policy prevents covered requests rather than
+sending them without limits. Updates to the upstream specification are reviewed
+and shipped with the application; they are never applied directly from the
+network.
 
 An API version check may fetch only the fixed official OpenAPI document, using
 an independent client without account credentials or cookies. It rejects
@@ -43,19 +167,26 @@ policy. `--spec <path>` checks a local fixture; `--validate-only` validates the
 packaged policy without accessing the network. The comparison prints the
 relevant upstream description and a candidate diff; a difference or an
 unrecognized description requires human review and does not edit the policy.
-When accepting a change, update the policy version and review date, verify the
-source contract, and run the policy and limiter tests for both Android flavors.
+When every covered operation omits the published rate-limit section, the checker
+reports `rates_unpublished` for review and retains the packaged limits instead of
+treating them as absent or unlimited. Partially published or malformed rate-limit
+sections remain unrecognized-rule failures. If review accepts that state, advance
+`openapi_version` while keeping `rate_limit_source_version` at the revision that
+supplied the retained limits.
+When accepting a rate-limit change, update the policy version and review date,
+set `rate_limit_source_version` to the revision that supplied the reviewed limits,
+verify the source contract, and run the policy and limiter tests for both Android
+flavors.
 The scheduled API policy workflow records a bounded, unreviewed comparison in
-`docs/api-policy-candidate.json` on a review branch when it detects a version,
-rule, or description change. That file is evidence for maintainers, not an app
-configuration. Reviewers remove it when incorporating an approved policy update;
-the workflow never changes the packaged policy or its review date.
-Creating pull requests must be enabled in the repository's Actions settings.
-Pull-request checks created using the default workflow token may be untriggered
-or require approval; a maintainer must verify and arrange the required checks
-through the repository's approved process. The workflow operates on the default branch and also supports manual
-dispatch. A previously opened candidate PR needs manual review if a later check
-matches the baseline; a match does not automatically close it.
+`docs/api-policy-candidate.json` and uploads it with the structured report when
+it detects a version, rule, description, or rate-limit publication change. The
+run emits a warning and marks the summary as requiring manual review. A missing,
+malformed, or inconsistent checker result fails the workflow and is identified
+in the summary.
+Use the candidate as evidence for a manual review change, then remove it when
+incorporating an approved policy update. The workflow never changes the
+packaged policy or its review date. It runs on the default branch and supports
+manual dispatch.
 
 This is a per-process estimate, not a guarantee that the server will accept a
 request: other applications, devices, or a shared network can consume the same
@@ -133,7 +264,13 @@ the attempt budget as if an unfinished reservation had been returned.
   independent.
 - In the paged reader, touching an image during an animated zoom holds its
   current scale and position. Dragging and pinching continue from that point.
-- The comments tab loads independently; unavailable, empty, and failed results
+- New reader sessions open with their controls hidden. Recreation keeps the
+  current visibility. A center tap can reveal hidden controls in every mode.
+  Continuous auto-scroll starts with the controls hidden. Single taps toggle
+  them while it runs. Manual movement, zoom, or explicit navigation stops it.
+  The standard speed uses the previous fast speed of 220 pixels per second.
+- A gallery detail screen preloads the first comments page when network policy
+  permits. The comments tab shares that request and its result. Unavailable, empty, and failed results
   are distinguished. Comment publishing uses a separately selected saved
   username/password account; browsing and online favorites keep their selected
   account. API-key-only and guest users can read comments and choose or sign in
@@ -159,6 +296,12 @@ the attempt budget as if an unfinished reservation had been returned.
   state takes precedence when Android recreates an active reader.
 
 ## Database and backups
+
+History stores author, group, and language metadata with each entry. When an
+entry needs more metadata, the history screen checks the current source and
+account's detail cache before requesting it online. Successful lookups can
+record empty metadata. Clearing or reopening an entry invalidates callbacks
+for the earlier entry.
 
 Upgrading version 13 preserves favorites, history, downloads, bookmarks, tags
 and custom statuses. Older supported migrations still run in order. Initialization
@@ -221,6 +364,9 @@ Plans can be edited, copied, pinned, shared as search links, or deleted after
 confirmation. Sharing includes the query, sort and page, not the private name.
 Opening a search link preserves its encoded query without adding local default
 tags. Missing, invalid or nonpositive page parameters fall back to page one.
+Reopening a search in the editor keeps its portable query, tag conditions,
+ranges and sort. A new editor submission starts at page one. Older saved
+queries keep their encoded search terms in the keyword field.
 
 Favorite search query, page, sort and search expansion survive activity recreation.
 Collapsing search retains its query; clearing text explicitly while expanded resets
@@ -282,6 +428,12 @@ and overlapping changes prevent only affected IDs from being overwritten when
 change history is available. List membership is not inferred for absent IDs.
 The favorite action exposes the secondary state to accessibility services,
 including when the online state is unknown.
+Contextual Add and Remove commands set an explicit favorite state instead of
+inverting the state at execution time. They bind to the account and identity
+generation selected when the action was offered. Resolving unknown membership
+does not write it; an already satisfied target completes without a mutation.
+The same client retains request serialization, cache invalidation, and uncertain
+mutation handling for explicit commands and the existing badge toggles.
 Download controls use both icon shape and color, including verified completion in the local
 library, and open task actions or a file-state explanation. Removing local files
 is a separate, explicit action. Progress uses `page/total`
@@ -351,7 +503,18 @@ marker. An explicit retry must match the recorded binding; a missing binding on
 an older unresolved attempt is not silently assigned to the current account.
 Page-download snapshots cannot update a task with an archive marker or binding.
 Portable backup, normal task deletion and page-queue recovery must not discard
-or reinterpret a row containing an archive binding.
+or reinterpret a row containing an archive binding. Explicitly stopping or
+deleting a ZIP task detaches its unresolved attempt to a device-local record and
+removes the task from the queue. Adding a ZIP task for that gallery restores the
+record as a failed task awaiting explicit retry under the original account
+binding. Page downloads remain available. ZIP cancellation cleans only its own
+staging and incomplete publication and preserves existing completed galleries.
+For older publications whose marker does not establish page ownership,
+cancellation preserves the existing directory contents and removes the task.
+Batch delete keeps the selection from the confirmation dialog. If a selected
+page download finishes before confirmation, its completed folder is deleted.
+If a selected ZIP task finishes before confirmation, its published gallery is
+kept and can be deleted by selecting the gallery itself.
 The archive request boundary binds a single POST to the verified active account,
 task instance and current storage generation. It journals the attempt before
 sending, disables redirects and automatic connection retries, and uses a

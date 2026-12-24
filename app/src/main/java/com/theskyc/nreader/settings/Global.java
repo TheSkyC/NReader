@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.LocaleList;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -66,6 +67,7 @@ import okhttp3.OkHttpClient;
 
 public class Global {
     public static final String CHANNEL_ID1 = "download_gallery", CHANNEL_ID2 = "create_pdf", CHANNEL_ID3 = "create_zip", CHANNEL_ID4 = "application_updates";
+    private static LocaleList notificationChannelLocales;
     public static final String MAINFOLDER_NAME = "NReader";
     public static final String READER_TAP_ACTION_KEY = "reader_tap_action";
     private static final String DOWNLOADFOLDER_NAME = "Download";
@@ -91,7 +93,6 @@ public class Global {
     private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.unavailable(0L);
     private static volatile ProxyStore proxyStore;
     private static volatile boolean proxyInitialized;
-    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final ExecutorService PROXY_WORKER = Executors.newSingleThreadExecutor();
     private static boolean buttonChangePage, hideMultitask, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
     private static DataUsageType usageMobile, usageWifi;
@@ -119,8 +120,21 @@ public class Global {
         return exactTagMatch;
     }
 
-    public static int getFavoriteLimit(Context context) {
-        return context.getSharedPreferences("Settings", 0).getInt(context.getString(R.string.preference_key_favorite_limit), 10);
+    public static int getSearchSuggestionLimit(Context context) {
+        int fallback = context.getResources().getInteger(R.integer.search_suggestions_default_count);
+        int limit = context.getSharedPreferences("Settings", 0)
+            .getInt(context.getString(R.string.preference_key_favorite_limit), fallback);
+        return boundSearchSuggestionLimit(context, limit);
+    }
+
+    public static void setSearchSuggestionLimit(Context context, int limit) {
+        context.getSharedPreferences("Settings", 0).edit()
+            .putInt(context.getString(R.string.preference_key_favorite_limit), boundSearchSuggestionLimit(context, limit))
+            .apply();
+    }
+
+    private static int boundSearchSuggestionLimit(Context context, int limit) {
+        return Math.max(0, Math.min(limit, context.getResources().getInteger(R.integer.search_suggestions_max_count)));
     }
 
     public static String getLastVersion(Context context) {
@@ -332,7 +346,8 @@ public class Global {
         Login.initLogin(context);
         initHttpClient(context);
         initTitleType(context);
-        loadNotificationChannel(context);
+        loadNotificationChannels(context instanceof AppCompatActivity
+            ? context : ContextCompat.getContextForLanguage(context));
         NotificationSettings.initializeNotificationManager(context);
         Global.initStorage(context);
     }
@@ -527,7 +542,7 @@ public class Global {
                     : new IOException("Unable to save proxy settings", exception);
             }
             IOException result = failure;
-            MAIN_HANDLER.post(() -> callback.accept(result));
+            new Handler(Looper.getMainLooper()).post(() -> callback.accept(result));
         });
     }
 
@@ -727,7 +742,17 @@ public class Global {
             context.getColor(R.color.tint_dark)));
     }
 
-    private static void loadNotificationChannel(@NonNull Context context) {
+    private static synchronized void loadNotificationChannels(@NonNull Context context) {
+        LocaleList locales = context.getResources().getConfiguration().getLocales();
+        NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
+        if (notificationManager == null) return;
+        if (locales.equals(notificationChannelLocales)) {
+            List<String> channelIds = new ArrayList<>(4);
+            for (NotificationChannel channel : notificationManager.getNotificationChannels()) {
+                channelIds.add(channel.getId());
+            }
+            if (channelIds.containsAll(Arrays.asList(CHANNEL_ID1, CHANNEL_ID2, CHANNEL_ID3, CHANNEL_ID4))) return;
+        }
         NotificationChannel channel1 = new NotificationChannel(CHANNEL_ID1, context.getString(R.string.channel1_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel2 = new NotificationChannel(CHANNEL_ID2, context.getString(R.string.channel2_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel3 = new NotificationChannel(CHANNEL_ID3, context.getString(R.string.channel3_name), NotificationManager.IMPORTANCE_DEFAULT);
@@ -736,13 +761,8 @@ public class Global {
         channel2.setDescription(context.getString(R.string.channel2_description));
         channel3.setDescription(context.getString(R.string.channel3_description));
         channel4.setDescription(context.getString(R.string.channel4_description));
-        NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
-        if (notificationManager != null) {
-            notificationManager.createNotificationChannel(channel1);
-            notificationManager.createNotificationChannel(channel2);
-            notificationManager.createNotificationChannel(channel3);
-            notificationManager.createNotificationChannel(channel4);
-        }
+        notificationManager.createNotificationChannels(Arrays.asList(channel1, channel2, channel3, channel4));
+        notificationChannelLocales = locales;
     }
 
     public static List<File> getUsableFolders(Context context) {
@@ -814,6 +834,35 @@ public class Global {
     public static void initActivity(AppCompatActivity context) {
         initScreenSize(context);
         initGallerySize();
+        loadNotificationChannels(context);
+    }
+
+    public static boolean deleteLocalGallery(File folder) {
+        if (folder == null) return true;
+        java.nio.file.Path root = folder.toPath();
+        if (java.nio.file.Files.notExists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return true;
+        try {
+            java.nio.file.Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
+                    java.nio.file.attribute.BasicFileAttributes attributes) throws IOException {
+                    java.nio.file.Files.deleteIfExists(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult postVisitDirectory(java.nio.file.Path directory,
+                    IOException error) throws IOException {
+                    if (error != null) throw error;
+                    java.nio.file.Files.deleteIfExists(directory);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+            return true;
+        } catch (IOException | SecurityException error) {
+            LogUtility.w("Unable to delete local gallery files: " + error.getClass().getSimpleName());
+            return false;
+        }
     }
 
     public static void recursiveDelete(File file) {

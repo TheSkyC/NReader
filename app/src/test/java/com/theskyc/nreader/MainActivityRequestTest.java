@@ -43,6 +43,7 @@ public class MainActivityRequestTest {
         Global.initFromShared(app);
         OkHttpClient previous = Global.client;
         AtomicInteger listRequests = new AtomicInteger();
+        long requestWindowStart = System.currentTimeMillis();
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
             if ("/api/v2/galleries".equals(chain.request().url().encodedPath())) {
                 listRequests.incrementAndGet();
@@ -64,10 +65,21 @@ public class MainActivityRequestTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(1, listRequests.get());
                 android.widget.TextView message = activity.findViewById(R.id.content_state_message);
-                String time = android.text.format.DateUtils.formatDateTime(activity,
-                    System.currentTimeMillis() + 60000, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                        | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                assertEquals(activity.getString(R.string.api_rate_limited_until, time), message.getText().toString());
+                long requestWindowEnd = System.currentTimeMillis();
+                long firstMinute = (requestWindowStart + 60000) / 60000 * 60000;
+                long lastMinute = (requestWindowEnd + 60000) / 60000 * 60000;
+                boolean retryTimeMatches = false;
+                for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += 60000) {
+                    String time = android.text.format.DateUtils.formatDateTime(activity, retryTime,
+                        android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    if (activity.getString(R.string.api_rate_limited_until, time)
+                        .contentEquals(message.getText())) {
+                        retryTimeMatches = true;
+                        break;
+                    }
+                }
+                assertTrue("Retry time should reflect the request's one-minute rate limit", retryTimeMatches);
                 assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.content_state_action).getVisibility());
             }
         } finally {
@@ -514,10 +526,17 @@ public class MainActivityRequestTest {
         com.theskyc.nreader.settings.Login.initLogin(app);
         OkHttpClient previous = Global.client;
         CountDownLatch loadEntered = new CountDownLatch(1), releaseLoad = new CountDownLatch(1);
+        CountDownLatch initialFeed = new CountDownLatch(1);
         CountDownLatch feedAfterMutation = new CountDownLatch(1);
         AtomicInteger feedCalls = new AtomicInteger();
+        com.theskyc.nreader.api.components.Tag tag = new com.theskyc.nreader.api.components.Tag(
+            "fixture", 1, 2_000_004_251, com.theskyc.nreader.api.enums.TagType.TAG,
+            com.theskyc.nreader.api.enums.TagStatus.DEFAULT);
+        String expectedFilter = tag.toQueryTag(com.theskyc.nreader.api.enums.TagStatus.AVOIDED);
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
-            boolean blacklist = chain.request().url().encodedPath().endsWith("/blacklist");
+            okhttp3.HttpUrl url = chain.request().url();
+            String path = url.encodedPath();
+            boolean blacklist = path.endsWith("/blacklist");
             if (blacklist) {
                 loadEntered.countDown();
                 try {
@@ -526,7 +545,14 @@ public class MainActivityRequestTest {
                     Thread.currentThread().interrupt();
                     throw new java.io.IOException(exception);
                 }
-            } else if (feedCalls.incrementAndGet() > 1) feedAfterMutation.countDown();
+            } else if ("/api/v2/galleries".equals(path) || "/api/v2/search".equals(path)) {
+                feedCalls.incrementAndGet();
+                String query = url.queryParameter("query");
+                if (query != null && query.contains(expectedFilter)) feedAfterMutation.countDown();
+                else initialFeed.countDown();
+            } else {
+                throw new java.io.IOException("Unexpected test request");
+            }
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("fixture").body(ResponseBody.create(blacklist
                     ? "{\"count\":0,\"tags\":[]}"
@@ -545,16 +571,23 @@ public class MainActivityRequestTest {
             try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
                      Robolectric.buildActivity(MainActivity.class).setup()) {
                 MainActivity activity = controller.get();
-                java.lang.reflect.Field field = MainActivity.class.getDeclaredField("inspector");
-                field.setAccessible(true);
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!initialFeed.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                }
+                assertEquals("Initial gallery request did not start", 0, initialFeed.getCount());
+                InspectorV3 inspector = (InspectorV3) fieldValue(activity, "inspector");
+                inspector.join(5000);
+                assertFalse(inspector.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 java.lang.reflect.Method load = MainActivity.class.getDeclaredMethod("loadInitialOnlineTags", InspectorV3.class);
                 load.setAccessible(true);
-                load.invoke(activity, field.get(activity));
+                load.invoke(activity, inspector);
                 assertTrue(loadEntered.await(5, TimeUnit.SECONDS));
                 long operation = com.theskyc.nreader.settings.Login.beginOnlineTagMutation(app, identity);
                 assertTrue(operation > 0);
                 releaseLoad.countDown();
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (fieldValue(activity, "blacklistLoadingInspector") != null && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.yield();
@@ -562,16 +595,14 @@ public class MainActivityRequestTest {
                 assertNull(fieldValue(activity, "blacklistLoadingInspector"));
                 assertTrue(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
                 assertNotEquals(android.view.View.VISIBLE, activity.findViewById(R.id.content_state).getVisibility());
-                com.theskyc.nreader.api.components.Tag tag = new com.theskyc.nreader.api.components.Tag(
-                    "fixture", 1, 4251, com.theskyc.nreader.api.enums.TagType.TAG,
-                    com.theskyc.nreader.api.enums.TagStatus.DEFAULT);
+                assertEquals("Feed restarted while the mutation was pending", 1, feedCalls.get());
                 assertTrue(com.theskyc.nreader.settings.Login.finishOnlineTagMutation(app, identity, operation, tag, true));
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (feedAfterMutation.getCount() != 0 && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
-                    Thread.yield();
+                    Thread.sleep(10);
                 }
-                assertEquals(0, feedAfterMutation.getCount());
+                assertEquals("Feed did not resume with the updated blacklist", 0, feedAfterMutation.getCount());
             }
         } finally {
             releaseLoad.countDown();
@@ -738,6 +769,66 @@ public class MainActivityRequestTest {
 
     @Test public void favoritePageStartedDuringMutationCannotDeliverAfterItFinishes() throws Exception {
         invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(true);
+    }
+
+    @Test public void activeFavoriteMutationDoesNotShowConnectionErrorBeforeReload() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        AuthSessionStore.clear(app);
+        AuthStore.clear(app);
+        Global.initFromShared(app);
+        AuthStore.saveApiKey(app, "favorite-mutation-ui-fixture", true);
+        String identity = com.theskyc.nreader.api.OnlineFavoriteClient.sessionIdentity(app);
+        OnlineFavoritePageStore store = OnlineFavoritePageStore.open(app);
+        store.clearAccount(identity);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
+            .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+            .body(ResponseBody.create("{\"num_pages\":1,\"result\":"
+                + "[{\"id\":704,\"media_id\":\"1\",\"num_pages\":1}]}", null))
+            .build()).build();
+        java.lang.reflect.Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean oldFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            android.content.Intent intent = new android.content.Intent(app, MainActivity.class)
+                .putExtra(app.getPackageName() + ".FAVORITE", true);
+            try (org.robolectric.android.controller.ActivityController<MainActivity> controller =
+                     Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                InspectorV3 initial = (InspectorV3) fieldValue(activity, "inspector");
+                initial.join(5000);
+                assertFalse(initial.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                OnlineFavoritePageStore.Mutation mutation = OnlineFavoritePageStore.beginMutation(app, identity);
+                try {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    assertEquals(0, activity.adapter.getItemCount());
+                    assertEquals(android.view.View.GONE,
+                        activity.findViewById(R.id.content_state).getVisibility());
+                    assertTrue(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
+                } finally {
+                    OnlineFavoritePageStore.finishMutation(app, mutation, false);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                InspectorV3 reloaded = (InspectorV3) fieldValue(activity, "inspector");
+                assertNotSame(initial, reloaded);
+                reloaded.join(5000);
+                assertFalse(reloaded.isAlive());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.adapter.getItemCount());
+                assertEquals(android.view.View.GONE,
+                    activity.findViewById(R.id.content_state).getVisibility());
+                assertFalse(((SwipeRefreshLayout) activity.findViewById(R.id.refresher)).isRefreshing());
+            }
+        } finally {
+            store.close();
+            Global.client = previous;
+            firstTime.setBoolean(null, oldFirstTime);
+            AuthStore.clear(app);
+        }
     }
 
     private void invalidatedFavoritePageQueuedForUiReportsFailureAndEnds(boolean duringMutation) throws Exception {

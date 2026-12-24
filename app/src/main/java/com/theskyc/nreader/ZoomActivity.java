@@ -78,6 +78,8 @@ import com.theskyc.nreader.components.classes.ReaderBookmark;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.reader.PagedReaderNavigation;
+import com.theskyc.nreader.components.reader.PageActions;
+import com.theskyc.nreader.components.reader.PageActionTarget;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousPageAdapter;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
@@ -126,6 +128,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 public class ZoomActivity extends GeneralActivity {
+    private PageActions pageActions;
+
     @Override
     protected boolean supportsFeedback() {
         return false;
@@ -163,6 +167,8 @@ public class ZoomActivity extends GeneralActivity {
     private static final String PENDING_SOURCE_IS_FILE = "pendingContinuousSourceIsFile";
     private static final float PAGE_TAP_EDGE = .2f;
     private static final String AUTO_SCROLL_SPEED_KEY = "reader_auto_scroll_speed";
+    private static final String AUTO_SCROLL_SPEED_PIXELS_KEY = "reader_auto_scroll_speed_pixels";
+    private static final String READER_CONTROLS_HIDDEN_STATE = "readerControlsHidden";
     private static final String READER_BACKGROUND_KEY = "reader_background";
     private static final String READER_BACKGROUND_KEY_PREFIX = "reader_background_";
     private static final String READER_SCALE_MODE_KEY = "reader_scale_mode";
@@ -195,7 +201,8 @@ public class ZoomActivity extends GeneralActivity {
     private static final int READER_PRESET_DEFAULT = 0;
     private static final int READER_PRESET_NIGHT = 1;
     private static final int READER_PRESET_SCAN = 2;
-    private static final int[] AUTO_SCROLL_SPEEDS = {40, 100, 220};
+    private static final int[] AUTO_SCROLL_SPEEDS = {120, 220, 360};
+    private static final int STANDARD_AUTO_SCROLL_SPEED = 220;
     private static final ExecutorService PAGE_EXPORT_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final ExecutorService READER_PREFETCH_EXECUTOR = Executors.newFixedThreadPool(
         ReaderPrefetchQueue.MAX_CONCURRENT, runnable -> {
@@ -207,7 +214,7 @@ public class ZoomActivity extends GeneralActivity {
     private int actualPage = 0;
     private ReadingPosition initialPosition;
     private boolean initializingPager = true;
-    private boolean isHidden = false;
+    private boolean isHidden = true;
     private ViewPager2 mViewPager;
     private RecyclerView continuousReader;
     private ContinuousZoomViewport continuousZoomViewport;
@@ -320,6 +327,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pageActions = new PageActions(this);
         lastImagePolicy = Global.getDownloadPolicy();
         if (savedInstanceState != null) {
             pendingContinuousSave = savedInstanceState.getInt(PENDING_CONTINUOUS_SAVE, -1);
@@ -363,7 +371,8 @@ public class ZoomActivity extends GeneralActivity {
         } else {
             directory = getIntent().getParcelableExtra(getPackageName() + ".DIRECTORY");
         }
-        if (directory == null) directory = gallery.getGalleryFolder();
+        if (directory == null && !getIntent().getBooleanExtra(getPackageName() + ".PREPARED_SOURCE", false))
+            directory = gallery.getGalleryFolder();
         readerScaleMode = getReaderScaleMode(preferences);
         readerFilterMode = getReaderFilterMode(preferences);
         readerAutoCrop = getReaderAutoCrop(preferences);
@@ -383,6 +392,7 @@ public class ZoomActivity extends GeneralActivity {
         actionBar.setDisplayShowTitleEnabled(true);
         setTitle(gallery.getTitle());
 
+        isHidden = savedInstanceState == null || savedInstanceState.getBoolean(READER_CONTROLS_HIDDEN_STATE, true);
         applyVisibilityFlag();
         if (Global.isLockScreen())
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -409,20 +419,16 @@ public class ZoomActivity extends GeneralActivity {
             (ReaderStatusOverlayView) findViewById(R.id.reader_status_overlay));
         pageSlider = findViewById(R.id.page_slider);
         view = findViewById(R.id.view);
+        renderReaderControls(false);
         autoScrollButton = findViewById(R.id.reader_auto_scroll);
-        try {
-            autoScrollSpeedIndex = Math.max(0, Math.min(AUTO_SCROLL_SPEEDS.length - 1,
-                preferences.getInt(AUTO_SCROLL_SPEED_KEY, 1)));
-        } catch (ClassCastException exception) {
-            autoScrollSpeedIndex = 1;
-        }
+        autoScrollSpeedIndex = readAutoScrollSpeed(preferences);
         autoScrollButton.setOnClickListener(v -> toggleAutoScroll());
         autoScrollButton.setOnLongClickListener(v -> {
             showAutoScrollSpeedDialog();
             return true;
         });
         autoScrollButton.setVisibility(View.GONE);
-        continuousZoomViewport.setOnUserInteractionListener(this::stopAutoScroll);
+        continuousZoomViewport.setOnManualGestureListener(this::stopAutoScroll);
         applyReaderBackground();
 
         //initial setup for views
@@ -548,12 +554,14 @@ public class ZoomActivity extends GeneralActivity {
             mViewPager.setAdapter(null);
             LinearLayoutManager layout = new LinearLayoutManager(this);
             continuousReader.setLayoutManager(layout);
-            ContinuousPageAdapter adapter = new ContinuousPageAdapter(gallery, directory,
-                (ignored, horizontalPosition) -> handleReaderPageTap(horizontalPosition), continuousRotations,
+            ContinuousPageAdapter adapter = new ContinuousPageAdapter(gallery, directory, (ignored, horizontalPosition) -> {
+                if (!autoScrolling) handleReaderPageTap(horizontalPosition);
+            }, continuousRotations,
                 readerFilterMode, readerAutoCrop, readerBrightness, readerContrast, readerSaturation);
             adapter.setTilesActive(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
             adapter.setOnPageDoubleTapListener((ignored, x, y) -> continuousZoomViewport.toggleDoubleTapZoom(x, y));
             adapter.setOnAccessibilityToggleControls(this::toggleReaderControls);
+            adapter.setOnPageLongPress(this::showPageActions);
             adapter.setOnPageLoadInvalidated(this::onReaderPageLoadInvalidated);
             adapter.setOnPageLoadChanged(() -> {
                 updateReaderCacheStatusMenu();
@@ -741,10 +749,12 @@ public class ZoomActivity extends GeneralActivity {
 
     private void handleReaderPageTap(float horizontalPosition) {
         int action = effectiveReaderTapAction();
-        if (action == READER_TAP_EDGE && (horizontalPosition < PAGE_TAP_EDGE
-            || horizontalPosition > 1f - PAGE_TAP_EDGE)) {
+        boolean atEdge = horizontalPosition < PAGE_TAP_EDGE || horizontalPosition > 1f - PAGE_TAP_EDGE;
+        if (autoScrolling) {
+            toggleReaderControls();
+        } else if (action == READER_TAP_EDGE && atEdge) {
             changeClosePage(horizontalPosition > 1f - PAGE_TAP_EDGE);
-        } else if (action != READER_TAP_NONE) {
+        } else if (action != READER_TAP_NONE || isHidden && !atEdge) {
             toggleReaderControls();
         }
     }
@@ -756,9 +766,14 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private void toggleReaderControls() {
-        isHidden = !isHidden;
+        setReaderControlsHidden(!isHidden);
+    }
+
+    private void setReaderControlsHidden(boolean hidden) {
+        if (isHidden == hidden) return;
+        isHidden = hidden;
         applyVisibilityFlag();
-        animateLayout();
+        renderReaderControls(true);
     }
 
     private int effectiveReaderTapAction() {
@@ -932,6 +947,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.theskyc.nreader.components.GalleryOpenGate.release();
         readerResumed = true;
         beginVisibleWait();
         prefetchSuspendedForMemory = false;
@@ -942,6 +958,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         continuousRotations.save(state);
+        state.putBoolean(READER_CONTROLS_HIDDEN_STATE, isHidden);
         state.putInt(PENDING_CONTINUOUS_SAVE, pendingContinuousSave);
         if (pendingContinuousSource != null) state.putString(PENDING_CONTINUOUS_SOURCE, pendingContinuousSource.toString());
         state.putBoolean(PENDING_SOURCE_IS_FILE, pendingContinuousSource instanceof File);
@@ -968,7 +985,7 @@ public class ZoomActivity extends GeneralActivity {
             long unrecordedBytes = finalBytes - prefetchedBytes;
             if (unrecordedBytes > 0) recordReaderPrefetchStats(application, unrecordedBytes, 0);
         });
-        continuousZoomViewport.setOnUserInteractionListener(null);
+        continuousZoomViewport.setOnManualGestureListener(null);
         if (pageExportTask != null) pageExportTask.cancel(true);
         if (readerStatusOverlay != null) readerStatusOverlay.close();
         super.onDestroy();
@@ -2235,6 +2252,8 @@ public class ZoomActivity extends GeneralActivity {
         autoScrollRemainder = 0f;
         autoScrollButton.setImageResource(R.drawable.ic_pause);
         autoScrollButton.setContentDescription(getString(R.string.reader_auto_scroll_stop));
+        continuousZoomViewport.setOnAutoScrollTapListener(this::toggleReaderControls);
+        setReaderControlsHidden(true);
         readerHandler.post(autoScrollTask);
     }
 
@@ -2244,6 +2263,7 @@ public class ZoomActivity extends GeneralActivity {
         autoScrollLastFrame = 0;
         autoScrollRemainder = 0f;
         readerHandler.removeCallbacks(autoScrollTask);
+        if (continuousZoomViewport != null) continuousZoomViewport.setOnAutoScrollTapListener(null);
         if (autoScrollButton != null) {
             autoScrollButton.setImageResource(R.drawable.ic_play);
             autoScrollButton.setContentDescription(getString(R.string.reader_auto_scroll_start));
@@ -2255,10 +2275,31 @@ public class ZoomActivity extends GeneralActivity {
             .setTitle(R.string.reader_auto_scroll_speed)
             .setSingleChoiceItems(R.array.reader_auto_scroll_speeds, autoScrollSpeedIndex, (dialog, which) -> {
                 autoScrollSpeedIndex = Math.max(0, Math.min(AUTO_SCROLL_SPEEDS.length - 1, which));
-                getSharedPreferences("Settings", 0).edit().putInt(AUTO_SCROLL_SPEED_KEY, autoScrollSpeedIndex).apply();
+                getSharedPreferences("Settings", 0).edit()
+                    .putInt(AUTO_SCROLL_SPEED_PIXELS_KEY, AUTO_SCROLL_SPEEDS[autoScrollSpeedIndex]).apply();
                 dialog.dismiss();
             })
             .show();
+    }
+
+    private static int readAutoScrollSpeed(SharedPreferences preferences) {
+        int speed = STANDARD_AUTO_SCROLL_SPEED;
+        try {
+            if (preferences.contains(AUTO_SCROLL_SPEED_PIXELS_KEY)) {
+                speed = preferences.getInt(AUTO_SCROLL_SPEED_PIXELS_KEY, STANDARD_AUTO_SCROLL_SPEED);
+            } else if (preferences.contains(AUTO_SCROLL_SPEED_KEY)) {
+                int legacy = preferences.getInt(AUTO_SCROLL_SPEED_KEY, 2);
+                speed = legacy == 0 ? 40 : legacy == 1 ? 100 : STANDARD_AUTO_SCROLL_SPEED;
+            }
+        } catch (ClassCastException ignored) {
+            // A malformed preference falls back to the standard speed.
+        }
+        int nearest = 0;
+        for (int index = 1; index < AUTO_SCROLL_SPEEDS.length; index++) {
+            if (Math.abs((long) AUTO_SCROLL_SPEEDS[index] - speed)
+                < Math.abs((long) AUTO_SCROLL_SPEEDS[nearest] - speed)) nearest = index;
+        }
+        return nearest;
     }
 
     @Override
@@ -2647,6 +2688,48 @@ public class ZoomActivity extends GeneralActivity {
         return getActualFragment(readerNavigation.currentPage());
     }
 
+    public void showPageActions(View anchor, int page) {
+        if (gallery == null || page < 0 || page >= gallery.getPageCount()) return;
+        stopAutoScroll();
+        File localSource = directory == null ? null : directory.getPage(page + 1);
+        if (directory != null) {
+            if (continuousMode && continuousReader.getAdapter() instanceof ContinuousPageAdapter)
+                localSource = ((ContinuousPageAdapter) continuousReader.getAdapter()).localPageSource(page);
+            else {
+                ZoomFragment fragment = getActualFragment(page);
+                if (fragment != null) localSource = fragment.getLocalPageSource();
+            }
+        }
+        pageActions.show(anchor, new PageActionTarget(gallery, directory, page + 1, localSource),
+            new PageActions.Renderer() {
+                @Override public ReaderPageLoadState state(int selected) {
+                    return currentVisiblePageState(selected - 1, continuousMode ? 2 : 0);
+                }
+                @Override public boolean rotate(int selected) {
+                    if (state(selected) != ReaderPageLoadState.READY) return false;
+                    if (continuousMode) {
+                        RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(selected - 1);
+                        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+                        return holder != null && adapter instanceof ContinuousPageAdapter
+                            && ((ContinuousPageAdapter) adapter).rotate(holder);
+                    }
+                    ZoomFragment fragment = getActualFragment(selected - 1);
+                    if (fragment == null) return false;
+                    fragment.rotate();
+                    return true;
+                }
+                @Override public void retry(int selected) {
+                    if (continuousMode) {
+                        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+                        if (adapter instanceof ContinuousPageAdapter) ((ContinuousPageAdapter) adapter).retryPage(selected - 1);
+                    } else {
+                        ZoomFragment fragment = getActualFragment(selected - 1);
+                        if (fragment != null) fragment.retryPage();
+                    }
+                }
+            }, () -> findViewById(R.id.reader_settings).performClick());
+    }
+
     private void makeNearRequests(int newPage) {
         requestVisiblePages(newPage);
         readerHandler.postDelayed(() -> {
@@ -2876,10 +2959,22 @@ public class ZoomActivity extends GeneralActivity {
         Toast.makeText(this, R.string.reader_page_unavailable, Toast.LENGTH_SHORT).show();
     }
 
-    private void animateLayout() {
+    private void renderReaderControls(boolean animate) {
         int generation = ++controlsAnimationGeneration;
         View toolbarContainer = findViewById(R.id.reader_toolbar_container);
         View controls = findViewById(R.id.master_layout);
+        if (!animate) {
+            int visibility = isHidden ? View.GONE : View.VISIBLE;
+            float alpha = isHidden ? 0f : 1f;
+            controls.setVisibility(visibility);
+            toolbarContainer.setVisibility(visibility);
+            view.setVisibility(visibility);
+            controls.setAlpha(alpha);
+            toolbarContainer.setAlpha(alpha);
+            view.setAlpha(alpha);
+            readerStatusOverlay.setControlsVisible(!isHidden);
+            return;
+        }
         if (!isHidden && readerStatusOverlay != null) readerStatusOverlay.setControlsVisible(true);
         controls.animate().setListener(null).cancel();
         toolbarContainer.animate().setListener(null).cancel();

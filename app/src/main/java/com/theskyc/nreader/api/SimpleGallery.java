@@ -52,6 +52,9 @@ public class SimpleGallery extends GenericGallery {
     private int pageCount;
     private Language language = Language.UNKNOWN;
     private TagList tags;
+    private static final String HISTORY_COMPLETE = "history_complete";
+    private boolean historyMetadataComplete;
+    private long historyOpenedAt;
     private final List<Integer> tagIds = new ArrayList<>();
 
     public SimpleGallery(Parcel in) {
@@ -75,6 +78,7 @@ public class SimpleGallery extends GenericGallery {
         id = c.getInt(c.getColumnIndex(Queries.HistoryTable.ID));
         mediaId = c.getInt(c.getColumnIndex(Queries.HistoryTable.MEDIAID));
         thumbnail = Uri.parse(c.getString(c.getColumnIndex(Queries.HistoryTable.THUMB)));
+        historyOpenedAt = c.getLong(c.getColumnIndex(Queries.HistoryTable.TIME));
         String metadata = c.getString(c.getColumnIndex(Queries.HistoryTable.TAGS));
         if (metadata != null) {
             try {
@@ -82,6 +86,10 @@ public class SimpleGallery extends GenericGallery {
                 tags = new TagList();
                 for (int i = 0; i < array.length(); i++) {
                     JSONObject value = array.getJSONObject(i);
+                    if (HISTORY_COMPLETE.equals(value.getString("type"))) {
+                        historyMetadataComplete = true;
+                        continue;
+                    }
                     TagType type = TagType.typeByName(value.getString("type"));
                     if (type == TagType.ARTIST || type == TagType.GROUP || type == TagType.LANGUAGE)
                         tags.addTag(new Tag(value.getString("name"), 0, value.getInt("id"), type, TagStatus.DEFAULT));
@@ -89,34 +97,59 @@ public class SimpleGallery extends GenericGallery {
                 language = Gallery.loadLanguage(tags);
             } catch (JSONException e) {
                 tags = null;
+                historyMetadataComplete = false;
                 LogUtility.w("Invalid history tag metadata", e);
             }
         }
     }
 
     public String historyTagsJson() {
-        if (tags == null || tags.getAllTagsList().isEmpty()) return null;
+        if (tags == null && !historyMetadataComplete) return null;
         JSONArray array = new JSONArray();
-        for (Tag tag : tags.getAllTagsList()) {
-            TagType type = tag.getType();
-            if (type != TagType.ARTIST && type != TagType.GROUP && type != TagType.LANGUAGE) continue;
-            try {
-                JSONObject value = new JSONObject();
-                value.put("id", tag.getId());
-                value.put("type", type.getSingle());
-                value.put("name", tag.getName());
-                array.put(value);
-            } catch (JSONException e) {
-                LogUtility.w("Failed to save history tag metadata", e);
-                return null;
+        try {
+            if (historyMetadataComplete) array.put(new JSONObject().put("type", HISTORY_COMPLETE));
+            if (tags != null) {
+                for (Tag tag : tags.getAllTagsList()) {
+                    TagType type = tag.getType();
+                    if (type != TagType.ARTIST && type != TagType.GROUP && type != TagType.LANGUAGE) continue;
+                    JSONObject value = new JSONObject();
+                    value.put("id", tag.getId());
+                    value.put("type", type.getSingle());
+                    value.put("name", tag.getName());
+                    array.put(value);
+                }
             }
+        } catch (JSONException e) {
+            LogUtility.w("Failed to save history tag metadata", e);
+            return null;
         }
         return array.length() == 0 ? null : array.toString();
     }
 
     public void applyHistoryMetadata(SimpleGallery source) {
-        tags = source.tags;
-        language = source.language;
+        if (source.tags == null) return;
+        TagList merged = new TagList();
+        for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP, TagType.LANGUAGE}) {
+            boolean hasCurrent = tags != null && tags.getAllTagsList().stream().anyMatch(tag -> tag.getType() == type);
+            boolean hasIncoming = source.tags.getAllTagsList().stream().anyMatch(tag -> tag.getType() == type);
+            TagList selected = hasIncoming && (source.historyMetadataComplete || !hasCurrent) ? source.tags : tags;
+            if (selected != null) {
+                for (Tag tag : selected.getAllTagsList()) {
+                    if (tag.getType() == type) merged.addTag(tag);
+                }
+            }
+        }
+        tags = merged;
+        language = Gallery.loadLanguage(merged);
+        historyMetadataComplete |= source.historyMetadataComplete;
+    }
+
+    public boolean hasCompleteHistoryMetadata() {
+        return historyMetadataComplete;
+    }
+
+    public long getHistoryOpenedAt() {
+        return historyOpenedAt;
     }
 
     private SimpleGallery(String title, int id, int mediaId, Uri thumbnail, Language language, TagList tags) {
@@ -136,6 +169,7 @@ public class SimpleGallery extends GenericGallery {
         pageCount = gallery.getPageCount();
         language = gallery.getLanguage();
         tags = gallery.getTags();
+        historyMetadataComplete = gallery.getGalleryData().hasTagMetadata();
         if (tags != null) for (Tag tag : tags.getAllTagsList()) tagIds.add(tag.getId());
     }
 

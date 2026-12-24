@@ -144,10 +144,14 @@ manifest and rejects releases that omit an existing ID or change its type.
 
 The collector follows bounded pagination across all seven API categories,
 validates each row, and rejects duplicate IDs, type conflicts, short pages,
-or changing page totals. A crawl needs at least 50,000 rows and at least 90%
-of the prior snapshot's IDs in each category before it can propose changes.
-It retains omitted IDs, accepts canonical renames, and updates counts when
-they change by more than 10%. Count changes alone can advance the revision.
+or changing page totals. A crawl needs at least 50,000 rows. For each API
+category with at least 10 prior IDs, it must find at least 90% of those IDs.
+For a category with fewer than 10 prior IDs, it must find every prior ID
+with a nonzero count. Whenever a category has any prior IDs, at least one
+must still be present, even if all prior counts are zero.
+The collector retains and reports omitted IDs, accepts canonical renames,
+and updates counts when they change by more than 10%. Count changes alone can
+advance the revision.
 The collector uses connection and read-idle timeouts and checks elapsed
 time between body reads. Transient connection, read timeout, and interrupted
 response errors share the bounded retry budget with rate-limit and temporary

@@ -17,12 +17,15 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.adapters.HistoryAdapter;
+import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowDialog;
@@ -62,7 +65,8 @@ public class SearchHistoryRowTest {
     }
 
     @Test public void historyActionsExposeEditAndDeleteAndRemoveOnlyTheSelectedEntry() {
-        SearchActivity activity = Robolectric.buildActivity(SearchActivity.class).get();
+        ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class);
+        SearchActivity activity = controller.get();
         activity.setTheme(R.style.AppTheme_Material3);
         Global.initFromShared(activity);
         activity.getSharedPreferences("History", 0).edit()
@@ -72,6 +76,7 @@ public class SearchHistoryRowTest {
         HistoryAdapter adapter = new HistoryAdapter(activity);
         recycler.setAdapter(adapter);
         activity.setContentView(recycler);
+        controller.visible();
         recycler.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
         recycler.layout(0, 0, 800, 1000);
@@ -79,21 +84,22 @@ public class SearchHistoryRowTest {
         ImageButton action = holder.itemView.findViewById(R.id.edit);
         assertEquals(activity.getString(R.string.options), action.getContentDescription());
         assertTrue(action.performClick());
-        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
-        assertEquals(activity.getString(R.string.edit), dialog.getListView().getItemAtPosition(0));
-        assertEquals(activity.getString(R.string.delete), dialog.getListView().getItemAtPosition(1));
-        dialog.cancel();
+        java.util.List<MaterialButton> actions = ContextMenuTestSupport.actions(action);
+        assertEquals(activity.getString(R.string.context_edit_search), actions.get(0).getText().toString());
+        assertEquals(activity.getString(R.string.context_copy_search), actions.get(1).getText().toString());
+        assertEquals(activity.getString(R.string.delete), actions.get(2).getText().toString());
+        ContextActionMenu.clear(action);
         assertEquals(2, adapter.getItemCount());
         assertTrue(action.performClick());
-        dialog = (AlertDialog) ShadowDialog.getLatestDialog();
-        assertTrue(dialog.getListView().performItemClick(null, 1, 1));
+        assertTrue(ContextMenuTestSupport.actions(action).get(2).performClick());
         assertEquals(1, adapter.getItemCount());
         assertEquals(Collections.singleton("1|language:english"),
             activity.getSharedPreferences("History", 0).getStringSet("history", Collections.emptySet()));
     }
 
     @Test public void deletingDuplicateQueriesRemovesTheSelectedRecord() {
-        SearchActivity activity = Robolectric.buildActivity(SearchActivity.class).get();
+        ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class);
+        SearchActivity activity = controller.get();
         activity.setTheme(R.style.AppTheme_Material3);
         Global.initFromShared(activity);
         activity.getSharedPreferences("History", 0).edit()
@@ -103,13 +109,13 @@ public class SearchHistoryRowTest {
         HistoryAdapter adapter = new HistoryAdapter(activity);
         recycler.setAdapter(adapter);
         activity.setContentView(recycler);
+        controller.visible();
         recycler.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
         recycler.layout(0, 0, 800, 1000);
         RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(1);
         assertTrue(holder.itemView.findViewById(R.id.edit).performClick());
-        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
-        assertTrue(dialog.getListView().performItemClick(null, 1, 1));
+        assertTrue(ContextMenuTestSupport.actions(holder.itemView.findViewById(R.id.edit)).get(2).performClick());
         assertEquals(Collections.singleton("2|same query"),
             activity.getSharedPreferences("History", 0).getStringSet("history", Collections.emptySet()));
     }

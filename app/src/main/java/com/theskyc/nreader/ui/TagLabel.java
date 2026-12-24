@@ -18,13 +18,25 @@ public final class TagLabel {
     private TagLabel() {}
 
     public static String format(View view, @Nullable String canonical, @Nullable String translation) {
+        return format(view, canonical, translation, false);
+    }
+
+    public static String formatActionTitle(View view, String canonical, @Nullable String translation) {
+        return format(view, canonical, translation, true);
+    }
+
+    private static String format(View view, @Nullable String canonical, @Nullable String translation,
+                                 boolean actionTitle) {
         if (canonical == null || canonical.isEmpty()) return "";
-        if (translation == null || translation.equals(canonical)) return canonical;
-        String displayName = BIDI_CONTROLS.matcher(translation).replaceAll("").trim();
+        if (translation == null || translation.equals(canonical)) {
+            return actionTitle ? BIDI_CONTROLS.matcher(canonical).replaceAll("") : canonical;
+        }
         String canonicalName = BIDI_CONTROLS.matcher(canonical).replaceAll("");
+        String displayName = BIDI_CONTROLS.matcher(translation).replaceAll("").trim();
         if (displayName.isEmpty() || displayName.equals(canonicalName)) return canonicalName;
-        if (!TagDisplayMode.isBilingual(view.getContext())) return displayName;
+        if (!actionTitle && !TagDisplayMode.isBilingual(view.getContext())) return displayName;
         BidiFormatter bidi = BidiFormatter.getInstance(view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
+        if (actionTitle) return bidi.unicodeWrap(displayName) + "\n" + bidi.unicodeWrap(canonicalName);
         return view.getContext().getString(R.string.tag_translation_display_pair,
             bidi.unicodeWrap(displayName), bidi.unicodeWrap(canonicalName));
     }

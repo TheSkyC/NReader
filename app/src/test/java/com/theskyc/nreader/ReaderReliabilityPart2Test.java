@@ -260,7 +260,7 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
 
                 OnViewTapListener inactiveTap = ReflectionHelpers.getField(secondPhoto.getAttacher(), "mViewTapListener");
                 inactiveTap.onViewTap(secondPhoto, 150, 250);
-                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
+                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
 
                 secondPhoto.setScale(2f, false);
                 assertTrue(pager.isUserInputEnabled());
@@ -277,7 +277,7 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
                 OnViewTapListener tap = ReflectionHelpers.getField(firstPhoto.getAttacher(), "mViewTapListener");
                 assertNotNull(tap);
                 tap.onViewTap(firstPhoto, firstPhoto.getWidth() / 2f, firstPhoto.getHeight() / 2f);
-                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
+                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
                 firstPhoto.setScale(2f, false);
                 assertTrue(((ViewPager2) activity.findViewById(R.id.container)).isUserInputEnabled());
             }

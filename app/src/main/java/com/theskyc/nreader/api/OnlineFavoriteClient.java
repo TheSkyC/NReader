@@ -165,8 +165,61 @@ public final class OnlineFavoriteClient {
 
     static void toggle(@NonNull Context context, int galleryId, @NonNull OkHttpClient client,
                        @NonNull Result result) {
+        execute(context, galleryId, identity(context), AuthStore.identityGeneration(), Action.TOGGLE, client, result);
+    }
+
+    public static ReadRequest resolve(@NonNull Context context, int galleryId, @Nullable String expectedIdentity,
+                               long expectedGeneration, @NonNull Result result) {
+        return resolve(context, galleryId, expectedIdentity, expectedGeneration, Global.getClient(context), result);
+    }
+
+    static ReadRequest resolve(Context context, int galleryId, String expectedIdentity, long expectedGeneration,
+                        OkHttpClient client, Result result) {
+        ReadRequest read = new ReadRequest();
+        execute(context, galleryId, expectedIdentity, expectedGeneration, Action.READ, client, result, read);
+        return read;
+    }
+
+    public static final class ReadRequest {
+        private Call call;
+        private boolean canceled;
+
+        public synchronized void cancel() {
+            canceled = true;
+            if (call != null) call.cancel();
+        }
+
+        private synchronized boolean isCanceled() { return canceled; }
+
+        private synchronized void attach(Call request) {
+            call = request;
+            if (canceled) request.cancel();
+        }
+    }
+
+    public static void setFavorite(@NonNull Context context, int galleryId, boolean favorite,
+                                   @Nullable String expectedIdentity, long expectedGeneration, @NonNull Result result) {
+        setFavorite(context, galleryId, favorite, expectedIdentity, expectedGeneration, Global.getClient(context), result);
+    }
+
+    static void setFavorite(Context context, int galleryId, boolean favorite, String expectedIdentity,
+                            long expectedGeneration, OkHttpClient client, Result result) {
+        execute(context, galleryId, expectedIdentity, expectedGeneration,
+            favorite ? Action.ADD : Action.REMOVE, client, result);
+    }
+
+    private enum Action { READ, TOGGLE, ADD, REMOVE }
+
+    private static void execute(Context context, int galleryId, String expectedIdentity,
+                                long expectedGeneration, Action action, OkHttpClient client, Result result) {
+        execute(context, galleryId, expectedIdentity, expectedGeneration, action, client, result, null);
+    }
+
+    private static void execute(Context context, int galleryId, String expectedIdentity,
+                                long expectedGeneration, Action action, OkHttpClient client, Result result, ReadRequest read) {
         String identity = identity(context);
-        if (identity == null || galleryId <= 0) {
+        if (identity == null || galleryId <= 0 || !identity.equals(expectedIdentity)
+            || expectedGeneration < 0 || expectedGeneration != AuthStore.identityGeneration()) {
             result.onFailure();
             return;
         }
@@ -176,12 +229,13 @@ public final class OnlineFavoriteClient {
         boolean expired;
         long operationIdentityVersion;
         synchronized (confirmedStates) {
-            started = identity.equals(activeIdentity) && inFlight.add(key);
+            started = identity.equals(activeIdentity) && expectedGeneration == authGeneration
+                && expectedGeneration == AuthStore.identityGeneration() && inFlight.add(key);
             if (started) markChanged(key);
             Boolean previous = confirmedStates.get(key);
             boolean restored = restoredStates.contains(key);
             Boolean freshState = stateIfFreshLocked(key, System.currentTimeMillis());
-            currentFavorite = restored ? null : freshState;
+            currentFavorite = restored || action != Action.TOGGLE ? null : freshState;
             expired = previous != null && !confirmedStates.containsKey(key);
             operationIdentityVersion = identityVersion;
         }
@@ -191,7 +245,9 @@ public final class OnlineFavoriteClient {
             return;
         }
         Result finished = new Result() {
+            private final java.util.concurrent.atomic.AtomicBoolean completed = new java.util.concurrent.atomic.AtomicBoolean();
             private void release() {
+                if (!completed.compareAndSet(false, true)) return;
                 boolean released = false;
                 synchronized (confirmedStates) {
                     if (inFlight.remove(key) && identity.equals(activeIdentity)) {
@@ -216,27 +272,40 @@ public final class OnlineFavoriteClient {
         };
         try {
             if (currentFavorite != null) {
-                mutate(context, galleryId, currentFavorite, identity, operationIdentityVersion, client, finished);
+                applyAction(context, galleryId, currentFavorite, identity, operationIdentityVersion, action, client, finished);
                 return;
             }
             Request request = request(context, galleryId, "GET", identity, operationIdentityVersion);
             enqueue(context, client, request, identity, new Result() {
             @Override public void onSuccess(boolean favorited) {
-                if (!isCurrentOperation(context, identity, operationIdentityVersion)) {
+                if ((read != null && read.isCanceled()) || !isCurrentOperation(context, identity, operationIdentityVersion)) {
                     finished.onFailure();
                     return;
                 }
                 remember(identity, operationIdentityVersion, galleryId, favorited);
-                mutate(context, galleryId, favorited, identity, operationIdentityVersion, client, finished);
+                applyAction(context, galleryId, favorited, identity, operationIdentityVersion, action, client, finished);
             }
             @Override public void onFailure() { finished.onFailure(); }
             @Override public void onRateLimited(long retryAfterMillis) {
                 finished.onRateLimited(retryAfterMillis);
             }
-            });
+            }, read);
         } catch (RuntimeException exception) {
             LogUtility.w("Unable to update online favorite", exception);
             finished.onFailure();
+        }
+    }
+
+    private static void applyAction(Context context, int galleryId, boolean currentFavorite,
+                                    String identity, long generation, Action action, OkHttpClient client, Result result) {
+        if (!isCurrentOperation(context, identity, generation)) {
+            result.onFailure();
+        } else if (action == Action.READ || (action == Action.ADD && currentFavorite)
+            || (action == Action.REMOVE && !currentFavorite)) {
+            result.onSuccess(currentFavorite);
+        } else {
+            boolean remove = action == Action.TOGGLE ? currentFavorite : action == Action.REMOVE;
+            mutate(context, galleryId, remove, identity, generation, client, result);
         }
     }
 
@@ -575,11 +644,17 @@ public final class OnlineFavoriteClient {
     }
 
     private static void enqueue(Context context, OkHttpClient client, Request request, String identity, Result result) {
+        enqueue(context, client, request, identity, result, null);
+    }
+
+    private static void enqueue(Context context, OkHttpClient client, Request request, String identity, Result result,
+                                ReadRequest read) {
         try {
             OkHttpClient requestClient = "GET".equals(request.method()) ? client : client.newBuilder()
                 .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build();
-            requestClient.newCall(request)
-                .enqueue(new Callback() {
+            Call pending = requestClient.newCall(request);
+            if (read != null) read.attach(pending);
+            pending.enqueue(new Callback() {
                     @Override
                     public void onFailure(@NonNull Call call, @NonNull IOException exception) {
                         if (exception instanceof ApiRateLimitException) {

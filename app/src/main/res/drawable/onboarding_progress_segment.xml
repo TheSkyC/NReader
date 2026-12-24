@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@drawable/onboarding_progress_inactive" />
-    <item>
+    <item android:id="@+id/onboarding_progress_fill">
         <scale
             android:drawable="@drawable/onboarding_progress_active"
             android:scaleGravity="start"

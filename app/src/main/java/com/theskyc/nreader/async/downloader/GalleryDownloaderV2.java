@@ -77,6 +77,7 @@ public class GalleryDownloaderV2 {
     private DeferredDownloadCleanup.Lease deferredCleanup;
     private boolean deferredCleanupScheduled;
     private final List<Runnable> cancelCleanupCallbacks = new ArrayList<>();
+    private final List<java.util.function.Consumer<Boolean>> cancellationObservers = new ArrayList<>();
     private boolean restartRequested;
     private String retryAfter;
     private long retryAfterMillis;
@@ -109,10 +110,15 @@ public class GalleryDownloaderV2 {
     private boolean retryClockVerified;
     private boolean restoredStateChanged;
     private boolean archiveResumeBlocked;
+    private volatile boolean archiveCancellationPending;
     private boolean yieldedForFairness;
     private long revision;
     private File repairFolder;
     private List<Integer> repairPages;
+    private com.theskyc.nreader.files.DownloadRepairTarget repairTarget;
+
+    void setRepairTarget(com.theskyc.nreader.files.DownloadRepairTarget target) { repairTarget = target; }
+    boolean isRepairTargetCurrent() { return repairTarget == null || repairTarget.isCurrent(); }
     private DownloadMode downloadMode = DownloadMode.PAGES;
     private ArchivePhase archivePhase = ArchivePhase.NONE;
     private String archiveStaging;
@@ -205,13 +211,15 @@ public class GalleryDownloaderV2 {
 
     public ArchivePhase getArchivePhase() { return archivePhase; }
 
-    public boolean canRetry() { return !archiveResumeBlocked; }
+    public boolean canRetry() { return !archiveResumeBlocked && !archiveCancellationPending; }
 
-    public boolean canStop() { return !archiveResumeBlocked; }
+    public boolean isArchiveCancellationPending() { return archiveCancellationPending; }
+
+    public boolean canStop() { return status != Status.CANCELED && status != Status.FINISHED; }
 
     public boolean canRetryArchiveResume() {
         synchronized (lifecycleLock) {
-            return archiveResumeBlocked && downloadMode == DownloadMode.ARCHIVE_ZIP
+            return !archiveCancellationPending && archiveResumeBlocked && downloadMode == DownloadMode.ARCHIVE_ZIP
                 && status == Status.FAILED && failure == DownloadFailure.INVALID_DATA
                 && (archivePhase == ArchivePhase.TRANSFERRING
                     || archivePhase == ArchivePhase.VALIDATING)
@@ -324,6 +332,13 @@ public class GalleryDownloaderV2 {
     boolean persistNow() {
         if (!persistenceEnabled) return true;
         try {
+            if (downloadMode == DownloadMode.ARCHIVE_ZIP && archivePhase == ArchivePhase.QUEUED
+                && status == Status.DOWNLOADING && archiveAttemptId != null
+                && DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId)) {
+                String binding = DownloadTaskStore.archiveAttemptBinding(taskGeneration, id, taskId, archiveAttemptId);
+                return DownloadTaskStore.updateArchiveTaskStatus(taskGeneration, id, taskId, archiveAttemptId,
+                    binding, status.name(), failure.name(), archivePhase.name(), "UNKNOWN");
+            }
             if (downloadMode == DownloadMode.ARCHIVE_ZIP
                 && archivePhase != ArchivePhase.NONE && archivePhase != ArchivePhase.QUEUED
                 && archivePhase != ArchivePhase.WAITING_QUOTA && archivePhase != ArchivePhase.FAILED
@@ -344,7 +359,15 @@ public class GalleryDownloaderV2 {
     boolean createNow() {
         if (!persistenceEnabled) return true;
         try {
-            return DownloadTaskStore.createNow(taskGeneration, snapshot());
+            ContentValues values = snapshot();
+            if (!DownloadTaskStore.createNow(taskGeneration, values)) return false;
+            if ("UNKNOWN".equals(values.getAsString("archive_state"))) {
+                archiveAttemptId = values.getAsString("archive_attempt_id");
+                archivePhase = ArchivePhase.REQUEST_OUTCOME_UNKNOWN;
+                status = Status.FAILED;
+                failure = DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN;
+            }
+            return true;
         } catch (DownloadTaskStore.QueueFullException exception) {
             throw exception;
         } catch (RuntimeException exception) {
@@ -524,15 +547,24 @@ public class GalleryDownloaderV2 {
                 downloader.restoredStateChanged = true;
             }
         }
+        int canceledColumn = cursor.getColumnIndex("archive_cancel_requested");
+        if (canceledColumn >= 0 && cursor.getInt(canceledColumn) != 0) {
+            downloader.archiveCancellationPending = true;
+            downloader.status = Status.CANCELED;
+        }
         downloader.enablePersistence();
         return downloader;
     }
 
     public boolean persistRestoredState() {
-        if (!restoredStateChanged) return true;
+        if (archiveCancellationPending || !restoredStateChanged) return true;
         if (!persistNow()) return false;
         restoredStateChanged = false;
         return true;
+    }
+
+    public void recoverArchiveCancellation() {
+        if (archiveCancellationPending) cleanupExecutor.execute(this::cleanupCanceled);
     }
 
     void prioritize() {
@@ -839,6 +871,18 @@ public class GalleryDownloaderV2 {
         }
     }
 
+    public boolean pauseIfRunning() {
+        synchronized (lifecycleLock) {
+            if (status != Status.DOWNLOADING && !isWaitingForRetry()) return status == Status.PAUSED;
+            status = Status.PAUSED;
+            restartRequested = false;
+            cancelRequests();
+            persist();
+        }
+        onPause();
+        return true;
+    }
+
     void requeueIfRunning() {
         synchronized (lifecycleLock) {
             if (status != Status.DOWNLOADING) return;
@@ -862,7 +906,7 @@ public class GalleryDownloaderV2 {
         synchronized (lifecycleLock) {
             if (status == Status.CANCELED || status == Status.FINISHED || status == Status.DOWNLOADING
                 || status == Status.NOT_STARTED || hasUnrepresentableRetry()
-                || failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN || archiveResumeBlocked) return;
+                || failure == DownloadFailure.ARCHIVE_OUTCOME_UNKNOWN || !canRetry()) return;
             if (downloadMode == DownloadMode.ARCHIVE_ZIP
                 && (archivePhase == ArchivePhase.REQUESTING_ARCHIVE
                     || archivePhase == ArchivePhase.REQUEST_OUTCOME_UNKNOWN
@@ -890,7 +934,7 @@ public class GalleryDownloaderV2 {
     }
 
     public boolean retryArchiveAfterUnknownOutcome() {
-        if (downloadMode != DownloadMode.ARCHIVE_ZIP
+        if (archiveCancellationPending || downloadMode != DownloadMode.ARCHIVE_ZIP
             || (status != Status.FAILED && status != Status.PAUSED)
             || archivePhase != ArchivePhase.REQUEST_OUTCOME_UNKNOWN) return false;
         String previousAttempt = DownloadTaskStore.archiveAttemptId(taskGeneration, id, taskId);
@@ -975,6 +1019,7 @@ public class GalleryDownloaderV2 {
         private final int retryBoot;
         private final String retryInstallation;
         private final boolean retryClockVerified;
+        private final int archive429Retries;
 
         private RetryState(GalleryDownloaderV2 downloader, Status previousStatus) {
             status = previousStatus;
@@ -990,6 +1035,7 @@ public class GalleryDownloaderV2 {
             retryBoot = downloader.retryBoot;
             retryInstallation = downloader.retryInstallation;
             retryClockVerified = downloader.retryClockVerified;
+            archive429Retries = downloader.archive429Retries;
         }
     }
 
@@ -1017,6 +1063,8 @@ public class GalleryDownloaderV2 {
             retryBoot = saved.retryBoot;
             retryInstallation = saved.retryInstallation;
             retryClockVerified = saved.retryClockVerified;
+            archive429Retries = saved.archive429Retries;
+            if (downloadMode == DownloadMode.ARCHIVE_ZIP && retryAt > 0) archivePhase = ArchivePhase.WAITING_QUOTA;
         }
     }
 
@@ -1031,16 +1079,43 @@ public class GalleryDownloaderV2 {
             }
             if (status != Status.CANCELED) {
                 deleteOnCancel = deleteFiles;
-                if (!deleteFiles && afterCleanup == null && !isRepairTask())
+                if (!deleteFiles && afterCleanup == null && !isRepairTask()
+                    && downloadMode != DownloadMode.ARCHIVE_ZIP)
                     deferredCleanup = DeferredDownloadCleanup.register(id);
                 status = Status.CANCELED;
                 restartRequested = false;
                 cancelRequests();
+                if (downloadMode == DownloadMode.ARCHIVE_ZIP) {
+                    archiveCancellationPending = true;
+                    if (working && persistenceEnabled)
+                        DownloadTaskStore.execute(() -> DownloadTaskStore.markArchiveCancellation(taskGeneration, id, taskId));
+                }
                 persist();
                 if (!working) cleanupExecutor.execute(this::cleanupCanceled);
             }
         }
         if (runCallback) afterCleanup.run();
+    }
+
+    public void observeCancellation(java.util.function.Consumer<Boolean> observer) {
+        boolean completed;
+        synchronized (lifecycleLock) {
+            completed = cancelCleanupComplete;
+            if (!completed && status == Status.CANCELED && !archiveReplaced) {
+                cancellationObservers.add(observer);
+                return;
+            }
+        }
+        observer.accept(completed);
+    }
+
+    private void notifyCancellationObservers(boolean completed) {
+        List<java.util.function.Consumer<Boolean>> observers;
+        synchronized (lifecycleLock) {
+            observers = new ArrayList<>(cancellationObservers);
+            cancellationObservers.clear();
+        }
+        for (java.util.function.Consumer<Boolean> observer : observers) observer.accept(completed);
     }
 
     private void cancelRequests() {
@@ -1063,21 +1138,40 @@ public class GalleryDownloaderV2 {
     }
 
     private void cleanupCanceled() {
-        if (taskGeneration != DownloadTaskStore.generation()) return;
-        if (folder == null) folder = Global.findGalleryFolder(context, id);
-        if (deleteOnCancel && !isRepairTask()) {
-            Global.recursiveDelete(folder);
+        if (taskGeneration != DownloadTaskStore.generation()) {
+            notifyCancellationObservers(false);
+            return;
         }
-        if (persistenceEnabled && !DownloadTaskStore.removeNow(taskGeneration, id, taskId)) {
+        boolean archive = downloadMode == DownloadMode.ARCHIVE_ZIP;
+        boolean filesClean = !archive || !persistenceEnabled
+            || DownloadTaskStore.markArchiveCancellation(taskGeneration, id, taskId);
+        if (archive && filesClean) {
+            try {
+                if (archiveStaging != null) {
+                    if (folder == null)
+                        ArchivePublisher.discardIncomplete(id, archiveStaging);
+                    ArchiveTransferClient.discardStaging(Global.DOWNLOADFOLDER, archiveStaging);
+                }
+            } catch (IOException | java.nio.file.DirectoryIteratorException | SecurityException exception) {
+                LogUtility.w("Unable to discard canceled archive files for gallery " + id, exception);
+                filesClean = false;
+            }
+        } else if (!archive) {
+            if (folder == null) folder = Global.findGalleryFolder(context, id);
+            if (deleteOnCancel && !isRepairTask()) filesClean = Global.deleteLocalGallery(folder);
+        }
+        if (!filesClean || persistenceEnabled && !(archive
+            ? DownloadTaskStore.removeCanceledArchive(taskGeneration, id, taskId)
+            : DownloadTaskStore.removeNow(taskGeneration, id, taskId))) {
             synchronized (lifecycleLock) {
-                if (taskGeneration != DownloadTaskStore.generation()) return;
                 status = Status.FAILED;
                 failure = DownloadFailure.STORAGE;
                 DeferredDownloadCleanup.discard(id, deferredCleanup);
                 cancelCleanupCallbacks.clear();
-                persist();
+                if (!archive) persist();
             }
             onPause();
+            notifyCancellationObservers(false);
             return;
         }
         DownloadQueue.remove(this, false);
@@ -1089,6 +1183,7 @@ public class GalleryDownloaderV2 {
             cancelCleanupCallbacks.clear();
         }
         for (Runnable callback : callbacks) callback.run();
+        notifyCancellationObservers(true);
     }
 
     public void deleteLocalFiles() {
@@ -1398,6 +1493,9 @@ public class GalleryDownloaderV2 {
             Global.recursiveDelete(staging);
             onEnd();
         } catch (IOException exception) {
+            if (!isRunning()) return;
+            if (resumeProcessing && archiveAttemptId != null)
+                DownloadTaskStore.markArchiveOutcomeUnknown(taskGeneration, id, taskId, archiveAttemptId);
             boolean unknown = DownloadTaskStore.isArchiveOutcomeUnknown(taskGeneration, id, taskId);
             archivePhase = unknown ? ArchivePhase.REQUEST_OUTCOME_UNKNOWN : ArchivePhase.FAILED;
             if (unknown) {
@@ -1420,11 +1518,6 @@ public class GalleryDownloaderV2 {
                 failure = DownloadFailure.STORAGE;
             } else {
                 failure = DownloadFailure.NETWORK;
-            }
-            if (resumeProcessing && archiveAttemptId != null) {
-                String binding = currentArchiveBinding();
-                if (binding != null)
-                    DownloadTaskStore.failArchiveAttempt(taskGeneration, id, taskId, archiveAttemptId, binding);
             }
             fail();
         }
@@ -1466,6 +1559,7 @@ public class GalleryDownloaderV2 {
 
     private boolean setArchivePhase(ArchivePhase phase, int verifiedPages, int totalPages) {
         synchronized (lifecycleLock) {
+            if (!isRunning()) return false;
             archivePhase = phase;
             archiveVerifiedPages = Math.max(0, verifiedPages);
             archiveTotalPages = Math.max(archiveVerifiedPages, totalPages);
@@ -1476,6 +1570,7 @@ public class GalleryDownloaderV2 {
 
     private boolean setArchivePhase(String attemptId, ArchivePhase phase, int verifiedPages, int totalPages) {
         synchronized (lifecycleLock) {
+            if (!isRunning()) return false;
             archiveAttemptId = attemptId;
             archivePhase = phase;
             archiveVerifiedPages = Math.max(0, verifiedPages);
@@ -1523,12 +1618,29 @@ public class GalleryDownloaderV2 {
 
     private boolean savePage(PageContainer page) {
         if (page == null) return true;
+        if (repairTarget != null && !repairTarget.isCurrent()) {
+            failure = DownloadFailure.STORAGE;
+            return false;
+        }
         retryAfter = null;
         retryAfterMillis = 0;
         File filePath = new File(folder, page.getPageName());
         if (repairPages != null) {
-            PageFile existing = new GalleryFolder(folder).getPage(page.page);
-            if (existing != null) filePath = existing;
+            try {
+                PageFile existing = new GalleryFolder(folder).getPage(page.page);
+                if (existing != null && Files.isSymbolicLink(existing.toPath())) {
+                    failure = DownloadFailure.STORAGE;
+                    return false;
+                }
+                if (com.theskyc.nreader.files.DownloadIntegrity.isReadablePage(existing)) {
+                    failure = DownloadFailure.NONE;
+                    return true;
+                }
+                if (existing != null) filePath = existing;
+            } catch (IllegalArgumentException | SecurityException unavailable) {
+                failure = DownloadFailure.STORAGE;
+                return false;
+            }
         }
         if (Files.isSymbolicLink(filePath.toPath())) {
             failure = DownloadFailure.STORAGE;
@@ -1600,6 +1712,23 @@ public class GalleryDownloaderV2 {
             }
             try {
                 if (repairPages != null) {
+                    if (repairTarget != null && !repairTarget.isCurrent()) {
+                        failure = DownloadFailure.STORAGE;
+                        return false;
+                    }
+                    PageFile current = new GalleryFolder(folder).getPage(page.page);
+                    if (current != null && Files.isSymbolicLink(current.toPath())) {
+                        failure = DownloadFailure.STORAGE;
+                        return false;
+                    }
+                    if (com.theskyc.nreader.files.DownloadIntegrity.isReadablePage(current)) {
+                        failure = DownloadFailure.NONE;
+                        return true;
+                    }
+                    if (current != null && !current.equals(filePath)) {
+                        failure = DownloadFailure.STORAGE;
+                        return false;
+                    }
                     Files.move(temporaryFile.toPath(), filePath.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 } else {
                     Files.move(temporaryFile.toPath(), filePath.toPath());
@@ -1611,7 +1740,7 @@ public class GalleryDownloaderV2 {
                 }
                 failure = DownloadFailure.STORAGE;
                 return false;
-            } catch (IOException exception) {
+            } catch (IOException | IllegalArgumentException | SecurityException exception) {
                 failure = DownloadFailure.STORAGE;
                 return false;
             }
@@ -1666,6 +1795,7 @@ public class GalleryDownloaderV2 {
         if (Global.DOWNLOADFOLDER == null) throw new IOException("Download storage is unavailable");
         Path root = Global.DOWNLOADFOLDER.getCanonicalFile().toPath();
         if (repairFolder != null) {
+            if (repairTarget != null && !repairTarget.isCurrent()) throw new IOException("Repair target changed");
             Path target = repairFolder.getCanonicalFile().toPath();
             if (Files.isSymbolicLink(repairFolder.toPath()) || !target.startsWith(root) || target.equals(root) || !repairFolder.isDirectory()
                 || !new File(repairFolder, "." + id).isFile()) throw new IOException("Repair target is unavailable");

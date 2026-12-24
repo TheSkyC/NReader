@@ -19,4 +19,8 @@
     <string name="cover_archive_transferring">ZIP をダウンロード中</string>
     <string name="cover_archive_validating">ZIP を検証中</string>
     <string name="cover_archive_publishing">ページを保存中</string>
+    <string name="cover_local_favorite_selected">ローカルのお気に入りに登録済み</string>
+    <string name="cover_local_favorite_unselected">ローカルのお気に入りに未登録</string>
+    <string name="cover_online_favorite_selected">オンラインのお気に入りに登録済み</string>
+    <string name="cover_online_favorite_unselected">オンラインのお気に入りに未登録</string>
 </resources>

@@ -1,3 +1,4 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components.classes;
 
 import android.content.Context;
@@ -6,6 +7,7 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
@@ -14,6 +16,9 @@ import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagCatalog;
 
 public class Bookmark {
+    private static final int[] TAG_TYPE_LABELS = {R.string.unknown, R.string.parodies,
+        R.string.characters, R.string.tags, R.string.artists, R.string.groups,
+        R.string.languages, R.string.categories};
     public final String url;
     public final int page, tag;
     private final ApiRequestType requestType;
@@ -59,6 +64,27 @@ public class Bookmark {
 
     public void deleteBookmark() {
         Queries.BookmarkTable.deleteBookmark(url);
+    }
+
+    @NonNull
+    public String getDisplayName(Context context) {
+        if (requestType == ApiRequestType.BYTAG && tagVal != null) {
+            int typeId = tagVal.getType().getId();
+            int label = typeId > 0 && typeId < TAG_TYPE_LABELS.length
+                ? TAG_TYPE_LABELS[typeId] : R.string.unknown;
+            return context.getString(R.string.search_selected_filter,
+                context.getString(label), tagVal.getName());
+        }
+        if (requestType == ApiRequestType.FAVORITE)
+            return context.getString(R.string.online_favorite_manga);
+        if (requestType == ApiRequestType.BYALL)
+            return context.getString(R.string.bookmark_home);
+        if (requestType == ApiRequestType.BYSEARCH || requestType == ApiRequestType.BYTAG) {
+            String query = getSearchQuery();
+            if (query != null && !query.trim().isEmpty()) return query;
+            if (requestType == ApiRequestType.BYSEARCH) return context.getString(R.string.search);
+        }
+        return context.getString(R.string.search_bookmark_unavailable);
     }
 
     @NonNull

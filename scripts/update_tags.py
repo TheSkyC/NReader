@@ -35,6 +35,7 @@ TRANSACTION = ".tag-catalog-transaction.json"
 TRANSACTION_FILES = ("tagsPretty.json", "tags.json", "tagsVersion")
 COUNT_CHANGE_PERCENT = 10
 MIN_RETAINED_PERCENT = 90
+MIN_IDS_FOR_PERCENT_COVERAGE = 10
 
 
 class CatalogSnapshotChanged(ValueError):
@@ -110,11 +111,16 @@ def read_retry_delay(value: str | None) -> float:
 def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> dict[int, TagInfo]:
     observed = {}
     known_by_type = Counter(tag.category for tag in previous.values())
+    active_by_type = Counter(tag.category for tag in previous.values() if tag.amount > 0)
     for name, category in TAG_TYPES:
+        known = known_by_type[category]
+        active = active_by_type[category]
         for attempt in range(1, MAX_SNAPSHOT_ATTEMPTS + 1):
             type_observed = {}
             page_count = None
+            page_size = None
             matched = 0
+            matched_active = 0
             try:
                 for page in range(1, MAX_PAGES + 1):
                     result = get_page(f"tags/{name}?page={page}&per_page={PAGE_SIZE}")
@@ -126,14 +132,22 @@ def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> di
                             f"Inconsistent page count for {name}: page {page}, "
                             f"previously {page_count}, now {advertised}")
                     page_count = advertised
+                    advertised_page_size = result.get("per_page", PAGE_SIZE)
+                    if type(advertised_page_size) is not int or not 1 <= advertised_page_size <= MAX_ROWS:
+                        raise ValueError(f"Invalid page size for {name} page {page}: {advertised_page_size}")
+                    if page_size is not None and page_size != advertised_page_size:
+                        raise CatalogSnapshotChanged(
+                            f"Inconsistent page size for {name}: page {page}, "
+                            f"previously {page_size}, now {advertised_page_size}")
+                    page_size = advertised_page_size
                     rows = result.get("result")
-                    if not isinstance(rows, list) or len(rows) > PAGE_SIZE:
+                    if not isinstance(rows, list) or len(rows) > page_size:
                         raise ValueError(f"Invalid tag API result for {name} page {page}")
-                    if (not rows or (page < page_count and len(rows) != PAGE_SIZE)):
+                    if (not rows or (page < page_count and len(rows) != page_size)):
                         row_count = str(len(rows))
                         raise CatalogSnapshotChanged(
                             f"Incomplete page for {name}: page {page} of {page_count}, "
-                            f"received {row_count} rows (requested {PAGE_SIZE})")
+                            f"received {row_count} rows (expected {page_size})")
                     for row in rows:
                         if not isinstance(row, dict) or not {"id", "name", "count"} <= row.keys():
                             raise ValueError(f"Invalid tag API row in {name} page {page}")
@@ -148,12 +162,19 @@ def collect(get_page: Callable[[str], dict], previous: dict[int, TagInfo]) -> di
                             if prior.category != tag.category:
                                 raise ValueError(f"Catalog type changed for tag ID {tag.id_}")
                             matched += 1
+                            if prior.amount > 0:
+                                matched_active += 1
                         type_observed[tag.id_] = tag
                     if page == page_count:
                         break
-                if matched * 100 < known_by_type[category] * MIN_RETAINED_PERCENT:
+                if (known > 0 and matched == 0
+                        or known >= MIN_IDS_FOR_PERCENT_COVERAGE
+                        and matched * 100 < known * MIN_RETAINED_PERCENT):
                     raise CatalogSnapshotChanged(
-                        f"Too many known {name} IDs missing: {matched}/{known_by_type[category]} retained")
+                        f"Too many known {name} IDs missing: {matched}/{known} retained")
+                if known < MIN_IDS_FOR_PERCENT_COVERAGE and matched_active < active:
+                    raise CatalogSnapshotChanged(
+                        f"Known {name} IDs with nonzero prior counts missing: {matched_active}/{active} retained")
             except CatalogSnapshotChanged as error:
                 if attempt == MAX_SNAPSHOT_ATTEMPTS:
                     raise ValueError(

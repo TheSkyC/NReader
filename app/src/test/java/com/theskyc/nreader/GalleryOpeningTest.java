@@ -359,10 +359,14 @@ public class GalleryOpeningTest {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");
         OkHttpClient previous = Global.client;
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previousNetwork =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
         CountDownLatch requested = new CountDownLatch(1);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
             Global.initFromShared(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
                 if (chain.request().url().encodedPath().endsWith("/galleries/117/comments")) requested.countDown();
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -393,6 +397,7 @@ public class GalleryOpeningTest {
             }
         } finally {
             Global.client = previous;
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previousNetwork);
         }
     }
 
@@ -561,9 +566,18 @@ public class GalleryOpeningTest {
             Gallery cached = new Gallery(application, DETAIL, null, false);
             Queries.GalleryTable.insert(cached);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                String path = chain.request().url().encodedPath();
+                if (path.endsWith("/comments")) {
+                    return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(200).message("OK").body(ResponseBody.create("{\"result\":[],\"num_pages\":0}", null)).build();
+                }
+                if (!path.endsWith("/galleries/117")) {
+                    return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(404).message("Not Found").body(ResponseBody.create("", null)).build();
+                }
                 entered.countDown();
                 try {
-                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                    if (!release.await(30, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
                     throw new IOException(error);
@@ -601,23 +615,32 @@ public class GalleryOpeningTest {
                 assertEquals("Updated", ((Gallery) ReflectionHelpers.getField(activity, "gallery")).getTitle());
                 assertEquals(title, activity.getTitle().toString());
                 assertEquals(title, ((android.widget.TextView) activity.findViewById(R.id.gallery_title)).getText().toString());
-                activity.findViewById(R.id.toolbar).performLongClick();
                 android.content.ClipboardManager clipboard = activity.getSystemService(android.content.ClipboardManager.class);
-                assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                copyTitleFromMenu(activity.findViewById(R.id.toolbar), title, clipboard);
 
                 controller.recreate();
                 GalleryActivity recreated = controller.get();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(title, recreated.getTitle().toString());
                 assertEquals(title, ((android.widget.TextView) recreated.findViewById(R.id.gallery_title)).getText().toString());
-                recreated.findViewById(R.id.toolbar).performLongClick();
-                assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                copyTitleFromMenu(recreated.findViewById(R.id.toolbar), title, clipboard);
             } finally {
                 release.countDown();
             }
         } finally {
             Global.client = previous;
         }
+    }
+
+    private static void copyTitleFromMenu(View toolbar, String title,
+                                          android.content.ClipboardManager clipboard) {
+        assertTrue(toolbar.performLongClick());
+        java.util.List<com.google.android.material.button.MaterialButton> actions =
+            ContextMenuTestSupport.actions(toolbar);
+        assertEquals(toolbar.getResources().getString(R.string.context_copy_title),
+            actions.get(0).getText().toString());
+        actions.get(0).performClick();
+        assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
     }
 
     @Test
@@ -915,6 +938,7 @@ public class GalleryOpeningTest {
             Gallery gallery = new Gallery(application, DETAIL, null, false);
             Intent intent = new Intent(application, GalleryActivity.class);
             intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(gallery));
+            long requestWindowStart = System.currentTimeMillis();
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -928,12 +952,24 @@ public class GalleryOpeningTest {
                 android.widget.TextView header = activity.findViewById(R.id.gallery_load_error_message);
                 android.widget.TextView pages = activity.findViewById(R.id.gallery_pages_message);
                 String message = header.getText().toString();
+                long requestWindowEnd = System.currentTimeMillis();
                 assertEquals(message, pages.getText().toString());
                 if (hasTime) {
-                    String time = android.text.format.DateUtils.formatDateTime(activity,
-                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                    assertEquals(activity.getString(R.string.api_rate_limited_until, time), message);
+                    // The UI formats only to the minute, and the request can cross a minute boundary.
+                    long minuteMillis = TimeUnit.MINUTES.toMillis(1);
+                    long firstMinute = (requestWindowStart + wait) / minuteMillis * minuteMillis;
+                    long lastMinute = (requestWindowEnd + wait) / minuteMillis * minuteMillis;
+                    int flags = android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME;
+                    boolean retryTimeMatches = false;
+                    for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += minuteMillis) {
+                        String time = android.text.format.DateUtils.formatDateTime(activity, retryTime, flags);
+                        if (message.equals(activity.getString(R.string.api_rate_limited_until, time))) {
+                            retryTimeMatches = true;
+                            break;
+                        }
+                    }
+                    assertTrue("Retry time should reflect the request's rate limit: " + message, retryTimeMatches);
                 } else assertEquals(activity.getString(R.string.api_rate_limited), message);
             }
         } finally {

@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.api.ApiRateLimitException;
+import com.theskyc.nreader.api.OnlineTagClient;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 
 import okhttp3.Request;
+import okhttp3.Call;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
@@ -34,6 +36,12 @@ public class LoadTags extends Thread {
     private static final long MAX_RESPONSE_BYTES = 2L * 1024 * 1024;
     private final Context context;
     private final Completion completion;
+    private String expectedIdentity;
+    private long expectedGeneration;
+    private long expectedRestoreGeneration;
+    private boolean scoped;
+    private volatile boolean canceled;
+    private volatile Call requestCall;
 
     public interface Completion {
         void onComplete(boolean successful, @Nullable ApiRateLimitException rateLimit);
@@ -46,6 +54,26 @@ public class LoadTags extends Thread {
     public LoadTags(@NonNull Context context, Completion completion) {
         this.context = context.getApplicationContext();
         this.completion = completion;
+    }
+
+    public LoadTags(@NonNull Context context, String identity, long generation, long restoreGeneration,
+                    Completion completion) {
+        this(context, completion);
+        expectedIdentity = identity;
+        expectedGeneration = generation;
+        expectedRestoreGeneration = restoreGeneration;
+        scoped = true;
+    }
+
+    public void cancelRequest() {
+        canceled = true;
+        Call call = requestCall;
+        if (call != null) call.cancel();
+    }
+
+    private boolean current() {
+        return !canceled && (!scoped || OnlineTagClient.isCurrent(context, expectedIdentity,
+            expectedGeneration, expectedRestoreGeneration));
     }
 
     static List<Tag> parse(@NonNull String json) throws IOException {
@@ -83,8 +111,8 @@ public class LoadTags extends Thread {
 
     @Override
     public void run() {
-        String identity = AuthStore.activeIdentity(context);
-        if (identity == null) {
+        String identity = scoped ? expectedIdentity : AuthStore.activeIdentity(context);
+        if (identity == null || !current()) {
             if (completion != null) completion.onComplete(false, null);
             return;
         }
@@ -97,14 +125,17 @@ public class LoadTags extends Thread {
         ApiRateLimitException rateLimit = null;
         try {
             Request request = new Request.Builder().url(Utility.getAuthenticatedApiBaseUrl(context) + "blacklist")
-                .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(identity)).build();
-            try (Response response = Global.getClient(context).newCall(request).execute()) {
+                .tag(ApiAuthInterceptor.ExpectedIdentity.class,
+                    new ApiAuthInterceptor.ExpectedIdentity(identity, this::current)).build();
+            requestCall = Global.getClient(context).newCall(request);
+            if (!current()) requestCall.cancel();
+            try (Response response = requestCall.execute()) {
                 ResponseBody body = response.body();
                 if (!response.isSuccessful() || body == null) throw new IOException("Blacklist request failed");
                 if (body.contentLength() > MAX_RESPONSE_BYTES || body.source().request(MAX_RESPONSE_BYTES + 1))
                     throw new IOException("Blacklist response too large");
                 List<Tag> tags = parse(body.source().readUtf8());
-                successful = Login.replaceOnlineTags(context, identity, revision, tags);
+                successful = current() && Login.replaceOnlineTags(context, identity, revision, tags);
             }
         } catch (ApiRateLimitException exception) {
             rateLimit = exception;

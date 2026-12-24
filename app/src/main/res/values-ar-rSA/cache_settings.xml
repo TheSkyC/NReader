@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">صفحات مخبأة عُرضت بعد فشل التحديث: %1$d.</string>
+    <string name="summary_cached_fallbacks">مرات فشل التحديث التي استمر فيها عرض المحتوى المخزّن مؤقتًا: %1$d.</string>
     <string name="title_managed_cache_usage">استخدام ذاكرة التخزين المؤقت المُدارة</string>
     <string name="managed_cache_usage_checking">جارٍ حساب استخدام ذاكرة التخزين المؤقت…</string>
-    <string name="summary_managed_cache_usage">إجمالي استخدام ذاكرة التخزين المؤقت المُدارة %1$s</string>
+    <string name="summary_managed_cache_usage">إجمالي استخدام ذاكرة التخزين المؤقت المُدارة: %1$s</string>
     <string name="cache_clear_never">لم يتم المسح مطلقًا</string>
     <string name="cache_clear_just_now">الآن</string>
-    <string name="summary_cache_last_cleared">آخر: %1$s</string>
+    <string name="summary_cache_last_cleared">آخر مسح: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">آخر مسح كامل: %1$s</string>
     <string name="managed_cache_usage_unavailable">تعذر قياس بعض أحجام الذاكرة المؤقتة.</string>
     <string name="managed_cache_size_unavailable">غير متاح</string>
-    <string name="managed_cache_usage_details">الصور: %1$s\nقاعدة بيانات صفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات صفحات القارئ: %4$s\nتفاصيل المعارض: %6$s\nالإجمالي: %5$s</string>
+    <string name="managed_cache_usage_details">الصور: %1$s\nقاعدة بيانات قائمة المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات القارئ المحفوظة: %4$s\nتفاصيل المعارض: %6$s\nالإجمالي: %5$s</string>
     <string name="title_image_cache_quota">حد ذاكرة الصور المؤقتة</string>
-    <string name="summary_image_cache_quota">الحد: %1$s\nأعد التشغيل للتطبيق.</string>
+    <string name="summary_image_cache_quota">الحد: %1$s\nأعد تشغيل التطبيق لتطبيق التغيير.</string>
     <string name="image_cache_default_quota">250 MiB</string>
     <string name="clear_image_cache">مسح ذاكرة الصور المؤقتة</string>
     <string name="message_clear_image_cache">سيتم مسح الصور المخزنة مؤقتًا فقط. ستبقى المعارض المنزلة وبيانات الاستعادة.</string>
@@ -27,7 +28,7 @@
     <string name="online_favorite_cache_showing">عرض المفضلة المحفوظة من %1$s أثناء التحديث</string>
     <string name="online_favorite_cache_showing_stale">عرض صفحة المفضلة الأقدم المحفوظة في %1$s أثناء التحديث</string>
     <string name="online_favorite_cache_refresh_failed">تعذر تحديث المفضلة. يتم عرض النتائج المحفوظة.</string>
-    <string name="title_online_favorite_state_limit">حد حالات المفضلة عبر الإنترنت</string>
+    <string name="title_online_favorite_state_limit">حد ذاكرة حالة المفضلة المؤقتة</string>
     <string name="summary_online_favorite_state_limit">الحد الأقصى للحالات المؤكدة لهذا الحساب هو %1$s. تُزال الحالات الأقل استخدامًا مؤخرًا أولاً.</string>
     <string name="online_favorite_state_limit_default">٥١٢ حالة</string>
     <string-array name="online_favorite_state_limit_entries">
@@ -51,8 +52,8 @@
     <string name="title_online_favorite_page_metrics">نشاط ذاكرة صفحات المفضلة</string>
     <string name="online_favorite_page_metrics_checking">جارٍ تحميل إحصاءات الذاكرة المؤقتة…</string>
     <string name="online_favorite_page_metrics_unavailable">إحصاءات ذاكرة صفحات المفضلة غير متاحة.</string>
-    <string name="summary_online_favorite_page_metrics">جميع الحسابات على هذا الجهاز: الإصابات %1$d، الإخفاقات %2$d (معدل الإصابة %3$s)؛ التحديثات الناجحة %4$d، الفاشلة %5$d؛ الصفحات المحذوفة %6$d.</string>
-    <string name="summary_online_favorite_page_metrics_empty">لا توجد قراءات مخبأة بعد. التحديثات الناجحة %1$d، الفاشلة %2$d؛ الصفحات المحذوفة %3$d.</string>
+    <string name="summary_online_favorite_page_metrics">جميع الحسابات على هذا الجهاز: طلبات أُجيبت من الذاكرة المؤقتة %1$d، وطلبات لم تجد بيانات مخزنة %2$d (نسبة الإجابة من الذاكرة %3$s)؛ التحديثات الناجحة %4$d، والفاشلة %5$d؛ الصفحات المحذوفة من الذاكرة %6$d.</string>
+    <string name="summary_online_favorite_page_metrics_empty">لم تُقرأ أي بيانات من الذاكرة المؤقتة بعد. التحديثات الناجحة %1$d، والفاشلة %2$d؛ الصفحات المحذوفة من الذاكرة %3$d.</string>
     <string name="clear_online_favorite_pages">مسح صفحات المفضلة المخزنة</string>
     <string name="message_clear_online_favorite_pages">هل تريد إزالة صفحات قائمة المفضلة المحفوظة للحساب الحالي؟ ستبقى حالات المفضلة والحسابات الأخرى.</string>
     <string name="online_favorite_pages_cleared">تم مسح صفحات المفضلة</string>
@@ -72,14 +73,14 @@
     <string name="title_search_page_metrics">نشاط ذاكرة صفحات التصفح</string>
     <string name="search_page_metrics_checking">جارٍ تحميل نشاط ذاكرة التصفح…</string>
     <string name="search_page_metrics_unavailable">تعذر عرض نشاط ذاكرة صفحات التصفح.</string>
-    <string name="summary_search_page_metrics">على هذا الجهاز: إصابات التخزين المؤقت %1$d، حالات عدم إصابة %2$d (%3$s)؛ تحديثات ناجحة %4$d، فاشلة %5$d؛ صفحات محذوفة %6$d.</string>
-    <string name="summary_search_page_metrics_empty">لا توجد قراءات بعد. تحديثات ناجحة %1$d، فاشلة %2$d؛ صفحات محذوفة %3$d.</string>
+    <string name="summary_search_page_metrics">على هذا الجهاز: طلبات أُجيبت من الذاكرة المؤقتة %1$d، وطلبات لم تجد بيانات مخزنة %2$d (نسبة الإجابة من الذاكرة %3$s)؛ التحديثات الناجحة %4$d، والفاشلة %5$d؛ الصفحات المحذوفة من الذاكرة %6$d.</string>
+    <string name="summary_search_page_metrics_empty">لم تُقرأ أي بيانات من الذاكرة المؤقتة بعد. التحديثات الناجحة %1$d، والفاشلة %2$d؛ الصفحات المحذوفة من الذاكرة %3$d.</string>
     <string name="clear_search_pages">مسح صفحات التصفح المخزنة</string>
-    <string name="message_clear_search_pages">إزالة كل صفحات نتائج التصفح المحفوظة على هذا الجهاز؟ ستبقى فئات التخزين الأخرى والمعارض التي تم تنزيلها.</string>
+    <string name="message_clear_search_pages">هل تريد إزالة الصفحة الرئيسية وصفحات الوسوم ونتائج البحث المخزنة مؤقتًا على هذا الجهاز؟ ستبقى فئات التخزين المؤقت الأخرى والمعارض المنزّلة محفوظة.</string>
     <string name="search_pages_cleared">تم مسح صفحات التصفح</string>
     <string name="search_pages_clear_failed">تعذر مسح صفحات التصفح</string>
     <string name="search_page_cache_showing">عرض نتائج التصفح المخزنة من %1$s أثناء التحديث</string>
-    <string name="search_page_cache_showing_stale">عرض نتائج تصفح مخزنة أقدم من %1$s أثناء التحديث</string>
+    <string name="search_page_cache_showing_stale">تُعرض نتائج تصفّح أقدم مخزنة بتاريخ %1$s أثناء التحديث.</string>
     <string name="search_page_cache_refresh_failed">تعذر تحديث نتائج التصفح. يتم عرض النتائج المحفوظة.</string>
     <string name="clear_managed_caches">مسح ذاكرات التخزين المُدارة</string>
     <string name="message_clear_managed_caches">هل تريد مسح ذاكرة التخزين المؤقت للصور وصفحات قوائم المفضلة وصفحات التصفح وتفاصيل المعارض ولقطات القارئ على هذا الجهاز؟ قد يتم تخطي لقطات القارئ قيد الاستخدام. ستبقى التنزيلات وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدّم القراءة والإشارات المرجعية محفوظة.</string>
@@ -101,8 +102,8 @@
     <string name="title_gallery_detail_metrics">نشاط تخزين تفاصيل المعرض مؤقتًا</string>
     <string name="gallery_detail_metrics_checking">جارٍ تحميل نشاط تخزين تفاصيل المعرض مؤقتًا…</string>
     <string name="gallery_detail_metrics_unavailable">نشاط تخزين تفاصيل المعرض مؤقتًا غير متاح.</string>
-    <string name="summary_gallery_detail_metrics">إصابات %1$d، عدم إصابة %2$d (%3$s)؛ تحديثات ناجحة/فاشلة %4$d/%5$d؛ محذوف %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">لا قراءات؛ تحديثات ناجحة/فاشلة %1$d/%2$d؛ محذوف %3$d.</string>
+    <string name="summary_gallery_detail_metrics">طلبات أُجيبت من الذاكرة المؤقتة %1$d، وطلبات لم تجد بيانات مخزنة %2$d (%3$s)؛ التحديثات الناجحة %4$d، والفاشلة %5$d؛ السجلات المحذوفة من الذاكرة %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">لم تُقرأ أي بيانات من الذاكرة المؤقتة بعد. التحديثات الناجحة %1$d، والفاشلة %2$d؛ السجلات المحذوفة من الذاكرة %3$d.</string>
     <string name="clear_gallery_details">مسح تفاصيل المعارض المخزنة</string>
     <string name="message_clear_gallery_details">هل تريد مسح تفاصيل المعارض المخزنة مؤقتًا لجميع الحسابات والمصادر؟ ستبقى التنزيلات وتقدم القراءة والإشارات المرجعية والمفضلة محفوظة.</string>
     <string name="gallery_details_cleared">تم مسح تفاصيل المعارض</string>
@@ -111,10 +112,10 @@
     <string name="settings_cache_management">إدارة ذاكرة التخزين المؤقت</string>
     <string name="summary_cache_management">اضبط الحدود وراجع الاستخدام وأدر المحتوى المحفوظ حسب الفئة.</string>
     <string name="settings_image_cache">ذاكرة الصور المؤقتة</string>
-    <string name="summary_image_cache_management">اضبط حد الصور وامسح الصور المحفوظة.</string>
+    <string name="summary_image_cache_management">اضبط حد ذاكرة الصور المؤقتة وامسح الصور المخزنة مؤقتًا.</string>
     <string name="settings_online_favorite_cache">ذاكرة المفضلة عبر الإنترنت</string>
     <string name="summary_online_favorite_cache_management">أدر بيانات حالة المفضلة المخزنة مؤقتًا وقوائم المفضلة على الإنترنت.</string>
-    <string name="summary_search_page_cache_management">أدر صفحات الرئيسية والوسوم ونتائج البحث المحفوظة.</string>
+    <string name="summary_search_page_cache_management">أدر الصفحات المخزنة مؤقتًا: الصفحة الرئيسية وصفحات الوسوم ونتائج البحث.</string>
     <string name="summary_gallery_detail_cache_management">أدر تفاصيل المعارض التي تصفّحتها مؤخرًا والمحفوظة في ذاكرة التخزين المؤقت.</string>
     <string name="cached_content_status_title">المحتوى المخزن مؤقتًا</string>
     <string name="cached_content_status_refreshing">جارٍ تحديث المحتوى المخزن مؤقتًا</string>

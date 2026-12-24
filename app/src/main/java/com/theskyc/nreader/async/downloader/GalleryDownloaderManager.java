@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.net.Uri;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.R;
@@ -16,13 +17,13 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.NotificationSettings;
 
 import java.util.ConcurrentModificationException;
-import java.util.Locale;
 
 public class GalleryDownloaderManager {
     private final int notificationId = NotificationSettings.getNotificationId();
     private final GalleryDownloaderV2 downloaderV2;
     private final Context context;
     private NotificationCompat.Builder notification;
+    private int archivePhaseLabel;
     private Gallery gallery;
 
     private final DownloadObserver observer = new DownloadObserver() {
@@ -36,8 +37,15 @@ public class GalleryDownloaderManager {
         @Override
         public void triggerUpdateProgress(GalleryDownloaderV2 downloader, int reach, int total) {
             setPercentage(reach, total);
-            if (downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP)
-                notification.setContentText(context.getString(downloader.getArchivePhaseLabelResource()));
+            if (downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP) {
+                int label = downloader.getArchivePhaseLabelResource();
+                if (label != archivePhaseLabel) {
+                    Context languageContext = ContextCompat.getContextForLanguage(context);
+                    notification.setContentTitle(languageContext.getString(R.string.downloading_format, gallery.getTitle()))
+                        .setContentText(languageContext.getString(label));
+                    archivePhaseLabel = label;
+                }
+            }
             notificationUpdate();
         }
 
@@ -50,7 +58,8 @@ public class GalleryDownloaderManager {
                 .setSilent(true)
                 .setAutoCancel(true)
                 .setSmallIcon(R.drawable.ic_check)
-                .setContentTitle(context.getString(R.string.completed_format, gallery.getTitle()))
+                .setContentTitle(ContextCompat.getContextForLanguage(context)
+                    .getString(R.string.completed_format, gallery.getTitle()))
                 .setContentIntent(createCompletionIntent(completionId));
             NotificationSettings.notify(context, completionId, completion.build());
             DownloadQueue.remove(downloader, false);
@@ -122,10 +131,12 @@ public class GalleryDownloaderManager {
     }
 
     private void prepareNotification() {
+        archivePhaseLabel = 0;
         notification = new NotificationCompat.Builder(context.getApplicationContext(), Global.CHANNEL_ID1);
         notification.setOnlyAlertOnce(true)
 
-            .setContentTitle(String.format(Locale.US, context.getString(R.string.downloading_format), gallery.getTitle()))
+            .setContentTitle(ContextCompat.getContextForLanguage(context)
+                .getString(R.string.downloading_format, gallery.getTitle()))
             .setProgress(gallery.getPageCount(), 0, false)
             .setSmallIcon(R.drawable.ic_file);
         setPercentage(0, 1);

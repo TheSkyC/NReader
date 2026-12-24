@@ -123,12 +123,14 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                     }
                 }
                 assertTrue(hasLabeledAction);
-                assertTrue(androidx.core.view.ViewCompat.performAccessibilityAction(photo,
-                    android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
-                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
+                assertEquals(View.GONE, activity.findViewById(R.id.reader_toolbar_container).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.master_layout).getVisibility());
                 assertTrue(androidx.core.view.ViewCompat.performAccessibilityAction(photo,
                     android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
                 assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
+                assertTrue(androidx.core.view.ViewCompat.performAccessibilityAction(photo,
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
             }
         }
     }
@@ -162,7 +164,7 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                 first.itemView.performClick();
                 assertTrue(androidx.core.view.ViewCompat.performAccessibilityAction(first.itemView,
                     android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
-                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
+                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
                 AtomicReference<Boolean> elapsed = new AtomicReference<>(false);
                 new android.os.Handler(Looper.getMainLooper()).postDelayed(
                     () -> elapsed.set(true), ViewConfiguration.getDoubleTapTimeout() + 50);
@@ -172,14 +174,14 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                     Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
                 }
                 assertTrue("Timed out waiting for the pending tap", elapsed.get());
-                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
+                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
                 assertTrue(androidx.core.view.ViewCompat.performAccessibilityAction(first.itemView,
                     android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
-                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
+                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
                 list.setAdapter(null);
                 androidx.core.view.ViewCompat.performAccessibilityAction(first.itemView,
                     android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
-                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
+                assertTrue(ReflectionHelpers.getField(activity, "isHidden"));
             }
         }
     }
@@ -204,7 +206,9 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                 OnViewTapListener tap = ReflectionHelpers.getField(photo.getAttacher(), "mViewTapListener");
                 assertNotNull(tap);
                 tap.onViewTap(photo, 150, 250);
-                assertTrue(ReflectionHelpers.getField(restored, "isHidden"));
+                assertFalse(ReflectionHelpers.getField(restored, "isHidden"));
+                controller.recreate();
+                assertFalse(ReflectionHelpers.getField(controller.get(), "isHidden"));
             }
         }
     }

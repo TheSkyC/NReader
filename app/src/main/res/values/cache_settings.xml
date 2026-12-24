@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Cached pages retained after refresh failure: %1$d.</string>
+    <string name="summary_cached_fallbacks">Refresh failures that kept showing cached content: %1$d.</string>
     <string name="preference_key_managed_cache_usage" translatable="false">managed_cache_usage</string>
     <string name="title_managed_cache_usage">Managed cache usage</string>
     <string name="managed_cache_usage_checking">Calculating cache usage…</string>
     <string name="summary_managed_cache_usage">%1$s across managed caches</string>
     <string name="cache_clear_never">Never cleared</string>
     <string name="cache_clear_just_now">Just now</string>
-    <string name="summary_cache_last_cleared">Last: %1$s</string>
+    <string name="summary_cache_last_cleared">Last cleared: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Last full cleanup: %1$s</string>
     <string name="managed_cache_usage_unavailable">Some cache sizes are unavailable.</string>
     <string name="managed_cache_size_unavailable">Unavailable</string>
-    <string name="managed_cache_usage_details">Images: %1$s\nFavorite list database: %2$s\nSearch pages: %3$s\nReader snapshots: %4$s\nGallery details: %6$s\nTotal: %5$s</string>
+    <string name="managed_cache_usage_details">Images: %1$s\nFavorite list database: %2$s\nBrowse pages: %3$s\nReader snapshots: %4$s\nGallery details: %6$s\nTotal: %5$s</string>
     <string name="preference_key_image_cache_quota" translatable="false">image_cache_quota</string>
     <string name="title_image_cache_quota">Image cache limit</string>
     <string name="summary_image_cache_quota">Maximum: %1$s\nRestart to apply.</string>
@@ -29,7 +30,7 @@
     <string name="online_favorite_state_limit_default">512 states</string>
     <string name="title_online_favorite_state_usage">Cached favorite states</string>
     <string name="summary_online_favorite_state_usage">States in memory: %1$d\nSaved for this account: %2$d (JSON data: %3$s)</string>
-    <string name="online_favorite_state_usage_no_account">Log in to view favorite status cache usage.</string>
+    <string name="online_favorite_state_usage_no_account">Sign in to view favorite status cache usage.</string>
     <string name="online_favorite_state_usage_unavailable">Favorite status cache usage unavailable.</string>
     <string name="online_favorite_cache_showing">Showing cached favorites from %1$s while refreshing</string>
     <string name="online_favorite_cache_showing_stale">Showing an older saved favorites page from %1$s while refreshing</string>
@@ -48,7 +49,7 @@
     <string name="title_online_favorite_page_usage">Cached favorite list pages</string>
     <string name="online_favorite_page_usage_checking">Checking the current account cache…</string>
     <string name="online_favorite_page_usage_unavailable">Favorite list cache usage unavailable</string>
-    <string name="online_favorite_page_no_account">Log in to view favorite pages for this account.</string>
+    <string name="online_favorite_page_no_account">Sign in to view favorite pages for this account.</string>
     <string name="online_favorite_page_never_synced">Never synced</string>
     <string name="summary_online_favorite_page_usage">Pages cached for current account: %1$d (%2$s). Last synced: %3$s.</string>
     <string name="title_online_favorite_page_metrics">Favorite page cache activity</string>
@@ -103,8 +104,8 @@
     <string name="title_gallery_detail_metrics">Detail cache activity</string>
     <string name="gallery_detail_metrics_checking">Loading detail cache activity…</string>
     <string name="gallery_detail_metrics_unavailable">Detail cache activity unavailable.</string>
-    <string name="summary_gallery_detail_metrics">Hits %1$d, misses %2$d (%3$s); successful refreshes %4$d, failed refreshes %5$d; evicted entries %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">No reads; successful refreshes %1$d, failed refreshes %2$d; evicted entries %3$d.</string>
+    <string name="summary_gallery_detail_metrics">Cache hits: %1$d, misses: %2$d (hit rate: %3$s); successful refreshes: %4$d, failed refreshes: %5$d; evicted entries: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">No cache reads yet. Successful refreshes: %1$d, failed refreshes: %2$d; evicted entries: %3$d.</string>
     <string name="clear_gallery_details">Clear cached gallery details</string>
     <string name="message_clear_gallery_details">Clear cached gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorites are kept.</string>
     <string name="gallery_details_cleared">Gallery details cleared</string>
@@ -188,7 +189,7 @@
     <string name="settings_cache_management">Cache management</string>
     <string name="summary_cache_management">Set limits, review usage, and manage saved content by category.</string>
     <string name="settings_image_cache">Image cache</string>
-    <string name="summary_image_cache_management">Set the image cache limit and clear saved images.</string>
+    <string name="summary_image_cache_management">Set the image cache limit and clear cached images.</string>
     <string name="settings_online_favorite_cache">Online favorite cache</string>
     <string name="summary_online_favorite_cache_management">Manage cached favorite status and online favorites lists.</string>
     <string name="summary_search_page_cache_management">Manage saved home, tag, and search result pages.</string>

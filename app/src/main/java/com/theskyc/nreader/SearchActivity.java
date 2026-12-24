@@ -2,6 +2,7 @@ package com.theskyc.nreader;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.database.sqlite.SQLiteException;
 import android.icu.text.MeasureFormat;
@@ -9,12 +10,19 @@ import android.icu.util.Measure;
 import android.icu.util.MeasureUnit;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextWatcher;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
@@ -42,6 +50,7 @@ import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.components.TagSuggestion;
 import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
@@ -62,26 +71,85 @@ import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class SearchActivity extends GeneralActivity {
+    private static final TagType[] CANDIDATE_TYPES = {
+        TagType.TAG, TagType.ARTIST, TagType.CHARACTER, TagType.PARODY, TagType.GROUP
+    };
+    private static final String HIDDEN_CANDIDATES = "hidden_candidates";
+    private static final ConcurrentHashMap<CandidateCacheKey, CandidateSnapshot> CANDIDATE_CACHE =
+        new ConcurrentHashMap<>();
+    private static final Object CANDIDATE_CACHE_LOCK = new Object();
+    private static long candidateCacheGeneration;
+
+    private static final class CandidateCacheKey {
+        private final TagType type;
+        private final int limit;
+        private final Locale locale;
+
+        private CandidateCacheKey(TagType type, int limit, Locale locale) {
+            this.type = type;
+            this.limit = limit;
+            this.locale = locale;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof CandidateCacheKey)) return false;
+            CandidateCacheKey key = (CandidateCacheKey) other;
+            return limit == key.limit && type.equals(key.type) && locale.equals(key.locale);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(type, limit, locale);
+        }
+    }
+
+    private static final class CandidateSnapshot {
+        private final List<Tag> candidates;
+        private final Map<Integer, String> displayNames;
+
+        private CandidateSnapshot(List<Tag> candidates, Map<Integer, String> displayNames) {
+            this.candidates = copyTags(candidates);
+            this.displayNames = Collections.unmodifiableMap(new HashMap<>(displayNames));
+        }
+
+        private List<Tag> copyCandidates() {
+            return copyTags(candidates);
+        }
+
+        private static List<Tag> copyTags(List<Tag> tags) {
+            ArrayList<Tag> copies = new ArrayList<>(tags.size());
+            for (Tag tag : tags) {
+                copies.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
+            }
+            return copies;
+        }
+    }
+
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
     }
@@ -91,12 +159,26 @@ public class SearchActivity extends GeneralActivity {
     static final String ACCOUNT_TAGS_EXPECTED_EXTRA = ".SEARCH_ACCOUNT_TAGS_EXPECTED";
     static final String INITIAL_QUERY_EXTRA = ".SEARCH_INITIAL_QUERY";
     static final String FOCUS_SEARCH_EXTRA = ".SEARCH_FOCUS";
+    static final String BROWSED_TAG_EXTRA = ".SEARCH_BROWSED_TAG";
+    static final String INITIAL_TAGS_EXTRA = ".SEARCH_INITIAL_TAGS";
+    static final String SORT_EXTRA = ".SEARCH_SORT";
+    static final String MANUAL_TAG_IDS_EXTRA = ".SEARCH_MANUAL_TAG_IDS";
+    static final String LOCAL_RULE_IDS_EXTRA = ".SEARCH_LOCAL_RULE_IDS";
+    private static final String EDIT_SEARCH_EXTRA = ".SEARCH_EDIT";
+    private static final String USE_ACCOUNT_RULES_EXTRA = ".SEARCH_USE_ACCOUNT_RULES";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
     private Ranges ranges = new Ranges();
     private final ArrayList<ChipTag> tags = new ArrayList<>();
     private final ArrayList<ChipTag> onlineChips = new ArrayList<>();
     private final ArrayList<ChipTag> onlineMergedChips = new ArrayList<>();
+    private final Set<Integer> onlineRuleIds = new HashSet<>();
+    private final Map<ChipTag, Integer> candidateRanks = new HashMap<>();
+    private final Map<TagType, Integer> requestedCandidateLimits = new HashMap<>();
+    private final Map<TagType, Integer> loadedCandidateLimits = new HashMap<>();
+    private final Map<CandidateCacheKey, CandidateRequest> candidateRequests = new HashMap<>();
+    private final Set<ChipTag> localRuleChips = new HashSet<>();
+    private final Set<String> hiddenCandidates = new HashSet<>();
     private final Set<Integer> manualTagDecisions = new HashSet<>();
     private String onlineChipsIdentity;
     private long onlineChipsRevision = -1;
@@ -115,12 +197,39 @@ public class SearchActivity extends GeneralActivity {
     private TagEntryDialog tagEntry;
     private final ExecutorService tagLoader = Executors.newSingleThreadExecutor();
     private long tagLabelGeneration;
-    private ArrayList<Tag> restoredTags;
-    private boolean[] restoredExpandedGroups;
+    private boolean restoredDraft;
     private int restoredScrollY;
     private boolean groupsPopulated;
     private boolean filtersVisible;
+    private int activeFilterCount;
     private boolean showAllSelected;
+    private boolean rulesExpanded;
+    private boolean useAccountRules;
+    private SortType sortType;
+    private TagType candidateType = TagType.TAG;
+    private int candidateLimit;
+
+    private static final class CandidateRequest {
+        private final long generation;
+        private final Future<CandidateSnapshot> future;
+
+        private CandidateRequest(long generation, Future<CandidateSnapshot> future) {
+            this.generation = generation;
+            this.future = future;
+        }
+    }
+
+    public static Intent editorIntent(Context context, String query, ArrayList<Tag> tags,
+                                      @Nullable Ranges ranges, SortType sort, boolean useAccountRules) {
+        String prefix = context.getPackageName();
+        return new Intent(context, SearchActivity.class)
+            .putExtra(prefix + EDIT_SEARCH_EXTRA, true)
+            .putExtra(prefix + INITIAL_QUERY_EXTRA, query)
+            .putParcelableArrayListExtra(prefix + INITIAL_TAGS_EXTRA, tags)
+            .putExtra(prefix + ".RANGES", ranges)
+            .putExtra(prefix + SORT_EXTRA, sort.getUrlAddition())
+            .putExtra(prefix + USE_ACCOUNT_RULES_EXTRA, useAccountRules);
+    }
 
     public void setQuery(String str, boolean submit) {
         runOnUiThread(() -> {
@@ -139,27 +248,57 @@ public class SearchActivity extends GeneralActivity {
         super.onCreate(savedInstanceState);
         //Global.initActivity(this);
         setContentView(R.layout.activity_search);
+        String prefix = getPackageName();
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        loadHiddenCandidates(getPreferences(MODE_PRIVATE));
+        candidateLimit = Global.getSearchSuggestionLimit(this);
+        useAccountRules = getIntent().getBooleanExtra(prefix + USE_ACCOUNT_RULES_EXTRA, true);
+        boolean editingSearch = getIntent().getBooleanExtra(prefix + EDIT_SEARCH_EXTRA, false);
+        boolean pagesExpanded = savedInstanceState != null && savedInstanceState.getBoolean("search.pagesExpanded");
+        boolean uploadsExpanded = savedInstanceState != null && savedInstanceState.getBoolean("search.uploadsExpanded");
+        sortType = editingSearch
+            ? SortType.findFromAddition(getIntent().getStringExtra(prefix + SORT_EXTRA)) : Global.getSortType();
         restoreSearchExpanded = savedInstanceState != null
             ? savedInstanceState.getBoolean(STATE_SEARCH_VIEW_EXPANDED, false)
             : getIntent().getBooleanExtra(getPackageName() + FOCUS_SEARCH_EXTRA, false);
+        ArrayList<Tag> restoredTags;
+        int[] restoredLocalRuleIds;
+        boolean[] restoredExpandedGroups = null;
         if (savedInstanceState != null) {
             Ranges savedRanges = savedInstanceState.getParcelable("search.ranges");
             if (savedRanges != null) ranges = savedRanges;
             restoredTags = savedInstanceState.getParcelableArrayList("search.tags");
+            restoredLocalRuleIds = savedInstanceState.getIntArray("search.localRuleIds");
             restoredExpandedGroups = savedInstanceState.getBooleanArray(STATE_EXPANDED_GROUPS);
             restoredScrollY = savedInstanceState.getInt("search.scroll");
             filtersVisible = savedInstanceState.getBoolean("search.filtersVisible");
             showAllSelected = savedInstanceState.getBoolean("search.showAllSelected");
             advanced = savedInstanceState.getBoolean("search.advanced");
+            rulesExpanded = savedInstanceState.getBoolean("search.rulesExpanded");
+            candidateType = TagType.typeByName(savedInstanceState.getString("search.candidateType", "tag"));
+            sortType = SortType.findFromAddition(savedInstanceState.getString("search.sort"));
             int[] manualIds = savedInstanceState.getIntArray("search.manualIds");
             if (manualIds != null) for (int id : manualIds) manualTagDecisions.add(id);
+        } else {
+            restoredTags = getIntent().getParcelableArrayListExtra(prefix + INITIAL_TAGS_EXTRA);
+            restoredLocalRuleIds = getIntent().getIntArrayExtra(prefix + LOCAL_RULE_IDS_EXTRA);
+            int[] manualIds = getIntent().getIntArrayExtra(prefix + MANUAL_TAG_IDS_EXTRA);
+            if (manualIds != null) for (int id : manualIds) manualTagDecisions.add(id);
+            Ranges initialRanges = getIntent().getParcelableExtra(prefix + ".RANGES");
+            if (initialRanges != null) ranges = initialRanges;
+            filtersVisible = editingSearch;
+            advanced = editingSearch;
         }
+        restoredDraft = restoredTags != null;
         //init toolbar
         searchBar = findViewById(R.id.toolbar);
         setSupportActionBar(searchBar);
         assert getSupportActionBar() != null;
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(false);
+        searchBar.setNavigationIcon(R.drawable.ic_arrow_back);
+        searchBar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+        searchBar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
 
         inputMethodManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
 
@@ -186,7 +325,7 @@ public class SearchActivity extends GeneralActivity {
         }
         RecyclerView recyclerView = findViewById(R.id.recycler);
         findViewById(R.id.search_submit).setEnabled(false);
-        findViewById(R.id.search_clear_filters).setEnabled(false);
+        findViewById(R.id.search_clear_filters).setEnabled(restoredDraft);
         findViewById(R.id.search_submit).setOnClickListener(view -> {
             advanced = true;
             submitSearch(searchBar.getQuery().toString().trim(), false);
@@ -195,7 +334,14 @@ public class SearchActivity extends GeneralActivity {
             showAllSelected = !showAllSelected;
             updateFilterSummary();
         });
-        findViewById(R.id.search_active_filters).setOnClickListener(view -> setFiltersVisible(true));
+        findViewById(R.id.tag_add).setEnabled(false);
+        findViewById(R.id.tag_add).setOnClickListener(view -> loadTag(null));
+        findViewById(R.id.search_manage_candidates).setOnClickListener(view -> showCandidateSettings());
+        findViewById(R.id.search_account_filters).setOnClickListener(view -> {
+            rulesExpanded = !rulesExpanded;
+            updateFilterSummary();
+        });
+        findViewById(R.id.search_sort).setOnClickListener(view -> showSortOptions());
         findViewById(R.id.search_clear_filters).setOnClickListener(view ->
             new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.search_clear_filters)
@@ -227,13 +373,23 @@ public class SearchActivity extends GeneralActivity {
         for (TagType type : TagType.values) {
             if (type == TagType.UNKNOWN) continue;
             ChipGroup group = getGroup(type);
-            group.setVisibility(View.GONE);
+            boolean expanded = restoredExpandedGroups != null
+                && restoredExpandedGroups.length == groups.length && restoredExpandedGroups[type.getId()];
+            group.setVisibility(expanded ? View.VISIBLE : View.GONE);
             TextView header = groupHeaders[type.getId()];
             header.setOnClickListener(view -> {
-                group.setVisibility(group.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-                updateGroupHeader(type);
+                if (header instanceof Chip) {
+                    candidateType = type;
+                    updateCandidateVisibility();
+                    loadCandidates(type);
+                } else {
+                    toggleSection(header, group);
+                }
             });
         }
+        bindRangeToggle(R.id.search_pages_toggle, R.id.page_range, pagesExpanded);
+        bindRangeToggle(R.id.search_upload_toggle, R.id.upload_range, uploadsExpanded);
+        restoreDraftTags(restoredTags, restoredLocalRuleIds);
         updateFilterSummary();
         applyFilterVisibility();
         initRanges();
@@ -245,6 +401,12 @@ public class SearchActivity extends GeneralActivity {
 
 
         searchBar.getEditText().setOnEditorActionListener((textView, actionId, event) -> {
+            if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    submitSearchFromQuery(textView.getText());
+                }
+                return true;
+            }
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
                 submitSearchFromQuery(textView.getText());
                 return true;
@@ -254,13 +416,18 @@ public class SearchActivity extends GeneralActivity {
 
         populateGroup();
         TagTranslationCatalog.changes().observe(this, ignored -> {
+            clearCandidateCache();
+            for (CandidateRequest request : candidateRequests.values()) request.future.cancel(true);
+            candidateRequests.clear();
+            requestedCandidateLimits.clear();
             if (tagEntry != null) tagEntry.refreshSuggestions();
             refreshTagLabels();
+            scheduleCandidatePreload();
         });
         AuthStore.observeIdentityChanges(authObserver);
         Login.observeOnlineTags(authObserver);
         synchronizeOnlineSearchTags();
-        if (Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) loadOnlineSearchTags();
+        if (useAccountRules && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) loadOnlineSearchTags();
     }
 
     @Override
@@ -270,6 +437,10 @@ public class SearchActivity extends GeneralActivity {
             searchBar.show();
             restoreSearchExpanded = false;
         }
+        loadHiddenCandidates(getPreferences(MODE_PRIVATE));
+        candidateLimit = Global.getSearchSuggestionLimit(this);
+        updateCandidateVisibility();
+        if (groupsPopulated) loadCandidates(candidateType);
     }
 
     private void setSearchText(String query) {
@@ -291,29 +462,33 @@ public class SearchActivity extends GeneralActivity {
         outState.putBoolean("search.filtersVisible", filtersVisible);
         outState.putBoolean(STATE_SEARCH_VIEW_EXPANDED, restoreSearchExpanded || searchBar.isEditing());
         outState.putBoolean("search.showAllSelected", showAllSelected);
+        outState.putBoolean("search.rulesExpanded", rulesExpanded);
+        outState.putBoolean("search.pagesExpanded", findViewById(R.id.page_range).getVisibility() == View.VISIBLE);
+        outState.putBoolean("search.uploadsExpanded", findViewById(R.id.upload_range).getVisibility() == View.VISIBLE);
+        outState.putString("search.candidateType", candidateType.getSingle());
+        outState.putString("search.sort", sortType.getUrlAddition());
         outState.putString("search.query", searchBar.getQuery().toString());
         int[] manualIds = new int[manualTagDecisions.size()];
         int index = 0;
         for (int id : manualTagDecisions) manualIds[index++] = id;
         outState.putIntArray("search.manualIds", manualIds);
-        if (groupsPopulated) {
+        if (groupsPopulated || restoredDraft) {
             ArrayList<Tag> savedTags = new ArrayList<>();
             for (ChipTag chip : tags) {
-                if (onlineChips.contains(chip)) continue;
                 Tag tag = chip.getTag();
-                TagStatus status = onlineMergedChips.contains(chip) ? TagStatus.DEFAULT : tag.getStatus();
-                savedTags.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), status));
+                if (tag.getStatus() == TagStatus.DEFAULT || onlineChips.contains(chip)
+                    || onlineMergedChips.contains(chip)) continue;
+                savedTags.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
             }
             outState.putParcelableArrayList("search.tags", savedTags);
-            boolean[] expanded = new boolean[groups.length];
-            for (int i = 1; i < groups.length; i++) expanded[i] = groups[i].getVisibility() == View.VISIBLE;
-            outState.putBooleanArray(STATE_EXPANDED_GROUPS, expanded);
-            outState.putInt("search.scroll", ((NestedScrollView) findViewById(R.id.groups)).getScrollY());
-        } else {
-            outState.putParcelableArrayList("search.tags", restoredTags);
-            outState.putBooleanArray(STATE_EXPANDED_GROUPS, restoredExpandedGroups);
-            outState.putInt("search.scroll", restoredScrollY);
+            outState.putIntArray("search.localRuleIds",
+                localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray());
         }
+        boolean[] expanded = new boolean[groups.length];
+        for (int i = 1; i < groups.length; i++) expanded[i] = groups[i].getVisibility() == View.VISIBLE;
+        outState.putBooleanArray(STATE_EXPANDED_GROUPS, expanded);
+        outState.putInt("search.scroll", groupsPopulated
+            ? ((NestedScrollView) findViewById(R.id.groups)).getScrollY() : restoredScrollY);
     }
 
     static boolean onlineTagsReady(String appliedIdentity, long appliedRevision,
@@ -334,9 +509,9 @@ public class SearchActivity extends GeneralActivity {
             return;
         }
         removeStaleOnlineTags();
-        Login.OnlineTagScope scope = withoutOnlineTags ? null
+        Login.OnlineTagScope scope = withoutOnlineTags || !useAccountRules ? null
             : Login.currentOnlineTagScope(onlineChipsIdentity, onlineChipsRevision);
-        if (!withoutOnlineTags && scope == null && Login.wantsAccountTag()) {
+        if (useAccountRules && !withoutOnlineTags && scope == null && Login.wantsAccountTag()) {
             new MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.online_blacklist_search_unavailable)
                 .setPositiveButton(R.string.online_blacklist_refresh, (dialog, which) -> loadOnlineSearchTags())
@@ -351,6 +526,11 @@ public class SearchActivity extends GeneralActivity {
         intent.putExtra(getPackageName() + ".SEARCHMODE", true);
         intent.putExtra(getPackageName() + SEARCH_SUBMITTED_EXTRA, true);
         intent.putExtra(getPackageName() + ".QUERY", query);
+        intent.putExtra(getPackageName() + SORT_EXTRA, sortType.getUrlAddition());
+        intent.putExtra(getPackageName() + MANUAL_TAG_IDS_EXTRA,
+            manualTagDecisions.stream().mapToInt(Integer::intValue).toArray());
+        intent.putExtra(getPackageName() + LOCAL_RULE_IDS_EXTRA,
+            localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray());
         intent.putExtra(getPackageName() + ".ADVANCED", useAdvanced);
         ArrayList<Tag> automatic = new ArrayList<>();
         if (useAdvanced) {
@@ -430,7 +610,7 @@ public class SearchActivity extends GeneralActivity {
         if (onlineTagsIdentityGeneration >= 0 && onlineTagsIdentityGeneration != AuthStore.identityGeneration()) {
             FeedbackCenter.cancel(this, "search-tags-load");
         }
-        if (isFinishing() || isDestroyed() || !groupsPopulated) return;
+        if (!useAccountRules || isFinishing() || isDestroyed() || !groupsPopulated) return;
         removeStaleOnlineTags();
         String identity = Login.currentOnlineTagsIdentity();
         long revision = Login.currentOnlineTagsRevision();
@@ -455,6 +635,7 @@ public class SearchActivity extends GeneralActivity {
         onlineChipsIdentity = identity;
         onlineChipsRevision = revision;
         for (Tag tag : online) {
+            onlineRuleIds.add(tag.getId());
             if (manualTagDecisions.contains(tag.getId())) continue;
             ChipTag existing = findTagChip(tag);
             if (existing != null) {
@@ -464,7 +645,7 @@ public class SearchActivity extends GeneralActivity {
                 }
                 continue;
             }
-            onlineChips.add(addChipTag(tag, true, true));
+            onlineChips.add(addChipTag(tag, true));
         }
         updateFilterSummary();
         refreshTagLabels();
@@ -495,17 +676,14 @@ public class SearchActivity extends GeneralActivity {
         ((TextView) pageRangeLayout.findViewById(R.id.range_error)).setText(R.string.search_page_range_conflict);
         ((TextView) uploadRangeLayout.findViewById(R.id.from_label)).setText(R.string.search_range_from_time);
         ((TextView) uploadRangeLayout.findViewById(R.id.to_label)).setText(R.string.search_range_to_time);
-        TextView timeHelp = uploadRangeLayout.findViewById(R.id.range_help);
-        timeHelp.setText(R.string.search_range_relative_time);
-        timeHelp.setVisibility(View.VISIBLE);
         Button fromPage = pageRangeLayout.findViewById(R.id.fromButton);
         Button toPage = pageRangeLayout.findViewById(R.id.toButton);
         Button fromDate = uploadRangeLayout.findViewById(R.id.fromButton);
         Button toDate = uploadRangeLayout.findViewById(R.id.toButton);
         fromPage.setText(ranges.getFromPage() != Ranges.UNDEFINED
-            ? String.valueOf(ranges.getFromPage()) : getString(R.string.search_range_any));
+            ? getString(R.string.display_integer, ranges.getFromPage()) : getString(R.string.search_range_any));
         toPage.setText(ranges.getToPage() != Ranges.UNDEFINED
-            ? String.valueOf(ranges.getToPage()) : getString(R.string.search_range_any));
+            ? getString(R.string.display_integer, ranges.getToPage()) : getString(R.string.search_range_any));
         fromDate.setText(R.string.search_range_any);
         toDate.setText(R.string.search_range_any);
         if (ranges.getFromDate() != Ranges.UNDEFINED && ranges.getFromDateUnit() != null)
@@ -516,7 +694,7 @@ public class SearchActivity extends GeneralActivity {
             @Override
             public void positive(int actual) {
                 ranges.setFromPage(actual);
-                fromPage.setText(String.format(Locale.US, "%d", actual));
+                fromPage.setText(getString(R.string.display_integer, actual));
                 advanced = true;
                 updateFilterSummary();
             }
@@ -532,7 +710,7 @@ public class SearchActivity extends GeneralActivity {
             @Override
             public void positive(int actual) {
                 ranges.setToPage(actual);
-                toPage.setText(String.format(Locale.US, "%d", actual));
+                toPage.setText(getString(R.string.display_integer, actual));
                 advanced = true;
                 updateFilterSummary();
             }
@@ -620,58 +798,92 @@ public class SearchActivity extends GeneralActivity {
             .formatMeasures(new Measure(amount, measureUnit));
     }
 
+    private void restoreDraftTags(@Nullable List<Tag> restoredTags, @Nullable int[] localRuleIds) {
+        if (restoredTags == null) return;
+        Set<Integer> localIds = new HashSet<>();
+        if (localRuleIds != null) for (int id : localRuleIds) localIds.add(id);
+        for (Tag tag : restoredTags) {
+            if (tag.getStatus() == TagStatus.DEFAULT) continue;
+            ChipTag chip = upsertChip(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
+            if (localIds.contains(tag.getId())) localRuleChips.add(chip);
+        }
+    }
+
     private void populateGroup() {
+        TagType initialType = candidateType;
+        int initialLimit = candidateLimit;
+        int loadLimit = initialLimit == 0 ? 0 : getResources().getInteger(R.integer.search_suggestions_max_count);
+        Locale tagLocale = TagLanguage.current(this);
+        long generation = currentCandidateCacheGeneration();
+        if (loadLimit > 0) requestedCandidateLimits.put(initialType, loadLimit);
         tagLoader.execute(() -> {
-            ArrayList<Tag> top = new ArrayList<>();
-            for (TagType type : new TagType[]{TagType.TAG, TagType.PARODY, TagType.CHARACTER, TagType.ARTIST, TagType.GROUP})
-                top.addAll(Queries.TagTable.getTopTags(type, Global.getFavoriteLimit(this)));
-            ArrayList<Tag> filtered = new ArrayList<>(Queries.TagTable.getAllFiltered());
+            CandidateSnapshot top = loadLimit == 0 ? null
+                : readCandidateSnapshot(new CandidateCacheKey(initialType, loadLimit, tagLocale), generation);
+            List<Tag> filtered = restoredDraft ? Collections.emptyList() : Queries.TagTable.getAllFiltered();
             ArrayList<Tag> categories = new ArrayList<>(Queries.TagTable.getTrueAllType(TagType.CATEGORY));
             ArrayList<Tag> languages = new ArrayList<>(Queries.TagTable.getTrueAllType(TagType.LANGUAGE));
-            String identity = Login.useAccountTag() ? Login.currentOnlineTagsIdentity() : null;
+            String identity = useAccountRules && Login.useAccountTag() ? Login.currentOnlineTagsIdentity() : null;
             long revision = Login.currentOnlineTagsRevision();
             ArrayList<Tag> online = identity != null
                 ? new ArrayList<>(Queries.TagTable.getAllOnlineBlacklisted()) : new ArrayList<>();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (restoredTags != null) {
-                    for (Tag tag : restoredTags) {
-                        boolean editable = !tag.getType().equals(TagType.LANGUAGE)
-                            && !tag.getType().equals(TagType.CATEGORY);
-                        addChipTag(tag, editable, editable);
-                    }
-                } else {
-                    for (Tag t : top) addChipTag(t, true, true);
-                    for (Tag t : filtered) if (!tagAlreadyExist(t)) addChipTag(t, true, true);
-                    for (Tag t : categories) addChipTag(t, false, false);
-                    for (Tag t : languages) {
-                        if (t.getId() == SpecialTagIds.HIDDEN_LANGUAGE_TAG) continue;
-                        if ((t.getId() == SpecialTagIds.LANGUAGE_ENGLISH && Global.getOnlyLanguage() == Language.ENGLISH)
-                            || (t.getId() == SpecialTagIds.LANGUAGE_JAPANESE && Global.getOnlyLanguage() == Language.JAPANESE)
-                            || (t.getId() == SpecialTagIds.LANGUAGE_CHINESE && Global.getOnlyLanguage() == Language.CHINESE))
-                            t.setStatus(TagStatus.ACCEPTED);
-                        addChipTag(t, false, false);
-                    }
+                boolean currentCandidates = generation == currentCandidateCacheGeneration()
+                    && tagLocale.equals(TagLanguage.current(this));
+                if (top != null && currentCandidates) {
+                    bindCandidates(initialType, loadLimit, top.copyCandidates(), top.displayNames);
+                } else if (loadLimit > 0) {
+                    requestedCandidateLimits.put(initialType, loadedCandidateLimits.getOrDefault(initialType, 0));
+                    if (initialLimit == candidateLimit) loadCandidates(initialType);
                 }
-                addTagButtons();
+                for (Tag tag : categories) {
+                    tag.setStatus(TagStatus.DEFAULT);
+                    addCatalogChip(tag);
+                }
+                for (Tag tag : languages) {
+                    if (tag.getId() == SpecialTagIds.HIDDEN_LANGUAGE_TAG) continue;
+                    boolean included = !restoredDraft && (
+                        (tag.getId() == SpecialTagIds.LANGUAGE_ENGLISH && Global.getOnlyLanguage() == Language.ENGLISH)
+                        || (tag.getId() == SpecialTagIds.LANGUAGE_JAPANESE && Global.getOnlyLanguage() == Language.JAPANESE)
+                        || (tag.getId() == SpecialTagIds.LANGUAGE_CHINESE && Global.getOnlyLanguage() == Language.CHINESE));
+                    tag.setStatus(included ? TagStatus.ACCEPTED : TagStatus.DEFAULT);
+                    addCatalogChip(tag);
+                }
+                for (Tag tag : filtered) localRuleChips.add(upsertChip(tag));
                 groupsPopulated = true;
+                if (initialLimit != candidateLimit) loadCandidates(candidateType);
+                findViewById(R.id.tag_add).setEnabled(true);
                 findViewById(R.id.search_submit).setEnabled(true);
                 findViewById(R.id.search_clear_filters).setEnabled(true);
                 if (identity != null) addOnlineSearchTags(identity, revision, online);
                 synchronizeOnlineSearchTags();
-                if (restoredExpandedGroups != null && restoredExpandedGroups.length == groups.length) {
-                    for (int i = 1; i < groups.length; i++)
-                        groups[i].setVisibility(restoredExpandedGroups[i] ? View.VISIBLE : View.GONE);
-                } else {
-                    getGroup(TagType.TAG).setVisibility(View.VISIBLE);
-                    for (ChipTag chip : tags) {
-                        if (chip.getTag().getStatus() != TagStatus.DEFAULT)
-                            getGroup(chip.getTag().getType()).setVisibility(View.VISIBLE);
+                Tag browsed = getIntent().getParcelableExtra(getPackageName() + BROWSED_TAG_EXTRA);
+                if (browsed != null && com.theskyc.nreader.api.InspectorV3.isSiteQueryTag(browsed)) {
+                    getIntent().removeExtra(getPackageName() + BROWSED_TAG_EXTRA);
+                    ChipTag target = findTagChip(browsed);
+                    boolean editable = !browsed.getType().equals(TagType.LANGUAGE)
+                        && !browsed.getType().equals(TagType.CATEGORY);
+                    if (target == null) {
+                        Tag initial = new Tag(browsed.getName(), browsed.getCount(), browsed.getId(),
+                            browsed.getType(), TagStatus.DEFAULT);
+                        target = addChipTag(initial, editable);
                     }
+                    ChipTag selected = target;
+                    advanced = true;
+                    setFiltersVisible(true);
+                    if (editable) {
+                        candidateType = browsed.getType();
+                        loadCandidates(candidateType);
+                    } else getGroup(browsed.getType()).setVisibility(View.VISIBLE);
+                    searchBar.post(() -> {
+                        if (!isFinishing() && !isDestroyed() && getLifecycle().getCurrentState()
+                            .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                            showTagStatusDialog(searchBar, selected, editable);
+                    });
                 }
-                restoredTags = null;
                 updateFilterSummary();
                 refreshTagLabels();
+                scheduleCandidatePreload();
                 if (restoredScrollY != 0) {
                     NestedScrollView scroll = findViewById(R.id.groups);
                     scroll.post(() -> scroll.scrollTo(0, restoredScrollY));
@@ -680,18 +892,163 @@ public class SearchActivity extends GeneralActivity {
         });
     }
 
-    private void addTagButtons() {
-        int[] buttonIds = {0, R.id.parody_add, R.id.character_add, R.id.tag_add,
-            R.id.artist_add, R.id.group_add};
-        int[] titles = {0, R.string.parodies, R.string.characters, R.string.tags,
-            R.string.artists, R.string.groups};
-        for (int i = 1; i < buttonIds.length; i++) {
-            TagType type = TagType.values[i];
-            View add = findViewById(buttonIds[i]);
-            add.setContentDescription(getString(R.string.search_add_tag_type, getString(titles[i])));
-            add.setOnClickListener(view -> loadTag(type));
-            add.setEnabled(true);
+    private void loadCandidates(TagType type) {
+        if (candidateLimit == 0) return;
+        int limit = getResources().getInteger(R.integer.search_suggestions_max_count);
+        if (requestedCandidateLimits.getOrDefault(type, 0) >= limit) return;
+        requestedCandidateLimits.put(type, limit);
+        Locale locale = TagLanguage.current(this);
+        CandidateCacheKey key = new CandidateCacheKey(type, limit, locale);
+        long generation = currentCandidateCacheGeneration();
+        CandidateSnapshot cached = CANDIDATE_CACHE.get(key);
+        if (cached != null) {
+            bindCandidates(type, limit, cached.copyCandidates(), cached.displayNames);
+            updateFilterSummary();
+            return;
         }
+        CandidateRequest request = requestCandidateSnapshot(key, generation);
+        if (request == null) {
+            requestedCandidateLimits.put(type, loadedCandidateLimits.getOrDefault(type, 0));
+            return;
+        }
+        tagLoader.execute(() -> {
+            CandidateSnapshot snapshot;
+            try {
+                snapshot = request.future.get();
+            } catch (Exception error) {
+                snapshot = null;
+                if (Thread.currentThread().isInterrupted()) Thread.currentThread().interrupt();
+            }
+            CandidateSnapshot result = snapshot;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || candidateRequests.get(key) != request) return;
+                if (generation != currentCandidateCacheGeneration()
+                    || !locale.equals(TagLanguage.current(this))) {
+                    requestedCandidateLimits.put(type, loadedCandidateLimits.getOrDefault(type, 0));
+                    return;
+                }
+                if (result == null) {
+                    requestedCandidateLimits.put(type, loadedCandidateLimits.getOrDefault(type, 0));
+                    return;
+                }
+                bindCandidates(type, limit, result.copyCandidates(), result.displayNames);
+                updateFilterSummary();
+                refreshTagLabels();
+            });
+        });
+    }
+
+    private void preloadCandidateSuggestions() {
+        if (candidateLimit == 0) return;
+        int limit = getResources().getInteger(R.integer.search_suggestions_max_count);
+        Locale locale = TagLanguage.current(this);
+        long generation = currentCandidateCacheGeneration();
+        for (TagType type : CANDIDATE_TYPES) {
+            CandidateCacheKey key = new CandidateCacheKey(type, limit, locale);
+            if (CANDIDATE_CACHE.containsKey(key)) continue;
+            requestCandidateSnapshot(key, generation);
+        }
+    }
+
+    private void scheduleCandidatePreload() {
+        if (!filtersVisible || candidateLimit == 0 || searchBar == null) return;
+        searchBar.post(() -> {
+            if (!isFinishing() && !isDestroyed() && filtersVisible) preloadCandidateSuggestions();
+        });
+    }
+
+    @Nullable
+    private CandidateRequest requestCandidateSnapshot(CandidateCacheKey key, long generation) {
+        CandidateRequest existing = candidateRequests.get(key);
+        if (existing != null && existing.generation == generation
+            && !existing.future.isCancelled() && !existing.future.isDone()) return existing;
+        try {
+            Future<CandidateSnapshot> future = tagLoader.submit(() -> readCandidateSnapshot(key, generation));
+            CandidateRequest request = new CandidateRequest(generation, future);
+            candidateRequests.put(key, request);
+            return request;
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private CandidateSnapshot readCandidateSnapshot(CandidateCacheKey key, long generation) {
+        CandidateSnapshot cached = CANDIDATE_CACHE.get(key);
+        if (cached != null) return cached;
+        List<Tag> candidates = readCandidates(key.type, key.limit);
+        if (candidates == null) return null;
+        CandidateSnapshot snapshot = new CandidateSnapshot(candidates, readDisplayNames(candidates, key.locale));
+        synchronized (CANDIDATE_CACHE_LOCK) {
+            if (generation != candidateCacheGeneration) return null;
+            CandidateSnapshot existing = CANDIDATE_CACHE.putIfAbsent(key, snapshot);
+            return existing == null ? snapshot : existing;
+        }
+    }
+
+    private static long currentCandidateCacheGeneration() {
+        synchronized (CANDIDATE_CACHE_LOCK) {
+            return candidateCacheGeneration;
+        }
+    }
+
+    private static void clearCandidateCache() {
+        synchronized (CANDIDATE_CACHE_LOCK) {
+            candidateCacheGeneration++;
+            CANDIDATE_CACHE.clear();
+        }
+    }
+
+    private Map<Integer, String> readDisplayNames(@Nullable List<Tag> candidates, Locale locale) {
+        if (candidates == null || candidates.isEmpty()) return Collections.emptyMap();
+        ArrayList<Integer> ids = new ArrayList<>();
+        for (Tag tag : candidates) {
+            if (tag.getId() > 0) ids.add(tag.getId());
+        }
+        try {
+            return Queries.TagTable.getDisplayNames(ids, locale);
+        } catch (RuntimeException error) {
+            LogUtility.w("Could not load search candidate translations", error);
+            return Collections.emptyMap();
+        }
+    }
+
+    @Nullable
+    private List<Tag> readCandidates(TagType type, int limit) {
+        try {
+            return Queries.TagTable.getTopTags(type, limit);
+        } catch (SQLiteException error) {
+            LogUtility.w("Could not load search suggestions", error);
+            return null;
+        }
+    }
+
+    private void bindCandidates(TagType type, int limit, @Nullable List<Tag> candidates,
+                                Map<Integer, String> displayNames) {
+        if (requestedCandidateLimits.getOrDefault(type, 0) != limit) return;
+        if (candidates == null) {
+            requestedCandidateLimits.put(type, loadedCandidateLimits.getOrDefault(type, 0));
+            return;
+        }
+        candidateRanks.replaceAll((chip, rank) -> chip.getTag().getType().equals(type) ? Integer.MAX_VALUE : rank);
+        for (int rank = 0; rank < candidates.size(); rank++) {
+            Tag tag = candidates.get(rank);
+            if (tag.getStatus() != TagStatus.DEFAULT) continue;
+            ChipTag chip = addCatalogChip(tag);
+            chip.setText(TagLabel.format(chip, tag.getName(), displayNames.get(tag.getId())));
+            candidateRanks.put(chip, rank);
+            if (onlineChips.remove(chip)) onlineMergedChips.add(chip);
+        }
+        loadedCandidateLimits.put(type, limit);
+    }
+
+    private ChipTag addCatalogChip(Tag tag) {
+        ChipTag existing = findTagChip(tag);
+        if (existing == null) return addChipTag(tag, canExclude(tag.getType()));
+        ChipGroup group = getGroup(tag.getType());
+        group.removeView(existing);
+        group.addView(existing);
+        return existing;
     }
 
     @Override
@@ -699,35 +1056,56 @@ public class SearchActivity extends GeneralActivity {
         if (tagEntry != null) tagEntry.dismiss();
         AuthStore.removeIdentityObserver(authObserver);
         Login.removeOnlineTagsObserver(authObserver);
+        for (CandidateRequest request : candidateRequests.values()) request.future.cancel(true);
+        candidateRequests.clear();
         tagLoader.shutdownNow();
         super.onDestroy();
     }
 
-    private boolean tagAlreadyExist(Tag tag) {
-        return findTagChip(tag) != null;
+    private ChipTag upsertChip(Tag tag) {
+        ChipTag chip = findTagChip(tag);
+        if (chip == null) return addChipTag(tag, canExclude(tag.getType()));
+        TagStatus status = tag.getStatus();
+        chip.refreshTag(tag);
+        chip.changeStatus(status);
+        return chip;
+    }
+
+    private static boolean canExclude(TagType type) {
+        return !type.equals(TagType.LANGUAGE) && !type.equals(TagType.CATEGORY);
     }
 
     private ChipTag findTagChip(Tag tag) {
         for (ChipTag chip : tags) {
             Tag existing = chip.getTag();
-            if (existing.getType() == tag.getType() && existing.equals(tag)) return chip;
+            if (existing.getType().equals(tag.getType()) && existing.equals(tag)) return chip;
         }
         return null;
     }
 
-    private ChipTag addChipTag(Tag t, boolean close, boolean canBeAvoided) {
+    private ChipTag addChipTag(Tag t, boolean canBeAvoided) {
         ChipGroup cg = getGroup(t.getType());
         ChipTag c = (ChipTag) getLayoutInflater().inflate(R.layout.chip_layout_entry, cg, false);
         c.init(t, false, canBeAvoided);
         c.setEnsureMinTouchTargetSize(true);
         c.setOnClickListener(v -> {
+            if (candidateRanks.containsKey(c) && c.getTag().getStatus() != TagStatus.DEFAULT) {
+                showTagStatusDialog(c, c, canBeAvoided);
+                return;
+            }
             markManualTag(c);
-            c.updateStatus();
+            c.changeStatus(c.getTag().getStatus() == TagStatus.DEFAULT ? TagStatus.ACCEPTED : TagStatus.DEFAULT);
             advanced = true;
             updateFilterSummaryKeepingTagPosition(c);
         });
         c.setOnLongClickListener(v -> {
-            showTagStatusDialog(c, close, canBeAvoided);
+            if (candidateRanks.containsKey(c)) {
+                new com.theskyc.nreader.components.views.ContextActionMenu(c, c.getText())
+                    .action(R.string.search_hide_candidate, () -> hideCandidate(c))
+                    .show();
+            } else {
+                showTagStatusDialog(c, c, canBeAvoided);
+            }
             return true;
         });
         cg.addView(c);
@@ -735,32 +1113,215 @@ public class SearchActivity extends GeneralActivity {
         return c;
     }
 
-    private void showTagStatusDialog(ChipTag chip, boolean removable, boolean canBeAvoided) {
+    private void showTagStatusDialog(View anchor, ChipTag chip, boolean canBeAvoided) {
         String[] choices = canBeAvoided
             ? new String[]{getString(R.string.search_tag_any), getString(R.string.search_tag_include),
                 getString(R.string.search_tag_exclude)}
             : new String[]{getString(R.string.search_tag_any), getString(R.string.search_tag_include)};
         TagStatus current = chip.getTag().getStatus();
         int selected = current == TagStatus.ACCEPTED ? 1 : current == TagStatus.AVOIDED ? 2 : 0;
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
-            .setTitle(chip.getText())
-            .setSingleChoiceItems(choices, selected, (dialog, which) -> {
+        boolean accountCondition = onlineChips.contains(chip) || onlineMergedChips.contains(chip);
+        Login.OnlineTagScope accountScope = accountCondition
+            ? Login.currentOnlineTagScope(onlineChipsIdentity, onlineChipsRevision) : null;
+        long accountGeneration = AuthStore.identityGeneration();
+        java.util.function.BooleanSupplier valid = () -> tags.contains(chip)
+            && (!accountCondition || (accountScope != null && accountScope.isCurrent()
+                && accountGeneration == AuthStore.identityGeneration()));
+        com.theskyc.nreader.components.views.ContextActionMenu menu =
+            new com.theskyc.nreader.components.views.ContextActionMenu(anchor, chip.getText());
+        for (int index = 0; index < choices.length; index++) {
+            final int which = index;
+            menu.action(choices[index], selected == index, () -> {
+                if (!valid.getAsBoolean()) return;
+                TagStatus desired = which == 1 ? TagStatus.ACCEPTED
+                    : which == 2 ? TagStatus.AVOIDED : TagStatus.DEFAULT;
+                if (chip.getTag().getStatus() == desired) return;
                 markManualTag(chip);
-                chip.changeStatus(which == 1 ? TagStatus.ACCEPTED
-                    : which == 2 ? TagStatus.AVOIDED : TagStatus.DEFAULT);
+                chip.changeStatus(desired);
                 advanced = true;
                 updateFilterSummaryKeepingTagPosition(chip);
-                dialog.dismiss();
-            })
-            .setNegativeButton(R.string.cancel, null);
-        if (removable) builder.setNeutralButton(R.string.search_tag_remove, (dialog, which) -> {
-            getGroup(chip.getTag().getType()).removeView(chip);
-            tags.remove(chip);
-            markManualTag(chip);
-            advanced = true;
-            updateFilterSummary();
+            });
+        }
+        menu.show();
+    }
+
+    private static String candidateKey(Tag tag) {
+        return tag.getType().getId() + ":" + tag.getId();
+    }
+
+    private void hideCandidate(ChipTag chip) {
+        if (!candidateRanks.containsKey(chip) || isAutomaticRule(chip)) return;
+        Tag tag = chip.getTag();
+        String key = candidateKey(tag);
+        TagStatus previous = tag.getStatus();
+        boolean manual = manualTagDecisions.contains(tag.getId());
+        updateHiddenCandidates(Collections.singleton(key), true);
+        clearManualCondition(chip);
+        advanced = true;
+        updateFilterSummary();
+        FeedbackCenter.show(this, new FeedbackMessage(getString(previous == TagStatus.DEFAULT
+            ? R.string.search_candidate_hidden : R.string.search_candidate_hidden_and_cleared),
+            FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.NORMAL, "hidden-search-candidate",
+            5000, false, getString(R.string.search_editor_undo), host -> {
+                if (host instanceof SearchActivity) ((SearchActivity) host).undoCandidateHide(key, previous, manual);
+            }, true));
+    }
+
+    private void undoCandidateHide(String key, TagStatus previous, boolean manual) {
+        if (!hiddenCandidates.contains(key)) return;
+        updateHiddenCandidates(Collections.singleton(key), false);
+        for (ChipTag chip : candidateRanks.keySet()) {
+            if (candidateKey(chip.getTag()).equals(key)
+                && (chip.getTag().getStatus() == TagStatus.DEFAULT || isAutomaticRule(chip))) {
+                if (!manual && previous == TagStatus.DEFAULT) break;
+                markManualTag(chip);
+                chip.changeStatus(previous);
+                break;
+            }
+        }
+        updateFilterSummary();
+    }
+
+    private void updateHiddenCandidates(Set<String> keys, boolean hide) {
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        loadHiddenCandidates(preferences);
+        if (hide) hiddenCandidates.addAll(keys);
+        else hiddenCandidates.removeAll(keys);
+        preferences.edit().putStringSet(HIDDEN_CANDIDATES, new HashSet<>(hiddenCandidates)).apply();
+    }
+
+    private void loadHiddenCandidates(SharedPreferences preferences) {
+        hiddenCandidates.clear();
+        hiddenCandidates.addAll(preferences.getStringSet(HIDDEN_CANDIDATES, Collections.emptySet()));
+    }
+
+    private void showCandidateSettings() {
+        if (candidateLimit == 0) return;
+        View content = getLayoutInflater().inflate(R.layout.dialog_search_suggestions, null);
+        Slider limit = content.findViewById(R.id.search_suggestions_limit);
+        TextView count = content.findViewById(R.id.search_suggestions_count);
+        TextView hidden = content.findViewById(R.id.search_suggestions_hidden);
+        limit.setValueTo(getResources().getInteger(R.integer.search_suggestions_max_count));
+        limit.setValueFrom(1);
+        limit.setStepSize(1);
+        limit.setValue(candidateLimit);
+        count.setText(getString(R.string.display_integer, candidateLimit));
+        limit.addOnChangeListener((slider, value, fromUser) ->
+            count.setText(getString(R.string.display_integer, Math.round(value))));
+
+        AlertDialog manager = new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.search_manage_suggestions_title)
+            .setView(content)
+            .setPositiveButton(R.string.ok, (dialog, which) -> applyCandidateLimit(Math.round(limit.getValue())))
+            .setNegativeButton(R.string.cancel, null)
+            .create();
+        updateHiddenCandidateRow(hidden);
+        hidden.setOnClickListener(view -> showHiddenCandidates(manager, hidden));
+        content.findViewById(R.id.search_suggestions_disable).setOnClickListener(view ->
+            new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.search_suggestions_turn_off)
+                .setMessage(getString(R.string.search_suggestions_turn_off_message,
+                    getString(R.string.settings), getString(R.string.search_settings),
+                    getString(R.string.settings_popular_tags)))
+                .setPositiveButton(R.string.search_suggestions_turn_off_confirm, (dialog, which) -> {
+                    applyCandidateLimit(0);
+                    manager.dismiss();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show());
+        manager.show();
+    }
+
+    private void applyCandidateLimit(int limit) {
+        if (candidateLimit == limit) return;
+        Global.setSearchSuggestionLimit(this, limit);
+        candidateLimit = Global.getSearchSuggestionLimit(this);
+        updateCandidateVisibility();
+        if (groupsPopulated) loadCandidates(candidateType);
+    }
+
+    private void updateHiddenCandidateRow(TextView row) {
+        boolean hasHidden = !hiddenCandidates.isEmpty();
+        if (hasHidden) {
+            String title = getString(R.string.search_view_hidden_candidates);
+            String count = getString(R.string.display_integer, hiddenCandidates.size());
+            setFilterRowSummary(row, title, count, true);
+            setFilterRowChevron(row, false);
+        } else {
+            row.setText(R.string.search_no_hidden_candidates);
+            row.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+        }
+        row.setEnabled(hasHidden);
+    }
+
+    private void showHiddenCandidates(AlertDialog manager, TextView hidden) {
+        if (hiddenCandidates.isEmpty()) return;
+        hidden.setEnabled(false);
+        Set<String> keys = new HashSet<>(hiddenCandidates);
+        Locale locale = TagLanguage.current(this);
+        tagLoader.execute(() -> {
+            ArrayList<String> ordered = new ArrayList<>(keys);
+            Collections.sort(ordered);
+            ArrayList<Tag> resolved = new ArrayList<>();
+            ArrayList<Integer> ids = new ArrayList<>();
+            Map<Integer, String> translations = Collections.emptyMap();
+            try {
+                for (String key : ordered) {
+                    int id = candidateId(key);
+                    ids.add(id);
+                    resolved.add(Queries.TagTable.getTagById(id));
+                }
+                translations = Queries.TagTable.getDisplayNames(ids, locale);
+            } catch (RuntimeException error) {
+                LogUtility.w("Could not load hidden search suggestions", error);
+            }
+            Map<Integer, String> displayNames = translations;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || !manager.isShowing()) return;
+                updateHiddenCandidateRow(hidden);
+                ArrayList<CharSequence> labels = new ArrayList<>();
+                for (int index = 0; index < ordered.size(); index++) {
+                    String key = ordered.get(index);
+                    Tag tag = index < resolved.size() ? resolved.get(index) : null;
+                    if (tag != null && candidateKey(tag).equals(key)) {
+                        CharSequence label = TagLabel.format(findViewById(R.id.groups), tag.getName(),
+                            displayNames.get(tag.getId()));
+                        labels.add(getString(R.string.search_editor_label_value, tagTypeLabel(tag.getType()), label));
+                    } else {
+                        labels.add(getString(R.string.display_integer, candidateId(key)));
+                    }
+                }
+                new MaterialAlertDialogBuilder(this).setTitle(R.string.search_hidden_candidates)
+                    .setItems(labels.toArray(new CharSequence[0]), (dialog, which) ->
+                        new MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.search_restore_candidate)
+                            .setMessage(labels.get(which))
+                            .setPositiveButton(R.string.search_restore_candidate, (confirm, action) -> {
+                                restoreCandidates(Collections.singleton(ordered.get(which)));
+                                updateHiddenCandidateRow(hidden);
+                            })
+                            .setNegativeButton(R.string.cancel, null).show())
+                    .setNeutralButton(R.string.search_restore_candidates, (dialog, which) -> {
+                        restoreCandidates(keys);
+                        updateHiddenCandidateRow(hidden);
+                    })
+                    .setNegativeButton(R.string.cancel, null).show();
+            });
         });
-        builder.show();
+    }
+
+    private static int candidateId(String key) {
+        return Integer.parseInt(key.substring(key.indexOf(':') + 1));
+    }
+
+    private void restoreCandidates(Set<String> keys) {
+        updateHiddenCandidates(keys, false);
+        updateCandidateVisibility();
+        updateFilterSummary();
+    }
+
+    private boolean isAutomaticRule(ChipTag chip) {
+        return localRuleChips.contains(chip) || onlineChips.contains(chip) || onlineMergedChips.contains(chip);
     }
 
     private void updateChipAppearance(ChipTag chip) {
@@ -777,6 +1338,7 @@ public class SearchActivity extends GeneralActivity {
             ? ColorUtils.setAlphaComponent(MaterialColors.getColor(chip,
                 com.google.android.material.R.attr.colorOnSurface), 0x99)
             : accent;
+        if (status == TagStatus.DEFAULT && candidateRanks.containsKey(chip)) chip.setChipIconResource(R.drawable.ic_add);
         chip.setChipIconTint(ColorStateList.valueOf(iconColor));
         chip.setChipBackgroundColor(ColorStateList.valueOf(MaterialColors.layer(surface, accent,
             status == TagStatus.DEFAULT ? 0.04f : 0.16f)));
@@ -811,82 +1373,105 @@ public class SearchActivity extends GeneralActivity {
         ArrayList<ChipTag> automaticTags = new ArrayList<>();
         for (ChipTag chip : tags) {
             updateChipAppearance(chip);
-            if (chip.getTag().getStatus() == TagStatus.ACCEPTED) included++;
-            if (chip.getTag().getStatus() == TagStatus.AVOIDED) excluded++;
             if (chip.getTag().getStatus() != TagStatus.DEFAULT) {
-                if (onlineChips.contains(chip) || onlineMergedChips.contains(chip)) automaticTags.add(chip);
-                else selected.add(chip);
+                if (isAutomaticRule(chip)) {
+                    automaticTags.add(chip);
+                } else {
+                    selected.add(chip);
+                    if (chip.getTag().getStatus() == TagStatus.ACCEPTED) included++;
+                    if (chip.getTag().getStatus() == TagStatus.AVOIDED) excluded++;
+                }
             }
         }
-        selected.addAll(automaticTags);
-        int activeFilterCount = selected.size()
+        int filterCount = selected.size()
             + (ranges.getFromPage() != Ranges.UNDEFINED ? 1 : 0)
             + (ranges.getToPage() != Ranges.UNDEFINED ? 1 : 0)
             + (ranges.getFromDate() != Ranges.UNDEFINED ? 1 : 0)
             + (ranges.getToDate() != Ranges.UNDEFINED ? 1 : 0);
-        MaterialButton activeFilters = findViewById(R.id.search_active_filters);
-        activeFilters.setText(getString(R.string.search_filter_section_count,
-            getString(R.string.search_show_filters), activeFilterCount));
-        activeFilters.setVisibility(!filtersVisible && activeFilterCount > 0 ? View.VISIBLE : View.GONE);
+        if (activeFilterCount != filterCount) {
+            activeFilterCount = filterCount;
+            if (!filtersVisible) invalidateOptionsMenu();
+        }
         TextView summary = findViewById(R.id.search_filter_summary);
         summary.setText(included + excluded == 0 ? getString(R.string.search_filters_none)
             : getString(R.string.search_filters_summary, included, excluded));
-        int automatic = onlineChips.size() + onlineMergedChips.size();
-        TextView account = findViewById(R.id.search_account_filters);
-        account.setVisibility(automatic == 0 ? View.GONE : View.VISIBLE);
-        if (automatic != 0) account.setText(getString(R.string.search_account_filter_notice, automatic));
+        summary.setVisibility(selected.isEmpty() && ranges.isDefault() ? View.VISIBLE : View.GONE);
+        TextView automatic = findViewById(R.id.search_account_filters);
+        automatic.setVisibility(automaticTags.isEmpty() ? View.GONE : View.VISIBLE);
+        automatic.setText(getString(R.string.search_editor_label_value,
+            getString(R.string.search_editor_rules), getString(R.string.display_integer, automaticTags.size())));
+        ChipGroup rules = findViewById(R.id.search_rule_filters);
+        rules.setVisibility(rulesExpanded && !automaticTags.isEmpty() ? View.VISIBLE : View.GONE);
+        rules.removeAllViews();
+        for (ChipTag original : automaticTags) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.chip_layout, rules, false);
+            int source = localRuleChips.contains(original) ? R.string.search_editor_local_rule
+                : R.string.search_tag_account_exclusion;
+            chip.setText(getString(R.string.search_selected_filter, getString(source), original.getText()));
+            chip.setEnsureMinTouchTargetSize(true);
+            chip.setOnClickListener(view -> showTagStatusDialog(view, original, canExclude(original.getTag().getType())));
+            rules.addView(chip);
+        }
+        decorateSection(automatic, rulesExpanded);
         ChipGroup selectedGroup = findViewById(R.id.search_selected_filters);
         selectedGroup.removeAllViews();
-        if (ranges.getFromPage() != Ranges.UNDEFINED)
-            addRangeSummary(selectedGroup, getString(R.string.search_range_min_pages),
-                String.valueOf(ranges.getFromPage()), () -> ranges.setFromPage(Ranges.UNDEFINED));
-        if (ranges.getToPage() != Ranges.UNDEFINED)
-            addRangeSummary(selectedGroup, getString(R.string.search_range_max_pages),
-                String.valueOf(ranges.getToPage()), () -> ranges.setToPage(Ranges.UNDEFINED));
-        if (ranges.getFromDate() != Ranges.UNDEFINED && ranges.getFromDateUnit() != null)
-            addRangeSummary(selectedGroup, getString(R.string.search_range_from_time),
-                formatUploadAge(ranges.getFromDate(), ranges.getFromDateUnit()), () -> {
-                    ranges.setFromDate(Ranges.UNDEFINED);
-                    ranges.setFromDateUnit(Ranges.UNDEFINED_DATE);
-                });
-        if (ranges.getToDate() != Ranges.UNDEFINED && ranges.getToDateUnit() != null)
-            addRangeSummary(selectedGroup, getString(R.string.search_range_to_time),
-                formatUploadAge(ranges.getToDate(), ranges.getToDateUnit()), () -> {
-                    ranges.setToDate(Ranges.UNDEFINED);
-                    ranges.setToDateUnit(Ranges.UNDEFINED_DATE);
-                });
+        String minPages = ranges.getFromPage() == Ranges.UNDEFINED ? null
+            : getString(R.string.display_integer, ranges.getFromPage());
+        String maxPages = ranges.getToPage() == Ranges.UNDEFINED ? null
+            : getString(R.string.display_integer, ranges.getToPage());
+        String minAge = ranges.getFromDate() == Ranges.UNDEFINED || ranges.getFromDateUnit() == null ? null
+            : formatUploadAge(ranges.getFromDate(), ranges.getFromDateUnit());
+        String maxAge = ranges.getToDate() == Ranges.UNDEFINED || ranges.getToDateUnit() == null ? null
+            : formatUploadAge(ranges.getToDate(), ranges.getToDateUnit());
+        if (minPages != null)
+            addRangeSummary(selectedGroup, getString(R.string.search_range_min_pages), minPages,
+                () -> ranges.setFromPage(Ranges.UNDEFINED));
+        if (maxPages != null)
+            addRangeSummary(selectedGroup, getString(R.string.search_range_max_pages), maxPages,
+                () -> ranges.setToPage(Ranges.UNDEFINED));
+        if (minAge != null)
+            addRangeSummary(selectedGroup, getString(R.string.search_range_from_time), minAge, () -> {
+                ranges.setFromDate(Ranges.UNDEFINED);
+                ranges.setFromDateUnit(Ranges.UNDEFINED_DATE);
+            });
+        if (maxAge != null)
+            addRangeSummary(selectedGroup, getString(R.string.search_range_to_time), maxAge, () -> {
+                ranges.setToDate(Ranges.UNDEFINED);
+                ranges.setToDateUnit(Ranges.UNDEFINED_DATE);
+            });
         int limit = showAllSelected ? selected.size() : Math.min(selected.size(), 6);
         for (int i = 0; i < limit; i++) {
             ChipTag original = selected.get(i);
-            boolean automaticTag = onlineChips.contains(original) || onlineMergedChips.contains(original);
             Chip summaryChip = (Chip) getLayoutInflater().inflate(R.layout.chip_layout, selectedGroup, false);
-            int state = automaticTag ? R.string.search_tag_account_exclusion
-                : original.getTag().getStatus() == TagStatus.ACCEPTED
+            int state = original.getTag().getStatus() == TagStatus.ACCEPTED
                     ? R.string.search_tag_include : R.string.search_tag_exclude;
-            summaryChip.setText(getString(R.string.search_selected_filter, getString(state), original.getText()));
-            summaryChip.setEnsureMinTouchTargetSize(true);
-            summaryChip.setCloseIconVisible(!automaticTag);
-            if (!automaticTag) {
-                summaryChip.setCloseIconContentDescription(getString(R.string.search_remove_filter, original.getText()));
-                summaryChip.setOnCloseIconClickListener(view -> {
-                    markManualTag(original);
-                    original.changeStatus(TagStatus.DEFAULT);
-                    advanced = true;
-                    updateFilterSummary();
-                });
-            }
             TagType type = original.getTag().getType();
-            boolean editable = !type.equals(TagType.CATEGORY) && !type.equals(TagType.LANGUAGE);
-            summaryChip.setOnClickListener(view -> showTagStatusDialog(original, editable, editable));
+            CharSequence label = type.equals(TagType.TAG) ? original.getText()
+                : getString(R.string.search_editor_label_value, tagTypeLabel(type), original.getText());
+            summaryChip.setText(getString(R.string.search_selected_filter, getString(state), label));
+            summaryChip.setEnsureMinTouchTargetSize(true);
+            summaryChip.setCloseIconVisible(true);
+            summaryChip.setCloseIconContentDescription(getString(R.string.search_remove_filter, original.getText()));
+            summaryChip.setOnCloseIconClickListener(view -> {
+                clearManualCondition(original);
+                advanced = true;
+                updateFilterSummary();
+            });
+            summaryChip.setOnClickListener(view -> showTagStatusDialog(view, original, canExclude(type)));
             selectedGroup.addView(summaryChip);
         }
         Button more = findViewById(R.id.search_selected_more);
         more.setVisibility(selected.size() > 6 ? View.VISIBLE : View.GONE);
         if (selected.size() > 6) more.setText(showAllSelected ? getString(R.string.search_selected_show_less)
             : getString(R.string.search_selected_show_all, selected.size()));
-        for (TagType type : TagType.values) {
-            if (type != TagType.UNKNOWN) updateGroupHeader(type);
-        }
+        updateCandidateVisibility();
+        updateGroupHeader(TagType.LANGUAGE);
+        updateGroupHeader(TagType.CATEGORY);
+        updateRangeHeader(R.id.search_pages_toggle, R.string.page_range, minPages, maxPages);
+        updateRangeHeader(R.id.search_upload_toggle, R.string.upload_time, minAge, maxAge);
+        TextView sort = findViewById(R.id.search_sort);
+        setFilterRowSummary(sort, getString(R.string.search_editor_sort), getString(sortType.getNameId()), true);
+        setFilterRowChevron(sort, false);
     }
 
     private void addRangeSummary(ChipGroup group, String label, String value, Runnable clear) {
@@ -910,18 +1495,109 @@ public class SearchActivity extends GeneralActivity {
         for (ChipTag chip : tags) {
             if (chip.getTag().getType().equals(type) && chip.getTag().getStatus() != TagStatus.DEFAULT) count++;
         }
-        int[] titles = {0, R.string.parodies, R.string.characters, R.string.tags,
-            R.string.artists, R.string.groups, R.string.languages, R.string.categories};
         TextView header = groupHeaders[type.getId()];
-        String title = getString(titles[type.getId()]);
-        header.setText(count == 0 ? title : getString(R.string.search_filter_section_count, title, count));
-        header.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
-            getGroup(type).getVisibility() == View.VISIBLE ? R.drawable.ic_comment_chevron_down
-                : R.drawable.ic_keyboard_arrow_right, 0);
-        TextViewCompat.setCompoundDrawableTintList(header, ColorStateList.valueOf(
-            MaterialColors.getColor(header, com.google.android.material.R.attr.colorOnSurface)));
-        ViewCompat.setStateDescription(header, getString(getGroup(type).getVisibility() == View.VISIBLE
+        String title = tagTypeLabel(type);
+        if (count != 0) {
+            header.setText(getString(R.string.search_filter_section_count, title, count));
+        } else if (type == TagType.LANGUAGE && !groupsPopulated && !restoredDraft
+                && Global.getOnlyLanguage() != Language.ALL) {
+            // A preferred language may still be applied when its catalog row arrives.
+            header.setText(title);
+        } else {
+            setFilterRowSummary(header, title, getString(R.string.search_tag_any), true);
+        }
+        decorateSection(header, getGroup(type).getVisibility() == View.VISIBLE);
+    }
+
+    private void updateRangeHeader(int id, int title, @Nullable String minimum, @Nullable String maximum) {
+        boolean unrestricted = minimum == null && maximum == null;
+        String value;
+        if (unrestricted) value = getString(R.string.search_tag_any);
+        else if (minimum == null) value = getString(R.string.search_filter_range_maximum, maximum);
+        else if (maximum == null) value = getString(R.string.search_filter_range_minimum, minimum);
+        else if (minimum.equals(maximum)) value = minimum;
+        else value = getString(R.string.search_filter_range_between, minimum, maximum);
+        setFilterRowSummary(findViewById(id), getString(title), value, unrestricted);
+    }
+
+    private void setFilterRowSummary(TextView row, String title, String value, boolean muted) {
+        CharSequence detail = value;
+        if (muted) {
+            SpannableString secondary = new SpannableString(value);
+            secondary.setSpan(new ForegroundColorSpan(
+                MaterialColors.getColor(row, com.google.android.material.R.attr.colorOnSurfaceVariant)),
+                0, secondary.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            detail = secondary;
+        }
+        row.setText(TextUtils.expandTemplate(getText(R.string.search_filter_row_summary), title, detail));
+    }
+
+    private String tagTypeLabel(TagType type) {
+        int[] titles = {R.string.tags, R.string.parodies, R.string.characters, R.string.tags,
+            R.string.artists, R.string.groups, R.string.languages, R.string.categories};
+        return getString(titles[type.getId()]);
+    }
+
+    private void updateCandidateVisibility() {
+        findViewById(R.id.search_suggestions_card).setVisibility(candidateLimit == 0 ? View.GONE : View.VISIBLE);
+        boolean hasCandidates = false;
+        for (TagType type : CANDIDATE_TYPES) {
+            boolean selected = candidateType.equals(type);
+            getGroup(type).setVisibility(selected ? View.VISIBLE : View.GONE);
+            ((Chip) groupHeaders[type.getId()]).setChecked(selected);
+        }
+        for (ChipTag chip : tags) {
+            Tag tag = chip.getTag();
+            if (!canExclude(tag.getType())) continue;
+            boolean visible = candidateRanks.getOrDefault(chip, Integer.MAX_VALUE) < candidateLimit
+                && !isAutomaticRule(chip)
+                && !hiddenCandidates.contains(candidateKey(tag));
+            chip.setVisibility(visible ? View.VISIBLE : View.GONE);
+            if (visible && candidateType.equals(tag.getType())) hasCandidates = true;
+        }
+        findViewById(R.id.search_no_candidates).setVisibility(
+            candidateLimit > 0 && loadedCandidateLimits.getOrDefault(candidateType, 0) >= candidateLimit
+                && !hasCandidates ? View.VISIBLE : View.GONE);
+    }
+
+    private void bindRangeToggle(int toggleId, int rangeId, boolean expanded) {
+        TextView toggle = findViewById(toggleId);
+        View range = findViewById(rangeId);
+        range.findViewById(R.id.title).setVisibility(View.GONE);
+        range.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        decorateSection(toggle, expanded);
+        toggle.setOnClickListener(view -> toggleSection(toggle, range));
+    }
+
+    private void toggleSection(TextView header, View section) {
+        boolean expand = section.getVisibility() != View.VISIBLE;
+        section.setVisibility(expand ? View.VISIBLE : View.GONE);
+        decorateSection(header, expand);
+    }
+
+    private void decorateSection(TextView header, boolean expanded) {
+        setFilterRowChevron(header, expanded);
+        ViewCompat.setStateDescription(header, getString(expanded
             ? R.string.search_filter_expanded : R.string.search_filter_collapsed));
+    }
+
+    private void setFilterRowChevron(TextView header, boolean expanded) {
+        header.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
+            expanded ? R.drawable.ic_comment_chevron_down : R.drawable.ic_keyboard_arrow_right, 0);
+        TextViewCompat.setCompoundDrawableTintList(header, ColorStateList.valueOf(
+            MaterialColors.getColor(header, com.google.android.material.R.attr.colorOnSurfaceVariant)));
+    }
+
+    private void showSortOptions() {
+        SortType[] types = SortType.values();
+        CharSequence[] labels = new CharSequence[types.length];
+        for (int index = 0; index < types.length; index++) labels[index] = getString(types[index].getNameId());
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.sort_select_type)
+            .setSingleChoiceItems(labels, sortType.ordinal(), (dialog, index) -> {
+                sortType = types[index];
+                updateFilterSummary();
+                dialog.dismiss();
+            }).setNegativeButton(R.string.cancel, null).show();
     }
 
     private void refreshTagLabels() {
@@ -930,6 +1606,7 @@ public class SearchActivity extends GeneralActivity {
         for (ChipTag chip : tags) {
             if (chip.getTag().getId() > 0) ids.add(chip.getTag().getId());
         }
+        if (ids.isEmpty()) return;
         Locale locale = TagLanguage.current(this);
         try {
             tagLoader.execute(() -> {
@@ -961,6 +1638,16 @@ public class SearchActivity extends GeneralActivity {
         if (tagId > 0) manualTagDecisions.add(tagId);
         onlineChips.remove(chip);
         onlineMergedChips.remove(chip);
+        localRuleChips.remove(chip);
+    }
+
+    private void clearManualCondition(ChipTag chip) {
+        int id = chip.getTag().getId();
+        manualTagDecisions.remove(id);
+        boolean accountExcludes = onlineRuleIds.contains(id)
+            && Login.currentOnlineTagScope(onlineChipsIdentity, onlineChipsRevision) != null;
+        chip.changeStatus(accountExcludes ? TagStatus.AVOIDED : TagStatus.DEFAULT);
+        if (accountExcludes) onlineMergedChips.add(chip);
     }
 
     private void clearSearchFilters() {
@@ -970,10 +1657,13 @@ public class SearchActivity extends GeneralActivity {
         }
         onlineChips.clear();
         onlineMergedChips.clear();
+        onlineRuleIds.clear();
         onlineChipsIdentity = null;
         onlineChipsRevision = -1;
         manualTagDecisions.clear();
-        for (ChipTag chip : tags) chip.changeStatus(TagStatus.DEFAULT);
+        for (ChipTag chip : tags) {
+            if (!localRuleChips.contains(chip)) chip.changeStatus(TagStatus.DEFAULT);
+        }
         ranges = new Ranges();
         initRanges();
         advanced = false;
@@ -993,6 +1683,7 @@ public class SearchActivity extends GeneralActivity {
         for (ChipTag chip : onlineMergedChips) chip.changeStatus(TagStatus.DEFAULT);
         onlineChips.clear();
         onlineMergedChips.clear();
+        onlineRuleIds.clear();
         onlineChipsIdentity = null;
         onlineChipsRevision = -1;
         updateFilterSummary();
@@ -1007,8 +1698,7 @@ public class SearchActivity extends GeneralActivity {
                 FilterResults results = new FilterResults();
                 Locale locale = TagLanguage.current(SearchActivity.this);
                 List<TagSuggestion> suggestions = constraint == null || constraint.length() == 0
-                    ? new ArrayList<>()
-                    : Queries.TagTable.getTagSuggestions(type, constraint.toString(), locale);
+                    ? Collections.emptyList() : findSuggestions(constraint.toString(), locale);
                 results.values = new TagSuggestionResults(locale, suggestions);
                 results.count = suggestions.size();
                 return results;
@@ -1029,6 +1719,21 @@ public class SearchActivity extends GeneralActivity {
             public CharSequence convertResultToString(Object resultValue) {
                 return ((TagSuggestion) resultValue).getTag().getName();
             }
+
+        private List<TagSuggestion> findSuggestions(String query, Locale locale) {
+            if (type != null) return Queries.TagTable.getTagSuggestions(type, query, locale);
+            ArrayList<TagSuggestion> matches = new ArrayList<>();
+            for (TagType candidate : CANDIDATE_TYPES) {
+                List<TagSuggestion> typed = Queries.TagTable.getTagSuggestions(candidate, query, locale);
+                matches.addAll(typed.subList(0, Math.min(typed.size(), 6)));
+            }
+            matches.sort(Comparator.<TagSuggestion>comparingInt(suggestion ->
+                query.equalsIgnoreCase(suggestion.getTag().getName())
+                    || query.equalsIgnoreCase(suggestion.getDisplayName()) ? 0 : 1)
+                .thenComparing(Comparator.comparingInt((TagSuggestion suggestion) ->
+                    suggestion.getTag().getCount()).reversed()));
+            return matches;
+        }
         };
 
         TagSuggestionAdapter(TagType type, AppCompatAutoCompleteTextView entry) {
@@ -1044,8 +1749,14 @@ public class SearchActivity extends GeneralActivity {
                 ? (TextView) LayoutInflater.from(getContext()).inflate(R.layout.search_tag_suggestion, parent, false)
                 : (TextView) convertView;
             TagSuggestion suggestion = getItem(position);
-            row.setText(suggestion == null ? null
-                : TagLabel.format(parent, suggestion.getTag().getName(), suggestion.getDisplayName()));
+            if (suggestion == null) {
+                row.setText(null);
+            } else {
+                Tag tag = suggestion.getTag();
+                CharSequence label = TagLabel.format(parent, tag.getName(), suggestion.getDisplayName());
+                row.setText(type != null ? label
+                    : getString(R.string.search_editor_label_value, label, tagTypeLabel(tag.getType())));
+            }
             return row;
         }
 
@@ -1077,32 +1788,27 @@ public class SearchActivity extends GeneralActivity {
         return tagEntry != null && tagEntry.lookup != null;
     }
 
-    private void addSearchTag(Tag tag) {
+    private void addSearchTag(Tag tag, TagStatus status) {
         ChipTag existing = findTagChip(tag);
         if (existing != null) {
             if (tag.getId() > 0) existing.refreshTag(tag);
-            if (existing.getTag().getStatus() == TagStatus.DEFAULT) {
-                markManualTag(existing);
-                existing.changeStatus(TagStatus.ACCEPTED);
-                advanced = true;
-            }
-            getGroup(tag.getType()).setVisibility(View.VISIBLE);
+            markManualTag(existing);
+            existing.changeStatus(status);
+            advanced = true;
             updateFilterSummary();
             refreshTagLabels();
             return;
         }
-        ChipGroup group = getGroup(tag.getType());
-        tag.setStatus(TagStatus.ACCEPTED);
-        ChipTag added = addChipTag(tag, true, true);
+        tag.setStatus(status);
+        ChipTag added = addChipTag(tag, canExclude(tag.getType()));
         markManualTag(added);
-        group.setVisibility(View.VISIBLE);
         advanced = true;
         updateFilterSummary();
         refreshTagLabels();
     }
 
     private final class TagEntryDialog {
-        private final TagType type;
+        private final TagType fallbackType;
         private final AppCompatAutoCompleteTextView entry;
         private final TextInputLayout input;
         private final TagSuggestionAdapter suggestions;
@@ -1111,11 +1817,12 @@ public class SearchActivity extends GeneralActivity {
         private Future<?> lookup;
 
         TagEntryDialog(TagType type) {
-            this.type = type;
+            fallbackType = type == null ? (candidateLimit == 0 ? TagType.TAG : candidateType) : type;
             View content = getLayoutInflater().inflate(
                 R.layout.autocomplete_entry, findViewById(R.id.appbar), false);
             entry = content.findViewById(R.id.edit);
             input = content.findViewById(R.id.autocomplete_input);
+            input.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
             suggestions = new TagSuggestionAdapter(type, entry);
             entry.setAdapter(suggestions);
             entry.addTextChangedListener(new TextWatcher() {
@@ -1132,21 +1839,28 @@ public class SearchActivity extends GeneralActivity {
             });
             entry.setOnEditorActionListener((view, actionId, event) -> {
                 if (actionId != EditorInfo.IME_ACTION_SEND) return false;
-                resolve();
+                resolve(TagStatus.ACCEPTED);
                 return true;
             });
             dialog = new MaterialAlertDialogBuilder(SearchActivity.this)
                 .setView(content)
-                .setTitle(R.string.insert_tag_name)
-                .setPositiveButton(R.string.ok, null)
+                .setTitle(R.string.search_add_condition)
+                .setPositiveButton(R.string.search_tag_include, null)
+                .setNeutralButton(R.string.search_tag_exclude, null)
                 .setNegativeButton(R.string.cancel, null)
-                .show();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> resolve());
+                .create();
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            }
+            entry.requestFocus();
+            dialog.show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> resolve(TagStatus.ACCEPTED));
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> resolve(TagStatus.AVOIDED));
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> dismiss());
             dialog.setOnCancelListener(ignored -> retire());
             dialog.setOnDismissListener(ignored -> retire());
-            entry.requestFocus();
-            inputMethodManager.showSoftInput(entry, InputMethodManager.SHOW_IMPLICIT);
         }
 
         private void refreshSuggestions() {
@@ -1158,10 +1872,11 @@ public class SearchActivity extends GeneralActivity {
             });
         }
 
-        private void resolve() {
+        private void resolve(TagStatus status) {
             if (tagEntry != this || lookup != null || isFinishing() || isDestroyed()) return;
             String entered = entry.getText().toString();
             int selectedId = selected != null && selected.getName().equals(entered) ? selected.getId() : 0;
+            TagType type = selectedId > 0 ? selected.getType() : fallbackType;
             String name = entered.trim();
             if (!TagCatalog.isCanonicalName(name)) {
                 input.setError(getString(R.string.search_tag_invalid_name));
@@ -1169,8 +1884,9 @@ public class SearchActivity extends GeneralActivity {
             }
             input.setError(null);
             entry.dismissDropDown();
-            entry.setEnabled(false);
+            input.setEnabled(false);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
             lookup = tagLoader.submit(() -> {
                 Tag tag = null;
                 boolean failed = false;
@@ -1184,23 +1900,24 @@ public class SearchActivity extends GeneralActivity {
                 }
                 Tag resolved = tag;
                 boolean unavailable = failed;
-                runOnUiThread(() -> complete(resolved, name, unavailable));
+                runOnUiThread(() -> complete(resolved, name, type, status, unavailable));
             });
         }
 
-        private void complete(Tag tag, String name, boolean unavailable) {
+        private void complete(Tag tag, String name, TagType type, TagStatus status, boolean unavailable) {
             if (tagEntry != this || lookup == null) return;
             lookup = null;
             if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
             if (unavailable) {
-                entry.setEnabled(true);
+                input.setEnabled(true);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
                 entry.requestFocus();
                 input.setError(getString(R.string.search_tag_resolve_failed));
                 return;
             }
             addSearchTag(tag != null ? tag
-                : new Tag(name.toLowerCase(Locale.US), 0, SpecialTagIds.INVALID_ID, type, TagStatus.ACCEPTED));
+                : new Tag(name.toLowerCase(Locale.US), 0, SpecialTagIds.INVALID_ID, type, status), status);
             inputMethodManager.hideSoftInputFromWindow(entry.getWindowToken(), InputMethodManager.HIDE_NOT_ALWAYS);
             dismiss();
         }
@@ -1222,8 +1939,17 @@ public class SearchActivity extends GeneralActivity {
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.search, menu);
         MenuItem filterItem = menu.findItem(R.id.view_groups);
-        filterItem.setIcon(filtersVisible ? R.drawable.ic_close : R.drawable.ic_filter_list);
-        filterItem.setTitle(filtersVisible ? R.string.search_hide_filters : R.string.search_show_filters);
+        if (filtersVisible) {
+            filterItem.setIcon(R.drawable.ic_close);
+            filterItem.setTitle(R.string.search_hide_filters);
+        } else if (activeFilterCount > 0) {
+            filterItem.setIcon(R.drawable.ic_filter_list_active);
+            filterItem.setTitle(getString(R.string.search_filter_section_count,
+                getString(R.string.search_show_filters), activeFilterCount));
+        } else {
+            filterItem.setIcon(R.drawable.ic_filter_list);
+            filterItem.setTitle(R.string.search_show_filters);
+        }
         Utility.tintMenu(this, menu);
         return super.onCreateOptionsMenu(menu);
 
@@ -1236,9 +1962,9 @@ public class SearchActivity extends GeneralActivity {
             return true;
         } else if (item.getItemId() == R.id.view_groups) {
             setFiltersVisible(!filtersVisible);
-            item.setIcon(filtersVisible ? R.drawable.ic_close : R.drawable.ic_filter_list);
-            item.setTitle(filtersVisible ? R.string.search_hide_filters : R.string.search_show_filters);
-            Global.setTint(this, item.getIcon());
+            return true;
+        } else if (item.getItemId() == R.id.search_saved_plans) {
+            startActivity(new Intent(this, BookmarkActivity.class));
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -1248,7 +1974,6 @@ public class SearchActivity extends GeneralActivity {
         findViewById(R.id.groups).setVisibility(filtersVisible ? View.VISIBLE : View.GONE);
         findViewById(R.id.search_actions).setVisibility(filtersVisible ? View.VISIBLE : View.GONE);
         findViewById(R.id.recycler).setVisibility(filtersVisible ? View.GONE : View.VISIBLE);
-        findViewById(R.id.search_active_filters).setVisibility(View.GONE);
     }
 
     private void setFiltersVisible(boolean visible) {
@@ -1258,6 +1983,7 @@ public class SearchActivity extends GeneralActivity {
         invalidateOptionsMenu();
         if (visible) {
             searchBar.hide();
+            scheduleCandidatePreload();
         }
     }
 

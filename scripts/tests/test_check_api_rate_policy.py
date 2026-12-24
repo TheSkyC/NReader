@@ -70,6 +70,15 @@ class ApiRatePolicyTest(unittest.TestCase):
             },
         }
 
+    def without_rate_limits(self):
+        spec = copy.deepcopy(self.spec)
+        for methods in spec["paths"].values():
+            for operation in methods.values():
+                operation["description"] = operation["description"].split(
+                    "\n\n**Rate limits:**", 1
+                )[0]
+        return spec
+
     def test_extracts_operation_and_accepts_whitespace(self):
         version, operation, _ = policy.extract_search(self.spec)
         self.assertEqual(version, self.reviewed["openapi_version"])
@@ -108,12 +117,47 @@ class ApiRatePolicyTest(unittest.TestCase):
             invalid["operation"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 policy.validate_policy(invalid)
+        for key, value in (("schema", 10), ("rate_limit_source_version", ""),
+                           ("rate_limit_source_version", "bad version")):
+            invalid = copy.deepcopy(self.reviewed)
+            invalid[key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                policy.validate_policy(invalid)
+        missing = copy.deepcopy(self.reviewed)
+        del missing["rate_limit_source_version"]
+        with self.assertRaises(ValueError):
+            policy.validate_policy(missing)
 
     def test_official_json_shape_is_required(self):
         for invalid in ({}, {"info": {"version": "1"}}, [],
                         dict(self.spec, openapi="2.0"), dict(self.spec, openapi=None)):
             with self.subTest(spec=invalid), self.assertRaises(ValueError):
                 policy.extract_search(invalid)
+
+    def test_unpublished_rate_limits_require_review(self):
+        result = policy.compare_spec(self.reviewed, self.without_rate_limits())
+        self.assertEqual(result["status"], "rates_unpublished")
+        self.assertFalse(result["rate_limits_published"])
+        self.assertEqual(result["candidate_version"], self.reviewed["openapi_version"])
+        self.assertEqual(
+            result["reviewed_rate_limit_source_version"],
+            self.reviewed["rate_limit_source_version"],
+        )
+        self.assertNotIn("candidate_operation", result)
+        self.assertEqual(result["description"], "Search.")
+
+    def test_partial_or_empty_rate_limit_descriptions_are_errors(self):
+        partial = copy.deepcopy(self.spec)
+        partial["paths"]["/api/v2/search"]["get"]["description"] = "Search."
+        result = policy.compare_spec(self.reviewed, partial)
+        self.assertEqual(result["status"], "unrecognized_rules")
+        self.assertIn("partially published", result["error"])
+        self.assertNotIn("candidate_operation", result)
+
+        empty = self.without_rate_limits()
+        empty["paths"]["/api/v2/search"]["get"]["description"] = " "
+        result = policy.compare_spec(self.reviewed, empty)
+        self.assertEqual(result["status"], "invalid_spec")
 
     def test_structured_results_distinguish_changes_and_ambiguity(self):
         self.assertEqual(policy.compare_spec(self.reviewed, self.spec)["status"], "match")
@@ -286,45 +330,102 @@ class ApiRatePolicyTest(unittest.TestCase):
             self.assertIn("per user", data["description"])
             self.assertNotIn("candidate_operation", data)
 
+    def test_cli_reports_unpublished_rate_limits_for_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "openapi.json"
+            report = Path(directory) / "report.json"
+            fixture.write_text(json.dumps(self.without_rate_limits()), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(Path(policy.__file__)), "--spec", str(fixture), "--report", str(report)],
+                capture_output=True, text=True, encoding="utf-8", check=False,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Review required", result.stdout)
+            data = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(data["status"], "rates_unpublished")
+            self.assertEqual(data["description"], "Search.")
+            self.assertNotIn("candidate_operation", data)
+
+    def test_cli_candidate_uses_current_version_for_published_rules(self):
+        changed = copy.deepcopy(self.spec)
+        changed["info"]["version"] = "next"
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "openapi.json"
+            report = Path(directory) / "report.json"
+            fixture.write_text(json.dumps(changed), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(Path(policy.__file__)), "--spec", str(fixture), "--report", str(report)],
+                capture_output=True, text=True, encoding="utf-8", check=False,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('"rate_limit_source_version": "next"', result.stdout)
+            data = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(data["status"], "version_changed")
+            self.assertEqual(data["candidate_version"], "next")
+
     def test_workflow_classifies_results_without_modifying_policy(self):
         workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
         contents = workflow.read_text(encoding="utf-8")
         script = textwrap.dedent(contents.split("python - <<'PY'\n", 1)[1].split("\n                    PY", 1)[0])
-        for status in ("match", "version_changed", "rules_changed", "unrecognized_rules",
+        for status in ("match", "version_changed", "rules_changed", "rates_unpublished", "unrecognized_rules",
                        "invalid_policy", "invalid_spec", "fetch_error", "unexpected"):
             with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 (root / "docs").mkdir()
                 (root / "api-policy-report.json").write_text(json.dumps({"status": status}), encoding="utf-8")
-                output = root / "outputs"
                 summary = root / "summary"
-                exit_code = {"match": "0", "version_changed": "1", "rules_changed": "1"}.get(status, "2")
-                environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_OUTPUT=str(output),
+                exit_code = {
+                    "match": "0",
+                    "version_changed": "1",
+                    "rules_changed": "1",
+                    "rates_unpublished": "1",
+                }.get(status, "2")
+                environment = dict(os.environ, RUNNER_TEMP=directory,
                                    GITHUB_STEP_SUMMARY=str(summary), API_CHECK_EXIT=exit_code)
                 result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
                                         capture_output=True, text=True, encoding="utf-8", check=False)
-                changed = status in {"version_changed", "rules_changed", "unrecognized_rules"}
+                changed = status in {
+                    "version_changed",
+                    "rules_changed",
+                    "rates_unpublished",
+                    "unrecognized_rules",
+                }
                 self.assertEqual(result.returncode == 0, changed or status == "match", result.stderr)
                 self.assertEqual((root / "docs/api-policy-candidate.json").exists(), changed)
-                self.assertEqual(output.read_text(encoding="utf-8"), f"changed={str(changed).lower()}\n")
+                self.assertEqual("::warning title=API rate policy review required::" in result.stdout, changed)
                 reported = "invalid_result" if status == "unexpected" else status
-                self.assertEqual(summary.read_text(encoding="utf-8"), f"API policy check: {reported}\n")
+                expected_summary = f"API policy check: {reported}\n"
+                if changed:
+                    expected_summary += (
+                        "Candidate saved to docs/api-policy-candidate.json and uploaded as an artifact; "
+                        "manual review is required.\n"
+                    )
+                self.assertEqual(summary.read_text(encoding="utf-8"), expected_summary)
 
-    def test_workflow_rejects_checker_crash_after_writing_match(self):
+    def test_workflow_summarizes_invalid_checker_reports(self):
         workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
         contents = workflow.read_text(encoding="utf-8")
         script = textwrap.dedent(contents.split("python - <<'PY'\n", 1)[1].split("\n                    PY", 1)[0])
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "docs").mkdir()
-            (root / "api-policy-report.json").write_text('{"status":"match"}', encoding="utf-8")
-            environment = dict(os.environ, RUNNER_TEMP=directory, GITHUB_OUTPUT=str(root / "outputs"),
-                               GITHUB_STEP_SUMMARY=str(root / "summary"), API_CHECK_EXIT="1")
-            result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
-                                    capture_output=True, text=True, encoding="utf-8", check=False)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual((root / "summary").read_text(encoding="utf-8"), "API policy check: invalid_result\n")
-            self.assertFalse((root / "docs/api-policy-candidate.json").exists())
+        for report in (None, '{invalid', '[]', '{"status":[]}', '{"status":"match"}'):
+            with self.subTest(report=report), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                if report is not None:
+                    (root / "api-policy-report.json").write_text(report, encoding="utf-8")
+                summary = root / "summary"
+                environment = dict(os.environ, RUNNER_TEMP=directory,
+                                   GITHUB_STEP_SUMMARY=str(summary), API_CHECK_EXIT="1")
+                result = subprocess.run([sys.executable, "-c", script], cwd=root, env=environment,
+                                        capture_output=True, text=True, encoding="utf-8", check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(summary.read_text(encoding="utf-8"), "API policy check: invalid_result\n")
+                self.assertFalse((root / "docs/api-policy-candidate.json").exists())
+
+    def test_workflow_uploads_candidates_without_creating_branches(self):
+        workflow = Path(policy.__file__).resolve().parents[1] / ".github/workflows/check_api_rate_policy.yml"
+        contents = workflow.read_text(encoding="utf-8")
+        self.assertNotIn("create-pull-request@", contents)
+        self.assertIn("docs/api-policy-candidate.json", contents)
+        self.assertIn("manual review is required", contents)
 
     def test_cli_reports_unrecognized_description_for_review(self):
         self.spec["paths"]["/api/v2/search"]["get"]["description"] = self.description.replace(

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">Azioni del titolo della galleria</string>
+    <string name="context_copy_title">Copia titolo</string>
+    <string name="context_copy_gallery_id">Copia ID galleria</string>
+    <string name="context_share_link">Condividi link</string>
+    <string name="context_comment_actions">Azioni del commento</string>
+    <string name="context_copy_comment">Copia commento completo</string>
+    <string name="context_delete_comment">Elimina commento</string>
+</resources>
+

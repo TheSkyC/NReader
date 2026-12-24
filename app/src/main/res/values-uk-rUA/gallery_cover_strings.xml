@@ -19,4 +19,8 @@
     <string name="cover_archive_transferring">Завантаження ZIP-архіву</string>
     <string name="cover_archive_validating">Перевірка ZIP-архіву</string>
     <string name="cover_archive_publishing">Збереження сторінок</string>
+    <string name="cover_local_favorite_selected">У локальному обраному</string>
+    <string name="cover_local_favorite_unselected">Немає в локальному обраному</string>
+    <string name="cover_online_favorite_selected">В онлайн-обраному</string>
+    <string name="cover_online_favorite_unselected">Немає в онлайн-обраному</string>
 </resources>

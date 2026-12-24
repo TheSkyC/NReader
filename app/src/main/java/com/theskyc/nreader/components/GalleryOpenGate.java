@@ -17,6 +17,15 @@ public final class GalleryOpenGate {
         }
     }
 
+    public static boolean tryAcquireLocal(java.io.File directory) {
+        if (directory == null) return false;
+        synchronized (LOCK) {
+            if (openingGalleryId != -1) return false;
+            openingGalleryId = 0;
+            return true;
+        }
+    }
+
     public static void release() {
         synchronized (LOCK) {
             openingGalleryId = -1;

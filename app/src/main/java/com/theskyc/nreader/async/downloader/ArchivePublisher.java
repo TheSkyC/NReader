@@ -11,7 +11,9 @@ import com.theskyc.nreader.settings.Global;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
@@ -23,6 +25,8 @@ import java.util.function.IntConsumer;
 
 /** Publishes verified archive pages into the existing gallery folder contract. */
 final class ArchivePublisher {
+    private static final byte[] OWNERSHIP_RECORD = {1};
+    private static final byte[] OWNERSHIP_WITH_EXISTING_ID = {2};
     private ArchivePublisher() { }
 
     static File publish(@NonNull Gallery gallery, @NonNull List<File> pages, int galleryId) throws IOException {
@@ -66,12 +70,13 @@ final class ArchivePublisher {
                 throw storage("Download folder is unsafe", null);
             ownershipMarker = ownershipId == null ? null : new File(folder, ownershipName(ownershipId));
             boolean existingOwnership = ownershipMarker != null && ownershipMarker.isFile();
+            preflight(folder, gallery, galleryId, ownershipMarker, existingOwnership);
             if (ownershipMarker != null && !existingOwnership) {
-                if (!ownershipMarker.createNewFile())
-                    throw storage("Unable to write archive publication marker", null);
+                byte[] record = new File(folder, "." + galleryId).isFile()
+                    ? OWNERSHIP_WITH_EXISTING_ID : OWNERSHIP_RECORD;
+                Files.write(ownershipMarker.toPath(), record, StandardOpenOption.CREATE_NEW);
                 ownershipMarkerCreated = true;
             }
-            preflight(folder, gallery, galleryId, ownershipMarker, existingOwnership);
             int published = 0;
             for (File page : pages) {
                 ensureCurrent(current);
@@ -198,6 +203,41 @@ final class ArchivePublisher {
         return true;
     }
 
+    static void discardIncomplete(int galleryId, String ownershipId) throws IOException {
+        File root = Global.DOWNLOADFOLDER;
+        if (root == null) throw storage("Download storage is unavailable", null);
+        String markerName = ownershipName(ownershipId);
+        File folder = findOwnedFolder(root, null, markerName);
+        if (folder == null) return;
+        if (Files.isSymbolicLink(folder.toPath()) || !folder.getCanonicalFile().getParentFile().equals(root.getCanonicalFile()))
+            throw storage("Download folder is unsafe", null);
+        File marker = new File(folder, markerName);
+        File identity = new File(folder, "." + galleryId);
+        byte[] record = Files.size(marker.toPath()) == 1 ? Files.readAllBytes(marker.toPath()) : new byte[0];
+        boolean hadIdentity = java.util.Arrays.equals(record, OWNERSHIP_WITH_EXISTING_ID);
+        boolean createdIdentity = java.util.Arrays.equals(record, OWNERSHIP_RECORD);
+        if ((!hadIdentity && !createdIdentity) || (createdIdentity && identity.isFile())) {
+            // Legacy markers were written before preflight, so they do not prove page ownership.
+            Files.deleteIfExists(marker.toPath());
+            return;
+        }
+        List<File> published = new ArrayList<>();
+        try (var children = Files.newDirectoryStream(folder.toPath())) {
+            for (var child : children) {
+                if (child.getFileName().toString().matches("[1-9][0-9]{0,5}\\.(png|jpg|jpeg|gif|webp)")
+                    && Files.isRegularFile(child, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    published.add(child.toFile());
+            }
+        }
+        for (File file : published) Files.deleteIfExists(file.toPath());
+        Files.deleteIfExists(marker.toPath());
+        try {
+            Files.deleteIfExists(folder.toPath());
+        } catch (java.nio.file.DirectoryNotEmptyException ignored) {
+            // Other files in the folder belong to the user.
+        }
+    }
+
     private static String ownershipName(String ownershipId) throws IOException {
         if (ownershipId == null || !ownershipId.matches("[0-9a-f]{32}"))
             throw new IOException("Invalid archive publication identifier");
@@ -212,12 +252,14 @@ final class ArchivePublisher {
                                  boolean ownershipMarkerCreated,
                                  int galleryId, File ownershipMarker, boolean folderCreated,
                                  ArchivePublicationException failure) {
+        boolean allPagesRolledBack = true;
         for (int index = moved.size() - 1; index >= 0; index--) {
             MovedPage page = moved.get(index);
-            if (!page.target.exists() || page.source.exists()) continue;
+            if (!page.target.exists()) continue;
             try {
                 move(page.target, page.source);
             } catch (IOException rollbackFailure) {
+                allPagesRolledBack = false;
                 failure.addSuppressed(rollbackFailure);
             }
         }
@@ -227,7 +269,8 @@ final class ArchivePublisher {
             if (marker.exists() && !marker.delete())
                 failure.addSuppressed(new IOException("Unable to remove gallery identity during rollback"));
         }
-        if (ownershipMarkerCreated && ownershipMarker != null && ownershipMarker.exists() && !ownershipMarker.delete())
+        if (allPagesRolledBack && ownershipMarkerCreated && ownershipMarker != null
+            && ownershipMarker.exists() && !ownershipMarker.delete())
             failure.addSuppressed(new IOException("Unable to remove archive publication marker during rollback"));
         if (folderCreated) {
             File[] children = folder.listFiles();
@@ -248,13 +291,8 @@ final class ArchivePublisher {
 
     private static File findFolder(File root, String pathTitle, int id, String ownershipId) throws IOException {
         if (ownershipId != null) {
-            String marker = ownershipName(ownershipId);
-            File candidate = new File(root, pathTitle);
-            if (new File(candidate, marker).isFile()) return candidate;
-            for (int suffix = 1; suffix < 10000; suffix++) {
-                candidate = new File(root, pathTitle + GalleryDownloaderV2.DUPLICATE_EXTENSION + suffix);
-                if (new File(candidate, marker).isFile()) return candidate;
-            }
+            File owned = findOwnedFolder(root, pathTitle, ownershipName(ownershipId));
+            if (owned != null) return owned;
         }
         File folder = new File(root, pathTitle);
         if (usable(folder, id)) return folder;
@@ -263,6 +301,25 @@ final class ArchivePublisher {
             if (usable(folder, id)) return folder;
         }
         throw new IOException("Unable to allocate download folder");
+    }
+
+    private static File findOwnedFolder(File root, String pathTitle, String marker) throws IOException {
+        try (var folders = Files.newDirectoryStream(root.toPath())) {
+            for (var folder : folders) {
+                String name = folder.getFileName().toString();
+                if (pathTitle != null && !name.equals(pathTitle)
+                    && !name.startsWith(pathTitle + GalleryDownloaderV2.DUPLICATE_EXTENSION)) continue;
+                if (!Files.isDirectory(folder, java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue;
+                var publishedMarker = folder.resolve(marker);
+                if (Files.isRegularFile(publishedMarker, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    return folder.toFile();
+                if (!Files.notExists(publishedMarker, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    throw storage("Unable to inspect archive publication marker", null);
+            }
+        } catch (NoSuchFileException ignored) {
+            // The download root may not have been created yet.
+        }
+        return null;
     }
 
     private static boolean usable(File folder, int id) throws IOException {

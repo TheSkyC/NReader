@@ -191,6 +191,34 @@ public class DownloadLifecycleTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void repairPreservesHealthyAlternatePageCreatedDuringRequest() throws Exception {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(context, "Repair race", null, 128);
+        File pageFolder = new File(root, "repair-race");
+        assertTrue(pageFolder.mkdirs());
+        Files.write(new File(pageFolder, ".128").toPath(), new byte[0]);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "folder", pageFolder);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "repairPages", java.util.Collections.singletonList(1));
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "status", GalleryDownloaderV2.Status.DOWNLOADING);
+        downloader.setRepairTarget(new com.theskyc.nreader.files.DownloadRepairTarget(pageFolder, 128));
+        byte[] existing = encodedPixel(0xffff0000);
+        byte[] response = encodedPixel(0xff0000ff);
+        File recovered = new File(pageFolder, "1.webp");
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            Files.write(recovered.toPath(), existing);
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(ResponseBody.create(null, response)).build();
+        }).build();
+        boolean saved = org.robolectric.util.ReflectionHelpers.callInstanceMethod(downloader, "savePage",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(GalleryDownloaderV2.PageContainer.class,
+                new GalleryDownloaderV2.PageContainer(1, android.net.Uri.parse("https://example.invalid/1.png"))));
+        assertTrue(saved);
+        assertArrayEquals(existing, Files.readAllBytes(recovered.toPath()));
+        assertFalse(new File(pageFolder, "001.png").exists());
+        assertFalse(new File(pageFolder, "001.png.part").exists());
+    }
+
+    @Test
     public void verifiedRetryRecoveryIgnoresWallClockAndRebasesOnReboot() {
         android.provider.Settings.Global.putInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 21);
         Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
@@ -740,6 +768,53 @@ public class DownloadLifecycleTest {
             assertTrue(Queries.FavoriteTable.isFavorite(123));
             assertEquals(1, Queries.ResumeTable.pageFromId(123));
             assertNotNull(Queries.ReadingProgressTable.fromId(123));
+        }
+    }
+
+    @Test
+    public void stoppingAndDeletingUnsettledArchivesCleansStagingAndKeepsExistingPages() throws Exception {
+        for (int id : new int[]{140, 141, 142}) {
+            Gallery gallery = new Gallery(context, "{\"id\":" + id + ",\"num_pages\":1,\"title\":{\"pretty\":\"Archive " + id + "\"},"
+                + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+                + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
+            GalleryDownloaderManager manager = new GalleryDownloaderManager(context, gallery, 0, 0, true);
+            assertTrue(DownloadQueue.add(manager));
+            GalleryDownloaderV2 task = manager.downloader();
+            String taskId = task.snapshot().getAsString("task_id");
+            long generation = DownloadTaskStore.generation();
+            String binding = "0123456789abcdef0123456789abcdef";
+            String attempt = DownloadTaskStore.beginArchiveAttempt(generation, id, taskId, binding);
+            assertNotNull(attempt);
+            assertTrue(DownloadTaskStore.updateArchivePhase(generation, id, taskId, attempt, binding,
+                "TRANSFERRING", 0, 1, task.getArchiveStaging()));
+            assertTrue(DownloadTaskStore.markArchiveOutcomeUnknown(generation, id, taskId, attempt));
+            File staging = ArchiveTransferClient.stagingDirectory(root, task.getArchiveStaging());
+            Files.write(new File(staging, "archive.zip.part").toPath(), new byte[]{1});
+            File existing = new File(root, gallery.getPathTitle());
+            assertTrue(existing.mkdirs());
+            assertTrue(new File(existing, "." + id).createNewFile());
+            File existingPage = new File(existing, "1.png");
+            Files.write(existingPage.toPath(), new byte[]{2});
+
+            if (id == 142) {
+                assertTrue(DownloadTaskStore.markArchiveCancellation(generation, id, taskId));
+                DownloadTaskStore.restore(null, () -> { });
+                DownloadTaskStore.loadIntoQueue(context);
+                assertNull(DownloadQueue.fetch());
+            } else if (id == 141) {
+                DownloadQueue.remove(task, true);
+            } else {
+                StoppedDownload stopped = DownloadQueue.stopForUndo(task);
+                assertNotNull(stopped);
+                stopped.dismiss();
+            }
+            ExecutorService cleanup = org.robolectric.util.ReflectionHelpers.getStaticField(
+                GalleryDownloaderV2.class, "cleanupExecutor");
+            cleanup.submit(() -> { }).get(5, TimeUnit.SECONDS);
+            assertFalse("Archive staging remains for gallery " + id, staging.exists());
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(existingPage.toPath()));
+            assertTrue(DownloadQueue.getDownloaders().isEmpty());
+            assertTrue(DownloadTaskStore.load(context).isEmpty());
         }
     }
 

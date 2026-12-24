@@ -12,6 +12,7 @@ import android.widget.ImageView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
 
 import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.RequestManager;
@@ -23,6 +24,7 @@ import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
@@ -62,30 +64,30 @@ public class ImageDownloadUtility {
     }
 
     private static void loadImageOp(Context context, ImageView view, @Nullable Gallery gallery, Uri url, int angle) {
-        loadImageOp(context, view, gallery, url, angle, 0);
+        loadImageOp(context, view, gallery, url, angle, placeholder(view));
     }
 
     private static void loadImageOp(Context context, ImageView view, @Nullable Gallery gallery, Uri url, int angle,
-                                    int placeholderWidthDp) {
+                                    @Nullable Drawable placeholder) {
         if (context instanceof Activity && (((Activity) context).isDestroyed() || ((Activity) context).isFinishing())) {
-            loadPlaceholder(view, placeholderWidthDp);
+            view.setImageDrawable(placeholder);
             return;
         }
         RequestManager glide = GlideX.with(context);
         if (glide == null) {
-            loadPlaceholder(view, placeholderWidthDp);
+            view.setImageDrawable(placeholder);
             return;
         }
         releaseDetailCover(view, false);
         // Clear the previous binding even when network loading has been disabled.
         glide.clear(view);
-        loadPlaceholder(view, placeholderWidthDp);
-        Drawable logo = placeholder(view, placeholderWidthDp);
+        view.setImageDrawable(placeholder);
+        if (url == null) return;
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
             request = request.onlyRetrieveFromCache(true);
         if (angle != 0) request = request.transform(new Rotate(angle));
-        request.error(logo).placeholder(logo).addListener(new RequestListener<>() {
+        request.error(placeholder).placeholder(placeholder).addListener(new RequestListener<>() {
             @Override
             public boolean onLoadFailed(@Nullable GlideException exception, Object model, @NonNull Target<Drawable> target, boolean firstResource) {
                 return false;
@@ -194,20 +196,14 @@ public class ImageDownloadUtility {
         imageView.setImageDrawable(placeholder(imageView));
     }
 
-    private static void loadPlaceholder(ImageView imageView, int placeholderWidthDp) {
-        imageView.setImageDrawable(placeholder(imageView, placeholderWidthDp));
-    }
-
     static Drawable placeholder(ImageView imageView) {
-        return placeholder(imageView, 0);
+        Drawable placeholder = Global.getImagePlaceholder(imageView.getResources());
+        if (placeholder == null || imageView.getScaleType() != ImageView.ScaleType.CENTER_CROP) return placeholder;
+        int width = Math.round(72 * imageView.getResources().getDisplayMetrics().density);
+        return centeredPlaceholder(placeholder, width);
     }
 
-    private static Drawable placeholder(ImageView imageView, int placeholderWidthDp) {
-        Drawable placeholder = Global.getImagePlaceholder(imageView.getResources());
-        if (placeholder == null) return null;
-        if (placeholderWidthDp <= 0 && imageView.getScaleType() != ImageView.ScaleType.CENTER_CROP) return placeholder;
-        int width = Math.round((placeholderWidthDp > 0 ? placeholderWidthDp : 72)
-            * imageView.getResources().getDisplayMetrics().density);
+    private static Drawable centeredPlaceholder(@NonNull Drawable placeholder, int width) {
         int height = Math.round(width * (float) placeholder.getIntrinsicHeight() / placeholder.getIntrinsicWidth());
         // Unspecified intrinsic dimensions keep ImageView from cropping the placeholder.
         LayerDrawable centeredPlaceholder = new LayerDrawable(new Drawable[]{placeholder}) {
@@ -223,8 +219,11 @@ public class ImageDownloadUtility {
         loadImageOp(activity, imageView, null, url, 0);
     }
 
-    public static void loadAvatarImage(Activity activity, Uri url, ImageView imageView) {
-        loadImageOp(activity, imageView, null, url, 0, 24);
+    public static void loadAvatarImage(Activity activity, @Nullable Uri url, ImageView imageView) {
+        Drawable person = AppCompatResources.getDrawable(imageView.getContext(), R.drawable.ic_person).mutate();
+        Global.setTint(imageView.getContext(), person);
+        Drawable placeholder = centeredPlaceholder(person, person.getIntrinsicWidth());
+        loadImageOp(activity, imageView, null, url, 0, placeholder);
     }
 
     public static void loadImage(Activity activity, File file, ImageView imageView) {

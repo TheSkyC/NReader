@@ -8,6 +8,7 @@ import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.work.Data;
 import androidx.work.OneTimeWorkRequest;
@@ -120,7 +121,9 @@ public class CreatePdfOrZip extends Worker {
 
                 }
                 checkStopped(this::isStopped);
-                notification.setContentText(getApplicationContext().getString(R.string.writing_pdf));
+                Context languageContext = ContextCompat.getContextForLanguage(getApplicationContext());
+                notification.setContentTitle(languageContext.getString(R.string.channel2_title))
+                    .setContentText(languageContext.getString(R.string.writing_pdf));
                 notification.setProgress(totalPage, 0, true);
                 NotificationSettings.notify(getApplicationContext(), notId, notification.build());
                 try (ExportFile export = ExportFile.create(Global.PDFFOLDER, gallery.getTitle(), gallery.getId(), ".pdf")) {
@@ -132,7 +135,7 @@ public class CreatePdfOrZip extends Worker {
                     publication.commit(this::isStopped, () -> {
                         export.publish();
                         notification.setProgress(0, 0, false);
-                        notification.setContentTitle(getApplicationContext().getString(R.string.created_pdf));
+                        notification.setContentTitle(ContextCompat.getString(getApplicationContext(), R.string.created_pdf));
                         notification.setContentText(gallery.getTitle());
                         createIntentOpen(finalPath, true);
                         NotificationSettings.notify(getApplicationContext(), notId, notification.build());
@@ -143,8 +146,9 @@ public class CreatePdfOrZip extends Worker {
                     NotificationSettings.cancel(notId);
                     return Result.failure();
                 }
-                notification.setContentTitle(getApplicationContext().getString(R.string.error_pdf));
-                notification.setContentText(getApplicationContext().getString(R.string.failed));
+                Context languageContext = ContextCompat.getContextForLanguage(getApplicationContext());
+                notification.setContentTitle(languageContext.getString(R.string.error_pdf));
+                notification.setContentText(languageContext.getString(R.string.failed));
                 notification.setProgress(0, 0, false);
                 NotificationSettings.notify(getApplicationContext(), notId, notification.build());
                 LogUtility.e(new RuntimeException("Error generating file", e));
@@ -166,15 +170,15 @@ public class CreatePdfOrZip extends Worker {
                 }
                 publication.commit(this::isStopped, () -> {
                     export.publish();
-                    postExecutePdf(true, gallery, null, file);
+                    postExecuteZip(true, gallery, file);
                 });
             } catch (IOException e) {
                 if (isStopped()) {
                     NotificationSettings.cancel(notId);
                     return Result.failure();
                 }
-                LogUtility.e(e.getLocalizedMessage(), e);
-                postExecutePdf(false, gallery, e.getLocalizedMessage(), null);
+                LogUtility.e("Error generating ZIP", e);
+                postExecuteZip(false, gallery, null);
                 return Result.failure();
             }
         }
@@ -266,13 +270,13 @@ public class CreatePdfOrZip extends Worker {
         }
     }
 
-    private void postExecutePdf(boolean success, LocalGallery gallery, String localizedMessage, File file) {
+    private void postExecuteZip(boolean success, LocalGallery gallery, File file) {
         notification.setProgress(0, 0, false)
-            .setContentTitle(success ? getApplicationContext().getString(R.string.created_zip) : getApplicationContext().getString(R.string.failed_zip));
+            .setContentTitle(ContextCompat.getString(getApplicationContext(),
+                success ? R.string.created_zip : R.string.failed_zip));
         if (!success) {
             notification.setStyle(new NotificationCompat.BigTextStyle()
-                .bigText(gallery.getTitle())
-                .setSummaryText(localizedMessage));
+                .bigText(gallery.getTitle()));
         } else {
             createIntentOpen(file, false);
         }
@@ -297,10 +301,11 @@ public class CreatePdfOrZip extends Worker {
 
     private void preExecute(File file, boolean pdf) {
         notification = new NotificationCompat.Builder(getApplicationContext(), pdf ? Global.CHANNEL_ID2 : Global.CHANNEL_ID3);
+        Context languageContext = ContextCompat.getContextForLanguage(getApplicationContext());
         notification.setSmallIcon(pdf ? R.drawable.ic_pdf : R.drawable.ic_archive)
             .setOnlyAlertOnce(true)
-            .setContentText(pdf ? getApplicationContext().getString(R.string.parsing_pages) : file.getName())
-            .setContentTitle(getApplicationContext().getString(pdf ? R.string.channel2_title : R.string.channel3_title))
+            .setContentText(pdf ? languageContext.getString(R.string.parsing_pages) : file.getName())
+            .setContentTitle(languageContext.getString(pdf ? R.string.channel2_title : R.string.channel3_title))
             .setProgress(totalPage, 0, false)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_STATUS);

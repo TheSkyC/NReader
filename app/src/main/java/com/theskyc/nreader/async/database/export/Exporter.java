@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
-import android.text.format.DateFormat;
 import android.util.JsonWriter;
 
 import com.theskyc.nreader.SettingsActivity;
@@ -24,7 +23,9 @@ import java.io.OutputStreamWriter;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.Deflater;
@@ -116,10 +117,7 @@ public class Exporter {
     }
 
     public static String defaultExportName(SettingsActivity context) {
-        Date actualTime = new Date();
-        String date = DateFormat.getDateFormat(context).format(actualTime).replaceAll("[^0-9]*", "");
-        String time = DateFormat.getTimeFormat(context).format(actualTime).replaceAll("[^0-9]*", "");
-        return String.format("Backup_%s_%s.zip", date, time);
+        return "Backup_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(new Date()) + ".zip";
     }
 
     public static void exportData(Context context, Uri selectedFile) throws IOException {

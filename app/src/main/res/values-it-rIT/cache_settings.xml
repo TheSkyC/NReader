@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Pagine memorizzate mostrate dopo l’errore di aggiornamento: %1$d.</string>
+    <string name="summary_cached_fallbacks">Aggiornamenti non riusciti con contenuti della cache ancora visualizzati: %1$d.</string>
     <string name="title_managed_cache_usage">Uso della cache gestita</string>
     <string name="managed_cache_usage_checking">Calcolo dell’utilizzo della cache…</string>
     <string name="summary_managed_cache_usage">Totale delle cache gestite: %1$s</string>
     <string name="cache_clear_never">Mai svuotata</string>
     <string name="cache_clear_just_now">Proprio ora</string>
-    <string name="summary_cache_last_cleared">Ultima: %1$s</string>
+    <string name="summary_cache_last_cleared">Ultima pulizia: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Ultima pulizia completa: %1$s</string>
-    <string name="managed_cache_usage_unavailable">Non è possibile misurare alcune cache.</string>
+    <string name="managed_cache_usage_unavailable">Non è possibile misurare lo spazio occupato da alcune cache.</string>
     <string name="managed_cache_size_unavailable">Non disponibile</string>
-    <string name="managed_cache_usage_details">Immagini: %1$s\nDatabase delle pagine preferite: %2$s\nPagine di navigazione: %3$s\nSnapshot del lettore: %4$s\nDettagli delle gallerie: %6$s\nTotale: %5$s</string>
+    <string name="managed_cache_usage_details">Immagini: %1$s\nDatabase dell’elenco dei preferiti: %2$s\nPagine di navigazione: %3$s\nIstantanee del lettore: %4$s\nDettagli delle gallerie: %6$s\nTotale: %5$s</string>
     <string name="title_image_cache_quota">Limite della cache immagini</string>
     <string name="summary_image_cache_quota">Massimo: %1$s\nRiavvia per applicare.</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -20,8 +21,8 @@
     <string name="image_cache_size_unavailable">Dimensione della cache immagini non disponibile</string>
     <string name="image_cache_cleared">Cache immagini cancellata</string>
     <string name="image_cache_clear_failed">Impossibile cancellare la cache immagini</string>
-    <string name="title_online_favorite_state_limit">Limite degli stati dei preferiti online</string>
-    <string name="summary_online_favorite_state_limit">Limite per questo account: %1$s. Gli stati meno usati di recente vengono rimossi per primi.</string>
+    <string name="title_online_favorite_state_limit">Limite della cache degli stati dei preferiti</string>
+    <string name="summary_online_favorite_state_limit">Limite per questo account: %1$s. Vengono rimossi per primi gli stati che non vengono usati da più tempo.</string>
     <string name="online_favorite_state_limit_default">512 stati</string>
     <string-array name="online_favorite_state_limit_entries">
         <item>512 stati</item>
@@ -29,34 +30,34 @@
         <item>5.120 stati</item>
         <item>10.240 stati</item>
     </string-array>
-    <string name="title_online_favorite_state_usage">Stati preferiti nella cache</string>
+    <string name="title_online_favorite_state_usage">Stati dei preferiti in cache</string>
     <string name="summary_online_favorite_state_usage">Stati in memoria: %1$d\nSalvati per questo account: %2$d (dati JSON: %3$s)</string>
-    <string name="online_favorite_state_usage_no_account">Accedi per visualizzare l’utilizzo della cache dei preferiti.</string>
-    <string name="online_favorite_state_usage_unavailable">Utilizzo della cache dei preferiti non disponibile.</string>
+    <string name="online_favorite_state_usage_no_account">Accedi per visualizzare l’utilizzo della cache degli stati dei preferiti.</string>
+    <string name="online_favorite_state_usage_unavailable">Utilizzo della cache degli stati dei preferiti non disponibile.</string>
     <string name="online_favorite_cache_showing">Preferiti salvati il %1$s mostrati durante l’aggiornamento</string>
-    <string name="online_favorite_cache_showing_stale">Preferiti salvati in precedenza il %1$s mostrati durante l’aggiornamento</string>
+    <string name="online_favorite_cache_showing_stale">Durante l’aggiornamento viene mostrata una pagina meno recente dei preferiti, salvata il %1$s.</string>
     <string name="online_favorite_cache_refresh_failed">Impossibile aggiornare i preferiti. Sono mostrati i risultati salvati.</string>
     <string name="title_online_favorite_page_limit">Pagine dell’elenco dei preferiti per account</string>
     <string name="summary_online_favorite_page_limit">Limite per account: %1$s. Le pagine meno usate di recente vengono rimosse per prime.</string>
     <string name="online_favorite_page_limit_default">50 pagine</string>
-    <string name="title_online_favorite_page_quota">Limite cache delle pagine preferite</string>
+    <string name="title_online_favorite_page_quota">Limite della cache dell’elenco dei preferiti</string>
     <string name="summary_online_favorite_page_quota">Tutti gli account condividono un limite di %1$s per i dati degli elenchi in cache. Il database può occupare più spazio. Le pagine meno recenti vengono rimosse per prime.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
-    <string name="title_online_favorite_page_usage">Pagine preferite nella cache</string>
+    <string name="title_online_favorite_page_usage">Pagine dell’elenco dei preferiti in cache</string>
     <string name="online_favorite_page_usage_checking">Controllo della cache dell’account attuale…</string>
-    <string name="online_favorite_page_usage_unavailable">Utilizzo della cache delle pagine non disponibile</string>
-    <string name="online_favorite_page_no_account">Accedi per visualizzare le pagine preferite di questo account.</string>
+    <string name="online_favorite_page_usage_unavailable">Utilizzo della cache dell’elenco dei preferiti non disponibile</string>
+    <string name="online_favorite_page_no_account">Accedi per visualizzare le pagine dell’elenco dei preferiti di questo account.</string>
     <string name="online_favorite_page_never_synced">Mai sincronizzato</string>
-    <string name="summary_online_favorite_page_usage">Pagine memorizzate nell’account attuale: %1$d (%2$s). Ultima sincronizzazione: %3$s.</string>
+    <string name="summary_online_favorite_page_usage">Pagine in cache per l’account attuale: %1$d (%2$s). Ultima sincronizzazione: %3$s.</string>
     <string name="title_online_favorite_page_metrics">Attività della cache dei preferiti</string>
     <string name="online_favorite_page_metrics_checking">Caricamento dell’attività della cache…</string>
-    <string name="online_favorite_page_metrics_unavailable">Attività della cache delle pagine preferite non disponibile.</string>
-    <string name="summary_online_favorite_page_metrics">Tutti gli account su questo dispositivo: successi %1$d, mancate corrispondenze %2$d (percentuale di successi %3$s); aggiornamenti riusciti %4$d, non riusciti %5$d; pagine rimosse %6$d.</string>
+    <string name="online_favorite_page_metrics_unavailable">Attività della cache dell’elenco dei preferiti non disponibile.</string>
+    <string name="summary_online_favorite_page_metrics">Tutti gli account su questo dispositivo: richieste con dati in cache %1$d, senza dati %2$d (percentuale di riscontri %3$s); aggiornamenti riusciti %4$d, non riusciti %5$d; pagine rimosse %6$d.</string>
     <string name="summary_online_favorite_page_metrics_empty">Nessuna lettura della cache. Aggiornamenti riusciti %1$d, non riusciti %2$d; pagine rimosse %3$d.</string>
-    <string name="clear_online_favorite_pages">Cancella le pagine preferite salvate</string>
-    <string name="message_clear_online_favorite_pages">Rimuovere le pagine preferite salvate per l’account attuale? Gli stati preferiti e gli altri account verranno conservati.</string>
-    <string name="online_favorite_pages_cleared">Pagine preferite cancellate</string>
-    <string name="online_favorite_pages_clear_failed">Impossibile cancellare le pagine preferite</string>
+    <string name="clear_online_favorite_pages">Svuota la cache dell’elenco dei preferiti</string>
+    <string name="message_clear_online_favorite_pages">Svuotare la cache dell’elenco dei preferiti per l’account attuale? Gli stati dei preferiti e gli altri account verranno conservati.</string>
+    <string name="online_favorite_pages_cleared">Cache dell’elenco dei preferiti svuotata</string>
+    <string name="online_favorite_pages_clear_failed">Impossibile svuotare la cache dell’elenco dei preferiti</string>
     <string-array name="online_favorite_page_limit_entries">
         <item>20 pagine</item><item>35 pagine</item><item>50 pagine</item><item>100 pagine</item>
     </string-array>
@@ -72,10 +73,10 @@
     <string name="title_search_page_metrics">Attività della cache di navigazione</string>
     <string name="search_page_metrics_checking">Caricamento attività cache…</string>
     <string name="search_page_metrics_unavailable">Attività della cache di navigazione non disponibile.</string>
-    <string name="summary_search_page_metrics">Questo dispositivo: cache trovata %1$d, non trovata %2$d (%3$s di successi); aggiornamenti riusciti %4$d, non riusciti %5$d; pagine rimosse %6$d.</string>
+    <string name="summary_search_page_metrics">Questo dispositivo: richieste con dati in cache %1$d, senza dati %2$d (percentuale di riscontri %3$s); aggiornamenti riusciti %4$d, non riusciti %5$d; pagine rimosse %6$d.</string>
     <string name="summary_search_page_metrics_empty">Nessuna lettura della cache. Aggiornamenti riusciti %1$d, non riusciti %2$d; pagine rimosse %3$d.</string>
     <string name="clear_search_pages">Cancella le pagine di navigazione salvate</string>
-    <string name="message_clear_search_pages">Rimuovere tutte le pagine dei risultati salvate su questo dispositivo? Le altre categorie di cache e le gallerie scaricate vengono conservate.</string>
+    <string name="message_clear_search_pages">Rimuovere tutte le pagine iniziali, dei tag e dei risultati di ricerca salvate su questo dispositivo? Le altre cache e le gallerie scaricate vengono conservate.</string>
     <string name="search_pages_cleared">Pagine di navigazione cancellate</string>
     <string name="search_pages_clear_failed">Impossibile cancellare le pagine di navigazione</string>
     <string name="search_page_cache_showing">Risultati di navigazione salvati del %1$s mostrati durante l’aggiornamento</string>
@@ -84,7 +85,7 @@
     <string name="clear_managed_caches">Svuota le cache gestite</string>
     <string name="message_clear_managed_caches">Svuotare le cache di immagini, pagine degli elenchi dei preferiti, pagine di navigazione, dettagli delle gallerie e istantanee del lettore su questo dispositivo? Le istantanee del lettore in uso potrebbero essere saltate. I download, i dati dell’account, lo stato dei preferiti, le istantanee di ripristino, i progressi di lettura e i segnalibri verranno conservati.</string>
     <string name="title_managed_cache_clear_result">Risultato della pulizia della cache</string>
-    <string name="managed_cache_clear_result">Immagini: %1$s\nPagine preferiti: %2$s\nPagine di navigazione: %3$s\nIstantanee lettore: %4$s\nDettagli delle gallerie: %5$s</string>
+    <string name="managed_cache_clear_result">Immagini: %1$s\nPagine dell’elenco dei preferiti: %2$s\nPagine di navigazione: %3$s\nIstantanee del lettore: %4$s\nDettagli delle gallerie: %5$s</string>
     <string name="managed_cache_clear_cleared">Svuotata</string>
     <string name="managed_cache_clear_failed">Impossibile svuotare</string>
     <string name="managed_cache_clear_skipped">Ignorata: lettore attivo</string>
@@ -101,8 +102,8 @@
     <string name="title_gallery_detail_metrics">Attività della cache dei dettagli</string>
     <string name="gallery_detail_metrics_checking">Caricamento dell’attività della cache dei dettagli…</string>
     <string name="gallery_detail_metrics_unavailable">Attività della cache dei dettagli non disponibile.</string>
-    <string name="summary_gallery_detail_metrics">Hit %1$d, miss %2$d (%3$s); aggiornamenti ok/ko %4$d/%5$d; rimossi %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">Nessuna lettura; aggiornamenti ok/ko %1$d/%2$d; rimossi %3$d.</string>
+    <string name="summary_gallery_detail_metrics">Richieste con dati in cache: %1$d, senza dati: %2$d (percentuale di riscontri: %3$s); aggiornamenti riusciti: %4$d, non riusciti: %5$d; voci rimosse: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Nessuna lettura della cache. Aggiornamenti riusciti: %1$d, non riusciti: %2$d; voci rimosse: %3$d.</string>
     <string name="clear_gallery_details">Cancella i dettagli delle gallerie memorizzati</string>
     <string name="message_clear_gallery_details">Svuotare la cache dei dettagli delle gallerie per tutti gli account e tutte le fonti? I download, i progressi di lettura, i segnalibri e i preferiti verranno conservati.</string>
     <string name="gallery_details_cleared">Dettagli delle gallerie cancellati</string>
@@ -111,7 +112,7 @@
     <string name="settings_cache_management">Gestione cache</string>
     <string name="summary_cache_management">Imposta i limiti, controlla l’utilizzo e gestisci i contenuti salvati per categoria.</string>
     <string name="settings_image_cache">Cache immagini</string>
-    <string name="summary_image_cache_management">Imposta il limite e cancella le immagini salvate.</string>
+    <string name="summary_image_cache_management">Imposta il limite della cache delle immagini e svuotala.</string>
     <string name="settings_online_favorite_cache">Cache dei preferiti online</string>
     <string name="summary_online_favorite_cache_management">Gestisci lo stato dei preferiti in cache e gli elenchi dei preferiti online.</string>
     <string name="summary_search_page_cache_management">Gestisci le pagine salvate di home, tag e risultati di ricerca.</string>
