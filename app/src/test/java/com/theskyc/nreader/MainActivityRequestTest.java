@@ -1281,7 +1281,7 @@ public class MainActivityRequestTest {
                 release.countDown();
                 request.join(5000);
                 assertFalse(request.isAlive());
-                Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 Object status = fieldValue(activity, "cachedContentStatus");
                 assertNotNull(status);
                 java.lang.reflect.Field failed = status.getClass().getDeclaredField("refreshFailed");

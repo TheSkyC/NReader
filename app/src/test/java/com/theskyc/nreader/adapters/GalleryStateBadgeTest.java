@@ -485,11 +485,14 @@ public class GalleryStateBadgeTest {
         assertEquals(activity.getString(R.string.cover_local_favorite_unselected),
             androidx.core.view.ViewCompat.getStateDescription(primary));
         assertTrue(primary.performLongClick());
+        String selected = activity.getString(R.string.cover_local_favorite_selected);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!Queries.FavoriteTable.isFavorite(126) && System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle();
+            if (selected.equals(androidx.core.view.ViewCompat.getStateDescription(primary))) break;
             Thread.sleep(10);
         }
+        assertEquals(selected, androidx.core.view.ViewCompat.getStateDescription(primary));
         assertTrue(Queries.FavoriteTable.isFavorite(126));
         assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(activity, 126));
 
