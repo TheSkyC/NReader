@@ -65,9 +65,10 @@ public class ProxyConnectionProbeTest {
             TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             trust.init(store);
             X509TrustManager trustManager = (X509TrustManager) trust.getTrustManagers()[0];
-            SSLContext serverContext = SSLContext.getInstance("TLS");
+            // Robolectric can leave Conscrypt registered when this JVM is reused.
+            SSLContext serverContext = SSLContext.getInstance("TLS", "SunJSSE");
             serverContext.init(keys.getKeyManagers(), null, null);
-            SSLContext clientContext = SSLContext.getInstance("TLS");
+            SSLContext clientContext = SSLContext.getInstance("TLS", "SunJSSE");
             clientContext.init(null, new javax.net.ssl.TrustManager[] { trustManager }, null);
 
             try (SSLServerSocket server = (SSLServerSocket) serverContext.getServerSocketFactory()
