@@ -83,6 +83,8 @@ public class AdvancedSearchAccountTagsTest {
 
     @Before public void setUp() {
         app = RuntimeEnvironment.getApplication();
+        Queries.setDb(null);
+        app.deleteDatabase("Entries.db");
         ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
         previousClient = Global.client;
         firstTime = ReflectionHelpers.getStaticField(MainActivity.class, "firstTime");
@@ -96,6 +98,7 @@ public class AdvancedSearchAccountTagsTest {
         AuthStore.saveApiKey(app, "advanced-search-fixture", true);
         database = new DatabaseHelper(app);
         Database.setDatabase(database.getWritableDatabase());
+        database.getWritableDatabase().delete(Queries.TagTable.TABLE_NAME, null, null);
         replaceBlacklist(Arrays.asList(
             new Tag("manual selection", 100000, MANUAL_ID, TagType.TAG, TagStatus.DEFAULT),
             new Tag("automatic selection", 1, AUTOMATIC_ID, TagType.TAG, TagStatus.DEFAULT)));

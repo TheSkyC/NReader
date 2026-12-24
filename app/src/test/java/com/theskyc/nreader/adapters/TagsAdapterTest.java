@@ -81,8 +81,10 @@ public class TagsAdapterTest {
                 TagsAdapter.ViewHolder compactHolder = adapter.onCreateViewHolder(new FrameLayout(controller.get()),
                     adapter.getItemViewType(0));
                 assertEquals(1, adapter.getItemViewType(0));
+                adapter.onBindViewHolder(compactHolder, 0);
                 assertTrue(compactHolder.title.getMaxLines() > 1);
-                assertTrue(compactHolder.rule.getMinimumHeight() >= Math.round(48
+                assertTrue(compactHolder.master.isLongClickable());
+                assertTrue(compactHolder.master.getMinimumHeight() >= Math.round(48
                     * controller.get().getResources().getDisplayMetrics().density));
                 adapter.setCompactRows(false);
                 TagsAdapter.ViewHolder standardHolder = adapter.onCreateViewHolder(new FrameLayout(controller.get()),
