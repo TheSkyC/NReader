@@ -20,6 +20,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.security.Provider;
+import java.security.Security;
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -44,7 +47,11 @@ public class ProxyConnectionProbeTest {
         Path outputPath = directory.resolve("keytool.log");
         char[] password = "test-only".toCharArray();
         ExecutorService worker = Executors.newCachedThreadPool();
+        Provider conscrypt = Security.getProvider("Conscrypt");
+        int conscryptPosition = Arrays.asList(Security.getProviders()).indexOf(conscrypt) + 1;
         try {
+            // SunJSSE also resolves algorithm parameters through the registered providers.
+            if (conscrypt != null) Security.removeProvider(conscrypt.getName());
             Path keytool = Path.of(System.getProperty("java.home"), "bin",
                 System.getProperty("os.name").startsWith("Windows") ? "keytool.exe" : "keytool");
             Process process = new ProcessBuilder(keytool.toString(), "-genkeypair", "-alias", "fixture",
@@ -65,7 +72,6 @@ public class ProxyConnectionProbeTest {
             TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             trust.init(store);
             X509TrustManager trustManager = (X509TrustManager) trust.getTrustManagers()[0];
-            // Robolectric can leave Conscrypt registered when this JVM is reused.
             SSLContext serverContext = SSLContext.getInstance("TLS", "SunJSSE");
             serverContext.init(keys.getKeyManagers(), null, null);
             SSLContext clientContext = SSLContext.getInstance("TLS", "SunJSSE");
@@ -167,6 +173,7 @@ public class ProxyConnectionProbeTest {
                 assertTrue(forwarded.get(5, TimeUnit.SECONDS));
             }
         } finally {
+            if (conscrypt != null) Security.insertProviderAt(conscrypt, conscryptPosition);
             worker.shutdownNow();
             Files.deleteIfExists(storePath);
             Files.deleteIfExists(outputPath);
