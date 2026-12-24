@@ -21,12 +21,10 @@ import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagRowPages;
 import com.theskyc.nreader.settings.AuthStore;
-import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.settings.TagV2;
 import com.theskyc.nreader.ui.TagLabel;
-import com.theskyc.nreader.utility.ImageDownloadUtility;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -172,7 +170,7 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
         if (row == null) {
             holder.title.setText(null);
             holder.count.setText(null);
-            holder.imgView.setImageDrawable(null);
+            bindRuleIcon(holder.ruleIcon, TagStatus.DEFAULT);
             holder.master.setOnClickListener(null);
             holder.master.setOnLongClickListener(null);
             holder.master.setClickable(false);
@@ -212,7 +210,7 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
             : status == TagStatus.ACCEPTED ? R.string.tag_rule_accepted
             : status == TagStatus.AVOIDED ? R.string.tag_rule_avoided : R.string.tag_rule_unset;
         ViewCompat.setStateDescription(holder.master, context.getString(statusLabel));
-        updateLogo(holder.imgView, status);
+        bindRuleIcon(holder.ruleIcon, status);
     }
 
     @Override
@@ -226,23 +224,11 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
     }
 
 
-    private void updateLogo(ImageView img, TagStatus s) {
-        context.runOnUiThread(() -> {
-            switch (s) {
-                case DEFAULT:
-                    img.setImageDrawable(null);
-                    break;//ImageDownloadUtility.loadImage(R.drawable.ic_void,img); break;
-                case ACCEPTED:
-                    ImageDownloadUtility.loadImage(R.drawable.ic_check, img);
-                    Global.setTint(context, img.getDrawable());
-                    break;
-                case AVOIDED:
-                    ImageDownloadUtility.loadImage(R.drawable.ic_close, img);
-                    Global.setTint(context, img.getDrawable());
-                    break;
-            }
-        });
-
+    private static void bindRuleIcon(ImageView icon, TagStatus status) {
+        int drawable = status == TagStatus.ACCEPTED ? R.drawable.ic_check
+            : status == TagStatus.AVOIDED ? R.drawable.ic_close : 0;
+        icon.setImageResource(drawable);
+        icon.setVisibility(drawable == 0 ? View.GONE : View.VISIBLE);
     }
 
     public void addItem() {
@@ -252,13 +238,13 @@ public class TagsAdapter extends RecyclerView.Adapter<TagsAdapter.ViewHolder> {
     private enum TagMode {ONLINE, OFFLINE, TYPE}
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        final ImageView imgView;
+        final ImageView ruleIcon;
         final TextView title, count;
         final ConstraintLayout master;
 
         ViewHolder(View v) {
             super(v);
-            imgView = v.findViewById(R.id.image);
+            ruleIcon = v.findViewById(R.id.tag_rule_icon);
             title = v.findViewById(R.id.title);
             count = v.findViewById(R.id.count);
             master = v.findViewById(R.id.master_layout);

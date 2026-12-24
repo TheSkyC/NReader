@@ -272,6 +272,7 @@ Copy original name first; opening it alone does not change the clipboard.
 When showing both names together, the app ignores explicit text direction
 controls in the labels so neither can reorder the other.
 
+Tag directory rows show existing rule markers next to the count.
 Tapping a tag directory row opens results. To edit its local rule, long-press
 the row and choose Local rule. Applied filters opens the rule selector
 directly. The selector offers Accepted,

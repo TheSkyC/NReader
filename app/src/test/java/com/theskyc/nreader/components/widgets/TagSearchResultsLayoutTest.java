@@ -86,6 +86,43 @@ public class TagSearchResultsLayoutTest {
         }
     }
 
+    @Test public void ruleMarkerUsesOnlyTheSpaceBetweenTheNameAndCount() {
+        Context context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.AppTheme_Material3);
+        float density = context.getResources().getDisplayMetrics().density;
+        int width = Math.round(176 * density);
+        int height = Math.round(64 * density);
+        for (int layout : new int[]{R.layout.entry_tag_layout, R.layout.entry_tag_compact_layout}) {
+            for (int direction : new int[]{View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
+                View row = LayoutInflater.from(context).inflate(layout, null, false);
+                row.setLayoutDirection(direction);
+                TextView title = row.findViewById(R.id.title);
+                TextView count = row.findViewById(R.id.count);
+                View ruleIcon = row.findViewById(R.id.tag_rule_icon);
+                title.setText("Artist name");
+                count.setText("997");
+
+                measure(row, width, height);
+                assertEquals(direction, ruleIcon.getLayoutDirection());
+                assertEquals(View.GONE, ruleIcon.getVisibility());
+                int unmarkedWidth = title.getWidth();
+                boolean rtl = direction == View.LAYOUT_DIRECTION_RTL;
+                int titleStart = rtl ? title.getRight() : title.getLeft();
+                int countEnd = rtl ? count.getLeft() : count.getRight();
+
+                ruleIcon.setVisibility(View.VISIBLE);
+                measure(row, width, height);
+                assertEquals(titleStart, rtl ? title.getRight() : title.getLeft());
+                assertEquals(countEnd, rtl ? count.getLeft() : count.getRight());
+                assertTrue(unmarkedWidth - title.getWidth() >= ruleIcon.getWidth());
+                if (rtl) {
+                    assertTrue(count.getRight() < ruleIcon.getLeft() && ruleIcon.getRight() < title.getLeft());
+                } else {
+                    assertTrue(title.getRight() < ruleIcon.getLeft() && ruleIcon.getRight() < count.getLeft());
+                }
+            }
+        }
+    }
+
     @Test public void shortLandscapeKeepsCategoriesAndResultsVisibleAndRestoresTheNormalLayout() {
         Configuration config = new Configuration(RuntimeEnvironment.getApplication().getResources().getConfiguration());
         config.fontScale = 1.5f;

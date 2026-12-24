@@ -44,6 +44,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -57,7 +58,7 @@ public class TagsAdapterTest {
             Queries.setDb(db);
             TagDatabaseFixture.createTables(db);
             for (TagStatus status : TagStatus.values()) {
-                Tag tag = new Tag("fixture-" + status, 60, status.ordinal() + 1, TagType.TAG, status);
+                Tag tag = new Tag("fixture-" + status, 60 + status.ordinal(), status.ordinal() + 1, TagType.TAG, status);
                 Queries.TagTable.insert(tag);
                 assertEquals(1, Queries.TagTable.updateTag(tag));
             }
@@ -73,7 +74,15 @@ public class TagsAdapterTest {
                     int expected = title.contains("ACCEPTED") ? R.string.tag_rule_accepted
                         : title.contains("AVOIDED") ? R.string.tag_rule_avoided : R.string.tag_rule_unset;
                     assertEquals(controller.get().getString(expected), ViewCompat.getStateDescription(holder.master));
-                    assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, holder.imgView.getImportantForAccessibility());
+                    assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, holder.ruleIcon.getImportantForAccessibility());
+                    if (expected == R.string.tag_rule_unset) {
+                        assertEquals(View.GONE, holder.ruleIcon.getVisibility());
+                        assertNull(holder.ruleIcon.getDrawable());
+                    } else {
+                        int icon = expected == R.string.tag_rule_accepted ? R.drawable.ic_check : R.drawable.ic_close;
+                        assertEquals(View.VISIBLE, holder.ruleIcon.getVisibility());
+                        assertEquals(icon, Shadows.shadowOf(holder.ruleIcon.getDrawable()).getCreatedFromResId());
+                    }
                 }
                 assertEquals(3, adapter.getItemCount());
 
@@ -160,9 +169,12 @@ public class TagsAdapterTest {
                 adapter.onBindViewHolder(holder, 0);
                 String former = holder.title.getText().toString();
                 org.junit.Assert.assertTrue(holder.master.isClickable());
+                assertEquals(View.VISIBLE, holder.ruleIcon.getVisibility());
 
                 adapter.onBindViewHolder(holder, 70);
                 assertEquals("", holder.title.getText().toString());
+                assertEquals(View.GONE, holder.ruleIcon.getVisibility());
+                assertNull(holder.ruleIcon.getDrawable());
                 org.junit.Assert.assertFalse(holder.master.isClickable());
                 assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
                     holder.master.getImportantForAccessibility());
@@ -174,6 +186,7 @@ public class TagsAdapterTest {
                 org.junit.Assert.assertTrue(holder.master.isClickable());
                 org.junit.Assert.assertNotEquals(former, holder.title.getText().toString());
                 assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_YES, holder.master.getImportantForAccessibility());
+                assertEquals(View.VISIBLE, holder.ruleIcon.getVisibility());
             } finally {
                 adapter.close();
                 while (!work.isEmpty()) work.remove().run();
@@ -233,6 +246,8 @@ public class TagsAdapterTest {
                 adapter.onBindViewHolder(holder, 0);
                 assertEquals(controller.get().getString(R.string.tag_rule_online_blocked),
                     ViewCompat.getStateDescription(holder.master));
+                assertEquals(View.VISIBLE, holder.ruleIcon.getVisibility());
+                assertEquals(R.drawable.ic_close, Shadows.shadowOf(holder.ruleIcon.getDrawable()).getCreatedFromResId());
             } finally {
                 adapter.close();
             }
