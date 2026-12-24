@@ -3,7 +3,10 @@ package com.theskyc.nreader.components.reader;
 import android.app.Activity;
 import android.app.Application;
 import android.content.SharedPreferences;
+import android.graphics.RectF;
 import android.os.Looper;
+import android.view.MotionEvent;
+import android.view.View;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.theskyc.nreader.R;
@@ -45,6 +48,41 @@ public class ReaderStatusPositionEditorTest {
         assertEquals(1f, saved.batteryPosition.y, 0f);
         assertFalse(saved.progressPosition.custom);
         assertEquals(1, saves[0]);
+    }
+
+    @Test
+    public void draggingAcrossAnOverlapKeepsTheSheetControlsStableUntilRelease() {
+        Activity activity = createActivity();
+        SharedPreferences preferences = activity.getSharedPreferences("Settings", 0);
+        ReaderStatusPositionEditor.show(activity, preferences, null, () -> {});
+        BottomSheetDialog dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
+        ReaderStatusOverlayView preview = dialog.findViewById(R.id.reader_status_position_preview);
+        View warning = dialog.findViewById(R.id.reader_status_overlap_panel);
+        preview.measure(View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(700, View.MeasureSpec.EXACTLY));
+        preview.layout(0, 0, 500, 700);
+        dialog.findViewById(R.id.reader_status_corner_top_left).performClick();
+
+        RectF time = preview.boundsForItem(ReaderStatusSettings.ITEM_TIME);
+        RectF battery = preview.boundsForItem(ReaderStatusSettings.ITEM_BATTERY);
+        dispatch(preview, MotionEvent.ACTION_DOWN, time.centerX(), time.centerY());
+        dispatch(preview, MotionEvent.ACTION_MOVE, battery.centerX(), battery.centerY());
+        assertTrue(preview.hasOverlappingItems());
+        assertEquals(View.GONE, warning.getVisibility());
+
+        dispatch(preview, MotionEvent.ACTION_MOVE, time.centerX(), time.centerY());
+        assertFalse(preview.hasOverlappingItems());
+        assertEquals(View.GONE, warning.getVisibility());
+
+        dispatch(preview, MotionEvent.ACTION_MOVE, battery.centerX(), battery.centerY());
+        dispatch(preview, MotionEvent.ACTION_UP, battery.centerX(), battery.centerY());
+        assertEquals(View.VISIBLE, warning.getVisibility());
+    }
+
+    private void dispatch(ReaderStatusOverlayView preview, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
+        preview.dispatchTouchEvent(event);
+        event.recycle();
     }
 
     @Test

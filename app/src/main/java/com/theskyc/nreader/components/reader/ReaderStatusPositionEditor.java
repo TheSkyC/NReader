@@ -90,7 +90,7 @@ public final class ReaderStatusPositionEditor {
             }
 
             @Override
-            public void onMoved(int item, float x, float y) {
+            public void onTouchFinished() {
                 updateControls();
             }
         };
@@ -220,6 +220,7 @@ public final class ReaderStatusPositionEditor {
     }
 
     private void updateControls() {
+        if (preview.isEditingWithTouch()) return;
         CharSequence name = activity.getText(ITEM_NAMES[selected]);
         hint.setText(preview.isEnabledInReader(selected) ? activity.getText(R.string.reader_status_position_drag)
             : activity.getString(R.string.reader_status_position_hidden, name));

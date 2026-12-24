@@ -262,6 +262,10 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         return settings.enabled && settings.itemEnabled(item);
     }
 
+    boolean isEditingWithTouch() {
+        return draggedItem >= 0;
+    }
+
     @NonNull
     public float[] normalizedPositionFor(int item) {
         if (item < ReaderStatusSettings.ITEM_TIME || item > ReaderStatusSettings.ITEM_PROGRESS)
@@ -779,8 +783,8 @@ public final class ReaderStatusOverlayView extends FrameLayout {
             dragging = false;
             positionBeforeDrag = editorPositions[draggedItem];
             selectFromPreview(draggedItem);
-            downX = event.getX();
-            downY = event.getY();
+            downX = event.getRawX();
+            downY = event.getRawY();
             itemDownX = itemViews[draggedItem].getX();
             itemDownY = itemViews[draggedItem].getY();
             getParent().requestDisallowInterceptTouchEvent(true);
@@ -789,8 +793,9 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         if (draggedItem < 0) return false;
         int pointerIndex = event.findPointerIndex(dragPointer);
         if (action == MotionEvent.ACTION_MOVE && pointerIndex >= 0) {
-            float dx = event.getX(pointerIndex) - downX;
-            float dy = event.getY(pointerIndex) - downY;
+            // Use screen coordinates so a moving sheet cannot feed back into the drag delta.
+            float dx = event.getRawX() + event.getX(pointerIndex) - event.getX() - downX;
+            float dy = event.getRawY() + event.getY(pointerIndex) - event.getY() - downY;
             if (dragging || dx * dx + dy * dy > touchSlop * touchSlop) {
                 dragging = true;
                 View view = itemViews[draggedItem];
@@ -799,14 +804,13 @@ public final class ReaderStatusOverlayView extends FrameLayout {
                 view.setY(point[1]);
                 float[] position = normalizedPosition(view);
                 editorPositions[draggedItem] = ReaderStatusSettings.Position.custom(position[0], position[1]);
-                notifyDragPosition();
+                invalidate();
             }
         } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP
             || (action == MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.getActionIndex()) == dragPointer)) {
             if (dragging && action == MotionEvent.ACTION_CANCEL) {
                 editorPositions[draggedItem] = positionBeforeDrag;
                 layoutItems();
-                notifyDragPosition();
             } else if (!dragging && action == MotionEvent.ACTION_UP) {
                 itemViews[draggedItem].performClick();
             }
@@ -818,15 +822,9 @@ public final class ReaderStatusOverlayView extends FrameLayout {
             positionBeforeDrag = null;
             getParent().requestDisallowInterceptTouchEvent(false);
             invalidate();
+            if (positionListener != null) positionListener.onTouchFinished();
         }
         return true;
-    }
-
-    private void notifyDragPosition() {
-        View dragged = itemViews[draggedItem];
-        float[] position = normalizedPosition(dragged);
-        if (positionListener != null) positionListener.onMoved(draggedItem, position[0], position[1]);
-        invalidate();
     }
 
     private float[] snapDragPosition(View view, float x, float y) {
@@ -972,6 +970,6 @@ public final class ReaderStatusOverlayView extends FrameLayout {
 
     public interface PositionListener {
         void onSelected(int item);
-        void onMoved(int item, float x, float y);
+        void onTouchFinished();
     }
 }

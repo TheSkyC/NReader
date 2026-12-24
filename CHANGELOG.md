@@ -9,6 +9,7 @@
   when two items overlap.
 - Arrange status items with top or bottom layout presets and preview the
   current appearance on a light or dark sample page.
+- Keep the status position editor steady while dragging across other items.
 
 - Open reader settings at one height with scrollable options and swipe-to-close.
 
