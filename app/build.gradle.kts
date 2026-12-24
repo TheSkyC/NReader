@@ -94,6 +94,9 @@ require(allowUnsignedTagFeeds || listOf(tagCatalogManifestUrl, tagTranslationMan
 // Avoid the observed Windows Java 21 C2 crash in Robolectric test workers.
 val useConservativeWindowsTestJit = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
     && JavaVersion.current().majorVersion == "21"
+val reuseUnitTestJvm = providers.gradleProperty("nreaderReuseUnitTestJvm")
+    .map(String::toBooleanStrict)
+    .orElse(false)
 val tagCatalogManifestUrlConfig = tagCatalogManifestUrl
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
@@ -220,15 +223,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
-            it.forkEvery = 1
-            if (it.name == "testMinApi28DebugUnitTest") {
-                providers.gradleProperty("nreaderBenchmarkForkEvery").orNull?.let { value ->
-                    it.forkEvery = value.toLong()
-                }
-                providers.gradleProperty("nreaderBenchmarkParallelForks").orNull?.let { value ->
-                    it.maxParallelForks = value.toInt()
-                }
-            }
+            it.forkEvery = if (reuseUnitTestJvm.get()) 0 else 1
             if (useConservativeWindowsTestJit) it.jvmArgs(
                 "-XX:TieredStopAtLevel=3",
                 "-XX:ReservedCodeCacheSize=512m"
