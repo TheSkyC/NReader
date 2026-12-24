@@ -1,0 +1,127 @@
+name: MinApi28 unit test fork benchmark
+
+on:
+    push:
+        branches:
+            - experiment/unit-test-forks
+
+permissions:
+    contents: read
+
+env:
+    JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+
+jobs:
+    serial:
+        name: ${{ matrix.config.label }} / trial ${{ matrix.trial }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 75
+        strategy:
+            fail-fast: false
+            matrix:
+                config:
+                    - {label: A, forkEvery: 1, parallelForks: 1}
+                    - {label: B, forkEvery: 0, parallelForks: 1}
+                trial: [1, 2, 3]
+        steps: &benchmark_steps
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Set up JDK 21
+                uses: actions/setup-java@v6.3.0
+                with:
+                    java-version: '21'
+                    distribution: temurin
+                    cache: gradle
+
+            -   name: Restore Robolectric Android runtimes
+                uses: actions/cache/restore@v4
+                with:
+                    path: ~/.m2/repository/org/robolectric/android-all-instrumented
+                    key: robolectric-${{ runner.os }}-MinApi28-${{ hashFiles('app/build.gradle.kts', 'app/src/test/**/*.java') }}
+                    restore-keys: |
+                        robolectric-${{ runner.os }}-MinApi28-
+
+            -   name: Run MinApi28 unit tests
+                timeout-minutes: 55
+                env:
+                    FORK_EVERY: ${{ matrix.config.forkEvery }}
+                    PARALLEL_FORKS: ${{ matrix.config.parallelForks }}
+                run: |
+                    nproc
+                    free -h
+                    /usr/bin/time -f 'Gradle wall time: %e s' \
+                        ./gradlew --no-daemon --console plain --no-build-cache --profile \
+                        "-PnreaderBenchmarkForkEvery=${FORK_EVERY}" \
+                        "-PnreaderBenchmarkParallelForks=${PARALLEL_FORKS}" \
+                        :app:testMinApi28DebugUnitTest
+
+            -   name: Summarize timing and test results
+                if: always()
+                run: |
+                    python3 - <<'PY'
+                    import os
+                    import re
+                    from pathlib import Path
+                    from xml.etree import ElementTree
+
+                    task = "testMinApi28DebugUnitTest"
+                    reports = Path("app/build/test-results") / task
+                    suites = [ElementTree.parse(path).getroot() for path in reports.glob("TEST-*.xml")]
+                    counts = ", ".join(
+                        f"{attribute}={sum(int(suite.get(attribute, '0')) for suite in suites)}"
+                        for attribute in ("tests", "failures", "errors", "skipped")
+                    )
+                    profiles = list(Path("build/reports/profile").glob("profile-*.html"))
+                    profile = profiles[0].read_text(encoding="utf-8") if profiles else ""
+                    timing = re.search(rf":app:{task}</td>\s*<td[^>]*>([^<]+)</td>", profile)
+                    duration = timing.group(1) if timing else "unavailable"
+                    summary = f"JUnit: {counts}\nGradle test task: {duration}"
+                    print(summary)
+                    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+                        output.write(summary + "\n")
+                    if not any(suite.findall("testcase") for suite in suites):
+                        raise SystemExit("No unit tests recorded")
+                    PY
+
+            -   name: Upload benchmark reports
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: benchmark-${{ matrix.config.label }}-${{ matrix.trial }}
+                    path: |
+                        build/reports/profile/
+                        app/build/reports/tests/testMinApi28DebugUnitTest/
+                        app/build/test-results/testMinApi28DebugUnitTest/TEST-*.xml
+                        hs_err_pid*.log
+                        app/hs_err_pid*.log
+                    if-no-files-found: warn
+                    retention-days: 14
+
+    two-forks:
+        name: ${{ matrix.config.label }} / trial ${{ matrix.trial }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 75
+        strategy:
+            fail-fast: false
+            matrix:
+                config:
+                    - {label: C, forkEvery: 0, parallelForks: 2}
+                trial: [1, 2, 3]
+        steps: *benchmark_steps
+
+    higher-forks:
+        name: ${{ matrix.config.label }} / trial ${{ matrix.trial }}
+        needs: two-forks
+        runs-on: ubuntu-latest
+        timeout-minutes: 75
+        strategy:
+            fail-fast: false
+            matrix:
+                config:
+                    - {label: D, forkEvery: 0, parallelForks: 3}
+                    - {label: E, forkEvery: 0, parallelForks: 4}
+                trial: [1, 2, 3]
+        steps: *benchmark_steps

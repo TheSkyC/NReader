@@ -221,6 +221,14 @@ android {
         unitTests.all {
             it.maxHeapSize = "2g"
             it.forkEvery = 1
+            if (it.name == "testMinApi28DebugUnitTest") {
+                providers.gradleProperty("nreaderBenchmarkForkEvery").orNull?.let { value ->
+                    it.forkEvery = value.toLong()
+                }
+                providers.gradleProperty("nreaderBenchmarkParallelForks").orNull?.let { value ->
+                    it.maxParallelForks = value.toInt()
+                }
+            }
             if (useConservativeWindowsTestJit) it.jvmArgs(
                 "-XX:TieredStopAtLevel=3",
                 "-XX:ReservedCodeCacheSize=512m"
