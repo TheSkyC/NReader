@@ -60,6 +60,32 @@ public class TagSearchResultsLayoutTest {
         }
     }
 
+    @Test public void tagNamesAndCountsStayVerticallyCenteredInTheirCards() {
+        Context context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.AppTheme_Material3);
+        float density = context.getResources().getDisplayMetrics().density;
+        int width = Math.round(176 * density);
+        for (int layout : new int[]{R.layout.entry_tag_layout, R.layout.entry_tag_compact_layout}) {
+            View row = LayoutInflater.from(context).inflate(layout, null, false);
+            View content = row.findViewById(R.id.master_layout);
+            TextView title = row.findViewById(R.id.title);
+            TextView count = row.findViewById(R.id.count);
+            count.setText("997");
+            for (String name : new String[]{"Artist", "Localized\nOriginal"}) {
+                title.setText(name);
+                row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                int naturalHeight = row.getMeasuredHeight();
+                row.layout(0, 0, width, naturalHeight);
+                assertTextCentered(row, content, title);
+                assertTextCentered(row, content, count);
+
+                measure(row, width, naturalHeight + Math.round(16 * density));
+                assertTextCentered(row, content, title);
+                assertTextCentered(row, content, count);
+            }
+        }
+    }
+
     @Test public void shortLandscapeKeepsCategoriesAndResultsVisibleAndRestoresTheNormalLayout() {
         Configuration config = new Configuration(RuntimeEnvironment.getApplication().getResources().getConfiguration());
         config.fontScale = 1.5f;
@@ -92,6 +118,12 @@ public class TagSearchResultsLayoutTest {
         assertEquals(LinearLayout.VERTICAL, layout.getOrientation());
         assertEquals(width, tabs.getWidth());
         assertTrue(results.getHeight() > 0);
+    }
+
+    private static void assertTextCentered(View row, View content, TextView text) {
+        float textCenter = content.getTop() + text.getTop() + text.getTotalPaddingTop()
+            + text.getLayout().getHeight() / 2f;
+        assertEquals(text.getText().toString(), row.getHeight() / 2f, textCenter, 1.5f);
     }
 
     private static void measure(View view, int width, int height) {
