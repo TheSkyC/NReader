@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">作品のタイトル操作</string>
+    <string name="context_copy_title">タイトルをコピー</string>
+    <string name="context_copy_gallery_id">作品IDをコピー</string>
+    <string name="context_share_link">リンクを共有</string>
+    <string name="context_comment_actions">コメントの操作</string>
+    <string name="context_copy_comment">コメント全体をコピー</string>
+    <string name="context_delete_comment">コメントを削除</string>
+</resources>
+

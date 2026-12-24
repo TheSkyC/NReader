@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome NReader launcher mark for system themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M29,40C29,38.3 30,36.8 31.5,36L41.3,31.3C42.8,30.6 44.6,30.9 45.8,32.1L63,48.8V42.5C63,40.8 64,39.2 65.6,38.5L75.2,33.9C77,33 79,34.3 79,36.3V68C79,69.7 78,71.2 76.5,72L66.7,76.7C65.2,77.4 63.4,77.1 62.2,75.9L45,59.2V65.5C45,67.2 44,68.8 42.4,69.5L32.8,74.1C31,75 29,73.7 29,71.7Z"/>
+</vector>

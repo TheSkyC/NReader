@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_page_loading">Loading page…</string>
+    <string name="reader_page_load_failed">Could not load this page.</string>
+    <string name="reader_page_load_offline">Could not load this page. Check your network connection and retry.</string>
+    <string name="reader_page_unavailable">This page image is unavailable for this action.</string>
+    <string name="reader_export_original_rotation">Saving or sharing uses the original image without your rotation. Continue?</string>
+    <string name="jump_first_page">Jump to first page</string>
+    <string name="jump_last_page">Jump to last page</string>
+    <string name="title_reader_prefetch">Reader image prefetch</string>
+    <string name="summary_reader_prefetch">Download nearby source images into the image cache</string>
+    <string name="title_reader_prefetch_metered">Allow prefetch on metered networks</string>
+    <string name="summary_reader_prefetch_metered">Keeps the current page priority and limits background work to two images</string>
+    <string name="title_reader_prefetch_byte_budget">Reader prefetch byte budget</string>
+    <string name="summary_reader_prefetch_byte_budget">Limits image data prefetched during each reading session. The current page is outside this limit.</string>
+    <string name="title_reader_prefetch_metrics">Prefetch activity</string>
+    <string name="summary_reader_prefetch_metrics_checking">Loading prefetch activity…</string>
+    <string name="summary_reader_prefetch_metrics_empty">No prefetch data or canceled requests recorded yet.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Prefetch activity is unavailable.</string>
+    <string name="summary_reader_prefetch_metrics">Response data: %1$s. Active requests canceled: %2$s.</string>
+    <string name="title_reader_wait_metrics">Page display wait time</string>
+    <string name="summary_reader_wait_metrics_checking">Loading page wait statistics…</string>
+    <string name="summary_reader_wait_metrics_empty">No page waits have been recorded yet.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Page wait statistics are unavailable.</string>
+    <string name="summary_reader_wait_metrics">Average wait (seconds): %1$s · Completed page views: %2$s. Pages already loaded count as zero seconds. Failed or interrupted loads are excluded.</string>
+    <string name="reader_cache_status_title">Image cache source</string>
+    <string name="reader_cache_status_memory">This page image was served from memory cache.</string>
+    <string name="reader_cache_status_disk">This page image was loaded from the image cache on this device.</string>
+    <string-array name="reader_prefetch_entries">
+        <item>Off</item>
+        <item>2 pages</item>
+        <item>4 pages</item>
+        <item>8 pages</item>
+    </string-array>
+    <string-array name="reader_prefetch_values" translatable="false">
+        <item>0</item>
+        <item>2</item>
+        <item>4</item>
+        <item>8</item>
+    </string-array>
+    <string-array name="reader_prefetch_byte_budget_entries" translatable="false">
+        <item>8 MiB</item>
+        <item>16 MiB</item>
+        <item>32 MiB</item>
+    </string-array>
+    <string-array name="reader_prefetch_byte_budget_values" translatable="false">
+        <item>8</item>
+        <item>16</item>
+        <item>32</item>
+    </string-array>
+</resources>

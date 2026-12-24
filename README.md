@@ -1,217 +1,88 @@
-# NReader
+<p align="center">
+  <img src="docs/images/nreader-banner.svg" alt="NReader" width="100%">
+</p>
 
-NReader is an unofficial NHentai Android client maintained and modified by **TheSkyC**.
-It is a derivative of [NClientV3 by maxwai](https://github.com/maxwai/NClientV3),
-which is based on [NClientV2 by Dar9586](https://github.com/Dar9586/NClientV2).
+<p align="center">
+  <a href="https://github.com/TheSkyC/NReader/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/TheSkyC/NReader/android.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
+  <a href="https://github.com/TheSkyC/NReader/releases/latest"><img src="https://img.shields.io/github/v/release/TheSkyC/NReader?include_prereleases&label=release&style=flat-square" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache License 2.0"></a>
+</p>
 
-NReader modifications are Copyright 2026 TheSkyC and are distributed under
-Apache License 2.0. The original authors retain copyright in their work.
-See [LICENSE](LICENSE), [NOTICE](NOTICE), and [CHANGELOG](CHANGELOG.md).
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a>
+</p>
 
-## Build on Windows
+NReader is an Android reader that currently supports nhentai. Browse and collect
+galleries, then read online or offline with a customizable reader.
+
+<p align="center">
+  <a href="https://github.com/TheSkyC/NReader/releases/latest"><strong>Download APK from Releases →</strong></a>
+</p>
+
+## What you can do
+
+- **Find galleries:** search by query or tag, filter or hide tags, and use the
+  offline tag directory and optional translation packs for discovery.
+- **Read your way:** use paged, double-page, or continuous reading; adjust the
+  display, save bookmarks, and continue from your last position.
+- **Build a collection:** download galleries, manage local favorites and custom
+  statuses, and keep reading history on your device.
+- **Use your account:** switch between accounts, manage online favorites and
+  account tags, and read or participate in gallery comments. Some actions require
+  an account session or API key.
+- **Make it yours:** choose light, dark, or black themes, configure the reader,
+  and protect app access with a PIN.
+
+## Install
+
+In the [NReader releases](https://github.com/TheSkyC/NReader/releases) **Assets**,
+download the APK that matches your device's Android version:
+
+| APK | Android version |
+| --- | --- |
+| `minApi28` | Android 9 or newer (recommended) |
+| `minApi26` | Android 8 or newer |
+
+## Build
 
 Use JDK 17 or newer, Android SDK platform 36, and the included Gradle wrapper.
-Set `JAVA_HOME` to a JDK and configure `ANDROID_HOME` or an ignored
-`local.properties` file with your SDK location.
+Configure `JAVA_HOME` and `ANDROID_HOME` or an ignored `local.properties` file.
+Build both debug variants:
+
+**Windows (PowerShell)**
 
 ```powershell
 .\gradlew.bat assembleDebug
 ```
 
-- `post28`: Android 9 / API 28 and newer.
-- `pre28`: Android 8 / API 26–27, retaining the upstream compatibility flavor.
-- APK filenames begin with `NReader_`. Debug builds are labeled `NReader Debug`.
+**Linux**
 
-Debug builds use Android's standard debug signing configuration and do not need
-`keystore.properties`. To sign release builds, copy
-[keystore.properties.example](keystore.properties.example) to
-`keystore.properties`, supply your own keystore and credentials, and run:
-
-```powershell
-.\gradlew.bat assembleRelease
+```sh
+./gradlew assembleDebug
 ```
 
-Without that local configuration, release APKs are **unsigned** and must be signed
-before installation or distribution. Keep the same private signing key for future
-NReader releases. Keystores, passwords, local SDK configuration, build outputs, and
-IDE caches were not imported from the source working directory and must not be committed.
+APKs are saved under `app/build/outputs/apk/`. Debug builds mask gallery covers
+and reader images by default; see the [development guide](docs/development.md)
+for debug behavior, signing, tests, and release configuration.
 
-The first test release uses version `1.0.0-pre1`. Pushing a matching Git tag runs
-the prerelease workflow and publishes both SDK flavor APKs and the post28 AAB. The
-current repository has no CI signing secrets, so this test release is unsigned and
-is intended to validate packaging and release automation only.
+## Documentation and contributions
 
-Debug builds mask gallery covers and reader images with an opaque checkerboard
-by default. The Settings switch **Mask images for debugging** applies when a screen
-is reopened. It preserves image dimensions for layout and reading-position checks;
-it does not change downloaded files. Its preference is separate from NReader’s
-exported ZIP backups.
-Release builds always display images normally and omit this switch.
-Sharing or saving the displayed reader image is unavailable while masked;
-use the synthetic fixtures with masking disabled to check those actions.
+- [Documentation index](docs/README.md) — technical contracts, distribution,
+  localization, and device validation.
+- [Tag translation guide](docs/tag-translation-contributions.md) — contribute
+  translations through a pull request.
+- [Changelog](CHANGELOG.md) — NReader release history.
+- [Security policy](SECURITY.md) — report vulnerabilities privately.
 
-Run the regression tests and shared debug packaging checks with:
+## Acknowledgments and license
 
-```powershell
-.\gradlew.bat :app:testPost28DebugUnitTest
-.\gradlew.bat assembleDebug bundleDebug :app:lintPost28Debug
-```
+NReader is independently maintained and derives from
+[NClientV3](https://github.com/maxwai/NClientV3) by maxwai, which is based on
+[NClientV2](https://github.com/Dar9586/NClientV2) by Dar9586. See the
+[credits](docs/credits.md) for upstream contributors and libraries.
 
-The tests use Robolectric for migrations, backup rollback, reading positions,
-local file state and download lifecycle behavior. Inspect the lint report even
-when its task succeeds: the existing configuration does not fail on findings.
-
-## Data and updates
-
-NReader installs alongside NClientV3. App-private settings, databases, favorites,
-and login state are separate; they are not automatically copied from NClientV3.
-Export supported data in the old app and import it in NReader. The default shared
-storage directory is `NReader`; back up and copy existing downloads manually if needed.
-The old application's files are not renamed or removed.
-
-The upstream application-update and bug-report destinations are not used for NReader.
-Until your own repository is available, update checks and the bug-report entry are
-hidden and no release-update requests are made. To enable them, edit these
-`defaultConfig` fields in [app/build.gradle.kts](app/build.gradle.kts):
-
-- `UPDATE_REPOSITORY`: your GitHub `owner/repository` for NReader releases.
-- `ISSUE_TRACKER_URL`: your NReader issue-reporting URL.
-
-Leave either field empty to keep that feature disabled. Publish APKs built with
-NReader's application ID and your own signing key. Tag metadata continues to use
-the upstream NClientV3 data feed; this is independent of APK updates.
-Translations remain in `app/src/main/res/values-*/strings.xml`; `crowdin.yml`
-is retained as a format mapping, without claiming ownership of the upstream
-Crowdin project.
-
-See [localization conventions](docs/localization.md) for the complete resource
-catalogs, quantity handling and terminology.
-
-## Features
-
-- Browse and search galleries by query or tags.
-- Include, exclude, blur, or hide tags.
-- Download manga and manage favorites and bookmarks.
-- Keep local and online favorites independent from gallery cards. The card
-  supports a configurable heart or star primary action; online favorite status
-  requires a saved account session or valid API key. Unknown states are confirmed
-  through the v2 API before changing them. Explicit server rejection keeps the last
-  confirmed state; transport or timeout failures mark it unknown.
-  A bounded, account-scoped cache restores recent confirmed states after restart;
-  restored states are checked with the server before an online favorite is changed.
-- Add multiple accounts using username and password or an API key, and switch
-  between them from the navigation drawer. Online favorites and account tags use
-  the selected account; local favorites, downloads, bookmarks, and reading history
-  remain shared on the device. Password storage is optional. Account credentials
-  and sessions are encrypted with a device-local Android Keystore key and excluded
-  from backups; sign in again after moving to another device.
-- Save reading positions automatically in paged and single-column reading,
-  with a separate Continue action and preserved manual page bookmarks.
-- Read gallery comments and post or delete your own comments with a separately
-  selected username/password account. API keys can read comments; posting needs
-  an account session and interactive verification. Comment drafts stay scoped to
-  the selected account while the gallery screen is open.
-- Share galleries or open them in a browser.
-- Protect app access with a PIN.
-- Take screenshots and screen recordings, as enabled by the preserved local change.
-
-Screenshots and screen recording are permitted even on PIN-protected screens;
-multitasking previews are no longer hidden by `FLAG_SECURE`.
-
-State definitions, database upgrades and backup compatibility are documented in
-[state and reading contracts](docs/state-and-reading.md).
-Research for a possible future API key creation workflow is recorded in
-[API key creation research](docs/api-key-creation-research.md).
-
-For favorite-card interaction checks, sign in to an nhentai account or configure a
-valid API key and open Settings to switch **Favorite button actions** between local and online favorites as the
-preferred tap action. The selected account supplies authentication for online
-requests. Choosing guest mode keeps saved accounts available; removing an account
-deletes its credentials. Passwords are stored only when Remember password is
-selected. API keys are validated against the user profile before saving. Replacing
-a key requires the same confirmed server user ID; a mismatch leaves saved accounts
-unchanged.
-Account sessions also support the online blacklist and account-tag search option.
-Blacklist data is loaded for the active identity and is hidden until a complete
-response is available. The online tags screen offers refresh and retry controls.
-Verify short press, long press, and `Shift+Enter` on a focused card; moving a
-pressed finger cancels the long action. With no account session or valid key, local favorites stay
-available and online actions offer account sign-in. Test local-only, online-
-only, both, and unknown states; explicit rejection keeps confirmed state while
-ambiguous transport failures return to unknown. Online state is held in a bounded
-cache separated by the active account identity and is cleared when that identity
-changes or is removed.
-
-## Upstream screenshots
-
-These images are retained from NClientV3 and show the upstream interface.
-
-| Main page | Lateral menu |
-| --- | --- |
-| ![Main page](docs/images/phoneScreenshots/img1.png) | ![Lateral menu](docs/images/phoneScreenshots/img2.png) |
-| Search | Random manga |
-| ![Search](docs/images/phoneScreenshots/img3.png) | ![Random manga](docs/images/phoneScreenshots/img4.jpg) |
-
-## Contributors to NClientV3
-
-- [shirokun20](https://github.com/shirokun20) for the initial bug fixes
-- [w0x8m](https://github.com/w0x8m) for the new language picker & Chinese Simplified & Traditional translation
-- [ananas7](https://github.com/ananas7) for Arabic translation
-- [raymi7066](https://github.com/raymi7066) for Chinese Simplified translation
-- Худі Таджик (tadzikhudi) for Ukrainian translation
-- [PegadaDLancha](https://github.com/PegadaDLancha) for Brazilian Portuguese translation
-- Ivan Lost (dovakin1886) for Ukrainian translation
-- crorcetn for Japanese translation
-- [Inori333](https://github.com/inori-3333) for the initial implementation of the new api
-- [Kronos2308](https://github.com/kronos2308) for Spanish translation
-- [Locked_Fog](https://github.com/locked-fog) for Chinese Simplified translation
-- [zhongshen6](https://github.com/zhongshen6) for bug fixes
-
-## Contributors to NClientV2
-
-- [Still34](https://github.com/Still34) for code cleanup & Traditional Chinese translation
-- [TacoTheDank](https://github.com/TacoTheDank) for XML and gradle cleanup
-- [hmaltr](https://github.com/hmaltr) for Turkish translation and issue moderation
-- [ZerOri](https://github.com/ZerOri) and [linsui](https://github.com/linsui) for Chinese translation
-- [herrsunchess](https://github.com/herrsunchess) for German translation
-- [eme22](https://github.com/herrsunchess) for Spanish translation
-- [velosipedistufa](https://github.com/velosipedistufa) for Russian translation
-- [bottomtextboy](https://github.com/bottomtextboy) for Arabic translation
-- [MaticBabnik](https://github.com/MaticBabnik) for bug fixes
-- [DontPayAttention](https://github.com/DontPayAttention) for French translation
-- [kuragehimekurara1](https://github.com/kuragehimekurara1) for Japanese translation
-- [chayleaf](https://github.com/chayleaf) for Cloudflare bypass
-- [Atmosphelen](https://github.com/Atmosphelen) for Ukrainian translation
-
-## Libraries
-
-- OKHttp ([License](https://github.com/square/okhttp/blob/master/LICENSE.txt))
-- PersistentCookieJar ([License](https://github.com/franmontiel/PersistentCookieJar/blob/master/LICENSE.txt))
-- JSoup ([License](https://github.com/jhy/jsoup/blob/master/LICENSE))
-- Glide ([License](https://github.com/bumptech/glide/blob/master/LICENSE))
-- AmbilWarna ([License](https://github.com/yukuku/ambilwarna/blob/master/LICENSE))
-- AndroidFastScroll ([License](https://github.com/zhanghai/AndroidFastScroll/blob/master/LICENSE))
-
-These components retain their respective licenses and notices.
-
-## License
-
-```text
-Copyright 2024 maxwai
-Copyright 2026 TheSkyC (NReader modifications only)
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
-
-The full license and attribution notices are included in APK assets and are
-readable from the NReader entry in Settings.
+NReader modifications are copyright 2026 TheSkyC. Original authors retain
+copyright in their work. The project is distributed under the
+[Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution and
+third-party notices.

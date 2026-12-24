@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_page_loading">Загрузка страницы…</string>
+    <string name="reader_page_load_failed">Не удалось загрузить эту страницу.</string>
+    <string name="reader_page_load_offline">Не удалось загрузить страницу. Проверьте подключение к сети и повторите попытку.</string>
+    <string name="reader_page_unavailable">Изображение страницы недоступно для этого действия.</string>
+    <string name="reader_export_original_rotation">При сохранении или отправке будет использовано исходное изображение без поворота. Продолжить?</string>
+    <string name="jump_first_page">Перейти к первой странице</string>
+    <string name="jump_last_page">Перейти к последней странице</string>
+    <string name="title_reader_prefetch">Предзагрузка изображений в читалке</string>
+    <string name="summary_reader_prefetch">Загружать изображения ближайших страниц в кэш изображений</string>
+    <string name="title_reader_prefetch_metered">Разрешить предзагрузку в сетях с оплатой за трафик</string>
+    <string name="summary_reader_prefetch_metered">Текущая страница сохраняет приоритет; в фоне загружается не более двух изображений</string>
+    <string name="title_reader_prefetch_byte_budget">Лимит предзагрузки изображений</string>
+    <string name="summary_reader_prefetch_byte_budget">Ограничивает объём предзагрузки изображений за сеанс чтения. Текущая страница не учитывается.</string>
+    <string-array name="reader_prefetch_entries">
+        <item>Выкл.</item><item>2 страницы</item><item>4 страницы</item><item>8 страниц</item>
+    </string-array>
+    <string name="title_reader_prefetch_metrics">Статистика предзагрузки</string>
+    <string name="summary_reader_prefetch_metrics_checking">Загрузка статистики предзагрузки…</string>
+    <string name="summary_reader_prefetch_metrics_empty">Данные предзагрузки и отменённые запросы пока не зарегистрированы.</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">Статистика предзагрузки недоступна.</string>
+    <string name="summary_reader_prefetch_metrics">Получено данных: %1$s. Отменено активных запросов: %2$s.</string>
+    <string name="reader_cache_status_title">Источник кэша изображений</string>
+    <string name="reader_cache_status_memory">Изображение страницы загружено из кэша в памяти.</string>
+    <string name="reader_cache_status_disk">Изображение страницы загружено из кэша на устройстве.</string>
+    <string name="title_reader_wait_metrics">Ожидание показа страницы</string>
+    <string name="summary_reader_wait_metrics_checking">Загрузка статистики ожидания…</string>
+    <string name="summary_reader_wait_metrics_empty">Время ожидания полностью загруженных страниц ещё не записано.</string>
+    <string name="summary_reader_wait_metrics_unavailable">Статистика ожидания недоступна.</string>
+    <string name="summary_reader_wait_metrics">Среднее время ожидания в секундах: %1$s · Завершённых просмотров: %2$s. Для уже загруженных страниц время ожидания равно нулю. Прерванные и неудачные загрузки не учитываются.</string>
+</resources>

@@ -6,15 +6,79 @@ on:
         branches:
             - 'main'
     pull_request:
-        branches:
-            - '*'
+
+permissions:
+    contents: read
+
+concurrency:
+    group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 
 jobs:
-    build:
+    tag-feeds:
         runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
         steps:
             -   name: Checkout sources
                 uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Set up Python
+                uses: actions/setup-python@v7
+                with:
+                    python-version: '3.14'
+
+            -   name: Install script dependencies
+                run: python -m pip install -r scripts/requirements.txt -r scripts/requirements-signing.txt
+
+            -   name: Test tag feed tools
+                run: python -m unittest discover -s scripts/tests
+
+            -   name: Validate reviewed API rate policy offline
+                run: python scripts/check_api_rate_policy.py --validate-only
+
+            -   name: Validate community tag translations
+                run: python -m scripts.build_tag_translation_contributions
+
+            -   name: Verify the bundled catalog can be staged
+                run: |
+                    python -m scripts.build_tag_catalog --catalog data/tags.json --revision 1 --output "${RUNNER_TEMP}/tag-catalog-feed"
+                    python -m scripts.verify_tag_feed \
+                        --catalog-feed "${RUNNER_TEMP}/tag-catalog-feed" \
+                        --translation-feed feed/translations
+
+            -   name: Verify a translation feed can be staged against the catalog
+                run: |
+                    python - <<'PY'
+                    import json
+                    import os
+                    from pathlib import Path
+
+                    catalog = json.loads(Path('data/tags.json').read_text(encoding='utf-8'))
+                    source = Path(os.environ['RUNNER_TEMP']) / 'tag-translation-source.json'
+                    source.write_text(json.dumps([
+                        {'id': catalog[0][0], 'name': 'CI fixture translation', 'aliases': ['fixture alias']}
+                    ], ensure_ascii=False), encoding='utf-8')
+                    PY
+                    python -m scripts.build_tag_translation_pack "${RUNNER_TEMP}/tag-translation-source.json" \
+                        --locale ja --revision 1 --output "${RUNNER_TEMP}/tag-translation-pack.json"
+                    python -m scripts.build_tag_translation_release "${RUNNER_TEMP}/tag-translation-pack.json" \
+                        --catalog data/tags.json --output "${RUNNER_TEMP}/tag-translation-feed"
+                    python -m scripts.verify_tag_feed \
+                        --catalog-feed "${RUNNER_TEMP}/tag-catalog-feed" \
+                        --translation-feed "${RUNNER_TEMP}/tag-translation-feed"
+
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
 
             -   name: set up JDK 17
                 uses: actions/setup-java@v6.1.0
@@ -23,8 +87,47 @@ jobs:
                     distribution: 'temurin'
                     cache: gradle
 
+            -   name: Set up Python
+                uses: actions/setup-python@v7
+                with:
+                    python-version: '3.14'
+
+            -   name: Check localization catalogs
+                run: python scripts/check_localization.py
+
             -   name: Grant execute permission for gradlew
                 run: chmod +x gradlew
+
+            -   name: Prepare pinned Unicode data for tag search
+                run: |
+                    TZ=Etc/GMT-14 ./gradlew --no-daemon --console plain :app:prepareTagUnicodeIcu --rerun-tasks
+                    cp app/build/tag-unicode/icu4j.jar "${RUNNER_TEMP}/tag-unicode-utc-plus-14.jar"
+                    TZ=Etc/GMT+12 ./gradlew --no-daemon --console plain :app:prepareTagUnicodeIcu --rerun-tasks
+                    cmp "${RUNNER_TEMP}/tag-unicode-utc-plus-14.jar" app/build/tag-unicode/icu4j.jar
+                    mkdir -p "${RUNNER_TEMP}/tag-unicode"
+                    javac -cp app/build/tag-unicode/icu4j.jar -d "${RUNNER_TEMP}/tag-unicode" scripts/tests/TagUnicodeProbe.java
+                    java -cp "app/build/tag-unicode/icu4j.jar:${RUNNER_TEMP}/tag-unicode" TagUnicodeProbe third_party/icu/LICENSE
+                    python -m scripts.compare_tag_unicode --classpath "app/build/tag-unicode/icu4j.jar:${RUNNER_TEMP}/tag-unicode"
+
+            -   name: Check unsigned tag feed build guard
+                run: |
+                    set -euo pipefail
+                    if ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest.json help; then
+                        echo 'Unsigned tag catalog feed configuration unexpectedly succeeded' >&2
+                        exit 1
+                    fi
+                    if ./gradlew --no-daemon --console plain \
+                        -PnreaderTagTranslationManifestUrl=https://feed.example/tags/manifest.json help; then
+                        echo 'Unsigned tag translation feed configuration unexpectedly succeeded' >&2
+                        exit 1
+                    fi
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest.json \
+                        -PnreaderEnableUnsignedTagFeeds=true help
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
+                        -PnreaderTagTranslationManifestUrl=https://feed.example/translations/manifest-v2.json help
 
             -   name: Assemble Debug with Gradle
                 run: ./gradlew assembleDebug
@@ -32,9 +135,134 @@ jobs:
             -   name: Bundle Debug with Gradle
                 run: ./gradlew bundleDebug
 
+            -   name: Compile instrumentation test APKs
+                run: ./gradlew :app:assembleMinApi26TagBenchmarkAndroidTest :app:assembleMinApi28TagBenchmarkAndroidTest
+
+            -   name: Run Android lint
+                run: ./gradlew :app:lintMinApi26Debug :app:lintMinApi28Debug
+
+            -   name: Upload lint reports
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Android lint reports
+                    path: app/build/reports/lint-results-*
+                    if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Check packaged ICU data and license
+                run: |
+                    python - <<'PY'
+                    from pathlib import Path
+                    from zipfile import ZipFile
+
+                    license_bytes = Path('third_party/icu/LICENSE').read_bytes()
+                    for flavor in ('minApi26', 'minApi28'):
+                        for artifact, prefix in (
+                            (Path(f'app/build/outputs/apk/{flavor}/debug/app-{flavor}-debug.apk'), ''),
+                            (Path(f'app/build/outputs/bundle/{flavor}Debug/app-{flavor}-debug.aab'), 'base/'),
+                        ):
+                            with ZipFile(artifact) as archive:
+                                assert archive.read(prefix + 'assets/LICENSE-ICU.txt') == license_bytes, artifact
+                                for data in ('nfc.nrm', 'ucase.icu', 'uprops.icu'):
+                                    assert any(name.endswith('/' + data) for name in archive.namelist()), (artifact, data)
+                    PY
+
             -   name: Upload Artifact
                 uses: actions/upload-artifact@v7
                 with:
                     name: Debug APKs
                     path: app/build/outputs/apk/
                     retention-days: 30
+
+    unit-tests:
+        name: Unit tests (${{ matrix.flavor }})
+        runs-on: ubuntu-latest
+        timeout-minutes: 75
+        env:
+            JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+        strategy:
+            fail-fast: false
+            matrix:
+                flavor: [MinApi26, MinApi28]
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Set up JDK 21
+                uses: actions/setup-java@v6.1.0
+                with:
+                    java-version: '21'
+                    distribution: 'temurin'
+                    cache: gradle
+
+            -   name: Cache Robolectric Android runtimes
+                uses: actions/cache@v4
+                with:
+                    path: ~/.m2/repository/org/robolectric/android-all-instrumented
+                    key: robolectric-${{ runner.os }}-${{ matrix.flavor }}-${{ hashFiles('app/build.gradle.kts', 'app/src/test/**/*.java') }}
+                    restore-keys: |
+                        robolectric-${{ runner.os }}-${{ matrix.flavor }}-
+
+            -   name: Run all debug unit tests
+                timeout-minutes: 55
+                run: ./gradlew --no-daemon --console plain :app:test${{ matrix.flavor }}DebugUnitTest
+
+            -   name: Upload test results
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Unit test results ${{ matrix.flavor }}
+                    path: |
+                        app/build/reports/tests/
+                        app/build/test-results/
+                    if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Test with a configured catalog source
+                id: catalog_source_test
+                timeout-minutes: 10
+                run: |
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
+                        :app:test${{ matrix.flavor }}DebugUnitTest \
+                        --tests 'com.theskyc.nreader.TranslationFailureDialogTest.missingTagsWithCatalogSourceOffersAnUpdateCheck'
+
+            -   name: Verify the configured catalog test ran
+                run: |
+                    python - <<'PY'
+                    from pathlib import Path
+                    from xml.etree import ElementTree
+
+                    report = Path('app/build/test-results/test${{ matrix.flavor }}DebugUnitTest/TEST-com.theskyc.nreader.TranslationFailureDialogTest.xml')
+                    suite = ElementTree.parse(report).getroot()
+                    cases = suite.findall('testcase')
+                    if (len(cases) != 1 or cases[0].get('name') != 'missingTagsWithCatalogSourceOffersAnUpdateCheck'
+                            or cases[0].find('skipped') is not None or cases[0].find('failure') is not None
+                            or cases[0].find('error') is not None):
+                        raise SystemExit('Configured catalog source test did not pass')
+                    PY
+
+            -   name: Upload configured catalog test results
+                if: ${{ always() && steps.catalog_source_test.outcome != 'skipped' && steps.catalog_source_test.outcome != '' }}
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Configured catalog test results ${{ matrix.flavor }}
+                    path: |
+                        app/build/reports/tests/
+                        app/build/test-results/
+                    if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Upload JVM crash logs
+                if: failure()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: JVM crash logs ${{ matrix.flavor }}
+                    path: |
+                        hs_err_pid*.log
+                        app/hs_err_pid*.log
+                    if-no-files-found: ignore
+                    retention-days: 14

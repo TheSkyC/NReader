@@ -2,9 +2,149 @@
 
 ## Unreleased
 
-No changes yet.
+- Add contextual gallery actions with direct reading, explicit favorites, and
+  local file inspection. Keep downloaded-card selection and reject stale task
+  and repair commands.
+- Add tag, search-history, and saved-search menus. Browse tags without changing
+  saved rules, edit query conflicts explicitly, and confirm online block removal.
+- Refresh the reviewed API baseline to `2.0.0+31a48cf` while retaining the
+  previously reviewed request limits, because upstream no longer publishes
+  rate-limit descriptions.
+- Share page actions across previews and single, spread, and continuous readers.
+  Add or edit a bookmark for the selected page, save or share its original image,
+  and keep page identity through editors and permission requests. Keep actions
+  reachable through accessibility long clicks and translate the shared menus in
+  all UI locales.
+- Complete advanced-search translations across all supported languages. Clarify
+  filter ranges, saved searches, and contextual actions, and show each tag name
+  once in bilingual action menus.
 
-## 1.0.0-pre1 — 2026-11-16
+## 1.0.0-beta.9 — 2026-12-09
+
+- Add network proxy settings for Android system routing, direct connections, and
+  HTTP proxies with optional authentication. Store proxy credentials securely on
+  the device and test a draft configuration before saving it. Keep update
+  downloads on the configured proxy through redirects.
+- Follow the Android theme by default and keep the onboarding progress indicator
+  in sync when the theme changes.
+- Start reading with the controls hidden. During continuous auto-scroll, tap to
+  show the controls and drag or zoom to stop scrolling. Adjust the speed presets.
+- Reuse cached author and language details in reading history. Preload the first
+  page of comments and show a person icon for missing avatars.
+- Make stopping ZIP downloads recoverable with Undo and clean up canceled
+  transfers safely. Preserve page deletion when a download finishes during
+  confirmation and retain ZIPs that have already been published.
+- Refine all twelve interface translations, correcting reading-direction labels,
+  action meanings, plural forms, cache descriptions, and inconsistent terminology.
+- Localize saved bookmark labels, page-range numbers, and integer slider labels.
+  Keep export filename timestamps stable across locales and show localized ZIP
+  failure notifications.
+- Keep background notifications and Android notification categories in the app
+  language. Clarify tag matching, missing download metadata, and restore
+  snapshots created less than a day ago.
+- Show localized language names and script codes throughout tag language-pack
+  management, and clarify proxy credentials and reader inactivity messages.
+- Align translated catalogs with Crowdin source files and strengthen checks for
+  missing, duplicated, untranslated, or incompatible resource values.
+
+## 1.0.0-beta.8 — 2026-12-07
+
+- Add official ZIP downloads for eligible accounts, with account selection,
+  transfer and extraction progress, and safeguards for interrupted requests.
+- Redesign download options and support one-tap downloads with a configurable
+  default. Improve queue fairness, retry deadlines, and recovery after failures.
+- Coordinate API request limits and server cooldowns across browsing, account
+  actions, and downloads, with clearer retry information.
+- Add first-launch setup, optional screen capture protection, and refreshed
+  launcher and lock-screen branding.
+- Download updates directly from the startup prompt, with progress and an option
+  to continue in the background.
+- Keep floating feedback anchored during scrolling, support swipe dismissal,
+  and adapt action layout to available space.
+- Reduce release APK size and memory use during large PDF exports.
+- Refine onboarding, API checks, downloads, and cache and privacy settings
+  across supported interface languages.
+
+## 1.0.0-beta.7 — 2026-12-03
+
+- Expand cache management for gallery details, browse and favorite pages, and
+  reader images. Add configurable limits, usage statistics, and cleanup controls.
+- Improve offline reading and recovery of cached covers, pages, and gallery
+  details. Add reader prefetch controls and page loading statistics.
+- Improve error messages and retry actions throughout the app, including compact
+  screens, accessibility focus, account operations, and downloads.
+- Keep gallery details stable while loading, and edit search queries inline
+  across downloads, favorites, tags, and search screens.
+- Publish Simplified Chinese tag translation revision 3 with 1,028 additional
+  translations, and support community contributions to tag translations.
+- Refine translations across supported interface languages and improve update
+  controls for accessibility.
+
+## 1.0.0-beta.6 — 2026-11-29
+
+- Complete the Material 3 migration across the main screens, settings, search,
+  gallery details, reader, downloads, and dialogs. Refine semantic color roles,
+  support dynamic colors, and retain light, dark, and pure-black themes.
+- Add a configurable reader status overlay for time, battery, and page progress,
+  with edge placement and expanded idle-delay choices.
+- Improve reader controls and transitions, download task sorting, and search,
+  account, and settings usability across compact screens, landscape, and larger
+  text sizes.
+
+## 1.0.0-beta.5 — 2026-11-25
+
+- Prefer a static update feed and fall back to the GitHub Releases API when the
+  feed is unavailable, reducing the impact of API rate limits.
+- Show an update prompt on startup when the app is in the foreground, with a
+  notification fallback when it is not; simplify the update center.
+- Position toolbar overflow menus below their buttons when screen space permits.
+
+## 1.0.0-beta.4 — 2026-11-25
+
+- Bundle an offline tag catalog and support signed catalog updates, independent
+  tag display languages, and online or local translation packs.
+- Add tag rule import and export, bulk editing with undo, saved views, recent
+  history, and filters for rule status and translation coverage.
+- Improve translated tag suggestions, gallery tag display, and advanced search
+  filters, including clearer range controls and account-tag handling.
+- Organize app and reader settings, and improve catalog update feedback.
+- Load comments for downloaded galleries, retain language and credit information
+  in reading history, and improve download search focus handling.
+- Migrate the Java namespace to `com.theskyc.nreader`, preserving existing
+  launcher settings and scheduled work. Older download notifications open the
+  downloads list; older update notifications open the update screen.
+- Publish `zh-Hans` tag translation revision 2 with curated names: decorative
+  emoji and invisible formatting are removed from descriptive names, escaped
+  Markdown is fixed, `A | B` alternates become search aliases, and a few
+  ambiguous or mistranslated tags get corrected labels.
+
+## 1.0.0-beta.3 — 2026-11-20
+
+- Add continuous vertical reading with position restoration, pinch and double-tap
+  zoom, auto-scroll, page spacing, rotation, and page saving and sharing.
+- Expand paged reading with double-page and automatic spread modes, scale modes,
+  page previews, configurable tap actions, external page keys, and orientation lock.
+- Add named page bookmarks, display presets, image adjustments, margin cropping,
+  background modes, and a completion prompt.
+- Improve reader accessibility, page loading and retry, local page handling,
+  gesture navigation, and reading-position stability.
+- Keep paged reader images stable when system bars and reader controls toggle,
+  and prevent canceled control animations from hiding a newer transition.
+- Load the visible regions of eligible downloaded PNG long pages in the
+  continuous reader so fine details remain readable when zooming.
+- Add an update center with signed-release selection, checksum verification,
+  background checks, durable downloads, installation guidance, and reminders.
+- Offer opt-in foreground account session recovery and retain guest browsing
+  when a session expires.
+- Improve download preparation feedback, gallery detail loading, navigation
+  drawer gestures, and reader and update translations.
+
+## 1.0.0-beta.2 — 2026-11-16
+
+- Standardize release metadata, minimum-API flavor names, artifact filenames,
+  pre-release comparison, signed CI validation, and SHA-256 manifests.
+
+## 1.0.0-beta.1 — 2026-11-16
 
 - Revise English and all existing translations for accurate account, reading,
   sharing and backup behavior. Complete untranslated interface text and use

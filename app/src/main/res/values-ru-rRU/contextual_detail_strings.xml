@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">Действия с названием галереи</string>
+    <string name="context_copy_title">Копировать название</string>
+    <string name="context_copy_gallery_id">Копировать ID галереи</string>
+    <string name="context_share_link">Поделиться ссылкой</string>
+    <string name="context_comment_actions">Действия с комментарием</string>
+    <string name="context_copy_comment">Копировать комментарий полностью</string>
+    <string name="context_delete_comment">Удалить комментарий</string>
+</resources>
+

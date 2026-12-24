@@ -1,7 +1,12 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    tools:context="com.maxwai.nclientv3.ZoomActivity">
+    tools:context="com.theskyc.nreader.ZoomActivity">
+    <item
+        android:id="@+id/reader_cache_status"
+        android:icon="@drawable/ic_cached_content"
+        android:title="@string/reader_cache_status_title"
+        app:showAsAction="ifRoom" />
     <item
         android:id="@+id/save_page"
         android:icon="@drawable/ic_save"
@@ -25,5 +30,21 @@
     <item
         android:id="@+id/scrollType"
         android:title="@string/change_scroll_type"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/jump_first_page"
+        android:title="@string/jump_first_page"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/jump_last_page"
+        android:title="@string/jump_last_page"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/jump_saved_position"
+        android:title="@string/reader_jump_saved_position"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/reader_bookmarks"
+        android:title="@string/reader_bookmarks"
         app:showAsAction="never" />
 </menu>

@@ -2,10 +2,32 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
 import org.gradle.internal.extensions.stdlib.capitalized
+import java.io.File
+import java.net.URI
+import java.net.URISyntaxException
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.util.Collections
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
+}
+
+val tagUnicodeIcu = configurations.create("tagUnicodeIcu") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+dependencies.add(tagUnicodeIcu.name, "com.ibm.icu:icu4j:77.1")
+
+val prepareTagUnicodeIcu = tasks.register<PrepareTagUnicodeIcu>("prepareTagUnicodeIcu") {
+    sourceFiles.from(tagUnicodeIcu)
+    licenseFile.set(rootProject.layout.projectDirectory.file("third_party/icu/LICENSE"))
+    outputFile.set(layout.buildDirectory.file("tag-unicode/icu4j.jar"))
 }
 
 val keystorePropertiesFile: File = rootProject.file("keystore.properties")
@@ -14,16 +36,108 @@ val keystoreProperties = Properties().apply {
         keystorePropertiesFile.inputStream().use { load(it) }
     }
 }
+val externalSigningDirectory = providers.gradleProperty("nreaderSigningDir")
+    .orNull?.let(::File)
+val externalSigningKeystore = externalSigningDirectory?.resolve("nreader-release.jks")
+val externalSigningStorePassword = externalSigningDirectory?.resolve("store-password.txt")
+val externalSigningKeyPassword = externalSigningDirectory?.resolve("key-password.txt")
+val hasExternalSigning = externalSigningKeystore?.isFile == true
+    && externalSigningStorePassword?.isFile == true
+    && externalSigningKeyPassword?.isFile == true
 
-val majorVersion = 1
-val minorVersion = 0
-val patchVersion = 0
-val buildVersion = 1
-val version = "${majorVersion}.${minorVersion}.${patchVersion}-pre${buildVersion}"
+val nreaderApplicationId = "com.theskyc.nreader"
+val updateEndpoint = providers.gradleProperty("nreaderUpdateEndpoint").orNull ?: ""
+val updateEndpointConfig = updateEndpoint
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+val configuredProxyTestEndpoint = providers.gradleProperty("nreaderProxyTestEndpoint").orNull
+val configuredProxyTestStatus = providers.gradleProperty("nreaderProxyTestStatus").orNull
+require((configuredProxyTestEndpoint == null) == (configuredProxyTestStatus == null)) {
+    "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
+}
+val proxyTestEndpoint = configuredProxyTestEndpoint ?: "https://cp.cloudflare.com/gen"
+val proxyTestStatusText = configuredProxyTestStatus ?: "204"
+require(proxyTestEndpoint.isEmpty() == proxyTestStatusText.isEmpty()) {
+    "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
+}
+if (proxyTestEndpoint.isNotEmpty()) {
+    val endpoint = try { URI(proxyTestEndpoint) } catch (_: URISyntaxException) { null }
+    require(endpoint != null && endpoint.scheme == "https" && !endpoint.host.isNullOrEmpty()
+        && endpoint.userInfo == null && endpoint.fragment == null) {
+        "nreaderProxyTestEndpoint must be an HTTPS URL without credentials or a fragment"
+    }
+}
+val proxyTestStatus = if (proxyTestStatusText.isEmpty()) 0 else proxyTestStatusText.toIntOrNull()
+    ?: error("nreaderProxyTestStatus must be a 2xx HTTP status")
+require(proxyTestEndpoint.isEmpty() || proxyTestStatus in 200..299) {
+    "nreaderProxyTestStatus must be a 2xx HTTP status"
+}
+val proxyTestEndpointConfig = proxyTestEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")
+val configuredTagCatalogManifestUrl = providers.gradleProperty("nreaderTagCatalogManifestUrl").orNull
+val tagCatalogManifestUrl = configuredTagCatalogManifestUrl
+    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json"
+val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: tagCatalogManifestUrl
+val configuredTagTranslationManifestUrl = providers.gradleProperty("nreaderTagTranslationManifestUrl").orNull
+val tagTranslationManifestUrl = configuredTagTranslationManifestUrl
+    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json"
+val debugTagTranslationManifestUrl = configuredTagTranslationManifestUrl
+    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json"
+val allowUnsignedTagFeeds = when (providers.gradleProperty("nreaderEnableUnsignedTagFeeds").orNull?.lowercase()) {
+    null, "", "false" -> false
+    "true" -> true
+    else -> error("nreaderEnableUnsignedTagFeeds must be true or false")
+}
+require(allowUnsignedTagFeeds || listOf(tagCatalogManifestUrl, tagTranslationManifestUrl)
+    .all { it.isEmpty() || it.endsWith("/manifest-v2.json") }) {
+    "Unsigned tag manifest URLs require nreaderEnableUnsignedTagFeeds=true"
+}
+// Avoid the observed Windows Java 21 C2 crash in Robolectric test workers.
+val useConservativeWindowsTestJit = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+    && JavaVersion.current().majorVersion == "21"
+val tagCatalogManifestUrlConfig = tagCatalogManifestUrl
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+val debugTagCatalogManifestUrlConfig = debugTagCatalogManifestUrl
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+val tagTranslationManifestUrlConfig = tagTranslationManifestUrl
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+val debugTagTranslationManifestUrlConfig = debugTagTranslationManifestUrl
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+val nreaderVersion = providers.gradleProperty("nreaderVersion").orNull
+    ?: error("nreaderVersion must be set in gradle.properties")
+val versionPattern = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-(pre\d+|(?:alpha|beta|rc)\.\d+))?$""")
+val versionMatch = versionPattern.matchEntire(nreaderVersion)
+    ?: error("nreaderVersion must use SemVer, for example 1.0.0-beta.1")
+val majorVersion = versionMatch.groupValues[1].toInt()
+val minorVersion = versionMatch.groupValues[2].toInt()
+val patchVersion = versionMatch.groupValues[3].toInt()
+val prerelease = versionMatch.groupValues[4].ifEmpty { null }
+val qualifierCode = when {
+    prerelease == null -> 399
+    prerelease.startsWith("pre") -> prerelease.removePrefix("pre").toInt()
+    prerelease.startsWith("alpha.") -> 100 + prerelease.substringAfter('.').toInt()
+    prerelease.startsWith("beta.") -> 200 + prerelease.substringAfter('.').toInt()
+    prerelease.startsWith("rc.") -> 300 + prerelease.substringAfter('.').toInt()
+    else -> error("Unsupported nreaderVersion qualifier: $prerelease")
+}
+require(qualifierCode in 1..399) {
+    "nreaderVersion qualifier sequence must produce a version code between 1 and 399"
+}
+val computedVersionCode = majorVersion * 1_000_000 + minorVersion * 10_000 + patchVersion * 1_000 + qualifierCode
 
 android {
     signingConfigs {
-        if (keystorePropertiesFile.isFile) {
+        if (hasExternalSigning) {
+            create("release") {
+                keyAlias = providers.gradleProperty("nreaderSigningKeyAlias").orNull ?: "nreader"
+                keyPassword = externalSigningKeyPassword!!.readText().trim()
+                storeFile = externalSigningKeystore
+                storePassword = externalSigningStorePassword!!.readText().trim()
+            }
+        } else if (keystorePropertiesFile.isFile) {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
@@ -34,26 +148,31 @@ android {
     }
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.theskyc.nreader"
-        buildConfigField("String", "UPDATE_REPOSITORY", "\"\"")
+        applicationId = nreaderApplicationId
+        testInstrumentationRunner = "com.theskyc.nreader.TagBenchmarkRunner"
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"TheSkyC/NReader\"")
+        buildConfigField("String", "UPDATE_ENDPOINT", "\"\"")
         buildConfigField("String", "ISSUE_TRACKER_URL", "\"\"")
+        buildConfigField("String", "PROXY_TEST_ENDPOINT", "\"$proxyTestEndpointConfig\"")
+        buildConfigField("int", "PROXY_TEST_STATUS", "$proxyTestStatus")
+        buildConfigField("String", "TAG_CATALOG_MANIFEST_URL", "\"$tagCatalogManifestUrlConfig\"")
+        buildConfigField("String", "TAG_TRANSLATION_MANIFEST_URL", "\"$tagTranslationManifestUrlConfig\"")
         // Format: MmPPbb
         // M: Major, m: minor, P: Patch, b: build
-        versionCode =
-            "%d%d%02d%02d".format(majorVersion, minorVersion, patchVersion, buildVersion).toInt()
+        versionCode = computedVersionCode
         multiDexEnabled = true
-        versionName = version
+        versionName = nreaderVersion
         vectorDrawables.useSupportLibrary = true
         proguardFiles("proguard-rules.pro")
     }
     flavorDimensions += "sdk"
     productFlavors {
-        create("post28") {
+        create("minApi28") {
             dimension = "sdk"
             targetSdk = 36
             minSdk = 28
         }
-        create("pre28") {
+        create("minApi26") {
             dimension = "sdk"
             targetSdk = 28
             minSdk = 26
@@ -71,6 +190,15 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             resValue("string", "app_name", "NReader Debug")
+            buildConfigField("String", "UPDATE_ENDPOINT", "\"$updateEndpointConfig\"")
+            buildConfigField("String", "TAG_CATALOG_MANIFEST_URL", "\"$debugTagCatalogManifestUrlConfig\"")
+            buildConfigField("String", "TAG_TRANSLATION_MANIFEST_URL", "\"$debugTagTranslationManifestUrlConfig\"")
+        }
+        create("tagBenchmark") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".tagbenchmark"
+            versionNameSuffix = "-tagbenchmark"
+            matchingFallbacks += listOf("debug")
         }
         create("RelWithDebInfo") {
             initWith(buildTypes["release"])
@@ -83,12 +211,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     lint {
-        abortOnError = false
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
         checkReleaseBuilds = false
         disable += "RestrictedApi"
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "2g"
+            it.forkEvery = 1
+            if (useConservativeWindowsTestJit) it.jvmArgs(
+                "-XX:TieredStopAtLevel=3",
+                "-XX:ReservedCodeCacheSize=512m"
+            )
+        }
     }
     bundle {
         language {
@@ -100,7 +237,7 @@ android {
             enableSplit = false
         }
     }
-    namespace = "com.maxwai.nclientv3"
+    namespace = "com.theskyc.nreader"
     buildFeatures {
         buildConfig = true
         resValues = true
@@ -113,6 +250,9 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.resources.excludes.add("org/bouncycastle/**")
+    }
     var apkFolder = layout.buildDirectory.dir("outputs/apk").get()
     var deleteFolder = tasks.register<Delete>("deleteReleaseAPKs") {
         delete(apkFolder.dir("release"))
@@ -124,16 +264,23 @@ androidComponents {
         val copyLegalNotices = tasks.register<CopyLegalNotices>("copy${variant.name.capitalized()}LegalNotices") {
             licenseFile.set(rootProject.layout.projectDirectory.file("LICENSE"))
             noticeFile.set(rootProject.layout.projectDirectory.file("NOTICE"))
+            icuLicenseFile.set(rootProject.layout.projectDirectory.file("third_party/icu/LICENSE"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(copyLegalNotices, CopyLegalNotices::outputDirectory)
-        var suffix = ""
-        if (variant.flavorName == "pre28") {
-            suffix += "_pre28"
+        val copyTagCatalog = tasks.register<CopyTagCatalog>("copy${variant.name.capitalized()}TagCatalog") {
+            catalogFile.set(rootProject.layout.projectDirectory.file("data/tags.json"))
+            revisionFile.set(rootProject.layout.projectDirectory.file("data/tagsVersion"))
         }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyTagCatalog, CopyTagCatalog::outputDirectory)
+        if (variant.buildType == "tagBenchmark") return@onVariants
+
+        var suffix = if (variant.flavorName == "minApi26") "-minApi26" else "-minApi28"
         if (variant.buildType == "debug") {
-            suffix += "_debug"
+            suffix += "-debug"
         } else if (variant.buildType == "RelWithDebInfo") {
-            suffix += "_relwithdebinfo"
+            suffix += "-relwithdebinfo"
+        } else {
+            suffix += "-release"
         }
         var renameTask =
             tasks.register<CreateRenamedApk>("createRenamedApk${variant.flavorName?.capitalized()}${variant.buildType?.capitalized()}") {
@@ -156,18 +303,31 @@ androidComponents {
         }
     }
     beforeVariants {
-        it.enableAndroidTest = false
+        it.enableAndroidTest = it.buildType == "tagBenchmark"
     }
 }
 
 tasks.register("printNReaderVersion") {
-    doLast { println(version) }
+    doLast { println(nreaderVersion) }
+}
+
+tasks.register("printNReaderMetadata") {
+    doLast {
+        println("versionName=$nreaderVersion")
+        println("versionCode=$computedVersionCode")
+        println("applicationId=$nreaderApplicationId")
+    }
 }
 
 
 dependencies {
+    implementation(files(prepareTagUnicodeIcu.flatMap { it.outputFile }))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("androidx.work:work-testing:2.12.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:5.4.0")
 // Android
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.cardview:cardview:1.0.0")
@@ -176,13 +336,14 @@ dependencies {
     implementation("androidx.preference:preference:1.2.1")
     implementation("androidx.viewpager2:viewpager2:1.1.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
-    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("androidx.work:work-runtime:2.12.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("com.google.android.material:material:1.14.0")
 
 // Other
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // image loading and caching
     implementation("com.github.bumptech.glide:glide:5.0.7") {
         exclude(group = "com.android.support")
@@ -191,17 +352,68 @@ dependencies {
     annotationProcessor("com.github.bumptech.glide:compiler:5.0.7")
     // For Http Connection
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.4.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     // Used to store the cookies between runs
     implementation("com.github.franmontiel:PersistentCookieJar:v1.0.1")
     // To parse HTML
     implementation("org.jsoup:jsoup:1.22.2")
     // color picker
-    implementation("com.github.yukuku:ambilwarna:2.0.1")
     // fast scroll
     implementation("me.zhanghai.android.fastscroll:library:1.3.0")
 }
 
 
+
+abstract class PrepareTagUnicodeIcu : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sourceFiles: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licenseFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun prepare() {
+        val source = sourceFiles.singleFile
+        val digest = MessageDigest.getInstance("SHA-256").digest(source.readBytes())
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        require(digest == "b3640b9f416a4411fd33c59abbeea8fd57d024c23e1819bf9673220a97499fe3") {
+            "Unexpected ICU4J artifact digest"
+        }
+        val dataRoot = "com/ibm/icu/impl/data/icudata/"
+        val required = setOf("nfc.nrm", "ucase.icu", "uprops.icu").map { dataRoot + it }.toSet()
+        ZipFile(source).use { archive ->
+            val entries = Collections.list(archive.entries()).filter {
+                !it.isDirectory && (!it.name.startsWith(dataRoot) || it.name in required)
+            }.sortedBy { it.name }
+            require(entries.map { it.name }.toSet().size == entries.size) { "Duplicate ICU archive entry" }
+            require(entries.map { it.name }.containsAll(required)) { "Missing ICU data" }
+            val licenseEntry = "META-INF/LICENSE-ICU.txt"
+            val entriesByName = entries.associateBy { it.name }
+            require(licenseEntry !in entriesByName) { "Unexpected ICU license entry" }
+            val names = (entriesByName.keys + licenseEntry).sorted()
+            val output = outputFile.get().asFile
+            output.parentFile.mkdirs()
+            ZipOutputStream(output.outputStream().buffered()).use { target ->
+                names.forEach { name ->
+                    val next = ZipEntry(name)
+                    next.setTimeLocal(LocalDateTime.of(1980, 1, 2, 0, 0))
+                    target.putNextEntry(next)
+                    if (name == licenseEntry) {
+                        licenseFile.get().asFile.inputStream().use { it.copyTo(target) }
+                    } else {
+                        archive.getInputStream(entriesByName.getValue(name)).use { it.copyTo(target) }
+                    }
+                    target.closeEntry()
+                }
+            }
+        }
+    }
+}
 
 abstract class CopyLegalNotices : DefaultTask() {
     @get:InputFile
@@ -209,6 +421,9 @@ abstract class CopyLegalNotices : DefaultTask() {
 
     @get:InputFile
     abstract val noticeFile: RegularFileProperty
+
+    @get:InputFile
+    abstract val icuLicenseFile: RegularFileProperty
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
@@ -219,6 +434,33 @@ abstract class CopyLegalNotices : DefaultTask() {
         output.mkdirs()
         licenseFile.get().asFile.copyTo(output.resolve("LICENSE"), overwrite = true)
         noticeFile.get().asFile.copyTo(output.resolve("NOTICE"), overwrite = true)
+        icuLicenseFile.get().asFile.copyTo(output.resolve("LICENSE-ICU.txt"), overwrite = true)
+    }
+}
+
+abstract class CopyTagCatalog : DefaultTask() {
+    @get:InputFile
+    abstract val catalogFile: RegularFileProperty
+
+    @get:InputFile
+    abstract val revisionFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val output = outputDirectory.dir("tag-catalog").get().asFile
+        val catalog = catalogFile.get().asFile
+        val revision = revisionFile.get().asFile
+        require(catalog.length() in 1..16L * 1024 * 1024) { "Bundled tag catalog is out of bounds" }
+        require(revision.length() in 1..32L) { "Bundled tag catalog revision is out of bounds" }
+        val revisionText = revision.readText(Charsets.US_ASCII).trim { it <= ' ' }
+        require(revisionText.matches(Regex("[1-9][0-9]*")) && revisionText.toIntOrNull() != null) {
+            "Invalid bundled tag catalog revision"
+        }
+        catalog.copyTo(output.resolve("tags.json"), overwrite = true)
+        revision.copyTo(output.resolve("tagsVersion"), overwrite = true)
     }
 }
 
@@ -239,10 +481,10 @@ abstract class CreateRenamedApk : DefaultTask() {
     fun taskAction() {
         val builtArtifacts = builtArtifactsLoader.get().load(apkFolder.get())
             ?: throw RuntimeException("Cannot load APKs")
-        val newName = "NReader_${versionName.get()}${suffix.get()}.apk"
+        val newName = "NReader-${versionName.get()}${suffix.get()}.apk"
         val newFile = apkFolder.asFile.get().resolve(newName)
         File(builtArtifacts.elements.single().outputFile).copyTo(newFile, overwrite = true)
-        if (!suffix.get().contains("_debug")) {
+        if (!suffix.get().contains("-debug")) {
             val releaseFolder =
                 apkFolder.get().asFile.parentFile.parentFile.resolve("release").resolve(newName)
             newFile.copyTo(releaseFolder)

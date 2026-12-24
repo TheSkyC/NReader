@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_title_actions">Дії з назвою галереї</string>
+    <string name="context_copy_title">Копіювати назву</string>
+    <string name="context_copy_gallery_id">Копіювати ID галереї</string>
+    <string name="context_share_link">Поділитися посиланням</string>
+    <string name="context_comment_actions">Дії з коментарем</string>
+    <string name="context_copy_comment">Копіювати коментар повністю</string>
+    <string name="context_delete_comment">Видалити коментар</string>
+</resources>
+
