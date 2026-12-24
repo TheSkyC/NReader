@@ -33,6 +33,8 @@ import java.util.List;
 
 /** Renders a touch-through reader overlay without participating in image measurement. */
 public final class ReaderStatusOverlayView extends FrameLayout {
+    private static final int STATUS_ROW_GAP_DP = 6;
+    private static final int SNAP_DISTANCE_DP = 8;
     private static final int[] ITEMS = {
         ReaderStatusSettings.ITEM_TIME,
         ReaderStatusSettings.ITEM_BATTERY,
@@ -491,10 +493,11 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         measureChildForLayout(progressItem, availableWidth);
 
         int batteryDefaultX = safeRight - batteryItem.getMeasuredWidth();
-        int timeDefaultX = batteryDefaultX - dp(6) - timeItem.getMeasuredWidth();
+        int rowGap = dp(STATUS_ROW_GAP_DP);
+        int timeDefaultX = batteryDefaultX - rowGap - timeItem.getMeasuredWidth();
         int timeDefaultY = safeTop;
         int batteryDefaultY = safeTop;
-        boolean stacked = timeItem.getMeasuredWidth() + batteryItem.getMeasuredWidth() + dp(6) > availableWidth;
+        boolean stacked = timeItem.getMeasuredWidth() + batteryItem.getMeasuredWidth() + rowGap > availableWidth;
         if (stacked) {
             timeDefaultX = safeRight - timeItem.getMeasuredWidth();
             batteryDefaultX = safeRight - batteryItem.getMeasuredWidth();
@@ -839,6 +842,12 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private float[] snapDragPosition(View view, float x, float y) {
+        verticalGuide = Float.NaN;
+        horizontalGuide = Float.NaN;
+        // Resolve a nearby row as a pair before snapping either axis independently.
+        float[] beside = snapBesideItem(view, x, y);
+        if (beside != null) return beside;
+
         int edge = dp(10);
         float left = safeInsets.left + edge;
         float right = getWidth() - safeInsets.right - edge;
@@ -846,8 +855,6 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         float bottom = getHeight() - safeInsets.bottom - edge;
         float[] proposed = clampViewPosition(view, x, y);
         float[] chosen = proposed.clone();
-        verticalGuide = Float.NaN;
-        horizontalGuide = Float.NaN;
         snapAxis(proposed, chosen, 0, view.getWidth(), left, right);
         snapAxis(proposed, chosen, 1, view.getHeight(), top, bottom);
         float[] safe = clampViewPosition(view, chosen[0], chosen[1]);
@@ -856,8 +863,38 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         return safe;
     }
 
+    @Nullable
+    private float[] snapBesideItem(View moving, float x, float y) {
+        int width = moving.getWidth();
+        int height = moving.getHeight();
+        float gap = dp(STATUS_ROW_GAP_DP);
+        float range = dp(SNAP_DISTANCE_DP) + 0.5f;
+        float bestDistanceSquared = Float.POSITIVE_INFINITY;
+        float[] chosen = null;
+        RectF candidate = new RectF();
+        for (int item : ITEMS) {
+            if (item == draggedItem || !participatesInOverlap(item)) continue;
+            RectF peer = boundsOf(itemViews[item]);
+            if (peer.isEmpty()) continue;
+            float nextX = x + width / 2f < peer.centerX() ? peer.left - gap - width : peer.right + gap;
+            float nextY = peer.centerY() - height / 2f;
+            float dx = nextX - x;
+            float dy = nextY - y;
+            float distanceSquared = dx * dx + dy * dy;
+            if (Math.abs(dx) >= range || Math.abs(dy) >= range || distanceSquared >= bestDistanceSquared) continue;
+            float[] safe = clampViewPosition(moving, nextX, nextY);
+            if (safe[0] != nextX || safe[1] != nextY || !clearsCutouts(nextX, nextY, width, height)) continue;
+            candidate.set(nextX, nextY, nextX + width, nextY + height);
+            if (intersectsAnotherItem(draggedItem, candidate, false)) continue;
+            chosen = safe;
+            bestDistanceSquared = distanceSquared;
+            horizontalGuide = peer.centerY();
+        }
+        return chosen;
+    }
+
     private void snapAxis(float[] proposed, float[] chosen, int axis, int size, float start, float end) {
-        float best = dp(8) + 0.5f;
+        float best = dp(SNAP_DISTANCE_DP) + 0.5f;
         float guide = Float.NaN;
         for (int item = -1; item < itemViews.length; item++) {
             if (item == draggedItem || (item >= 0 && !participatesInOverlap(item))) continue;

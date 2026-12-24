@@ -6,7 +6,8 @@
   corners and expandable fine adjustments. Save position changes together or
   discard them when leaving the editor.
 - Snap dragged reader status items to alignment guides and offer a quick fix
-  when two items overlap.
+  when two items overlap. Near a neighboring item, snap beside it with an
+  even gap before considering the preview center.
 - Arrange status items with top or bottom layout presets and preview the
   current appearance on a light or dark sample page.
 - Keep the status position editor steady while dragging across other items.

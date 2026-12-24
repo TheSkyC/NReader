@@ -324,6 +324,49 @@ public class ReaderStatusOverlayViewTest {
     }
 
     @Test
+    public void draggingBesideBatteryTakesPriorityOverCentering() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        int battery = ReaderStatusSettings.ITEM_BATTERY;
+        int gap = dp(activity, 6);
+        int edge = dp(activity, 10);
+        float center = view.getWidth() / 2f;
+        float timeWidth = view.boundsForItem(time).width();
+        float batteryWidth = view.boundsForItem(battery).width();
+        float batteryLeft = center + timeWidth / 2f + gap + dp(activity, 5);
+        view.setPosition(battery, (batteryLeft - edge) / (view.getWidth() - 2 * edge - batteryWidth), 0.4f);
+        view.setPosition(time, 0.2f, 0.4f);
+        float startX = view.boundsForItem(time).centerX();
+        float startY = view.boundsForItem(time).centerY();
+        float row = view.boundsForItem(battery).centerY();
+        dispatch(view, MotionEvent.ACTION_DOWN, startX, startY);
+        dispatch(view, MotionEvent.ACTION_MOVE, center, row + dp(activity, 3));
+
+        assertEquals(gap, view.boundsForItem(battery).left - view.boundsForItem(time).right, 0.01f);
+        assertEquals(row, view.boundsForItem(time).centerY(), 0.01f);
+        assertFalse(view.hasOverlappingItems());
+
+        float awayY = row + dp(activity, 28);
+        dispatch(view, MotionEvent.ACTION_MOVE, center, awayY);
+        assertEquals(center, view.boundsForItem(time).centerX(), 0.01f);
+        assertEquals(awayY, view.boundsForItem(time).centerY(), 0.01f);
+
+        float beyondBattery = view.boundsForItem(battery).right + gap + timeWidth / 2f;
+        dispatch(view, MotionEvent.ACTION_MOVE, beyondBattery + dp(activity, 3), row);
+        assertEquals(gap, view.boundsForItem(time).left - view.boundsForItem(battery).right, 0.01f);
+        assertEquals(row, view.boundsForItem(time).centerY(), 0.01f);
+        dispatch(view, MotionEvent.ACTION_UP, beyondBattery, row);
+    }
+
+    @Test
     public void movingApartKeepsTheSelectedItemNearItsCorner() {
         Activity activity = themedActivity();
         ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
