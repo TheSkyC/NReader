@@ -1726,8 +1726,8 @@ public class MainActivity extends BaseActivity
                 i.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
             } else {
                 i = new Intent(this, SearchActivity.class);
-                i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
             }
+            i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
             startActivity(i);
             return true;
         } else if (item.getItemId() == R.id.open_browser) {

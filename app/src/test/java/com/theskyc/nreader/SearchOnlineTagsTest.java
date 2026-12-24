@@ -123,7 +123,7 @@ public class SearchOnlineTagsTest {
             assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
                 Collections.emptyList()));
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
-                Tag tag = new Tag("updated-blacklist", 100000, 4124, TagType.TAG, TagStatus.DEFAULT);
+                Tag tag = new Tag("updated-blacklist", 100000, 900124, TagType.TAG, TagStatus.DEFAULT);
                 Queries.TagTable.insert(tag);
                 assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
                     Collections.singletonList(tag)));
@@ -168,7 +168,7 @@ public class SearchOnlineTagsTest {
                 .putBoolean(app.getString(R.string.preference_key_use_account_tag), true).commit();
             Global.initFromShared(app);
             AuthStore.saveApiKey(app, "search-fixture-key", true);
-            Tag tag = new Tag("fixture-blacklist", 100000, 4123, TagType.TAG, TagStatus.DEFAULT);
+            Tag tag = new Tag("fixture-blacklist", 100000, 900123, TagType.TAG, TagStatus.DEFAULT);
             Queries.TagTable.insert(tag);
             String identity = AuthStore.activeIdentity(app);
             assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
@@ -215,15 +215,17 @@ public class SearchOnlineTagsTest {
                 .putBoolean(accountTagsKey, true).putInt(limitKey, 1).commit();
             Global.initFromShared(app);
             AuthStore.saveApiKey(app, "search-fixture-key", true);
-            Tag popular = new Tag("same name", 100000, 4123, TagType.TAG, TagStatus.DEFAULT);
-            Tag blocked = new Tag("same name", 1, 4124, TagType.TAG, TagStatus.DEFAULT);
+            Tag popular = new Tag("same name", 100000, 900123, TagType.TAG, TagStatus.ACCEPTED);
+            Tag blocked = new Tag("same name", 1, 900124, TagType.TAG, TagStatus.DEFAULT);
             Queries.TagTable.insert(popular);
             Queries.TagTable.insert(blocked);
             String identity = AuthStore.activeIdentity(app);
             assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
                 Collections.singletonList(blocked)));
 
-            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            Intent intent = SearchActivity.editorIntent(app, "", new ArrayList<>(Collections.singletonList(popular)),
+                null, com.theskyc.nreader.api.enums.SortType.RECENT_ALL_TIME, true);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, intent).setup()) {
                 android.view.ViewGroup group = controller.get().findViewById(R.id.tag_group);
                 ChipTag blockedChip = null;
                 for (int attempt = 0; attempt < 100 && blockedChip == null; attempt++) {
@@ -235,11 +237,11 @@ public class SearchOnlineTagsTest {
                 assertEquals(TagStatus.AVOIDED, blockedChip.getTag().getStatus());
                 ChipTag popularChip = findChipById(group, popular.getId());
                 assertNotNull(popularChip);
-                assertEquals(TagStatus.DEFAULT, popularChip.getTag().getStatus());
+                assertEquals(TagStatus.ACCEPTED, popularChip.getTag().getStatus());
+                ChipTag previousAccountChip = blockedChip;
                 AuthStore.saveApiKey(app, "different-fixture-key", true);
-                Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertFalse(blockedChip.getParent() == group);
-                assertEquals(TagStatus.DEFAULT, popularChip.getTag().getStatus());
+                await(() -> previousAccountChip.getParent() != group);
+                assertEquals(TagStatus.ACCEPTED, popularChip.getTag().getStatus());
             }
         } finally {
             AuthStore.clear(app);
@@ -261,15 +263,17 @@ public class SearchOnlineTagsTest {
                 .putBoolean(accountTagsKey, true).putInt(limitKey, 1).commit();
             Global.initFromShared(app);
             AuthStore.saveApiKey(app, "search-fixture-key", true);
-            Tag manual = new Tag("manual", 100000, 4123, TagType.TAG, TagStatus.DEFAULT);
-            Tag blocked = new Tag("blocked", 1, 4124, TagType.TAG, TagStatus.DEFAULT);
+            Tag manual = new Tag("manual", 100000, 900123, TagType.TAG, TagStatus.AVOIDED);
+            Tag blocked = new Tag("blocked", 1, 900124, TagType.TAG, TagStatus.DEFAULT);
             Queries.TagTable.insert(manual);
             Queries.TagTable.insert(blocked);
             String identity = AuthStore.activeIdentity(app);
             assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
                 Collections.singletonList(blocked)));
 
-            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            Intent intent = SearchActivity.editorIntent(app, "", new ArrayList<>(Collections.singletonList(manual)),
+                null, com.theskyc.nreader.api.enums.SortType.RECENT_ALL_TIME, true);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, intent).setup()) {
                 SearchActivity activity = controller.get();
                 android.view.ViewGroup group = activity.findViewById(R.id.tag_group);
                 ChipTag blockedChip = null;
@@ -310,5 +314,15 @@ public class SearchOnlineTagsTest {
             if (child instanceof ChipTag && ((ChipTag) child).getTag().getId() == id) return (ChipTag) child;
         }
         return null;
+    }
+
+    private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+        do {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            if (condition.getAsBoolean()) return;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        assertTrue(condition.getAsBoolean());
     }
 }
