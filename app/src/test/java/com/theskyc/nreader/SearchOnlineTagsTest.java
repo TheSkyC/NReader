@@ -18,6 +18,7 @@ import com.theskyc.nreader.settings.AccountRuntimeTestScope;
 
 import org.junit.Test;
 import org.junit.Rule;
+import org.junit.Before;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
@@ -41,6 +42,13 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class SearchOnlineTagsTest {
     @Rule public final AccountRuntimeTestScope accountRuntimeScope = new AccountRuntimeTestScope();
+
+    @Before public void resetSearchDatabase() {
+        Application app = RuntimeEnvironment.getApplication();
+        Queries.setDb(null);
+        app.deleteDatabase("Entries.db");
+        ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
+    }
 
     @Test public void staleBlacklistFailureDoesNotReplaceCurrentRequestFeedback() {
         Application app = RuntimeEnvironment.getApplication();
@@ -114,7 +122,7 @@ public class SearchOnlineTagsTest {
         AuthStore.clear(app);
         app.deleteDatabase("Entries.db");
         try (DatabaseHelper database = new DatabaseHelper(app)) {
-            database.getWritableDatabase();
+            database.getWritableDatabase().delete(Queries.TagTable.TABLE_NAME, null, null);
             app.getSharedPreferences("Settings", 0).edit()
                 .putBoolean(app.getString(R.string.preference_key_use_account_tag), true).commit();
             Global.initFromShared(app);
@@ -163,7 +171,7 @@ public class SearchOnlineTagsTest {
         AuthStore.clear(app);
         app.deleteDatabase("Entries.db");
         try (DatabaseHelper database = new DatabaseHelper(app)) {
-            database.getWritableDatabase();
+            database.getWritableDatabase().delete(Queries.TagTable.TABLE_NAME, null, null);
             app.getSharedPreferences("Settings", 0).edit()
                 .putBoolean(app.getString(R.string.preference_key_use_account_tag), true).commit();
             Global.initFromShared(app);
@@ -212,7 +220,7 @@ public class SearchOnlineTagsTest {
         try (DatabaseHelper database = new DatabaseHelper(app)) {
             database.getWritableDatabase();
             app.getSharedPreferences("Settings", 0).edit()
-                .putBoolean(accountTagsKey, true).putInt(limitKey, 1).commit();
+                .putBoolean(accountTagsKey, true).putInt(limitKey, 0).commit();
             Global.initFromShared(app);
             AuthStore.saveApiKey(app, "search-fixture-key", true);
             Tag popular = new Tag("same name", 100000, 900123, TagType.TAG, TagStatus.ACCEPTED);
