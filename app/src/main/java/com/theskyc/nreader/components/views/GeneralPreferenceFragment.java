@@ -5,7 +5,6 @@ import static androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK;
 import static androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 
 import android.annotation.SuppressLint;
-import android.app.UiModeManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -19,9 +18,19 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
+import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.JsonWriter;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.view.Gravity;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -31,6 +40,8 @@ import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 import androidx.biometric.BiometricManager;
 import androidx.core.content.ContextCompat;
 import androidx.core.os.LocaleListCompat;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -56,11 +67,17 @@ import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.async.MetadataFetcher;
 import com.theskyc.nreader.async.VersionChecker;
 import com.theskyc.nreader.async.database.export.Importer;
-import com.theskyc.nreader.components.activities.CrashApplication;
+import com.theskyc.nreader.settings.ThemeSettings;
 import com.theskyc.nreader.components.cache.CacheClearHistory;
 import com.theskyc.nreader.components.cache.ImageCacheManager;
 import com.theskyc.nreader.components.cache.ManagedCacheStorage;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.ProxyConfiguration;
+import com.theskyc.nreader.settings.ProxyConnectionProbe;
+import com.theskyc.nreader.settings.DownloadPreferences;
+import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.settings.TagDisplayMode;
@@ -89,10 +106,41 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.IntConsumer;
 
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.HttpUrl;
+import okhttp3.Response;
+
 public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
+    public static class ProxyDraftModel extends ViewModel {
+        boolean open;
+        boolean saving;
+        boolean failed;
+        long dialogGeneration;
+        int mode;
+        String host;
+        String port;
+        String username;
+        String password;
+        boolean clearAuthentication;
+        @Nullable Runnable listener;
+
+        void clear() {
+            open = false;
+            saving = false;
+            failed = false;
+            host = port = username = password = null;
+            listener = null;
+        }
+
+        @Override protected void onCleared() { clear(); }
+    }
+
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final ExecutorService FAVORITE_PAGE_CACHE_WORKER = Executors.newSingleThreadExecutor();
     private SettingsActivity act;
+    @Nullable private androidx.appcompat.app.AlertDialog proxyDialog;
+    @Nullable private Runnable retainProxyDraft;
     private final AtomicInteger snapshotCheckGeneration = new AtomicInteger();
     private final AtomicInteger favoritePageCacheGeneration = new AtomicInteger();
     private final AtomicInteger favoritePageMetricsGeneration = new AtomicInteger();
@@ -124,6 +172,85 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 dataMenu();
                 break;
         }
+    }
+
+    public void configureApiManagement(ApiVersionViewModel model) {
+        Preference check = Objects.requireNonNull(findPreference("api_check"));
+        Preference baseline = Objects.requireNonNull(findPreference("api_baseline"));
+        Preference policy = Objects.requireNonNull(findPreference("api_policy"));
+        Preference status = Objects.requireNonNull(findPreference("api_check_status"));
+        Preference history = Objects.requireNonNull(findPreference("api_check_history"));
+        SharedPreferences stored = requireContext().getSharedPreferences("api_version_check", 0);
+        String savedVersion = stored.getString("version", null);
+        long savedAt = stored.getLong("checked_at", 0);
+        if (savedVersion != null && savedAt > 0) {
+            history.setSummary(getString(R.string.api_history_value, savedVersion,
+                android.text.format.DateFormat.getMediumDateFormat(requireContext()).format(new java.util.Date(savedAt)),
+                android.text.format.DateFormat.getTimeFormat(requireContext()).format(new java.util.Date(savedAt))));
+        }
+        check.setOnPreferenceClickListener(preference -> {
+            if (model.state().getValue() != null
+                && model.state().getValue().status == ApiVersionViewModel.Status.CHECKING) model.cancelNow();
+            else model.checkNow();
+            return true;
+        });
+        model.state().observe(act, value -> {
+            if (value == null) return;
+            baseline.setSummary(value.baseline == null ? getString(R.string.api_unknown) : value.baseline);
+            policy.setSummary(value.policyVersion <= 0 ? getString(R.string.api_unknown)
+                : String.valueOf(value.policyVersion));
+            String storedVersion = stored.getString("version", null);
+            long storedAt = stored.getLong("checked_at", 0);
+            ApiVersionViewModel.Status effectiveStatus = value.status;
+            if (value.baseline != null && storedVersion != null && storedAt > 0
+                && value.lastVersion == null) {
+                effectiveStatus = value.baseline.equals(storedVersion)
+                    ? ApiVersionViewModel.Status.SAME : ApiVersionViewModel.Status.DIFFERENT;
+            }
+            int message;
+            switch (effectiveStatus) {
+                case LOADING: message = R.string.api_loading; break;
+                case NOT_CHECKED: message = R.string.api_not_checked; break;
+                case CHECKING: message = R.string.api_checking; break;
+                case SAME: message = R.string.api_same; break;
+                case DIFFERENT: message = R.string.api_different; break;
+                case INVALID: message = R.string.api_invalid; break;
+                case BASELINE_UNAVAILABLE: message = R.string.api_baseline_unavailable; break;
+                default:
+                    if (effectiveStatus == ApiVersionViewModel.Status.FAILED) {
+                        switch (value.failureReason) {
+                            case TIMEOUT: message = R.string.api_failed_timeout; break;
+                            case HTTP:
+                                status.setSummary(getString(R.string.api_failed_http, value.httpStatusCode));
+                                message = 0;
+                                break;
+                            case NETWORK:
+                            default: message = R.string.api_failed; break;
+                        }
+                    } else message = R.string.api_failed;
+                    break;
+            }
+            if (message != 0) status.setSummary(message);
+            boolean checking = effectiveStatus == ApiVersionViewModel.Status.CHECKING;
+            check.setTitle(checking ? R.string.api_cancel_check : R.string.api_check_title);
+            check.setEnabled(effectiveStatus != ApiVersionViewModel.Status.LOADING
+                && effectiveStatus != ApiVersionViewModel.Status.BASELINE_UNAVAILABLE);
+            String displayedVersion = value.lastVersion;
+            long displayedAt = value.lastCheckedAt;
+            if (displayedVersion == null) {
+                displayedVersion = stored.getString("version", null);
+                displayedAt = stored.getLong("checked_at", 0);
+            }
+            if (displayedVersion == null || displayedAt <= 0) history.setSummary(R.string.api_not_checked);
+            else {
+                String date = android.text.format.DateFormat.getMediumDateFormat(requireContext())
+                    .format(new java.util.Date(displayedAt));
+                String time = android.text.format.DateFormat.getTimeFormat(requireContext())
+                    .format(new java.util.Date(displayedAt));
+                history.setSummary(getString(displayedAt > System.currentTimeMillis()
+                    ? R.string.api_history_future : R.string.api_history_value, displayedVersion, date, time));
+            }
+        });
     }
 
     private void dataMenu() {
@@ -195,10 +322,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             .toString());
     }
 
-    private void fillRoba() {
-        LocaleListCompat setLocaleList = AppCompatDelegate.getApplicationLocales();
-        Locale actualLocale = setLocaleList.isEmpty() ? Locale.ENGLISH : Objects.requireNonNull(setLocaleList.get(0));
-
+    private void populateLanguageOptions() {
+        Locale displayLocale = getResources().getConfiguration().getLocales().get(0);
         ListPreference preference = Objects.requireNonNull(findPreference(getString(R.string.preference_key_language)));
         LocaleListCompat localeList = getLocaleListFromXml();
 
@@ -206,14 +331,13 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         String[] languagesNames = new String[localeList.size() + 1];
         // System language
         languagesEntry[0] = getString(R.string.key_default_value);
-        languagesNames[0] = Character.toUpperCase(getString(R.string.system_default).charAt(0))
-            + getString(R.string.system_default).substring(1);
+        languagesNames[0] = getString(R.string.system_default);
         // Other languages
         for (int i = 0; i < localeList.size(); i++) {
             Locale locale = Objects.requireNonNull(localeList.get(i));
             languagesEntry[i + 1] = locale.toLanguageTag();
-            languagesNames[i + 1] = Character.toUpperCase(locale.getDisplayName(actualLocale).charAt(0))
-                + locale.getDisplayName(actualLocale).substring(1);
+            String name = locale.getDisplayName(displayLocale);
+            languagesNames[i + 1] = name.substring(0, 1).toUpperCase(displayLocale) + name.substring(1);
         }
 
         preference.setEntryValues(languagesEntry);
@@ -256,13 +380,14 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         Preference updateSettings = Objects.requireNonNull(findPreference(getString(R.string.preference_key_update_settings)));
         updateSettings.setVisible(!BuildConfig.UPDATE_REPOSITORY.isEmpty() || !BuildConfig.UPDATE_ENDPOINT.isEmpty());
 
-        fillRoba();
+        populateLanguageOptions();
 
         Preference accountLogin = Objects.requireNonNull(findPreference(getString(R.string.preference_key_account_login)));
         accountLogin.setOnPreferenceClickListener(preference -> {
             act.startActivity(new Intent(act, AccountsActivity.class));
             return true;
         });
+        configureProxyPreference();
         Preference translationPacks = Objects.requireNonNull(findPreference(getString(R.string.preference_key_tag_translation_packs)));
         translationPacks.setOnPreferenceClickListener(preference -> {
             act.manageTranslationPacks();
@@ -343,35 +468,21 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             Preference themeSelect = Objects.requireNonNull(findPreference(getString(R.string.preference_key_theme_select)));
             themeSelect.setOnPreferenceChangeListener((preference, newValue) -> {
                 String newTheme = (String) newValue;
-                String[] availableThemes = getResources().getStringArray(R.array.theme_data);
-                assert availableThemes.length == 3;
-                if (Arrays.stream(availableThemes).noneMatch(newTheme::equals)) {
+                if (!ThemeSettings.isValid(newTheme)) {
                     return false;
                 }
                 SharedPreferences settings = act.getSharedPreferences("Settings", 0);
-                String oldTheme = settings.getString(getString(R.string.preference_key_theme_select), availableThemes[0]);
+                String oldTheme = ThemeSettings.selected(act);
+                boolean black = ThemeSettings.BLACK.equals(newTheme);
                 boolean blackChanged = settings.getBoolean(getString(R.string.preference_key_black_theme), false)
-                    != newTheme.equals(availableThemes[2]);
+                    != black;
                 settings
                     .edit()
-                    .putBoolean(getString(R.string.preference_key_black_theme), newTheme.equals(availableThemes[2])) // black
+                    .putString(getString(R.string.preference_key_theme_select), newTheme)
+                    .putBoolean(getString(R.string.preference_key_black_theme), black)
                     .apply();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    int theme;
-                    if (newTheme.equals(availableThemes[0])) { // light
-                        theme = UiModeManager.MODE_NIGHT_NO;
-                    } else if (newTheme.equals(availableThemes[1]) || newTheme.equals(availableThemes[2])) { // dark / black
-                        theme = UiModeManager.MODE_NIGHT_YES;
-                    } else {
-                        return false;
-                    }
-                    UiModeManager uim = (UiModeManager) act.getSystemService(Context.UI_MODE_SERVICE);
-                    uim.setApplicationNightMode(theme);
-                } else {
-                    CrashApplication.setDarkLightTheme(newTheme, act);
-                }
-                if (blackChanged && !availableThemes[0].equals(oldTheme)
-                    && !availableThemes[0].equals(newTheme)) {
+                ThemeSettings.apply(act, newTheme);
+                if (blackChanged && !ThemeSettings.LIGHT.equals(oldTheme) && !ThemeSettings.LIGHT.equals(newTheme)) {
                     act.getWindow().getDecorView().post(act::recreate);
                 }
                 return true;
@@ -432,6 +543,25 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         {
             Preference keyVersion = Objects.requireNonNull(findPreference(getString(R.string.preference_key_version)));
             keyVersion.setTitle(getString(R.string.app_version_format, BuildConfig.VERSION_NAME));
+        }
+        {
+            SwitchPreferenceCompat downloadOptions = Objects.requireNonNull(
+                findPreference(DownloadPreferences.SHOW_OPTIONS));
+            downloadOptions.setChecked(DownloadPreferences.showOptions(act));
+            downloadOptions.setOnPreferenceChangeListener((preference, newValue) -> {
+                DownloadPreferences.setShowOptions(act, (Boolean) newValue);
+                return true;
+            });
+            ListPreference downloadMethod = Objects.requireNonNull(findPreference(DownloadPreferences.DEFAULT_METHOD));
+            downloadMethod.setEntries(new CharSequence[] {
+                getString(R.string.download_scope_all), getString(R.string.download_mode_archive)
+            });
+            downloadMethod.setEntryValues(new CharSequence[] { DownloadPreferences.PAGES, DownloadPreferences.ZIP });
+            downloadMethod.setValue(DownloadPreferences.defaultMethod(act));
+            downloadMethod.setOnPreferenceChangeListener((preference, newValue) -> {
+                DownloadPreferences.setDefaultMethod(act, (String) newValue);
+                return true;
+            });
         }
         {
             ListPreference savePath = Objects.requireNonNull(findPreference(getString(R.string.preference_key_save_path)));
@@ -560,8 +690,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             ListPreference detailLimit = Objects.requireNonNull(
                 findPreference(getString(R.string.preference_key_gallery_detail_limit)));
             detailLimit.setSummaryProvider(preference -> {
-                String value = ((ListPreference) preference).getValue();
-                return getString(R.string.summary_gallery_detail_limit, value == null ? "250" : value);
+                CharSequence entry = detailLimit.getEntry();
+                return getString(R.string.summary_gallery_detail_limit,
+                    entry == null ? detailLimit.getEntries()[0] : entry);
             });
             detailLimit.setOnPreferenceChangeListener((preference, newValue) -> {
                 scheduleGalleryDetailCacheTrim();
@@ -646,8 +777,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         updateImageCacheSummary(cache, bytes, error);
                         updateCacheClearSummaries();
                         updateManagedCacheUsage();
-                        Toast.makeText(act, error == null
-                            ? R.string.image_cache_cleared : R.string.image_cache_clear_failed, Toast.LENGTH_SHORT).show();
+                        showCacheFeedback(act, error == null
+                            ? R.string.image_cache_cleared : R.string.image_cache_clear_failed,
+                            error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                            "cache-image-clear", error == null ? 2800 : 4500);
                     });
                 }).setNegativeButton(R.string.no, null).setCancelable(true);
                 builder.show();
@@ -702,7 +835,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                         .show();
                 } catch (IOException e) {
                     LogUtility.e("Error reading legal notices", e);
-                    Toast.makeText(act, R.string.error_retrieving, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(act, new FeedbackMessage(getString(R.string.error_retrieving),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "settings-legal-text", 4000, false, null, null));
                 }
                 return true;
             });
@@ -714,7 +849,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     CopyToClipboardActivity.copyTextToClipboard(act, getDataSettings(act));
                 } catch (IOException e) {
                     LogUtility.e("Error copying settings into clipboard", e);
-                    Toast.makeText(act, R.string.clipboard_settings_error, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(act, new FeedbackMessage(getString(R.string.clipboard_settings_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "settings-copy", 4000, false, null, null));
                 }
                 return true;
             });
@@ -757,6 +894,375 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         }
     }
 
+    private void configureProxyPreference() {
+        Preference preference = Objects.requireNonNull(findPreference(getString(R.string.preference_key_proxy)));
+        updateProxySummary(preference);
+        preference.setOnPreferenceClickListener(ignored -> {
+            showProxyDialog(preference);
+            return true;
+        });
+    }
+
+    private void updateProxySummary(@NonNull Preference preference) {
+        ProxyConfiguration configuration = Global.getProxyConfiguration(requireContext());
+        switch (configuration.mode) {
+            case DIRECT:
+                preference.setSummary(R.string.proxy_summary_direct);
+                break;
+            case HTTP:
+                preference.setSummary(getString(R.string.proxy_summary_http, configuration.host, configuration.port));
+                break;
+            case UNAVAILABLE:
+                preference.setSummary(R.string.proxy_configuration_unavailable);
+                break;
+            case FOLLOW_SYSTEM:
+            default:
+                preference.setSummary(R.string.proxy_summary_follow_system);
+                break;
+        }
+    }
+
+    private void showProxyDialog(@NonNull Preference preference) {
+        Context context = requireContext();
+        ProxyDraftModel draftModel = new ViewModelProvider(requireActivity()).get(ProxyDraftModel.class);
+        boolean restoring = draftModel.open;
+        draftModel.open = true;
+        long dialogGeneration = ++draftModel.dialogGeneration;
+        ProxyConfiguration current = Global.getProxyConfiguration(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int horizontal = (int) (24f * getResources().getDisplayMetrics().density + 0.5f);
+        content.setPadding(horizontal, 0, horizontal, 0);
+
+        Spinner mode = new Spinner(context);
+        mode.setId(View.generateViewId());
+        mode.setPromptId(R.string.proxy_mode);
+        List<String> modes = new ArrayList<>(Arrays.asList(getString(R.string.proxy_mode_follow_system),
+            getString(R.string.proxy_mode_direct), getString(R.string.proxy_mode_http)));
+        if (current.mode == ProxyConfiguration.Mode.UNAVAILABLE)
+            modes.add(getString(R.string.proxy_mode_unavailable));
+        mode.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
+            modes));
+        mode.setSelection(current.mode == ProxyConfiguration.Mode.DIRECT ? 1
+            : current.mode == ProxyConfiguration.Mode.HTTP ? 2
+            : current.mode == ProxyConfiguration.Mode.UNAVAILABLE ? 3 : 0);
+        TextView modeLabel = new TextView(context);
+        modeLabel.setText(R.string.proxy_mode);
+        modeLabel.setLabelFor(mode.getId());
+        content.addView(modeLabel);
+        content.addView(mode, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText host = proxyField(context, R.string.proxy_host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText port = proxyField(context, R.string.proxy_port, InputType.TYPE_CLASS_NUMBER);
+        EditText username = proxyField(context, R.string.proxy_username, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL);
+        EditText password = proxyField(context, R.string.proxy_password, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        CheckBox clearAuthentication = new CheckBox(context);
+        clearAuthentication.setText(R.string.proxy_clear_authentication);
+        clearAuthentication.setVisibility(current.username() == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        TextView passwordNotice = new TextView(context);
+        passwordNotice.setText(R.string.proxy_password_kept);
+        passwordNotice.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        passwordNotice.setVisibility(current.username() == null ? android.view.View.GONE : android.view.View.VISIBLE);
+        Runnable updatePasswordNotice = () -> passwordNotice.setVisibility(
+            mode.getSelectedItemPosition() == 2 && !clearAuthentication.isChecked()
+                && password.getText().length() == 0
+                && canKeepProxyPassword(current, host.getText().toString(), port.getText().toString(),
+                    username.getText().toString()) ? View.VISIBLE : View.GONE);
+        if (current.mode == ProxyConfiguration.Mode.HTTP) {
+            host.setText(current.host);
+            port.setText(String.format(Locale.ROOT, "%d", current.port));
+            if (current.username() != null) username.setText(current.username());
+        }
+        if (restoring) {
+            mode.setSelection(draftModel.mode);
+            host.setText(draftModel.host);
+            port.setText(draftModel.port);
+            username.setText(draftModel.username);
+            password.setText(draftModel.password);
+            clearAuthentication.setChecked(draftModel.clearAuthentication);
+        }
+        content.addView(host);
+        content.addView(port);
+        content.addView(username);
+        content.addView(password);
+        content.addView(clearAuthentication);
+        content.addView(passwordNotice);
+        TextView testStatus = new TextView(context);
+        testStatus.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        testStatus.setVisibility(View.GONE);
+        content.addView(testStatus);
+
+        HttpUrl testEndpoint = HttpUrl.parse(BuildConfig.PROXY_TEST_ENDPOINT);
+        boolean testAvailable = testEndpoint != null && testEndpoint.isHttps()
+            && testEndpoint.username().isEmpty() && testEndpoint.password().isEmpty()
+            && testEndpoint.fragment() == null && BuildConfig.PROXY_TEST_STATUS >= 200
+            && BuildConfig.PROXY_TEST_STATUS < 300;
+        Call[] testCall = { null };
+        android.widget.Button[] testButtonRef = { null };
+        Runnable cancelTest = () -> {
+            Call call = testCall[0];
+            testCall[0] = null;
+            if (call != null) call.cancel();
+            testStatus.setVisibility(View.GONE);
+            if (testButtonRef[0] != null) testButtonRef[0].setText(R.string.proxy_test);
+        };
+        TextWatcher draftWatcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                cancelTest.run();
+                updatePasswordNotice.run();
+            }
+            @Override public void afterTextChanged(Editable text) { }
+        };
+        host.addTextChangedListener(draftWatcher);
+        port.addTextChangedListener(draftWatcher);
+        username.addTextChangedListener(draftWatcher);
+        password.addTextChangedListener(draftWatcher);
+
+        boolean[] saving = { draftModel.saving };
+        Runnable updateFields = () -> {
+            boolean visible = mode.getSelectedItemPosition() == 2;
+            int visibility = visible ? android.view.View.VISIBLE : android.view.View.GONE;
+            host.setVisibility(visibility);
+            port.setVisibility(visibility);
+            username.setVisibility(visibility);
+            password.setVisibility(visibility);
+            clearAuthentication.setVisibility(visible && current.username() != null
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+            updatePasswordNotice.run();
+            username.setEnabled(!saving[0] && !clearAuthentication.isChecked());
+            password.setEnabled(!saving[0] && !clearAuthentication.isChecked());
+        };
+        int[] lastMode = { mode.getSelectedItemPosition() };
+        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (lastMode[0] != position) cancelTest.run();
+                lastMode[0] = position;
+                updateFields.run();
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { updateFields.run(); }
+        });
+        clearAuthentication.setOnCheckedChangeListener((button, checked) -> {
+            cancelTest.run();
+            updateFields.run();
+        });
+        updateFields.run();
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.proxy_dialog_title)
+            .setView(scroll)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.proxy_save, null);
+        if (testAvailable) builder.setNeutralButton(R.string.proxy_test, null);
+        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        proxyDialog = dialog;
+        boolean[] preserveDraft = { false };
+        Runnable[] dialogListener = { null };
+        retainProxyDraft = () -> {
+            preserveDraft[0] = true;
+            draftModel.mode = mode.getSelectedItemPosition();
+            draftModel.host = host.getText().toString();
+            draftModel.port = port.getText().toString();
+            draftModel.username = username.getText().toString();
+            draftModel.password = password.getText().toString();
+            draftModel.clearAuthentication = clearAuthentication.isChecked();
+        };
+        dialog.setOnDismissListener(ignored -> {
+            cancelTest.run();
+            if (draftModel.listener == dialogListener[0]) draftModel.listener = null;
+            if (!preserveDraft[0] && draftModel.dialogGeneration == dialogGeneration) draftModel.clear();
+            if (proxyDialog == dialog) {
+                proxyDialog = null;
+                retainProxyDraft = null;
+            }
+        });
+        dialog.setOnShowListener(ignored -> {
+            android.widget.Button testButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+            testButtonRef[0] = testButton;
+            android.widget.Button saveButton = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button cancelButton = dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+            Runnable updateSaving = () -> {
+                saving[0] = draftModel.saving;
+                saveButton.setEnabled(!saving[0]);
+                cancelButton.setEnabled(!saving[0]);
+                if (testButton != null) testButton.setEnabled(!saving[0]);
+                mode.setEnabled(!saving[0]);
+                host.setEnabled(!saving[0]);
+                port.setEnabled(!saving[0]);
+                clearAuthentication.setEnabled(!saving[0]);
+                updateFields.run();
+                dialog.setCancelable(!saving[0]);
+            };
+            dialogListener[0] = () -> {
+                if (!dialog.isShowing()) return;
+                updateSaving.run();
+                if (!draftModel.open) {
+                    updateProxySummary(preference);
+                    dialog.dismiss();
+                } else if (draftModel.failed) {
+                    draftModel.failed = false;
+                    Toast.makeText(context, R.string.proxy_save_failed, Toast.LENGTH_LONG).show();
+                }
+            };
+            draftModel.listener = dialogListener[0];
+            updateSaving.run();
+            if (draftModel.failed) draftModel.listener.run();
+            if (testButton != null) testButton.setOnClickListener(view -> {
+                if (testCall[0] != null) {
+                    cancelTest.run();
+                    testButton.setText(R.string.proxy_test);
+                    return;
+                }
+                ProxyConfiguration draft = readProxyDraft(mode, host, port, username, password,
+                    clearAuthentication, current);
+                if (draft == null) return;
+                Call call = ProxyConnectionProbe.newCall(draft, Objects.requireNonNull(testEndpoint));
+                testCall[0] = call;
+                testStatus.setText(R.string.proxy_test_running);
+                testStatus.setVisibility(View.VISIBLE);
+                testButton.setText(R.string.proxy_test_cancel);
+                call.enqueue(new Callback() {
+                    @Override public void onFailure(@NonNull Call completed, @NonNull IOException exception) {
+                        MAIN_HANDLER.post(() -> {
+                            if (!dialog.isShowing() || testCall[0] != completed) return;
+                            testCall[0] = null;
+                            testButton.setText(R.string.proxy_test);
+                            int message;
+                            switch (ProxyConnectionProbe.classifyFailure(exception)) {
+                                case TIMEOUT: message = R.string.proxy_test_timeout; break;
+                                case DNS: message = R.string.proxy_test_dns_failed; break;
+                                case TLS: message = R.string.proxy_test_tls_failed; break;
+                                case CONNECT: message = R.string.proxy_test_connect_failed; break;
+                                default: message = R.string.proxy_test_failed; break;
+                            }
+                            testStatus.setText(message);
+                        });
+                    }
+
+                    @Override public void onResponse(@NonNull Call completed, @NonNull Response response) {
+                        int code = response.code();
+                        response.close();
+                        MAIN_HANDLER.post(() -> {
+                            if (!dialog.isShowing() || testCall[0] != completed) return;
+                            testCall[0] = null;
+                            testButton.setText(R.string.proxy_test);
+                            testStatus.setText(code == BuildConfig.PROXY_TEST_STATUS
+                                ? R.string.proxy_test_success : R.string.proxy_test_failed);
+                        });
+                    }
+                });
+            });
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                ProxyConfiguration draft = readProxyDraft(mode, host, port, username, password,
+                    clearAuthentication, current);
+                if (draft == null) return;
+                cancelTest.run();
+                if (testButton != null) {
+                    testButton.setText(R.string.proxy_test);
+                    testButton.setEnabled(false);
+                }
+                draftModel.saving = true;
+                updateSaving.run();
+                Global.saveProxyConfigurationAsync(context.getApplicationContext(), draft, failure -> {
+                    draftModel.saving = false;
+                    Runnable listener = draftModel.listener;
+                    if (failure == null) draftModel.clear();
+                    else {
+                        LogUtility.w("Unable to save proxy settings", failure);
+                        draftModel.failed = true;
+                    }
+                    if (listener != null) listener.run();
+                });
+            });
+        });
+        dialog.show();
+    }
+
+    private static boolean canKeepProxyPassword(ProxyConfiguration current, String host, String port, String username) {
+        if (current.mode != ProxyConfiguration.Mode.HTTP || current.password() == null
+            || !Objects.equals(current.username(), username)) return false;
+        try {
+            ProxyConfiguration endpoint = ProxyConfiguration.http(host, Integer.parseInt(port.trim()), null, null, 0L);
+            return Objects.equals(current.host, endpoint.host) && current.port == endpoint.port;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    @Nullable
+    private ProxyConfiguration readProxyDraft(@NonNull Spinner mode, @NonNull EditText host, @NonNull EditText port,
+                                              @NonNull EditText username, @NonNull EditText password,
+                                              @NonNull CheckBox clearAuthentication,
+                                              @NonNull ProxyConfiguration current) {
+        long version = current.version + 1L;
+        int selected = mode.getSelectedItemPosition();
+        if (selected == 0) return ProxyConfiguration.followSystem(version);
+        if (selected == 1) return ProxyConfiguration.direct(version);
+        if (selected == 3) {
+            Toast.makeText(requireContext(), R.string.proxy_choose_mode, Toast.LENGTH_LONG).show();
+            return null;
+        }
+        String hostValue = host.getText().toString();
+        int portValue;
+        try {
+            portValue = Integer.parseInt(port.getText().toString().trim());
+        } catch (NumberFormatException exception) {
+            port.setError(getString(R.string.proxy_invalid_port));
+            port.requestFocus();
+            return null;
+        }
+        String usernameValue = clearAuthentication.isChecked() ? "" : username.getText().toString();
+        String passwordValue = clearAuthentication.isChecked() ? "" : password.getText().toString();
+        if (!clearAuthentication.isChecked() && passwordValue.isEmpty()
+            && canKeepProxyPassword(current, hostValue, port.getText().toString(), usernameValue))
+            passwordValue = current.password();
+        try {
+            return ProxyConfiguration.http(hostValue, portValue,
+                usernameValue.isEmpty() ? null : usernameValue,
+                passwordValue.isEmpty() ? null : passwordValue, version);
+        } catch (ProxyConfiguration.ValidationException exception) {
+            EditText invalidField;
+            int message;
+            switch (exception.field) {
+                case PORT:
+                    invalidField = port;
+                    message = R.string.proxy_invalid_port;
+                    break;
+                case USERNAME:
+                    invalidField = username;
+                    message = R.string.proxy_invalid_username_format;
+                    break;
+                case PASSWORD:
+                    invalidField = password;
+                    message = R.string.proxy_invalid_password_format;
+                    break;
+                case CREDENTIALS:
+                    invalidField = usernameValue.isEmpty() ? username : password;
+                    message = R.string.proxy_invalid_credentials;
+                    break;
+                default:
+                    invalidField = host;
+                    message = R.string.proxy_invalid_host;
+                    break;
+            }
+            invalidField.setError(getString(message));
+            invalidField.requestFocus();
+            return null;
+        }
+    }
+
+    private EditText proxyField(@NonNull Context context, int hint, int inputType) {
+        EditText field = new EditText(context);
+        field.setHint(hint);
+        field.setSingleLine(true);
+        field.setInputType(inputType);
+        field.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        return field;
+    }
+
     private void updateImageCacheSummary(@NonNull Preference cache, long bytes, @Nullable Exception error) {
         String size = error != null
             ? getString(R.string.image_cache_size_unavailable)
@@ -783,6 +1289,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     public void onResume() {
         super.onResume();
         if (act == null) return;
+        ProxyDraftModel proxyDraft = new ViewModelProvider(requireActivity()).get(ProxyDraftModel.class);
+        Preference proxyPreference = findPreference(getString(R.string.preference_key_proxy));
+        if (proxyPreference != null && proxyDialog == null) {
+            updateProxySummary(proxyPreference);
+            if (proxyDraft.open) showProxyDialog(proxyPreference);
+        }
         updateCacheClearSummaries();
         updateManagedCacheUsage();
         OnlineFavoriteClient.observe(act, favoriteCacheObserver);
@@ -848,6 +1360,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || !isResumed() || getActivity() != activity || activity.isFinishing()
                     || readerPrefetchMetricsGeneration.get() != generation) return;
+                Locale locale = getResources().getConfiguration().getLocales().get(0);
+                NumberFormat integerFormat = NumberFormat.getIntegerInstance(locale);
                 if (error != null || result == null) {
                     metrics.setSummary(R.string.summary_reader_prefetch_metrics_unavailable);
                     waits.setSummary(R.string.summary_reader_wait_metrics_unavailable);
@@ -856,17 +1370,16 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 } else {
                     metrics.setSummary(getString(R.string.summary_reader_prefetch_metrics,
                         Formatter.formatFileSize(activity, result.responseBodyBytes),
-                        String.valueOf(result.cancelledRequests)));
+                        integerFormat.format(result.cancelledRequests)));
                 }
                 if (error == null && result != null) {
                     if (result.visibleWaitSamples == 0) {
                         waits.setSummary(R.string.summary_reader_wait_metrics_empty);
                     } else {
-                        NumberFormat format = NumberFormat.getNumberInstance(getResources().getConfiguration().getLocales().get(0));
+                        NumberFormat format = NumberFormat.getNumberInstance(locale);
                         format.setMaximumFractionDigits(2);
                         String seconds = format.format((double) result.visibleWaitMillis / result.visibleWaitSamples / 1000.0);
-                        String samples = NumberFormat.getIntegerInstance(getResources().getConfiguration().getLocales().get(0))
-                            .format(result.visibleWaitSamples);
+                        String samples = integerFormat.format(result.visibleWaitSamples);
                         waits.setSummary(getString(R.string.summary_reader_wait_metrics, seconds, samples));
                     }
                 }
@@ -957,6 +1470,14 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         });
     }
 
+    private static void showCacheFeedback(SettingsActivity activity, int messageId,
+            FeedbackMessage.Category category, String key, long lifetimeMillis) {
+        FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(messageId), category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            key, lifetimeMillis, false, null, null));
+    }
+
     private void clearReaderSnapshots(Preference clearPreference) {
         SettingsActivity activity = act;
         if (activity == null) return;
@@ -970,7 +1491,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 ? R.string.reader_snapshots_cleared
                 : status == ManagedCacheStorage.ReaderSnapshotClearStatus.SKIPPED_ACTIVE
                     ? R.string.reader_snapshots_skipped : R.string.reader_snapshots_clear_failed;
-            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+            showCacheFeedback(activity, message,
+                status == ManagedCacheStorage.ReaderSnapshotClearStatus.CLEARED
+                    ? FeedbackMessage.Category.SUCCESS
+                    : status == ManagedCacheStorage.ReaderSnapshotClearStatus.SKIPPED_ACTIVE
+                        ? FeedbackMessage.Category.WARNING : FeedbackMessage.Category.ERROR,
+                "cache-reader-snapshots", 3500);
         });
     }
 
@@ -1132,9 +1658,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 MAIN_HANDLER.post(() -> {
                     galleryDetailClearInProgress = false;
                     if (!isAdded() || getActivity() != activity || activity.isFinishing()) return;
-                    Toast.makeText(activity, error == null
+                    showCacheFeedback(activity, error == null
                         ? R.string.gallery_details_cleared : R.string.gallery_details_clear_failed,
-                        Toast.LENGTH_SHORT).show();
+                        error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                        "cache-gallery-details", error == null ? 2800 : 4500);
                     updateGalleryDetailCacheUsage();
                     updateManagedCacheUsage();
                     updateCacheClearSummaries();
@@ -1145,7 +1672,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             galleryDetailClearInProgress = false;
             clearPreference.setEnabled(true);
             LogUtility.w("Unable to schedule gallery detail cache clear", error);
-            Toast.makeText(activity, R.string.gallery_details_clear_failed, Toast.LENGTH_SHORT).show();
+            showCacheFeedback(activity, R.string.gallery_details_clear_failed,
+                FeedbackMessage.Category.ERROR, "cache-gallery-details", 4500);
         }
     }
 
@@ -1306,9 +1834,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             MAIN_HANDLER.post(() -> {
                 if (!isAdded() || getActivity() != activity || activity.isFinishing()
                     || searchPageCacheGeneration.get() != generation) return;
-                Toast.makeText(activity, error == null
+                showCacheFeedback(activity, error == null
                     ? R.string.search_pages_cleared : R.string.search_pages_clear_failed,
-                    Toast.LENGTH_SHORT).show();
+                    error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                    "cache-search-pages", error == null ? 2800 : 4500);
                 updateSearchPageCacheUsage();
                 updateSearchPageCacheMetrics();
                 updateManagedCacheUsage();
@@ -1483,9 +2012,11 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                     updateFavoritePageCacheUsage();
                     return;
                 }
-                Toast.makeText(activity, error == null
+                showCacheFeedback(activity, error == null
                     ? R.string.online_favorite_pages_cleared
-                    : R.string.online_favorite_pages_clear_failed, Toast.LENGTH_SHORT).show();
+                    : R.string.online_favorite_pages_clear_failed,
+                    error == null ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.ERROR,
+                    "cache-online-favorite-pages", error == null ? 2800 : 4500);
                 updateFavoritePageCacheUsage();
                 updateManagedCacheUsage();
             });
@@ -1508,6 +2039,10 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     @Override
     public void onDestroy() {
         snapshotCheckGeneration.incrementAndGet();
+        if (proxyDialog != null) {
+            if (requireActivity().isChangingConfigurations() && retainProxyDraft != null) retainProxyDraft.run();
+            proxyDialog.dismiss();
+        }
         super.onDestroy();
     }
 
@@ -1522,8 +2057,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             long age = usable ? Importer.snapshotAgeDays(activity.getApplicationContext()) : -1;
             activity.runOnUiThread(() -> {
                 if (!isAdded() || getActivity() != activity || snapshotCheckGeneration.get() != generation) return;
-                restore.setEnabled(usable);
-                if (usable) restore.setSummary(getResources().getQuantityString(
+                restore.setEnabled(age >= 0);
+                if (age == 0) restore.setSummary(R.string.restore_snapshot_less_than_day);
+                else if (age > 0) restore.setSummary(getResources().getQuantityString(
                     R.plurals.restore_snapshot_summary, (int) age, age));
                 else restore.setSummary(R.string.restore_snapshot_unavailable);
             });

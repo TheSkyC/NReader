@@ -21,6 +21,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.views.TurnstileDialog;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.loginapi.PowSolver;
 import com.theskyc.nreader.settings.AuthSessionStore;
@@ -292,7 +293,11 @@ public final class AccountLoginActivity extends GeneralActivity {
                 }));
             } catch (IOException | RuntimeException exception) {
                 LogUtility.w("Unable to prepare account verification: " + exception.getClass().getSimpleName());
-                postIfActive(() -> fail(R.string.account_verification_error));
+                postIfActive(() -> {
+                    if (exception instanceof ApiRateLimitException)
+                        failRateLimited(((ApiRateLimitException) exception).getRetryAfterMillis());
+                    else fail(R.string.account_verification_error);
+                });
             }
         });
     }
@@ -339,6 +344,11 @@ public final class AccountLoginActivity extends GeneralActivity {
                 });
             } catch (IOException | RuntimeException exception) {
                 LogUtility.w("Account sign-in failed: " + exception.getClass().getSimpleName());
+                if (exception instanceof ApiRateLimitException) {
+                    long retryAfter = ((ApiRateLimitException) exception).getRetryAfterMillis();
+                    postIfActive(() -> failRateLimited(retryAfter));
+                    return;
+                }
                 int message = exception instanceof NhentaiLoginApi.ProtectionException
                     ? R.string.account_protection_error : exception instanceof AuthSessionStore.AccountMismatchException
                     ? R.string.account_identity_unconfirmed : exception instanceof AccountRuntime.CacheCleanupException
@@ -352,6 +362,20 @@ public final class AccountLoginActivity extends GeneralActivity {
         AuthSessionStore.cancelAttempt(attempt);
         showIdle();
         status.setText(message);
+    }
+
+    private void failRateLimited(long retryAfterMillis) {
+        AuthSessionStore.cancelAttempt(attempt);
+        showIdle();
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            String time = android.text.format.DateUtils.formatDateTime(this,
+                System.currentTimeMillis() + retryAfterMillis,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            status.setText(getString(R.string.api_rate_limited_until, time));
+        } else {
+            status.setText(R.string.api_rate_limited);
+        }
     }
 
     private void setBusy(boolean value) {

@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 
 import com.google.android.material.appbar.AppBarLayout;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.adapters.LocalAdapter;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -52,15 +52,15 @@ public class LocalSelectionToolbarTest {
             LocalGallery gallery = new LocalGallery(temporaryFolder.newFolder("selection"), true);
             LocalAdapter adapter = new LocalAdapter(activity, new ArrayList<>(Collections.singletonList(gallery)));
             activity.setAdapter(adapter);
-            SearchView search = activity.findViewById(R.id.search_view);
+            InlineSearchBar search = activity.findViewById(R.id.toolbar);
             AppBarLayout appBar = activity.findViewById(R.id.local_app_bar);
             search.show();
-            assertTrue(search.isShowing());
+            assertTrue(search.isEditing());
             appBar.setExpanded(false, false);
 
             adapter.selectAll();
 
-            assertFalse(search.isShowing());
+            assertFalse(search.isEditing());
             int pendingAction = ReflectionHelpers.callInstanceMethod(appBar, "getPendingAction");
             assertTrue((pendingAction & 1) != 0);
             adapter.deselectAll();

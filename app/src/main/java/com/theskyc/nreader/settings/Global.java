@@ -15,6 +15,9 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.LocaleList;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -53,6 +56,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 import me.zhanghai.android.fastscroll.FastScrollerBuilder;
 import me.zhanghai.android.fastscroll.PopupTextProvider;
@@ -61,6 +67,7 @@ import okhttp3.OkHttpClient;
 
 public class Global {
     public static final String CHANNEL_ID1 = "download_gallery", CHANNEL_ID2 = "create_pdf", CHANNEL_ID3 = "create_zip", CHANNEL_ID4 = "application_updates";
+    private static LocaleList notificationChannelLocales;
     public static final String MAINFOLDER_NAME = "NReader";
     public static final String READER_TAP_ACTION_KEY = "reader_tap_action";
     private static final String DOWNLOADFOLDER_NAME = "Download";
@@ -70,7 +77,7 @@ public class Global {
     private static final String ZIPFOLDER_NAME = "ZIP";
     private static final String BACKUPFOLDER_NAME = "Backup";
     private static final DisplayMetrics lastDisplay = new DisplayMetrics();
-    public static OkHttpClient client = null;
+    public static volatile OkHttpClient client = null;
     public static File MAINFOLDER;
     public static File DOWNLOADFOLDER;
     public static File SCREENFOLDER;
@@ -83,6 +90,10 @@ public class Global {
     private static SortType sortType;
     private static LocalSortType localSortType;
     private static volatile boolean localPinDownloads;
+    private static volatile ProxyConfiguration proxyConfiguration = ProxyConfiguration.unavailable(0L);
+    private static volatile ProxyStore proxyStore;
+    private static volatile boolean proxyInitialized;
+    private static final ExecutorService PROXY_WORKER = Executors.newSingleThreadExecutor();
     private static boolean buttonChangePage, hideMultitask, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
     private static DataUsageType usageMobile, usageWifi;
     private static String lastVersion;
@@ -109,8 +120,21 @@ public class Global {
         return exactTagMatch;
     }
 
-    public static int getFavoriteLimit(Context context) {
-        return context.getSharedPreferences("Settings", 0).getInt(context.getString(R.string.preference_key_favorite_limit), 10);
+    public static int getSearchSuggestionLimit(Context context) {
+        int fallback = context.getResources().getInteger(R.integer.search_suggestions_default_count);
+        int limit = context.getSharedPreferences("Settings", 0)
+            .getInt(context.getString(R.string.preference_key_favorite_limit), fallback);
+        return boundSearchSuggestionLimit(context, limit);
+    }
+
+    public static void setSearchSuggestionLimit(Context context, int limit) {
+        context.getSharedPreferences("Settings", 0).edit()
+            .putInt(context.getString(R.string.preference_key_favorite_limit), boundSearchSuggestionLimit(context, limit))
+            .apply();
+    }
+
+    private static int boundSearchSuggestionLimit(Context context, int limit) {
+        return Math.max(0, Math.min(limit, context.getResources().getInteger(R.integer.search_suggestions_max_count)));
     }
 
     public static String getLastVersion(Context context) {
@@ -171,6 +195,11 @@ public class Global {
         //in case the permission is removed
         if (!files.contains(ROOTFOLDER) && !isExternalStorageManager())
             ROOTFOLDER = new File(Objects.requireNonNull(getDefaultFileParent(context)));
+        if (!isWritableDirectory(ROOTFOLDER)) {
+            File appExternalFolder = context.getExternalFilesDir(null);
+            if (appExternalFolder != null && isWritableDirectory(appExternalFolder))
+                ROOTFOLDER = appExternalFolder;
+        }
         MAINFOLDER = new File(ROOTFOLDER, MAINFOLDER_NAME);
         LogUtility.d(MAINFOLDER);
         DOWNLOADFOLDER = new File(MAINFOLDER, DOWNLOADFOLDER_NAME);
@@ -187,7 +216,7 @@ public class Global {
     }
 
     @NonNull
-    public static OkHttpClient getClient(@NonNull Context context) {
+    public static synchronized OkHttpClient getClient(@NonNull Context context) {
         if (client == null) initHttpClient(context);
         return client;
     }
@@ -266,6 +295,7 @@ public class Global {
 
     public static void initFromShared(@NonNull Context context) {
         SharedPreferences shared = context.getSharedPreferences("Settings", 0);
+        initProxyConfiguration(context);
         shared.edit().remove("local_sort").apply();
         localSortType = new LocalSortType(getIntPreference(shared, context.getString(R.string.key_local_sort), 0));
         localPinDownloads = getBooleanPreference(shared, context.getString(R.string.key_local_pin_downloads), false);
@@ -316,7 +346,8 @@ public class Global {
         Login.initLogin(context);
         initHttpClient(context);
         initTitleType(context);
-        loadNotificationChannel(context);
+        loadNotificationChannels(context instanceof AppCompatActivity
+            ? context : ContextCompat.getContextForLanguage(context));
         NotificationSettings.initializeNotificationManager(context);
         Global.initStorage(context);
     }
@@ -433,20 +464,97 @@ public class Global {
         return zoomOneColumn;
     }
 
-    public static void reloadHttpClient(@NonNull Context context) {
+    public static synchronized void reloadHttpClient(@NonNull Context context) {
+        initProxyConfiguration(context);
+        client = buildHttpClient(context, proxyConfiguration, null);
+        Login.isLogged(context);
+    }
+
+    private static OkHttpClient buildHttpClient(@NonNull Context context,
+                                                @NonNull ProxyConfiguration configuration,
+                                                @Nullable okhttp3.CookieJar cookies) {
         SharedPreferences preferences = context.getSharedPreferences("Login", 0);
-        OkHttpClient.Builder builder = new OkHttpClient.Builder()
+        OkHttpClient.Builder builder = configuration.applyTo(new OkHttpClient.Builder())
             .cookieJar(
-                new CustomCookieJar(
+                cookies != null ? cookies : new CustomCookieJar(
                     new SetCookieCache(),
                     new SharedPrefsCookiePersistor(preferences)
                 )
             );
         builder.addInterceptor(new ApiAuthInterceptor(context.getApplicationContext()));
-        client = builder.build();
-        client.dispatcher().setMaxRequests(25);
-        client.dispatcher().setMaxRequestsPerHost(25);
-        Login.isLogged(context);
+        builder.addNetworkInterceptor(new SearchRateLimitInterceptor(context.getApplicationContext()));
+        OkHttpClient result = builder.build();
+        result.dispatcher().setMaxRequests(25);
+        result.dispatcher().setMaxRequestsPerHost(25);
+        return result;
+    }
+
+    private static synchronized void initProxyConfiguration(@NonNull Context context) {
+        if (proxyInitialized) return;
+        try {
+            ProxyStore store = new ProxyStore(context.getApplicationContext());
+            proxyConfiguration = store.load();
+            proxyStore = store;
+        } catch (IOException | RuntimeException exception) {
+            LogUtility.w("Unable to load proxy settings; network clients remain unavailable", exception);
+            proxyConfiguration = ProxyConfiguration.unavailable(proxyConfiguration.version + 1L);
+        }
+        proxyInitialized = true;
+    }
+
+    @NonNull
+    public static synchronized ProxyConfiguration getProxyConfiguration(@NonNull Context context) {
+        if (!proxyInitialized) initProxyConfiguration(context);
+        return proxyConfiguration;
+    }
+
+    public static synchronized void saveProxyConfiguration(@NonNull Context context,
+                                                            @NonNull ProxyConfiguration configuration) throws IOException {
+        if (!proxyInitialized) initProxyConfiguration(context);
+        if (proxyConfiguration.version == Long.MAX_VALUE) throw new IOException("Proxy configuration version exhausted");
+        ProxyConfiguration saved = ProxyConfiguration.fromStored(configuration.mode, configuration.host,
+            configuration.port, configuration.username(), configuration.password(), proxyConfiguration.version + 1L);
+        Context appContext = context.getApplicationContext();
+        OkHttpClient nextClient = buildHttpClient(appContext, saved, client == null ? null : client.cookieJar());
+        if (proxyStore == null) proxyStore = new ProxyStore(context.getApplicationContext());
+        proxyStore.save(saved);
+        client = nextClient;
+        proxyConfiguration = saved;
+        try {
+            Login.isLogged(appContext);
+        } catch (RuntimeException exception) {
+            LogUtility.w("Unable to initialize account after proxy settings changed: "
+                + exception.getClass().getSimpleName());
+        }
+    }
+
+    /** Persists and publishes a proxy snapshot away from the UI thread. */
+    public static void saveProxyConfigurationAsync(@NonNull Context context,
+                                                   @NonNull ProxyConfiguration configuration,
+                                                   @NonNull Consumer<IOException> callback) {
+        Context appContext = context.getApplicationContext();
+        PROXY_WORKER.execute(() -> {
+            IOException failure = null;
+            try {
+                saveProxyConfiguration(appContext, configuration);
+            } catch (IOException | RuntimeException exception) {
+                failure = exception instanceof IOException ? (IOException) exception
+                    : new IOException("Unable to save proxy settings", exception);
+            }
+            IOException result = failure;
+            new Handler(Looper.getMainLooper()).post(() -> callback.accept(result));
+        });
+    }
+
+    @NonNull
+    public static synchronized OkHttpClient.Builder applyProxy(@NonNull OkHttpClient.Builder builder) {
+        return proxyConfiguration.applyTo(builder);
+    }
+
+    @NonNull
+    public static synchronized OkHttpClient.Builder applyProxy(@NonNull Context context, @NonNull OkHttpClient.Builder builder) {
+        getProxyConfiguration(context.getApplicationContext());
+        return proxyConfiguration.applyTo(builder);
     }
 
     private static void initHttpClient(@NonNull Context context) {
@@ -463,8 +571,8 @@ public class Global {
             && context.getSharedPreferences("Settings", 0).getBoolean(context.getString(R.string.preference_key_check_update), true);
     }
 
-    public static Drawable getLogo(Resources resources) {
-        return ResourcesCompat.getDrawable(resources, R.drawable.ic_logo, null);
+    public static Drawable getImagePlaceholder(Resources resources) {
+        return ResourcesCompat.getDrawable(resources, R.drawable.ic_image_placeholder, null);
     }
 
     public static float getDefaultZoom() {
@@ -546,12 +654,12 @@ public class Global {
         Global.initFilesTree(context);
         boolean[] bools = new boolean[]{
             Global.MAINFOLDER.mkdirs(),
-            Global.DOWNLOADFOLDER.mkdir(),
-            Global.PDFFOLDER.mkdir(),
-            Global.UPDATEFOLDER.mkdir(),
-            Global.SCREENFOLDER.mkdir(),
-            Global.ZIPFOLDER.mkdir(),
-            Global.BACKUPFOLDER.mkdir(),
+            Global.DOWNLOADFOLDER.mkdirs(),
+            Global.PDFFOLDER.mkdirs(),
+            Global.UPDATEFOLDER.mkdirs(),
+            Global.SCREENFOLDER.mkdirs(),
+            Global.ZIPFOLDER.mkdirs(),
+            Global.BACKUPFOLDER.mkdirs(),
         };
         LogUtility.d(
             "0:" + context.getFilesDir() + '\n' +
@@ -569,6 +677,18 @@ public class Global {
             new File(Global.MAINFOLDER, ".nomedia").createNewFile();
         } catch (IOException e) {
             LogUtility.e("Couldn't create nomedia file", e);
+        }
+    }
+
+    private static boolean isWritableDirectory(@Nullable File directory) {
+        if (directory == null) return false;
+        if (!directory.isDirectory() && !directory.mkdirs()) return false;
+        if (!directory.isDirectory()) return false;
+        try {
+            File probe = File.createTempFile(".nreader-write-", ".tmp", directory);
+            return probe.delete();
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
@@ -622,7 +742,17 @@ public class Global {
             context.getColor(R.color.tint_dark)));
     }
 
-    private static void loadNotificationChannel(@NonNull Context context) {
+    private static synchronized void loadNotificationChannels(@NonNull Context context) {
+        LocaleList locales = context.getResources().getConfiguration().getLocales();
+        NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
+        if (notificationManager == null) return;
+        if (locales.equals(notificationChannelLocales)) {
+            List<String> channelIds = new ArrayList<>(4);
+            for (NotificationChannel channel : notificationManager.getNotificationChannels()) {
+                channelIds.add(channel.getId());
+            }
+            if (channelIds.containsAll(Arrays.asList(CHANNEL_ID1, CHANNEL_ID2, CHANNEL_ID3, CHANNEL_ID4))) return;
+        }
         NotificationChannel channel1 = new NotificationChannel(CHANNEL_ID1, context.getString(R.string.channel1_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel2 = new NotificationChannel(CHANNEL_ID2, context.getString(R.string.channel2_name), NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel channel3 = new NotificationChannel(CHANNEL_ID3, context.getString(R.string.channel3_name), NotificationManager.IMPORTANCE_DEFAULT);
@@ -631,13 +761,8 @@ public class Global {
         channel2.setDescription(context.getString(R.string.channel2_description));
         channel3.setDescription(context.getString(R.string.channel3_description));
         channel4.setDescription(context.getString(R.string.channel4_description));
-        NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
-        if (notificationManager != null) {
-            notificationManager.createNotificationChannel(channel1);
-            notificationManager.createNotificationChannel(channel2);
-            notificationManager.createNotificationChannel(channel3);
-            notificationManager.createNotificationChannel(channel4);
-        }
+        notificationManager.createNotificationChannels(Arrays.asList(channel1, channel2, channel3, channel4));
+        notificationChannelLocales = locales;
     }
 
     public static List<File> getUsableFolders(Context context) {
@@ -709,6 +834,35 @@ public class Global {
     public static void initActivity(AppCompatActivity context) {
         initScreenSize(context);
         initGallerySize();
+        loadNotificationChannels(context);
+    }
+
+    public static boolean deleteLocalGallery(File folder) {
+        if (folder == null) return true;
+        java.nio.file.Path root = folder.toPath();
+        if (java.nio.file.Files.notExists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return true;
+        try {
+            java.nio.file.Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
+                    java.nio.file.attribute.BasicFileAttributes attributes) throws IOException {
+                    java.nio.file.Files.deleteIfExists(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult postVisitDirectory(java.nio.file.Path directory,
+                    IOException error) throws IOException {
+                    if (error != null) throw error;
+                    java.nio.file.Files.deleteIfExists(directory);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
+            return true;
+        } catch (IOException | SecurityException error) {
+            LogUtility.w("Unable to delete local gallery files: " + error.getClass().getSimpleName());
+            return false;
+        }
     }
 
     public static void recursiveDelete(File file) {

@@ -35,9 +35,12 @@ import java.util.Objects;
 
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okio.BufferedSource;
 
 public class GalleryData implements Parcelable {
     private static final int MAX_INFERRED_LOCAL_PAGES = 10000;
+    private static final long MAX_DETAIL_RESPONSE_BYTES = 2L * 1024 * 1024;
     public static final Creator<GalleryData> CREATOR = new Creator<>() {
         @Override
         public GalleryData createFromParcel(Parcel in) {
@@ -56,6 +59,7 @@ public class GalleryData implements Parcelable {
     private String[] titles = new String[]{"", "", ""};
     @NonNull
     private TagList tags = new TagList();
+    private boolean hasTagMetadata;
     @NonNull
     private Page cover = new Page(), thumbnail = new Page();
     @NonNull
@@ -117,7 +121,9 @@ public class GalleryData implements Parcelable {
         }
         pages = Objects.requireNonNull(in.createTypedArrayList(Page.CREATOR));
         valid = in.readByte() != 0;
-        incomplete = in.readByte() != 0;
+        byte metadataFlags = in.readByte();
+        incomplete = (metadataFlags & 1) != 0;
+        hasTagMetadata = (metadataFlags & 2) != 0;
     }
 
     public static GalleryData fakeData() {
@@ -230,6 +236,11 @@ public class GalleryData implements Parcelable {
         }
         jr.endArray();
         tags.sort((o1, o2) -> o2.getCount() - o1.getCount());
+        hasTagMetadata = true;
+    }
+
+    public boolean hasTagMetadata() {
+        return hasTagMetadata;
     }
 
     @NonNull
@@ -335,7 +346,7 @@ public class GalleryData implements Parcelable {
         dest.writeParcelable(thumbnail, flags);
         dest.writeTypedList(pages);
         dest.writeByte((byte) (valid ? 1 : 0));
-        dest.writeByte((byte) (incomplete ? 1 : 0));
+        dest.writeByte((byte) ((incomplete ? 1 : 0) | (hasTagMetadata ? 2 : 0)));
     }
 
     private String truncateUrl(Uri uri) {
@@ -420,8 +431,8 @@ public class GalleryData implements Parcelable {
             // Old entry, needs to be updated
             String detailUrl = Utility.getBaseUrl() + "api/v2/galleries/" + id;
             try (Response resp = Global.getClient(Objects.requireNonNull(context)).newCall(new Request.Builder().url(detailUrl).build()).execute()) {
-                String body = resp.body().string();
                 if (resp.code() == HttpURLConnection.HTTP_OK) {
+                    String body = readBoundedDetailResponse(resp.body());
                     JSONObject v2 = new JSONObject(body);
                     Gallery gallery = new Gallery(context, v2.toString(), null, false);
                     cover = new Page(ImageType.COVER, gallery.getCover());
@@ -448,6 +459,17 @@ public class GalleryData implements Parcelable {
         } catch (InterruptedException e) {
             LogUtility.w(e);
         }
+    }
+
+    static String readBoundedDetailResponse(@Nullable ResponseBody body) throws IOException {
+        if (body == null) throw new IOException("Gallery response body is unavailable");
+        if (body.contentLength() > MAX_DETAIL_RESPONSE_BYTES)
+            throw new IOException("Gallery response exceeds the supported size limit");
+        BufferedSource source = body.source();
+        if (source.request(MAX_DETAIL_RESPONSE_BYTES + 1)
+            && source.getBuffer().size() > MAX_DETAIL_RESPONSE_BYTES)
+            throw new IOException("Gallery response exceeds the supported size limit");
+        return source.getBuffer().readString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @NonNull

@@ -1,18 +1,83 @@
-# Tag translation reports and local review
+# Contributing tag translations
 
-Users can report an incorrect or missing translation through the
-[tag translation correction form](https://github.com/TheSkyC/NReader/issues/new?template=tag_translation.yaml).
-A report can identify a problem without proposing replacement text. Reports are
-public; do not include account details, personal data, or logs. For suggested
-text copied from another source, identify that source and its reuse permission.
-The maintainer reviews the tag identity, context, and any applicable permission
-before incorporating a suggestion; a report does not automatically grant a
-license or become part of a release. Corrections are published as a higher
-locale revision with the existing source and contributor credits retained.
+## Submit translations
 
-## Local review workflow
+1. [Edit the Simplified Chinese translation table on GitHub](https://github.com/TheSkyC/NReader/edit/main/translations/tags/zh-Hans.csv).
+   For another language, edit its table under [translations/tags](../translations/tags)
+   or [create one on GitHub](https://github.com/TheSkyC/NReader/new/main/translations/tags).
+   Name a new table after its language, such as `zh-Hant.csv`, and include the header shown below.
+2. Add one row per tag or edit an existing row. Enter the tag type, original name,
+   and your translation. If the app only shows the translated name, set **Tag name
+   display** to show both names. Add the ID only if more than one tag has the
+   same type and original name. The check lists matching IDs, and you can look up
+   the rows in the [tag catalog](../data/tagsPretty.json). The ID is the first
+   value in each row.
+3. Choose **Propose changes** and open a pull request. Replace the default
+   description with a short summary and say whether you wrote the translations
+   or link to the sources and their reuse terms. GitHub checks the table and
+   shows any errors on the pull request.
 
-Use this workflow to exchange proposals and produce a candidate locale pack.
+You can submit a single row or a batch in the browser, without installing Python
+or exporting a language pack. Example table:
+
+```csv
+tag,translation,id
+category:manga,漫画,
+```
+
+The supported types are `tag`, `parody`, `character`, `artist`, `group`,
+`language`, and `category`. Use the exact original tag name. If a field
+contains a comma, put the field in double quotes. In a quoted field, write a
+literal double quote as two double quotes. The table records added or changed
+display names. Other names and existing search aliases come from the base pack.
+
+If you spot an issue and have no translation to submit, use the
+[tag translation report form](https://github.com/TheSkyC/NReader/issues/new?template=tag_translation.yaml).
+Both channels are public. Leave out account details, personal data, and logs.
+
+## Build and publish from the tables
+
+Review the pull request for tag identity, terminology, and reuse permissions.
+After merging, use CPython 3.14 to build a candidate at the next available
+revision for the locale. For example:
+
+```powershell
+python -m scripts.build_tag_translation_contributions translations/tags/zh-Hans.csv `
+  --revision 4 --output .gradle/zh-Hans-candidate.json
+```
+
+The builder applies the table to a fixed base. Simplified Chinese starts from
+the published revision 3, which retains its [original attribution](tag-translation-zh-Hans.md).
+A new locale starts from an empty base. Keep approved display-name changes in
+the table so they survive future builds. Deleting a row restores the base name,
+or the original tag name if the base has no translation. Update or remove a
+table row if its original tag changes or leaves the catalog. If maintaining
+aliases or other entries outside the tables, review and update the fixed base
+before the next table-based release.
+
+Install the candidate on a test device with **Settings → Tag languages**.
+Remove that test pack before installing revised bytes at the same revision.
+Stage the approved pack against the current feed to retain its other languages:
+
+```powershell
+python -m scripts.build_tag_translation_release .gradle/zh-Hans-candidate.json `
+  --output feed/translations
+python -m scripts.verify_tag_feed --catalog data/tags.json --translation-feed feed/translations
+```
+
+Include the new payload, revised manifest, and any attribution changes in the
+feed update. On main, **Publish Signed Tag Feeds** verifies the files and updates
+the signed manifest. Keep source and contributor credits with the feed.
+See the [signed feed publishing procedure](tag-feed-signatures.md#publishing-procedure).
+
+## Maintainer review for structured proposals
+
+Check the tag identity, language, and any reuse permissions before incorporating
+a suggestion. A report does not automatically grant a license or become part of
+a release. Publish corrections at a higher locale revision and retain the
+existing source and contributor credits.
+
+Use this workflow to turn reports or batch proposals into a candidate locale pack.
 It works with local files and does not contact a server. A proposal, a review
 report, and an installable pack are three separate artifacts. The process does
 not establish contributor identity, permission to reuse outside translations,
@@ -121,8 +186,5 @@ with the authoring tool and apply the maintainer's review process separately.
 Keep authoring inputs and generated outputs in separate files. The pack builder
 and proposal commands reject an output path that resolves to an input path.
 
-For public contributions, the maintainer still needs to establish licensing
-and attribution requirements, an authorized reviewer and publisher process,
-and rules for moderating and correcting published translations. Anyone with the
-same inputs can reproduce the report. A match binds the inputs to the candidate
-but does not establish maintainer approval.
+Anyone with the same inputs can reproduce the report. A match binds the inputs
+to the candidate. Approval is recorded through the maintainer's review.

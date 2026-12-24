@@ -8,26 +8,44 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
 
 import android.app.Application;
+import android.os.Looper;
 import android.os.Parcel;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.ReadingProgress;
+import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class GalleryCardActionsTest {
+    private static final int READING_GALLERY_ID = 460;
     private DatabaseHelper helper;
 
     @Before
@@ -116,6 +134,57 @@ public class GalleryCardActionsTest {
             assertNull(Queries.GalleryTable.galleryFromId(RuntimeEnvironment.getApplication(), 459));
         } finally {
             helper.getWritableDatabase().execSQL("DROP TRIGGER fail_favorite");
+        }
+    }
+
+    @Test
+    public void unreadGalleryDoesNotReserveARestartRow() throws Exception {
+        assertReadingMenu(R.string.gallery_start_reading, View.GONE);
+    }
+
+    @Test
+    public void savedProgressOffersResumeAndRestart() throws Exception {
+        Queries.ReadingProgressTable.insert(READING_GALLERY_ID, new ReadingPosition(3, 0.5f));
+        assertReadingMenu(R.string.gallery_continue_page, View.VISIBLE, 3);
+    }
+
+    @Test
+    public void failedProgressLookupStillOffersRestart() throws Exception {
+        helper.getWritableDatabase().execSQL("DROP TABLE ReadingProgress");
+        assertReadingMenu(R.string.context_read, View.VISIBLE);
+    }
+
+    private void assertReadingMenu(int primaryLabel, int restartVisibility, Object... labelArgs) throws Exception {
+        try (ActivityController<AppCompatActivity> controller = Robolectric.buildActivity(AppCompatActivity.class)) {
+            AppCompatActivity activity = controller.get();
+            activity.setTheme(R.style.AppTheme_Material3);
+            controller.setup();
+            View anchor = new View(activity);
+            activity.setContentView(anchor);
+            SimpleGallery gallery = SimpleGallery.fromV2ListItem(activity, new JSONObject()
+                .put("id", READING_GALLERY_ID)
+                .put("media_id", "789")
+                .put("thumbnail", "abc/1.jpg")
+                .put("english_title", "Reading menu")
+                .put("num_pages", 4));
+            GalleryActionSheet.bind(anchor, gallery);
+            assertTrue(anchor.performLongClick());
+            ContextActionSheet sheet = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            try {
+                CountDownLatch loaded = new CountDownLatch(1);
+                ReadingProgress.loadSnapshot(-1, snapshot -> loaded.countDown());
+                assertTrue(loaded.await(5, TimeUnit.SECONDS));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+                ViewGroup actions = sheet.findViewById(R.id.sheet_actions);
+                TextView read = (TextView) actions.getChildAt(0);
+                TextView restart = (TextView) actions.getChildAt(1);
+                assertEquals(activity.getString(primaryLabel, labelArgs), read.getText().toString());
+                assertEquals(activity.getString(R.string.gallery_read_from_start), restart.getText().toString());
+                assertEquals(restartVisibility, restart.getVisibility());
+            } finally {
+                sheet.dismiss();
+            }
         }
     }
 }

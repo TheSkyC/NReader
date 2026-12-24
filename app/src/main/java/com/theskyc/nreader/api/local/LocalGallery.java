@@ -131,7 +131,7 @@ public class LocalGallery extends GenericGallery {
     }
 
     private void checkSize(File f) {
-        LogUtility.d("Decoding: " + f);
+        LogUtility.d("Decoding local gallery page");
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(f.getAbsolutePath(), options);

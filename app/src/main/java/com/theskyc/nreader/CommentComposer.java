@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.text.format.DateUtils;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -22,6 +23,7 @@ import androidx.core.graphics.drawable.DrawableCompat;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.color.MaterialColors;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.api.comments.Comment;
 import com.theskyc.nreader.components.views.TurnstileDialog;
@@ -298,12 +300,19 @@ final class CommentComposer {
                         CommentMutationClient.Result result = client.delete(comment.getId());
                         post(currentAttempt, () -> {
                             if (result.status == 401) reauthenticate = accountId;
-                            finishAttempt(currentAttempt, result.confirmed ? R.string.comment_deleted
+                            if (!result.confirmed && result.status == 429)
+                                finishRateLimitedAttempt(currentAttempt, result.retryAfterMillis);
+                            else finishAttempt(currentAttempt, result.confirmed ? R.string.comment_deleted
                                 : errorForStatus(result.status));
                             if (result.confirmed) refresh.run();
                         });
                     } catch (IOException | RuntimeException exception) {
-                        post(currentAttempt, () -> finishAttempt(currentAttempt, R.string.comment_unknown));
+                        post(currentAttempt, () -> {
+                            if (exception instanceof ApiRateLimitException)
+                                finishRateLimitedAttempt(currentAttempt,
+                                    ((ApiRateLimitException) exception).getRetryAfterMillis());
+                            else finishAttempt(currentAttempt, R.string.comment_unknown);
+                        });
                     }
                 });
             }).show();
@@ -401,7 +410,12 @@ final class CommentComposer {
                     @Override public void onFailure() { finishAttempt(currentAttempt, R.string.comment_verification_failed); }
                 }));
             } catch (IOException | RuntimeException exception) {
-                post(currentAttempt, () -> finishAttempt(currentAttempt, R.string.comment_verification_failed));
+                post(currentAttempt, () -> {
+                    if (exception instanceof ApiRateLimitException)
+                        finishRateLimitedAttempt(currentAttempt,
+                            ((ApiRateLimitException) exception).getRetryAfterMillis());
+                    else finishAttempt(currentAttempt, R.string.comment_verification_failed);
+                });
             }
         });
     }
@@ -427,12 +441,18 @@ final class CommentComposer {
                         refresh.run();
                     } else {
                         if (result.status == 401) reauthenticate = accountId;
-                        finishAttempt(currentAttempt, result.accountTooNew
+                        if (result.status == 429) finishRateLimitedAttempt(currentAttempt, result.retryAfterMillis);
+                        else finishAttempt(currentAttempt, result.accountTooNew
                             ? R.string.comment_account_too_new : errorForStatus(result.status));
                     }
                 });
             } catch (IOException | RuntimeException exception) {
-                post(currentAttempt, () -> finishAttempt(currentAttempt, R.string.comment_unknown));
+                post(currentAttempt, () -> {
+                    if (exception instanceof ApiRateLimitException)
+                        finishRateLimitedAttempt(currentAttempt,
+                            ((ApiRateLimitException) exception).getRetryAfterMillis());
+                    else finishAttempt(currentAttempt, R.string.comment_unknown);
+                });
             }
         });
     }
@@ -464,6 +484,24 @@ final class CommentComposer {
         mutation = null;
         if (selected != null && message == R.string.comment_unknown) uncertain.putBoolean(selected, true);
         if (message == 0) status.setVisibility(View.GONE); else showStatus(message);
+        render();
+    }
+
+    private void finishRateLimitedAttempt(long currentAttempt, long retryAfterMillis) {
+        if (destroyed || currentAttempt != attempt) return;
+        busy = false;
+        dispatched = false;
+        verification = null;
+        mutation = null;
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            String time = DateUtils.formatDateTime(activity,
+                System.currentTimeMillis() + retryAfterMillis,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            status.setText(activity.getString(R.string.api_rate_limited_until, time));
+        } else {
+            status.setText(R.string.api_rate_limited);
+        }
+        status.setVisibility(View.VISIBLE);
         render();
     }
 

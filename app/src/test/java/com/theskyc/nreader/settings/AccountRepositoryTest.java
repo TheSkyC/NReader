@@ -41,6 +41,62 @@ public class AccountRepositoryTest {
             "access-" + id, "refresh-" + id, 100, 200, false, 0);
     }
 
+    @Test public void archiveBindingSurvivesReopenAndPasswordRefreshButNotRemoval() throws Exception {
+        AccountVault.Account verified = new AccountVault.Account("verified", AccountVault.Type.PASSWORD,
+            "fixture", null, null, "access", "refresh", 100, 200, false, 42);
+        assertTrue(repository.putAndSelect(verified, repository.identityGeneration()));
+        String binding = repository.ensureArchiveBinding(repository.identityGeneration());
+        assertTrue(binding.matches("[0-9a-f]{32}"));
+        assertEquals(binding, vault.load().activeAccount().archiveBinding);
+        assertTrue(repository.updateSession(verified.id, repository.identityGeneration(), "refresh",
+            "new-access", "new-refresh", 300, 400));
+        AccountRepository reopened = new AccountRepository(vault);
+        reopened.open();
+        assertEquals(binding, reopened.ensureArchiveBinding(reopened.identityGeneration()));
+        reopened.remove(verified.id);
+        assertTrue(reopened.putAndSelect(verified, reopened.identityGeneration()));
+        assertNotEquals(binding, reopened.ensureArchiveBinding(reopened.identityGeneration()));
+    }
+
+    @Test public void archiveBindingRejectsUnverifiedRejectedAndStaleAccounts() throws Exception {
+        assertNull(repository.ensureArchiveBinding(repository.identityGeneration()));
+        assertTrue(repository.putAndSelect(account("unverified"), repository.identityGeneration()));
+        assertNull(repository.ensureArchiveBinding(repository.identityGeneration()));
+        AccountVault.Account first = apiKey("binding-first", 42);
+        assertTrue(repository.putAndSelect(first, repository.identityGeneration()));
+        long generation = repository.identityGeneration();
+        assertTrue(repository.putAndSelect(apiKey("binding-second", 43), generation));
+        repository.select(first.id);
+        assertNull(repository.ensureArchiveBinding(generation));
+        assertTrue(repository.reject(first.id, repository.identityGeneration()));
+        assertNull(repository.ensureArchiveBinding(repository.identityGeneration()));
+    }
+
+    @Test public void archiveBindingSurvivesVerifiedApiKeyRotation() throws Exception {
+        AccountVault.Account first = apiKey("binding-key-first", 42);
+        assertTrue(repository.putAndSelect(first, repository.identityGeneration()));
+        String binding = repository.ensureArchiveBinding(repository.identityGeneration());
+        AccountVault.Account second = apiKey("binding-key-second", 42);
+        assertTrue(repository.putApiKeyAndSelect(second, first.id, repository.identityGeneration()));
+        assertEquals(binding, vault.load().activeAccount().archiveBinding);
+        assertEquals(binding, repository.ensureArchiveBinding(repository.identityGeneration()));
+    }
+
+    @Test public void rotationCannotDiscardAnotherAccountsArchiveBinding() throws Exception {
+        AccountVault.Account first = apiKey("binding-collision-first", 42);
+        AccountVault.Account second = apiKey("binding-collision-second", 42);
+        assertTrue(repository.putAndSelect(first, repository.identityGeneration()));
+        String firstBinding = repository.ensureArchiveBinding(repository.identityGeneration());
+        assertTrue(repository.putAndSelect(second, repository.identityGeneration()));
+        String secondBinding = repository.ensureArchiveBinding(repository.identityGeneration());
+        assertNotEquals(firstBinding, secondBinding);
+        org.junit.Assert.assertThrows(IOException.class,
+            () -> repository.putApiKeyAndSelect(second, first.id, repository.identityGeneration()));
+        assertEquals(secondBinding, vault.load().activeAccount().archiveBinding);
+        repository.select(first.id);
+        assertEquals(firstBinding, repository.ensureArchiveBinding(repository.identityGeneration()));
+    }
+
     @Test public void automaticReauthenticationRequiresSavedPasswordAndExpiredSession() {
         AccountVault.Account saved = new AccountVault.Account("saved", AccountVault.Type.PASSWORD, "saved",
             "password", null, null, "refresh", 0, 1, true, 1);

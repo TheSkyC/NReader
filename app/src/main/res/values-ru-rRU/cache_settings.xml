@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Показано кэшированных страниц после неудачного обновления: %1$d.</string>
+    <string name="summary_cached_fallbacks">Неудачных обновлений с показом данных из кэша: %1$d.</string>
     <string name="title_managed_cache_usage">Использование управляемого кэша</string>
     <string name="managed_cache_usage_checking">Подсчёт занятого места в кэше…</string>
     <string name="summary_managed_cache_usage">Всего в управляемом кэше: %1$s</string>
     <string name="cache_clear_never">Ещё не очищено</string>
     <string name="cache_clear_just_now">Только что</string>
-    <string name="summary_cache_last_cleared">Последняя: %1$s</string>
+    <string name="summary_cache_last_cleared">Последняя очистка: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Последняя полная очистка: %1$s</string>
     <string name="managed_cache_usage_unavailable">Не удалось измерить размер некоторых кэшей.</string>
     <string name="managed_cache_size_unavailable">Недоступно</string>
-    <string name="managed_cache_usage_details">Изображения: %1$s\nБаза данных страниц избранного: %2$s\nСтраницы просмотра: %3$s\nСнимки страниц чтения: %4$s\nСведения о галереях: %6$s\nВсего: %5$s</string>
+    <string name="managed_cache_usage_details">Изображения: %1$s\nБаза данных списка избранного: %2$s\nСтраницы просмотра: %3$s\nСнимки страниц: %4$s\nСведения о галереях: %6$s\nВсего: %5$s</string>
     <string name="title_image_cache_quota">Лимит кэша изображений</string>
     <string name="summary_image_cache_quota">Максимум: %1$s\nПрименится после перезапуска.</string>
     <string name="image_cache_default_quota">250 MiB</string>
@@ -20,7 +21,7 @@
     <string name="image_cache_size_unavailable">Размер кэша изображений недоступен</string>
     <string name="image_cache_cleared">Кэш изображений очищен</string>
     <string name="image_cache_clear_failed">Не удалось очистить кэш изображений</string>
-    <string name="title_online_favorite_state_limit">Лимит состояний онлайн-избранного</string>
+    <string name="title_online_favorite_state_limit">Лимит кэша статусов избранного</string>
     <string name="summary_online_favorite_state_limit">Лимит для этого аккаунта: %1$s. Сначала удаляются состояния, к которым давно не обращались.</string>
     <string name="online_favorite_state_limit_default">512 состояний</string>
     <string-array name="online_favorite_state_limit_entries">
@@ -30,17 +31,17 @@
         <item>10 240 состояний</item>
     </string-array>
     <string name="title_online_favorite_state_usage">Состояния избранного в кэше</string>
-    <string name="summary_online_favorite_state_usage">В памяти: %1$d состояний\nСохранено для этого аккаунта: %2$d состояний (данные JSON: %3$s)</string>
+    <string name="summary_online_favorite_state_usage">Записей в памяти: %1$d\nСохранено для этого аккаунта: %2$d (данные JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Войдите, чтобы посмотреть использование кэша избранного.</string>
     <string name="online_favorite_state_usage_unavailable">Не удалось измерить использование кэша избранного.</string>
-    <string name="online_favorite_cache_showing">Во время обновления показаны избранные, сохранённые %1$s</string>
-    <string name="online_favorite_cache_showing_stale">Во время обновления показаны старые избранные, сохранённые %1$s</string>
+    <string name="online_favorite_cache_showing">Пока список обновляется, показано избранное за %1$s</string>
+    <string name="online_favorite_cache_showing_stale">Пока список обновляется, показана более старая страница избранного за %1$s</string>
     <string name="online_favorite_cache_refresh_failed">Не удалось обновить избранное. Показаны сохранённые результаты.</string>
     <string name="title_online_favorite_page_limit">Страницы избранного на аккаунт</string>
     <string name="summary_online_favorite_page_limit">Лимит на аккаунт: %1$s. Сначала удаляются страницы, к которым давно не обращались.</string>
     <string name="online_favorite_page_limit_default">50 страниц</string>
     <string name="title_online_favorite_page_quota">Лимит кэша страниц избранного</string>
-    <string name="summary_online_favorite_page_quota">Общий для аккаунтов объём сохранённых JSON-данных: %1$s. Файлы базы данных могут занимать больше места. Сначала удаляются самые старые страницы.</string>
+    <string name="summary_online_favorite_page_quota">Для кэша списков всех аккаунтов действует общий лимит %1$s. База данных может занимать больше места. Старые страницы удаляются первыми.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Страницы избранного в кэше</string>
     <string name="online_favorite_page_usage_checking">Проверка кэша текущего аккаунта…</string>
@@ -60,12 +61,9 @@
     <string-array name="online_favorite_page_limit_entries">
         <item>20 страниц</item><item>35 страниц</item><item>50 страниц</item><item>100 страниц</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
-        <item>8 MiB</item><item>16 MiB</item><item>32 MiB</item><item>64 MiB</item>
-    </string-array>
     <string name="settings_search_page_cache">Кэш страниц просмотра</string>
     <string name="title_search_page_quota">Лимит кэша страниц просмотра</string>
-    <string name="summary_search_page_quota">Максимум сохранённых JSON-данных: %1$s. Файлы базы данных могут занимать больше места. Сначала удаляются старые страницы.</string>
+    <string name="summary_search_page_quota">Лимит данных: %1$s. База может занимать больше места; старые страницы удаляются первыми.</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">Сохранённые страницы просмотра</string>
     <string name="search_page_usage_checking">Проверка кэша страниц просмотра…</string>
@@ -78,24 +76,24 @@
     <string name="summary_search_page_metrics">На устройстве: попадания в кэш %1$d, промахи %2$d (%3$s); успешные обновления %4$d, неудачные %5$d; удалено страниц %6$d.</string>
     <string name="summary_search_page_metrics_empty">Обращений к кэшу пока нет. Успешные обновления %1$d, неудачные %2$d; удалено страниц %3$d.</string>
     <string name="clear_search_pages">Очистить сохранённые страницы просмотра</string>
-    <string name="message_clear_search_pages">Удалить все сохранённые страницы результатов просмотра на этом устройстве? Остальные категории кэша и загруженные галереи останутся.</string>
+    <string name="message_clear_search_pages">Очистить на этом устройстве кэш главной страницы, страниц тегов и результатов поиска? Остальные категории кэша и загруженные галереи сохранятся.</string>
     <string name="search_pages_cleared">Страницы просмотра очищены</string>
     <string name="search_pages_clear_failed">Не удалось очистить страницы просмотра</string>
     <string name="search_page_cache_showing">Во время обновления показаны сохранённые результаты просмотра от %1$s</string>
     <string name="search_page_cache_showing_stale">Во время обновления показаны старые сохранённые результаты просмотра от %1$s</string>
     <string name="search_page_cache_refresh_failed">Не удалось обновить результаты просмотра. Показаны сохранённые результаты.</string>
     <string name="clear_managed_caches">Очистить управляемый кэш</string>
-    <string name="message_clear_managed_caches">Очистить управляемый кэш изображений, страниц избранного, страниц просмотра и снимков чтения на этом устройстве? Активные снимки чтения могут быть пропущены. Загруженные галереи, данные аккаунта, состояния избранного, снимки восстановления, прогресс чтения и закладки сохраняются. Кэш сведений о галереях также будет очищен.</string>
+    <string name="message_clear_managed_caches">Очистить кэш изображений, списков избранного, страниц просмотра, сведений о галереях и снимков чтения на этом устройстве? Снимки, которые сейчас использует читалка, могут быть пропущены. Загрузки, данные аккаунта, статус избранного, снимки для восстановления, прогресс чтения и закладки сохранятся.</string>
     <string name="title_managed_cache_clear_result">Результат очистки кэша</string>
     <string name="managed_cache_clear_result">Изображения: %1$s\nСтраницы избранного: %2$s\nСтраницы просмотра: %3$s\nСнимки чтения: %4$s\nСведения о галереях: %5$s</string>
     <string name="managed_cache_clear_cleared">Очищено</string>
     <string name="managed_cache_clear_failed">Не удалось очистить</string>
     <string name="managed_cache_clear_skipped">Пропущено: ридер активен</string>
-    <string name="settings_gallery_detail_cache">Недавно просмотренные сведения о галереях</string>
+    <string name="settings_gallery_detail_cache">Кэш сведений о галереях</string>
     <string name="title_gallery_detail_limit">Лимит записей сведений</string>
-    <string name="summary_gallery_detail_limit">Общий для аккаунтов и источников лимит: %1$s записей. Сначала удаляются давно не использовавшиеся сведения.</string>
+    <string name="summary_gallery_detail_limit">Общий лимит для аккаунтов и источников: %1$s. Сначала удаляются давно не просмотренные сведения.</string>
     <string name="title_gallery_detail_quota">Объём кэша сведений</string>
-    <string name="summary_gallery_detail_quota">До %1$s данных сведений на все аккаунты и источники. Файлы базы данных могут занимать больше места.</string>
+    <string name="summary_gallery_detail_quota">Общий лимит данных для аккаунтов и источников: %1$s. База может занимать больше места.</string>
     <string name="title_gallery_detail_usage">Сохранённые сведения о галереях</string>
     <string name="gallery_detail_usage_checking">Проверка сведений о галереях…</string>
     <string name="gallery_detail_usage_unavailable">Размер кэша сведений о галереях недоступен.</string>
@@ -104,28 +102,28 @@
     <string name="title_gallery_detail_metrics">Статистика кэша сведений</string>
     <string name="gallery_detail_metrics_checking">Загрузка статистики кэша сведений…</string>
     <string name="gallery_detail_metrics_unavailable">Статистика кэша сведений недоступна.</string>
-    <string name="summary_gallery_detail_metrics">Попадания %1$d, промахи %2$d (%3$s); обновления успешные/неудачные %4$d/%5$d; удалено %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">Обращений нет; обновления успешные/неудачные %1$d/%2$d; удалено %3$d.</string>
-    <string name="clear_gallery_details">Очистить сведения о галереях</string>
-    <string name="message_clear_gallery_details">Удалить недавно просмотренные сведения для всех аккаунтов и источников? Загрузки, прогресс чтения, закладки и избранное сохранятся.</string>
+    <string name="summary_gallery_detail_metrics">Попадания в кэш: %1$d, промахи: %2$d (доля попаданий: %3$s); успешные обновления: %4$d, неудачные: %5$d; удалённые записи: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">Обращений к кэшу пока нет. Успешные обновления: %1$d, неудачные: %2$d; удалённые записи: %3$d.</string>
+    <string name="clear_gallery_details">Очистить кэш сведений о галереях</string>
+    <string name="message_clear_gallery_details">Очистить кэш сведений о галереях для всех аккаунтов и источников? Загрузки, прогресс чтения, закладки и избранное сохранятся.</string>
     <string name="gallery_details_cleared">Сведения о галереях очищены</string>
     <string name="gallery_details_clear_failed">Не удалось очистить сведения о галереях</string>
     <string-array name="gallery_detail_limit_entries"><item>250 записей</item><item>500 записей</item><item>1 000 записей</item></string-array>
     <string name="settings_cache_management">Управление кэшем</string>
     <string name="summary_cache_management">Настраивайте лимиты, проверяйте использование и управляйте сохранёнными данными по категориям.</string>
     <string name="settings_image_cache">Кэш изображений</string>
-    <string name="summary_image_cache_management">Настройте лимит и удаляйте сохранённые изображения.</string>
+    <string name="summary_image_cache_management">Настройте лимит кэша изображений и очищайте его.</string>
     <string name="settings_online_favorite_cache">Кэш избранного онлайн</string>
-    <string name="summary_online_favorite_cache_management">Управляйте состояниями аккаунта и сохранёнными страницами избранного.</string>
-    <string name="summary_search_page_cache_management">Управляйте сохранёнными главными страницами, тегами и результатами поиска.</string>
-    <string name="summary_gallery_detail_cache_management">Управляйте недавно просмотренными сведениями о галереях.</string>
+    <string name="summary_online_favorite_cache_management">Управляйте кэшем статуса и списков онлайн-избранного.</string>
+    <string name="summary_search_page_cache_management">Управляйте кэшем главной страницы, страниц тегов и результатов поиска.</string>
+    <string name="summary_gallery_detail_cache_management">Управляйте кэшем сведений о недавно просмотренных галереях.</string>
     <string name="cached_content_status_title">Кэшированное содержимое</string>
     <string name="cached_content_status_refreshing">Обновление кэшированного содержимого</string>
     <string name="cached_content_status_failed">Не удалось обновить кэшированное содержимое</string>
     <string name="cached_content_status_saved_at">Кэшированные результаты синхронизированы: %1$s.</string>
     <string name="settings_web_data">Веб-данные</string>
     <string name="clear_departed_account_cache_title">Очищать кэш при смене аккаунта</string>
-    <string name="clear_departed_account_cache_summary">При выходе из аккаунта удалять его избранное, поиск и сведения из кэша. Общие данные и загрузки сохраняются.</string>
+    <string name="clear_departed_account_cache_summary">При смене аккаунта очищается кэш предыдущего аккаунта. Общие данные и загрузки сохраняются.</string>
     <string name="account_cache_clear_before_switch_failed">Не удалось очистить кэш предыдущего аккаунта. Аккаунт не переключён.</string>
     <string name="account_cache_identity_history_full">Слишком много прежних ключей API. Проверьте дубликаты аккаунтов, включите очистку кэша аккаунта и переключитесь на другой аккаунт перед повторной попыткой.</string>
 </resources>

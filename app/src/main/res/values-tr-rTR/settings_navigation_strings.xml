@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="settings_reader">Okuyucu</string>
     <string name="settings_reader_summary">Sayfa çevirme, yön, yakınlaştırma ve ön yükleme</string>
@@ -20,11 +21,11 @@
     <string name="settings_storage">Depolama</string>
     <string name="settings_network_images">Ağ görselleri</string>
     <string name="settings_notifications">Bildirimler</string>
-    <string name="settings_accounts_summary">Hesapları yönet ve oturumları kurtar</string>
+    <string name="settings_accounts_summary">Hesapları yönetin ve oturumları geri yükleyin</string>
     <string name="settings_appearance">Görünüm ve dil</string>
     <string name="settings_appearance_summary">Tema ve uygulama dili</string>
     <string name="settings_privacy">Gizlilik ve güvenlik</string>
-    <string name="settings_privacy_summary">Cihaz doğrulaması ve uygulama gizleme</string>
+    <string name="settings_privacy_summary">Ekran koruması, hesap önbelleği, uygulama kilidi ve kamuflaj</string>
     <string name="settings_data_maintenance">Veriler ve bakım</string>
     <string name="settings_data_summary">Yedekler, önbellek ve uyumluluk</string>
     <string name="settings_backup">Yedekleme ve geri yükleme</string>
@@ -33,9 +34,11 @@
     <string name="settings_about">Hakkında ve güncellemeler</string>
     <string name="settings_about_summary">Güncellemeler, destek ve lisanslar</string>
     <string name="settings_support">Destek ve tanılama</string>
-    <string name="settings_popular_tags">Gelişmiş aramada popüler etiketler</string>
+    <string name="settings_popular_tags">Kategori başına önerilen etiket sayısı</string>
     <string name="settings_tag_language_packs">Etiket dil paketleri</string>
     <string name="settings_clear_web_cookies">Web çerezlerini temizle</string>
     <string name="settings_clear_web_cookies_summary">Yerleşik tarayıcının çerezlerini temizler. Site doğrulaması yeniden gerekebilir.</string>
-    <string name="settings_account_tags_unavailable">Hesap etiket tercihlerini kullanmak için hesap oturumuyla giriş yapın.</string>
+    <string name="settings_account_tags_unavailable">Hesabınızın etiket tercihlerini kullanmak için giriş yapın veya bir API anahtarı ekleyin.</string>
+    <string name="secure_window_title">Ekran yakalamayı engelle</string>
+    <string name="secure_window_summary">Ekran görüntüsü almayı ve ekran kaydını engeller. Son kullanılan uygulamalar listesinde uygulama önizlemesini gizler.</string>
 </resources>

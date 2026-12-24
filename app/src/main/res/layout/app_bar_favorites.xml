@@ -22,7 +22,7 @@
                 app:title="@string/app_name"
                 app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge" />
 
-            <com.google.android.material.search.SearchBar
+            <com.theskyc.nreader.components.widgets.InlineSearchBar
                 android:id="@+id/favorite_search_bar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
@@ -37,9 +37,4 @@
             android:layout_weight="1" />
     </LinearLayout>
 
-    <com.theskyc.nreader.components.widgets.ResultsSearchView
-        android:id="@+id/favorite_search_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_anchor="@id/favorite_search_bar" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

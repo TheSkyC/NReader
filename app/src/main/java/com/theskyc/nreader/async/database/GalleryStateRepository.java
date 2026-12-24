@@ -69,11 +69,18 @@ public final class GalleryStateRepository {
     }
 
     public static void load(Context context, int id, File directory, Consumer<GalleryState> result) {
+        load(context, id, directory, result, () -> { });
+    }
+
+    public static void load(Context context, int id, File directory, Consumer<GalleryState> result, Runnable failed) {
         Context application = context.getApplicationContext();
         long requestedGeneration = generation.get();
         String key = requestedGeneration + ":" + id + ":" + (directory == null ? "" : directory.getAbsolutePath());
         executor.execute(() -> {
-            if (generation.get() != requestedGeneration) return;
+            if (generation.get() != requestedGeneration) {
+                main.post(failed);
+                return;
+            }
             GalleryState state = cache.get(key);
             if (state == null) {
                 try {
@@ -83,12 +90,14 @@ public final class GalleryStateRepository {
                     cache.put(key, state);
                 } catch (RuntimeException exception) {
                     LogUtility.w("Unable to resolve gallery state", exception);
+                    main.post(failed);
                     return;
                 }
             }
             GalleryState resolved = state;
             main.post(() -> {
                 if (generation.get() == requestedGeneration) result.accept(resolved);
+                else failed.run();
             });
         });
     }

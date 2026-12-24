@@ -10,10 +10,13 @@ import androidx.annotation.NonNull;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.SearchActivity;
 import com.theskyc.nreader.components.classes.History;
+import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 
 import java.util.HashSet;
@@ -42,13 +45,22 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         String entry = historyEntry.getValue();
         holder.text.setText(entry);
         holder.master.setOnClickListener(v -> context.setQuery(entry, true));
-        holder.imageButton.setOnClickListener(v -> new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.options)
-            .setItems(new String[]{context.getString(R.string.edit), context.getString(R.string.delete)}, (dialog, which) -> {
-                if (which == 0) context.setQuery(entry, false);
-                else if (which == 1) removeHistory(historyEntry);
+        ContextActionMenu.clear(holder.imageButton);
+        holder.imageButton.setOnClickListener(v -> showActions(v, historyEntry, null));
+        ContextActionMenu.bindLongPress(holder.master, R.string.options,
+            (view, touchX) -> showActions(view, historyEntry, touchX));
+    }
+
+    private void showActions(View anchor, History entry, Float touchX) {
+        new ContextActionMenu(anchor, entry.getValue(), touchX)
+            .action(R.string.context_edit_search, () -> context.setQuery(entry.getValue(), false))
+            .action(R.string.context_copy_search, () -> {
+                CopyToClipboardActivity.copyTextToClipboard(context, entry.getValue());
+                FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.copied_to_clipboard),
+                    FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                    "clipboard-copy", 2800, false, null, null));
             })
-            .show());
+            .action(R.string.delete, () -> removeHistory(entry)).show();
     }
 
     @Override

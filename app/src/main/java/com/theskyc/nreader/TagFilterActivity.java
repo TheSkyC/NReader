@@ -2,6 +2,7 @@
 package com.theskyc.nreader;
 
 import android.content.ContentValues;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -11,10 +12,10 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.Fragment;
@@ -25,8 +26,9 @@ import com.theskyc.nreader.adapters.TagsAdapter;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.components.activities.GeneralActivity;
-import com.theskyc.nreader.components.widgets.LiveSearchResults;
-import com.theskyc.nreader.components.widgets.ResultsSearchView;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.components.widgets.TagTypePage;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.Global;
@@ -37,8 +39,6 @@ import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.async.database.TagViewStore;
 import com.theskyc.nreader.utility.LogUtility;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.google.android.material.textfield.TextInputLayout;
@@ -59,8 +59,7 @@ public class TagFilterActivity extends GeneralActivity {
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true);
     }
 
-    private SearchView searchView;
-    private SearchBar searchBar;
+    private InlineSearchBar searchBar;
     private ViewPager2 mViewPager;
     private String query = "";
     private boolean restoreSearchExpanded;
@@ -89,12 +88,9 @@ public class TagFilterActivity extends GeneralActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
-        searchView = findViewById(R.id.search_view);
-        searchView.setupWithSearchBar(searchBar);
-        configureSearchToolbar();
-        LiveSearchResults.attach((ResultsSearchView) searchView, findViewById(R.id.search_results));
-        searchView.getEditText().setHint(getString(R.string.search));
-        searchView.getEditText().addTextChangedListener(new TextWatcher() {
+        configureSearchBar();
+        searchBar.getEditText().setHint(getString(R.string.search));
+        searchBar.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -157,24 +153,43 @@ public class TagFilterActivity extends GeneralActivity {
             }
             tab.setText(id);
         }).attach();
-        mViewPager.setCurrentItem(getPage());
+        int initialPage = getPage();
+        mViewPager.setCurrentItem(initialPage);
+        Uri externalLink = getIntent().getData();
+        if (savedInstanceState == null && initialPage > 0
+            && Intent.ACTION_VIEW.equals(getIntent().getAction())
+            && MainActivity.isTrustedLink(externalLink) && OnboardingState.shouldShow(this)) {
+            OnboardingState.complete(this);
+        }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (searchBar.isEditing()) searchBar.hide();
+                else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
+            }
+        });
     }
 
-    private void configureSearchToolbar() {
-        int height = getResources().getDimensionPixelSize(R.dimen.tag_search_toolbar_height);
-        View toolbar = searchView.getToolbar();
-        toolbar.setMinimumHeight(height);
-        ViewGroup.LayoutParams layoutParams = toolbar.getLayoutParams();
-        if (layoutParams != null && layoutParams.height != height) {
-            layoutParams.height = height;
-            toolbar.setLayoutParams(layoutParams);
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (restoreSearchExpanded) {
+            searchBar.show();
+            restoreSearchExpanded = false;
         }
+    }
+
+    private void configureSearchBar() {
+        searchBar.setMinimumHeight(getResources().getDimensionPixelSize(R.dimen.tag_search_toolbar_height));
     }
 
     @Override
     public void onConfigurationChanged(@NonNull android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (searchView != null) configureSearchToolbar();
+        if (searchBar != null) configureSearchBar();
     }
 
     public String getSearchQuery() {
@@ -183,17 +198,15 @@ public class TagFilterActivity extends GeneralActivity {
 
     private void setSearchQuery(String value) {
         String newQuery = value == null ? "" : value;
-        searchBar.setText(newQuery);
-        if (newQuery.equals(searchView.getEditText().getText().toString())) {
+        if (newQuery.equals(searchBar.getQuery().toString())) {
             applySearchQuery(newQuery);
         } else {
-            searchView.setText(newQuery);
+            searchBar.setQuery(newQuery);
         }
     }
 
     private void applySearchQuery(String value) {
         query = value;
-        searchBar.setText(query);
         TagTypePage page = getActualFragment();
         if (page != null) page.refilter(query);
         updateBulkEditItem();
@@ -204,7 +217,8 @@ public class TagFilterActivity extends GeneralActivity {
     protected void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("tag_query", query);
-        state.putBoolean(STATE_SEARCH_EXPANDED, searchView != null && searchView.isShowing());
+        state.putBoolean(STATE_SEARCH_EXPANDED,
+            restoreSearchExpanded || (searchBar != null && searchBar.isEditing()));
     }
 
     @Nullable
@@ -266,10 +280,6 @@ public class TagFilterActivity extends GeneralActivity {
         savedTagViewsItem = menu.findItem(R.id.saved_tag_views);
         updateTagViewItems();
         setSearchQuery(query);
-        if (restoreSearchExpanded) {
-            searchView.show();
-            restoreSearchExpanded = false;
-        }
         return true;
     }
 
@@ -405,7 +415,7 @@ public class TagFilterActivity extends GeneralActivity {
                 TagV2.RecentTag selected = recent.get(which);
                 Integer page = pageForType(selected.type);
                 if (page != null) mViewPager.setCurrentItem(page, false);
-                if (searchView != null) setSearchQuery(selected.name);
+                if (searchBar != null) setSearchQuery(selected.name);
                 dialog.dismiss();
             })
             .setNeutralButton(R.string.clear_recent_tags, (dialog, which) -> {
@@ -502,14 +512,16 @@ public class TagFilterActivity extends GeneralActivity {
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             dialog.dismiss();
-                            Toast.makeText(this, R.string.tag_view_saved, Toast.LENGTH_SHORT).show();
+                            showTagFeedback(getString(R.string.tag_view_saved), FeedbackMessage.Category.SUCCESS,
+                                FeedbackMessage.Priority.ROUTINE, "tag-view-saved", 2800);
                         });
                     } catch (RuntimeException exception) {
                         LogUtility.e("Unable to save tag view", exception);
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             button.setEnabled(true);
-                            Toast.makeText(this, R.string.tag_view_storage_error, Toast.LENGTH_LONG).show();
+                            showTagFeedback(getString(R.string.tag_view_storage_error), FeedbackMessage.Category.ERROR,
+                                FeedbackMessage.Priority.NORMAL, "tag-view-storage", 5000);
                         });
                     }
                 });
@@ -561,8 +573,12 @@ public class TagFilterActivity extends GeneralActivity {
                 views = TagViewStore.list();
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to load tag views", exception);
-                runOnUiThread(() -> Toast.makeText(this, R.string.tag_view_storage_error,
-                    Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed())
+                        showTagFeedback(getString(R.string.tag_view_storage_error),
+                            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                            "tag-view-storage", 5000);
+                });
                 return;
             }
             runOnUiThread(() -> {
@@ -656,14 +672,18 @@ public class TagFilterActivity extends GeneralActivity {
                     : TagViewStore.updateIfUnchanged(expected, replacement);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    if (!changed) Toast.makeText(this, R.string.tag_view_changed, Toast.LENGTH_LONG).show();
+                    if (!changed) showTagFeedback(getString(R.string.tag_view_changed),
+                        FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                        "tag-view-changed", 5000);
                     showSavedTagViews(true);
                 });
             } catch (RuntimeException exception) {
                 LogUtility.e("Unable to change tag view", exception);
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed())
-                        Toast.makeText(this, R.string.tag_view_storage_error, Toast.LENGTH_LONG).show();
+                        showTagFeedback(getString(R.string.tag_view_storage_error),
+                            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                            "tag-view-storage", 5000);
                 });
             }
         });
@@ -686,7 +706,7 @@ public class TagFilterActivity extends GeneralActivity {
         query = view.getAsString("query");
         if (query == null) query = "";
         mViewPager.setCurrentItem(page, false);
-        if (searchView != null) setSearchQuery(query);
+        if (searchBar != null) setSearchQuery(query);
         updateSortItem(sortFilterItem);
         updateMinCountItem(minCountFilterItem);
         updateStatusFilterItem(statusFilterItem);
@@ -717,13 +737,15 @@ public class TagFilterActivity extends GeneralActivity {
                 if (result.outcome == TagRuleEdits.Outcome.PREVIEW) {
                     showBulkEditConfirmation(selectedQuery, type, locale, result.affected);
                 } else if (result.outcome == TagRuleEdits.Outcome.TOO_MANY) {
-                    android.widget.Toast.makeText(this,
-                        getString(R.string.bulk_edit_too_many, TagRuleEdits.MAX_BULK_TAGS),
-                        android.widget.Toast.LENGTH_LONG).show();
+                    showTagFeedback(getString(R.string.bulk_edit_too_many, TagRuleEdits.MAX_BULK_TAGS),
+                        FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                        "bulk-edit-limit", 5000);
                 } else if (result.outcome == TagRuleEdits.Outcome.NO_MATCHES) {
-                    android.widget.Toast.makeText(this, R.string.bulk_edit_no_matches, android.widget.Toast.LENGTH_SHORT).show();
+                    showTagFeedback(getString(R.string.bulk_edit_no_matches), FeedbackMessage.Category.NEUTRAL,
+                        FeedbackMessage.Priority.ROUTINE, "bulk-edit-no-matches", 2800);
                 } else if (result.outcome == TagRuleEdits.Outcome.FAILED) {
-                    android.widget.Toast.makeText(this, R.string.local_tag_rule_save_error, android.widget.Toast.LENGTH_SHORT).show();
+                    showTagFeedback(getString(R.string.local_tag_rule_save_error), FeedbackMessage.Category.ERROR,
+                        FeedbackMessage.Priority.ROUTINE, "bulk-edit-error", 4000);
                 }
             });
     }
@@ -750,25 +772,24 @@ public class TagFilterActivity extends GeneralActivity {
         TagRuleEdits.bulkSetMatching(selectedQuery, type, TagV2.isSortedByName(), locale,
             TagV2.getStatusFilter(), TagV2.isTranslatedOnly(), status, true, result -> {
                 if (result.outcome == TagRuleEdits.Outcome.SAVED) {
-                    android.widget.Toast.makeText(this,
-                        getString(R.string.bulk_edit_saved_format, result.affected),
-                        android.widget.Toast.LENGTH_SHORT).show();
+                    showTagFeedback(getString(R.string.bulk_edit_saved_format, result.affected),
+                        FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                        "bulk-edit-result", 2800);
                     TagTypePage page = getActualFragment();
                     if (page != null) page.refilter(query);
                 } else if (result.outcome == TagRuleEdits.Outcome.LIMIT_REACHED) {
-                    android.widget.Toast.makeText(this,
-                        getResources().getQuantityString(R.plurals.tags_max_reached,
-                            TagV2.MAXTAGS, TagV2.MAXTAGS),
-                        android.widget.Toast.LENGTH_LONG).show();
+                    showTagFeedback(getResources().getQuantityString(R.plurals.tags_max_reached,
+                        TagV2.MAXTAGS, TagV2.MAXTAGS), FeedbackMessage.Category.WARNING,
+                        FeedbackMessage.Priority.NORMAL, "bulk-edit-limit", 5000);
                 } else if (result.outcome == TagRuleEdits.Outcome.TOO_MANY) {
-                    android.widget.Toast.makeText(this,
-                        getString(R.string.bulk_edit_too_many, TagRuleEdits.MAX_BULK_TAGS),
-                        android.widget.Toast.LENGTH_LONG).show();
+                    showTagFeedback(getString(R.string.bulk_edit_too_many, TagRuleEdits.MAX_BULK_TAGS),
+                        FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                        "bulk-edit-limit", 5000);
                 } else if (result.outcome == TagRuleEdits.Outcome.NO_MATCHES
                     || result.outcome == TagRuleEdits.Outcome.FAILED
                     || result.outcome == TagRuleEdits.Outcome.SUPERSEDED) {
-                    android.widget.Toast.makeText(this, R.string.local_tag_rule_save_error,
-                        android.widget.Toast.LENGTH_SHORT).show();
+                    showTagFeedback(getString(R.string.local_tag_rule_save_error), FeedbackMessage.Category.ERROR,
+                        FeedbackMessage.Priority.ROUTINE, "bulk-edit-error", 4000);
                 }
             });
     }
@@ -777,23 +798,29 @@ public class TagFilterActivity extends GeneralActivity {
         TagRuleEdits.undoLastBulk(result -> {
             updateBulkUndoItem();
             if (result.outcome == TagRuleEdits.Outcome.SAVED) {
-                android.widget.Toast.makeText(this,
-                    getString(R.string.bulk_undo_saved_format, result.affected),
-                    android.widget.Toast.LENGTH_SHORT).show();
+                showTagFeedback(getString(R.string.bulk_undo_saved_format, result.affected),
+                    FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
+                    "bulk-edit-result", 2800);
                 TagTypePage page = getActualFragment();
                 if (page != null) page.refilter(query);
             } else if (result.outcome == TagRuleEdits.Outcome.UNDO_STALE) {
-                android.widget.Toast.makeText(this, R.string.bulk_undo_stale,
-                    android.widget.Toast.LENGTH_LONG).show();
+                showTagFeedback(getString(R.string.bulk_undo_stale), FeedbackMessage.Category.WARNING,
+                    FeedbackMessage.Priority.NORMAL, "bulk-undo-stale", 5000);
             } else if (result.outcome == TagRuleEdits.Outcome.UNDO_UNAVAILABLE) {
-                android.widget.Toast.makeText(this, R.string.bulk_undo_unavailable,
-                    android.widget.Toast.LENGTH_SHORT).show();
+                showTagFeedback(getString(R.string.bulk_undo_unavailable), FeedbackMessage.Category.NEUTRAL,
+                    FeedbackMessage.Priority.ROUTINE, "bulk-undo-unavailable", 2800);
             } else if (result.outcome == TagRuleEdits.Outcome.FAILED
                 || result.outcome == TagRuleEdits.Outcome.SUPERSEDED) {
-                android.widget.Toast.makeText(this, R.string.local_tag_rule_save_error,
-                    android.widget.Toast.LENGTH_SHORT).show();
+                showTagFeedback(getString(R.string.local_tag_rule_save_error), FeedbackMessage.Category.ERROR,
+                    FeedbackMessage.Priority.ROUTINE, "bulk-edit-error", 4000);
             }
         });
+    }
+
+    private void showTagFeedback(String text, FeedbackMessage.Category category,
+            FeedbackMessage.Priority priority, String key, long lifetimeMillis) {
+        FeedbackCenter.show(this, new FeedbackMessage(text, category, priority, key,
+            lifetimeMillis, false, null, null));
     }
 
 

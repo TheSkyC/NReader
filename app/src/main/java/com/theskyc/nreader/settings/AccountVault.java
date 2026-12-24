@@ -69,6 +69,7 @@ public final class AccountVault {
         public final boolean rejected;
         public final long userId;
         @NonNull public final List<String> retiredCacheIdentities;
+        @Nullable public final String archiveBinding;
 
         public Account(@NonNull String id, @NonNull Type type, @NonNull String username,
                        @Nullable String password, @Nullable String apiKey,
@@ -84,7 +85,7 @@ public final class AccountVault {
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl) {
             this(id, type, username, password, apiKey, accessToken, refreshToken, accessExpiry,
-                refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList());
+                refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList(), null);
         }
 
         private Account(@NonNull String id, @NonNull Type type, @NonNull String username,
@@ -92,7 +93,7 @@ public final class AccountVault {
                        @Nullable String accessToken, @Nullable String refreshToken,
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl,
-                       @NonNull List<String> retiredCacheIdentities) {
+                       @NonNull List<String> retiredCacheIdentities, @Nullable String archiveBinding) {
             if (id == null || id.isEmpty() || id.length() > 128 || type == null
                 || username == null || username.length() > 256
                 || (loginName != null && (loginName.isEmpty() || loginName.length() > 256))
@@ -102,6 +103,7 @@ public final class AccountVault {
                 || (type == Type.API_KEY && (apiKey == null || apiKey.trim().isEmpty()))
                 || (type == Type.API_KEY && (password != null || accessToken != null || refreshToken != null))
                 || (type == Type.PASSWORD && apiKey != null)
+                || (archiveBinding != null && !archiveBinding.matches("[0-9a-f]{32}"))
                 || retiredCacheIdentities == null || retiredCacheIdentities.size() > MAX_RETIRED_CACHE_IDENTITIES
                 || (type != Type.API_KEY && !retiredCacheIdentities.isEmpty())) {
                 throw new IllegalArgumentException("Invalid account record");
@@ -127,11 +129,17 @@ public final class AccountVault {
             this.rejected = rejected;
             this.userId = userId;
             this.retiredCacheIdentities = Collections.unmodifiableList(new ArrayList<>(retiredCacheIdentities));
+            this.archiveBinding = archiveBinding;
         }
 
         Account withRetiredCacheIdentities(@NonNull List<String> identities) {
             return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
-                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, identities);
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, identities, archiveBinding);
+        }
+
+        Account withArchiveBinding(@Nullable String binding) {
+            return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, retiredCacheIdentities, binding);
         }
 
         private static boolean validField(@Nullable String value) {
@@ -153,6 +161,7 @@ public final class AccountVault {
             object.put("refreshExpiry", refreshExpiry);
             object.put("rejected", rejected);
             object.put("userId", userId);
+            if (archiveBinding != null) object.put("archiveBinding", archiveBinding);
             if (!retiredCacheIdentities.isEmpty()) object.put("retiredCacheIdentities", new JSONArray(retiredCacheIdentities));
             return object;
         }
@@ -169,7 +178,8 @@ public final class AccountVault {
                 optionalString(object, "apiKey"), optionalString(object, "accessToken"),
                 optionalString(object, "refreshToken"), object.getLong("accessExpiry"),
                 object.getLong("refreshExpiry"), object.getBoolean("rejected"), object.getLong("userId"),
-                optionalString(object, "loginName"), optionalString(object, "avatarUrl"), identities);
+                optionalString(object, "loginName"), optionalString(object, "avatarUrl"), identities,
+                optionalString(object, "archiveBinding"));
         }
 
         @Nullable

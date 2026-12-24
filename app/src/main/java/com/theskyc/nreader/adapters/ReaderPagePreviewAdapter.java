@@ -69,13 +69,13 @@ public class ReaderPagePreviewAdapter extends RecyclerView.Adapter<ReaderPagePre
             source = ((Gallery) gallery).getLowPage(position);
         }
         if (source == null) {
-            holder.image.setImageResource(R.drawable.ic_logo);
+            holder.image.setImageResource(R.drawable.ic_image_placeholder);
             return;
         }
         int maxWidth = Math.round(160 * holder.image.getResources().getDisplayMetrics().density);
         int maxHeight = Math.round(144 * holder.image.getResources().getDisplayMetrics().density);
         glide.load(source).override(maxWidth, maxHeight).fitCenter()
-            .placeholder(R.drawable.ic_logo).error(R.drawable.ic_logo)
+            .placeholder(R.drawable.ic_image_placeholder).error(R.drawable.ic_image_placeholder)
             .into(DebugImageMask.target(holder.image));
     }
 

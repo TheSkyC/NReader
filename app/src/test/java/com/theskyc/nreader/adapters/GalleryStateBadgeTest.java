@@ -26,7 +26,11 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
+import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.views.ContextActionSheet;
+import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
 import com.theskyc.nreader.settings.Global;
@@ -47,8 +51,15 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
@@ -203,6 +214,12 @@ public class GalleryStateBadgeTest {
             card.findViewById(R.id.gallery_local_files).performClick();
             assertNotNull(ShadowDialog.getLatestDialog());
             TextView message = ShadowDialog.getLatestDialog().findViewById(R.id.sheet_detail);
+            long inspectionDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (activity.getString(R.string.reader_page_loading).contentEquals(message.getText())
+                && System.nanoTime() < inspectionDeadline) {
+                shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
             assertEquals(activity.getString(R.string.state_download_unverified_help), message.getText().toString());
             ShadowDialog.getLatestDialog().dismiss();
 
@@ -331,6 +348,20 @@ public class GalleryStateBadgeTest {
         assertTrue(card.findViewById(R.id.gallery_online_favorite).getRight()
             <= card.findViewById(R.id.gallery_favorite).getRight());
         assertEquals(activity.getString(R.string.state_reading_page_total, 9999, 10000), progress.getContentDescription());
+    }
+
+    @Test
+    public void downloadRetryDetailShowsThePersistedEarliestRetryTime() {
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(activity, "Retry", null, 190);
+        long deadline = System.currentTimeMillis() + 60_000;
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "status",
+            GalleryDownloaderV2.Status.NOT_STARTED);
+        org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", deadline);
+
+        String expectedTime = android.text.format.DateUtils.formatDateTime(activity, deadline,
+            android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+        assertEquals(activity.getString(R.string.download_waiting_retry_until, expectedTime),
+            GalleryCardActions.retryDetail(activity, downloader));
     }
 
     @Test
@@ -595,6 +626,103 @@ public class GalleryStateBadgeTest {
     }
 
     @Test
+    public void galleryMenuChecksOnlineFavoriteAndClosesAfterAConfirmedChange() throws Exception {
+        AuthStore.saveApiKey(activity, "menu-lookup-test-key", true);
+        activity.getSharedPreferences("Settings", Activity.MODE_PRIVATE).edit()
+            .putString(activity.getString(R.string.preference_key_favorite_action_mode), "local").apply();
+        SimpleGallery gallery = SimpleGallery.fromV2ListItem(activity, new JSONObject(
+            "{\"id\":8135,\"media_id\":\"1\",\"english_title\":\"Favorite lookup\",\"num_pages\":2}"));
+        View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
+        activity.setContentView(card);
+        new GalleryStateBadge(card).bind(gallery);
+        awaitProgress(card, activity.getResources().getQuantityString(R.plurals.page_count_format, 2, 2));
+        View badge = card.findViewById(R.id.gallery_online_favorite);
+        assertFalse(badge.isSelected());
+
+        List<String> requests = new CopyOnWriteArrayList<>();
+        AtomicBoolean favorited = new AtomicBoolean(true);
+        OkHttpClient previous = Global.client;
+        Global.client = new OkHttpClient.Builder()
+            .addInterceptor(new ApiAuthInterceptor(activity))
+            .addInterceptor(chain -> {
+                String method = chain.request().method();
+                requests.add(method);
+                boolean failFirst = requests.size() == 1;
+                if ("DELETE".equals(method)) favorited.set(false);
+                if ("POST".equals(method)) favorited.set(true);
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(failFirst ? 500 : 200).message(failFirst ? "Error" : "OK")
+                    .body(ResponseBody.create(failFirst ? "{}" : "{\"favorited\":" + favorited.get() + "}", null)).build();
+            }).build();
+        try {
+            GalleryActionSheet.bind(card, gallery);
+            assertTrue(card.performLongClick());
+            ContextActionSheet menu = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            TextView online = lastAction(menu);
+            assertEquals(activity.getString(R.string.context_online_favorites_checking), online.getText());
+            assertFalse(online.isEnabled());
+
+            awaitMenuAction(online, R.string.context_online_favorites);
+            assertNull(OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertTrue(online.performClick());
+            awaitMenuAction(online, R.string.cover_online_favorite_remove);
+            assertTrue(menu.isShowing());
+            assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertTrue(badge.isSelected());
+            menu.dismiss();
+
+            assertTrue(card.performLongClick());
+            ContextActionSheet reopened = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            assertEquals(activity.getString(R.string.cover_online_favorite_remove), lastAction(reopened).getText());
+            assertTrue(lastAction(reopened).isEnabled());
+            assertEquals(List.of("GET", "GET"), requests);
+
+            assertTrue(lastAction(reopened).performClick());
+            awaitMenuDismissal(reopened);
+            assertEquals(Boolean.FALSE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertFalse(badge.isSelected());
+
+            assertTrue(card.performLongClick());
+            ContextActionSheet addMenu = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            assertEquals(activity.getString(R.string.cover_online_favorite_add), lastAction(addMenu).getText());
+            assertTrue(lastAction(addMenu).performClick());
+            awaitMenuDismissal(addMenu);
+            assertEquals(Boolean.TRUE, OnlineFavoriteClient.cachedState(activity, gallery.getId()));
+            assertTrue(badge.isSelected());
+            assertEquals(List.of("GET", "GET", "GET", "DELETE", "GET", "POST"), requests);
+        } finally {
+            GalleryActionSheet.clear(card);
+            Global.client = previous;
+        }
+    }
+
+    private static TextView lastAction(ContextActionSheet menu) {
+        ViewGroup actions = menu.findViewById(R.id.sheet_actions);
+        return (TextView) actions.getChildAt(actions.getChildCount() - 1);
+    }
+
+    private void awaitMenuAction(TextView action, int label) throws InterruptedException {
+        String expected = activity.getString(label);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (action.isEnabled() && expected.contentEquals(action.getText())) return;
+            Thread.sleep(10);
+        }
+        assertEquals(expected, action.getText().toString());
+        assertTrue(action.isEnabled());
+    }
+
+    private static void awaitMenuDismissal(ContextActionSheet menu) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (menu.isShowing() && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (menu.isShowing()) Thread.sleep(10);
+        }
+        assertFalse(menu.isShowing());
+    }
+
+    @Test
     public void onlineChangesRefreshVisibleCopiesAndReattachedCards() throws Exception {
         activity.getSharedPreferences("Settings", Activity.MODE_PRIVATE).edit()
             .putString(activity.getString(R.string.preference_key_favorite_action_mode), "local").apply();
@@ -761,34 +889,43 @@ public class GalleryStateBadgeTest {
     }
 
     @Test
-    public void removingFavoriteKeepsUndoAvailableAfterTheCardIsRecycled() throws Exception {
+    public void favoriteChangesUpdateStateWithoutSuccessFeedback() throws Exception {
         Gallery gallery = new Gallery(null, "{\"id\":118,\"num_pages\":1,\"title\":{\"pretty\":\"Undo test\"},"
             + "\"cover\":{\"path\":\"galleries/1/cover.png\"},\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
             + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}]}", null, false);
         Queries.FavoriteTable.addFavorite(gallery);
-        View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
-        activity.setContentView(card);
-        AtomicBoolean callback = new AtomicBoolean();
-        GalleryCardActions.favorite(card, gallery, true, () -> false, () -> callback.set(true));
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        View undo = null;
-        while (System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle();
-            undo = activity.findViewById(com.google.android.material.R.id.snackbar_action);
-            if (!Queries.FavoriteTable.isFavorite(118) && undo != null) break;
-            Thread.sleep(10);
+        try (ActivityController<FeedbackActivity> feedbackController =
+                 Robolectric.buildActivity(FeedbackActivity.class).create()) {
+            FeedbackActivity feedbackActivity = feedbackController.get();
+            View card = LayoutInflater.from(feedbackActivity).inflate(R.layout.entry_layout, null);
+            feedbackActivity.setContentView(card);
+            feedbackController.start().resume().visible();
+            AtomicBoolean callback = new AtomicBoolean();
+            GalleryCardActions.favorite(card, gallery, true, () -> true, () -> callback.set(true));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!callback.get() && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertTrue(callback.get());
+            assertFalse(Queries.FavoriteTable.isFavorite(118));
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                feedbackActivity.findViewById(android.R.id.content), feedbackActivity.getString(R.string.cover_favorite_removed)));
+            callback.set(false);
+            GalleryCardActions.favorite(card, gallery, false, () -> true, () -> callback.set(true));
+            deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!callback.get() && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertTrue(callback.get());
+            assertTrue(Queries.FavoriteTable.isFavorite(118));
+            assertNull(com.theskyc.nreader.FeedbackTestSupport.findText(
+                feedbackActivity.findViewById(android.R.id.content), feedbackActivity.getString(R.string.cover_favorite_added)));
         }
-        assertFalse(Queries.FavoriteTable.isFavorite(118));
-        assertNotNull(undo);
-        undo.performClick();
-        deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!Queries.FavoriteTable.isFavorite(118) && System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle();
-            Thread.sleep(10);
-        }
-        assertTrue(Queries.FavoriteTable.isFavorite(118));
-        assertFalse(callback.get());
     }
+
+    public static class FeedbackActivity extends GeneralActivity { }
 
     @Test
     public void galleryGridLimitsColumnsToKeepActionTargetsSeparate() {

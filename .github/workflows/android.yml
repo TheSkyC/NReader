@@ -37,6 +37,12 @@ jobs:
             -   name: Test tag feed tools
                 run: python -m unittest discover -s scripts/tests
 
+            -   name: Validate reviewed API rate policy offline
+                run: python scripts/check_api_rate_policy.py --validate-only
+
+            -   name: Validate community tag translations
+                run: python -m scripts.build_tag_translation_contributions
+
             -   name: Verify the bundled catalog can be staged
                 run: |
                     python -m scripts.build_tag_catalog --catalog data/tags.json --revision 1 --output "${RUNNER_TEMP}/tag-catalog-feed"
@@ -81,10 +87,13 @@ jobs:
                     distribution: 'temurin'
                     cache: gradle
 
-            -   name: Set up Python for Unicode comparison
+            -   name: Set up Python
                 uses: actions/setup-python@v7
                 with:
                     python-version: '3.14'
+
+            -   name: Check localization catalogs
+                run: python scripts/check_localization.py
 
             -   name: Grant execute permission for gradlew
                 run: chmod +x gradlew
@@ -169,7 +178,9 @@ jobs:
     unit-tests:
         name: Unit tests (${{ matrix.flavor }})
         runs-on: ubuntu-latest
-        timeout-minutes: 60
+        timeout-minutes: 75
+        env:
+            JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
         strategy:
             fail-fast: false
             matrix:
@@ -187,7 +198,16 @@ jobs:
                     distribution: 'temurin'
                     cache: gradle
 
+            -   name: Cache Robolectric Android runtimes
+                uses: actions/cache@v4
+                with:
+                    path: ~/.m2/repository/org/robolectric/android-all-instrumented
+                    key: robolectric-${{ runner.os }}-${{ matrix.flavor }}-${{ hashFiles('app/build.gradle.kts', 'app/src/test/**/*.java') }}
+                    restore-keys: |
+                        robolectric-${{ runner.os }}-${{ matrix.flavor }}-
+
             -   name: Run all debug unit tests
+                timeout-minutes: 55
                 run: ./gradlew --no-daemon --console plain :app:test${{ matrix.flavor }}DebugUnitTest
 
             -   name: Upload test results
@@ -199,4 +219,50 @@ jobs:
                         app/build/reports/tests/
                         app/build/test-results/
                     if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Test with a configured catalog source
+                id: catalog_source_test
+                timeout-minutes: 10
+                run: |
+                    ./gradlew --no-daemon --console plain \
+                        -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
+                        :app:test${{ matrix.flavor }}DebugUnitTest \
+                        --tests 'com.theskyc.nreader.TranslationFailureDialogTest.missingTagsWithCatalogSourceOffersAnUpdateCheck'
+
+            -   name: Verify the configured catalog test ran
+                run: |
+                    python - <<'PY'
+                    from pathlib import Path
+                    from xml.etree import ElementTree
+
+                    report = Path('app/build/test-results/test${{ matrix.flavor }}DebugUnitTest/TEST-com.theskyc.nreader.TranslationFailureDialogTest.xml')
+                    suite = ElementTree.parse(report).getroot()
+                    cases = suite.findall('testcase')
+                    if (len(cases) != 1 or cases[0].get('name') != 'missingTagsWithCatalogSourceOffersAnUpdateCheck'
+                            or cases[0].find('skipped') is not None or cases[0].find('failure') is not None
+                            or cases[0].find('error') is not None):
+                        raise SystemExit('Configured catalog source test did not pass')
+                    PY
+
+            -   name: Upload configured catalog test results
+                if: ${{ always() && steps.catalog_source_test.outcome != 'skipped' && steps.catalog_source_test.outcome != '' }}
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Configured catalog test results ${{ matrix.flavor }}
+                    path: |
+                        app/build/reports/tests/
+                        app/build/test-results/
+                    if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Upload JVM crash logs
+                if: failure()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: JVM crash logs ${{ matrix.flavor }}
+                    path: |
+                        hs_err_pid*.log
+                        app/hs_err_pid*.log
+                    if-no-files-found: ignore
                     retention-days: 14

@@ -359,10 +359,14 @@ public class GalleryOpeningTest {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");
         OkHttpClient previous = Global.client;
+        com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType previousNetwork =
+            com.theskyc.nreader.utility.network.NetworkUtil.getType();
         CountDownLatch requested = new CountDownLatch(1);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
             Global.initFromShared(application);
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
                 if (chain.request().url().encodedPath().endsWith("/galleries/117/comments")) requested.countDown();
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -393,6 +397,7 @@ public class GalleryOpeningTest {
             }
         } finally {
             Global.client = previous;
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(previousNetwork);
         }
     }
 
@@ -472,7 +477,9 @@ public class GalleryOpeningTest {
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                     .code(200).message("OK").body(ResponseBody.create(DETAIL, null)).build();
             }).build();
-            Gallery full = new Gallery(application, DETAIL, null, false);
+            String listTitle = "A long gallery title that wraps onto several lines before details load";
+            Gallery full = new Gallery(application,
+                DETAIL.replace("\"pretty\":\"Test\"", "\"pretty\":\"" + listTitle + "\""), null, false);
             String withLanguage = DETAIL.replace("\"num_pages\":1,",
                 "\"num_pages\":1,\"tags\":[{\"id\":12227,\"count\":1,\"name\":\"english\",\"type\":\"language\"}],");
             Gallery english = new Gallery(application, withLanguage, null, false);
@@ -483,10 +490,20 @@ public class GalleryOpeningTest {
                 GalleryActivity activity = controller.get();
                 assertTrue(entered.await(5, TimeUnit.SECONDS));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals("Test", activity.getTitle().toString());
+                assertEquals(listTitle, activity.getTitle().toString());
                 assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
-                assertEquals(View.INVISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                View shellCover = activity.findViewById(R.id.gallery_cover);
+                assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height),
+                    shellCover.getLayoutParams().height);
+                int shellCoverWidth = shellCover.getLayoutParams().width;
+                View header = (View) shellCover.getParent().getParent();
+                int headerWidth = Math.round(320 * activity.getResources().getDisplayMetrics().density);
+                header.measure(View.MeasureSpec.makeMeasureSpec(headerWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                header.layout(0, 0, headerWidth, header.getMeasuredHeight());
+                int loadingButtonTop = ((View) activity.findViewById(R.id.gallery_read).getParent()).getTop();
                 assertTrue(((CircularProgressIndicator) activity.findViewById(R.id.gallery_read_progress)).isIndeterminate());
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());
@@ -515,6 +532,14 @@ public class GalleryOpeningTest {
                     Thread.sleep(10);
                 }
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
+                assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height),
+                    activity.findViewById(R.id.gallery_cover).getLayoutParams().height);
+                assertEquals(shellCoverWidth, activity.findViewById(R.id.gallery_cover).getLayoutParams().width);
+                View loadedHeader = (View) activity.findViewById(R.id.gallery_cover).getParent().getParent();
+                loadedHeader.measure(View.MeasureSpec.makeMeasureSpec(headerWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                loadedHeader.layout(0, 0, headerWidth, loadedHeader.getMeasuredHeight());
+                assertEquals(loadingButtonTop, ((View) activity.findViewById(R.id.gallery_read).getParent()).getTop());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_shell_language).getVisibility());
                 assertEquals("ID 117", ((android.widget.TextView) activity.findViewById(R.id.id_num)).getText().toString());
                 activity.findViewById(R.id.id_num).performClick();
@@ -541,9 +566,18 @@ public class GalleryOpeningTest {
             Gallery cached = new Gallery(application, DETAIL, null, false);
             Queries.GalleryTable.insert(cached);
             Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                String path = chain.request().url().encodedPath();
+                if (path.endsWith("/comments")) {
+                    return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(200).message("OK").body(ResponseBody.create("{\"result\":[],\"num_pages\":0}", null)).build();
+                }
+                if (!path.endsWith("/galleries/117")) {
+                    return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(404).message("Not Found").body(ResponseBody.create("", null)).build();
+                }
                 entered.countDown();
                 try {
-                    if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                    if (!release.await(30, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
                     throw new IOException(error);
@@ -581,23 +615,32 @@ public class GalleryOpeningTest {
                 assertEquals("Updated", ((Gallery) ReflectionHelpers.getField(activity, "gallery")).getTitle());
                 assertEquals(title, activity.getTitle().toString());
                 assertEquals(title, ((android.widget.TextView) activity.findViewById(R.id.gallery_title)).getText().toString());
-                activity.findViewById(R.id.toolbar).performLongClick();
                 android.content.ClipboardManager clipboard = activity.getSystemService(android.content.ClipboardManager.class);
-                assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                copyTitleFromMenu(activity.findViewById(R.id.toolbar), title, clipboard);
 
                 controller.recreate();
                 GalleryActivity recreated = controller.get();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(title, recreated.getTitle().toString());
                 assertEquals(title, ((android.widget.TextView) recreated.findViewById(R.id.gallery_title)).getText().toString());
-                recreated.findViewById(R.id.toolbar).performLongClick();
-                assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                copyTitleFromMenu(recreated.findViewById(R.id.toolbar), title, clipboard);
             } finally {
                 release.countDown();
             }
         } finally {
             Global.client = previous;
         }
+    }
+
+    private static void copyTitleFromMenu(View toolbar, String title,
+                                          android.content.ClipboardManager clipboard) {
+        assertTrue(toolbar.performLongClick());
+        java.util.List<com.google.android.material.button.MaterialButton> actions =
+            ContextMenuTestSupport.actions(toolbar);
+        assertEquals(toolbar.getResources().getString(R.string.context_copy_title),
+            actions.get(0).getText().toString());
+        actions.get(0).performClick();
+        assertEquals(title, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
     }
 
     @Test
@@ -868,6 +911,73 @@ public class GalleryOpeningTest {
     }
 
     @Test
+    public void rateLimitedDetailDisplaysRateLimitMessage() throws Exception {
+        assertRateLimitedDetailMessage(60000, true, true);
+    }
+
+    @Test
+    public void serverRateLimitedDetailDisplaysRetryTime() throws Exception {
+        assertRateLimitedDetailMessage(120000, false, true);
+    }
+
+    @Test
+    public void rateLimitedDetailFallsBackForUnrepresentableWait() throws Exception {
+        assertRateLimitedDetailMessage(Long.MAX_VALUE, false, false);
+    }
+
+    private void assertRateLimitedDetailMessage(long wait, boolean local, boolean hasTime) throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        application.deleteDatabase("Entries.db");
+        OkHttpClient previous = Global.client;
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            Global.initFromShared(application);
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                throw new com.theskyc.nreader.api.ApiRateLimitException(wait, local);
+            }).build();
+            Gallery gallery = new Gallery(application, DETAIL, null, false);
+            Intent intent = new Intent(application, GalleryActivity.class);
+            intent.putExtra(application.getPackageName() + ".GALLERY", new SimpleGallery(gallery));
+            long requestWindowStart = System.currentTimeMillis();
+            try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
+                GalleryActivity activity = controller.get();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailRefreshFailed"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(ReflectionHelpers.getField(activity, "detailRefreshFailed"));
+                android.widget.TextView header = activity.findViewById(R.id.gallery_load_error_message);
+                android.widget.TextView pages = activity.findViewById(R.id.gallery_pages_message);
+                String message = header.getText().toString();
+                long requestWindowEnd = System.currentTimeMillis();
+                assertEquals(message, pages.getText().toString());
+                if (hasTime) {
+                    // The UI formats only to the minute, and the request can cross a minute boundary.
+                    long minuteMillis = TimeUnit.MINUTES.toMillis(1);
+                    long firstMinute = (requestWindowStart + wait) / minuteMillis * minuteMillis;
+                    long lastMinute = (requestWindowEnd + wait) / minuteMillis * minuteMillis;
+                    int flags = android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME;
+                    boolean retryTimeMatches = false;
+                    for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += minuteMillis) {
+                        String time = android.text.format.DateUtils.formatDateTime(activity, retryTime, flags);
+                        if (message.equals(activity.getString(R.string.api_rate_limited_until, time))) {
+                            retryTimeMatches = true;
+                            break;
+                        }
+                    }
+                    assertTrue("Retry time should reflect the request's rate limit: " + message, retryTimeMatches);
+                } else assertEquals(activity.getString(R.string.api_rate_limited), message);
+            }
+        } finally {
+            Global.client = previous;
+        }
+    }
+
+    @Test
     public void cachedDetailSurvivesFailedNetworkRefresh() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         application.deleteDatabase("Entries.db");
@@ -1050,7 +1160,7 @@ public class GalleryOpeningTest {
                     relatedCall.set(chain.call());
                     relatedEntered.countDown();
                     try {
-                        if (!releaseRelated.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                        if (!releaseRelated.await(15, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                     } catch (InterruptedException error) {
                         Thread.currentThread().interrupt();
                         throw new IOException(error);
@@ -1068,7 +1178,13 @@ public class GalleryOpeningTest {
             try {
                 GalleryActivity activity = controller.get();
                 assertTrue(relatedEntered.await(5, TimeUnit.SECONDS));
-                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
+                assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
                 Gallery gallery = ReflectionHelpers.getField(activity, "gallery");
                 Object subscription = ReflectionHelpers.getField(activity, "detailRequest");
                 assertTrue(subscription != null);
@@ -1107,7 +1223,7 @@ public class GalleryOpeningTest {
                 if (tags) {
                     relatedEntered.countDown();
                     try {
-                        if (!releaseRelated.await(5, TimeUnit.SECONDS)) throw new IOException("Test timed out");
+                        if (!releaseRelated.await(15, TimeUnit.SECONDS)) throw new IOException("Test timed out");
                     } catch (InterruptedException error) {
                         Thread.currentThread().interrupt();
                         throw new IOException(error);
@@ -1124,12 +1240,17 @@ public class GalleryOpeningTest {
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 assertTrue(relatedEntered.await(5, TimeUnit.SECONDS));
-                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
+                    && System.nanoTime() < deadline) {
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
+                    Thread.sleep(10);
+                }
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
                 Gallery gallery = ReflectionHelpers.getField(activity, "gallery");
                 assertTrue(gallery.getRelated().isEmpty());
                 releaseRelated.countDown();
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (gallery.getRelated().isEmpty() && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);

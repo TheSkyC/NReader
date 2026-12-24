@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.SearchRateLimitInterceptor;
 import com.theskyc.nreader.utility.LogUtility;
 
 import org.json.JSONException;
@@ -68,6 +69,7 @@ public final class NhentaiLoginApi {
             .retryOnConnectionFailure(false).callTimeout(30, java.util.concurrent.TimeUnit.SECONDS);
         builder.interceptors().clear();
         builder.networkInterceptors().clear();
+        builder.addNetworkInterceptor(new SearchRateLimitInterceptor(context.getApplicationContext()));
         return builder.build();
     }
 

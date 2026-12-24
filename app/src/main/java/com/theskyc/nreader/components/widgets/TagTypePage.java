@@ -8,7 +8,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +22,8 @@ import com.theskyc.nreader.async.ScrapeTags;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.database.TagRuleEdits;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.AuthStore;
@@ -38,6 +39,7 @@ public class TagTypePage extends Fragment {
     private String query;
     private TagsAdapter adapter;
     private String adapterIdentity;
+    private long adapterIdentityGeneration;
     private int requestedColumns;
     private int minimumColumnWidth;
     private int layoutOrientation;
@@ -70,7 +72,8 @@ public class TagTypePage extends Fragment {
             View root = getView();
             if (root == null || adapter == null) return;
             String currentIdentity = AuthStore.activeIdentity(host);
-            if (!Objects.equals(adapterIdentity, currentIdentity)) {
+            if (adapterIdentityGeneration != AuthStore.identityGeneration()
+                || !Objects.equals(adapterIdentity, currentIdentity)) {
                 refreshSequence++;
                 loadTags();
                 if (currentIdentity != null) refreshOnlineTags(root);
@@ -172,7 +175,7 @@ public class TagTypePage extends Fragment {
         waitingForOnlineTags = false;
         long startingRevision = Login.currentOnlineTagsRevision();
         long startingInvalidation = Login.onlineTagsInvalidationSequence();
-        startOnlineTagsLoad(successful -> {
+        startOnlineTagsLoad((successful, rateLimit) -> {
             Activity host = getActivity();
             if (host == null) return;
             host.runOnUiThread(() -> {
@@ -190,9 +193,12 @@ public class TagTypePage extends Fragment {
                 refresh.setEnabled(true);
                 progress.setVisibility(View.GONE);
                 long currentRevision = Login.currentOnlineTagsRevision();
-                status.setText(Login.isOnlineTagMutationPending() ? R.string.online_blacklist_loading
-                    : refreshHasCurrentData(successful, startingRevision, currentRevision)
+                CharSequence statusText = Login.isOnlineTagMutationPending()
+                    ? getString(R.string.online_blacklist_loading)
+                    : rateLimit != null ? rateLimitMessage(rateLimit)
+                    : getString(refreshHasCurrentData(successful, startingRevision, currentRevision)
                         ? R.string.online_blacklist_loaded : R.string.online_blacklist_load_error);
+                status.setText(statusText);
                 adapter.filter(query);
             });
         });
@@ -202,6 +208,17 @@ public class TagTypePage extends Fragment {
         new LoadTags(requireContext(), completion).start();
     }
 
+    private String rateLimitMessage(@NonNull com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
+        long wait = rateLimit.getRetryAfterMillis();
+        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+            String time = android.text.format.DateUtils.formatDateTime(requireContext(),
+                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
+    }
+
     static boolean refreshHasCurrentData(boolean successful, long startingRevision, long currentRevision) {
         return currentRevision >= 0 && (successful || currentRevision != startingRevision);
     }
@@ -209,7 +226,10 @@ public class TagTypePage extends Fragment {
     public void loadTags() {
         if (adapter != null) adapter.close();
         query = activity.getSearchQuery();
-        if (type.equals(TagType.CATEGORY)) adapterIdentity = AuthStore.activeIdentity(activity);
+        if (type.equals(TagType.CATEGORY)) {
+            adapterIdentity = AuthStore.activeIdentity(activity);
+            adapterIdentityGeneration = AuthStore.identityGeneration();
+        }
         Configuration configuration = getResources().getConfiguration();
         layoutOrientation = configuration.orientation;
         layoutFontScale = configuration.fontScale;
@@ -293,7 +313,9 @@ public class TagTypePage extends Fragment {
                 Activity host = getActivity();
                 if (host == null || host.isFinishing() || getView() != root) return;
                 if (result.outcome != TagRuleEdits.Outcome.SAVED) {
-                    Toast.makeText(host, R.string.local_tag_rule_save_error, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(host, new FeedbackMessage(host.getString(R.string.local_tag_rule_save_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "tag-rule-error", 4000, false, null, null));
                 }
             });
         } else if (!type.equals(TagType.CATEGORY)) {

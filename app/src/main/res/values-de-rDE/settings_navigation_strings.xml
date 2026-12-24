@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="settings_reader">Leser</string>
+    <string name="settings_reader">Reader</string>
     <string name="settings_reader_summary">Umblättern, Richtung, Zoom und Vorladen</string>
     <string name="settings_turning">Umblättern</string>
     <string name="settings_zoom">Bilder und Zoom</string>
@@ -24,7 +25,7 @@
     <string name="settings_appearance">Darstellung und Sprache</string>
     <string name="settings_appearance_summary">Design und App-Sprache</string>
     <string name="settings_privacy">Datenschutz und Sicherheit</string>
-    <string name="settings_privacy_summary">Geräteauthentifizierung und App-Tarnung</string>
+    <string name="settings_privacy_summary">Bildschirmschutz, Kontocache, App-Entsperrung und Tarnung</string>
     <string name="settings_data_maintenance">Daten und Wartung</string>
     <string name="settings_data_summary">Sicherungen, Cache und Kompatibilität</string>
     <string name="settings_backup">Sichern und Wiederherstellen</string>
@@ -33,9 +34,11 @@
     <string name="settings_about">Über die App und Updates</string>
     <string name="settings_about_summary">Updates, Hilfe und Lizenzen</string>
     <string name="settings_support">Hilfe und Diagnose</string>
-    <string name="settings_popular_tags">Beliebte Tags in der erweiterten Suche</string>
+    <string name="settings_popular_tags">Tag-Vorschläge pro Kategorie</string>
     <string name="settings_tag_language_packs">Tag-Sprachpakete</string>
     <string name="settings_clear_web_cookies">Web-Cookies löschen</string>
     <string name="settings_clear_web_cookies_summary">Löscht Cookies des integrierten Browsers. Eine erneute Website-Verifizierung kann erforderlich sein.</string>
-    <string name="settings_account_tags_unavailable">Melde dich mit einer Kontositzung an, um Konto-Tagvorlieben zu verwenden.</string>
+    <string name="settings_account_tags_unavailable">Melde dich an oder füge einen API-Schlüssel hinzu, um die Tag-Einstellungen deines Kontos zu nutzen.</string>
+    <string name="secure_window_title">Bildschirminhalte schützen</string>
+    <string name="secure_window_summary">Blockiert Screenshots und Bildschirmaufnahmen und blendet die Vorschau in der App-Übersicht aus.</string>
 </resources>

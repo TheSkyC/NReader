@@ -18,8 +18,6 @@ import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.settings.DefaultDialogs;
 
-import java.util.Locale;
-
 public class PageSwitcher extends FrameLayout {
 
     private AppCompatImageButton prev, next;
@@ -80,7 +78,7 @@ public class PageSwitcher extends FrameLayout {
             prev.setEnabled(actualPage > 1);
             next.setAlpha(actualPage < totalPage ? 1f : .5f);
             next.setEnabled(actualPage < totalPage);
-            text.setText(String.format(Locale.US, "%d / %d", actualPage, totalPage));
+            text.setText(getContext().getString(R.string.browse_page_position, actualPage, totalPage));
         });
     }
 

@@ -27,7 +27,7 @@
             android:adjustViewBounds="true"
             android:background="?attr/colorSurfaceContainerLow"
             android:contentDescription="@string/image"
-            app:srcCompat="@drawable/ic_logo" />
+            app:srcCompat="@drawable/ic_image_placeholder" />
 
         <TextView
             android:id="@+id/page_number"

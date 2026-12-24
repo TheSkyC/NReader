@@ -92,7 +92,6 @@ public class Gallery extends GenericGallery {
         folder = GalleryFolder.fromId(null, galleryData.getId());
         this.language = loadLanguage(tags);
         onlineFavorite = null;
-        LogUtility.d(toString());
     }
 
     private Gallery() {
@@ -312,7 +311,6 @@ public class Gallery extends GenericGallery {
     public boolean hasIgnoredTags(Set<Tag> s) {
         for (Tag t : getTags().getAllTagsSet())
             if (s.contains(t)) {
-                LogUtility.d("Found: " + s + ",," + t.toQueryTag());
                 return true;
             }
         return false;
@@ -348,6 +346,38 @@ public class Gallery extends GenericGallery {
         toJsonTitle(writer);
         toJsonTags(writer);
 
+        writer.endObject();
+        writer.flush();
+    }
+
+    /**
+     * Writes the bounded gallery snapshot needed to resume archive publication.
+     * Unlike the user-facing metadata file, this includes page paths and sizes;
+     * it never contains signed archive URLs.
+     */
+    public void archiveJsonWrite(Writer ww) throws IOException {
+        JsonWriter writer = new JsonWriter(ww);
+        writer.beginObject();
+        writer.name("id").value(getId());
+        writer.name("media_id").value(getMediaId());
+        writer.name("upload_date").value(getUploadDate().getTime() / 1000);
+        writer.name("num_favorites").value(getFavoriteCount());
+        writer.name("num_pages").value(getPageCount());
+        toJsonTitle(writer);
+        toJsonTags(writer);
+        writer.name("pages");
+        writer.beginArray();
+        for (Page page : getGalleryData().getPages()) {
+            String path = page.getImagePath().getPath();
+            if (path == null || path.isEmpty()) throw new IOException("Gallery page path is missing");
+            while (path.startsWith("/")) path = path.substring(1);
+            writer.beginObject();
+            writer.name("path").value(path);
+            writer.name("width").value(page.getSize().getWidth());
+            writer.name("height").value(page.getSize().getHeight());
+            writer.endObject();
+        }
+        writer.endArray();
         writer.endObject();
         writer.flush();
     }

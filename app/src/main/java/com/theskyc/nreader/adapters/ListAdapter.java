@@ -24,15 +24,17 @@ import com.theskyc.nreader.files.LocalDownloadState;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.GalleryOpenGate;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagV2;
 import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LogUtility;
-import com.google.android.material.snackbar.Snackbar;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -120,7 +122,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         if (holderPos < 0 || holderPos >= mDataset.size()) return;
         final SimpleGallery ent = mDataset.get(holderPos);
         if (ent == null) return;
-        if (context instanceof HistoryActivity && ent.getTags() == null)
+        if (context instanceof HistoryActivity && !ent.hasCompleteHistoryMetadata())
             ((HistoryActivity) context).resolveMetadata(ent);
         if (!Global.showTitles()) {
             holder.title.setAlpha(0f);
@@ -172,6 +174,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         });
         holder.overlay.setOnClickListener(v -> holder.overlay.setVisibility(View.GONE));
         holder.stateBadge.bind(ent);
+        GalleryActionSheet.bind(holder.layout, ent);
     }
 
     static int relatedCardWidth(int availableWidth, float density) {
@@ -202,9 +205,12 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
                     LocalAdapter.startGallery(context, file);
                 } else if (context.getMasterLayout() != null) {
                     context.runOnUiThread(() -> {
-                            Snackbar snackbar = Snackbar.make(context.getMasterLayout(), R.string.unable_to_connect_to_the_site, Snackbar.LENGTH_SHORT);
-                            snackbar.setAction(R.string.retry, v -> downloadGallery(ent));
-                            snackbar.show();
+                            WeakReference<ListAdapter> owner = new WeakReference<>(ListAdapter.this);
+                            FeedbackCenter.show(context, new FeedbackMessage(
+                                context.getString(R.string.unable_to_connect_to_the_site),
+                                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                                "open-gallery", 7000, false, context.getString(R.string.retry),
+                                activity -> retryGallery(owner, ent)));
                         }
                     );
                 }
@@ -214,9 +220,10 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             public void onSuccess(List<GenericGallery> galleries) {
                 if (galleries.size() != 1) {
                     if (context.getMasterLayout() != null) {
-                        context.runOnUiThread(() ->
-                            Snackbar.make(context.getMasterLayout(), R.string.no_entry_found, Snackbar.LENGTH_SHORT).show()
-                        );
+                        context.runOnUiThread(() -> FeedbackCenter.show(context, new FeedbackMessage(
+                            context.getString(R.string.no_entry_found), FeedbackMessage.Category.WARNING,
+                            FeedbackMessage.Priority.ROUTINE, "open-gallery-not-found", 3500,
+                            false, null, null)));
                     }
                     return;
                 }
@@ -226,6 +233,12 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
                 context.runOnUiThread(() -> context.startActivity(intent));
             }
         }).start();
+    }
+
+    private static void retryGallery(WeakReference<ListAdapter> owner, SimpleGallery gallery) {
+        ListAdapter adapter = owner.get();
+        if (adapter != null && !adapter.context.isFinishing() && !adapter.context.isDestroyed())
+            adapter.downloadGallery(gallery);
     }
 
 

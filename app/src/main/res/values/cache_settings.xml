@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
-    <string name="summary_cached_fallbacks">Cached pages retained after refresh failure: %1$d.</string>
+    <string name="summary_cached_fallbacks">Refresh failures that kept showing cached content: %1$d.</string>
     <string name="preference_key_managed_cache_usage" translatable="false">managed_cache_usage</string>
     <string name="title_managed_cache_usage">Managed cache usage</string>
     <string name="managed_cache_usage_checking">Calculating cache usage…</string>
     <string name="summary_managed_cache_usage">%1$s across managed caches</string>
     <string name="cache_clear_never">Never cleared</string>
     <string name="cache_clear_just_now">Just now</string>
-    <string name="summary_cache_last_cleared">Last: %1$s</string>
+    <string name="summary_cache_last_cleared">Last cleared: %1$s</string>
     <string name="summary_managed_cache_last_fully_cleared">Last full cleanup: %1$s</string>
     <string name="managed_cache_usage_unavailable">Some cache sizes are unavailable.</string>
     <string name="managed_cache_size_unavailable">Unavailable</string>
-    <string name="managed_cache_usage_details">Images: %1$s\nFavorite list database: %2$s\nSearch pages: %3$s\nReader snapshots: %4$s\nGallery details: %6$s\nTotal: %5$s</string>
+    <string name="managed_cache_usage_details">Images: %1$s\nFavorite list database: %2$s\nBrowse pages: %3$s\nReader snapshots: %4$s\nGallery details: %6$s\nTotal: %5$s</string>
     <string name="preference_key_image_cache_quota" translatable="false">image_cache_quota</string>
     <string name="title_image_cache_quota">Image cache limit</string>
     <string name="summary_image_cache_quota">Maximum: %1$s\nRestart to apply.</string>
@@ -28,8 +29,8 @@
     <string name="summary_online_favorite_state_limit">Limit for this account: %1$s. Least recently used states are evicted first.</string>
     <string name="online_favorite_state_limit_default">512 states</string>
     <string name="title_online_favorite_state_usage">Cached favorite states</string>
-    <string name="summary_online_favorite_state_usage">Memory: %1$d states\nSaved for this account: %2$d states (%3$s JSON payload)</string>
-    <string name="online_favorite_state_usage_no_account">Log in to view favorite status cache usage.</string>
+    <string name="summary_online_favorite_state_usage">States in memory: %1$d\nSaved for this account: %2$d (JSON data: %3$s)</string>
+    <string name="online_favorite_state_usage_no_account">Sign in to view favorite status cache usage.</string>
     <string name="online_favorite_state_usage_unavailable">Favorite status cache usage unavailable.</string>
     <string name="online_favorite_cache_showing">Showing cached favorites from %1$s while refreshing</string>
     <string name="online_favorite_cache_showing_stale">Showing an older saved favorites page from %1$s while refreshing</string>
@@ -43,12 +44,12 @@
     <string name="summary_online_favorite_page_limit">Limit per account: %1$s. Least recently used pages are removed first.</string>
     <string name="online_favorite_page_limit_default">50 pages</string>
     <string name="title_online_favorite_page_quota">Favorite list cache quota</string>
-    <string name="summary_online_favorite_page_quota">Shared across accounts: %1$s of saved JSON data. Database files may use more space. Older pages are evicted first.</string>
+    <string name="summary_online_favorite_page_quota">All accounts share a limit of %1$s for cached list data. The database may take up more space. Older pages are removed first.</string>
     <string name="online_favorite_page_quota_default">16 MiB</string>
     <string name="title_online_favorite_page_usage">Cached favorite list pages</string>
     <string name="online_favorite_page_usage_checking">Checking the current account cache…</string>
     <string name="online_favorite_page_usage_unavailable">Favorite list cache usage unavailable</string>
-    <string name="online_favorite_page_no_account">Log in to view favorite pages for this account.</string>
+    <string name="online_favorite_page_no_account">Sign in to view favorite pages for this account.</string>
     <string name="online_favorite_page_never_synced">Never synced</string>
     <string name="summary_online_favorite_page_usage">Pages cached for current account: %1$d (%2$s). Last synced: %3$s.</string>
     <string name="title_online_favorite_page_metrics">Favorite page cache activity</string>
@@ -66,7 +67,7 @@
     <string name="preference_key_search_page_metrics" translatable="false">search_page_metrics</string>
     <string name="preference_key_search_pages_clear" translatable="false">search_pages_clear</string>
     <string name="title_search_page_quota">Browse page cache quota</string>
-    <string name="summary_search_page_quota">Maximum saved JSON data: %1$s. Database files may use more space. Older pages are evicted first.</string>
+    <string name="summary_search_page_quota">Data limit: %1$s. Database files may be larger; older pages are removed first.</string>
     <string name="search_page_quota_default">64 MiB</string>
     <string name="title_search_page_usage">Cached browse pages</string>
     <string name="search_page_usage_checking">Checking browse page cache…</string>
@@ -90,11 +91,11 @@
     <string name="preference_key_gallery_detail_usage" translatable="false">gallery_detail_usage</string>
     <string name="preference_key_gallery_detail_metrics" translatable="false">gallery_detail_metrics</string>
     <string name="preference_key_gallery_detail_clear" translatable="false">gallery_detail_clear</string>
-    <string name="settings_gallery_detail_cache">Recent gallery details</string>
+    <string name="settings_gallery_detail_cache">Gallery details cache</string>
     <string name="title_gallery_detail_limit">Detail record limit</string>
-    <string name="summary_gallery_detail_limit">Across accounts and sources: %1$s records. Least recently used details are removed first.</string>
+    <string name="summary_gallery_detail_limit">Shared account and source limit: %1$s. Least recently viewed details are removed first.</string>
     <string name="title_gallery_detail_quota">Detail cache quota</string>
-    <string name="summary_gallery_detail_quota">Up to %1$s of saved detail data, shared across accounts and sources. Database files may use more space.</string>
+    <string name="summary_gallery_detail_quota">Shared account and source data limit: %1$s. Database files may be larger.</string>
     <string name="title_gallery_detail_usage">Cached gallery details</string>
     <string name="gallery_detail_usage_checking">Checking gallery details…</string>
     <string name="gallery_detail_usage_unavailable">Gallery detail cache usage unavailable.</string>
@@ -103,10 +104,10 @@
     <string name="title_gallery_detail_metrics">Detail cache activity</string>
     <string name="gallery_detail_metrics_checking">Loading detail cache activity…</string>
     <string name="gallery_detail_metrics_unavailable">Detail cache activity unavailable.</string>
-    <string name="summary_gallery_detail_metrics">Hits %1$d, misses %2$d (%3$s); successful refreshes %4$d, failed refreshes %5$d; evicted entries %6$d.</string>
-    <string name="summary_gallery_detail_metrics_empty">No reads; successful refreshes %1$d, failed refreshes %2$d; evicted entries %3$d.</string>
+    <string name="summary_gallery_detail_metrics">Cache hits: %1$d, misses: %2$d (hit rate: %3$s); successful refreshes: %4$d, failed refreshes: %5$d; evicted entries: %6$d.</string>
+    <string name="summary_gallery_detail_metrics_empty">No cache reads yet. Successful refreshes: %1$d, failed refreshes: %2$d; evicted entries: %3$d.</string>
     <string name="clear_gallery_details">Clear cached gallery details</string>
-    <string name="message_clear_gallery_details">Remove recent gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorite data are kept.</string>
+    <string name="message_clear_gallery_details">Clear cached gallery details for all accounts and sources? Downloads, reading progress, bookmarks, and favorites are kept.</string>
     <string name="gallery_details_cleared">Gallery details cleared</string>
     <string name="gallery_details_clear_failed">Could not clear gallery details</string>
     <string-array name="gallery_detail_limit_entries">
@@ -121,7 +122,7 @@
     <string-array name="gallery_detail_quota_values" translatable="false">
         <item>16</item><item>32</item><item>64</item>
     </string-array>
-    <string-array name="image_cache_quota_entries">
+    <string-array name="image_cache_quota_entries" translatable="false">
         <item>250 MiB</item>
         <item>512 MiB</item>
         <item>1 GiB</item>
@@ -155,7 +156,7 @@
         <item>50</item>
         <item>100</item>
     </string-array>
-    <string-array name="online_favorite_page_quota_entries">
+    <string-array name="online_favorite_page_quota_entries" translatable="false">
         <item>8 MiB</item>
         <item>16 MiB</item>
         <item>32 MiB</item>
@@ -167,7 +168,7 @@
         <item>32</item>
         <item>64</item>
     </string-array>
-    <string-array name="search_page_quota_entries">
+    <string-array name="search_page_quota_entries" translatable="false">
         <item>32 MiB</item>
         <item>64 MiB</item>
         <item>128 MiB</item>
@@ -179,7 +180,7 @@
     </string-array>
     <string name="preference_key_managed_cache_clear" translatable="false">managed_cache_clear</string>
     <string name="clear_managed_caches">Clear managed caches</string>
-    <string name="message_clear_managed_caches">Clear the managed image, favorite-page, browse-page, and reader snapshot caches on this device? Active reader snapshots may be skipped. Downloads, account data, favorite status records, restore snapshots, reading progress, and bookmarks are kept. The gallery detail cache will also be cleared.</string>
+    <string name="message_clear_managed_caches">Clear cached images, favorite list pages, browse pages, gallery details, and reader snapshots on this device? Reader snapshots in use may be skipped. Downloads, account data, favorite status, restore snapshots, reading progress, and bookmarks are kept.</string>
     <string name="title_managed_cache_clear_result">Cache clearing results</string>
     <string name="managed_cache_clear_result">Images: %1$s\nFavorite pages: %2$s\nBrowse pages: %3$s\nReader snapshots: %4$s\nGallery details: %5$s</string>
     <string name="managed_cache_clear_cleared">Cleared</string>
@@ -188,11 +189,11 @@
     <string name="settings_cache_management">Cache management</string>
     <string name="summary_cache_management">Set limits, review usage, and manage saved content by category.</string>
     <string name="settings_image_cache">Image cache</string>
-    <string name="summary_image_cache_management">Set the image cache limit and clear saved images.</string>
+    <string name="summary_image_cache_management">Set the image cache limit and clear cached images.</string>
     <string name="settings_online_favorite_cache">Online favorite cache</string>
-    <string name="summary_online_favorite_cache_management">Manage account states and saved favorite pages.</string>
+    <string name="summary_online_favorite_cache_management">Manage cached favorite status and online favorites lists.</string>
     <string name="summary_search_page_cache_management">Manage saved home, tag, and search result pages.</string>
-    <string name="summary_gallery_detail_cache_management">Manage recently viewed gallery details.</string>
+    <string name="summary_gallery_detail_cache_management">Manage cached details for recently viewed galleries.</string>
     <string name="cached_content_status_title">Cached content</string>
     <string name="cached_content_status_refreshing">Cached content is being refreshed</string>
     <string name="cached_content_status_failed">Cached content refresh failed</string>
@@ -200,7 +201,7 @@
     <string name="settings_web_data">Web data</string>
     <string name="preference_key_clear_departed_account_cache" translatable="false">clear_departed_account_cache</string>
     <string name="clear_departed_account_cache_title">Clear account cache when switching</string>
-    <string name="clear_departed_account_cache_summary">Clear account-specific favorites, searches and details when leaving an account. Keep shared data and downloads.</string>
+    <string name="clear_departed_account_cache_summary">Clear the previous account’s private cache when switching accounts. Shared data and downloads are kept.</string>
     <string name="account_cache_clear_before_switch_failed">Could not clear the previous account’s cache. The account was not switched.</string>
     <string name="account_cache_identity_history_full">Too many past API keys. Review duplicate accounts, enable account cache clearing, and switch away before trying again.</string>
 </resources>

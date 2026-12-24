@@ -5,8 +5,15 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 The catalog tool builds an independent feed from a validated full snapshot.
 The files in `data/` still supply the bundled catalog. A data pull request does
 not publish a runtime feed. Release builds use the signed NReader catalog feed
-by default. Debug builds keep using the legacy upstream feed unless a NReader
-feed is explicitly configured.
+by default. Debug builds use the same signed NReader catalog feed unless a
+different source is explicitly configured.
+
+The scheduled collection PR includes a per-type summary of observed rows,
+retained IDs missing from the latest API crawl, additions, renames, and count
+changes. Missing IDs remain in `data/tags.json`; they are reported for review
+and are never removed from a single crawl. Existing counts are updated only
+when the absolute change is greater than 10 percent of the prior count. The
+report also shows observed count changes that were held below that threshold.
 
 ## Catalog manifest v1
 
@@ -55,13 +62,12 @@ identity for the manifest; payload size and digest bind the downloaded bytes to
 that signed descriptor.
 
 The app build accepts the manifest URL through Gradle property
-`nreaderTagCatalogManifestUrl`. Its Release default is
+`nreaderTagCatalogManifestUrl`. Both Debug and Release default to
 `https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json`.
-Debug defaults to an empty NReader URL and continues checking the legacy
-upstream feed. An explicit property overrides the relevant default; an explicit
-empty value disables the NReader catalog feed. Because manifest v1 has no
-publisher signature, a build that configures either NReader manifest URL to a
-v1 `manifest.json` must also set `nreaderEnableUnsignedTagFeeds=true`.
+An explicit property overrides both defaults; an explicit empty value returns
+to the legacy upstream feed. Because manifest v1 has no publisher signature,
+a build that configures either NReader manifest URL to a v1 `manifest.json`
+must also set `nreaderEnableUnsignedTagFeeds=true`.
 
 The checked-in `Publish Tag Catalog Feed` workflow publishes the validated
 catalog to `feed/catalog/` on the public `main` branch. Release builds use this
@@ -76,6 +82,13 @@ the same commit. Translation feed changes also trigger a verification run; a
 run with no catalog or translation changes exits without creating a new commit.
 A feed update therefore needs only a normal `main` push that changes the
 catalog data, translation feed, or release tooling.
+
+The update workflow summary reports the collection revision and its pull
+request action. After that PR is merged to `main`, the signed-feed workflow
+reports catalog verification, signing, and publication outcomes, including the
+published commit when one was created. A failed stage fails its workflow run;
+configure GitHub Actions notifications for the repository to receive failure
+alerts. A successful PR merge alone does not mean the client feed was published.
 
 ## Preparing a release
 
@@ -131,10 +144,14 @@ manifest and rejects releases that omit an existing ID or change its type.
 
 The collector follows bounded pagination across all seven API categories,
 validates each row, and rejects duplicate IDs, type conflicts, short pages,
-or changing page totals. A crawl needs at least 50,000 rows and at least 90%
-of the prior snapshot's IDs in each category before it can propose changes.
-It retains omitted IDs, accepts canonical renames, and updates counts when
-they change by more than 10%. Count changes alone can advance the revision.
+or changing page totals. A crawl needs at least 50,000 rows. For each API
+category with at least 10 prior IDs, it must find at least 90% of those IDs.
+For a category with fewer than 10 prior IDs, it must find every prior ID
+with a nonzero count. Whenever a category has any prior IDs, at least one
+must still be present, even if all prior counts are zero.
+The collector retains and reports omitted IDs, accepts canonical renames,
+and updates counts when they change by more than 10%. Count changes alone can
+advance the revision.
 The collector uses connection and read-idle timeouts and checks elapsed
 time between body reads. Transient connection, read timeout, and interrupted
 response errors share the bounded retry budget with rate-limit and temporary

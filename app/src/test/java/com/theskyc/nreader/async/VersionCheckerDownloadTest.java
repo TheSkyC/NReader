@@ -128,6 +128,22 @@ public class VersionCheckerDownloadTest {
     }
 
     @Test
+    public void retryFromThePromptUsesPersistedReleaseAndClaimsOneTask() {
+        store.save(UpdateState.error("99.0.0", null, "download", 2L));
+        checker.startSelectedDownload("99.0.1");
+        assertEquals(UpdatePhase.ERROR, store.load().getPhase());
+
+        checker.startSelectedDownload("99.0.0");
+        UpdateDownloadRecord record = store.loadDownloadRecord();
+        assertNotNull(record);
+        assertEquals("http://127.0.0.1/update.apk", record.getUrl());
+        assertEquals(TEST_DIGEST, record.getSha256());
+
+        checker.startSelectedDownload("99.0.0");
+        assertEquals(record.getId(), store.loadDownloadRecord().getId());
+    }
+
+    @Test
     public void loopbackHttpDownloadDoesNotFollowRedirects() throws Exception {
         try (ServerSocket origin = new ServerSocket(0); ServerSocket destination = new ServerSocket(0)) {
             destination.setSoTimeout(1000);
@@ -151,9 +167,6 @@ public class VersionCheckerDownloadTest {
                 } catch (SocketTimeoutException expected) {
                     // The original request must not connect to the redirect destination.
                 }
-                Field clientField = UpdateDownloadWorker.class.getDeclaredField("CLIENT");
-                clientField.setAccessible(true);
-                assertFalse(((OkHttpClient) clientField.get(null)).followSslRedirects());
             } finally {
                 serverThread.join(5000L);
             }
@@ -340,17 +353,15 @@ public class VersionCheckerDownloadTest {
                 assertTrue(secondAccepted.await(5, TimeUnit.SECONDS));
                 String secondPath = store.load().getFilePath();
                 assertNotEquals(firstPath, secondPath);
-                Field clientField = UpdateDownloadWorker.class.getDeclaredField("CLIENT");
-                clientField.setAccessible(true);
-                OkHttpClient client = (OkHttpClient) clientField.get(null);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (client.dispatcher().runningCallsCount() != 1 && System.nanoTime() < deadline) {
+                while (UpdateDownloadManager.isActive(firstPath) && System.nanoTime() < deadline) {
                     Thread.sleep(10L);
                 }
-                assertEquals(1, client.dispatcher().runningCallsCount());
+                assertFalse(UpdateDownloadManager.isActive(firstPath));
+                assertTrue(UpdateDownloadManager.isActive(secondPath));
                 assertEquals(UpdatePhase.DOWNLOADING, store.load().getPhase());
                 assertEquals(secondPath, store.load().getFilePath());
-                assertTrue(!new File(firstPath).exists());
+                assertFalse(new File(firstPath).exists());
             } finally {
                 UpdateDownloadManager.cancel(controller.get());
                 releaseServer.countDown();

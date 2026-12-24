@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.webkit.CookieManager;
@@ -28,6 +29,7 @@ import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.settings.Global;
 import com.google.android.material.textfield.TextInputLayout;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -47,6 +49,65 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SettingsNavigationTest {
+    @Test
+    public void apiSettingsRestoreHistoryAcrossActivityRecreation() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        application.getSharedPreferences("api_version_check", 0).edit()
+            .putString("version", "2.0.0+fixture").putLong("checked_at", 1_700_000_000_000L).commit();
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_api");
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            controller.recreate();
+            Preference status = controller.get().fragment.findPreference("api_check_status");
+            Preference history = controller.get().fragment.findPreference("api_check_history");
+            assertNotNull(status);
+            assertNotNull(history);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while ((history.getSummary() == null || !history.getSummary().toString().contains("2.0.0+fixture"))
+                && System.nanoTime() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertTrue(history.getSummary().toString().contains("2.0.0+fixture"));
+            assertEquals(controller.get().getString(R.string.api_different), status.getSummary());
+        } finally {
+            application.getSharedPreferences("api_version_check", 0).edit().clear().commit();
+        }
+    }
+
+    @After
+    public void finishSettingsDatabaseWork() throws Exception {
+        SettingsTestSupport.awaitDatabaseWork();
+    }
+
+    @Test
+    public void screenCaptureProtectionDefaultsOffAndUpdatesOpenWindows() {
+        Application application = RuntimeEnvironment.getApplication();
+        application.getSharedPreferences("Settings", 0).edit().remove("secure_window").commit();
+        Global.initFromShared(application);
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_privacy");
+        try (ActivityController<SettingsActivity> first = Robolectric.buildActivity(SettingsActivity.class, intent).setup();
+             ActivityController<SettingsActivity> second = Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            SwitchPreferenceCompat preference = first.get().fragment.findPreference(
+                first.get().getString(R.string.preference_key_secure_window));
+            assertNotNull(preference);
+            assertFalse(preference.isChecked());
+            assertEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            preference.setChecked(true);
+            assertNotEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            assertNotEquals(0, second.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            first.recreate();
+            assertNotEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            first.get().fragment.<SwitchPreferenceCompat>findPreference(
+                first.get().getString(R.string.preference_key_secure_window)).setChecked(false);
+            assertEquals(0, first.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+            assertEquals(0, second.get().getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
+
     @Test
     public void readerWaitAppearsWithoutPrefetchActivity() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
@@ -311,6 +372,7 @@ public class SettingsNavigationTest {
             {"settings_screen_search", "preference_key_tag_display_language"},
             {"settings_screen_downloads", "preference_key_data_screen"},
             {"settings_screen_accounts", "preference_key_account_login"},
+            {"settings_screen_api", "api_check"},
             {"settings_screen_appearance", "preference_key_language"},
             {"settings_screen_privacy", "preference_key_has_credentials"},
             {"settings_screen_data", "preference_key_export"},
@@ -330,8 +392,8 @@ public class SettingsNavigationTest {
                          Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
                     assertEquals(section[0], child.get().fragment.getPreferenceScreen().getKey());
                     int resourceId = application.getResources().getIdentifier(section[1], "string", application.getPackageName());
-                    assertNotEquals(0, resourceId);
-                    Preference preference = child.get().fragment.findPreference(application.getString(resourceId));
+                    String preferenceKey = resourceId == 0 ? section[1] : application.getString(resourceId);
+                    Preference preference = child.get().fragment.findPreference(preferenceKey);
                     assertNotNull(section[1], preference);
                     assertEquals(screen.getTitle(), child.get().getSupportActionBar().getTitle());
                     if (section[0].equals("settings_screen_reader")) {
@@ -360,7 +422,7 @@ public class SettingsNavigationTest {
                     }
                     child.recreate();
                     assertEquals(section[0], child.get().fragment.getPreferenceScreen().getKey());
-                    assertNotNull(child.get().fragment.findPreference(application.getString(resourceId)));
+                    assertNotNull(child.get().fragment.findPreference(preferenceKey));
                 }
             }
             assertFalse(application.getSharedPreferences("Settings", 0).getBoolean("change_page_buttons", true));
@@ -621,7 +683,7 @@ public class SettingsNavigationTest {
             choices.performItemClick(choices.getChildAt(1), 1, choices.getItemIdAtPosition(1));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertEquals("500", application.getSharedPreferences("Settings", 0).getString(limitKey, null));
-            assertEquals(activity.getString(R.string.summary_gallery_detail_limit, "500"),
+            assertEquals(activity.getString(R.string.summary_gallery_detail_limit, "500 records"),
                 limit.getSummary().toString());
             Preference clear = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_clear));
             Preference usage = activity.fragment.findPreference(application.getString(R.string.preference_key_gallery_detail_usage));

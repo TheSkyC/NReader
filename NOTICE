@@ -18,6 +18,7 @@ Modifications by TheSkyC in 2026:
 - Allow screenshots and screen recording; remove the multitasking privacy toggle
   (original local commit 5084b77d0d9e11c85147220880477201a22e905f,
   replayed after NReader initialization).
+- Add optional screen capture protection, disabled by default.
 - Rename the project, application labels, APKs, storage directory, and user agent
   to NReader; give the installed application its own application ID.
 - Start the independent NReader version sequence at 1.0.0.
@@ -36,6 +37,9 @@ This NOTICE is informational and does not alter any license terms.
 NReader includes ICU4J 77.1 and a reduced set of its Unicode data files.
 The ICU license and third-party notices are in third_party/icu/LICENSE and
 are distributed with the application as LICENSE-ICU.txt.
+
+NReader includes PdfBox-Android, based on Apache PDFBox, distributed under
+the Apache License 2.0. See LICENSE for the full license text.
 
 Third-party artwork: Tabler Flags
 https://github.com/tabler/tabler-flags

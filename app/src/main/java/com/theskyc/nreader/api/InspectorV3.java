@@ -59,6 +59,7 @@ import okio.BufferedSource;
 
 public class InspectorV3 extends Thread implements Parcelable {
     private static final long MAX_LIST_RESPONSE_BYTES = 1024L * 1024L;
+    private static final long MAX_DETAIL_RESPONSE_BYTES = 2L * 1024L * 1024L;
     public static final Creator<InspectorV3> CREATOR = new Creator<>() {
         @Override
         public InspectorV3 createFromParcel(Parcel in) {
@@ -89,6 +90,16 @@ public class InspectorV3 extends Thread implements Parcelable {
     private int responseCode;
     private String retryAfter;
     private volatile okhttp3.Call activeCall;
+    private final java.util.concurrent.atomic.AtomicBoolean networkExchangeStarted = new java.util.concurrent.atomic.AtomicBoolean();
+    private boolean trackNetworkExchanges;
+
+    public void trackNetworkExchanges() {
+        trackNetworkExchanges = true;
+    }
+
+    public boolean hasStartedNetworkExchange() {
+        return networkExchangeStarted.get();
+    }
     @Nullable private volatile ListRequestCoalescer.Lease listRequestLease;
     @Nullable private volatile Runnable listRequestJoinedCallback;
     private volatile boolean canceled;
@@ -268,6 +279,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     public static InspectorV3 tagInspector(Context context, Tag tag, int page, SortType sortType, InspectorResponse response) {
+        tag = new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.DEFAULT);
         if (Global.isOnlyTag())
             return searchInspector(context, null, Collections.singleton(tag), page, sortType, null, response);
         return buildSearch(context, null, null, tag, page, sortType, null, response, false, null);
@@ -293,7 +305,9 @@ public class InspectorV3 extends Thread implements Parcelable {
         inspector.submittedSearch = submittedSearch;
         inspector.custom = tags != null;
         inspector.tags = inspector.custom ? new HashSet<>(tags) : getDefaultTags();
-        inspector.tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
+        if (!submittedSearch && inspector.custom) {
+            inspector.tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
+        }
         if (accountSelection != null) {
             inspector.applyAccountTags(accountSelection.scope, accountSelection.tags);
         } else if (!submittedSearch && !inspector.custom) {
@@ -325,6 +339,21 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public boolean isAccountTagScopeCurrent() {
         return !accountTagSelectionMissing && (accountTagScope == null || accountTagScope.isCurrent());
+    }
+
+    public boolean excludesTag(@Nullable Tag target) {
+        if (target == null || !isSiteQueryTag(target)) return false;
+        for (Tag tag : tags)
+            if (isSiteQueryTag(tag) && tag.equals(target) && tag.getStatus() == TagStatus.AVOIDED) return true;
+        return false;
+    }
+
+    public ArrayList<Tag> copyPortableTags() {
+        ArrayList<Tag> copy = new ArrayList<>();
+        for (Tag tag : tagsWithoutAccount == null ? tags : tagsWithoutAccount)
+            if (isSiteQueryTag(tag))
+                copy.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
+        return copy;
     }
 
     public void requireAccountTagFallback() {
@@ -454,10 +483,17 @@ public class InspectorV3 extends Thread implements Parcelable {
         dest.writeParcelable(ranges, flags);
     }
 
-    public String getSearchTitle() {
-        //triggered only when in searchMode
-        if (!query.isEmpty()) return query;
-        return withoutAccountTags().url.replace(Utility.getBaseUrl() + "api/v2/search?query=", "").replace('+', ' ');
+    public String getSearchQuery() {
+        return query;
+    }
+
+    @Nullable
+    public Ranges getSearchRanges() {
+        return ranges == null ? null : new Ranges(ranges);
+    }
+
+    public boolean hasCurrentAccountTagScope() {
+        return accountTagScope != null && isAccountTagScopeCurrent();
     }
 
     public void initialize(Context context, InspectorResponse response) {
@@ -500,7 +536,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         }
     }
 
-    private static boolean isSiteQueryTag(Tag tag) {
+    public static boolean isSiteQueryTag(Tag tag) {
         return tag != null && tag.getType() != null && tag.getType().getId() > 0
             && TagCatalog.isCanonicalName(tag.getName());
     }
@@ -597,7 +633,14 @@ public class InspectorV3 extends Thread implements Parcelable {
             }
         }
 
-        okhttp3.Call call = Global.getClient(requestContext).newCall(builder.build());
+        okhttp3.OkHttpClient client = Global.getClient(requestContext);
+        if (trackNetworkExchanges) {
+            client = client.newBuilder().addNetworkInterceptor(chain -> {
+                networkExchangeStarted.set(true);
+                return chain.proceed(chain.request());
+            }).build();
+        }
+        okhttp3.Call call = client.newCall(builder.build());
         activeCall = call;
         if (canceled) call.cancel();
         try (Response response = call.execute()) {
@@ -614,8 +657,12 @@ public class InspectorV3 extends Thread implements Parcelable {
     private String readResponseBody(Response response) throws IOException {
         ResponseBody body = response.body();
         if (body == null) throw new IOException("API response body is unavailable");
-        if (requestType != ApiRequestType.FAVORITE && !isCacheableListRequest(requestType))
-            return body.string();
+        return readApiResponseBody(requestType, body);
+    }
+
+    static String readApiResponseBody(ApiRequestType requestType, ResponseBody body) throws IOException {
+        if (requestType.isSingle())
+            return readBoundedResponse(body, MAX_DETAIL_RESPONSE_BYTES, "Gallery detail response");
         return readBoundedListResponse(body);
     }
 
@@ -626,13 +673,17 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     private static String readBoundedListResponse(ResponseBody body) throws IOException {
-        if (body.contentLength() > MAX_LIST_RESPONSE_BYTES)
-            throw new IOException("List response exceeds the supported size limit");
+        return readBoundedResponse(body, MAX_LIST_RESPONSE_BYTES, "List response");
+    }
+
+    private static String readBoundedResponse(ResponseBody body, long maxBytes, String responseType)
+        throws IOException {
+        if (body.contentLength() > maxBytes)
+            throw new IOException(responseType + " exceeds the supported size limit");
 
         BufferedSource source = body.source();
-        if (source.request(MAX_LIST_RESPONSE_BYTES + 1)
-            && source.getBuffer().size() > MAX_LIST_RESPONSE_BYTES)
-            throw new IOException("List response exceeds the supported size limit");
+        if (source.request(maxBytes + 1) && source.getBuffer().size() > maxBytes)
+            throw new IOException(responseType + " exceeds the supported size limit");
         return ResponseBody.create(body.contentType(), source.getBuffer().readByteArray()).string();
     }
 
@@ -657,10 +708,15 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (requestType.isSingle()) doSingleV2();
             else doSearchV2();
         } catch (JSONException e) {
-            LogUtility.e("JSON parse error: " + e.getMessage(), e);
+            LogUtility.e("JSON parse error: " + e.getClass().getSimpleName());
             throw new InvalidResponseException();
         }
         jsonResponse = null;
+    }
+
+    private void ensureRequestCurrent() throws IOException {
+        if (canceled || !resultCurrent.getAsBoolean())
+            throw new IOException("API operation expired");
     }
 
     @Override
@@ -687,7 +743,10 @@ public class InspectorV3 extends Thread implements Parcelable {
             else if (isCacheableListRequest(requestType)) loadSearchPageCache();
             deliverCachedSearchPage();
             favoriteCacheHit = false;
-            if (!createDocument()) throw new IOException("API request failed: HTTP " + responseCode);
+            if (!createDocument()) {
+                if (responseCode == 429) throw new ApiRateLimitException(retryAfter);
+                throw new IOException("API request failed: HTTP " + responseCode);
+            }
             String favoriteResponseForCache = requestType == ApiRequestType.FAVORITE ? jsonResponse : null;
             String searchResponseForCache = isCacheableListRequest(requestType) ? jsonResponse : null;
             String detailResponseForCache = galleryDetailRequest == null ? null : jsonResponse;
@@ -741,7 +800,7 @@ public class InspectorV3 extends Thread implements Parcelable {
                     hydrateRelatedTags(related);
                     if (!canceled && resultCurrent.getAsBoolean() && isFavoriteIdentityCurrent())
                         deferredRelatedResponse.accept(related);
-                } catch (RuntimeException error) {
+                } catch (IOException | RuntimeException error) {
                     if (!canceled) LogUtility.w("Unable to prepare related galleries", error);
                 }
             }
@@ -1024,13 +1083,17 @@ public class InspectorV3 extends Thread implements Parcelable {
 
         // Random endpoint returns only {"id": N} — fetch full gallery detail
         if (!v2.has("title") && v2.has("id")) {
+            ensureRequestCurrent();
             int galleryId = v2.getInt("id");
             String detailUrl = Utility.getBaseUrl() + "api/v2/galleries/" + galleryId + "?include=related,favorite";
             okhttp3.Call call = Global.getClient(context.get()).newCall(new Request.Builder().url(detailUrl).build());
             activeCall = call;
             if (canceled) call.cancel();
             try (Response resp = call.execute()) {
-                String body = resp.body().string();
+                ensureRequestCurrent();
+                ResponseBody detailBody = resp.body();
+                if (detailBody == null) throw new IOException("Gallery detail response body is unavailable");
+                String body = readBoundedResponse(detailBody, MAX_DETAIL_RESPONSE_BYTES, "Gallery detail response");
                 if (resp.code() != HttpURLConnection.HTTP_OK) return;
                 v2 = new JSONObject(body);
             } finally {
@@ -1069,7 +1132,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         return result;
     }
 
-    private void hydrateRelatedTags(List<SimpleGallery> related) {
+    private void hydrateRelatedTags(List<SimpleGallery> related) throws IOException {
         Set<Integer> missingIds = new LinkedHashSet<>();
         for (SimpleGallery gallery : related) missingIds.addAll(gallery.getTagIds());
         if (missingIds.isEmpty() || context.get() == null) return;
@@ -1077,7 +1140,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         ArrayList<Integer> batch = new ArrayList<>(100);
         ArrayList<Tag> fetched = new ArrayList<>();
         for (int id : missingIds) {
-            if (canceled) return;
+            ensureRequestCurrent();
             batch.add(id);
             if (batch.size() == 100) {
                 fetchTagBatch(batch, fetched);
@@ -1088,8 +1151,8 @@ public class InspectorV3 extends Thread implements Parcelable {
         for (SimpleGallery gallery : related) gallery.replaceTagsFromLookup(fetched);
     }
 
-    private void fetchTagBatch(List<Integer> ids, List<Tag> destination) {
-        if (canceled) return;
+    private void fetchTagBatch(List<Integer> ids, List<Tag> destination) throws IOException {
+        ensureRequestCurrent();
         StringBuilder query = new StringBuilder();
         for (int id : ids) {
             if (query.length() > 0) query.append(',');
@@ -1100,11 +1163,13 @@ public class InspectorV3 extends Thread implements Parcelable {
         activeCall = call;
         if (canceled) call.cancel();
         try (Response response = call.execute()) {
+            ensureRequestCurrent();
             if (!response.isSuccessful() || response.body() == null) {
                 LogUtility.w("Unable to load related gallery tags: HTTP " + response.code());
                 return;
             }
-            JSONArray tags = new JSONArray(response.body().string());
+            JSONArray tags = new JSONArray(readBoundedResponse(response.body(), MAX_LIST_RESPONSE_BYTES,
+                "Tag ID response"));
             for (int i = 0; i < tags.length(); i++) {
                 JSONObject json = tags.getJSONObject(i);
                 Tag tag = new Tag(json.getString("name"), json.optInt("count"), json.getInt("id"),
@@ -1113,7 +1178,9 @@ public class InspectorV3 extends Thread implements Parcelable {
                 destination.add(tag);
             }
         } catch (IOException | JSONException e) {
-            if (!canceled) LogUtility.w("Unable to load missing related gallery tags", e);
+            if (!canceled && resultCurrent.getAsBoolean())
+                LogUtility.w("Unable to load missing related gallery tags", e);
+            if (!canceled && !resultCurrent.getAsBoolean()) throw new IOException("API operation expired");
         } finally {
             activeCall = null;
         }
@@ -1238,7 +1305,7 @@ public class InspectorV3 extends Thread implements Parcelable {
 
         @Override
         public void onFailure(Exception e) {
-            LogUtility.e(e.getLocalizedMessage(), e);
+            LogUtility.e("Inspector request failed: " + e.getClass().getSimpleName());
         }
     }
 }

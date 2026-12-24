@@ -17,8 +17,12 @@ import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.settings.AuthSessionStore;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
 import java.util.ArrayList;
@@ -40,6 +44,7 @@ public class HistoryActivity extends BaseActivity {
     private GalleryDetailRequests.Subscription metadataRequest;
     private boolean metadataLoading;
     private boolean historyCleared;
+    private long historyGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +60,7 @@ public class HistoryActivity extends BaseActivity {
         recycler = findViewById(R.id.recycler);
         masterLayout = findViewById(R.id.master_layout);
         adapter = new ListAdapter(this);
+        historyGeneration = Queries.HistoryTable.generation();
         adapter.addGalleries(new ArrayList<>(Queries.HistoryTable.getHistory()));
         adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
             @Override
@@ -100,7 +106,7 @@ public class HistoryActivity extends BaseActivity {
     }
 
     public void resolveMetadata(SimpleGallery gallery) {
-        if (historyCleared || gallery.getId() <= 0 || Global.getDownloadPolicy() == Global.DataUsageType.NONE
+        if (historyCleared || gallery.getId() <= 0 || gallery.hasCompleteHistoryMetadata()
             || !requestedMetadata.add(gallery.getId())) return;
         pendingMetadata.add(gallery);
         loadNextMetadata();
@@ -111,29 +117,80 @@ public class HistoryActivity extends BaseActivity {
         SimpleGallery target = pendingMetadata.poll();
         if (target == null) return;
         metadataLoading = true;
+        long identityGeneration = AuthStore.identityGeneration();
+        long mirrorGeneration = Global.getMirrorGeneration();
+        String source = Utility.getBaseUrl();
+        java.util.function.BooleanSupplier current = () -> identityGeneration >= 0
+            && identityGeneration == AuthStore.identityGeneration() && mirrorGeneration == Global.getMirrorGeneration()
+            && source.equals(Utility.getBaseUrl());
+        new Thread(() -> {
+            String identity = AuthStore.activeIdentity(getApplicationContext());
+            GalleryDetailCacheStore.Request read = GalleryDetailCacheStore.beginRead(source, identity, target.getId());
+            SimpleGallery cached = null;
+            if (current.getAsBoolean() && (identity != null
+                || (!AuthSessionStore.hasStoredSession(this) && !AuthStore.hasCredentials(this)))) {
+                try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(getApplicationContext())) {
+                    GalleryDetailCacheStore.CachedDetail detail = store.load(read, System.currentTimeMillis());
+                    if (detail != null) cached = Gallery.fromCachedDetail(this, detail.payload).toSimpleGallery();
+                } catch (java.io.IOException | RuntimeException error) {
+                    LogUtility.w("Unable to read cached history metadata", error);
+                }
+            }
+            SimpleGallery result = cached;
+            runOnUiThread(() -> {
+                if (historyCleared || isFinishing() || isDestroyed()) return;
+                if (!current.getAsBoolean()) {
+                    finishMetadata();
+                } else {
+                    if (result != null && GalleryDetailCacheStore.canDeliverCached(read)) applyMetadata(target, result);
+                    if (!target.hasCompleteHistoryMetadata() && Global.getDownloadPolicy() != Global.DataUsageType.NONE)
+                        loadNetworkMetadata(target, current);
+                    else finishMetadata();
+                }
+            });
+        }, "history-metadata-cache").start();
+    }
+
+    private void loadNetworkMetadata(SimpleGallery target, java.util.function.BooleanSupplier current) {
         metadataRequest = GalleryDetailRequests.open(this, target.getId(), new GalleryDetailRequests.Callback() {
+            @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
+                                             java.util.function.BooleanSupplier valid) {
+                accept(galleries, () -> current.getAsBoolean() && valid.getAsBoolean());
+            }
+
             @Override public void onSuccess(List<GenericGallery> galleries) {
+                accept(galleries, current);
+            }
+
+            private void accept(List<GenericGallery> galleries, java.util.function.BooleanSupplier valid) {
                 if (galleries.size() != 1 || !(galleries.get(0) instanceof Gallery)
                     || galleries.get(0).getId() != target.getId()) return;
                 SimpleGallery resolved = ((Gallery) galleries.get(0)).toSimpleGallery();
                 runOnUiThread(() -> {
-                    if (historyCleared || isFinishing() || isDestroyed()) return;
-                    target.applyHistoryMetadata(resolved);
-                    Queries.HistoryTable.updateMetadata(resolved);
-                    adapter.updateColor(target.getId());
+                    if (valid.getAsBoolean()) applyMetadata(target, resolved);
                 });
             }
 
             @Override public void onRelated(List<SimpleGallery> related) { }
             @Override public void onFailure(Exception error) { }
             @Override public void onEnd() {
-                runOnUiThread(() -> {
-                    metadataRequest = null;
-                    metadataLoading = false;
-                    loadNextMetadata();
-                });
+                runOnUiThread(HistoryActivity.this::finishMetadata);
             }
         });
+    }
+
+    private void applyMetadata(SimpleGallery target, SimpleGallery resolved) {
+        if (historyCleared || isFinishing() || isDestroyed()) return;
+        if (Queries.HistoryTable.updateMetadata(resolved, historyGeneration, target.getHistoryOpenedAt())) {
+            target.applyHistoryMetadata(resolved);
+            adapter.updateColor(target.getId());
+        }
+    }
+
+    private void finishMetadata() {
+        metadataRequest = null;
+        metadataLoading = false;
+        loadNextMetadata();
     }
 
     @Override

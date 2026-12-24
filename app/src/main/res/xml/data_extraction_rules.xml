@@ -17,6 +17,7 @@
         <exclude domain="sharedpref" path="UpdateState.xml" />
         <exclude domain="sharedpref" path="UpdateReminder.xml" />
         <exclude domain="sharedpref" path="UpdateNotification.xml" />
+        <exclude domain="sharedpref" path="Onboarding.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="Auth.xml" />
@@ -34,5 +35,6 @@
         <exclude domain="sharedpref" path="UpdateState.xml" />
         <exclude domain="sharedpref" path="UpdateReminder.xml" />
         <exclude domain="sharedpref" path="UpdateNotification.xml" />
+        <exclude domain="sharedpref" path="Onboarding.xml" />
     </device-transfer>
 </data-extraction-rules>

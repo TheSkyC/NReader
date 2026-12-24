@@ -3,20 +3,15 @@ package com.theskyc.nreader.api.comments;
 
 import android.content.Context;
 import android.util.JsonReader;
-import android.util.JsonToken;
-
-import com.theskyc.nreader.CommentActivity;
-import com.theskyc.nreader.adapters.CommentAdapter;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 import okhttp3.Request;
 import okhttp3.OkHttpClient;
@@ -24,16 +19,12 @@ import okhttp3.Call;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-public class CommentsFetcher extends Thread {
+public class CommentsFetcher {
     private static final int MAX_PAGE = 2000;
     private static final int COMMENTS_PER_PAGE = 50;
     private static final long MAX_RESPONSE_BYTES = 2L * 1024 * 1024;
-    private final int id;
-    private final CommentActivity commentActivity;
-    private final List<Comment> comments = new ArrayList<>();
-
     public interface Callback {
-        void onResult(List<Comment> comments, int pages, boolean success);
+        void onResult(List<Comment> comments, int pages, boolean success, ApiRateLimitException rateLimit);
     }
 
     public static final class RequestHandle {
@@ -68,11 +59,11 @@ public class CommentsFetcher extends Thread {
             return canceled;
         }
 
-        private synchronized void complete(List<Comment> result, int pages, boolean success) {
+        private synchronized void complete(List<Comment> result, int pages, boolean success, ApiRateLimitException rateLimit) {
             call = null;
             Callback recipient = callback;
             callback = null;
-            if (recipient != null) recipient.onResult(result, pages, success);
+            if (recipient != null) recipient.onResult(result, pages, success, rateLimit);
         }
     }
 
@@ -86,11 +77,13 @@ public class CommentsFetcher extends Thread {
         new Thread(() -> {
             List<Comment> result = new ArrayList<>();
             boolean success = false;
+            ApiRateLimitException rateLimit = null;
             int pages = 0;
             try {
                 Call call = (client == null ? Global.getClient(context) : client).newCall(createRequest(id, page));
                 if (!handle.attach(call)) return;
                 try (Response response = call.execute()) {
+                    if (response.code() == 429) throw new ApiRateLimitException(response.header("Retry-After"));
                     ResponseBody body = response.body();
                     if (!response.isSuccessful() || body == null) throw new IOException("Comment request failed");
                     if (body.contentLength() > MAX_RESPONSE_BYTES || body.source().request(MAX_RESPONSE_BYTES + 1))
@@ -100,11 +93,14 @@ public class CommentsFetcher extends Thread {
                     }
                     success = true;
                 }
+            } catch (ApiRateLimitException e) {
+                rateLimit = e;
+                result.clear();
             } catch (IOException | RuntimeException e) {
                 if (!handle.isCanceled()) LogUtility.w("Failed to load comments", e);
                 result.clear();
             }
-            handle.complete(result, pages, success);
+            handle.complete(result, pages, success, rateLimit);
         }).start();
         return handle;
     }
@@ -143,40 +139,4 @@ public class CommentsFetcher extends Thread {
         return pages;
     }
 
-    public CommentsFetcher(CommentActivity commentActivity, int id) {
-        this.id = id;
-        this.commentActivity = commentActivity;
-    }
-
-    @Override
-    public void run() {
-        populateComments();
-        postResult();
-    }
-
-    private void postResult() {
-        CommentAdapter commentAdapter = new CommentAdapter(commentActivity, comments);
-        commentActivity.setAdapter(commentAdapter);
-        commentActivity.runOnUiThread(() -> {
-            commentActivity.getRecycler().setAdapter(commentAdapter);
-            commentActivity.getRefresher().setRefreshing(false);
-        });
-    }
-
-    private void populateComments() {
-        String url = String.format(Locale.US, Utility.getApiBaseUrl() + "galleries/%d/comments", id);
-        try (Response response = Objects.requireNonNull(Global.getClient()).newCall(new Request.Builder().url(url).build()).execute()) {
-
-            ResponseBody body = response.body();
-            try (JsonReader reader = new JsonReader(new InputStreamReader(body.byteStream()))) {
-                if(reader.peek() == JsonToken.BEGIN_ARRAY) {
-                    reader.beginArray();
-                    while (reader.hasNext())
-                        comments.add(new Comment(reader));
-                }
-            }
-        } catch (NullPointerException | IOException e) {
-            LogUtility.w("Error getting comments", e);
-        }
-    }
 }

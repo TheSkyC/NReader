@@ -24,7 +24,9 @@
     <string name="settings_appearance">Appearance and language</string>
     <string name="settings_appearance_summary">Theme and app language</string>
     <string name="settings_privacy">Privacy and security</string>
-    <string name="settings_privacy_summary">Account cache, device authentication and launcher disguise</string>
+    <string name="secure_window_title">Block screen capture</string>
+    <string name="secure_window_summary">Block screenshots and screen recording. Hide this app’s preview in Recent apps.</string>
+    <string name="settings_privacy_summary">Screen protection, account cache, app unlock, and disguise</string>
     <string name="settings_data_maintenance">Data and maintenance</string>
     <string name="settings_data_summary">Backups, cache and compatibility</string>
     <string name="settings_backup">Backup and restore</string>
@@ -33,9 +35,9 @@
     <string name="settings_about">About and updates</string>
     <string name="settings_about_summary">Updates, support and licenses</string>
     <string name="settings_support">Support and diagnostics</string>
-    <string name="settings_popular_tags">Popular tags in advanced search</string>
+    <string name="settings_popular_tags">Suggested tags per category</string>
     <string name="settings_tag_language_packs">Tag language packs</string>
     <string name="settings_clear_web_cookies">Clear web cookies</string>
     <string name="settings_clear_web_cookies_summary">Clears cookies stored by the embedded web browser. Website verification may be required again.</string>
-    <string name="settings_account_tags_unavailable">Sign in with an account session to use account tag preferences.</string>
+    <string name="settings_account_tags_unavailable">Sign in or add an API key to use your account’s tag preferences.</string>
 </resources>

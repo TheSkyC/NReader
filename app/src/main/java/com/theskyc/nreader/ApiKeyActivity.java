@@ -9,7 +9,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,7 +16,11 @@ import androidx.appcompat.widget.Toolbar;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
+import com.theskyc.nreader.api.ApiRateLimiter;
+import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.loginapi.User;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AccountRuntime;
@@ -49,6 +52,7 @@ public class ApiKeyActivity extends GeneralActivity {
     public static final String EXTRA_ACCOUNT_ID = "account_id";
 
     private TextView statusText;
+    private TextView validationError;
     private LinearLayout inputGroup;
     private EditText apiKeyInput;
     private TextInputLayout apiKeyInputLayout;
@@ -80,6 +84,7 @@ public class ApiKeyActivity extends GeneralActivity {
         getSupportActionBar().setDisplayShowTitleEnabled(true);
 
         statusText = findViewById(R.id.api_key_status_text);
+        validationError = findViewById(R.id.api_key_validation_error);
         inputGroup = findViewById(R.id.api_key_input_group);
         apiKeyInputLayout = findViewById(R.id.api_key_input_layout);
         apiKeyInput = findViewById(R.id.api_key_input);
@@ -88,6 +93,7 @@ public class ApiKeyActivity extends GeneralActivity {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
                 if (!updatingKey) keyEdited = true;
+                if (!updatingKey) validationError.setVisibility(View.GONE);
                 if (apiKeyInputLayout.isErrorEnabled()) {
                     apiKeyInputLayout.setError(null);
                     apiKeyInputLayout.setErrorEnabled(false);
@@ -200,13 +206,15 @@ public class ApiKeyActivity extends GeneralActivity {
                 if (isFinishing() || isDestroyed()) return;
                 setLoading(false);
                 if (error != null) {
-                    Toast.makeText(this, AccountRuntime.errorMessage(error), Toast.LENGTH_SHORT).show();
+                    showAccountFeedback(getString(AccountRuntime.errorMessage(error)), FeedbackMessage.Category.ERROR,
+                        "api-key-remove", 4500, false);
                     return;
                 }
                 Login.updateUser(null);
                 apiKeyInput.setText("");
                 loadSavedApiKey();
-                Toast.makeText(this, R.string.login_api_key_removed, Toast.LENGTH_SHORT).show();
+                showAccountFeedback(getString(R.string.login_api_key_removed), FeedbackMessage.Category.SUCCESS,
+                    "api-key-remove", 2800, false);
             });
             return;
         }
@@ -215,10 +223,12 @@ public class ApiKeyActivity extends GeneralActivity {
         apiKeyInput.setText("");
         clearApiKey.setEnabled(false);
         updateStatusMessage(getStatusMessage());
-        Toast.makeText(this, R.string.login_api_key_removed, Toast.LENGTH_SHORT).show();
+        showAccountFeedback(getString(R.string.login_api_key_removed), FeedbackMessage.Category.SUCCESS,
+            "api-key-remove", 2800, false);
     }
 
     private void validateAndSaveApiKey() {
+        validationError.setVisibility(View.GONE);
         String apiKey = apiKeyInput.getText().toString().trim();
         if (apiKey.isEmpty()) {
             apiKeyInputLayout.setError(getString(R.string.login_api_key_empty));
@@ -232,7 +242,8 @@ public class ApiKeyActivity extends GeneralActivity {
         long generation = repository == null ? -1 : repository.identityGeneration();
         if (repository != null && generation < 0) {
             setLoading(false);
-            Toast.makeText(this, R.string.account_storage_error, Toast.LENGTH_SHORT).show();
+            showAccountFeedback(getString(R.string.account_storage_error), FeedbackMessage.Category.ERROR,
+                "account-storage", 4500, false);
             return;
         }
         Request request = new Request.Builder()
@@ -248,11 +259,14 @@ public class ApiKeyActivity extends GeneralActivity {
                 validationCall.compareAndSet(call, null);
                 validationState.compareAndSet(1, 0);
                 if (stopped.get()) return;
-                LogUtility.e("API key validation failed", e);
+                String rateLimitMessage = e instanceof ApiRateLimitException
+                    ? rateLimitMessage(((ApiRateLimitException) e).getRetryAfterMillis()) : null;
+                if (rateLimitMessage == null) LogUtility.e("API key validation failed", e);
                 runOnUiThread(() -> {
                     if (stopped.get() || isFinishing() || isDestroyed()) return;
                     setLoading(false);
-                    Toast.makeText(ApiKeyActivity.this, R.string.unable_to_connect_to_the_site, Toast.LENGTH_SHORT).show();
+                    if (rateLimitMessage == null) showValidationError(R.string.unable_to_connect_to_the_site);
+                    else showValidationError(rateLimitMessage);
                 });
             }
 
@@ -277,10 +291,11 @@ public class ApiKeyActivity extends GeneralActivity {
                                 runOnUiThread(() -> {
                                     if (isFinishing() || isDestroyed()) return;
                                     setLoading(false);
-                                    Toast.makeText(ApiKeyActivity.this,
+                                    showAccountFeedback(
                                         exception instanceof com.theskyc.nreader.settings.AuthSessionStore.AccountMismatchException
-                                            ? R.string.account_identity_unconfirmed : AccountRuntime.errorMessage(exception),
-                                        Toast.LENGTH_LONG).show();
+                                            ? getString(R.string.account_identity_unconfirmed)
+                                            : getString(AccountRuntime.errorMessage(exception)),
+                                        FeedbackMessage.Category.ERROR, "api-key-save", 5000, false);
                                 });
                                 return;
                             }
@@ -290,7 +305,8 @@ public class ApiKeyActivity extends GeneralActivity {
                         runOnUiThread(() -> {
                             if (stopped.get() || isFinishing() || isDestroyed()) return;
                             setLoading(false);
-                            Toast.makeText(ApiKeyActivity.this, R.string.login_api_key_saved, Toast.LENGTH_SHORT).show();
+                            showAccountFeedback(getString(R.string.login_api_key_saved),
+                                FeedbackMessage.Category.SUCCESS, "api-key-saved", 3000, true);
                             finish();
                         });
                         return;
@@ -300,16 +316,60 @@ public class ApiKeyActivity extends GeneralActivity {
                     validationState.compareAndSet(1, 0);
                     int errorMessage = response.code() == 401 || response.code() == 403
                         ? R.string.login_api_key_invalid : R.string.unable_to_connect_to_the_site;
+                    String rateLimitMessage = null;
+                    if (response.code() == 429) {
+                        long wait = ApiRateLimiter.parseRetryAfter(response.header("Retry-After"),
+                            System.currentTimeMillis());
+                        rateLimitMessage = rateLimitMessage(wait);
+                    }
+                    String finalRateLimitMessage = rateLimitMessage;
                     runOnUiThread(() -> {
                         if (stopped.get() || isFinishing() || isDestroyed()) return;
                         setLoading(false);
-                        Toast.makeText(ApiKeyActivity.this, errorMessage, Toast.LENGTH_SHORT).show();
+                        if (finalRateLimitMessage == null) showValidationError(errorMessage);
+                        else showValidationError(finalRateLimitMessage);
                     });
                 } finally {
                     validationCall.compareAndSet(call, null);
                 }
             }
         });
+    }
+
+    private void showValidationError(int message) {
+        showValidationError(getString(message));
+    }
+
+    @NonNull private String rateLimitMessage(long retryAfterMillis) {
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            long now = System.currentTimeMillis();
+            long retryAt = retryAfterMillis > Long.MAX_VALUE - now
+                ? Long.MAX_VALUE : now + retryAfterMillis;
+            String time = android.text.format.DateUtils.formatDateTime(this,
+                retryAt, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
+    }
+
+    private void showValidationError(@NonNull CharSequence message) {
+        validationError.setText(message);
+        validationError.setVisibility(View.VISIBLE);
+        validationError.post(() -> {
+            if (validationError.getVisibility() == View.VISIBLE) {
+                validationError.requestRectangleOnScreen(
+                    new android.graphics.Rect(0, 0, validationError.getWidth(), validationError.getHeight()));
+            }
+        });
+    }
+
+    private void showAccountFeedback(String text, FeedbackMessage.Category category,
+            String key, long lifetimeMillis, boolean deliverAfterNavigation) {
+        FeedbackCenter.show(this, new FeedbackMessage(text, category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            key, lifetimeMillis, deliverAfterNavigation, null, null));
     }
 
     @Nullable private static User readValidatedProfile(@NonNull Response response) {

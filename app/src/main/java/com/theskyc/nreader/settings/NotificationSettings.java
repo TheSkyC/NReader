@@ -27,7 +27,7 @@ public class NotificationSettings {
         this.notificationManager = notificationManager;
     }
 
-    public static int getNotificationId() {
+    public static synchronized int getNotificationId() {
         return notificationId++;
     }
 

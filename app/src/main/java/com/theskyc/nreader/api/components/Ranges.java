@@ -30,6 +30,15 @@ public class Ranges implements Parcelable {
     public Ranges() {
     }
 
+    public Ranges(Ranges ranges) {
+        fromPage = ranges.fromPage;
+        toPage = ranges.toPage;
+        fromDate = ranges.fromDate;
+        toDate = ranges.toDate;
+        fromDateUnit = ranges.fromDateUnit;
+        toDateUnit = ranges.toDateUnit;
+    }
+
     protected Ranges(Parcel in) {
         int date;
         fromPage = in.readInt();

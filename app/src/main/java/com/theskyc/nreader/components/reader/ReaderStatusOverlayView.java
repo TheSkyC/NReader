@@ -325,11 +325,14 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         int safeBottom = Math.max(safeTop, getHeight() - safeInsets.bottom - edge);
         int availableWidth = Math.max(0, safeRight - safeLeft);
         for (View item : itemViews) {
-            if (item instanceof LinearLayout) item.setMinimumWidth(Math.min(dp(28), availableWidth));
-            if (item instanceof TextView) ((TextView) item).setMaxWidth(availableWidth);
-            if (item == timeItem) timeText.setMaxWidth(availableWidth);
-            if (item == batteryItem) batteryText.setMaxWidth(Math.max(0, availableWidth - dp(24)));
-            if (item == progressItem) progressText.setMaxWidth(availableWidth);
+            int minimumWidth = Math.min(dp(28), availableWidth);
+            if (item instanceof LinearLayout && item.getMinimumWidth() != minimumWidth) {
+                item.setMinimumWidth(minimumWidth);
+            }
+            if (item instanceof TextView) setMaxWidthIfChanged((TextView) item, availableWidth);
+            if (item == timeItem) setMaxWidthIfChanged(timeText, availableWidth);
+            if (item == batteryItem) setMaxWidthIfChanged(batteryText, Math.max(0, availableWidth - dp(24)));
+            if (item == progressItem) setMaxWidthIfChanged(progressText, availableWidth);
         }
         measureChildForLayout(timeItem, availableWidth);
         measureChildForLayout(batteryItem, availableWidth);
@@ -366,6 +369,10 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         placeItem(ReaderStatusSettings.ITEM_PROGRESS,
             safeRight - progressItem.getMeasuredWidth(),
             safeBottom - progressItem.getMeasuredHeight(), safeLeft, safeTop, safeRight, safeBottom);
+    }
+
+    private void setMaxWidthIfChanged(TextView text, int width) {
+        if (text.getMaxWidth() != width) text.setMaxWidth(width);
     }
 
     private void measureChildForLayout(View child, int availableWidth) {

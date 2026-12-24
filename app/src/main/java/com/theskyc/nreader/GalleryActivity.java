@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.format.DateUtils;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.view.Menu;
@@ -33,7 +34,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -65,18 +65,25 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
+import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.reader.PageActions;
 import com.theskyc.nreader.components.status.Status;
 import com.theskyc.nreader.components.status.StatusColorPickerDialog;
 import com.theskyc.nreader.components.status.StatusManager;
 import com.theskyc.nreader.components.status.StatusNameInput;
+import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.components.views.GalleryTitleMenu;
 import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.GalleryTabSwipeLayout;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.DefaultDialogs;
+import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagLanguage;
@@ -103,6 +110,10 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 public class GalleryActivity extends BaseActivity {
+    private PageActions pageActions;
+
+    public PageActions pageActions() { return pageActions; }
+
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
     }
@@ -131,6 +142,10 @@ public class GalleryActivity extends BaseActivity {
     private int commentsPage;
     private int commentsPages;
     private int commentsRequestedPage = 1;
+    private boolean commentsInitialLoadStarted;
+    private boolean skipFirstCommentsPrefetch;
+    private boolean commentsWaitingForNetwork;
+    private long commentsGeneration;
     private int commentsRestoredPendingPage;
     @Nullable private CommentsFetcher.RequestHandle commentsRequest;
     private CommentAdapter commentsAdapter;
@@ -147,6 +162,7 @@ public class GalleryActivity extends BaseActivity {
     private long detailRequestGeneration;
     private boolean detailReady;
     private boolean detailRefreshFailed;
+    private String detailFailureMessage;
     private long shellStartedAt = -1;
     private boolean activityResumed;
     @Nullable private Gallery pendingDetailRefresh;
@@ -159,6 +175,8 @@ public class GalleryActivity extends BaseActivity {
     private boolean positionReady;
     private boolean readerOpened;
     private boolean initialReaderLaunched;
+    private long historyGeneration;
+    private long historyOpenedAt;
     private boolean restoringPosition;
     private ReadingPosition pendingPosition;
     private boolean scrollDirty;
@@ -185,6 +203,7 @@ public class GalleryActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pageActions = new PageActions(this);
         lastImagePolicy = Global.getDownloadPolicy();
         //Global.initActivity(this);
         setContentView(R.layout.activity_gallery);
@@ -218,9 +237,12 @@ public class GalleryActivity extends BaseActivity {
         this.gallery = gal;
         if (gal instanceof SimpleGallery && !gal.getTitle().trim().isEmpty()) entryTitle = gal.getTitle();
         isLocal = gallery.isLocal() || getIntent().getBooleanExtra(getPackageName() + ".ISLOCAL", false);
+        historyGeneration = Queries.HistoryTable.generation();
         if (!isLocal) {
-            if (gallery instanceof Gallery) Queries.HistoryTable.addGallery(((Gallery) gallery).toSimpleGallery());
-            else if (gallery instanceof SimpleGallery) Queries.HistoryTable.addGallery((SimpleGallery) gallery);
+            if (gallery instanceof Gallery)
+                historyOpenedAt = Queries.HistoryTable.addGallery(((Gallery) gallery).toSimpleGallery());
+            else if (gallery instanceof SimpleGallery)
+                historyOpenedAt = Queries.HistoryTable.addGallery((SimpleGallery) gallery);
         }
         LogUtility.d("" + gallery);
         if (Global.useRtl()) {
@@ -233,6 +255,7 @@ public class GalleryActivity extends BaseActivity {
         zoom = getIntent().getIntExtra(getPackageName() + ".ZOOM", 0);
         initialReaderLaunched = savedInstanceState != null && savedInstanceState.getBoolean("initialReaderLaunched");
         if (initialReaderLaunched) zoom = 0;
+        skipFirstCommentsPrefetch = zoom > 0;
         refresher.setEnabled(false);
         recycler.setLayoutManager(new CustomGridLayoutManager(this, Global.getColumnCount()));
 
@@ -312,6 +335,10 @@ public class GalleryActivity extends BaseActivity {
                 @Override
                 public void onSuccess(List<GenericGallery> galleries) {
                     if (!galleries.isEmpty()) {
+                        if (Intent.ACTION_VIEW.equals(getIntent().getAction())
+                            && OnboardingState.shouldShow(GalleryActivity.this)) {
+                            OnboardingState.complete(GalleryActivity.this);
+                        }
                         Intent intent = new Intent(GalleryActivity.this, GalleryActivity.class);
                         intent.putExtra(getPackageName() + ".GALLERY", galleries.get(0));
                         intent.putExtra(getPackageName() + ".ZOOM", zoom);
@@ -337,12 +364,8 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void loadGallery(GenericGallery gall, int zoom) {
-        loadGallery(gall, zoom, true);
-    }
-
-    private void loadGallery(GenericGallery gall, int zoom, boolean updateHistory) {
-        if (updateHistory && !isLocal && gall instanceof Gallery)
-            Queries.HistoryTable.updateMetadata(((Gallery) gall).toSimpleGallery());
+        if (historyOpenedAt > 0 && gall instanceof Gallery)
+            Queries.HistoryTable.updateMetadata(((Gallery) gall).toSimpleGallery(), historyGeneration, historyOpenedAt);
         ImageView retainedCover = currentDetailCover();
         this.gallery = gall;
         detailReady = gall instanceof Gallery || gall.isLocal();
@@ -434,6 +457,7 @@ public class GalleryActivity extends BaseActivity {
         if (detailRequest != null) detailRequest.cancelRequest();
         pendingDetailRefresh = null;
         detailRefreshFailed = false;
+        detailFailureMessage = getString(R.string.unable_to_connect_to_the_site);
         final long requestGeneration = ++detailRequestGeneration;
         final int requestedId = gallery.getId();
         final long requestIdentity = AuthStore.identityGeneration();
@@ -455,7 +479,7 @@ public class GalleryActivity extends BaseActivity {
                         || cached.getPageCount() <= 0
                         || zoom > cached.getPageCount()
                         || cached.getPageCount() != cached.getGalleryData().getPages().size()) return;
-                    loadGallery(cached, zoom, false);
+                    loadGallery(cached, zoom);
                     applyLoadedPosition();
                     detailLoadingState(false);
                     if (detailRefreshFailed) detailsAdapter.setRefreshFailed();
@@ -506,6 +530,15 @@ public class GalleryActivity extends BaseActivity {
                 runOnUiThread(() -> {
                     if (requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()) return;
                     boolean sourceChanged = !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration);
+                    if (!sourceChanged && error instanceof com.theskyc.nreader.api.ApiRateLimitException) {
+                        long wait = ((com.theskyc.nreader.api.ApiRateLimitException) error).getRetryAfterMillis();
+                        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                            String time = android.text.format.DateUtils.formatDateTime(GalleryActivity.this,
+                                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                            detailFailureMessage = getString(R.string.api_rate_limited_until, time);
+                        } else detailFailureMessage = getString(R.string.api_rate_limited);
+                    }
                     if (!sourceChanged) LogUtility.w("Unable to load gallery details", error);
                     LogUtility.d("Gallery detail request failed in "
                         + (SystemClock.elapsedRealtime() - requestStartedAt) + " ms");
@@ -676,7 +709,7 @@ public class GalleryActivity extends BaseActivity {
         findViewById(R.id.gallery_jump_page).setVisibility(detailReady ? View.VISIBLE : View.GONE);
         findViewById(R.id.gallery_pages_loading).setVisibility(loading ? View.VISIBLE : View.GONE);
         TextView message = findViewById(R.id.gallery_pages_message);
-        message.setText(loading ? R.string.gallery_loading_details : R.string.unable_to_connect_to_the_site);
+        message.setText(loading ? getString(R.string.gallery_loading_details) : detailFailureMessage);
         View retry = findViewById(R.id.gallery_pages_retry);
         retry.setVisibility(!detailReady && !loading ? View.VISIBLE : View.GONE);
         retry.setOnClickListener(view -> retryDetailLoading());
@@ -761,6 +794,7 @@ public class GalleryActivity extends BaseActivity {
         super.onStart();
         NetworkUtil.observe(imageNetworkObserver);
         onImageNetworkChanged(NetworkUtil.getType());
+        skipFirstCommentsPrefetch = false;
     }
 
     @Override
@@ -773,6 +807,11 @@ public class GalleryActivity extends BaseActivity {
         Global.DataUsageType currentPolicy = Global.getDownloadPolicy(type);
         Global.DataUsageType previousPolicy = lastImagePolicy;
         lastImagePolicy = currentPolicy;
+        if (!skipFirstCommentsPrefetch && gallery != null && gallery.getId() > 0
+            && currentPolicy != Global.DataUsageType.NONE) {
+            if (commentsWaitingForNetwork) loadComments(commentsRequestedPage);
+            else loadInitialComments();
+        }
         if (previousPolicy != Global.DataUsageType.NONE || currentPolicy == Global.DataUsageType.NONE
             || Global.getDownloadPolicy() == Global.DataUsageType.NONE) return;
         if (detailsAdapter != null) detailsAdapter.reloadAttachedImages(detailsList);
@@ -855,11 +894,12 @@ public class GalleryActivity extends BaseActivity {
 
     private void applyTitle() {
         setTitle(getDisplayTitle());
-        toolbar.setOnLongClickListener(v -> {
-            CopyToClipboardActivity.copyTextToClipboard(this, getDisplayTitle());
-            Toast.makeText(this, R.string.title_copied_to_clipboard, Toast.LENGTH_SHORT).show();
-            return true;
-        });
+        ContextActionMenu.bindLongPress(toolbar, R.string.context_title_actions, this::showTitleActions);
+    }
+
+    private void showTitleActions(View anchor, @Nullable Float touchX) {
+        GalleryTitleMenu.show(anchor, getDisplayTitle(), gallery.getId(), touchX,
+            gallery.isValid() ? () -> Global.shareGallery(this, gallery) : null);
     }
 
     public void bindReadingActions(View header, boolean loading, boolean loadFailed) {
@@ -868,7 +908,8 @@ public class GalleryActivity extends BaseActivity {
         boolean showLoading = (!detailReady && loading) || (detailReady && !positionReady);
         boolean showPrimaryRetry = !detailReady && loadFailed && !loading;
         View error = header.findViewById(R.id.gallery_load_error);
-        error.setVisibility(loadFailed ? View.VISIBLE : !detailReady && loading ? View.INVISIBLE : View.GONE);
+        ((TextView) header.findViewById(R.id.gallery_load_error_message)).setText(detailFailureMessage);
+        error.setVisibility(loadFailed ? View.VISIBLE : View.GONE);
         View retry = header.findViewById(R.id.gallery_load_retry);
         retry.setVisibility(detailReady && loadFailed ? View.VISIBLE : View.GONE);
         retry.setOnClickListener(v -> retryDetailLoading());
@@ -931,6 +972,7 @@ public class GalleryActivity extends BaseActivity {
             commentsList.getLayoutManager().onRestoreInstanceState(previous.layoutState);
             updateCommentActions();
             commentsLoaded = true;
+            commentsInitialLoadStarted = true;
             commentsPage = previous.page;
             commentsPages = previous.pages;
             commentsRestoredPendingPage = previous.pendingPage;
@@ -1006,18 +1048,25 @@ public class GalleryActivity extends BaseActivity {
         displayedTab = index;
         ((GalleryTabSwipeLayout) findViewById(R.id.gallery_tab_content)).setCurrentPage(index);
         applyPendingDetailRefresh();
-        if (index == 2 && !commentsLoading) {
-            if (commentsRestoredPendingPage > 0) {
-                int pending = commentsRestoredPendingPage;
-                commentsRestoredPendingPage = 0;
-                loadComments(pending);
-            } else if (!commentsLoaded) loadComments(1);
-        }
+        if (index == 2) loadInitialComments();
         supportInvalidateOptionsMenu();
+    }
+
+    private void loadInitialComments() {
+        if (commentsLoading) return;
+        if (commentsRestoredPendingPage > 0 && displayedTab == 2) {
+            int pending = commentsRestoredPendingPage;
+            commentsRestoredPendingPage = 0;
+            loadComments(pending);
+        } else if (!commentsInitialLoadStarted) {
+            loadComments(1);
+        }
     }
 
     private void loadComments(int page) {
         if (commentsLoading) return;
+        commentsInitialLoadStarted = true;
+        commentsWaitingForNetwork = false;
         TextView message = findViewById(R.id.comments_message);
         View retry = findViewById(R.id.comments_retry);
         if (gallery.getId() <= 0) {
@@ -1033,29 +1082,41 @@ public class GalleryActivity extends BaseActivity {
         updateCommentsFooter();
         retry.setVisibility(View.GONE);
         message.setVisibility(View.GONE);
-        commentsRequest = CommentsFetcher.fetch(this, gallery.getId(), page, new CommentsResultCallback(this, page));
+        long generation = ++commentsGeneration;
+        if (Global.getDownloadPolicy() == Global.DataUsageType.NONE) {
+            commentsWaitingForNetwork = true;
+            applyCommentsResult(page, java.util.Collections.emptyList(), 0, false, null);
+            return;
+        }
+        commentsRequest = CommentsFetcher.fetch(this, gallery.getId(), page,
+            new CommentsResultCallback(this, page, generation));
     }
 
     private static final class CommentsResultCallback implements CommentsFetcher.Callback {
         private final WeakReference<GalleryActivity> activity;
         private final int page;
+        private final long generation;
 
-        CommentsResultCallback(GalleryActivity activity, int page) {
+        CommentsResultCallback(GalleryActivity activity, int page, long generation) {
             this.activity = new WeakReference<>(activity);
             this.page = page;
+            this.generation = generation;
         }
 
         @Override
-        public void onResult(List<Comment> comments, int pages, boolean success) {
+        public void onResult(List<Comment> comments, int pages, boolean success,
+                             com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 GalleryActivity target = activity.get();
-                if (target != null && !target.isFinishing() && !target.isDestroyed())
-                    target.applyCommentsResult(page, comments, pages, success);
+                if (target != null && generation == target.commentsGeneration
+                    && !target.isFinishing() && !target.isDestroyed())
+                    target.applyCommentsResult(page, comments, pages, success, rateLimit);
             });
         }
     }
 
-    private void applyCommentsResult(int page, List<Comment> comments, int pages, boolean success) {
+    private void applyCommentsResult(int page, List<Comment> comments, int pages, boolean success,
+                                     com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
         commentsRequest = null;
         commentsLoading = false;
         commentsRefresher.setRefreshing(false);
@@ -1076,7 +1137,16 @@ public class GalleryActivity extends BaseActivity {
             message.setVisibility(commentsAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
             updateCommentsFooter();
         } else {
-            message.setText(R.string.gallery_comments_failed);
+            if (rateLimit == null) message.setText(R.string.gallery_comments_failed);
+            else {
+                long wait = rateLimit.getRetryAfterMillis();
+                if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                    String time = android.text.format.DateUtils.formatDateTime(this,
+                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    message.setText(getString(R.string.api_rate_limited_until, time));
+                } else message.setText(R.string.api_rate_limited);
+            }
             message.setVisibility(View.VISIBLE);
             retry.setVisibility(View.VISIBLE);
             updateCommentsFooter();
@@ -1140,6 +1210,7 @@ public class GalleryActivity extends BaseActivity {
         onlineFavoriteItem.setVisible(isValidOnline && hasValidApiKey);
         menu.findItem(R.id.favorite_manager).setVisible(isValidOnline);
         menu.findItem(R.id.download_gallery).setVisible(isValidOnline);
+        menu.findItem(R.id.download_options).setVisible(isValidOnline && !DownloadPreferences.showOptions(this));
         menu.findItem(R.id.manage_status).setVisible(detailReady && gallery.isValid());
         menu.findItem(R.id.related).setVisible(false);
         menu.findItem(R.id.comments).setVisible(false);
@@ -1183,12 +1254,13 @@ public class GalleryActivity extends BaseActivity {
             resumeReading(automaticPosition);
         } else if (id == R.id.manual_bookmark) {
             resumeReading(new ReadingPosition(Queries.ResumeTable.pageFromId(gallery.getId()), 0f));
-        } else if (id == R.id.download_gallery) {
+        } else if (id == R.id.download_gallery || id == R.id.download_options) {
             if (!detailReady || !(gallery instanceof Gallery)) return true;
+            boolean forceOptions = id == R.id.download_options;
             if (Global.hasStoragePermission(this))
-                new RangeSelector(this, (Gallery) gallery).show();
+                startGalleryDownload(forceOptions);
             else
-                requestStorage();
+                requestStorage(forceOptions);
         } else if (id == R.id.add_online_gallery) addToFavorite();
         else if (id == R.id.change_view) updateColumnCount(true);
         else if (id == R.id.load_internet) toInternet();
@@ -1202,7 +1274,9 @@ public class GalleryActivity extends BaseActivity {
             try {
                 startActivity(intent);
             } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, R.string.gallery_browser_unavailable, Toast.LENGTH_SHORT).show();
+                FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.gallery_browser_unavailable),
+                    FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                    "gallery-browser-unavailable", 4000, false, null, null));
             }
             return true;
         }
@@ -1266,7 +1340,9 @@ public class GalleryActivity extends BaseActivity {
         colorSwatch.setBackgroundTintList(ColorStateList.valueOf(newStatusColor));
         btnColor.setOnClickListener(v -> StatusColorPickerDialog.show(GalleryActivity.this, newStatusColor, selectedColor -> {
             if (selectedColor == Color.WHITE || selectedColor == Color.BLACK) {
-                Toast.makeText(GalleryActivity.this, R.string.invalid_color_selected, Toast.LENGTH_SHORT).show();
+                FeedbackCenter.show(GalleryActivity.this, new FeedbackMessage(
+                    getString(R.string.invalid_color_selected), FeedbackMessage.Category.WARNING,
+                    FeedbackMessage.Priority.ROUTINE, "invalid-status-color", 3500, false, null, null));
                 return;
             }
             newStatusColor = selectedColor;
@@ -1296,12 +1372,27 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void finishOnlineFavoriteRequest() {
+        finishOnlineFavoriteRequest(R.string.unable_to_connect_to_the_site, null);
+    }
+
+    private void finishOnlineFavoriteRateLimit(long retryAfterMillis) {
+        if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
+            String time = DateUtils.formatDateTime(this, System.currentTimeMillis() + retryAfterMillis,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            finishOnlineFavoriteRequest(R.string.api_rate_limited_until, time);
+        } else finishOnlineFavoriteRequest(R.string.api_rate_limited, null);
+    }
+
+    private void finishOnlineFavoriteRequest(int messageId, String argument) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             onlineFavoritePending = false;
             if (onlineFavoriteItem != null) onlineFavoriteItem.setEnabled(true);
             supportInvalidateOptionsMenu();
-            Toast.makeText(this, R.string.unable_to_connect_to_the_site, Toast.LENGTH_LONG).show();
+            String message = argument == null ? getString(messageId) : getString(messageId, argument);
+            FeedbackCenter.show(this, new FeedbackMessage(message,
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                "online-favorite-failure", 5000, false, null, null));
         });
     }
 
@@ -1319,6 +1410,11 @@ public class GalleryActivity extends BaseActivity {
             @Override
             public void onFailure() {
                 finishOnlineFavoriteRequest();
+            }
+
+            @Override
+            public void onRateLimited(long retryAfterMillis) {
+                finishOnlineFavoriteRateLimit(retryAfterMillis);
             }
         });
     }
@@ -1378,15 +1474,31 @@ public class GalleryActivity extends BaseActivity {
         }).start();
     }
 
-    private void requestStorage() {
-        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
+    private static final int DOWNLOAD_STORAGE_REQUEST = 1;
+    private static final int DOWNLOAD_OPTIONS_STORAGE_REQUEST = 2;
+
+    private void requestStorage(boolean forceOptions) {
+        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE},
+            forceOptions ? DOWNLOAD_OPTIONS_STORAGE_REQUEST : DOWNLOAD_STORAGE_REQUEST);
+    }
+
+    private void startGalleryDownload(boolean forceOptions) {
+        if (!detailReady || !(gallery instanceof Gallery)) return;
+        if (forceOptions || DownloadPreferences.showOptions(this)) {
+            RangeSelector sheet = new RangeSelector(this, (Gallery) gallery);
+            sheet.setOnDismissListener(dialog -> supportInvalidateOptionsMenu());
+            sheet.show();
+        } else {
+            DownloadGalleryV2.downloadFullGallery(this, gallery, DownloadPreferences.prefersZip(this));
+        }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         Global.initStorage(this);
-        if (requestCode == 1 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
-            new RangeSelector(this, (Gallery) gallery).show();
+        if ((requestCode == DOWNLOAD_STORAGE_REQUEST || requestCode == DOWNLOAD_OPTIONS_STORAGE_REQUEST)
+            && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+            startGalleryDownload(requestCode == DOWNLOAD_OPTIONS_STORAGE_REQUEST);
     }
 }

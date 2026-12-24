@@ -7,6 +7,7 @@ import android.os.Binder;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.Parcel;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -16,7 +17,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
@@ -52,6 +52,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.HttpUrl;
@@ -63,6 +64,7 @@ import okhttp3.ResponseBody;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -81,6 +83,7 @@ public class AdvancedSearchAccountTagsTest {
 
     @Before public void setUp() {
         app = RuntimeEnvironment.getApplication();
+        ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
         previousClient = Global.client;
         firstTime = ReflectionHelpers.getStaticField(MainActivity.class, "firstTime");
         ReflectionHelpers.setStaticField(MainActivity.class, "firstTime", false);
@@ -130,6 +133,68 @@ public class AdvancedSearchAccountTagsTest {
             awaitSearch(activity);
             assertEquals(1, queries.size());
             assertManualOnly(queries.get(0));
+        }
+    }
+
+    @Test public void selectingCurrentAccountConditionDoesNotCreateAManualOverride() throws Exception {
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            awaitBlacklist(activity);
+            ChipTag automatic = chip(activity.findViewById(R.id.tag_group), AUTOMATIC_ID);
+            SearchUiTestSupport.selectStatus(automatic, 2);
+            java.util.Set<Integer> decisions = ReflectionHelpers.getField(activity, "manualTagDecisions");
+            assertFalse(decisions.contains(AUTOMATIC_ID));
+            settings.edit().putBoolean(setting, false).commit();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            ChipTag remaining = chip(activity.findViewById(R.id.tag_group), AUTOMATIC_ID);
+            assertTrue(remaining == null || remaining.getTag().getStatus() == TagStatus.DEFAULT);
+        }
+    }
+
+    @Test public void browsedEditorMatchesParcelledTagWithoutDuplicatingOrChangingIt() throws Exception {
+        Tag browsed = new Tag("manual choice", 1, MANUAL_ID, TagType.TAG, TagStatus.DEFAULT);
+        Tag excluded = new Tag("manual choice", 1, MANUAL_ID, TagType.TAG, TagStatus.AVOIDED);
+        Intent intent = new Intent(app, SearchActivity.class)
+            .putExtra(app.getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, browsed)
+            .putParcelableArrayListExtra(app.getPackageName() + SearchActivity.INITIAL_TAGS_EXTRA,
+                new java.util.ArrayList<>(java.util.Collections.singletonList(excluded)));
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        intent.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        Intent restored = Intent.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, restored).setup()) {
+            SearchActivity activity = controller.get();
+            awaitBlacklist(activity);
+            java.util.List<ChipTag> chips = ReflectionHelpers.getField(activity, "tags");
+            assertEquals(1, chips.stream().filter(value -> value.getTag().getId() == MANUAL_ID).count());
+            assertEquals(TagStatus.AVOIDED, chip(activity.findViewById(R.id.tag_group), MANUAL_ID).getTag().getStatus());
+            java.util.Set<Integer> decisions = ReflectionHelpers.getField(activity, "manualTagDecisions");
+            assertFalse(decisions.contains(MANUAL_ID));
+        }
+    }
+
+    @Test public void accountSelectorCannotEditRetainedChipAfterAccountFiltersChange() throws Exception {
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            awaitBlacklist(activity);
+            ChipTag merged = chip(activity.findViewById(R.id.tag_group), MANUAL_ID);
+            View root = activity.getWindow().getDecorView();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1080, 1920);
+            View anchor = activity.findViewById(R.id.toolbar);
+            ReflectionHelpers.callInstanceMethod(activity, "showTagStatusDialog",
+                ReflectionHelpers.ClassParameter.from(View.class, anchor),
+                ReflectionHelpers.ClassParameter.from(ChipTag.class, merged),
+                ReflectionHelpers.ClassParameter.from(boolean.class, true));
+            View include = ContextMenuTestSupport.actions(anchor).get(1);
+            settings.edit().putBoolean(setting, false).commit();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            include.performClick();
+            assertEquals(TagStatus.DEFAULT, merged.getTag().getStatus());
+            java.util.Set<Integer> decisions = ReflectionHelpers.getField(activity, "manualTagDecisions");
+            assertFalse(decisions.contains(MANUAL_ID));
         }
     }
 
@@ -308,13 +373,12 @@ public class AdvancedSearchAccountTagsTest {
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
             awaitBlacklist(activity);
-            SearchBar searchBar = activity.findViewById(R.id.toolbar);
-            SearchView searchView = activity.findViewById(R.id.search_view);
-            assertEquals(SearchView.TransitionState.HIDDEN, searchView.getCurrentTransitionState());
+            com.theskyc.nreader.components.widgets.InlineSearchBar searchBar = activity.findViewById(R.id.toolbar);
+            assertFalse(searchBar.isEditing());
 
             searchBar.performClick();
 
-            assertTrue(searchView.isShowing());
+            assertTrue(searchBar.isEditing());
             controller.saveInstanceState(state);
             assertTrue(state.getBoolean("search.viewExpanded"));
             assertNotNull(state.getBooleanArray("search.expandedGroups"));
@@ -322,7 +386,7 @@ public class AdvancedSearchAccountTagsTest {
 
         try (ActivityController<SearchActivity> controller =
                  Robolectric.buildActivity(SearchActivity.class).setup(parcelState(state))) {
-            assertTrue(((SearchView) controller.get().findViewById(R.id.search_view)).isShowing());
+            assertTrue(((com.theskyc.nreader.components.widgets.InlineSearchBar) controller.get().findViewById(R.id.toolbar)).isEditing());
         }
     }
 
@@ -330,14 +394,33 @@ public class AdvancedSearchAccountTagsTest {
         settings.edit().putBoolean(setting, false).commit();
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
-            SearchView searchView = activity.findViewById(R.id.search_view);
-            searchView.setText(" fixture ");
+            com.theskyc.nreader.components.widgets.InlineSearchBar searchView = activity.findViewById(R.id.toolbar);
+            searchView.setQuery(" fixture ");
 
             searchView.getEditText().onEditorAction(EditorInfo.IME_ACTION_SEARCH);
 
             Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
             assertNotNull(intent);
             assertEquals("fixture", intent.getStringExtra(app.getPackageName() + ".QUERY"));
+        }
+    }
+
+    @Test public void hardwareEnterSubmitsCurrentQueryOnce() {
+        settings.edit().putBoolean(setting, false).commit();
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            com.theskyc.nreader.components.widgets.InlineSearchBar searchView = activity.findViewById(R.id.toolbar);
+            searchView.show();
+            searchView.setQuery(" fixture ");
+            EditText editor = searchView.getEditText();
+
+            editor.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+            editor.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+
+            Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull("Hardware Enter should launch search results", intent);
+            assertEquals("fixture", intent.getStringExtra(app.getPackageName() + ".QUERY"));
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
         }
     }
 
@@ -381,8 +464,8 @@ public class AdvancedSearchAccountTagsTest {
     private Intent submitEmptySearch() throws InterruptedException {
         try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
             SearchActivity activity = controller.get();
-            assertEquals(SearchView.TransitionState.HIDDEN,
-                ((SearchView) activity.findViewById(R.id.search_view)).getCurrentTransitionState());
+            assertFalse(((com.theskyc.nreader.components.widgets.InlineSearchBar)
+                activity.findViewById(R.id.toolbar)).isEditing());
             awaitBlacklist(activity);
             ViewGroup group = activity.findViewById(R.id.tag_group);
             SearchUiTestSupport.selectStatus(chip(group, MANUAL_ID), 0);
@@ -443,10 +526,8 @@ public class AdvancedSearchAccountTagsTest {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             awaitBlacklist(activity);
-            assertEquals("fixture", ((com.google.android.material.search.SearchBar)
-                activity.findViewById(R.id.toolbar)).getText().toString());
-            assertEquals("fixture", ((com.google.android.material.search.SearchView)
-                activity.findViewById(R.id.search_view)).getEditText().getText().toString());
+            assertEquals("fixture", ((com.theskyc.nreader.components.widgets.InlineSearchBar)
+                activity.findViewById(R.id.toolbar)).getQuery().toString());
             assertTrue(((com.theskyc.nreader.api.components.Ranges)
                 ReflectionHelpers.getField(activity, "ranges")).isDefault());
             assertEquals(TagStatus.AVOIDED, chip(group, MANUAL_ID).getTag().getStatus());
@@ -473,13 +554,43 @@ public class AdvancedSearchAccountTagsTest {
             neutral = chip(group, MANUAL_ID);
             assertNotNull(neutral);
             assertEquals(TagStatus.DEFAULT, neutral.getTag().getStatus());
-            assertTrue(chip(group, AUTOMATIC_ID) == null);
+            assertEquals(TagStatus.DEFAULT, chip(group, AUTOMATIC_ID).getTag().getStatus());
             replaceBlacklist(Arrays.asList(
                 new Tag("manual selection", 100000, MANUAL_ID, TagType.TAG, TagStatus.DEFAULT),
                 new Tag("automatic selection", 1, AUTOMATIC_ID, TagType.TAG, TagStatus.DEFAULT)));
             awaitBlacklist(activity);
             assertEquals(TagStatus.DEFAULT, neutral.getTag().getStatus());
-            assertTrue(chip(group, AUTOMATIC_ID) == null);
+            assertEquals(TagStatus.DEFAULT, chip(group, AUTOMATIC_ID).getTag().getStatus());
+        }
+    }
+
+    @Test public void lazyCandidatesPreserveAccountExclusionsUntilTheirRevisionChanges() throws Exception {
+        int artistId = 58003;
+        Tag artist = new Tag("artist fixture", 1_000_000_000, artistId, TagType.ARTIST, TagStatus.DEFAULT);
+        Queries.TagTable.insert(artist);
+        replaceBlacklist(Collections.singletonList(artist));
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            ViewGroup artists = activity.findViewById(R.id.artist_group);
+            awaitBlacklist(activity);
+            ChipTag chip = chip(artists, artistId);
+            assertNotNull(chip);
+            assertEquals(TagStatus.AVOIDED, chip.getTag().getStatus());
+
+            activity.findViewById(R.id.artist_header).performClick();
+            ExecutorService loader = ReflectionHelpers.getField(activity, "tagLoader");
+            loader.submit(() -> {}).get(5, TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(TagStatus.AVOIDED, chip.getTag().getStatus());
+            assertEquals(View.GONE, chip.getVisibility());
+
+            replaceBlacklist(Collections.emptyList());
+            awaitBlacklist(activity);
+            await(() -> chip(artists, artistId) == chip && chip.getVisibility() == View.VISIBLE
+                && chip.getTag().getStatus() == TagStatus.DEFAULT);
+            assertEquals(chip, chip(artists, artistId));
+            assertEquals(TagStatus.DEFAULT, chip.getTag().getStatus());
+            assertEquals(View.VISIBLE, chip.getVisibility());
         }
     }
 
@@ -492,6 +603,16 @@ public class AdvancedSearchAccountTagsTest {
             Thread.sleep(20);
         }
         throw new AssertionError("Search form did not apply the blacklist revision");
+    }
+
+    private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        do {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            if (condition.getAsBoolean()) return;
+            Thread.sleep(20);
+        } while (System.nanoTime() < deadline);
+        assertTrue(condition.getAsBoolean());
     }
 
     private Intent submit() throws Exception {
@@ -551,9 +672,12 @@ public class AdvancedSearchAccountTagsTest {
     }
 
     private static void chooseFallback(MainActivity activity) {
-        Snackbar snackbar = ReflectionHelpers.getField(activity, "snackbar");
-        assertNotNull(snackbar);
-        assertTrue(snackbar.getView().findViewById(com.google.android.material.R.id.snackbar_action).performClick());
+        android.view.View content = activity.findViewById(R.id.account_notice_slot);
+        assertEquals(View.VISIBLE, content.getVisibility());
+        android.widget.Button action = FeedbackTestSupport.findButton(content,
+            activity.getString(R.string.online_blacklist_search_without));
+        assertNotNull(action);
+        assertTrue(action.performClick());
     }
 
     private static void assertManualOnly(String query) {

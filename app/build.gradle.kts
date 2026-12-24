@@ -3,6 +3,8 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
 import org.gradle.internal.extensions.stdlib.capitalized
 import java.io.File
+import java.net.URI
+import java.net.URISyntaxException
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.Collections
@@ -48,10 +50,33 @@ val updateEndpoint = providers.gradleProperty("nreaderUpdateEndpoint").orNull ?:
 val updateEndpointConfig = updateEndpoint
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
+val configuredProxyTestEndpoint = providers.gradleProperty("nreaderProxyTestEndpoint").orNull
+val configuredProxyTestStatus = providers.gradleProperty("nreaderProxyTestStatus").orNull
+require((configuredProxyTestEndpoint == null) == (configuredProxyTestStatus == null)) {
+    "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
+}
+val proxyTestEndpoint = configuredProxyTestEndpoint ?: "https://cp.cloudflare.com/gen"
+val proxyTestStatusText = configuredProxyTestStatus ?: "204"
+require(proxyTestEndpoint.isEmpty() == proxyTestStatusText.isEmpty()) {
+    "nreaderProxyTestEndpoint and nreaderProxyTestStatus must be set together"
+}
+if (proxyTestEndpoint.isNotEmpty()) {
+    val endpoint = try { URI(proxyTestEndpoint) } catch (_: URISyntaxException) { null }
+    require(endpoint != null && endpoint.scheme == "https" && !endpoint.host.isNullOrEmpty()
+        && endpoint.userInfo == null && endpoint.fragment == null) {
+        "nreaderProxyTestEndpoint must be an HTTPS URL without credentials or a fragment"
+    }
+}
+val proxyTestStatus = if (proxyTestStatusText.isEmpty()) 0 else proxyTestStatusText.toIntOrNull()
+    ?: error("nreaderProxyTestStatus must be a 2xx HTTP status")
+require(proxyTestEndpoint.isEmpty() || proxyTestStatus in 200..299) {
+    "nreaderProxyTestStatus must be a 2xx HTTP status"
+}
+val proxyTestEndpointConfig = proxyTestEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")
 val configuredTagCatalogManifestUrl = providers.gradleProperty("nreaderTagCatalogManifestUrl").orNull
 val tagCatalogManifestUrl = configuredTagCatalogManifestUrl
     ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json"
-val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: ""
+val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: tagCatalogManifestUrl
 val configuredTagTranslationManifestUrl = providers.gradleProperty("nreaderTagTranslationManifestUrl").orNull
 val tagTranslationManifestUrl = configuredTagTranslationManifestUrl
     ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json"
@@ -128,6 +153,8 @@ android {
         buildConfigField("String", "UPDATE_REPOSITORY", "\"TheSkyC/NReader\"")
         buildConfigField("String", "UPDATE_ENDPOINT", "\"\"")
         buildConfigField("String", "ISSUE_TRACKER_URL", "\"\"")
+        buildConfigField("String", "PROXY_TEST_ENDPOINT", "\"$proxyTestEndpointConfig\"")
+        buildConfigField("int", "PROXY_TEST_STATUS", "$proxyTestStatus")
         buildConfigField("String", "TAG_CATALOG_MANIFEST_URL", "\"$tagCatalogManifestUrlConfig\"")
         buildConfigField("String", "TAG_TRANSLATION_MANIFEST_URL", "\"$tagTranslationManifestUrlConfig\"")
         // Format: MmPPbb
@@ -184,7 +211,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     lint {
-        abortOnError = false
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
         checkReleaseBuilds = false
         disable += "RestrictedApi"
     }
@@ -192,7 +220,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
-            it.forkEvery = 10
+            it.forkEvery = 1
             if (useConservativeWindowsTestJit) it.jvmArgs(
                 "-XX:TieredStopAtLevel=3",
                 "-XX:ReservedCodeCacheSize=512m"
@@ -222,6 +250,9 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.resources.excludes.add("org/bouncycastle/**")
+    }
     var apkFolder = layout.buildDirectory.dir("outputs/apk").get()
     var deleteFolder = tasks.register<Delete>("deleteReleaseAPKs") {
         delete(apkFolder.dir("release"))
@@ -296,6 +327,7 @@ dependencies {
     testImplementation("androidx.work:work-testing:2.12.0")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:5.4.0")
 // Android
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.cardview:cardview:1.0.0")
@@ -311,6 +343,7 @@ dependencies {
     implementation("com.google.android.material:material:1.14.0")
 
 // Other
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // image loading and caching
     implementation("com.github.bumptech.glide:glide:5.0.7") {
         exclude(group = "com.android.support")
@@ -319,6 +352,7 @@ dependencies {
     annotationProcessor("com.github.bumptech.glide:compiler:5.0.7")
     // For Http Connection
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.4.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     // Used to store the cookies between runs
     implementation("com.github.franmontiel:PersistentCookieJar:v1.0.1")
     // To parse HTML

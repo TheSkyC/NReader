@@ -77,6 +77,16 @@ public class ReaderControlsLayoutTest {
         }
     }
 
+    @Test
+    public void pageSwitcherDoesNotShowASeparatePageActionsButton() {
+        ZoomActivity activity = Robolectric.buildActivity(ZoomActivity.class).get();
+        LinearLayout controls = (LinearLayout) LayoutInflater.from(activity)
+            .inflate(R.layout.zoom_manager, null, false);
+
+        assertEquals(2, controls.getChildCount());
+        assertEquals(R.id.page_slider, controls.getChildAt(1).getId());
+    }
+
     private static void measure(View controls, int width) {
         controls.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));

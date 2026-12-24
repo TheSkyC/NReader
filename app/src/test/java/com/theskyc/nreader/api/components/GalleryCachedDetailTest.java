@@ -2,6 +2,7 @@ package com.theskyc.nreader.api.components;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 
 import android.app.Application;
 import android.database.Cursor;
@@ -16,9 +17,38 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.nio.charset.StandardCharsets;
+
+import okhttp3.ResponseBody;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class GalleryCachedDetailTest {
+    @Test public void detailResponseReaderRejectsOversizedBodies() throws Exception {
+        byte[] oversized = new byte[2 * 1024 * 1024 + 1];
+        try {
+            GalleryData.readBoundedDetailResponse(new ResponseBody() {
+                private final okio.Buffer source = new okio.Buffer().write(oversized);
+
+                @Override public okhttp3.MediaType contentType() { return null; }
+                @Override public long contentLength() { return -1; }
+                @Override public okio.BufferedSource source() { return source; }
+            });
+            fail("Expected oversized gallery response to be rejected");
+        } catch (java.io.IOException expected) {
+            // Bounded API parsing must fail before materializing an oversized body.
+        }
+        try {
+            GalleryData.readBoundedDetailResponse(null);
+            fail("Expected missing gallery response body to be rejected");
+        } catch (java.io.IOException expected) {
+            // A successful API response must include a body.
+        }
+        String body = "{\"id\":1}";
+        assertEquals(body, GalleryData.readBoundedDetailResponse(
+            ResponseBody.create(body.getBytes(StandardCharsets.UTF_8), null)));
+    }
+
     @Test public void cachedTagsAreAvailableWithoutChangingPersistentTagMetadata() throws Exception {
         Application context = RuntimeEnvironment.getApplication();
         context.deleteDatabase("Entries.db");

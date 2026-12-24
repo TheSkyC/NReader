@@ -6,11 +6,11 @@ import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.theskyc.nreader.files.GalleryMetadataWriter;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 
 public class MetadataFetcher implements Runnable {
@@ -34,8 +34,8 @@ public class MetadataFetcher implements Runnable {
             if (inspector.getGalleries() == null || inspector.getGalleries().isEmpty())
                 continue;
             Gallery g = (Gallery) inspector.getGalleries().get(0);
-            try (FileWriter writer = new FileWriter(new File(lg.getDirectory(), ".nomedia"))) {
-                g.jsonWrite(writer);
+            try {
+                GalleryMetadataWriter.write(lg.getDirectory(), g);
             } catch (IOException e) {
                 LogUtility.e("Error saving metadata", e);
             }

@@ -6,8 +6,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.Context;
+import android.content.res.Configuration;
 import android.net.Uri;
 
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
@@ -30,6 +33,7 @@ import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -46,6 +50,64 @@ public class BookmarkTest {
     @After
     public void tearDown() {
         helper.close();
+    }
+
+    @Test
+    public void navigationLabelsUseTheInterfaceLocaleWithoutChangingSavedUrls() {
+        Bookmark home = new Bookmark("https://nhentai.net/api/v2/galleries/all?page=3", 3, ApiRequestType.BYALL, 0);
+        Bookmark favorites = new Bookmark("https://nhentai.net/api/v2/favorites?page=2", 2, ApiRequestType.FAVORITE, 0);
+        String[] locales = {"ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        for (String languageTag : locales) {
+            Context context = localizedContext(languageTag);
+            assertEquals(context.getString(R.string.bookmark_home), home.getDisplayName(context));
+            assertEquals(context.getString(R.string.online_favorite_manga), favorites.getDisplayName(context));
+        }
+        assertEquals("https://nhentai.net/api/v2/galleries/all?page=3", home.url);
+        assertEquals("https://nhentai.net/api/v2/favorites?page=2", favorites.url);
+    }
+
+    @Test
+    public void tagLabelIsLocalizedButItsCanonicalNameAndQueryArePreserved() {
+        helper.getWritableDatabase().execSQL(
+            "INSERT INTO Tags (idTag, name, type, count) VALUES (100000000, 'example artist', 4, 100)");
+        Bookmark bookmark = new Bookmark("https://nhentai.net/api/v2/search?query=artist%3Aexample&page=2",
+            2, ApiRequestType.BYTAG, 100000000);
+        Context context = localizedContext("zh-TW");
+        assertEquals(context.getString(R.string.search_selected_filter,
+            context.getString(R.string.artists), "example artist"), bookmark.getDisplayName(context));
+        assertEquals("example artist", bookmark.createInspector(context, null).getTag().getName());
+        Bookmark search = new Bookmark("https://nhentai.net/api/v2/search?query=pages%3A%3E%3D20", 1, ApiRequestType.BYSEARCH, 0);
+        assertEquals("pages:>=20", search.getDisplayName(context));
+    }
+
+    @Test
+    public void emptySearchBookmarksKeepALocalizedLabelAndRemainUsable() {
+        Context context = localizedContext("it-IT");
+        for (String suffix : new String[]{"", "?query=", "?q=", "?query=%20"}) {
+            String url = "https://nhentai.net/api/v2/search" + suffix;
+            Bookmark bookmark = new Bookmark(url, 3, ApiRequestType.BYSEARCH, 0);
+            assertEquals(context.getString(R.string.search), bookmark.getDisplayName(context));
+            InspectorV3 inspector = bookmark.createInspector(context, null);
+            assertEquals(ApiRequestType.BYSEARCH, inspector.getRequestType());
+            assertEquals("3", Uri.parse(inspector.getUrl()).getQueryParameter("page"));
+            assertEquals(url, bookmark.url);
+        }
+    }
+
+    @Test
+    public void missingBookmarkMetadataUsesALocalizedExplanation() {
+        Bookmark bookmark = new Bookmark("https://nhentai.net/api/v2/search", 1, ApiRequestType.BYTAG, 100000001);
+        Context context = localizedContext("ja-JP");
+        assertEquals(context.getString(R.string.search_bookmark_unavailable), bookmark.getDisplayName(context));
+        assertNull(bookmark.createInspector(context, null));
+    }
+
+    private Context localizedContext(String languageTag) {
+        Application app = RuntimeEnvironment.getApplication();
+        Configuration configuration = new Configuration(app.getResources().getConfiguration());
+        configuration.setLocale(Locale.forLanguageTag(languageTag));
+        return app.createConfigurationContext(configuration);
     }
 
     @Test

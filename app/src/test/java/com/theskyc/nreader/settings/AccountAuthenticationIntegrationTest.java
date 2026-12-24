@@ -41,6 +41,7 @@ import okhttp3.ResponseBody;
 public class AccountAuthenticationIntegrationTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
     private AccountRepository repository;
+    private AccountVault vault;
     private Application application;
     private Field runtimeRepository;
     private OkHttpClient oldClient;
@@ -51,7 +52,8 @@ public class AccountAuthenticationIntegrationTest {
         KeyGenerator generator = KeyGenerator.getInstance("AES");
         generator.init(256);
         SecretKey key = generator.generateKey();
-        repository = new AccountRepository(new AccountVault(new File(folder.getRoot(), "vault"), () -> key));
+        vault = new AccountVault(new File(folder.getRoot(), "vault"), () -> key);
+        repository = new AccountRepository(vault);
         repository.open();
         runtimeRepository = AccountRuntime.class.getDeclaredField("repository");
         runtimeRepository.setAccessible(true);
@@ -67,6 +69,30 @@ public class AccountAuthenticationIntegrationTest {
         long expiry = System.currentTimeMillis() + 600000;
         return new AccountVault.Account(id, AccountVault.Type.PASSWORD, id, "password-fixture", null,
             access, refresh, expiry, expiry, false, 5, "login-fixture", null);
+    }
+
+    @Test public void rejectedWritePreservesResponseAndInvalidatesVaultAccess() throws Exception {
+        assertTrue(repository.putAndSelect(session("write-account", "old-access", "refresh"),
+            repository.identityGeneration()));
+        int[] refreshes = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            refreshes[0]++;
+            throw new java.io.IOException("Refresh should not run during a write");
+        }).build();
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(application))
+            .addInterceptor(chain -> new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(401).message("Unauthorized").body(ResponseBody.create("", null)).build()).build();
+        okhttp3.Request request = new okhttp3.Request.Builder()
+            .url("https://nhentai.net/api/v2/galleries/1/download?format=zip")
+            .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity("write-account"))
+            .post(okhttp3.RequestBody.EMPTY).build();
+        try (Response response = client.newCall(request).execute()) {
+            assertEquals(401, response.code());
+        }
+        assertEquals(0, refreshes[0]);
+        assertNull(repository.snapshot().activeAccount().accessToken);
+        assertNull(vault.load().activeAccount().accessToken);
+        assertEquals("refresh", repository.snapshot().activeAccount().refreshToken);
     }
 
     @Test public void selectedAccountControlsExistingAuthenticationFacade() throws Exception {

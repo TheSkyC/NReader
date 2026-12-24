@@ -1,3 +1,4 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components.views;
 
 import android.annotation.SuppressLint;
@@ -22,6 +23,7 @@ public class CFTokenView {
 
     private final ViewGroup masterLayout;
     private final CFTokenWebView webView;
+    private volatile boolean destroyed;
 
     public CFTokenView(ViewGroup masterLayout) {
         this.masterLayout = masterLayout;
@@ -35,7 +37,21 @@ public class CFTokenView {
     }
 
     public void setVisibility(int visible) {
+        if (destroyed) return;
         masterLayout.setVisibility(visible);
+    }
+
+    public boolean isDestroyed() {
+        return destroyed;
+    }
+
+    public void destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        webView.stopLoading();
+        if (webView.getParent() instanceof ViewGroup)
+            ((ViewGroup) webView.getParent()).removeView(webView);
+        webView.destroy();
     }
 
     public void post(Runnable o) {

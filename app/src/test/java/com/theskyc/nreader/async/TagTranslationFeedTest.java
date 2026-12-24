@@ -9,6 +9,8 @@ import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.database.TagTranslationManifest;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.ProxyConfiguration;
 import com.theskyc.nreader.settings.TagV2;
 
 import org.junit.After;
@@ -161,6 +163,8 @@ public class TagTranslationFeedTest {
     }
 
     @Test public void publicClientCannotFollowRedirectsOrUseAccountState() {
+        assertEquals(ProxyConfiguration.Mode.FOLLOW_SYSTEM,
+            Global.getProxyConfiguration(RuntimeEnvironment.getApplication()).mode);
         OkHttpClient client = TagFeedDownload.publicClient();
         assertFalse(client.followRedirects());
         assertFalse(client.followSslRedirects());

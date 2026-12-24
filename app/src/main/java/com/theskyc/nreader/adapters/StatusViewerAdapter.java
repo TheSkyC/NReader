@@ -25,7 +25,6 @@ import com.theskyc.nreader.utility.LogUtility;
 import org.json.JSONException;
 
 import java.io.IOException;
-import java.util.Locale;
 
 public class StatusViewerAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder> {
     private final String statusName;
@@ -54,7 +53,7 @@ public class StatusViewerAdapter extends RecyclerView.Adapter<GenericAdapter.Vie
         Gallery ent = positionToGallery(position);
         if (ent == null) return;
         ImageDownloadUtility.loadImage(context, ent.getThumbnail(), holder.imgView);
-        holder.pages.setText(String.format(Locale.US, "%d", ent.getPageCount()));
+        holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
         holder.title.setText(ent.getTitle());
         LanguageFlag.bind(holder.flag, ent.getLanguage());
         holder.stateBadge.bind(ent);

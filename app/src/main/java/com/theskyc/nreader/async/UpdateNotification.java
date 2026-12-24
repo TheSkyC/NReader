@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.UpdateCenterActivity;
@@ -22,6 +23,8 @@ public final class UpdateNotification {
     private static final String PREFERENCES = "UpdateNotification";
     private static final String NOTIFIED_AVAILABLE = "notified_available";
     private static final String NOTIFIED_AVAILABLE_REMIND_AFTER = "notified_available_remind_after";
+    private static final String PROMPTED_AVAILABLE = "prompted_available";
+    private static final String PROMPTED_AVAILABLE_REMIND_AFTER = "prompted_available_remind_after";
     private static final String NOTIFIED_READY = "notified_ready";
 
     private UpdateNotification() {}
@@ -32,11 +35,12 @@ public final class UpdateNotification {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(context, NOTIFICATION_ID, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Context languageContext = ContextCompat.getContextForLanguage(context);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, Global.CHANNEL_ID4)
             .setSmallIcon(R.drawable.ic_file)
             .setContentIntent(pendingIntent)
-            .setContentTitle(context.getString(R.string.update_notification_downloading))
-            .setContentText(context.getString(R.string.update_notification_version, state.getVersion()))
+            .setContentTitle(languageContext.getString(R.string.update_notification_downloading))
+            .setContentText(languageContext.getString(R.string.update_notification_version, state.getVersion()))
             .setOnlyAlertOnce(true)
             .setOngoing(true);
         if (state.hasKnownProgress()) {
@@ -70,6 +74,7 @@ public final class UpdateNotification {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+        Context languageContext = ContextCompat.getContextForLanguage(context);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, Global.CHANNEL_ID4)
             .setSmallIcon(R.drawable.ic_file)
             .setContentIntent(pendingIntent)
@@ -77,17 +82,17 @@ public final class UpdateNotification {
             .setAutoCancel(state.getPhase() != UpdatePhase.DOWNLOADING && state.getPhase() != UpdatePhase.QUEUED);
         switch (state.getPhase()) {
             case AVAILABLE:
-                builder.setContentTitle(context.getString(R.string.update_notification_available))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_available))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 break;
             case QUEUED:
-                builder.setContentTitle(context.getString(R.string.update_queued))
-                    .setContentText(context.getString(R.string.update_notification_version, version))
+                builder.setContentTitle(languageContext.getString(R.string.update_queued))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version))
                     .setProgress(100, 0, true);
                 break;
             case DOWNLOADING:
-                builder.setContentTitle(context.getString(R.string.update_notification_downloading))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_downloading))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 if (state.hasKnownProgress()) {
                     int progress = (int) Math.min(100L, state.getDownloadedBytes() * 100L / state.getTotalBytes());
                     builder.setProgress(100, progress, false);
@@ -96,12 +101,12 @@ public final class UpdateNotification {
                 }
                 break;
             case READY_TO_INSTALL:
-                builder.setContentTitle(context.getString(R.string.update_notification_ready))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_ready))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 break;
             case ERROR:
-                builder.setContentTitle(context.getString(R.string.update_notification_failed))
-                    .setContentText(context.getString(R.string.update_notification_version, version));
+                builder.setContentTitle(languageContext.getString(R.string.update_notification_failed))
+                    .setContentText(languageContext.getString(R.string.update_notification_version, version));
                 break;
             default:
                 return;
@@ -116,10 +121,18 @@ public final class UpdateNotification {
 
     public static synchronized void showAvailablePrompt(@NonNull Context context, @NonNull String version,
                                                         @NonNull Runnable show) {
-        long remindAfter = new UpdateReminderStore(context).getRemindAfter();
-        if (!shouldNotifyAvailable(context, version, System.currentTimeMillis(), remindAfter)) return;
+        UpdateReminderStore reminder = new UpdateReminderStore(context);
+        if (reminder.suppresses(version, System.currentTimeMillis())) return;
+        long remindAfter = reminder.getRemindAfter();
+        SharedPreferences preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+        if (version.equals(preferences.getString(PROMPTED_AVAILABLE, null))
+            && remindAfter == preferences.getLong(PROMPTED_AVAILABLE_REMIND_AFTER, 0L)) return;
         show.run();
         clear(context);
+        preferences.edit()
+            .putString(PROMPTED_AVAILABLE, version)
+            .putLong(PROMPTED_AVAILABLE_REMIND_AFTER, remindAfter)
+            .apply();
         markAvailable(context, version, remindAfter);
     }
 
@@ -132,6 +145,8 @@ public final class UpdateNotification {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
             .remove(NOTIFIED_AVAILABLE)
             .remove(NOTIFIED_AVAILABLE_REMIND_AFTER)
+            .remove(PROMPTED_AVAILABLE)
+            .remove(PROMPTED_AVAILABLE_REMIND_AFTER)
             .apply();
     }
 

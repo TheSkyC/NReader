@@ -1,12 +1,12 @@
 package com.theskyc.nreader.async.database.export;
 
 import android.net.Uri;
-import android.widget.Toast;
-
 import androidx.annotation.NonNull;
 
-import com.theskyc.nreader.R;
 import com.theskyc.nreader.SettingsActivity;
+import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -35,7 +35,9 @@ public class Manager extends Thread {
             context.runOnUiThread(end);
         } catch (IOException e) {
             LogUtility.e(e, e);
-            context.runOnUiThread(() -> Toast.makeText(context, R.string.failed, Toast.LENGTH_SHORT).show());
+            context.runOnUiThread(() -> FeedbackCenter.show(context, new FeedbackMessage(
+                context.getString(R.string.failed), FeedbackMessage.Category.ERROR,
+                FeedbackMessage.Priority.NORMAL, "backup-transfer", 4500, false, null, null)));
         }
     }
 }

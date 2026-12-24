@@ -1,34 +1,30 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.async.downloader;
 
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
+import com.theskyc.nreader.api.ApiRateLimiter;
+
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongUnaryOperator;
 
 public final class DownloadRetryPolicy {
     public static final int MAX_ATTEMPTS = 4;
     public static final long MAX_DELAY_MILLIS = 30000;
+    public static final long MAX_AUTOMATIC_WAIT_MILLIS = TimeUnit.DAYS.toMillis(1);
 
     private DownloadRetryPolicy() {}
 
     public static long delayMillis(int failedAttempts, String retryAfter, long now) {
+        return delayMillis(failedAttempts, retryAfter, now,
+            bound -> ThreadLocalRandom.current().nextLong(bound));
+    }
+
+    static long delayMillis(int failedAttempts, String retryAfter, long now, LongUnaryOperator randomBelow) {
         long delay = Math.min(MAX_DELAY_MILLIS, 1000L << Math.min(5, Math.max(0, failedAttempts - 1)));
-        if (retryAfter == null) return delay;
-        try {
-            double seconds = Double.parseDouble(retryAfter.trim());
-            if (Double.isFinite(seconds) && seconds > 0) {
-                if (seconds * 1000 > MAX_DELAY_MILLIS) return -1;
-                delay = Math.max(delay, (long) (seconds * 1000));
-            }
-        } catch (NumberFormatException exception) {
-            try {
-                long date = ZonedDateTime.parse(retryAfter, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli();
-                if (date - now > MAX_DELAY_MILLIS) return -1;
-                delay = Math.max(delay, Math.min(MAX_DELAY_MILLIS, Math.max(0, date - now)));
-            } catch (DateTimeParseException ignored) {
-                // Invalid server hints use the bounded default backoff.
-            }
-        }
-        return delay;
+        long jitterBound = Math.min(delay / 4, MAX_DELAY_MILLIS - delay);
+        long jitter = randomBelow.applyAsLong(jitterBound + 1);
+        long serverDelay = retryAfter == null ? 0 : ApiRateLimiter.parseRetryAfter(retryAfter, now);
+        long minimum = Math.max(delay, serverDelay);
+        return jitter > Long.MAX_VALUE - minimum ? Long.MAX_VALUE : minimum + jitter;
     }
 }

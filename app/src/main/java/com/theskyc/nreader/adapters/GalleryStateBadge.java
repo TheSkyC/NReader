@@ -22,9 +22,10 @@ import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 
 import com.google.android.material.progressindicator.CircularProgressIndicator;
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
 import com.theskyc.nreader.api.components.Gallery;
@@ -221,6 +222,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         downloadProgress.setVisibility(View.GONE);
         favorite.setOnClickListener(null);
         localFiles.setOnClickListener(null);
+        localFiles.setOnLongClickListener(null);
+        localFiles.setLongClickable(false);
         favorite.setEnabled(false);
         onlineFavorite.setVisibility(View.INVISIBLE);
         localFiles.setEnabled(false);
@@ -433,10 +436,12 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
 
     private void toggleOnlineFavorite() {
         if (!onlineFavoriteAvailable()) {
-            Snackbar.make(item, R.string.account_online_favorite_unavailable, Snackbar.LENGTH_LONG)
-                .setAction(R.string.account_title,
-                    view -> item.getContext().startActivity(new Intent(item.getContext(), AccountLoginActivity.class)))
-                .show();
+            FeedbackCenter.show(item.getContext(), new FeedbackMessage(
+                item.getContext().getString(R.string.account_online_favorite_unavailable),
+                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                "online-favorite-sign-in", 7000, false,
+                item.getContext().getString(R.string.account_title),
+                activity -> activity.startActivity(new Intent(activity, AccountLoginActivity.class))));
             return;
         }
         if (onlineFavoritePending) return;
@@ -493,6 +498,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         int fileLabel = label;
         boolean allowRepair = repair;
         downloadProgress.setVisibility(View.GONE);
+        localFiles.setOnLongClickListener(null);
+        localFiles.setLongClickable(false);
         if (task != null) {
             GalleryDownloaderV2 downloader = task;
             label = GalleryCardActions.taskLabel(downloader);
@@ -515,7 +522,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
                     color = R.color.cover_unknown;
                     icon = R.drawable.ic_cover_clock;
             }
-        localFiles.setOnClickListener(view -> GalleryCardActions.task(view, downloader));
+            localFiles.setOnClickListener(view -> GalleryCardActions.task(view, downloader));
         } else if (state.hasLocalFiles || state.local == com.theskyc.nreader.files.LocalDownloadState.COMPLETE) {
             localFiles.setOnClickListener(view -> GalleryCardActions.files(item, gallery, fileLabel,
                 state.local == com.theskyc.nreader.files.LocalDownloadState.UNVERIFIED
@@ -524,15 +531,25 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         } else {
             localFiles.setOnClickListener(view -> {
                 localFiles.setEnabled(false);
-                GalleryCardActions.download(item, gallery, () -> binding == renderedBinding, this::refresh);
+                GalleryCardActions.download(item, gallery, false, () -> binding == renderedBinding, this::refresh);
+            });
+            localFiles.setOnLongClickListener(view -> {
+                localFiles.setEnabled(false);
+                GalleryCardActions.download(item, gallery, true, () -> binding == renderedBinding, this::refresh);
+                return true;
             });
         }
         localFiles.setEnabled(gallery != null && (id > 0 || state.hasLocalFiles) || task != null);
         localFiles.setVisibility(View.VISIBLE);
         localFiles.setImageResource(icon);
         tint(localFiles, color);
-        String description = task != null && task.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
-            ? context.getString(R.string.cover_download_running, task.getPercentage()) : context.getString(label);
+        String description = task != null && task.isWaitingForRetry()
+            ? GalleryCardActions.retryDetail(context, task)
+            : task != null && task.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
+                ? task.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP
+                    ? context.getString(task.getArchivePhaseLabelResource())
+                    : context.getString(R.string.cover_download_running, task.getPercentage())
+                : context.getString(label);
         localFiles.setContentDescription(description);
         localFiles.setTooltipText(description);
     }

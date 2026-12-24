@@ -17,6 +17,8 @@ import org.robolectric.annotation.Config;
 
 import java.util.Arrays;
 
+import com.theskyc.nreader.api.ApiRateLimitException;
+
 import okhttp3.Cookie;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -120,6 +122,25 @@ public class SessionRefreshTest {
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(31));
         assertEquals("new", SessionRefresh.access(context, identity, null));
         assertEquals(identity, AuthSessionStore.identity(context));
+        assertEquals(2, calls[0]);
+    }
+
+    @Test public void refreshRateLimitCooldownUsesServerDeadline() {
+        String identity = AuthSessionStore.identity(context);
+        int[] calls = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            calls[0]++;
+            if (calls[0] == 1) throw new ApiRateLimitException(120000);
+            return response(chain.request());
+        }).build();
+        assertNull(SessionRefresh.access(context, identity, "old"));
+        assertNull(SessionRefresh.access(context, identity, null));
+        assertEquals(1, calls[0]);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(119));
+        assertNull(SessionRefresh.access(context, identity, null));
+        assertEquals(1, calls[0]);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1));
+        assertEquals("new", SessionRefresh.access(context, identity, null));
         assertEquals(2, calls[0]);
     }
 
@@ -234,9 +255,13 @@ public class SessionRefreshTest {
         }
     }
 
-    @Test public void rejectedWriteRefreshesButIsNotReplayed() throws Exception {
+    @Test public void rejectedWriteReturnsBeforeRefreshAndIsNotReplayed() throws Exception {
         String identity = AuthSessionStore.identity(context);
-        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> response(chain.request())).build();
+        int[] refreshes = {0};
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            refreshes[0]++;
+            return response(chain.request());
+        }).build();
         int[] writes = {0};
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(new ApiAuthInterceptor(context))
             .addInterceptor(chain -> {
@@ -253,10 +278,13 @@ public class SessionRefreshTest {
             assertEquals(401, first.code());
         }
         assertEquals(1, writes[0]);
+        assertEquals(0, refreshes[0]);
+        assertNull(AuthSessionStore.accessToken(context));
         try (Response next = client.newCall(request).execute()) {
             assertEquals(200, next.code());
         }
         assertEquals(2, writes[0]);
+        assertEquals(1, refreshes[0]);
     }
 
     @Test public void failedRefreshDoesNotReuseRejectedAccessToken() {

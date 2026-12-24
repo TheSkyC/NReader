@@ -1,3 +1,5 @@
 <resources>
     <dimen name="tag_search_toolbar_height">56dp</dimen>
+    <dimen name="onboarding_content_padding_top">8dp</dimen>
+    <dimen name="onboarding_content_padding_bottom">12dp</dimen>
 </resources>

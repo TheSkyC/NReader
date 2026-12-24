@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +21,8 @@ import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.ZoomActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GalleryData;
@@ -31,9 +32,12 @@ import com.theskyc.nreader.api.components.TagList;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.local.LocalGallery;
-import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.components.views.GalleryTitleView;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.CollapsibleTagGroup;
+import com.theskyc.nreader.components.reader.PageActions;
+import com.theskyc.nreader.components.reader.PageActionTarget;
+import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
 import com.theskyc.nreader.settings.Global;
@@ -42,14 +46,12 @@ import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
-import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 
 public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHolder> {
@@ -196,8 +198,8 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     }
 
     private void loadHeader(ViewHolder holder) {
-        TextView title = holder.master.findViewById(R.id.gallery_title);
-        title.setText(context.getDisplayTitle());
+        GalleryTitleView title = holder.master.findViewById(R.id.gallery_title);
+        title.bindTitle(context.getDisplayTitle());
         ImageView language = holder.master.findViewById(R.id.gallery_shell_language);
         if (gallery instanceof SimpleGallery) {
             LanguageFlag.bind(language, ((SimpleGallery) gallery).getLanguage());
@@ -225,7 +227,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         } else if (gallery instanceof SimpleGallery) {
             ImageDownloadUtility.loadImagePreservingCurrent(context, ((SimpleGallery) gallery).getThumbnail(), cover);
         } else {
-            ImageDownloadUtility.loadImage(R.drawable.ic_logo, cover);
+            ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, cover);
         }
     }
 
@@ -325,7 +327,8 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         TagList tagList = this.gallery.getGalleryData().getTags();
         for (TagType type : TagType.values) {
             idStringTagName = TAG_NAMES[type.getId()];
-            tagCount = tagList.getCount(type);
+            List<Tag> displayTags = getDisplayTags(tagList, type);
+            tagCount = displayTags.size();
             lay = (ViewGroup) vg.getChildAt(type.getId());
             cg = lay.findViewById(R.id.chip_group);
             lay.setVisibility(tagCount == 0 ? View.GONE : View.VISIBLE);
@@ -337,19 +340,16 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             }
             for (int index = 0; index < cg.getChildCount(); index++) {
                 MaterialButton action = (MaterialButton) cg.getChildAt(index);
-                Tag tag = tagList.getTag(type, index);
+                Tag tag = displayTags.get(index);
                 action.setOnClickListener(v -> {
                     Intent intent = new Intent(context, MainActivity.class);
                     intent.putExtra(context.getPackageName() + ".TAG", tag);
                     intent.putExtra(context.getPackageName() + ".ISBYTAG", true);
                     context.startActivity(intent);
                 });
-                action.setOnLongClickListener(v -> {
-                    CopyToClipboardActivity.copyTextToClipboard(context, tag.getName());
-                    Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show();
-                    return true;
-                });
-                action.setText(TagLabel.format(cg, tag.getName(), tagDisplayNames.get(tag.getId())));
+                String translation = tagDisplayNames.get(tag.getId());
+                action.setText(TagLabel.format(cg, tag.getName(), translation));
+                TagActionMenu.bind(action, tag, translation, false, false);
                 boolean hasName = tag.getName() != null && !tag.getName().isEmpty();
                 cg.setTagAvailable(action, hasName);
             }
@@ -361,6 +361,14 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                 notifyItemChanged(1);
             });
         }
+    }
+
+    private static List<Tag> getDisplayTags(TagList tagList, TagType type) {
+        List<Tag> displayTags = new ArrayList<>();
+        for (Tag tag : tagList.retrieveForType(type)) {
+            if (tag.getId() != SpecialTagIds.HIDDEN_LANGUAGE_TAG) displayTags.add(tag);
+        }
+        return displayTags;
     }
 
     private void initializeIdContainer(TextView idContainer) {
@@ -375,9 +383,9 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         idContainer.setVisibility(gallery.getId() != SpecialTagIds.INVALID_ID ? View.VISIBLE : View.GONE);
         idContainer.setOnClickListener(v -> {
             CopyToClipboardActivity.copyTextToClipboard(context, id);
-            context.runOnUiThread(() ->
-                Toast.makeText(context, R.string.id_copied_to_clipboard, Toast.LENGTH_SHORT).show()
-            );
+            context.runOnUiThread(() -> FeedbackCenter.show(context, new FeedbackMessage(
+                context.getString(R.string.id_copied_to_clipboard), FeedbackMessage.Category.SUCCESS,
+                FeedbackMessage.Priority.ROUTINE, "clipboard-copy", 2800, false, null, null)));
         });
         ViewCompat.replaceAccessibilityAction(idContainer,
             AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
@@ -402,13 +410,23 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     private void loadPageLayout(ViewHolder holder) {
         final int pos = holder.getBindingAdapterPosition();
         final ImageView imgView = holder.master.findViewById(R.id.image);
-
+        context.pageActions().clear(holder.master);
+        context.pageActions().clear(imgView);
         imgView.setOnClickListener(v -> startGallery(holder.getBindingAdapterPosition()));
-        imgView.setOnLongClickListener(null);
         holder.master.setOnClickListener(v -> startGallery(holder.getBindingAdapterPosition()));
-        holder.master.setOnLongClickListener(null);
-
-        holder.pageNumber.setText(String.format(Locale.US, "%d", pos));
+        View.OnLongClickListener open = view -> {
+            if (holder.getBindingAdapterPosition() != pos || pos < 1) return false;
+            showPageActions(view, holder, imgView, pos);
+            return true;
+        };
+        imgView.setOnLongClickListener(open);
+        holder.master.setOnLongClickListener(open);
+        String actionLabel = context.getString(R.string.context_page_actions, pos);
+        ViewCompat.replaceAccessibilityAction(imgView, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            actionLabel, (view, arguments) -> open.onLongClick(view));
+        ViewCompat.replaceAccessibilityAction(holder.master, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            actionLabel, (view, arguments) -> open.onLongClick(view));
+        holder.pageNumber.setText(holder.itemView.getContext().getString(R.string.display_integer, pos));
 
         if (policy == Policy.FULL) {
             PhotoView photoView = (PhotoView) imgView;
@@ -418,12 +436,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                 if (photoView.getScale() <= 1f)
                     startGallery(holder.getBindingAdapterPosition());
             });
-            View.OnLongClickListener listener = v -> {
-                optionDialog(imgView, pos);
-                return true;
-            };
-            imgView.setOnLongClickListener(listener);
-            holder.master.setOnLongClickListener(listener);
         }
 
         loadImageOnPolicy(imgView, pos);
@@ -431,45 +443,27 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
 
     }
 
-    private void optionDialog(ImageView imgView, final int pos) {
-        ArrayList<String> actions = new ArrayList<>();
-        actions.add(context.getString(R.string.share));
-        actions.add(context.getString(R.string.rotate_image));
-        actions.add(context.getString(R.string.bookmark_here));
-        if (Global.hasStoragePermission(context))
-            actions.add(context.getString(R.string.save_page));
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-        builder.setTitle(R.string.settings).setIcon(R.drawable.ic_share);
-        builder.setItems(actions.toArray(new String[0]), (dialog, which) -> {
-            switch (which) {
-                case 0:
-                    openSendImageDialog(imgView, pos);
-                    break;
-                case 1:
-                    rotate(pos);
-                    break;
-                case 2:
-                    Queries.ResumeTable.insert(gallery.getId(), pos);
-                    break;
-                case 3:
-                    String name = String.format(Locale.US, "%d-%d.jpg", gallery.getId(), pos);
-                    Utility.saveImage(imgView.getDrawable(), new File(Global.SCREENFOLDER, name));
-                    break;
+    private void showPageActions(View anchor, ViewHolder holder, ImageView image, int page) {
+        PageActionTarget target = new PageActionTarget(gallery, directory, page);
+        context.pageActions().show(anchor, target, new PageActions.Renderer() {
+            @Override public ReaderPageLoadState state(int selected) {
+                if (holder.getBindingAdapterPosition() != selected || !image.isAttachedToWindow())
+                    return ReaderPageLoadState.LOADING;
+                if (DebugImageMask.isEnabled(context) || gallery.isLocal()
+                    && (directory == null || directory.getPage(selected) == null)) return ReaderPageLoadState.FAILED;
+                Request request = DebugImageMask.target(image).getRequest();
+                return request != null && request.isComplete() ? ReaderPageLoadState.READY
+                    : request != null && request.isRunning() ? ReaderPageLoadState.LOADING : ReaderPageLoadState.FAILED;
             }
-        }).show();
-    }
-
-    private void openSendImageDialog(ImageView img, int pos) {
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-        builder.setPositiveButton(R.string.yes, (dialog, which) -> sendImage(img, pos, true))
-            .setNegativeButton(R.string.no, (dialog, which) -> sendImage(img, pos, false))
-            .setCancelable(true).setTitle(R.string.send_with_title)
-            .setMessage(R.string.caption_send_with_title)
-            .show();
-    }
-
-    private void sendImage(ImageView img, int pos, boolean text) {
-        Utility.sendImage(context, img.getDrawable(), text ? gallery.sharePageUrl(pos - 1) : null);
+            @Override public boolean rotate(int selected) {
+                if (state(selected) != ReaderPageLoadState.READY) return false;
+                GalleryAdapter.this.rotate(selected);
+                return true;
+            }
+            @Override public void retry(int selected) {
+                if (holder.getBindingAdapterPosition() == selected) loadImageOnPolicy(image, selected);
+            }
+        }, null);
     }
 
     private void rotate(int pos) {
@@ -478,6 +472,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     }
 
     private void startGallery(int page) {
+        if (page < 1 || page > gallery.getPageCount()) return;
         Intent intent = new Intent(context, ZoomActivity.class);
         intent.putExtra(context.getPackageName() + ".GALLERY", gallery);
         intent.putExtra(context.getPackageName() + ".DIRECTORY", directory);
@@ -495,14 +490,15 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             else if (!gallery.isLocal()) {
                 Gallery ent = (Gallery) gallery;
                 ImageDownloadUtility.loadImageOp(context, imgView, ent, pos - 1, angle);
-            } else ImageDownloadUtility.loadImage(R.drawable.ic_logo, imgView);
+            } else ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, imgView);
         } else {
             if (file != null && file.exists())
-                ImageDownloadUtility.loadImage(context, file, imgView);
+                ImageDownloadUtility.loadImageOp(context, imgView, file, angle);
             else if (!gallery.isLocal()) {
                 Gallery ent = (Gallery) gallery;
-                ImageDownloadUtility.downloadPage(context, imgView, ent, pos - 1, false);
-            } else ImageDownloadUtility.loadImage(R.drawable.ic_logo, imgView);
+                ImageDownloadUtility.loadImageOp(context, imgView, ent, pos - 1, angle,
+                    ent.getHighPage(pos - 1).toString().endsWith("gif"));
+            } else ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, imgView);
         }
     }
 

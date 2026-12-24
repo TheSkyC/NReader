@@ -1,13 +1,23 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.async.converters;
 
+import android.graphics.Bitmap;
+import android.graphics.Color;
+
 import com.theskyc.nreader.api.local.LocalGallery;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.cos.COSName;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.RuntimeEnvironment;
 
 import java.io.File;
 import java.io.ByteArrayOutputStream;
@@ -178,7 +188,87 @@ public class ExportFileTest {
         try {
             File invalid = new File(directory, "corrupt.png");
             Files.write(invalid.toPath(), new byte[]{1, 2, 3});
-            assertThrows(IOException.class, () -> CreatePdfOrZip.appendPdfPage(null, invalid, 1));
+            assertThrows(IOException.class, () -> PdfPageWriter.append(null, invalid, () -> false));
+        } finally {
+            delete(directory);
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void pdfExports512PagesWithColorsAndTransparency() throws Exception {
+        File directory = Files.createTempDirectory("nreader-large-pdf").toFile();
+        PDFBoxResourceLoader.init(RuntimeEnvironment.getApplication());
+        try {
+            File pageFile = new File(directory, "page.png");
+            Bitmap bitmap = Bitmap.createBitmap(16, 24, Bitmap.Config.ARGB_8888);
+            bitmap.eraseColor(Color.RED);
+            bitmap.setPixel(0, 0, Color.TRANSPARENT);
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(pageFile)) {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output));
+            } finally {
+                bitmap.recycle();
+            }
+            File pdf = new File(directory, "large.pdf");
+            try (PDDocument document = new PDDocument(MemoryUsageSetting.setupTempFileOnly().setTempDir(directory))) {
+                for (int index = 0; index < 512; index++) {
+                    PdfPageWriter.append(document, pageFile, () -> false);
+                }
+                document.save(pdf);
+            }
+            try (PDDocument document = PDDocument.load(pdf, MemoryUsageSetting.setupTempFileOnly().setTempDir(directory))) {
+                assertEquals(512, document.getNumberOfPages());
+                for (int index : new int[]{0, 511}) {
+                    PDPage page = document.getPage(index);
+                    assertEquals(16f, page.getMediaBox().getWidth(), 0f);
+                    assertEquals(24f, page.getMediaBox().getHeight(), 0f);
+                    COSName name = page.getResources().getXObjectNames().iterator().next();
+                    PDImageXObject image = (PDImageXObject) page.getResources().getXObject(name);
+                    try (java.io.InputStream pixels = image.getCOSObject().createInputStream();
+                         java.io.InputStream alpha = image.getSoftMask().getCOSObject().createInputStream()) {
+                        byte[] colors = new byte[16 * 24 * 3];
+                        byte[] opacity = new byte[16 * 24];
+                        assertEquals(colors.length, pixels.readNBytes(colors, 0, colors.length));
+                        assertEquals(opacity.length, alpha.readNBytes(opacity, 0, opacity.length));
+                        int redPixel = (16 + 1) * 3;
+                        assertEquals(255, colors[redPixel] & 0xff);
+                        assertEquals(0, colors[redPixel + 1] & 0xff);
+                        assertEquals(0, colors[redPixel + 2] & 0xff);
+                        assertEquals(0, opacity[0]);
+                        assertEquals(255, opacity[17] & 0xff);
+                    }
+                }
+            }
+        } finally {
+            delete(directory);
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void stoppedPdfPageDoesNotPublishPartialOutput() throws Exception {
+        File directory = Files.createTempDirectory("nreader-stopped-pdf").toFile();
+        PDFBoxResourceLoader.init(RuntimeEnvironment.getApplication());
+        try {
+            File page = new File(directory, "page.png");
+            Bitmap bitmap = Bitmap.createBitmap(16, 24, Bitmap.Config.ARGB_8888);
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(page)) {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output));
+            } finally {
+                bitmap.recycle();
+            }
+            File output;
+            File temporary;
+            AtomicInteger checks = new AtomicInteger();
+            try (ExportFile export = ExportFile.create(directory, "stopped", 1, ".pdf");
+                 PDDocument document = new PDDocument(MemoryUsageSetting.setupTempFileOnly().setTempDir(directory))) {
+                output = export.getOutputFile();
+                temporary = export.getTemporaryFile();
+                assertThrows(IOException.class, () -> PdfPageWriter.append(document, page,
+                    () -> checks.incrementAndGet() >= 4));
+            }
+            assertFalse(output.exists());
+            assertFalse(temporary.exists());
         } finally {
             delete(directory);
         }

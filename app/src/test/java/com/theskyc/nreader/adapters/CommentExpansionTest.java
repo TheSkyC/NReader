@@ -34,6 +34,26 @@ import static org.junit.Assert.*;
 @Config(sdk = 28, application = Application.class, qualifiers = "w320dp-h640dp")
 public class CommentExpansionTest {
     @Test
+    public void commentDeleteRequiresSuccessfulBoundedJsonConfirmation() throws Exception {
+        okhttp3.Request request = new okhttp3.Request.Builder().url("https://example.test/comments/1").build();
+        okhttp3.Response success = new okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(200).message("OK").body(okhttp3.ResponseBody.create("{\"success\":true}", null)).build();
+        assertTrue(CommentAdapter.deleteConfirmed(success));
+
+        okhttp3.Response falseBody = success.newBuilder()
+            .body(okhttp3.ResponseBody.create("{\"success\":false}", null)).build();
+        assertFalse(CommentAdapter.deleteConfirmed(falseBody));
+
+        okhttp3.Response error = success.newBuilder().code(500).body(
+            okhttp3.ResponseBody.create("{\"error\":\"true\"}", null)).build();
+        assertFalse(CommentAdapter.deleteConfirmed(error));
+
+        okhttp3.Response oversized = success.newBuilder().body(
+            okhttp3.ResponseBody.create(" ".repeat(65537), null)).build();
+        assertFalse(CommentAdapter.deleteConfirmed(oversized));
+    }
+
+    @Test
     public void onlyTruncatedCommentsOfferExpansionAndKeepTheirOwnState() throws Exception {
         ActivityController<AppCompatActivity> controller = Robolectric.buildActivity(AppCompatActivity.class);
         AppCompatActivity activity = controller.get();

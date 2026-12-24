@@ -16,16 +16,18 @@ import androidx.appcompat.widget.Toolbar;
 import com.theskyc.nreader.api.RandomLoader;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Objects;
 
 public class RandomActivity extends GeneralActivity {
+    private static final String RANDOM_LOAD_ERROR_KEY = "random-gallery-load";
     @Override
     protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
@@ -125,6 +127,7 @@ public class RandomActivity extends GeneralActivity {
 
     public void loadGallery(Gallery gallery) {
         if (Global.isDestroyed(this)) return;
+        FeedbackCenter.cancel(this, RANDOM_LOAD_ERROR_KEY);
         loadedGallery = gallery;
         randomState.setVisibility(View.GONE);
         shuffle.setEnabled(true);
@@ -140,6 +143,7 @@ public class RandomActivity extends GeneralActivity {
     }
 
     public void showRandomLoading() {
+        FeedbackCenter.cancel(this, RANDOM_LOAD_ERROR_KEY);
         shuffle.setEnabled(false);
         if (loadedGallery == null) {
             randomState.setText(R.string.random_gallery_loading);
@@ -148,14 +152,35 @@ public class RandomActivity extends GeneralActivity {
     }
 
     public void showRandomLoadFailure() {
+        showRandomLoadFailure(null);
+    }
+
+    public void showRandomLoadFailure(Exception error) {
         shuffle.setEnabled(true);
+        String message = getString(loadedGallery == null
+            ? R.string.random_gallery_load_failed : R.string.random_gallery_retry);
+        if (error instanceof com.theskyc.nreader.api.ApiRateLimitException) {
+            long wait = ((com.theskyc.nreader.api.ApiRateLimitException) error).getRetryAfterMillis();
+            if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                String time = android.text.format.DateUtils.formatDateTime(this,
+                    System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                        | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                message = getString(R.string.api_rate_limited_until, time);
+            } else message = getString(R.string.api_rate_limited);
+        }
         if (loadedGallery == null) {
-            randomState.setText(R.string.random_gallery_load_failed);
+            randomState.setText(message);
             randomState.setVisibility(View.VISIBLE);
         } else {
-            Snackbar.make(shuffle, R.string.random_gallery_retry, Snackbar.LENGTH_LONG)
-                .setAction(R.string.retry, view -> loader.requestGallery()).show();
+            FeedbackCenter.show(this, new FeedbackMessage(message,
+                FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                RANDOM_LOAD_ERROR_KEY, 6000, false, getString(R.string.retry),
+                activity -> ((RandomActivity) activity).retryGallery()));
         }
+    }
+
+    private void retryGallery() {
+        if (loader != null) loader.requestGallery();
     }
 
     private void setGalleryActionsEnabled(boolean enabled) {

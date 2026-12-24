@@ -25,7 +25,6 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowToast;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.Map;
@@ -57,12 +56,14 @@ public class TranslationRemovalTest {
                 confirm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
                 String expected = activity.getString(R.string.tag_translation_remove_changed);
-                while (!expected.contentEquals(ShadowToast.getTextOfLatestToast() == null
-                    ? "" : ShadowToast.getTextOfLatestToast()) && System.nanoTime() < deadline) {
+                android.widget.TextView feedback = FeedbackTestSupport.findText(
+                    activity.findViewById(android.R.id.content), expected);
+                while (feedback == null && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
+                    feedback = FeedbackTestSupport.findText(activity.findViewById(android.R.id.content), expected);
                 }
-                assertEquals(expected, ShadowToast.getTextOfLatestToast());
+                assertTrue(feedback != null);
                 try (Cursor cursor = database.rawQuery(
                     "SELECT 1 FROM TagTranslationState WHERE locale='ja' AND revision=2", null)) {
                     assertTrue(cursor.moveToFirst());

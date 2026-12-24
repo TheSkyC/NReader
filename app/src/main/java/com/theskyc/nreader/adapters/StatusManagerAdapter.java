@@ -19,6 +19,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.status.Status;
 import com.theskyc.nreader.components.status.StatusColorPickerDialog;
 import com.theskyc.nreader.components.status.StatusManager;
@@ -117,7 +119,9 @@ public class StatusManagerAdapter extends RecyclerView.Adapter<StatusManagerAdap
         StatusNameInput.clearErrorOnEdit(layout.findViewById(R.id.name_input));
         btnColor.setOnClickListener(v -> StatusColorPickerDialog.show(activity, newColor, selectedColor -> {
             if (selectedColor == Color.WHITE || selectedColor == Color.BLACK) {
-                Toast.makeText(activity, R.string.invalid_color_selected, Toast.LENGTH_SHORT).show();
+                FeedbackCenter.show(activity, new FeedbackMessage(
+                    activity.getString(R.string.invalid_color_selected), FeedbackMessage.Category.WARNING,
+                    FeedbackMessage.Priority.ROUTINE, "status-color-invalid", 3000, false, null, null));
                 return;
             }
             newColor = selectedColor;

@@ -1,3 +1,4 @@
+// Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.adapters;
 
 import android.content.Intent;
@@ -5,7 +6,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.AppCompatImageButton;
@@ -18,6 +18,8 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.classes.Bookmark;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.utility.IntentUtility;
 
 import java.util.List;
@@ -45,7 +47,7 @@ public class BookmarkAdapter extends RecyclerView.Adapter<BookmarkAdapter.ViewHo
     public void onBindViewHolder(@NonNull ViewHolder holder, int pos) {
         Bookmark bookmark = bookmarks.get(pos);
 
-        holder.queryText.setText(bookmark.toString());
+        holder.queryText.setText(bookmark.getDisplayName(bookmarkActivity));
         holder.pageLabel.setText(bookmarkActivity.getString(R.string.bookmark_page_format, bookmark.page));
 
         holder.deleteButton.setOnClickListener(v -> {
@@ -64,7 +66,10 @@ public class BookmarkAdapter extends RecyclerView.Adapter<BookmarkAdapter.ViewHo
     private void loadBookmark(Bookmark bookmark) {
         InspectorV3 inspector = bookmark.createInspector(bookmarkActivity, null);
         if (inspector == null) {
-            Toast.makeText(bookmarkActivity, R.string.search_bookmark_unavailable, Toast.LENGTH_SHORT).show();
+            FeedbackCenter.show(bookmarkActivity, new FeedbackMessage(
+                bookmarkActivity.getString(R.string.search_bookmark_unavailable),
+                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.ROUTINE,
+                "bookmark-unavailable", 3500, false, null, null));
             return;
         }
         Intent i = new Intent(bookmarkActivity, MainActivity.class);

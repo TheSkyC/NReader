@@ -64,6 +64,25 @@ public final class AccountRepository {
         return state == null || (value & 1) != 0 ? -1 : value;
     }
 
+    /** Creates a durable local reference only for the currently verified account. */
+    @WorkerThread
+    @Nullable public synchronized String ensureArchiveBinding(long expectedGeneration) throws IOException {
+        AccountVault.Account active = requireOpen().activeAccount();
+        if (expectedGeneration < 0 || expectedGeneration != identityGeneration()
+            || active == null || active.rejected || active.userId <= 0) return null;
+        if (active.archiveBinding != null) return active.archiveBinding;
+        String binding = java.util.UUID.randomUUID().toString().replace("-", "");
+        state = vault.update(current -> {
+            AccountVault.Account account = current.activeAccount();
+            if (account == null || !account.id.equals(active.id) || account.type != active.type
+                || account.userId != active.userId || account.rejected)
+                throw new IOException("Account changed while preparing archive binding");
+            if (account.archiveBinding != null) return current;
+            return replace(current, account.withArchiveBinding(binding), false);
+        });
+        return state.activeAccount().archiveBinding;
+    }
+
     @WorkerThread
     public synchronized void select(@Nullable String accountId) throws IOException {
         AccountVault.State current = requireOpen();
@@ -115,6 +134,9 @@ public final class AccountRepository {
             List<AccountVault.Account> accounts = new ArrayList<>(value.accounts);
             AccountVault.Account old = find(accounts, targetId == null ? account.id : targetId);
             AccountVault.Account existing = find(accounts, account.id);
+            if (old != null && existing != null && old.archiveBinding != null && existing.archiveBinding != null
+                && !old.archiveBinding.equals(existing.archiveBinding))
+                throw new IOException("Account archive bindings conflict");
             List<String> identities = new ArrayList<>();
             if (old != null) {
                 identities.addAll(old.retiredCacheIdentities);
@@ -131,6 +153,8 @@ public final class AccountRepository {
             AccountVault.Account replacement;
             try {
                 replacement = account.withRetiredCacheIdentities(identities);
+                AccountVault.Account bindingSource = old != null && old.archiveBinding != null ? old : existing;
+                if (bindingSource != null) replacement = preserveArchiveBinding(replacement, bindingSource);
             } catch (IllegalArgumentException error) {
                 throw new IOException("Unable to preserve account cache identities", error);
             }
@@ -353,9 +377,16 @@ public final class AccountRepository {
     }
 
     private static AccountVault.Account preserveCacheIdentities(AccountVault.Account account, AccountVault.Account old) {
+        account = preserveArchiveBinding(account, old);
         if (account.type != AccountVault.Type.API_KEY || old.type != AccountVault.Type.API_KEY
             || old.retiredCacheIdentities.isEmpty()) return account;
         return account.withRetiredCacheIdentities(old.retiredCacheIdentities);
+    }
+
+    private static AccountVault.Account preserveArchiveBinding(AccountVault.Account account, AccountVault.Account old) {
+        if (old.archiveBinding != null && old.type == account.type && old.userId > 0 && old.userId == account.userId)
+            return account.withArchiveBinding(old.archiveBinding);
+        return account.withArchiveBinding(null);
     }
 
     private static String cacheIdentity(AccountVault.Account account) {

@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,7 +19,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.view.ContextThemeWrapper;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -26,11 +28,15 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.DrawableRes;
@@ -51,9 +57,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.button.MaterialButton;
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.navigation.NavigationView;
-import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
-import com.google.android.material.snackbar.Snackbar;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.adapters.ListAdapter;
 import com.theskyc.nreader.api.AccountSearchTags;
@@ -72,7 +78,6 @@ import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.ScrapeTags;
 import com.theskyc.nreader.async.UpdateNotification;
-import com.theskyc.nreader.async.UpdateReminderStore;
 import com.theskyc.nreader.async.UpdateMetadataStore;
 import com.theskyc.nreader.async.VersionChecker;
 import com.theskyc.nreader.async.update.UpdatePhase;
@@ -85,6 +90,8 @@ import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
 import com.theskyc.nreader.components.views.DrawerSwipeListener;
@@ -126,12 +133,13 @@ public class MainActivity extends BaseActivity
     private static final String ACCOUNT_TAG_FALLBACK_STATE = "accountTagFallback";
     private static final String ACCOUNT_TAG_FALLBACK_ACCEPTED_STATE = "accountTagFallbackAccepted";
     private static final String FALLBACK_BROWSED_TAG_STATE = "fallbackBrowsedTag";
+    private static final String STARTUP_UPDATE_PROMPT_STATE = "main.startup_update_prompt";
     private static final Executor TAG_RULE_READER = Executors.newSingleThreadExecutor();
     private static boolean firstTime = true;//true only when app starting
     private static boolean startupUpdatePending;
-    @Nullable private static String restoringUpdatePrompt;
-    @Nullable private String visibleUpdatePrompt;
-    @Nullable private AlertDialog updatePromptDialog;
+    @Nullable private String restoringUpdatePrompt;
+    @Nullable private StartupUpdateDialog updatePromptDialog;
+    @Nullable private VersionChecker updateActions;
     private UpdateStateStore startupUpdateStore;
     private final Handler startupUpdateHandler = new Handler(Looper.getMainLooper());
     private final Runnable refreshStartupUpdate = this::restoreStartupUpdate;
@@ -139,6 +147,10 @@ public class MainActivity extends BaseActivity
         startupUpdateHandler.removeCallbacks(refreshStartupUpdate);
         startupUpdateHandler.post(refreshStartupUpdate);
     };
+    private final ActivityResultLauncher<Intent> updateInstallLauncher = registerForActivityResult(
+        new ActivityResultContracts.StartActivityForResult(),
+        result -> getUpdateActions().onInstallActivityResult(result.getResultCode())
+    );
     private final InspectorV3.InspectorResponse startGallery = new MainInspectorResponse() {
         @Override
         public void onSuccess(List<GenericGallery> galleries) {
@@ -190,8 +202,7 @@ public class MainActivity extends BaseActivity
     @Nullable private CachedContentStatus cachedContentStatus;
     private InspectorV3 inspector = null;
     private NavigationView navigationView;
-    private SearchBar favoriteSearchBar;
-    private SearchView favoriteSearchView;
+    private InlineSearchBar favoriteSearchBar;
     private String favoriteQuery = "";
     @Nullable private String activeFavoriteQuery;
     private boolean favoriteSearchExpanded;
@@ -201,11 +212,17 @@ public class MainActivity extends BaseActivity
     private int idOpenedGallery = -1;//Position in the recycler of the opened gallery
     private boolean inspecting = false;
     private SortType temporaryType;
-    private Snackbar snackbar = null;
+    private static final String REQUEST_ERROR_KEY = "home-request-error";
+    @Nullable private View.OnClickListener requestErrorRetry;
     private View contentState;
     private ImageView contentStateIcon;
     private TextView contentStateMessage;
     private MaterialButton contentStateAction;
+    @Nullable private FrameLayout accountNoticeSlot;
+    @Nullable private MaterialCardView accountNoticeCard;
+    @Nullable private TextView accountNoticeMessage;
+    @Nullable private MaterialButton accountNoticeAction;
+    @Nullable private String accountNoticeKey;
     private long normalInspectorRuleRevision = -1;
     private boolean readingTagRules;
     private Tag browsedTag;
@@ -285,11 +302,13 @@ public class MainActivity extends BaseActivity
             restoreFavoriteSearch = savedInstanceState.containsKey(FAVORITE_SEARCH_ACTIVE_STATE);
             activeFavoriteQuery = savedInstanceState.getString(FAVORITE_SEARCH_ACTIVE_STATE);
             favoriteSearchPage = savedInstanceState.getInt(FAVORITE_SEARCH_PAGE_STATE, 1);
+            restoringUpdatePrompt = savedInstanceState.getString(STARTUP_UPDATE_PROMPT_STATE);
         }
         startupUpdateStore = new UpdateStateStore(this);
         startupUpdateStore.registerListener(startupUpdateListener);
         //load inspector
         if (!restoreAccountTagFallback(savedInstanceState)) selectStartMode(getIntent(), getPackageName());
+        if (isFirstValidExternalEntry(getIntent())) OnboardingState.complete(this);
         LogUtility.d("Main started with mode " + modeType);
         //init views and actions
         findUsefulViews();
@@ -330,8 +349,8 @@ public class MainActivity extends BaseActivity
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (modeType == ModeType.FAVORITE && favoriteSearchView.isShowing())
-                    favoriteSearchView.hide();
+                if (modeType == ModeType.FAVORITE && favoriteSearchBar.isEditing())
+                    hideFavoriteSearch();
                 else if (drawerLayout.isDrawerOpen(GravityCompat.START))
                     drawerLayout.closeDrawer(GravityCompat.START);
                 else {
@@ -343,12 +362,28 @@ public class MainActivity extends BaseActivity
         });
     }
 
+    private boolean isFirstValidExternalEntry(Intent intent) {
+        if (!OnboardingState.shouldShow(this)) return false;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) return isValidFirstLaunchLink(intent.getData());
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+            return text != null && !text.trim().isEmpty();
+        }
+        if (Intent.ACTION_MAIN.equals(intent.getAction())) return false;
+        return modeType != ModeType.NORMAL || pendingSharedLinks != null;
+    }
+
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
+            outState.putString(STARTUP_UPDATE_PROMPT_STATE, updatePromptDialog.getVersion());
+        } else if (restoringUpdatePrompt != null) {
+            outState.putString(STARTUP_UPDATE_PROMPT_STATE, restoringUpdatePrompt);
+        }
         outState.putString(FAVORITE_SEARCH_QUERY_STATE, favoriteQuery);
         outState.putBoolean(FAVORITE_SEARCH_EXPANDED_STATE,
-            favoriteSearchView != null && favoriteSearchView.isShowing());
+            favoriteSearchExpanded || (favoriteSearchBar != null && favoriteSearchBar.isEditing()));
         if (modeType == ModeType.FAVORITE && inspector != null) {
             outState.putString(FAVORITE_SEARCH_ACTIVE_STATE, activeFavoriteQuery);
             outState.putInt(FAVORITE_SEARCH_PAGE_STATE, inspector.getPage());
@@ -376,6 +411,7 @@ public class MainActivity extends BaseActivity
     }
 
     private void startInspector() {
+        cancelRequestError();
         favoriteMutationRetry = null;
         if (modeType == ModeType.NORMAL && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) {
             if (Login.isOnlineTagMutationPending()) refresher.setRefreshing(true);
@@ -400,6 +436,25 @@ public class MainActivity extends BaseActivity
                 if (!normal) stopStaleAccountSearch(request);
                 return;
             }
+            if (modeType == ModeType.TAG && request.excludesTag(browsedTag)) {
+                request.cancelRequest();
+                inspecting = false;
+                refresher.setRefreshing(false);
+                adapter.restartDataset(java.util.Collections.emptyList());
+                pageSwitcher.setVisibility(View.GONE);
+                hideError();
+                showAccountNotice("tag-search-conflict", R.string.context_tag_search_conflict,
+                    R.string.context_edit_this_search, view -> {
+                        if (inspector != request || !request.isAccountTagScopeCurrent()) return;
+                        Intent editor = new Intent(this, SearchActivity.class);
+                        editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, browsedTag);
+                        editor.putParcelableArrayListExtra(getPackageName() + SearchActivity.INITIAL_TAGS_EXTRA,
+                            request.copyPortableTags());
+                        startActivity(editor);
+                    });
+                return;
+            }
+            hideAccountNotice("tag-search-conflict");
             java.util.function.BooleanSupplier current = () -> !isFinishing() && !isDestroyed() && inspector == request
                 && request.isFavoriteIdentityCurrent() && request.isAccountTagScopeCurrent() && (!normal
                 || (ruleRevision == TagRuleEdits.revision() && request.usesCurrentDefaultAccountTags()));
@@ -434,6 +489,10 @@ public class MainActivity extends BaseActivity
                 }
                 @Override public void onFailure(Exception error) {
                     deliver(() -> {
+                        OnlineFavoritePageStore.Request pageRequest = request.getFavoritePageDeliveryRequest();
+                        if (pageRequest != null
+                            && OnlineFavoritePageStore.mutationStatus(pageRequest)
+                                != OnlineFavoritePageStore.MutationStatus.NONE) return;
                         failureDelivered = true;
                         delegate.onFailure(error);
                     });
@@ -530,6 +589,9 @@ public class MainActivity extends BaseActivity
                 && OnlineFavoritePageStore.mutationStatus(request) != OnlineFavoritePageStore.MutationStatus.NONE)
                 mutationRequest = request;
         }
+        OnlineFavoritePageStore.MutationStatus mutationStatus = mutationRequest == null
+            ? OnlineFavoritePageStore.MutationStatus.NONE
+            : OnlineFavoritePageStore.mutationStatus(mutationRequest);
         clearDisplayedFavoritePages();
         inspector.cancelRequest();
         pendingFavoriteUiRequest = null;
@@ -537,7 +599,14 @@ public class MainActivity extends BaseActivity
         inspector.setPage(1);
         inspecting = false;
         refresher.setRefreshing(false);
-        resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        if (mutationStatus == OnlineFavoritePageStore.MutationStatus.NONE
+            || mutationStatus == OnlineFavoritePageStore.MutationStatus.BLOCKED) {
+            resetDataset.onFailure(new java.io.IOException("Online favorite page expired"));
+        } else {
+            hideError();
+            if (mutationStatus == OnlineFavoritePageStore.MutationStatus.ACTIVE)
+                refresher.setRefreshing(true);
+        }
         favoriteMutationRetry = mutationRequest;
         favoriteMutationRetryGeneration = favoriteInspectorGeneration;
         resumeFavoriteMutationRetry();
@@ -587,11 +656,21 @@ public class MainActivity extends BaseActivity
         if (isFinishing() || isDestroyed() || inspector == null) return;
         if (modeType != ModeType.NORMAL) {
             if (!inspector.isAccountTagScopeCurrent()) stopStaleAccountSearch(inspector);
+            else {
+                staleAccountSearch = null;
+                hideAccountNotice("stale-account-search");
+            }
             return;
         }
         if (blacklistLoadingInspector != null) return;
         if (inspector.usesCurrentDefaultAccountTags()
-            && (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags())) return;
+            && (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags())) {
+            if (Login.hasCurrentOnlineTags()) {
+                staleAccountSearch = null;
+                hideAccountNotice("stale-account-search");
+            }
+            return;
+        }
         inspector.cancelRequest();
         inspector = inspector.cloneInspector(this, resetDataset);
         adapter.restartDataset(java.util.Collections.emptyList());
@@ -607,18 +686,18 @@ public class MainActivity extends BaseActivity
         adapter.restartDataset(java.util.Collections.emptyList());
         pageSwitcher.setVisibility(View.GONE);
         hideError();
-        snackbar = Snackbar.make(masterLayout, R.string.online_blacklist_search_unavailable, Snackbar.LENGTH_INDEFINITE);
-        snackbar.setAction(R.string.online_blacklist_search_without, view -> {
-            if (inspector != request || isFinishing() || isDestroyed()) return;
-            staleAccountSearch = null;
-            inspector = request.withoutAccountTags().cloneInspector(this, resetDataset);
-            inspector.setPage(1);
-            acceptedAccountTagFallback = true;
-            setActivityTitle();
-            invalidateOptionsMenu();
-            startInspector();
-        });
-        snackbar.show();
+        showAccountNotice("stale-account-search", R.string.online_blacklist_search_unavailable,
+            R.string.online_blacklist_search_without, view -> {
+                if (inspector != request || isFinishing() || isDestroyed()) return;
+                staleAccountSearch = null;
+                hideAccountNotice("stale-account-search");
+                inspector = request.withoutAccountTags().cloneInspector(this, resetDataset);
+                inspector.setPage(1);
+                acceptedAccountTagFallback = true;
+                setActivityTitle();
+                invalidateOptionsMenu();
+                startInspector();
+            });
     }
 
     @Override
@@ -666,11 +745,12 @@ public class MainActivity extends BaseActivity
 
     private void loadInitialOnlineTags(InspectorV3 pendingInspector) {
         if (blacklistLoadingInspector == pendingInspector) return;
+        hideError();
         blacklistLoadingInspector = pendingInspector;
         long generation = AuthStore.identityGeneration();
         long restoreGeneration = Login.onlineTagsRestoreGeneration();
         refresher.setRefreshing(true);
-        new LoadTags(this, successful -> runOnUiThread(() -> {
+        new LoadTags(this, (successful, rateLimit) -> runOnUiThread(() -> {
             if (blacklistLoadingInspector == pendingInspector) blacklistLoadingInspector = null;
             if (isFinishing() || isDestroyed() || inspector != pendingInspector || modeType != ModeType.NORMAL) return;
             refresher.setRefreshing(false);
@@ -687,19 +767,29 @@ public class MainActivity extends BaseActivity
             if (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags()) {
                 startInspector();
             } else if (AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null) {
-                snackbar = Snackbar.make(masterLayout, R.string.online_blacklist_session_expired, Snackbar.LENGTH_INDEFINITE)
-                    .setAction(R.string.account_sign_in, view -> {
-                        Intent login = new Intent(this, AccountLoginActivity.class);
-                        AccountVault.Account account = AccountRuntime.activeAccount();
-                        if (account != null && account.type == AccountVault.Type.PASSWORD)
-                            login.putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
-                        startActivity(login);
-                    });
-                snackbar.show();
+                hideAccountNotice("stale-account-search");
+                showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
+                    R.string.account_sign_in, view -> openAccountSignIn());
             } else {
-                showError(R.string.online_blacklist_load_error, view -> loadInitialOnlineTags(pendingInspector));
+                showContentState(rateLimitMessage(rateLimit), R.drawable.ic_refresh, view -> {
+                    if (inspector == pendingInspector && modeType == ModeType.NORMAL) {
+                        loadInitialOnlineTags(pendingInspector);
+                    }
+                });
             }
         })).start();
+    }
+
+    private String rateLimitMessage(@Nullable com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
+        if (rateLimit == null) return getString(R.string.online_blacklist_load_error);
+        long wait = rateLimit.getRetryAfterMillis();
+        if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+            String time = android.text.format.DateUtils.formatDateTime(this,
+                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            return getString(R.string.api_rate_limited_until, time);
+        }
+        return getString(R.string.api_rate_limited);
     }
 
     private void manageDrawer() {
@@ -720,7 +810,9 @@ public class MainActivity extends BaseActivity
                 actionBar.setTitle(R.string.favorite_online_manga);
                 break;
             case SEARCH:
-                actionBar.setTitle(inspector.getSearchTitle());
+                String query = inspector.getSearchQuery();
+                if (query.isEmpty()) actionBar.setTitle(R.string.search_filters_title);
+                else actionBar.setTitle(query);
                 break;
             case TAG:
                 if (browsedTag != null) actionBar.setTitle(browsedTag.getName());
@@ -740,30 +832,21 @@ public class MainActivity extends BaseActivity
             favoriteSearchBar.setVisibility(View.VISIBLE);
             favoriteSearchBar.setHint(R.string.favorite_online_manga);
             setSupportActionBar(favoriteSearchBar);
-            favoriteSearchView.setupWithSearchBar(favoriteSearchBar);
-            favoriteSearchView.getEditText().setHint(R.string.search);
-            favoriteSearchView.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-            favoriteSearchView.getEditText().addTextChangedListener(new TextWatcher() {
+            favoriteSearchBar.getEditText().setHint(R.string.search);
+            favoriteSearchBar.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+            favoriteSearchBar.getEditText().addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                     favoriteQuery = s.toString();
-                    favoriteSearchBar.setText(favoriteQuery);
                 }
                 @Override public void afterTextChanged(Editable s) { }
             });
-            favoriteSearchView.getEditText().setOnEditorActionListener((view, actionId, event) -> {
+            favoriteSearchBar.getEditText().setOnEditorActionListener((view, actionId, event) -> {
                 if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
                 submitFavoriteSearch();
                 return true;
             });
-            favoriteSearchView.addTransitionListener((view, previousState, newState) -> {
-                cachedContentIndicator.setContentObscured(newState != SearchView.TransitionState.HIDDEN);
-                if (newState == SearchView.TransitionState.HIDDEN) {
-                    favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
-                    favoriteSearchView.setText(favoriteQuery);
-                    favoriteSearchBar.setText(favoriteQuery);
-                }
-            });
+            cachedContentIndicator.setContentObscured(false);
             if (restoreFavoriteSearch) {
                 inspector = InspectorV3.favoriteInspector(this, activeFavoriteQuery,
                     Math.max(1, favoriteSearchPage), resetDataset);
@@ -771,11 +854,8 @@ public class MainActivity extends BaseActivity
                 activeFavoriteQuery = Uri.parse(inspector.getUrl()).getQueryParameter("q");
                 favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
             }
-            favoriteSearchView.setText(favoriteQuery);
-            favoriteSearchBar.setText(favoriteQuery);
-            if (favoriteSearchExpanded) favoriteSearchView.show();
+            favoriteSearchBar.setQuery(favoriteQuery);
         } else {
-            favoriteSearchView.setVisibility(View.GONE);
             favoriteSearchBar.setVisibility(View.GONE);
             toolbar.setVisibility(View.VISIBLE);
             setSupportActionBar(toolbar);
@@ -792,8 +872,13 @@ public class MainActivity extends BaseActivity
         activeFavoriteQuery = normalizedQuery;
         inspector = InspectorV3.favoriteInspector(this, normalizedQuery, 1, resetDataset);
         startInspector();
-        favoriteSearchBar.setText(favoriteQuery);
-        favoriteSearchView.hide();
+        hideFavoriteSearch();
+    }
+
+    private void hideFavoriteSearch() {
+        favoriteSearchBar.hide();
+        favoriteQuery = activeFavoriteQuery == null ? "" : activeFavoriteQuery;
+        favoriteSearchBar.setQuery(favoriteQuery);
     }
 
     @Override
@@ -857,11 +942,8 @@ public class MainActivity extends BaseActivity
 
     @Override
     protected void onDestroy() {
-        if (isChangingConfigurations() && visibleUpdatePrompt != null) {
-            restoringUpdatePrompt = visibleUpdatePrompt;
-            startupUpdatePending = true;
-        }
         if (updatePromptDialog != null) updatePromptDialog.dismiss();
+        if (updateActions != null) updateActions.cancel();
         startupUpdateStore.unregisterListener(startupUpdateListener);
         startupUpdateHandler.removeCallbacks(refreshStartupUpdate);
         if (listGrid != null) listGrid.close();
@@ -925,7 +1007,6 @@ public class MainActivity extends BaseActivity
         masterLayout = findViewById(R.id.master_layout);
         toolbar = findViewById(R.id.toolbar);
         favoriteSearchBar = findViewById(R.id.favorite_search_bar);
-        favoriteSearchView = findViewById(R.id.favorite_search_view);
         navigationView = findViewById(R.id.nav_view);
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
@@ -934,6 +1015,7 @@ public class MainActivity extends BaseActivity
         contentStateIcon = findViewById(R.id.content_state_icon);
         contentStateMessage = findViewById(R.id.content_state_message);
         contentStateAction = findViewById(R.id.content_state_action);
+        accountNoticeSlot = findViewById(R.id.account_notice_slot);
         cachedContentIndicator = findViewById(R.id.cached_content_indicator);
         cachedContentIndicator.setOnStatusClickListener(view -> showCachedContentStatus());
         drawerLayout = findViewById(R.id.drawer_layout);
@@ -942,12 +1024,14 @@ public class MainActivity extends BaseActivity
 
     private void hideError() {
         runOnUiThread(() -> {
-            if (snackbar != null && snackbar.isShown()) {
-                snackbar.dismiss();
-                snackbar = null;
-            }
+            cancelRequestError();
             hideContentState();
         });
+    }
+
+    private void cancelRequestError() {
+        requestErrorRetry = null;
+        FeedbackCenter.cancel(this, REQUEST_ERROR_KEY);
     }
 
     private void hideContentState() {
@@ -997,20 +1081,27 @@ public class MainActivity extends BaseActivity
 
     private void setCachedContentRefreshFailure(@StringRes int failureMessage,
                                                 @NonNull View.OnClickListener retry) {
+        setCachedContentRefreshFailure(getString(failureMessage), retry);
+    }
+
+    private void setCachedContentRefreshFailure(@NonNull String failureMessage,
+                                                @NonNull View.OnClickListener retry) {
         CachedContentStatus current = cachedContentStatus;
         if (current == null) return;
-        String message = getString(failureMessage) + "\n\n"
+        String message = failureMessage + "\n\n"
             + getString(R.string.cached_content_status_saved_at, current.syncedAt);
         setCachedContentStatus(new CachedContentStatus(current.requestKey, message, current.syncedAt, true, retry));
     }
 
     private void showContentState(@StringRes int message, @DrawableRes int icon,
                                   @Nullable View.OnClickListener action) {
+        showContentState(getString(message), icon, action);
+    }
+
+    private void showContentState(@NonNull String message, @DrawableRes int icon,
+                                  @Nullable View.OnClickListener action) {
         runOnUiThread(() -> {
-            if (snackbar != null && snackbar.isShown()) {
-                snackbar.dismiss();
-                snackbar = null;
-            }
+            cancelRequestError();
             contentStateIcon.setImageResource(icon);
             contentStateMessage.setText(message);
             contentStateAction.setVisibility(action == null ? View.GONE : View.VISIBLE);
@@ -1020,18 +1111,29 @@ public class MainActivity extends BaseActivity
     }
 
     private void showError(@Nullable String text, @Nullable View.OnClickListener listener) {
+        showError(text, listener, false);
+    }
+
+    private void showError(@Nullable String text, @Nullable View.OnClickListener listener, boolean atBottom) {
         if (text == null) {
             hideError();
             return;
         }
-        runOnUiThread(this::hideContentState);
-        if (listener == null) {
-            snackbar = Snackbar.make(masterLayout, text, Snackbar.LENGTH_SHORT);
-        } else {
-            snackbar = Snackbar.make(masterLayout, text, Snackbar.LENGTH_INDEFINITE);
-            snackbar.setAction(R.string.retry, listener);
-        }
-        snackbar.show();
+        runOnUiThread(() -> {
+            hideContentState();
+            requestErrorRetry = listener;
+            FeedbackCenter.show(this, new FeedbackMessage(text, FeedbackMessage.Category.ERROR,
+                FeedbackMessage.Priority.IMPORTANT, REQUEST_ERROR_KEY, 8000, false,
+                listener == null ? null : getString(R.string.retry),
+                listener == null ? null : activity -> ((MainActivity) activity).retryRequestError(),
+                atBottom));
+        });
+    }
+
+    private void retryRequestError() {
+        View.OnClickListener retry = requestErrorRetry;
+        requestErrorRetry = null;
+        if (retry != null) retry.onClick(masterLayout);
     }
 
     private void showError(@StringRes int text, View.OnClickListener listener) {
@@ -1039,7 +1141,9 @@ public class MainActivity extends BaseActivity
     }
 
     private void checkUpdate() {
-        if (Global.shouldCheckForUpdates(this)) {
+        boolean restoringPrompt = restoringUpdatePrompt != null
+            && StartupUpdateDialog.canShow(startupUpdateStore.load(), restoringUpdatePrompt);
+        if (!restoringPrompt && Global.shouldCheckForUpdates(this)) {
             startupUpdatePending = true;
             new VersionChecker(this, this::showStartupUpdate);
         }
@@ -1048,10 +1152,25 @@ public class MainActivity extends BaseActivity
     }
 
     private boolean showStartupUpdate(@NonNull VersionChecker.GitHubRelease release) {
-        return showStartupUpdate(release.getVersionCode(), release.getBody());
+        return showStartupUpdate(startupUpdateStore.load(), release.getBody(), release.getSizeBytes(), false);
     }
 
     private void restoreStartupUpdate() {
+        UpdateState current = startupUpdateStore.load();
+        if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
+            updatePromptDialog.render(current);
+            return;
+        }
+        if (restoringUpdatePrompt != null) {
+            if (StartupUpdateDialog.canShow(current, restoringUpdatePrompt)) {
+                UpdateMetadataStore metadata = new UpdateMetadataStore(this);
+                boolean matches = restoringUpdatePrompt.equals(metadata.getSelectedVersion());
+                showStartupUpdate(current, matches ? metadata.getSelectedBody() : null,
+                    matches ? metadata.getSelectedSize() : -1L, true);
+                return;
+            }
+            restoringUpdatePrompt = null;
+        }
         if (!startupUpdatePending || !Global.shouldCheckForUpdates(this)) return;
         long revision = startupUpdateStore.revision();
         startupUpdateStore.runIfUnchanged(revision, () -> {
@@ -1059,16 +1178,12 @@ public class MainActivity extends BaseActivity
             if (state.getPhase() != UpdatePhase.AVAILABLE) {
                 if (state.getPhase() != UpdatePhase.CHECKING) {
                     startupUpdatePending = false;
-                    restoringUpdatePrompt = null;
                 }
                 return;
             }
             UpdateMetadataStore metadata = new UpdateMetadataStore(this);
-            if (restoringUpdatePrompt != null && !restoringUpdatePrompt.equals(state.getVersion())) {
-                restoringUpdatePrompt = null;
-            }
             if (Objects.equals(state.getVersion(), metadata.getSelectedVersion())) {
-                showStartupUpdate(state.getVersion(), metadata.getSelectedBody());
+                showStartupUpdate(state, metadata.getSelectedBody(), metadata.getSelectedSize(), false);
             }
         });
     }
@@ -1079,50 +1194,31 @@ public class MainActivity extends BaseActivity
         if (hasFocus && startupUpdateStore != null) startupUpdateHandler.post(refreshStartupUpdate);
     }
 
-    private boolean showStartupUpdate(@Nullable String version, @Nullable String body) {
+    private boolean showStartupUpdate(UpdateState state, @Nullable String body, long sizeBytes, boolean restoring) {
+        String version = state.getVersion();
         if (version == null || isFinishing() || isDestroyed() || !hasWindowFocus()
             || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return false;
         Runnable show = () -> {
-            boolean blackTheme = getSharedPreferences("Settings", 0)
-                .getBoolean(getString(R.string.preference_key_black_theme), false);
-            Context dialogContext = new ContextThemeWrapper(this,
-                blackTheme ? R.style.AppTheme_Material3_Black : R.style.AppTheme_Material3);
-            View content = LayoutInflater.from(dialogContext).inflate(R.layout.dialog_update_available, null);
-            TextView target = content.findViewById(R.id.update_prompt_version);
-            TextView current = content.findViewById(R.id.update_prompt_current_version);
-            TextView notes = content.findViewById(R.id.update_prompt_notes);
-            target.setText(getString(R.string.update_notification_version, version));
-            current.setText(getString(R.string.update_current_version_format, BuildConfig.VERSION_NAME));
-            notes.setText(body == null || body.trim().isEmpty()
-                ? getString(R.string.update_no_release_notes) : body.trim());
-            AlertDialog dialog = new MaterialAlertDialogBuilder(dialogContext)
-                .setBackground(dialogContext.getDrawable(R.drawable.update_prompt_background))
-                .setView(content)
-                .create();
-            updatePromptDialog = dialog;
-            Runnable remindLater = () -> {
-                visibleUpdatePrompt = null;
-                new UpdateReminderStore(this).remindLater(System.currentTimeMillis());
-            };
-            dialog.setOnCancelListener(ignored -> remindLater.run());
-            content.findViewById(R.id.update_prompt_later).setOnClickListener(view -> {
-                remindLater.run();
-                dialog.dismiss();
+            StartupUpdateDialog prompt = new StartupUpdateDialog(this, getUpdateActions(), startupUpdateStore,
+                version, body, sizeBytes);
+            updatePromptDialog = prompt;
+            prompt.show(state, () -> {
+                if (updatePromptDialog == prompt) updatePromptDialog = null;
             });
-            content.findViewById(R.id.update_prompt_view).setOnClickListener(view -> {
-                visibleUpdatePrompt = null;
-                dialog.dismiss();
-                startActivity(new Intent(this, UpdateCenterActivity.class));
-            });
-            dialog.show();
-            visibleUpdatePrompt = version;
         };
-        if (version.equals(restoringUpdatePrompt)
-            && !new UpdateReminderStore(this).suppresses(version, System.currentTimeMillis())) show.run();
+        if (restoring) show.run();
         else UpdateNotification.showAvailablePrompt(this, version, show);
         restoringUpdatePrompt = null;
         startupUpdatePending = false;
         return true;
+    }
+
+    private VersionChecker getUpdateActions() {
+        if (updateActions == null) {
+            updateActions = new VersionChecker(this, true, null, false);
+            updateActions.setInstallLauncher(updateInstallLauncher::launch);
+        }
+        return updateActions;
     }
 
     private void selectStartMode(Intent intent, String packageName) {
@@ -1248,16 +1344,19 @@ public class MainActivity extends BaseActivity
             }
             tags = new HashSet<>(tagArrayList);
         }
+        SortType sort = intent.hasExtra(packageName + SearchActivity.SORT_EXTRA)
+            ? SortType.findFromAddition(intent.getStringExtra(packageName + SearchActivity.SORT_EXTRA))
+            : Global.getSortType();
         if (intent.getBooleanExtra(packageName + SearchActivity.SEARCH_SUBMITTED_EXTRA, false)) {
             boolean expectsAccountTags = intent.getBooleanExtra(
                 packageName + SearchActivity.ACCOUNT_TAGS_EXPECTED_EXTRA, false);
             IBinder handoff = expectsAccountTags
                 ? intent.getExtras().getBinder(packageName + SearchActivity.ACCOUNT_TAGS_EXTRA) : null;
             AccountSearchTags accountTags = handoff instanceof AccountSearchTags ? (AccountSearchTags) handoff : null;
-            inspector = InspectorV3.submittedSearchInspector(this, query, tags, Global.getSortType(), ranges,
+            inspector = InspectorV3.submittedSearchInspector(this, query, tags, sort, ranges,
                 resetDataset, expectsAccountTags, accountTags);
         } else {
-            inspector = InspectorV3.searchInspector(this, query, tags, 1, Global.getSortType(), ranges, resetDataset);
+            inspector = InspectorV3.searchInspector(this, query, tags, 1, sort, ranges, resetDataset);
         }
         modeType = ModeType.SEARCH;
     }
@@ -1352,6 +1451,20 @@ public class MainActivity extends BaseActivity
             || ("http".equalsIgnoreCase(scheme) && port == 80);
     }
 
+    static boolean isValidFirstLaunchLink(Uri data) {
+        if (!isTrustedLink(data)) return false;
+        List<String> segments = data.getPathSegments();
+        if (segments.isEmpty()) return true;
+        String route = segments.get(0);
+        if ("favorites".equalsIgnoreCase(route)) return true;
+        if ("search".equalsIgnoreCase(route)) {
+            String query = data.getQueryParameter("q");
+            return query != null && !query.trim().isEmpty();
+        }
+        TagType type = TagType.typeByName(route);
+        return type != TagType.UNKNOWN && segments.size() > 1 && !segments.get(1).trim().isEmpty();
+    }
+
     static InspectorV3 searchLinkInspector(Context context, Uri data, InspectorV3.InspectorResponse response) {
         return InspectorV3.savedSearchInspector(context, data.getQueryParameter("q"), searchLinkPage(data),
             SortType.findFromAddition(data.getQueryParameter("sort")), response);
@@ -1385,6 +1498,10 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onResume() {
         super.onResume();
+        if (modeType == ModeType.FAVORITE && favoriteSearchExpanded) {
+            favoriteSearchBar.show();
+            favoriteSearchExpanded = false;
+        }
         startupUpdateHandler.post(refreshStartupUpdate);
         Login.initLogin(this);
         refreshAccountHeader();
@@ -1414,18 +1531,97 @@ public class MainActivity extends BaseActivity
     }
 
     private void showExpiredAccountNoticeIfNeeded() {
-        if (modeType != ModeType.NORMAL || !Login.isAccountTagEnabled() || Login.wantsAccountTag()
-            || !AuthSessionStore.hasStoredSession(this) || AuthSessionStore.identity(this) != null) return;
-        if (snackbar != null && snackbar.isShown()) return;
-        snackbar = Snackbar.make(masterLayout, R.string.online_blacklist_session_expired, Snackbar.LENGTH_INDEFINITE)
-            .setAction(R.string.account_sign_in, view -> {
-                Intent login = new Intent(this, AccountLoginActivity.class);
-                AccountVault.Account account = AccountRuntime.activeAccount();
-                if (account != null && account.type == AccountVault.Type.PASSWORD)
-                    login.putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
-                startActivity(login);
-            });
-        snackbar.show();
+        boolean expired = modeType == ModeType.NORMAL && Login.isAccountTagEnabled()
+            && !Login.wantsAccountTag() && AuthSessionStore.hasStoredSession(this)
+            && AuthSessionStore.identity(this) == null;
+        if (expired) {
+            showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
+                R.string.account_sign_in, view -> openAccountSignIn());
+        } else {
+            hideAccountNotice("expired-account-session");
+        }
+    }
+
+    private void openAccountSignIn() {
+        Intent login = new Intent(this, AccountLoginActivity.class);
+        AccountVault.Account account = AccountRuntime.activeAccount();
+        if (account != null && account.type == AccountVault.Type.PASSWORD)
+            login.putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
+        startActivity(login);
+    }
+
+    private void showAccountNotice(@NonNull String key, @StringRes int message,
+                                   @StringRes int actionLabel, @NonNull View.OnClickListener action) {
+        if (accountNoticeSlot == null) return;
+        if (accountNoticeCard == null) {
+            MaterialCardView card = new MaterialCardView(this);
+            card.setCardBackgroundColor(MaterialColors.getColor(this,
+                R.attr.colorSurfaceContainerHigh, Color.BLACK));
+            card.setStrokeColor(MaterialColors.getColor(this, R.attr.colorOutlineVariant, Color.GRAY));
+            card.setStrokeWidth(dp(1));
+            card.setRadius(dp(12));
+            card.setCardElevation(dp(1));
+            card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+            LinearLayout content = new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(12), dp(8), dp(8), dp(8));
+
+            LinearLayout messageRow = new LinearLayout(this);
+            messageRow.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(R.drawable.ic_feedback_warning);
+            icon.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(this,
+                R.attr.colorSecondary, Color.DKGRAY)));
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(24), dp(24));
+            iconParams.setMargins(0, 0, dp(12), 0);
+            messageRow.addView(icon, iconParams);
+
+            TextView text = new TextView(this);
+            text.setTextColor(MaterialColors.getColor(this, R.attr.colorOnSurface, Color.BLACK));
+            text.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+            messageRow.addView(text, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            content.addView(messageRow);
+            accountNoticeMessage = text;
+
+            MaterialButton button = new MaterialButton(this);
+            button.setTextColor(MaterialColors.getColor(this, R.attr.colorPrimary, Color.DKGRAY));
+            button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+            button.setMinHeight(dp(48));
+            button.setInsetTop(0);
+            button.setInsetBottom(0);
+            button.setAllCaps(false);
+            LinearLayout buttonRow = new LinearLayout(this);
+            buttonRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            buttonRow.addView(button, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)));
+            content.addView(buttonRow);
+            accountNoticeAction = button;
+
+            card.addView(content);
+            FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            cardParams.setMargins(dp(16), dp(8), dp(16), dp(8));
+            accountNoticeSlot.addView(card, cardParams);
+            accountNoticeCard = card;
+        }
+        accountNoticeKey = key;
+        accountNoticeMessage.setText(message);
+        accountNoticeAction.setText(actionLabel);
+        accountNoticeAction.setOnClickListener(action);
+        accountNoticeSlot.setVisibility(View.VISIBLE);
+    }
+
+    private void hideAccountNotice(@NonNull String key) {
+        if (!key.equals(accountNoticeKey)) return;
+        if (accountNoticeSlot != null) accountNoticeSlot.setVisibility(View.GONE);
+        accountNoticeKey = null;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override
@@ -1453,6 +1649,8 @@ public class MainActivity extends BaseActivity
         menu.findItem(R.id.random_favorite).setVisible(modeType == ModeType.FAVORITE);
         menu.findItem(R.id.save_search_plan).setVisible(canSaveSearchPlan());
         menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE);
+        menu.findItem(R.id.search).setTitle(modeType == ModeType.SEARCH && inspector != null
+            ? R.string.context_edit_this_search : R.string.search);
 
 
         if (modeType == ModeType.TAG) {
@@ -1519,7 +1717,17 @@ public class MainActivity extends BaseActivity
         } else if (item.getItemId() == R.id.only_language) {
             updateLanguageAndIcon(item);
         } else if (item.getItemId() == R.id.search) {
-            i = new Intent(this, SearchActivity.class);
+            if (modeType == ModeType.SEARCH && inspector != null) {
+                i = SearchActivity.editorIntent(this, inspector.getSearchQuery(), inspector.copyPortableTags(),
+                    inspector.getSearchRanges(), currentSortType(), inspector.hasCurrentAccountTagScope());
+                String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
+                i.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
+                String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
+                i.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
+            } else {
+                i = new Intent(this, SearchActivity.class);
+            }
+            i.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
             startActivity(i);
             return true;
         } else if (item.getItemId() == R.id.open_browser) {
@@ -1546,7 +1754,9 @@ public class MainActivity extends BaseActivity
             TagRuleEdits.cycle(tag, false, result -> {
                 if (!showsTagRule(tag)) return;
                 if (result.outcome != TagRuleEdits.Outcome.SAVED) {
-                    Toast.makeText(this, R.string.local_tag_rule_save_error, Toast.LENGTH_SHORT).show();
+                    FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.local_tag_rule_save_error),
+                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
+                        "tag-rule-error", 4000, false, null, null));
                 }
             });
             return true;
@@ -1593,7 +1803,9 @@ public class MainActivity extends BaseActivity
                     runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed()) return;
                         view.setEnabled(true);
-                        Toast.makeText(this, R.string.search_plan_storage_error, Toast.LENGTH_LONG).show();
+                        FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.search_plan_storage_error),
+                            FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
+                            "search-plan-storage", 5000, false, null, null));
                     });
                 }
             });
@@ -1940,6 +2152,16 @@ public class MainActivity extends BaseActivity
         @Override
         public void onFailure(Exception e) {
             super.onFailure(e);
+            String failureMessage = getString(R.string.unable_to_connect_to_the_site);
+            if (e instanceof com.theskyc.nreader.api.ApiRateLimitException) {
+                long wait = ((com.theskyc.nreader.api.ApiRateLimitException) e).getRetryAfterMillis();
+                if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
+                    String time = android.text.format.DateUtils.formatDateTime(MainActivity.this,
+                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    failureMessage = getString(R.string.api_rate_limited_until, time);
+                } else failureMessage = getString(R.string.api_rate_limited);
+            }
             View.OnClickListener retry = v -> {
                 inspector = inspector.cloneInspector(MainActivity.this, inspector.getResponse());
                 startInspector();
@@ -1953,17 +2175,19 @@ public class MainActivity extends BaseActivity
                 return;
             }
             if (modeType != ModeType.FAVORITE && showingCachedBrowsePage) {
-                setCachedContentRefreshFailure(R.string.search_page_cache_refresh_failed, retry);
+                String cachedFailure = e instanceof com.theskyc.nreader.api.ApiRateLimitException
+                    ? failureMessage : getString(R.string.search_page_cache_refresh_failed);
+                setCachedContentRefreshFailure(cachedFailure, retry);
                 if (adapter == null || adapter.getItemCount() == 0)
-                    showContentState(R.string.search_page_cache_refresh_failed, R.drawable.ic_refresh, retry);
+                    showContentState(cachedFailure, R.drawable.ic_refresh, retry);
                 else
                     hideError();
                 return;
             }
             if (adapter == null || adapter.getItemCount() == 0)
-                showContentState(R.string.unable_to_connect_to_the_site, R.drawable.ic_refresh, retry);
+                showContentState(failureMessage, R.drawable.ic_refresh, retry);
             else
-                showError(R.string.unable_to_connect_to_the_site, retry);
+                showError(failureMessage, retry, e instanceof com.theskyc.nreader.api.ApiRateLimitException);
         }
 
         @Override

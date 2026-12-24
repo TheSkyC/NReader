@@ -12,10 +12,10 @@ import android.os.Build;
 import android.provider.Settings;
 import android.util.JsonReader;
 import android.util.JsonToken;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.lifecycle.Lifecycle;
@@ -25,6 +25,8 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.update.UpdateState;
 import com.theskyc.nreader.async.update.UpdateStateStore;
 import com.theskyc.nreader.async.update.UpdatePhase;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -71,12 +73,7 @@ public class VersionChecker {
     private final AppCompatActivity context;
     private final UpdateStateStore stateStore;
     private final UpdateMetadataStore metadataStore;
-    private final OkHttpClient updateClient = new OkHttpClient.Builder()
-        .connectTimeout(15L, TimeUnit.SECONDS)
-        .readTimeout(60L, TimeUnit.SECONDS)
-        .writeTimeout(60L, TimeUnit.SECONDS)
-        .callTimeout(15L, TimeUnit.MINUTES)
-        .build();
+    private final OkHttpClient updateClient;
     @Nullable private final Listener listener;
     @Nullable private final AvailablePrompt availablePrompt;
     @Nullable private InstallLauncher installLauncher;
@@ -113,6 +110,12 @@ public class VersionChecker {
                            boolean startCheck, @Nullable AvailablePrompt availablePrompt) {
         boolean withPrerelease = Global.isEnableBeta();
         this.context = context;
+        this.updateClient = new OkHttpClient.Builder()
+            .connectTimeout(15L, TimeUnit.SECONDS)
+            .readTimeout(60L, TimeUnit.SECONDS)
+            .writeTimeout(60L, TimeUnit.SECONDS)
+            .callTimeout(15L, TimeUnit.MINUTES)
+            .build();
         this.stateStore = new UpdateStateStore(context);
         this.metadataStore = new UpdateMetadataStore(context);
         this.listener = listener;
@@ -148,7 +151,7 @@ public class VersionChecker {
             .header("Accept", "application/json")
             .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME);
         if (conditional && cache.etag != null) request.header("If-None-Match", cache.etag);
-        metadataCall = UpdateRequestClient.newCall(updateClient, request.build());
+        metadataCall = UpdateRequestClient.newCall(context, updateClient, request.build());
         metadataCall.enqueue(new Callback() {
             @Override public void onFailure(@NonNull Call call, @NonNull IOException exception) {
                 if (call.isCanceled() || call != metadataCall || cancelled || !UpdateCheckCoordinator.isCurrent(checkGeneration)) return;
@@ -203,7 +206,7 @@ public class VersionChecker {
         if (useConditionalRequest && cache.etag != null) {
             request.header("If-None-Match", cache.etag);
         }
-        metadataCall = UpdateRequestClient.newCall(updateClient, request.build());
+        metadataCall = UpdateRequestClient.newCall(context, updateClient, request.build());
         metadataCall.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
@@ -283,7 +286,7 @@ public class VersionChecker {
             return;
         }
         if (manifestCall != null) manifestCall.cancel();
-        manifestCall = UpdateRequestClient.newCall(updateClient, new Request.Builder()
+        manifestCall = UpdateRequestClient.newCall(context, updateClient, new Request.Builder()
             .url(apiRelease.manifestUrl)
             .header("Accept", "application/json")
             .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME)
@@ -337,7 +340,8 @@ public class VersionChecker {
                 metadataStore.clearSelectedRelease();
                 UpdateNotification.clearAvailable(context);
                 saveState(UpdateState.idle(System.currentTimeMillis()));
-                if (!silent) Toast.makeText(context, R.string.no_updates_found, Toast.LENGTH_SHORT).show();
+                if (!silent && listener == null) showFeedbackWithoutStateListener(
+                    R.string.no_updates_found, FeedbackMessage.Category.NEUTRAL);
             } else {
                 if (!release.versionCode.equals(metadataStore.getSelectedVersion())) {
                     UpdateNotification.clearAvailable(context);
@@ -382,7 +386,8 @@ public class VersionChecker {
             context.runOnUiThread(() -> UpdateCheckCoordinator.runIfCurrent(checkGeneration, () -> {
                 if (!cancelled) {
                     LogUtility.e("Update metadata request failed: " + exception.getClass().getSimpleName());
-                    if (!silent) Toast.makeText(context, R.string.error_retrieving, Toast.LENGTH_SHORT).show();
+                    if (!silent && listener == null) showFeedbackWithoutStateListener(
+                        R.string.error_retrieving, FeedbackMessage.Category.ERROR);
                 }
             }));
         });
@@ -406,10 +411,29 @@ public class VersionChecker {
         }
     }
 
+    private void showFeedbackWithoutStateListener(int message, FeedbackMessage.Category category) {
+        if (listener != null) return;
+        FeedbackCenter.show(context, new FeedbackMessage(context.getString(message), category,
+            category == FeedbackMessage.Category.ERROR
+                ? FeedbackMessage.Priority.NORMAL : FeedbackMessage.Priority.ROUTINE,
+            "version-check", category == FeedbackMessage.Category.ERROR ? 5000 : 3500,
+            false, null, null));
+    }
+
     public void startDownload() {
         GitHubRelease release = latestRelease;
         if (release == null || release.versionCode == null) return;
-        downloadVersion(release.versionCode);
+        downloadVersion(release.versionCode, downloadUrl, metadataStore.getSelectedSha256(), metadataStore.getSelectedSize());
+    }
+
+    @WorkerThread
+    public void startSelectedDownload(@NonNull String version) {
+        long revision = stateStore.revision();
+        GitHubRelease release = readSelectedRelease(version);
+        stateStore.runIfUnchanged(revision, () -> stateStore.runIfDownloadable(version, () -> {
+            if (release != null) downloadVersion(version, release.downloadUrl, release.sha256, release.sizeBytes);
+            else saveState(UpdateState.error(version, null, "metadata", System.currentTimeMillis()));
+        }));
     }
 
     public void setInstallLauncher(@Nullable InstallLauncher launcher) {
@@ -419,11 +443,20 @@ public class VersionChecker {
     public void restoreSelectedRelease() {
         UpdateState state = stateStore.load();
         if (state.getPhase() != UpdatePhase.AVAILABLE) return;
+        GitHubRelease restored = readSelectedRelease(state.getVersion());
+        if (restored == null) return;
+        latestRelease = restored;
+        downloadUrl = restored.downloadUrl;
+        if (listener != null) listener.onReleaseAvailable(restored);
+    }
+
+    @Nullable
+    private GitHubRelease readSelectedRelease(@Nullable String expectedVersion) {
         String version = metadataStore.getSelectedVersion();
         String url = metadataStore.getSelectedUrl();
         String sha256 = metadataStore.getSelectedSha256();
-        if (version == null || !version.equals(state.getVersion()) || url == null
-            || !isAllowedUpdateUrl(url) || !isValidSha256(sha256)) return;
+        if (version == null || !version.equals(expectedVersion) || url == null
+            || !isAllowedUpdateUrl(url) || !isValidSha256(sha256)) return null;
         GitHubRelease restored = new GitHubRelease();
         restored.versionCode = version;
         restored.releaseVersionCode = metadataStore.getSelectedVersionCode();
@@ -433,13 +466,11 @@ public class VersionChecker {
         restored.sha256 = sha256;
         restored.sizeBytes = metadataStore.getSelectedSize();
         try {
-            if (!restored.isNewerThanInstalled(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) return;
+            if (!restored.isNewerThanInstalled(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) return null;
         } catch (IllegalArgumentException ignored) {
-            return;
+            return null;
         }
-        latestRelease = restored;
-        downloadUrl = url;
-        if (listener != null) listener.onReleaseAvailable(restored);
+        return restored;
     }
 
     public boolean hasActiveDownload() {
@@ -459,29 +490,31 @@ public class VersionChecker {
     }
 
     public boolean installReadyUpdate() {
+        return installReadyUpdate(null, null);
+    }
+
+    public boolean installReadyUpdate(@Nullable String expectedVersion, @Nullable Runnable onComplete) {
         UpdateState state = stateStore.load();
-        if (!state.isReadyToInstall() || state.getFilePath() == null) return false;
-        File file = new File(state.getFilePath());
-        if (!file.isFile()) {
-            saveState(UpdateState.error(state.getVersion(), state.getFilePath(), "missing_file", System.currentTimeMillis()));
-            return false;
-        }
-        return installApp(file);
+        if (!state.isReadyToInstall() || (expectedVersion != null && !expectedVersion.equals(state.getVersion()))) return false;
+        return installApp(state, onComplete);
     }
 
     public void onInstallActivityResult(int resultCode) {
-        if (resultCode == android.app.Activity.RESULT_CANCELED) {
+        if (resultCode == android.app.Activity.RESULT_OK) return;
+        long revision = stateStore.revision();
+        stateStore.runIfUnchanged(revision, () -> {
             UpdateState state = stateStore.load();
-            if (state.getFilePath() != null && new File(state.getFilePath()).isFile()) {
+            if (state.getPhase() != UpdatePhase.INSTALLING || state.getVersion() == null
+                || state.getFilePath() == null) return;
+            File apk = new File(state.getFilePath());
+            long now = System.currentTimeMillis();
+            if (apk.isFile()) {
                 UpdateNotification.resetReady(context);
-                saveState(UpdateState.readyToInstall(
-                    state.getVersion() == null ? BuildConfig.VERSION_NAME : state.getVersion(),
-                    state.getFilePath(),
-                    new File(state.getFilePath()).length(),
-                    System.currentTimeMillis()
-                ));
+                saveState(UpdateState.readyToInstall(state.getVersion(), state.getFilePath(), apk.length(), now));
+            } else {
+                saveState(UpdateState.error(state.getVersion(), state.getFilePath(), "missing_file", now));
             }
-        }
+        });
     }
 
     static GitHubRelease parseReleaseList(@NonNull String json, boolean withPrerelease) throws IOException {
@@ -745,37 +778,42 @@ public class VersionChecker {
             && assetName.contains("-" + flavor + "-");
     }
 
-    private void downloadVersion(String latestVersion) {
-        if (downloadUrl == null) return;
+    private void downloadVersion(String version, @Nullable String url, @Nullable String sha256, long size) {
+        if (url == null) return;
         if (Global.UPDATEFOLDER == null) Global.initStorage(context);
-        UpdateDownloadManager.start(context, latestVersion, downloadUrl,
-            metadataStore.getSelectedSha256(), metadataStore.getSelectedSize(), Global.UPDATEFOLDER);
+        UpdateDownloadManager.start(context, version, url, sha256, size, Global.UPDATEFOLDER);
     }
-    private boolean installApp(File f) {
+
+    private boolean installApp(UpdateState state, @Nullable Runnable onComplete) {
         if (!INSTALL_VALIDATION_ACTIVE.compareAndSet(false, true)) return false;
+        File f = new File(state.getFilePath());
         long revision = stateStore.revision();
         INSTALL_VALIDATOR.execute(() -> {
+            String error = null;
             try {
-                validateInstall(f);
-                context.runOnUiThread(() -> {
-                    try {
-                        runIfReadyForInstall(revision, f, () -> launchInstaller(f));
-                    } finally {
-                        INSTALL_VALIDATION_ACTIVE.set(false);
-                    }
-                });
+                if (f.isFile()) validateInstall(f);
+                else error = "missing_file";
             } catch (IOException | RuntimeException exception) {
-                context.runOnUiThread(() -> {
-                    try {
-                        runIfReadyForInstall(revision, f, () -> {
-                            saveState(UpdateState.error(null, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
-                            Toast.makeText(context, R.string.download_update_failed, Toast.LENGTH_LONG).show();
-                        });
-                    } finally {
-                        INSTALL_VALIDATION_ACTIVE.set(false);
-                    }
-                });
+                error = "install_validation";
             }
+            String failure = error;
+            context.runOnUiThread(() -> {
+                try {
+                    runIfReadyForInstall(revision, f, () -> {
+                        if (failure == null) {
+                            launchInstaller(f, state.getVersion(), onComplete == null);
+                        } else {
+                            saveState(UpdateState.error(state.getVersion(), f.getAbsolutePath(), failure, System.currentTimeMillis()));
+                            if (onComplete != null || "missing_file".equals(failure)) return;
+                            showFeedbackWithoutStateListener(
+                                R.string.download_update_failed, FeedbackMessage.Category.ERROR);
+                        }
+                    });
+                } finally {
+                    INSTALL_VALIDATION_ACTIVE.set(false);
+                    if (onComplete != null) onComplete.run();
+                }
+            });
         });
         return true;
     }
@@ -818,10 +856,8 @@ public class VersionChecker {
         }
     }
 
-    private void launchInstaller(File f) {
+    private void launchInstaller(File f, String version, boolean showFailureFeedback) {
         try {
-            UpdateState savedState = stateStore.load();
-            String version = savedState.getVersion() == null ? f.getName() : savedState.getVersion();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !context.getPackageManager().canRequestPackageInstalls()) {
                 Intent settingsIntent = new Intent(
@@ -836,12 +872,14 @@ public class VersionChecker {
             @SuppressLint("RequestInstallPackagesPolicy") Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
             intent.setData(apkUri);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            intent.putExtra(Intent.EXTRA_RETURN_RESULT, true);
             if (installLauncher != null) installLauncher.launch(intent);
             else context.startActivityForResult(intent, INSTALL_REQUEST_CODE);
         } catch (IllegalArgumentException | SecurityException | ActivityNotFoundException exception) {
-            saveState(UpdateState.error(null, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
-            context.runOnUiThread(() -> Toast.makeText(context, R.string.download_update_failed, Toast.LENGTH_LONG).show());
-
+            saveState(UpdateState.error(version, f.getAbsolutePath(), "install_validation", System.currentTimeMillis()));
+            if (showFailureFeedback) {
+                showFeedbackWithoutStateListener(R.string.download_update_failed, FeedbackMessage.Category.ERROR);
+            }
         }
     }
 

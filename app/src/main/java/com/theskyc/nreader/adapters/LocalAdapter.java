@@ -200,7 +200,21 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
 
         @Override
         public void triggerPauseDownload(GalleryDownloaderV2 downloader) {
-            updatePosition(downloader);
+            if (!downloader.isArchiveCancellationPending()) {
+                updatePosition(downloader);
+                return;
+            }
+            context.runOnUiThread(() -> {
+                if (!galleryDownloaders.contains(downloader)) galleryDownloaders.add(downloader);
+                listRevision.incrementAndGet();
+                if (getMode() == Mode.SELECTING) {
+                    refreshAfterSelection = true;
+                    updatePosition(downloader);
+                } else {
+                    sortElements();
+                    notifyDataSetChanged();
+                }
+            });
         }
     };
 
@@ -457,7 +471,7 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
         if (holder.flag != null) holder.flag.setVisibility(View.GONE);
         ImageDownloadUtility.loadImage(context, ent.getPage(ent.getMin()), holder.imgView);
         holder.title.setText(ent.getTitle());
-        holder.pages.setText(String.format(Locale.US, "%d", ent.getPageCount()));
+        holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
 
         holder.title.setOnClickListener(v -> {
             Layout layout = holder.title.getLayout();
@@ -531,11 +545,20 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
                 });
                 break;
             case NOT_STARTED:
-                holder.playButton.setImageResource(R.drawable.ic_play);
-                holder.playButton.setOnClickListener(v -> DownloadQueue.givePriority(downloader));
+                holder.playButton.setImageResource(downloader.isWaitingForRetry() ? R.drawable.ic_pause : R.drawable.ic_play);
+                holder.playButton.setOnClickListener(v -> {
+                    if (downloader.isWaitingForRetry()) {
+                        downloader.setStatus(GalleryDownloaderV2.Status.PAUSED);
+                        notifyItemChanged(position);
+                    } else DownloadQueue.givePriority(downloader);
+                });
                 break;
         }
         holder.progress.setText(context.getString(R.string.percentage_format, percentage));
+        if (downloader.isWaitingForRetry()) holder.progress.setText(GalleryCardActions.retryDetail(context, downloader));
+        else if (downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
+            && downloader.getDownloadMode() == GalleryDownloaderV2.DownloadMode.ARCHIVE_ZIP)
+            holder.progress.setText(downloader.getArchivePhaseLabelResource());
         if (downloader.getStatus() == GalleryDownloaderV2.Status.FAILED) {
             holder.progress.setText(R.string.download_failed);
             holder.progress.setContentDescription(context.getString(failureMessage(downloader)));
@@ -545,8 +568,10 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
             holder.progress.setOnClickListener(null);
         }
         holder.playButton.setContentDescription(context.getString(downloader.getStatus() == GalleryDownloaderV2.Status.DOWNLOADING
+            || downloader.isWaitingForRetry()
             ? R.string.pause_download : R.string.start_download));
-        holder.progress.setVisibility(downloader.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED ? View.GONE : View.VISIBLE);
+        holder.progress.setVisibility(downloader.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED
+            && !downloader.isWaitingForRetry() ? View.GONE : View.VISIBLE);
         holder.progressBar.setProgress(percentage);
         holder.progressBar.setIndeterminate(downloader.getStatus() == GalleryDownloaderV2.Status.NOT_STARTED);
         Global.setTint(context, holder.playButton.getDrawable());
@@ -558,27 +583,27 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
     }
 
     private int failureMessage(GalleryDownloaderV2 downloader) {
-        switch (downloader.getFailure()) {
-            case AUTHENTICATION: return R.string.download_error_authentication;
-            case RATE_LIMIT: return R.string.download_error_rate_limit;
-            case STORAGE: return R.string.download_error_storage;
-            case NOT_FOUND: return R.string.download_error_not_found;
-            case INVALID_DATA: return R.string.download_error_invalid_data;
-            default: return R.string.download_error_network;
-        }
+        return GalleryCardActions.failureMessage(downloader);
     }
 
     private void showFailure(GalleryDownloaderV2 downloader) {
-        new MaterialAlertDialogBuilder(context)
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.download_failed)
-            .setMessage(failureMessage(downloader))
-            .setPositiveButton(R.string.retry, (dialog, which) -> {
+            .setMessage(failureMessage(downloader));
+        if (GalleryCardActions.canSwitchToPages(downloader)) {
+            builder.setPositiveButton(R.string.download_switch_to_pages,
+                (dialog, which) -> DownloadGalleryV2.switchRejectedArchiveToPages(context, downloader));
+        } else if (downloader.isArchiveCancellationPending()) {
+            builder.setPositiveButton(R.string.stop_download, (dialog, which) ->
+                GalleryCardActions.stopDownload(context, downloader));
+        } else if (!downloader.hasUnrepresentableRetry()) {
+            builder.setPositiveButton(R.string.retry, (dialog, which) -> {
                 downloader.retry();
                 DownloadGalleryV2.startWork(context);
                 notifyDataSetChanged();
-            })
-            .setNegativeButton(R.string.cancel, null)
-            .show();
+            });
+        }
+        builder.setNegativeButton(R.string.cancel, null).show();
     }
 
     @Override
@@ -596,33 +621,68 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
             bindGallery(holder, (LocalGallery) filter.get(position));
         else
             bindDownload(holder, position, (GalleryDownloaderV2) filter.get(position));
+        holder.layout.setContentDescription(holder.title.getText());
     }
 
     private void showDialogDelete() {
+        ArrayList<Object> selected = new ArrayList<>(getSelected());
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-        builder.setTitle(R.string.delete_galleries).setMessage(getAllGalleries());
+        builder.setTitle(R.string.delete_galleries).setMessage(getGalleryTitles(selected));
         builder.setPositiveButton(R.string.yes, (dialog, which) -> {
-            ArrayList<Object> coll = new ArrayList<>(getSelected());
             deselectAll();
-            for (Object o : coll) {
-                filter.remove(o);
+            Set<File> local = new HashSet<>();
+            for (Object o : selected) {
                 if (o instanceof LocalGallery) {
-                    dataset.remove(o);
-                    Global.recursiveDelete(((LocalGallery) o).getDirectory());
+                    local.add(((LocalGallery) o).getDirectory().getAbsoluteFile());
                 } else if (o instanceof GalleryDownloaderV2) {
-                    DownloadQueue.remove((GalleryDownloaderV2) o, true);
+                    GalleryDownloaderV2 task = (GalleryDownloaderV2) o;
+                    DownloadQueue.remove(task, true);
+                    if (task.getStatus() == GalleryDownloaderV2.Status.FINISHED) {
+                        if (task.getDownloadMode() == GalleryDownloaderV2.DownloadMode.PAGES
+                            && task.getFolder() != null) {
+                            local.add(task.getFolder().getAbsoluteFile());
+                        }
+                    } else {
+                        task.observeCancellation(completed -> {
+                            if (!completed) showDeleteFailed();
+                        });
+                    }
                 }
             }
-            listRevision.incrementAndGet();
-            com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
-            context.runOnUiThread(this::notifyDataSetChanged);
+            if (!local.isEmpty()) new Thread(() -> {
+                Set<File> deleted = new HashSet<>();
+                for (File folder : local)
+                    if (Global.deleteLocalGallery(folder)) deleted.add(folder);
+                com.theskyc.nreader.async.database.GalleryStateRepository.invalidateLocalFiles();
+                context.runOnUiThread(() -> {
+                    if (context.isFinishing() || context.isDestroyed()) return;
+                    dataset.removeIf(gallery -> deleted.contains(gallery.getDirectory().getAbsoluteFile()));
+                    filter.removeIf(item -> item instanceof LocalGallery
+                        && deleted.contains(((LocalGallery) item).getDirectory().getAbsoluteFile()));
+                    listRevision.incrementAndGet();
+                    notifyDataSetChanged();
+                    if (deleted.size() != local.size()) showDeleteFailed();
+                });
+            }, "delete-local-galleries").start();
         }).setNegativeButton(R.string.no, null).setCancelable(true);
         builder.show();
     }
 
+    private void showDeleteFailed() {
+        com.theskyc.nreader.components.feedback.FeedbackCenter.show(context,
+            new com.theskyc.nreader.components.feedback.FeedbackMessage(context.getString(R.string.download_cleanup_failed),
+                com.theskyc.nreader.components.feedback.FeedbackMessage.Category.ERROR,
+                com.theskyc.nreader.components.feedback.FeedbackMessage.Priority.IMPORTANT,
+                "delete-local-galleries", 5000, false, null, null));
+    }
+
     private String getAllGalleries() {
+        return getGalleryTitles(getSelected());
+    }
+
+    private String getGalleryTitles(Iterable<Object> galleries) {
         StringBuilder builder = new StringBuilder();
-        for (Object o : getSelected()) {
+        for (Object o : galleries) {
             if (o instanceof LocalGallery) builder.append(((LocalGallery) o).getTitle());
             else builder.append(((GalleryDownloaderV2) o).getTitle());
             builder.append('\n');

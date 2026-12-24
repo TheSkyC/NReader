@@ -64,6 +64,32 @@ public class GalleryDetailRequestsTest {
     }
 
     @Test
+    public void oversizedGalleryDetailResponseFailsBeforeParsingOrDelivery() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        app.deleteDatabase("Entries.db");
+        OkHttpClient previous = Global.client;
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            Global.initFromShared(app);
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+                new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK")
+                    .body(ResponseBody.create(" ".repeat(2 * 1024 * 1024 + 1), null)).build()
+            ).build();
+
+            Result result = new Result();
+            GalleryDetailRequests.Subscription subscription = GalleryDetailRequests.open(app, 117, result);
+            assertTrue(result.failed.await(5, TimeUnit.SECONDS));
+            assertTrue(result.end.await(5, TimeUnit.SECONDS));
+            assertEquals(1, result.main.getCount());
+            assertTrue(result.error.getMessage().contains("supported size limit"));
+            subscription.cancelRequest();
+        } finally {
+            Global.client = previous;
+        }
+    }
+
+    @Test
     public void sharesStagesWithLateSubscriberAndIndependentSnapshots() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         app.deleteDatabase("Entries.db");

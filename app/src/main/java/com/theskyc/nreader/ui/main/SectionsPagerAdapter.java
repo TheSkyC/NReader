@@ -5,23 +5,25 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.StatusViewerActivity;
 import com.theskyc.nreader.components.status.StatusManager;
 
-import java.util.List;
-import java.util.Locale;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * A [FragmentPagerAdapter] that returns a fragment corresponding to
  * one of the sections/tabs/pages.
  */
 public class SectionsPagerAdapter extends FragmentStateAdapter {
+    private final StatusViewerActivity activity;
     final List<String> statuses;
     private final int[] counts;
 
     public SectionsPagerAdapter(StatusViewerActivity context) {
         super(context.getSupportFragmentManager(), context.getLifecycle());
+        activity = context;
         statuses = StatusManager.getNames();
         counts = new int[statuses.size()];
         Arrays.fill(counts, -1);
@@ -31,7 +33,7 @@ public class SectionsPagerAdapter extends FragmentStateAdapter {
     public CharSequence getPageTitle(int position) {
         String status = statuses.get(position);
         int count = counts[position];
-        return count < 0 ? status : String.format(Locale.US, "%s - %d", status, count);
+        return count < 0 ? status : activity.getString(R.string.status_tab_count, status, count);
     }
 
     public void setCount(int position, int count) {

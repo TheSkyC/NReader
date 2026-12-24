@@ -4,13 +4,11 @@ package com.theskyc.nreader.async.converters;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.work.Data;
 import androidx.work.OneTimeWorkRequest;
@@ -25,12 +23,17 @@ import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.NotificationSettings;
 import com.theskyc.nreader.utility.LogUtility;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -106,30 +109,33 @@ public class CreatePdfOrZip extends Worker {
         totalPage = pages.size();
         preExecute(gallery.getDirectory(), pdf);
         if (pdf) {
-            PdfDocument document = new PdfDocument();
-            try {
+            PDFBoxResourceLoader.init(getApplicationContext());
+            try (PDDocument document = new PDDocument(MemoryUsageSetting.setupTempFileOnly()
+                     .setTempDir(getApplicationContext().getCacheDir()))) {
                 for (int a = 1; a <= pages.size(); a++) {
                     checkStopped(this::isStopped);
                     File page = pages.get(a - 1);
-                    appendPdfPage(document, page, a);
+                    PdfPageWriter.append(document, page, this::isStopped);
                     notification.setProgress(totalPage, a, false);
                     NotificationSettings.notify(getApplicationContext(), notId, notification.build());
 
                 }
                 checkStopped(this::isStopped);
-                notification.setContentText(getApplicationContext().getString(R.string.writing_pdf));
+                Context languageContext = ContextCompat.getContextForLanguage(getApplicationContext());
+                notification.setContentTitle(languageContext.getString(R.string.channel2_title))
+                    .setContentText(languageContext.getString(R.string.writing_pdf));
                 notification.setProgress(totalPage, 0, true);
                 NotificationSettings.notify(getApplicationContext(), notId, notification.build());
                 try (ExportFile export = ExportFile.create(Global.PDFFOLDER, gallery.getTitle(), gallery.getId(), ".pdf")) {
                     File finalPath = export.getOutputFile();
                     LogUtility.d("Generating PDF at: " + finalPath.getName());
-                    try (FileOutputStream out = new FileOutputStream(export.getTemporaryFile())) {
-                        document.writeTo(out);
+                    try (OutputStream out = stopAware(new FileOutputStream(export.getTemporaryFile()), this::isStopped)) {
+                        document.save(out);
                     }
                     publication.commit(this::isStopped, () -> {
                         export.publish();
                         notification.setProgress(0, 0, false);
-                        notification.setContentTitle(getApplicationContext().getString(R.string.created_pdf));
+                        notification.setContentTitle(ContextCompat.getString(getApplicationContext(), R.string.created_pdf));
                         notification.setContentText(gallery.getTitle());
                         createIntentOpen(finalPath, true);
                         NotificationSettings.notify(getApplicationContext(), notId, notification.build());
@@ -140,14 +146,13 @@ public class CreatePdfOrZip extends Worker {
                     NotificationSettings.cancel(notId);
                     return Result.failure();
                 }
-                notification.setContentTitle(getApplicationContext().getString(R.string.error_pdf));
-                notification.setContentText(getApplicationContext().getString(R.string.failed));
+                Context languageContext = ContextCompat.getContextForLanguage(getApplicationContext());
+                notification.setContentTitle(languageContext.getString(R.string.error_pdf));
+                notification.setContentText(languageContext.getString(R.string.failed));
                 notification.setProgress(0, 0, false);
                 NotificationSettings.notify(getApplicationContext(), notId, notification.build());
                 LogUtility.e(new RuntimeException("Error generating file", e));
                 return Result.failure();
-            } finally {
-                document.close();
             }
         } else {
             try (ExportFile export = ExportFile.create(Global.ZIPFOLDER, gallery.getTitle(), gallery.getId(), ".zip")) {
@@ -165,15 +170,15 @@ public class CreatePdfOrZip extends Worker {
                 }
                 publication.commit(this::isStopped, () -> {
                     export.publish();
-                    postExecutePdf(true, gallery, null, file);
+                    postExecuteZip(true, gallery, file);
                 });
             } catch (IOException e) {
                 if (isStopped()) {
                     NotificationSettings.cancel(notId);
                     return Result.failure();
                 }
-                LogUtility.e(e.getLocalizedMessage(), e);
-                postExecutePdf(false, gallery, e.getLocalizedMessage(), null);
+                LogUtility.e("Error generating ZIP", e);
+                postExecuteZip(false, gallery, null);
                 return Result.failure();
             }
         }
@@ -197,17 +202,18 @@ public class CreatePdfOrZip extends Worker {
         return pages;
     }
 
-    static void appendPdfPage(PdfDocument document, File page, int pageNumber) throws IOException {
-        Bitmap bitmap = BitmapFactory.decodeFile(page.getAbsolutePath());
-        if (bitmap == null) throw new IOException("Unable to decode export page");
-        try {
-            PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(bitmap.getWidth(), bitmap.getHeight(), pageNumber).create();
-            PdfDocument.Page pdfPage = document.startPage(info);
-            pdfPage.getCanvas().drawBitmap(bitmap, 0f, 0f, null);
-            document.finishPage(pdfPage);
-        } finally {
-            bitmap.recycle();
-        }
+    static OutputStream stopAware(OutputStream output, BooleanSupplier stopped) {
+        return new FilterOutputStream(output) {
+            @Override public void write(int value) throws IOException {
+                checkStopped(stopped);
+                out.write(value);
+            }
+
+            @Override public void write(byte[] bytes, int offset, int length) throws IOException {
+                checkStopped(stopped);
+                out.write(bytes, offset, length);
+            }
+        };
     }
 
     static void writeZipPage(ZipOutputStream out, File page) throws IOException {
@@ -229,7 +235,7 @@ public class CreatePdfOrZip extends Worker {
         }
     }
 
-    private static void checkStopped(BooleanSupplier stopped) throws InterruptedIOException {
+    static void checkStopped(BooleanSupplier stopped) throws InterruptedIOException {
         if (stopped.getAsBoolean()) throw new InterruptedIOException("Export stopped");
     }
 
@@ -264,13 +270,13 @@ public class CreatePdfOrZip extends Worker {
         }
     }
 
-    private void postExecutePdf(boolean success, LocalGallery gallery, String localizedMessage, File file) {
+    private void postExecuteZip(boolean success, LocalGallery gallery, File file) {
         notification.setProgress(0, 0, false)
-            .setContentTitle(success ? getApplicationContext().getString(R.string.created_zip) : getApplicationContext().getString(R.string.failed_zip));
+            .setContentTitle(ContextCompat.getString(getApplicationContext(),
+                success ? R.string.created_zip : R.string.failed_zip));
         if (!success) {
             notification.setStyle(new NotificationCompat.BigTextStyle()
-                .bigText(gallery.getTitle())
-                .setSummaryText(localizedMessage));
+                .bigText(gallery.getTitle()));
         } else {
             createIntentOpen(file, false);
         }
@@ -295,10 +301,11 @@ public class CreatePdfOrZip extends Worker {
 
     private void preExecute(File file, boolean pdf) {
         notification = new NotificationCompat.Builder(getApplicationContext(), pdf ? Global.CHANNEL_ID2 : Global.CHANNEL_ID3);
+        Context languageContext = ContextCompat.getContextForLanguage(getApplicationContext());
         notification.setSmallIcon(pdf ? R.drawable.ic_pdf : R.drawable.ic_archive)
             .setOnlyAlertOnce(true)
-            .setContentText(pdf ? getApplicationContext().getString(R.string.parsing_pages) : file.getName())
-            .setContentTitle(getApplicationContext().getString(pdf ? R.string.channel2_title : R.string.channel3_title))
+            .setContentText(pdf ? languageContext.getString(R.string.parsing_pages) : file.getName())
+            .setContentTitle(languageContext.getString(pdf ? R.string.channel2_title : R.string.channel3_title))
             .setProgress(totalPage, 0, false)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_STATUS);

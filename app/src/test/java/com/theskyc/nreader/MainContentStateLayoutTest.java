@@ -3,7 +3,7 @@ package com.theskyc.nreader;
 import android.app.Activity;
 import android.view.LayoutInflater;
 import android.view.View;
-
+import androidx.constraintlayout.widget.ConstraintLayout;
 import com.google.android.material.button.MaterialButton;
 
 import org.junit.Test;
@@ -24,6 +24,19 @@ public class MainContentStateLayoutTest {
         activity.setTheme(R.style.AppTheme_Material3);
         View root = LayoutInflater.from(activity).inflate(R.layout.content_main, null, false);
 
+        View noticeSlot = root.findViewById(R.id.account_notice_slot);
+        assertEquals(View.GONE, noticeSlot.getVisibility());
+        ConstraintLayout.LayoutParams feedbackParams =
+            (ConstraintLayout.LayoutParams) root.findViewById(R.id.feedback_host_slot).getLayoutParams();
+        assertEquals(R.id.account_notice_slot, feedbackParams.topToBottom);
+        assertEquals(R.id.page_switcher, feedbackParams.bottomToTop);
+        View feedbackSlot = root.findViewById(R.id.feedback_host_slot);
+        assertEquals(View.GONE, feedbackSlot.getVisibility());
+        for (int id : new int[] {R.id.refresher, R.id.content_state, R.id.cached_content_indicator}) {
+            ConstraintLayout.LayoutParams params =
+                (ConstraintLayout.LayoutParams) root.findViewById(id).getLayoutParams();
+            assertEquals(R.id.account_notice_slot, params.topToBottom);
+        }
         assertEquals(View.GONE, root.findViewById(R.id.content_state).getVisibility());
         View action = root.findViewById(R.id.content_state_action);
         assertTrue(action instanceof MaterialButton);

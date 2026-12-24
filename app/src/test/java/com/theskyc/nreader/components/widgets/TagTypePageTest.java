@@ -67,11 +67,11 @@ public class TagTypePageTest {
                 String identity = AuthStore.activeIdentity(app);
                 assertTrue(Login.replaceOnlineTags(app, identity, Login.beginOnlineTagsLoad(app, identity),
                     java.util.Collections.emptyList()));
-                page.completions.get(1).onComplete(true);
+                page.completions.get(1).onComplete(true, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 android.widget.TextView status = page.requireView().findViewById(R.id.online_tag_status);
                 assertTrue(status.getText().equals(app.getString(R.string.online_blacklist_loaded)));
-                page.completions.get(0).onComplete(false);
+                page.completions.get(0).onComplete(false, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(status.getText().equals(app.getString(R.string.online_blacklist_loaded)));
             }
@@ -113,8 +113,8 @@ public class TagTypePageTest {
                 Login.finishOnlineTagMutation(app, identity, operation, tag, true);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 2);
-                page.completions.get(1).onComplete(false);
-                page.completions.get(0).onComplete(false);
+                page.completions.get(1).onComplete(false, null);
+                page.completions.get(0).onComplete(false, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 2);
             }
@@ -148,7 +148,7 @@ public class TagTypePageTest {
                     Login.endOnlineTagsRestore();
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     assertTrue(page.completions.size() == 1);
-                    page.completions.get(0).onComplete(false);
+                    page.completions.get(0).onComplete(false, null);
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     assertTrue(page.completions.size() == 1);
                 } finally {
@@ -222,13 +222,13 @@ public class TagTypePageTest {
                 controller.get().getSupportFragmentManager().beginTransaction().add(android.R.id.content, page).commitNow();
                 long operation = Login.beginOnlineTagMutation(app, identity);
                 assertTrue(operation > 0);
-                page.completions.get(0).onComplete(false);
+                page.completions.get(0).onComplete(false, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 1);
                 assertTrue(Login.invalidateOnlineTags(identity, operation));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 2);
-                page.completions.get(1).onComplete(false);
+                page.completions.get(1).onComplete(false, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 2);
             }
@@ -262,10 +262,10 @@ public class TagTypePageTest {
                 assertTrue(Login.invalidateOnlineTags(identity, operation));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 1);
-                page.completions.get(0).onComplete(false);
+                page.completions.get(0).onComplete(false, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 2);
-                page.completions.get(1).onComplete(false);
+                page.completions.get(1).onComplete(false, null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(page.completions.size() == 2);
             }

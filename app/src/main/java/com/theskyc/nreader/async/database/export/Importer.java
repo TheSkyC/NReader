@@ -4,6 +4,7 @@ package com.theskyc.nreader.async.database.export;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.util.JsonReader;
@@ -120,6 +121,10 @@ public class Importer {
             throw new IOException("Can't import Database, don't have database connection yet");
         db.beginTransaction();
         try (JsonReader reader = JsonStringGuard.open(stream, BackupArchive.MAX_DATABASE_BYTES)) {
+            try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE download_mode='ARCHIVE_ZIP'"
+                + " OR archive_state!='NONE' OR archive_attempt_id IS NOT NULL OR archive_binding IS NOT NULL LIMIT 1", null)) {
+                if (pending.moveToFirst()) throw new IOException("Archive tasks cannot be replaced yet");
+            }
             reader.beginObject();
             db.delete(Queries.ReadingProgressTable.TABLE_NAME, null, null);
             db.delete(DownloadTaskStore.TABLE_NAME, null, null);
@@ -166,7 +171,19 @@ public class Importer {
                     }
                     if (tableName.equals(Queries.ReadingProgressTable.TABLE_NAME)) validateReadingPosition(values);
                     if (tableName.equals(Queries.ReaderBookmarkTable.TABLE_NAME)) validateReaderBookmark(values);
-                    if (tableName.equals(DownloadTaskStore.TABLE_NAME)) validateDownloadTask(values);
+                    if (tableName.equals(DownloadTaskStore.TABLE_NAME)) {
+                        if (values.containsKey("archive_state") || values.containsKey("archive_attempt_id")
+                            || values.containsKey("archive_binding") || values.containsKey("archive_cancel_requested"))
+                            throw new IOException("Unsupported archive task in backup");
+                        values.remove("task_id");
+                        values.remove("retry_duration");
+                        values.remove("retry_elapsed_start");
+                        values.remove("retry_elapsed_deadline");
+                        values.remove("retry_boot");
+                        values.remove("retry_installation");
+                        values.remove("attempt_in_flight");
+                        validateDownloadTask(values);
+                    }
                     if (tableName.equals(SearchPlanStore.TABLE_NAME) && !SearchPlanStore.isValid(values, true))
                         throw new IOException("Invalid search plan");
                     if (tableName.equals(TagViewStore.TABLE_NAME) && !TagViewStore.isValid(values, true))

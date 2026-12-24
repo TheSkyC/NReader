@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.theskyc.nreader.settings.Global;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -34,6 +35,11 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class, qualifiers = "w320dp-h640dp")
 public class SettingsSwitchTest {
+    @After
+    public void finishSettingsDatabaseWork() throws Exception {
+        SettingsTestSupport.awaitDatabaseWork();
+    }
+
     @Test
     @Config(qualifiers = "notnight")
     public void switchStatesRemainDistinctInLightTheme() {

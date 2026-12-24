@@ -6,6 +6,8 @@ import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.api.ApiRateLimitException;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -22,6 +24,7 @@ final class SessionRefresh {
     private static final HttpUrl ORIGIN = HttpUrl.get("https://nhentai.net/");
     private static long lastFailure;
     private static String failedIdentity;
+    private static long failureCooldownMillis = 30000;
 
     private SessionRefresh() {
     }
@@ -40,8 +43,7 @@ final class SessionRefresh {
                 return decode(account.accessToken);
         }
         String refresh = account.refreshToken;
-        if (accountId.equals(failedIdentity) && lastFailure != 0
-            && SystemClock.elapsedRealtime() - lastFailure < 30000) return null;
+        if (isCoolingDown(accountId)) return null;
         try {
             JSONObject payload = new JSONObject().put("refresh_token", refresh);
             Request request = new Request.Builder().url(ORIGIN.resolve("/api/v2/auth/refresh"))
@@ -67,13 +69,14 @@ final class SessionRefresh {
                 if (cookies.size() != 2 || !repository.updateAccountSession(accountId, revision, refresh,
                     cookies.get(0).value(), cookies.get(1).value(), cookies.get(0).expiresAt(), cookies.get(1).expiresAt()))
                     throw new IOException("Refresh was not confirmed");
-                lastFailure = 0;
-                failedIdentity = null;
+                clearFailure();
                 return decode((String) access);
             }
+        } catch (ApiRateLimitException exception) {
+            recordFailure(accountId, exception.getRetryAfterMillis());
+            return null;
         } catch (IOException | JSONException exception) {
-            lastFailure = SystemClock.elapsedRealtime();
-            failedIdentity = accountId;
+            recordFailure(accountId, 30000);
             return null;
         }
     }
@@ -88,8 +91,7 @@ final class SessionRefresh {
         if (decoded != null && (rejectedToken == null || !decoded.equals(rejectedToken))) return decoded;
         if (current != null && rejectedToken != null && rejectedToken.equals(decoded))
             AuthSessionStore.invalidateAccessIfCurrent(context, identity, current, generation);
-        if (identity.equals(failedIdentity) && SystemClock.elapsedRealtime() - lastFailure < 30000
-            && lastFailure != 0) return null;
+        if (isCoolingDown(identity)) return null;
         String refresh = AuthSessionStore.refreshTokenIfCurrent(context, identity);
         if (refresh == null) return null;
         JSONObject payload = new JSONObject();
@@ -120,14 +122,32 @@ final class SessionRefresh {
                 || !AuthSessionStore.replaceIfCurrent(context, AuthSessionStore.tokenCookies(
                     (String) access, (String) replacementRefresh), identity, generation, refresh))
                 throw new IOException("Refresh was not confirmed");
-            lastFailure = 0;
-            failedIdentity = null;
+            clearFailure();
             return decode(AuthSessionStore.accessTokenIfCurrent(context, identity));
+        } catch (ApiRateLimitException exception) {
+            recordFailure(identity, exception.getRetryAfterMillis());
+            return null;
         } catch (IOException | JSONException exception) {
-            lastFailure = SystemClock.elapsedRealtime();
-            failedIdentity = identity;
+            recordFailure(identity, 30000);
             return null;
         }
+    }
+
+    private static boolean isCoolingDown(@NonNull String identity) {
+        return identity.equals(failedIdentity) && lastFailure != 0
+            && SystemClock.elapsedRealtime() - lastFailure < failureCooldownMillis;
+    }
+
+    private static void recordFailure(@NonNull String identity, long cooldownMillis) {
+        lastFailure = SystemClock.elapsedRealtime();
+        failedIdentity = identity;
+        failureCooldownMillis = cooldownMillis > 0 ? cooldownMillis : 30000;
+    }
+
+    private static void clearFailure() {
+        lastFailure = 0;
+        failedIdentity = null;
+        failureCooldownMillis = 30000;
     }
 
     @Nullable

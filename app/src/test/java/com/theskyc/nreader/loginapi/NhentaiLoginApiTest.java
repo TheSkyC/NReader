@@ -109,6 +109,19 @@ public class NhentaiLoginApiTest {
         }
     }
 
+    @Test public void isolatedLoginClientRetainsSharedRateLimitInterceptor() {
+        Application app = org.robolectric.RuntimeEnvironment.getApplication();
+        okhttp3.OkHttpClient loginClient = NhentaiLoginApi.client(app, false);
+        boolean found = false;
+        for (okhttp3.Interceptor interceptor : loginClient.networkInterceptors()) {
+            if (interceptor instanceof com.theskyc.nreader.settings.SearchRateLimitInterceptor) {
+                found = true;
+                break;
+            }
+        }
+        assertTrue(found);
+    }
+
     private static String bridgedCookie(okhttp3.Request request, okhttp3.CookieJar jar) throws Exception {
         java.util.concurrent.atomic.AtomicReference<String> cookie = new java.util.concurrent.atomic.AtomicReference<>();
         okhttp3.Interceptor.Chain chain = (okhttp3.Interceptor.Chain) java.lang.reflect.Proxy.newProxyInstance(

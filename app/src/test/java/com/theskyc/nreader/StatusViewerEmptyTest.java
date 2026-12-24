@@ -2,6 +2,7 @@ package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -23,7 +24,7 @@ import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.ui.main.PlaceholderFragment;
 import com.google.android.material.search.SearchBar;
-import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.google.android.material.tabs.TabLayout;
 
 import org.junit.Test;
@@ -51,7 +52,7 @@ public class StatusViewerEmptyTest {
             try (ActivityController<StatusViewerActivity> controller =
                      Robolectric.buildActivity(StatusViewerActivity.class).setup()) {
                 StatusViewerActivity activity = controller.get();
-                SearchView search = activity.findViewById(R.id.search_view);
+                InlineSearchBar search = activity.findViewById(R.id.toolbar);
                 search.show();
                 search.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -144,29 +145,28 @@ public class StatusViewerEmptyTest {
                      Robolectric.buildActivity(StatusViewerActivity.class).setup()) {
                 StatusViewerActivity activity = controller.get();
                 SearchBar searchBar = activity.findViewById(R.id.toolbar);
-                SearchView searchView = activity.findViewById(R.id.search_view);
-                assertFalse(searchView.isShowing());
+                InlineSearchBar searchView = activity.findViewById(R.id.toolbar);
+                assertFalse(searchView.isEditing());
 
                 searchBar.performClick();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertTrue(searchView.isShowing());
-                assertTrue(isInside(activity.findViewById(R.id.no_statuses), searchView));
+                assertTrue(searchView.isEditing());
+                assertSame(searchBar, searchView.getEditText().getParent().getParent());
 
                 searchView.getEditText().setText("reading");
-                assertEquals("reading", searchBar.getText().toString());
+                assertEquals("reading", searchView.getEditText().getText().toString());
                 controller.recreate();
 
                 SearchBar restoredBar = controller.get().findViewById(R.id.toolbar);
-                SearchView restoredView = controller.get().findViewById(R.id.search_view);
-                assertTrue(restoredView.isShowing());
-                assertTrue(isInside(controller.get().findViewById(R.id.no_statuses), restoredView));
-                assertEquals("reading", restoredBar.getText().toString());
+                InlineSearchBar restoredView = controller.get().findViewById(R.id.toolbar);
+                assertTrue(restoredView.isEditing());
+                assertSame(restoredBar, restoredView.getEditText().getParent().getParent());
                 assertEquals("reading", restoredView.getEditText().getText().toString());
                 restoredView.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertFalse(restoredView.isShowing());
-                assertFalse(isInside(controller.get().findViewById(R.id.no_statuses), restoredView));
-                assertEquals("reading", restoredBar.getText().toString());
+                assertFalse(restoredView.isEditing());
+                assertSame(restoredBar, restoredView.getEditText().getParent().getParent());
+                assertEquals("reading", restoredView.getEditText().getText().toString());
             }
         }
     }
@@ -182,13 +182,14 @@ public class StatusViewerEmptyTest {
             try (ActivityController<StatusViewerActivity> controller =
                      Robolectric.buildActivity(StatusViewerActivity.class).setup()) {
                 StatusViewerActivity activity = controller.get();
-                SearchView search = activity.findViewById(R.id.search_view);
+                InlineSearchBar search = activity.findViewById(R.id.toolbar);
                 TabLayout tabs = activity.findViewById(R.id.tabs);
                 ViewPager2 pager = activity.findViewById(R.id.view_pager);
                 search.show();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertTrue(isInside(tabs, search));
-                assertTrue(isInside(pager, search));
+                assertSame(activity.findViewById(R.id.toolbar), search.getEditText().getParent().getParent());
+                assertFalse(isInside(tabs, search));
+                assertFalse(isInside(pager, search));
                 tabs.getTabAt(1).select();
                 assertEquals(1, pager.getCurrentItem());
                 search.hide();

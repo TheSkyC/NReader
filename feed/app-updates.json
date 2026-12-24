@@ -3,29 +3,29 @@
   "stable": null,
   "beta": {
     "schemaVersion": 1,
-    "versionName": "1.0.0-beta.6",
-    "versionCode": 1000206,
+    "versionName": "1.0.0-beta.9",
+    "versionCode": 1000209,
     "channel": "beta",
-    "notes": "\n- Complete the Material 3 migration across the main screens, settings, search,\n  gallery details, reader, downloads, and dialogs. Refine semantic color roles,\n  support dynamic colors, and retain light, dark, and pure-black themes.\n- Add a configurable reader status overlay for time, battery, and page progress,\n  with edge placement and expanded idle-delay choices.\n- Improve reader controls and transitions, download task sorting, and search,\n  account, and settings usability across compact screens, landscape, and larger\n  text sizes.",
-    "publishedAt": "2026-11-28T17:39:33.277503Z",
+    "notes": "\n- Add network proxy settings for Android system routing, direct connections, and\n  HTTP proxies with optional authentication. Store proxy credentials securely on\n  the device and test a draft configuration before saving it. Keep update\n  downloads on the configured proxy through redirects.\n- Follow the Android theme by default and keep the onboarding progress indicator\n  in sync when the theme changes.\n- Start reading with the controls hidden. During continuous auto-scroll, tap to\n  show the controls and drag or zoom to stop scrolling. Adjust the speed presets.\n- Reuse cached author and language details in reading history. Preload the first\n  page of comments and show a person icon for missing avatars.\n- Make stopping ZIP downloads recoverable with Undo and clean up canceled\n  transfers safely. Preserve page deletion when a download finishes during\n  confirmation and retain ZIPs that have already been published.\n- Refine all twelve interface translations, correcting reading-direction labels,\n  action meanings, plural forms, cache descriptions, and inconsistent terminology.\n- Localize saved bookmark labels, page-range numbers, and integer slider labels.\n  Keep export filename timestamps stable across locales and show localized ZIP\n  failure notifications.\n- Keep background notifications and Android notification categories in the app\n  language. Clarify tag matching, missing download metadata, and restore\n  snapshots created less than a day ago.\n- Show localized language names and script codes throughout tag language-pack\n  management, and clarify proxy credentials and reader inactivity messages.\n- Align translated catalogs with Crowdin source files and strengthen checks for\n  missing, duplicated, untranslated, or incompatible resource values.",
+    "publishedAt": "2026-12-09T03:20:37.847505Z",
     "assets": [
       {
         "id": "minApi26",
         "flavor": "minApi26",
         "packageName": "com.theskyc.nreader",
         "minSdk": 26,
-        "sizeBytes": 10401494,
-        "sha256": "02a2cfe75cf97b6e02aa25fc7a03bcb368fcf191eafb163daf918aa17584918d",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.6/NReader-1.0.0-beta.6-minApi26-release.apk"
+        "sizeBytes": 12823725,
+        "sha256": "024518ae869409eff19b98f1cbcb60729ea20279b23d2b7fc28607110173bd75",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.9/NReader-1.0.0-beta.9-minApi26-release.apk"
       },
       {
         "id": "minApi28",
         "flavor": "minApi28",
         "packageName": "com.theskyc.nreader",
         "minSdk": 28,
-        "sizeBytes": 20122021,
-        "sha256": "483e3bfc47c6abf0431076ddd01d2d3a48d7fb71b9d856344c67c6531153f3e6",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.6/NReader-1.0.0-beta.6-minApi28-release.apk"
+        "sizeBytes": 22966588,
+        "sha256": "aba09932cc645eedf821408cbaedbf4e11eb20d3a8b059828b78ac6992d6f536",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.9/NReader-1.0.0-beta.9-minApi28-release.apk"
       }
     ]
   }

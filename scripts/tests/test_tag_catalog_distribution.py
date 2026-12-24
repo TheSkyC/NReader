@@ -132,6 +132,60 @@ class CatalogCollectorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Too many known group IDs missing"):
             self.collect_small()
 
+    def test_small_category_can_omit_zero_count_ids_but_must_keep_active_ids(self):
+        category = dict(TAG_TYPES)["category"]
+        page = self.pages["tags/category?page=1&per_page=100"]
+        for tag_id in range(101, 107):
+            count = 100 if tag_id < 103 else 0
+            self.previous[tag_id] = TagInfo(tag_id, "name", count, category)
+            if count:
+                page["result"].append({"id": tag_id, "name": "name", "count": count})
+
+        observed = self.collect_small()
+        self.assertEqual({103, 104, 105, 106}, self.previous.keys() - observed.keys())
+        merged = collector.merge(self.previous, observed)
+        self.assertEqual(self.previous, merged)
+        report = collector.update_report(self.previous, observed, merged, 44)
+        self.assertIn("### Missing IDs (retained)", report)
+        self.assertIn("category: `name` (ID 106)", report)
+
+        page["result"].pop()
+        with self.assertRaisesRegex(ValueError, "Known category IDs with nonzero prior counts missing: 2/3"):
+            self.collect_small()
+
+    def test_zero_count_only_category_still_needs_a_known_id(self):
+        category = dict(TAG_TYPES)["category"]
+        self.previous[category] = TagInfo(category, "name", 0, category)
+        page = self.pages["tags/category?page=1&per_page=100"]
+        page["result"] = [{"id": 101, "name": "replacement", "count": 100}]
+        with self.assertRaisesRegex(ValueError, "Too many known category IDs missing"):
+            self.collect_small()
+
+    def test_ten_known_ids_still_require_ninety_percent_coverage(self):
+        language = dict(TAG_TYPES)["language"]
+        page = self.pages["tags/language?page=1&per_page=100"]
+        for tag_id in range(101, 110):
+            self.previous[tag_id] = TagInfo(tag_id, "name", 0, language)
+            if tag_id < 109:
+                page["result"].append({"id": tag_id, "name": "name", "count": 0})
+
+        self.assertEqual({109}, self.previous.keys() - self.collect_small().keys())
+        page["result"].pop()
+        with self.assertRaisesRegex(ValueError, "Too many known language IDs missing: 8/10"):
+            self.collect_small()
+
+    def test_collection_accepts_server_advertised_page_size(self):
+        self.previous = {}
+        for name, category in TAG_TYPES:
+            rows = [{"id": category * 1000 + index, "name": f"name-{index}", "count": 100}
+                    for index in range(120)]
+            self.previous.update({row["id"]: TagInfo(row["id"], row["name"], row["count"], category)
+                                  for row in rows})
+            page = self.pages[f"tags/{name}?page=1&per_page=100"]
+            page["per_page"] = 120
+            page["result"] = rows
+        self.assertEqual(self.previous, self.collect_small())
+
     def test_duplicate_id_and_type_changes_are_not_collapsed(self):
         row = {"id": 1, "name": "name", "count": 100}
         self.pages["tags/parody?page=1&per_page=100"]["result"].append(row)
@@ -140,15 +194,56 @@ class CatalogCollectorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "type changed"):
             collector.merge(self.previous, {1: TagInfo(1, "name", 100, 2)})
 
+    def test_update_report_surfaces_missing_added_renamed_and_suppressed_counts(self):
+        observed = self.previous.copy()
+        del observed[5]
+        observed[2] = TagInfo(2, "renamed", 110, 2)
+        observed[100] = TagInfo(100, "new", 1, 3)
+        updated = collector.merge(self.previous, observed)
+        report = collector.update_report(self.previous, observed, updated, 44)
+        self.assertIn("revision 44", report)
+        self.assertIn("### Missing IDs (retained)", report)
+        self.assertIn("group: `name` (ID 5)", report)
+        self.assertIn("tag: `new` (ID 100)", report)
+        self.assertIn("`name` -> `renamed` (ID 2)", report)
+        self.assertIn("| character | 1 | 1 | 0 | 0 | 1 | 0 | 1 |", report)
+        self.assertIn("Count changes at or below 10%", report)
+        self.assertIn(5, updated)
+
     def test_pagination_rejects_short_pages_and_changing_totals(self):
         page = self.pages["tags/parody?page=1&per_page=100"]
         page["num_pages"] = 2
-        with self.assertRaisesRegex(ValueError, "Incomplete page"):
+        with self.assertRaises(ValueError) as failure:
             self.collect_small()
+        self.assertIn("Incomplete page for parody: page 1 of 2, received 1 rows (expected 100)",
+                      str(failure.exception))
         page["result"] += [{"id": id_, "name": "extra", "count": 1} for id_ in range(100, 199)]
         self.pages["tags/parody?page=2&per_page=100"] = {"num_pages": 3, "result": []}
         with self.assertRaisesRegex(ValueError, "Inconsistent page count"):
             self.collect_small()
+
+    def test_collection_retries_a_type_when_its_page_changes_during_crawl(self):
+        first_page = self.pages["tags/parody?page=1&per_page=100"]
+        requests = 0
+
+        def get_page(endpoint):
+            nonlocal requests
+            if endpoint == "tags/parody?page=1&per_page=100":
+                requests += 1
+                if requests == 1:
+                    return {"num_pages": 2, "result": [{"id": 1, "name": "name", "count": 100}]}
+            return self.pages[endpoint]
+
+        with patch.object(collector, "MIN_ROWS", len(TAG_TYPES)):
+            self.assertEqual(self.previous, collector.collect(get_page, self.previous))
+        self.assertEqual(2, requests)
+
+    def test_collection_reports_exhausted_snapshot_retries(self):
+        pages = dict(self.pages)
+        pages["tags/parody?page=1&per_page=100"] = {"num_pages": 1, "result": []}
+        with patch.object(collector, "MIN_ROWS", len(TAG_TYPES)):
+            with self.assertRaisesRegex(ValueError, "after 3 attempts: Incomplete page for parody"):
+                collector.collect(pages.__getitem__, self.previous)
 
     def test_count_only_change_advances_revision_and_failure_leaves_files_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -163,10 +258,12 @@ class CatalogCollectorTest(unittest.TestCase):
             self.assertFalse((path / "tagsPretty.json").exists())
             with patch.object(collector, "collect", return_value={1: TagInfo(1, "tag", 110, 1)}):
                 self.assertFalse(collector.update_snapshot(path, None))
+            report_path = path / "reports" / "tag-update.md"
             with patch.object(collector, "collect", return_value={1: TagInfo(1, "tag", 111, 1)}):
-                self.assertTrue(collector.update_snapshot(path, None))
+                self.assertTrue(collector.update_snapshot(path, None, report_path))
             self.assertEqual(b"44\n", version.read_bytes())
             self.assertEqual(111, parse_catalog(data.read_bytes())[1].amount)
+            self.assertIn("revision 44", report_path.read_text(encoding="utf-8"))
 
     def test_snapshot_recovery_rolls_back_interrupted_multi_file_commit(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -265,6 +362,9 @@ class CatalogCollectorTest(unittest.TestCase):
         self.assertEqual(2, sleep.call_count)
         self.assertEqual((5, 10), session.get.call_args.kwargs["timeout"])
         self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
+
+    def test_request_interval_stays_below_anonymous_tag_list_quota(self):
+        self.assertGreaterEqual(collector.MIN_REQUEST_INTERVAL, 60 / 15)
 
     def test_transient_connection_and_partial_body_failures_retry_the_whole_page(self):
         session = MagicMock()

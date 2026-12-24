@@ -3,6 +3,7 @@ package com.theskyc.nreader.async;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -11,6 +12,7 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.os.Looper;
+import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.widget.TextView;
 
@@ -20,6 +22,7 @@ import com.theskyc.nreader.UpdateCenterActivity;
 import com.theskyc.nreader.async.update.UpdatePhase;
 import com.theskyc.nreader.async.update.UpdateState;
 import com.theskyc.nreader.async.update.UpdateStateStore;
+import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.NotificationSettings;
 
 import org.junit.After;
@@ -100,6 +103,11 @@ public class UpdateCheckWorkerPublicationTest {
         ActivityController<UpdateCenterActivity> controller = Robolectric.buildActivity(UpdateCenterActivity.class).setup();
         try {
             Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            manager.deleteNotificationChannel(Global.CHANNEL_ID4);
+            Global.initActivity(controller.get());
+            assertNotNull("Update channel should be restored in the same locale",
+                manager.getNotificationChannel(Global.CHANNEL_ID4));
             NotificationSettings.initializeNotificationManager(context);
             metadata.saveSelectedRelease("99.0.0", Integer.MAX_VALUE, "https://example.invalid/old.apk", "old notes", false, digest, 42L);
             state.save(UpdateState.available("99.0.0", 1L));
@@ -114,8 +122,9 @@ public class UpdateCheckWorkerPublicationTest {
             assertTrue(version.getText().toString().contains("100.0.0"));
             assertEquals("new notes", notes.getText().toString());
             assertTrue(controller.get().findViewById(R.id.update_action).isEnabled());
-            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            Notification notification = manager.getActiveNotifications()[0].getNotification();
+            StatusBarNotification[] active = manager.getActiveNotifications();
+            assertEquals("Expected one update notification", 1, active.length);
+            Notification notification = active[0].getNotification();
             assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("100.0.0"));
         } finally {
             UpdateNotification.clear(context);

@@ -6,11 +6,13 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import com.theskyc.nreader.settings.Database;
+import com.theskyc.nreader.settings.Login;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 
 public final class SearchPlanStore {
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -54,6 +56,34 @@ public final class SearchPlanStore {
 
     public static boolean delete(long id) {
         return database().delete(TABLE_NAME, "id=?", new String[]{Long.toString(id)}) == 1;
+    }
+
+    public static boolean setPinned(long id, boolean pinned) {
+        if (id <= 0) throw new IllegalArgumentException("Invalid search plan ID");
+        ContentValues values = new ContentValues();
+        values.put("pinned", pinned ? 1 : 0);
+        return database().update(TABLE_NAME, values, "id=?", new String[]{Long.toString(id)}) == 1;
+    }
+
+    public static boolean updateEditable(long id, ContentValues values) {
+        if (id <= 0 || values.containsKey("id") || !isValid(values, false))
+            throw new IllegalArgumentException("Invalid search plan");
+        ContentValues editable = new ContentValues(values);
+        editable.remove("pinned");
+        return database().update(TABLE_NAME, editable, "id=?", new String[]{Long.toString(id)}) == 1;
+    }
+
+    public static boolean writeIfCurrent(long generation, BooleanSupplier change) {
+        SQLiteDatabase db = database();
+        db.beginTransactionNonExclusive();
+        try {
+            if (Login.isRestoringTagData() || generation != Login.onlineTagsRestoreGeneration()) return false;
+            if (!change.getAsBoolean()) return false;
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public static List<ContentValues> list() {

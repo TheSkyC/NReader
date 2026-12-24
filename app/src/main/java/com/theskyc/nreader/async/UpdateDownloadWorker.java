@@ -34,13 +34,7 @@ import okhttp3.Response;
 public final class UpdateDownloadWorker extends Worker {
     private static final int FOREGROUND_NOTIFICATION_ID = 1203;
     private static final ConcurrentHashMap<UUID, UpdateDownloadWorker> ACTIVE = new ConcurrentHashMap<>();
-    private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
-        .connectTimeout(15L, TimeUnit.SECONDS)
-        .readTimeout(60L, TimeUnit.SECONDS)
-        .writeTimeout(60L, TimeUnit.SECONDS)
-        .callTimeout(15L, TimeUnit.MINUTES)
-        .followSslRedirects(false)
-        .build();
+    private final OkHttpClient client;
     private volatile Call call;
     private volatile String activePath;
     private final BooleanSupplier sourceEnabled;
@@ -50,8 +44,19 @@ public final class UpdateDownloadWorker extends Worker {
     }
 
     UpdateDownloadWorker(@NonNull Context context, @NonNull WorkerParameters parameters, @NonNull BooleanSupplier sourceEnabled) {
+        this(context, parameters, sourceEnabled, new OkHttpClient.Builder()
+            .connectTimeout(15L, TimeUnit.SECONDS)
+            .readTimeout(60L, TimeUnit.SECONDS)
+            .writeTimeout(60L, TimeUnit.SECONDS)
+            .callTimeout(15L, TimeUnit.MINUTES)
+            .build());
+    }
+
+    UpdateDownloadWorker(@NonNull Context context, @NonNull WorkerParameters parameters,
+                         @NonNull BooleanSupplier sourceEnabled, @NonNull OkHttpClient client) {
         super(context, parameters);
         this.sourceEnabled = sourceEnabled;
+        this.client = client;
     }
 
     @NonNull
@@ -99,9 +104,7 @@ public final class UpdateDownloadWorker extends Worker {
                     throw new IOException("Existing update artifact failed verification");
                 }
             } else {
-                OkHttpClient client = record.getUrl().regionMatches(true, 0, "http:", 0, 5)
-                    ? CLIENT.newBuilder().followRedirects(false).build() : CLIENT;
-                call = client.newCall(new Request.Builder().url(record.getUrl())
+                call = UpdateRequestClient.newCall(context, client, new Request.Builder().url(record.getUrl())
                     .header("User-Agent", "NReader/" + BuildConfig.VERSION_NAME).build());
                 if (isStopped()) call.cancel();
                 try (Response response = call.execute()) {

@@ -55,8 +55,9 @@ public class ReaderPageExportTest {
         assertEquals("page.png", result.file.getName());
         assertArrayEquals(png, Files.readAllBytes(result.file.toPath()));
 
-        ReaderPageExport.Result shared = ReaderPageExport.copy(source, destination, "ignored", true);
+        ReaderPageExport.Result shared = ReaderPageExport.copy(source, destination, "42-7", true);
         assertFalse(result.file.equals(shared.file));
+        assertTrue(shared.file.getName().startsWith("reader-page-42-7-"));
         assertArrayEquals(png, Files.readAllBytes(shared.file.toPath()));
     }
 
@@ -92,6 +93,9 @@ public class ReaderPageExportTest {
 
     @Test
     public void downloadsAndCopiesOnlineSourceBytes() throws Exception {
+        com.theskyc.nreader.settings.Global.initFromShared(RuntimeEnvironment.getApplication());
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(
+            com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
         File source = temporary.newFile("online.png");
         try (FileOutputStream output = new FileOutputStream(source)) {
             assertTrue(Bitmap.createBitmap(8, 12, Bitmap.Config.ARGB_8888)
@@ -125,6 +129,27 @@ public class ReaderPageExportTest {
             assertArrayEquals(png, Files.readAllBytes(result.file.toPath()));
         } finally {
             executor.shutdownNow();
+            com.theskyc.nreader.utility.network.NetworkUtil.setType(
+                com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
         }
+    }
+
+    @Test public void cacheOnlyPolicyNeverRequestsAnUncachedOriginal() throws Exception {
+        com.theskyc.nreader.settings.Global.initFromShared(RuntimeEnvironment.getApplication());
+        com.theskyc.nreader.utility.network.NetworkUtil.setType(
+            com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.UNKNOWN);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try (ServerSocket server = new ServerSocket(0)) {
+            server.setSoTimeout(300);
+            File destination = temporary.newFolder("offline-output");
+            Future<ReaderPageExport.Result> exported = executor.submit(() -> ReaderPageExport.prepare(
+                RuntimeEnvironment.getApplication(), Uri.parse("http://127.0.0.1:" + server.getLocalPort() + "/uncached.png"),
+                destination, "offline", false));
+            java.util.concurrent.ExecutionException error = assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> exported.get(10, TimeUnit.SECONDS));
+            assertTrue(error.getCause() instanceof IOException);
+            assertThrows(java.net.SocketTimeoutException.class, server::accept);
+            assertEquals(0, destination.list().length);
+        } finally { executor.shutdownNow(); }
     }
 }

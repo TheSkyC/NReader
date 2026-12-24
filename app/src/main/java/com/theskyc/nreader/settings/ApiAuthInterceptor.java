@@ -162,7 +162,7 @@ public class ApiAuthInterceptor implements Interceptor {
                 return retried;
             }
             if (response.code() == 401 && !"GET".equals(request.method())) {
-                SessionRefresh.access(context, session, token);
+                AuthSessionStore.invalidateAccessIfCurrent(context, session, token, credentialGeneration);
                 if (credentialGeneration != AuthStore.identityGeneration()
                     || !session.equals(AuthSessionStore.identity(context))) {
                     response.close();
@@ -203,7 +203,7 @@ public class ApiAuthInterceptor implements Interceptor {
                 response.close();
                 throw new IOException("API identity changed");
             }
-            if (response.code() == 401 || response.code() == 403)
+            if (response.code() == 401)
                 AuthStore.setApiKeyValidationIfCurrent(context, key, credentialGeneration, false);
             else if (response.isSuccessful()) AuthStore.setApiKeyValidationIfCurrent(context, key, credentialGeneration, true);
             return response;
@@ -230,7 +230,7 @@ public class ApiAuthInterceptor implements Interceptor {
             response.close();
             throw new IOException("API identity changed");
         }
-        if (response.code() == 401 || response.code() == 403) {
+        if (response.code() == 401) {
             AuthStore.setApiKeyValidationIfCurrent(context, key, credentialGeneration, false);
         } else if (response.isSuccessful()) {
             AuthStore.setApiKeyValidationIfCurrent(context, key, credentialGeneration, true);

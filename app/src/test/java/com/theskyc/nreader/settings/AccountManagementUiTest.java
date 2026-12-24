@@ -94,6 +94,35 @@ public class AccountManagementUiTest {
         }
     }
 
+    @Test public void apiKeyValidationFailureStaysInFormAndClearsOnEdit() throws Exception {
+        Intent intent = new Intent(application, ApiKeyActivity.class)
+            .putExtra(ApiKeyActivity.EXTRA_ADD_ACCOUNT, true);
+        try (ActivityController<ApiKeyActivity> controller = Robolectric.buildActivity(ApiKeyActivity.class, intent).setup()) {
+            ApiKeyActivity activity = controller.get();
+            EditText input = activity.findViewById(R.id.api_key_input);
+            TextView error = activity.findViewById(R.id.api_key_validation_error);
+            View button = activity.findViewById(R.id.validate_api_key);
+            input.setText("fixture");
+            java.lang.reflect.Method showError = ApiKeyActivity.class.getDeclaredMethod("showValidationError", int.class);
+            showError.setAccessible(true);
+            showError.invoke(activity, R.string.unable_to_connect_to_the_site);
+            assertEquals(View.VISIBLE, error.getVisibility());
+            assertEquals(activity.getString(R.string.unable_to_connect_to_the_site), error.getText().toString());
+            assertNull(((TextInputLayout) activity.findViewById(R.id.api_key_input_layout)).getError());
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, error.getAccessibilityLiveRegion());
+            View root = activity.findViewById(android.R.id.content);
+            float density = activity.getResources().getDisplayMetrics().density;
+            root.measure(View.MeasureSpec.makeMeasureSpec(Math.round(300 * density), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(Math.round(220 * density), View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+            assertTrue(error.getTop() >= ((View) input.getParent().getParent()).getBottom());
+            assertTrue(button.getTop() >= error.getBottom());
+            assertTrue(button.isEnabled());
+            input.setText("edited fixture");
+            assertEquals(View.GONE, error.getVisibility());
+        }
+    }
+
     @Test public void automaticRecoveryRequiresOptInAndRejectsStaleAccount() throws Exception {
         repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
         try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
@@ -393,6 +422,115 @@ public class AccountManagementUiTest {
             assertEquals("second", repository.snapshot().activeId);
             assertEquals(View.INVISIBLE, list.getChildAt(0).findViewById(R.id.account_current).getVisibility());
             assertEquals(View.VISIBLE, list.getChildAt(1).findViewById(R.id.account_current).getVisibility());
+        }
+    }
+
+    @Test public void accountOperationFailureIsInlineAndClearsOnRetry() throws Exception {
+        try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
+            AccountsActivity activity = controller.get();
+            TextView error = activity.findViewById(R.id.accounts_operation_error);
+            java.lang.reflect.Method run = AccountsActivity.class.getDeclaredMethod("run", AccountRuntime.Operation.class);
+            run.setAccessible(true);
+            run.invoke(activity, (AccountRuntime.Operation) store -> { throw new java.io.IOException("fixture"); });
+            awaitAccountOperations();
+            assertEquals(View.VISIBLE, error.getVisibility());
+            assertEquals(activity.getString(R.string.account_storage_error), error.getText().toString());
+            assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, error.getAccessibilityLiveRegion());
+            assertTrue(activity.findViewById(R.id.accounts_add).isEnabled());
+            controller.recreate();
+            activity = controller.get();
+            error = activity.findViewById(R.id.accounts_operation_error);
+            assertEquals(View.VISIBLE, error.getVisibility());
+            assertEquals(activity.getString(R.string.account_storage_error), error.getText().toString());
+            CountDownLatch release = new CountDownLatch(1);
+            try {
+                run.invoke(activity, (AccountRuntime.Operation) store -> {
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("timeout");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(exception);
+                    }
+                });
+                assertEquals(View.GONE, error.getVisibility());
+                assertFalse(activity.findViewById(R.id.accounts_add).isEnabled());
+            } finally {
+                release.countDown();
+                awaitAccountOperations();
+            }
+        }
+    }
+
+    @Test public void accountOperationFailureSurvivesRecreationWhileRunning() throws Exception {
+        try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
+            AccountsActivity activity = controller.get();
+            java.lang.reflect.Method run = AccountsActivity.class.getDeclaredMethod("run", AccountRuntime.Operation.class);
+            run.setAccessible(true);
+            CountDownLatch started = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            try {
+                run.invoke(activity, (AccountRuntime.Operation) store -> {
+                    started.countDown();
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("timeout");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(exception);
+                    }
+                    throw new java.io.IOException("fixture");
+                });
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                controller.recreate();
+                activity = controller.get();
+                assertFalse(activity.findViewById(R.id.accounts_add).isEnabled());
+                release.countDown();
+                awaitAccountOperations();
+                TextView error = activity.findViewById(R.id.accounts_operation_error);
+                assertEquals(View.VISIBLE, error.getVisibility());
+                assertEquals(activity.getString(R.string.account_storage_error), error.getText().toString());
+                assertTrue(activity.findViewById(R.id.accounts_add).isEnabled());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test public void accountOperationSuccessSurvivesRecreationAndRejectsDuplicate() throws Exception {
+        repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
+        repository.putAndSelect(passwordAccount("second", true), repository.identityGeneration());
+        try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
+            java.lang.reflect.Method run = AccountsActivity.class.getDeclaredMethod("run", AccountRuntime.Operation.class);
+            run.setAccessible(true);
+            CountDownLatch started = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicBoolean duplicateRan = new java.util.concurrent.atomic.AtomicBoolean();
+            try {
+                run.invoke(controller.get(), (AccountRuntime.Operation) store -> {
+                    started.countDown();
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("timeout");
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(exception);
+                    }
+                    store.select("first");
+                });
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                controller.recreate();
+                AccountsActivity activity = controller.get();
+                assertFalse(activity.findViewById(R.id.accounts_add).isEnabled());
+                run.invoke(activity, (AccountRuntime.Operation) store -> duplicateRan.set(true));
+                release.countDown();
+                awaitAccountOperations();
+                assertFalse(duplicateRan.get());
+                assertEquals("first", repository.snapshot().activeId);
+                assertTrue(activity.findViewById(R.id.accounts_add).isEnabled());
+                assertEquals(View.GONE, activity.findViewById(R.id.accounts_operation_error).getVisibility());
+                LinearLayout list = activity.findViewById(R.id.accounts_list);
+                assertEquals(View.VISIBLE, list.getChildAt(0).findViewById(R.id.account_current).getVisibility());
+            } finally {
+                release.countDown();
+            }
         }
     }
 

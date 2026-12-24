@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">إعدادات القراءة</string>
     <string name="reader_continuous_vertical">تمرير عمودي متواصل</string>
@@ -30,7 +31,7 @@
     <string name="reader_filter_none">الأصلية</string>
     <string name="reader_filter_grayscale">تدرج رمادي</string>
     <string name="reader_filter_invert">عكس الألوان</string>
-    <string name="reader_filter_sepia">بني داكن</string>
+    <string name="reader_filter_sepia">بني معتّق</string>
     <string name="reader_auto_crop_title">قص الهوامش البيضاء تلقائيًا</string>
     <string name="reader_auto_crop_summary">يقتص الهوامش البيضاء البسيطة للعرض فقط. لا تتغير الملفات الأصلية أو التصديرات.</string>
     <string name="reader_adjustments_title">ضبط الصورة</string>
@@ -51,7 +52,7 @@
     <string name="reader_preset_default">الافتراضي</string>
     <string name="reader_preset_night">ليلي</string>
     <string name="reader_preset_scan">تحسين المسح</string>
-    <string name="reader_jump_saved_position">الانتقال إلى التقدم المحفوظ</string>
+    <string name="reader_jump_saved_position">الانتقال إلى موضع القراءة المحفوظ</string>
     <string name="reader_orientation_title">اتجاه الشاشة</string>
     <string name="reader_orientation_system">اتباع النظام</string>
     <string name="reader_orientation_portrait">تثبيت عمودي</string>

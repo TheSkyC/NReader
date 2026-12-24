@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.api.ApiRateLimiter;
 import com.theskyc.nreader.utility.LogUtility;
 
 import org.json.JSONException;
@@ -37,16 +38,23 @@ public final class CommentMutationClient {
         @Nullable public final Comment comment;
         public final boolean confirmed;
         public final boolean accountTooNew;
+        public final long retryAfterMillis;
 
         Result(int status, @Nullable Comment comment, boolean confirmed) {
-            this(status, comment, confirmed, false);
+            this(status, comment, confirmed, false, -1);
         }
 
         Result(int status, @Nullable Comment comment, boolean confirmed, boolean accountTooNew) {
+            this(status, comment, confirmed, accountTooNew, -1);
+        }
+
+        Result(int status, @Nullable Comment comment, boolean confirmed, boolean accountTooNew,
+               long retryAfterMillis) {
             this.status = status;
             this.comment = comment;
             this.confirmed = confirmed;
             this.accountTooNew = accountTooNew;
+            this.retryAfterMillis = retryAfterMillis;
         }
     }
 
@@ -124,7 +132,10 @@ public final class CommentMutationClient {
                         LogUtility.w("Unable to classify comment rejection");
                     }
                 }
-                return new Result(response.code(), null, false, accountTooNew);
+                long retryAfterMillis = response.code() == 429
+                    ? ApiRateLimiter.parseRetryAfter(response.header("Retry-After"), System.currentTimeMillis())
+                    : -1;
+                return new Result(response.code(), null, false, accountTooNew, retryAfterMillis);
             }
             if (response.body() == null || response.body().contentLength() > MAX_RESPONSE)
                 throw new IOException("Invalid comment response");
@@ -148,9 +159,15 @@ public final class CommentMutationClient {
     }
 
     static okhttp3.OkHttpClient clientFor(okhttp3.OkHttpClient base, Request request) {
-        okhttp3.OkHttpClient.Builder builder = base.newBuilder().retryOnConnectionFailure(false)
-            .followRedirects(false).followSslRedirects(false).callTimeout(30, TimeUnit.SECONDS);
+        okhttp3.OkHttpClient.Builder builder = noAutomaticMutationReplay(base).newBuilder()
+            .callTimeout(30, TimeUnit.SECONDS);
         if (request.header("Cookie") != null) builder.cookieJar(CookieJar.NO_COOKIES);
         return builder.build();
+    }
+
+    @NonNull
+    public static okhttp3.OkHttpClient noAutomaticMutationReplay(@NonNull okhttp3.OkHttpClient base) {
+        return base.newBuilder().retryOnConnectionFailure(false)
+            .followRedirects(false).followSslRedirects(false).build();
     }
 }

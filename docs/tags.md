@@ -146,9 +146,8 @@ The builder normalizes text, sorts entries by ID, checks limits and duplicate
 identities, and writes the deterministic v2 envelope. Empty packs are rejected;
 removal uses the locale-scoped database operation.
 
-For contributions, use the [local proposal and review workflow](tag-translation-contributions.md)
-to compare a change with its canonical tag and the current translation before
-producing a candidate pack.
+To add or correct translations, see
+[contributing tag translations](tag-translation-contributions.md).
 The [translation distribution contract](tag-translation-distribution.md)
 defines how to stage these packs and a separate manifest for a release.
 
@@ -268,18 +267,25 @@ the first lookup so translated labels do not flash as canonical names. Missing
 translations and failed lookups use canonical names. Later translation changes
 keep the existing labels visible while refreshing. A translated tag button
 follows the tag name display setting and can wrap onto multiple lines.
-Tapping it still searches by the original site tag, and long-press still
-copies the canonical name.
+Tapping searches by the original site tag. Long press opens a tag menu with
+Copy original name first; opening it alone does not change the clipboard.
 When showing both names together, the app ignores explicit text direction
 controls in the labels so neither can reorder the other.
 
 Local rule evaluation retains its existing context-specific behavior. The
-editor cycles Default → Accepted → Avoided → Default; Default removes the
-rule. Edits and clear operations run in the background in the order submitted.
+directory row opens results, with a separate labeled rule control. Applied
+filters opens the rule selector directly. The selector offers Accepted,
+Avoided, and Clear rule with the saved choice selected. Edits and clear
+operations run in the background in the order submitted.
 Each edit reads the saved status inside its write transaction, so a delayed
 edit does not cycle from a stale row or icon. Open tag lists refresh after
-commit, and the home feed rebuilds its request with the committed rules,
-even if the editor has already closed. The gallery tag menu shows the saved
+commit. Explicit single-tag choices set the selected status directly, without
+cycling through intermediate values. An already satisfied choice is a no-op;
+new effective rule contributions obey the existing limit, and the same restore
+checks protect explicit choices and cycles. Selectors carry the restore
+generation captured on opening; an unchanged choice does not publish a change.
+The home feed rebuilds its request with the committed rules even if the editor
+has already closed. The gallery tag menu shows the saved
 rule for the tag that opened the page, even when the gallery query includes
 other active filters. Tag links resolve the canonical name within the link's
 tag type. A queued edit cannot create a rule of an obsolete type; an existing
@@ -323,6 +329,37 @@ Cached rows remain usable while a directory update is holding the database;
 an uncached position waits asynchronously and cannot be edited before its
 row loads. Changing the search or leaving the list discards pending results.
 Account blacklist rows are cleared when their account or revision changes.
+Their tap and long press open actions; removal requires an explicit
+choice and confirmation. Detail and directory menus can add a block, while
+removal stays in the online list. Commands retain account and restore generations.
+An in-flight write keeps its reservation for that identity through an account
+round trip. Its completion reconciles current server state before that identity
+can expose another cache snapshot. Other accounts remain independent.
+Confirmation feedback survives removal of the source list row.
+
+Browsing a tag excluded by effective local or account filters stops before
+dispatch and offers Edit this search. The editor keeps portable conditions as
+chips and handles automatic account exclusions through the existing scoped path.
+Choosing Include explicitly overrides that condition for this query. Browsing
+and editing leave persistent rules, account blocks, and global preferences intact.
+
+The search editor shows explicit conditions separately from automatically
+applied rules and suggestions. When reopening a search, the editor shows its
+carried-over conditions before the background tag lookup finishes. Suggestions
+load for the current category and are reused when switching back to it in the
+same editor. Manage adjusts the shared per-category suggestion limit or turns
+the card off. A zero limit hides the card and skips suggestion reads; only the
+search settings can re-enable it. The limit does not affect the current draft,
+automatic rules, or manual tag entry. The filters card distinguishes
+unrestricted fields from selected values and always shows the current sort
+order. The toolbar toggles between
+history and filters; a dot on the filter icon indicates explicit tag or range
+conditions in the draft. Hiding
+an automatic suggestion stores its typed tag identity on the device and clears
+its explicit condition in the current draft. Undo restores both. Manage can
+restore one or all hidden suggestions without adding any condition.
+Hidden tags are still available through the tag picker. Hiding a suggestion
+leaves persistent and account rules intact.
 
 ## Backups
 
@@ -373,12 +410,13 @@ private temporary file before starting the database transaction. It checks the
 revision again after downloading because the upstream paths are mutable. The
 legacy protocol has no digest that binds the revision to the payload.
 
-A build can set the Gradle property `nreaderTagCatalogManifestUrl` to the
-HTTPS URL of a NReader catalog manifest. Because manifest v1 is unsigned, the
-same build must explicitly set `nreaderEnableUnsignedTagFeeds=true`; leaving
-the URL empty keeps the default path. A configured build checks that feed
-instead of the legacy one. See [catalog distribution](tag-distribution.md) for
-its independent revisions, integrity checks, and publishing procedure.
+Debug and release builds default to the signed NReader catalog manifest. A
+build can set the Gradle property `nreaderTagCatalogManifestUrl` to override
+that source; an explicit empty value selects the legacy upstream feed.
+Because manifest v1 is unsigned, a build that configures a v1 NReader manifest
+must also set `nreaderEnableUnsignedTagFeeds=true`. See
+[catalog distribution](tag-distribution.md) for independent revisions,
+integrity checks, and publishing procedure.
 
 Directory payloads are limited to 16 MiB and 250,000 rows. They must contain at least
 50,000 rows covering all seven known types. A canonical name must fit in the
@@ -463,6 +501,13 @@ numbers across devices as a release threshold without controlling hardware,
 thermal state, and data revision.
 
 ## Offline first-launch check
+
+The Tags step in first-launch onboarding shows three original tags paired with
+illustrative translations. The English interface labels the example as
+Simplified Chinese. With an online translation source configured,
+the optional online browser opens over onboarding and uses the same pack list,
+download confirmation, and installation flow as Settings. Closing the browser
+returns to the Tags step. Users can finish onboarding without installing a pack.
 
 The ordinary debug application also needs a runtime check because the
 benchmark application deliberately skips production startup. Use a disposable

@@ -296,7 +296,7 @@ public class UpdateCenterActivity extends GeneralActivity implements VersionChec
                 secondary.setVisibility(View.GONE);
                 errorCard.setVisibility(View.VISIBLE);
                 errorDetail.setVisibility(View.VISIBLE);
-                errorDetail.setText(errorMessage(state.getErrorCode()));
+                errorDetail.setText(UpdateUi.errorMessage(state.getErrorCode()));
                 break;
             case AVAILABLE:
                 status.setText(R.string.update_available);
@@ -341,7 +341,9 @@ public class UpdateCenterActivity extends GeneralActivity implements VersionChec
         }
         long checkedAt = metadataStore.getLastSuccessfulCheck();
         lastChecked.setText(checkedAt > 0L
-            ? getString(R.string.update_last_checked_format, DateFormat.getDateTimeInstance().format(new Date(checkedAt)))
+            ? getString(R.string.update_last_checked_format, DateFormat.getDateTimeInstance(
+                DateFormat.DEFAULT, DateFormat.DEFAULT, getResources().getConfiguration().getLocales().get(0))
+                .format(new Date(checkedAt)))
             : getString(R.string.update_last_checked_never));
         releaseCard.setVisibility(notes.getText().length() == 0 ? View.GONE : View.VISIBLE);
         long sizeBytes = state.getTotalBytes() > 0L ? state.getTotalBytes()
@@ -425,19 +427,4 @@ public class UpdateCenterActivity extends GeneralActivity implements VersionChec
         statusIcon.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(statusIcon, tint)));
     }
 
-    private String errorMessage(String errorCode) {
-        if ("metadata".equals(errorCode) || "background_metadata".equals(errorCode)) {
-            return getString(R.string.update_error_metadata);
-        }
-        if ("download".equals(errorCode) || "interrupted_download".equals(errorCode)) {
-            return getString(R.string.update_error_download);
-        }
-        if ("missing_file".equals(errorCode)) {
-            return getString(R.string.update_error_missing_file);
-        }
-        if ("install_validation".equals(errorCode)) {
-            return getString(R.string.update_error_install_validation);
-        }
-        return getString(R.string.update_error_retry_hint);
-    }
 }
