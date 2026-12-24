@@ -224,6 +224,8 @@ android {
         unitTests.all {
             it.maxHeapSize = "2g"
             it.forkEvery = if (reuseUnitTestJvm.get()) 0 else 1
+            // Keep Robolectric from replacing the host security provider used by JSSE.
+            it.systemProperty("robolectric.conscryptMode", "OFF")
             if (useConservativeWindowsTestJit) it.jvmArgs(
                 "-XX:TieredStopAtLevel=3",
                 "-XX:ReservedCodeCacheSize=512m"

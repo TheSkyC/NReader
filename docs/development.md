@@ -93,7 +93,9 @@ git diff --check
 CI runs both debug unit-test variants, builds instrumentation APKs, and publishes
 test and lint reports. The full CI unit-test suites run serially and reuse one
 test JVM per flavor. Pass `-PnreaderReuseUnitTestJvm=true` to reproduce that
-worker configuration locally. Lint uses the existing [baseline](../app/lint-baseline.xml);
+worker configuration locally. Robolectric uses the host JVM's security providers
+to keep its sandboxes compatible with the loopback HTTPS tests in the same JVM.
+Lint uses the existing [baseline](../app/lint-baseline.xml);
 review warnings in the report as well. Instrumentation tests require a device;
 process-death scenarios also require the host scripts in `scripts/` and are not
 run by CI. Those host scripts are currently documented and validated on Windows;
