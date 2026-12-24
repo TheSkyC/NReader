@@ -3,6 +3,7 @@ package com.theskyc.nreader.components.reader;
 import android.app.Activity;
 import android.app.Application;
 import android.content.SharedPreferences;
+import android.os.Looper;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.theskyc.nreader.R;
@@ -17,6 +18,7 @@ import org.robolectric.shadows.ShadowDialog;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 32, application = Application.class)
@@ -61,6 +63,7 @@ public class ReaderStatusPositionEditorTest {
         androidx.appcompat.app.AlertDialog confirmation =
             (androidx.appcompat.app.AlertDialog) ShadowDialog.getLatestDialog();
         confirmation.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
 
         assertFalse(dialog.isShowing());
         assertEquals(0.75f, ReaderStatusSettings.load(preferences).timePosition.y, 0f);

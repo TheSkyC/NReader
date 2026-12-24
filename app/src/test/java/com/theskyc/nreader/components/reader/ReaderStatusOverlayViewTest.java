@@ -300,6 +300,57 @@ public class ReaderStatusOverlayViewTest {
     }
 
     @Test
+    public void draggingSnapsToTheCenterAndCanLeaveTheGuide() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        view.setPosition(time, 0.2f, 0.5f);
+        float startX = view.boundsForItem(time).centerX();
+        float startY = view.boundsForItem(time).centerY();
+        dispatch(view, MotionEvent.ACTION_DOWN, startX, startY);
+        dispatch(view, MotionEvent.ACTION_MOVE, 250 + dp(activity, 3), startY);
+        assertEquals(250f, view.boundsForItem(time).centerX(), 0.01f);
+
+        dispatch(view, MotionEvent.ACTION_MOVE, 250 + dp(activity, 28), startY);
+        assertEquals(250f + dp(activity, 28), view.boundsForItem(time).centerX(), 0.01f);
+        dispatch(view, MotionEvent.ACTION_UP, 250 + dp(activity, 28), startY);
+    }
+
+    @Test
+    public void movingApartKeepsTheSelectedItemNearItsCorner() {
+        Activity activity = themedActivity();
+        ReaderStatusOverlayView view = new ReaderStatusOverlayView(activity);
+        activity.setContentView(view);
+        view.setTimeValue("21:38");
+        view.setBatteryValue(76, false);
+        view.setProgressValue(12, 48);
+        view.setEditorMode(true, null);
+        layout(view, 500, 700);
+
+        int time = ReaderStatusSettings.ITEM_TIME;
+        int battery = ReaderStatusSettings.ITEM_BATTERY;
+        view.setPosition(time, 1f, 0f);
+        view.setPosition(battery, 1f, 0f);
+        assertEquals(time, view.overlappingItems()[0]);
+        assertEquals(battery, view.overlappingItems()[1]);
+
+        ReaderStatusSettings.Position free = view.freePositionFor(time);
+        view.setPosition(time, free.x, free.y);
+        assertFalse(view.hasOverlappingItems());
+        assertTrue(view.boundsForItem(time).centerX() > 250f);
+        assertTrue(view.boundsForItem(time).centerY() < 350f);
+        assertEquals(1f, view.editorPositionFor(battery).x, 0f);
+        assertEquals(0f, view.editorPositionFor(battery).y, 0f);
+    }
+
+    @Test
     public void statusItemsPassReaderTouchesThroughUntilEditorModeIsEnabled() {
         Activity activity = themedActivity();
         FrameLayout root = new FrameLayout(activity);

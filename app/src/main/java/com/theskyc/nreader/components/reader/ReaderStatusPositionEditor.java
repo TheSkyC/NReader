@@ -47,6 +47,8 @@ public final class ReaderStatusPositionEditor {
     private final TextView hint;
     private final TextView mode;
     private final TextView overlap;
+    private final View overlapPanel;
+    private final MaterialButton resolveOverlap;
     private final MaterialButton reset;
     private int selected = ReaderStatusSettings.ITEM_TIME;
 
@@ -68,6 +70,8 @@ public final class ReaderStatusPositionEditor {
         hint = view(R.id.reader_status_position_hint);
         mode = view(R.id.reader_status_position_mode);
         overlap = view(R.id.reader_status_overlap);
+        overlapPanel = view(R.id.reader_status_overlap_panel);
+        resolveOverlap = view(R.id.reader_status_resolve_overlap);
         reset = view(R.id.reader_status_reset_selected);
         horizontal.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
     }
@@ -135,6 +139,7 @@ public final class ReaderStatusPositionEditor {
             preview.clearEditorPosition(selected);
             updateControls();
         });
+        resolveOverlap.setOnClickListener(ignored -> resolveOverlap());
         view(R.id.reader_status_position_more).setOnClickListener(this::showMore);
         view(R.id.reader_status_position_done).setOnClickListener(ignored -> {
             save();
@@ -229,7 +234,31 @@ public final class ReaderStatusPositionEditor {
             : activity.getText(R.string.reader_status_position_horizontal));
         verticalLabel.setText(custom ? activity.getString(R.string.reader_status_position_vertical_value, y)
             : activity.getText(R.string.reader_status_position_vertical));
-        overlap.setVisibility(preview.hasOverlappingItems() ? View.VISIBLE : View.GONE);
+        updateOverlap();
+    }
+
+    private void updateOverlap() {
+        int[] items = preview.overlappingItems();
+        overlapPanel.setVisibility(items == null ? View.GONE : View.VISIBLE);
+        resolveOverlap.setEnabled(true);
+        if (items == null) return;
+        String warning = activity.getString(R.string.reader_status_overlap_named,
+            activity.getText(ITEM_NAMES[items[0]]), activity.getText(ITEM_NAMES[items[1]]));
+        if (!warning.contentEquals(overlap.getText())) overlap.setText(warning);
+    }
+
+    private void resolveOverlap() {
+        int[] items = preview.overlappingItems();
+        if (items == null) return;
+        ReaderStatusSettings.Position position = preview.freePositionFor(items[0]);
+        if (position == null) {
+            overlap.setText(R.string.reader_status_overlap_no_space);
+            resolveOverlap.setEnabled(false);
+            return;
+        }
+        preview.setPosition(items[0], position.x, position.y);
+        itemGroup.check(ITEM_BUTTONS[items[0]]);
+        updateControls();
     }
 
     private void showMore(View anchor) {

@@ -11,4 +11,7 @@
     <string name="reader_status_position_discard_prompt">要捨棄對狀態項目位置的變更嗎？</string>
     <string name="reader_status_position_keep_editing">繼續編輯</string>
     <string name="reader_status_position_discard">捨棄變更</string>
+    <string name="reader_status_overlap_named">%1$s與%2$s重疊</string>
+    <string name="reader_status_resolve_overlap">錯開排列</string>
+    <string name="reader_status_overlap_no_space">請將其中一項移到頁面的其他位置</string>
 </resources>

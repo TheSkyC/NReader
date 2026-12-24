@@ -11,4 +11,7 @@
     <string name="reader_status_position_discard_prompt">Discard changes to status item positions?</string>
     <string name="reader_status_position_keep_editing">Keep editing</string>
     <string name="reader_status_position_discard">Discard</string>
+    <string name="reader_status_overlap_named">%1$s and %2$s overlap</string>
+    <string name="reader_status_resolve_overlap">Move apart</string>
+    <string name="reader_status_overlap_no_space">Move one item to another part of the page</string>
 </resources>

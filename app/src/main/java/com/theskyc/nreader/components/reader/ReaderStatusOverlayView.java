@@ -79,7 +79,10 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     private final DashPathEffect hiddenOutline;
     private final int selectionColor;
     private final int selectionHalo;
+    private final int conflictColor;
     private final int touchSlop;
+    private float verticalGuide = Float.NaN;
+    private float horizontalGuide = Float.NaN;
     private int draggedItem = -1;
     private int dragPointer = MotionEvent.INVALID_POINTER_ID;
     private boolean dragging;
@@ -103,6 +106,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         selectionColor = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, Color.BLUE);
         selectionHalo = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.WHITE);
+        conflictColor = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorError, 0xffb3261e);
         hiddenOutline = new DashPathEffect(new float[]{dp(4), dp(3)}, 0);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         settings = ReaderStatusSettings.load(context.getSharedPreferences("Settings", Context.MODE_PRIVATE));
@@ -327,13 +331,93 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     public boolean hasOverlappingItems() {
-        for (int left = 0; left < itemViews.length; left++) {
-            if (itemViews[left].getVisibility() != VISIBLE) continue;
-            RectF leftBounds = boundsOf(itemViews[left]);
-            for (int right = left + 1; right < itemViews.length; right++) {
-                if (itemViews[right].getVisibility() == VISIBLE
-                    && RectF.intersects(leftBounds, boundsOf(itemViews[right]))) return true;
+        return overlappingItems() != null;
+    }
+
+    @Nullable
+    int[] overlappingItems() {
+        int other = overlappingItemFor(selectedItem);
+        if (other >= 0) return new int[]{selectedItem, other};
+        for (int item : ITEMS) {
+            other = overlappingItemFor(item);
+            if (other >= 0) return new int[]{item, other};
+        }
+        return null;
+    }
+
+    private int overlappingItemFor(int item) {
+        if (!participatesInOverlap(item)) return -1;
+        RectF itemBounds = boundsOf(itemViews[item]);
+        for (int other : ITEMS) {
+            if (other != item && participatesInOverlap(other)
+                && RectF.intersects(itemBounds, boundsOf(itemViews[other]))) return other;
+        }
+        return -1;
+    }
+
+    private boolean participatesInOverlap(int item) {
+        return itemViews[item].getVisibility() == VISIBLE && (!editorMode || isEnabledInReader(item));
+    }
+
+    @Nullable
+    ReaderStatusSettings.Position freePositionFor(int item) {
+        View moving = itemViews[item];
+        RectF original = boundsOf(moving);
+        if (original.isEmpty()) return null;
+        float gap = dp(8);
+        ArrayList<Float> candidatesX = new ArrayList<>();
+        ArrayList<Float> candidatesY = new ArrayList<>();
+        candidatesX.add(original.left);
+        candidatesY.add(original.top);
+        int edge = dp(10);
+        candidatesX.add((float) (safeInsets.left + edge));
+        candidatesX.add((float) (getWidth() - safeInsets.right - edge - moving.getWidth()));
+        candidatesY.add((float) (safeInsets.top + edge));
+        candidatesY.add((float) (getHeight() - safeInsets.bottom - edge - moving.getHeight()));
+        for (int other : ITEMS) {
+            if (other == item || !participatesInOverlap(other)) continue;
+            RectF obstacle = boundsOf(itemViews[other]);
+            candidatesX.add(obstacle.left - gap - moving.getWidth());
+            candidatesX.add(obstacle.right + gap);
+            candidatesY.add(obstacle.top - gap - moving.getHeight());
+            candidatesY.add(obstacle.bottom + gap);
+        }
+        for (Rect cutout : localCutoutBounds) {
+            candidatesX.add((float) (cutout.left - moving.getWidth()));
+            candidatesX.add((float) cutout.right);
+            candidatesY.add((float) (cutout.top - moving.getHeight()));
+            candidatesY.add((float) cutout.bottom);
+        }
+        ReaderStatusSettings.Position closest = null;
+        double best = Double.POSITIVE_INFINITY;
+        RectF candidate = new RectF();
+        for (float y : candidatesY) {
+            for (float x : candidatesX) {
+                float[] point = clampViewPosition(moving, x, y);
+                candidate.set(point[0], point[1], point[0] + moving.getWidth(), point[1] + moving.getHeight());
+                if (!clearsCutouts(candidate.left, candidate.top, moving.getWidth(), moving.getHeight())
+                    || intersectsAnotherItem(item, candidate)) continue;
+                float dx = candidate.left - original.left;
+                float dy = candidate.top - original.top;
+                double distance = Math.hypot(dx, dy * 2);
+                if ((candidate.centerX() < getWidth() / 2f) != (original.centerX() < getWidth() / 2f))
+                    distance += getWidth();
+                if ((candidate.centerY() < getHeight() / 2f) != (original.centerY() < getHeight() / 2f))
+                    distance += getHeight();
+                if (distance < best) {
+                    best = distance;
+                    float[] normalized = normalizedPosition(moving, point[0], point[1]);
+                    closest = ReaderStatusSettings.Position.custom(normalized[0], normalized[1]);
+                }
             }
+        }
+        return closest;
+    }
+
+    private boolean intersectsAnotherItem(int item, RectF candidate) {
+        for (int other : ITEMS) {
+            if (other != item && participatesInOverlap(other)
+                && RectF.intersects(candidate, boundsOf(itemViews[other]))) return true;
         }
         return false;
     }
@@ -623,7 +707,27 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
         if (!editorMode) return;
-        View selected = itemViews[selectedItem];
+        drawAlignmentGuides(canvas);
+        for (int item : ITEMS) {
+            if (item != selectedItem && overlappingItemFor(item) >= 0) drawItemOutline(canvas, item, conflictColor);
+        }
+        drawItemOutline(canvas, selectedItem, overlappingItemFor(selectedItem) >= 0 ? conflictColor : selectionColor);
+    }
+
+    private void drawAlignmentGuides(Canvas canvas) {
+        int edge = dp(10);
+        editorPaint.setStyle(Paint.Style.STROKE);
+        editorPaint.setColor(selectionHalo);
+        editorPaint.setStrokeWidth(dp(2));
+        editorPaint.setPathEffect(hiddenOutline);
+        if (!Float.isNaN(verticalGuide)) canvas.drawLine(verticalGuide, safeInsets.top + edge,
+            verticalGuide, getHeight() - safeInsets.bottom - edge, editorPaint);
+        if (!Float.isNaN(horizontalGuide)) canvas.drawLine(safeInsets.left + edge, horizontalGuide,
+            getWidth() - safeInsets.right - edge, horizontalGuide, editorPaint);
+    }
+
+    private void drawItemOutline(Canvas canvas, int item, int color) {
+        View selected = itemViews[item];
         editorBounds.set(selected.getX(), selected.getY(),
             selected.getX() + selected.getWidth(), selected.getY() + selected.getHeight());
         editorBounds.inset(-dp(2), -dp(2));
@@ -632,9 +736,9 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         editorPaint.setColor(selectionHalo);
         editorPaint.setStrokeWidth(dp(4));
         canvas.drawRoundRect(editorBounds, dp(8), dp(8), editorPaint);
-        editorPaint.setColor(selectionColor);
+        editorPaint.setColor(color);
         editorPaint.setStrokeWidth(dp(2));
-        editorPaint.setPathEffect(isEnabledInReader(selectedItem) ? null : hiddenOutline);
+        editorPaint.setPathEffect(isEnabledInReader(item) ? null : hiddenOutline);
         canvas.drawRoundRect(editorBounds, dp(8), dp(8), editorPaint);
     }
 
@@ -669,7 +773,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
             if (dragging || dx * dx + dy * dy > touchSlop * touchSlop) {
                 dragging = true;
                 View view = itemViews[draggedItem];
-                float[] point = clampViewPosition(view, itemDownX + dx, itemDownY + dy);
+                float[] point = snapDragPosition(view, itemDownX + dx, itemDownY + dy);
                 view.setX(point[0]);
                 view.setY(point[1]);
                 float[] position = normalizedPosition(view);
@@ -686,6 +790,8 @@ public final class ReaderStatusOverlayView extends FrameLayout {
                 itemViews[draggedItem].performClick();
             }
             dragging = false;
+            verticalGuide = Float.NaN;
+            horizontalGuide = Float.NaN;
             draggedItem = -1;
             dragPointer = MotionEvent.INVALID_POINTER_ID;
             positionBeforeDrag = null;
@@ -700,6 +806,48 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         float[] position = normalizedPosition(dragged);
         if (positionListener != null) positionListener.onMoved(draggedItem, position[0], position[1]);
         invalidate();
+    }
+
+    private float[] snapDragPosition(View view, float x, float y) {
+        int edge = dp(10);
+        float left = safeInsets.left + edge;
+        float right = getWidth() - safeInsets.right - edge;
+        float top = safeInsets.top + edge;
+        float bottom = getHeight() - safeInsets.bottom - edge;
+        float[] proposed = clampViewPosition(view, x, y);
+        float[] chosen = proposed.clone();
+        verticalGuide = Float.NaN;
+        horizontalGuide = Float.NaN;
+        snapAxis(proposed, chosen, 0, view.getWidth(), left, right);
+        snapAxis(proposed, chosen, 1, view.getHeight(), top, bottom);
+        float[] safe = clampViewPosition(view, chosen[0], chosen[1]);
+        if (safe[0] != chosen[0]) verticalGuide = Float.NaN;
+        if (safe[1] != chosen[1]) horizontalGuide = Float.NaN;
+        return safe;
+    }
+
+    private void snapAxis(float[] proposed, float[] chosen, int axis, int size, float start, float end) {
+        float best = dp(8) + 0.5f;
+        float guide = Float.NaN;
+        for (int item = -1; item < itemViews.length; item++) {
+            if (item == draggedItem || (item >= 0 && !participatesInOverlap(item))) continue;
+            View other = item < 0 ? null : itemViews[item];
+            float targetStart = other == null ? start : axis == 0 ? other.getX() : other.getY();
+            float targetEnd = other == null ? end : targetStart + (axis == 0 ? other.getWidth() : other.getHeight());
+            for (int alignment = 0; alignment <= 2; alignment++) {
+                float fraction = alignment / 2f;
+                float line = targetStart + (targetEnd - targetStart) * fraction;
+                float position = line - size * fraction;
+                float delta = Math.abs(proposed[axis] - position);
+                if (position >= start && position + size <= end && delta < best) {
+                    best = delta;
+                    chosen[axis] = position;
+                    guide = line;
+                }
+            }
+        }
+        if (axis == 0) verticalGuide = guide;
+        else horizontalGuide = guide;
     }
 
     private int itemAt(float x, float y) {
@@ -741,13 +889,17 @@ public final class ReaderStatusOverlayView extends FrameLayout {
     }
 
     private float[] normalizedPosition(View child) {
+        return normalizedPosition(child, child.getX(), child.getY());
+    }
+
+    private float[] normalizedPosition(View child, float x, float y) {
         int edge = dp(10);
         float minX = safeInsets.left + edge;
         float minY = safeInsets.top + edge;
         float maxX = Math.max(minX, getWidth() - safeInsets.right - edge - child.getWidth());
         float maxY = Math.max(minY, getHeight() - safeInsets.bottom - edge - child.getHeight());
-        return new float[]{maxX == minX ? 1f : (child.getX() - minX) / (maxX - minX),
-            maxY == minY ? 1f : (child.getY() - minY) / (maxY - minY)};
+        return new float[]{maxX == minX ? 1f : (x - minX) / (maxX - minX),
+            maxY == minY ? 1f : (y - minY) / (maxY - minY)};
     }
 
     private RectF boundsOf(View view) {

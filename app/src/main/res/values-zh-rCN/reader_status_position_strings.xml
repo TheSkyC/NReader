@@ -11,4 +11,7 @@
     <string name="reader_status_position_discard_prompt">放弃对状态项位置的修改？</string>
     <string name="reader_status_position_keep_editing">继续编辑</string>
     <string name="reader_status_position_discard">放弃修改</string>
+    <string name="reader_status_overlap_named">%1$s与%2$s重叠</string>
+    <string name="reader_status_resolve_overlap">错开排列</string>
+    <string name="reader_status_overlap_no_space">请将其中一项移到页面的其他位置</string>
 </resources>
