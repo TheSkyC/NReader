@@ -11,6 +11,8 @@
         tools:ignore="RequestInstallPackagesPolicy" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -25,18 +27,50 @@
         android:fullBackupContent="@xml/backup_content"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:requestLegacyExternalStorage="true"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/AppTheme"
+        android:theme="@style/AppTheme.Material3"
         tools:ignore="UnusedAttribute">
 
-        <activity android:name=".StatusManagerActivity" />
-        <activity android:name=".AccountsActivity" android:exported="false" />
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
+        </provider>
+
+        <activity android:name=".StatusManagerActivity" android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".UpdateCenterActivity" android:exported="false"
+            android:theme="@style/AppTheme.Material3" />
+        <activity-alias
+            android:name="com.maxwai.nclientv3.UpdateCenterActivity"
+            android:exported="false"
+            android:targetActivity=".UpdateCenterActivity" />
+        <activity
+            android:name=".components.activities.LegacyDownloadNotificationActivity"
+            android:exported="false"
+            android:noHistory="true" />
+        <activity-alias
+            android:name="com.maxwai.nclientv3.GalleryActivity"
+            android:exported="false"
+            android:targetActivity=".components.activities.LegacyDownloadNotificationActivity" />
+        <activity android:name=".AccountsActivity" android:exported="false"
+            android:theme="@style/AppTheme.Material3" />
         <activity
             android:name=".PINActivity"
             android:configChanges="orientation|screenSize"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/AppTheme.Material3">
             <intent-filter>
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
@@ -46,14 +80,18 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".OnboardingActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.Material3" />
 
         <activity-alias
-            android:name=".components.launcher.LauncherReal"
+            android:name="com.maxwai.nclientv3.components.launcher.LauncherReal"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity=".PINActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -61,7 +99,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".components.launcher.LauncherCalculator"
+            android:name="com.maxwai.nclientv3.components.launcher.LauncherCalculator"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_calculator"
@@ -74,17 +112,21 @@
             </intent-filter>
         </activity-alias>
 
-        <activity android:name=".StatusViewerActivity" />
-        <activity android:name=".HistoryActivity" />
-        <activity android:name=".BookmarkActivity" />
-        <activity android:name=".CommentActivity" />
-        <activity android:name=".SearchActivity" />
+        <activity android:name=".StatusViewerActivity" android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".HistoryActivity" android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".BookmarkActivity" android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".CommentActivity" android:theme="@style/AppTheme.Material3" />
+        <activity
+            android:name=".SearchActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme.Material3" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize"
             android:exported="true"
             android:hardwareAccelerated="true"
-            android:parentActivityName=".PINActivity">
+            android:parentActivityName=".PINActivity"
+            android:theme="@style/AppTheme.Material3">
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -111,6 +153,7 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:label="@string/title_activity_gallery"
+            android:theme="@style/AppTheme.Material3"
             android:parentActivityName=".MainActivity">
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -126,22 +169,25 @@
 
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
-                android:value="com.maxwai.nclientv3.MainActivity" />
+                android:value="com.theskyc.nreader.MainActivity" />
         </activity>
         <activity
             android:name=".ZoomActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_zoom"
+            android:theme="@style/AppTheme.Material3"
             android:parentActivityName=".GalleryActivity" />
         <activity
             android:name=".LocalActivity"
             android:configChanges="orientation|screenSize"
+            android:theme="@style/AppTheme.Material3"
             android:parentActivityName=".MainActivity" />
         <activity
             android:name=".TagFilterActivity"
             android:configChanges="orientation|screenSize"
             android:exported="true"
             android:label="@string/title_activity_tag_filter"
+            android:theme="@style/AppTheme.Material3"
             android:parentActivityName=".MainActivity">
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -161,12 +207,15 @@
 
             <meta-data
                 android:name="android.support.PARENT_ACTIVITY"
-                android:value="com.maxwai.nclientv3.MainActivity" />
+                android:value="com.theskyc.nreader.MainActivity" />
         </activity>
-        <activity android:name=".SettingsActivity" />
-        <activity android:name=".AccountLoginActivity" android:exported="false" />
+        <activity android:name=".SettingsActivity" android:theme="@style/AppTheme.Material3.Settings" />
+        <activity android:name=".AccountLoginActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme.Material3" />
         <activity
             android:name=".RandomActivity"
+            android:theme="@style/AppTheme.Material3"
             android:exported="true">
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -183,6 +232,7 @@
         <activity
             android:name=".FavoriteActivity"
             android:configChanges="orientation|screenSize"
+            android:theme="@style/AppTheme.Material3"
             android:parentActivityName=".MainActivity" />
         <activity
             android:name=".CopyToClipboardActivity"
@@ -190,6 +240,8 @@
             android:label="@string/copyURL" />
         <activity
             android:name=".ApiKeyActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme.Material3"
             android:label="@string/title_activity_api_key">
         </activity>
 

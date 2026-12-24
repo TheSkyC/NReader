@@ -1,13 +1,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    tools:context="com.maxwai.nclientv3.TagFilterActivity">
-    <item
-        android:id="@+id/search"
-        android:icon="@drawable/ic_search"
-        android:title="@string/search"
-        app:actionViewClass="androidx.appcompat.widget.SearchView"
-        app:showAsAction="ifRoom|collapseActionView" />
+    tools:context="com.theskyc.nreader.TagFilterActivity">
     <item
         android:id="@+id/sort_by_name"
         android:icon="@drawable/ic_sort"
@@ -18,7 +12,43 @@
         android:title="@string/clear_tag_preferences"
         app:showAsAction="never" />
     <item
+        android:id="@+id/recent_tags"
+        android:title="@string/recent_tags"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/save_tag_view"
+        android:title="@string/save_tag_view"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/saved_tag_views"
+        android:title="@string/saved_tag_views"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/reset_view_filters"
+        android:title="@string/reset_tag_view_filters"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/set_min_count"
         android:title="@string/set_minimum_count"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/filter_status"
+        android:title="@string/filter_by_status"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/filter_translated"
+        android:title="@string/filter_translated_all"
+        android:checkable="true"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/bulk_edit_rules"
+        android:title="@string/bulk_edit_rules"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/undo_bulk_edit"
+        android:title="@string/undo_bulk_edit"
+        android:visible="false"
         app:showAsAction="never" />
 </menu>

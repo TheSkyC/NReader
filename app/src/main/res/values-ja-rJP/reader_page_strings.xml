@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_page_loading">ページを読み込み中…</string>
+    <string name="reader_page_load_failed">このページを読み込めませんでした。</string>
+    <string name="reader_page_load_offline">ページを読み込めませんでした。ネットワーク接続を確認して再試行してください。</string>
+    <string name="reader_page_unavailable">このページの画像はこの操作に使用できません。</string>
+    <string name="reader_export_original_rotation">保存または共有には回転前の元画像が使用されます。続行しますか？</string>
+    <string name="jump_first_page">最初のページへ</string>
+    <string name="jump_last_page">最後のページへ</string>
+    <string name="title_reader_prefetch">リーダー画像の先読み</string>
+    <string name="summary_reader_prefetch">近くのページ画像を画像キャッシュにダウンロードします</string>
+    <string name="title_reader_prefetch_metered">従量制ネットワークでの先読みを許可</string>
+    <string name="summary_reader_prefetch_metered">現在のページを優先し、バックグラウンド処理は最大2枚に制限します</string>
+    <string name="title_reader_prefetch_byte_budget">先読みデータ上限</string>
+    <string name="summary_reader_prefetch_byte_budget">1回の閲覧中に先読みする画像データ量を制限します。表示中のページはこの上限の対象外です。</string>
+    <string-array name="reader_prefetch_entries">
+        <item>オフ</item><item>2ページ</item><item>4ページ</item><item>8ページ</item>
+    </string-array>
+    <string name="title_reader_prefetch_metrics">先読み状況</string>
+    <string name="summary_reader_prefetch_metrics_checking">先読み状況を読み込み中…</string>
+    <string name="summary_reader_prefetch_metrics_empty">先読みデータやキャンセルされたリクエストはまだ記録されていません。</string>
+    <string name="summary_reader_prefetch_metrics_unavailable">先読み状況を利用できません。</string>
+    <string name="summary_reader_prefetch_metrics">受信データ: %1$s。キャンセルされた実行中リクエスト: %2$s。</string>
+    <string name="reader_cache_status_title">画像キャッシュの読み込み元</string>
+    <string name="reader_cache_status_memory">このページの画像はメモリキャッシュから読み込まれました。</string>
+    <string name="reader_cache_status_disk">このページの画像は端末の画像キャッシュから読み込まれました。</string>
+    <string name="title_reader_wait_metrics">ページの表示待ち時間</string>
+    <string name="summary_reader_wait_metrics_checking">表示待ち時間の統計を読み込み中…</string>
+    <string name="summary_reader_wait_metrics_empty">表示が完了したページの待ち時間はまだ記録されていません。</string>
+    <string name="summary_reader_wait_metrics_unavailable">表示待ち時間の統計を取得できません。</string>
+    <string name="summary_reader_wait_metrics">%2$s回のページ表示で、平均待ち時間は%1$s秒です。読み込み済みのページは0秒とし、読み込みに失敗した場合や中断した場合は集計から除外します。</string>
+</resources>

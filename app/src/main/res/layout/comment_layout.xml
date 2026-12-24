@@ -16,51 +16,76 @@
         android:background="@null"
         android:clickable="false"
         android:contentDescription="@string/profile_picture"
-        android:padding="4dp"
-        android:scaleType="fitCenter"
+        android:scaleType="centerCrop"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
         android:id="@+id/username"
+        style="@style/TextAppearance.Material3.TitleSmall"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="8dp"
-        android:textStyle="bold"
-        app:layout_constraintEnd_toStartOf="@+id/date"
+        android:textColor="?attr/colorOnSurface"
+        app:layout_constraintEnd_toStartOf="@+id/close"
         app:layout_constraintStart_toEndOf="@id/propic"
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
         android:id="@+id/date"
-        android:layout_width="wrap_content"
+        style="@style/TextAppearance.Material3.BodySmall"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceCaption"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:layout_marginTop="2dp"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        app:layout_constraintEnd_toEndOf="@id/username"
+        app:layout_constraintStart_toStartOf="@id/username"
+        app:layout_constraintTop_toBottomOf="@id/username" />
 
     <TextView
         android:id="@+id/body"
+        style="@style/TextAppearance.Material3.BodyMedium"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="7"
-        app:layout_constraintEnd_toStartOf="@+id/close"
+        android:textColor="?attr/colorOnSurface"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/propic"
-        app:layout_constraintTop_toBottomOf="@id/username" />
+        app:layout_constraintTop_toBottomOf="@id/comment_header_bottom" />
 
-    <ImageButton
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/comment_expand"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/comment_show_more"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="@id/body"
+        app:layout_constraintTop_toBottomOf="@id/body" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/comment_header_bottom"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierAllowsGoneWidgets="false"
+        app:barrierDirection="bottom"
+        app:constraint_referenced_ids="date,close" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/close"
+        style="@style/NReaderIconButton"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/delete"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/date"
+        app:layout_constraintTop_toTopOf="parent"
         app:srcCompat="@drawable/ic_close"
-        app:tint="?android:attr/colorForeground" />
+        app:tint="?attr/colorOnSurfaceVariant" />
 </androidx.constraintlayout.widget.ConstraintLayout>

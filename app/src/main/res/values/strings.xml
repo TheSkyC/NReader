@@ -2,7 +2,83 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 
 <resources>
+    <string name="bookmark_home">Home</string>
+    <string name="onboarding_welcome_title">Welcome to NReader</string>
+    <string name="onboarding_welcome_copy">Discover, collect, and pick up where you left off.</string>
+    <string name="onboarding_appearance_title">Choose a theme</string>
+    <string name="onboarding_appearance_copy">You can change the theme later in Settings.</string>
+    <string name="onboarding_tags_title">Tag translations</string>
+    <string name="onboarding_tags_copy">Install a language pack to show translated tags while browsing.</string>
+    <string name="onboarding_tag_languages_copy">You can install language packs later in Settings.</string>
+    <string name="onboarding_browse_tag_languages">Browse language packs</string>
+    <string name="onboarding_start_browsing">Start browsing</string>
+    <string name="onboarding_import_backup">Import backup</string>
+    <string name="onboarding_language_accessibility">Choose app language</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_system_default">System default</string>
+    <string name="onboarding_original">Original</string>
+    <string name="onboarding_translated">Translation</string>
+    <string name="onboarding_tag_example_language">Example in Simplified Chinese</string>
+    <string name="onboarding_sample_original" translatable="false">full color</string>
+    <string name="onboarding_sample_translated">全彩</string>
+    <string name="onboarding_sample_original_glasses" translatable="false">glasses</string>
+    <string name="onboarding_sample_translated_glasses">眼镜</string>
+    <string name="onboarding_sample_original_ponytail" translatable="false">ponytail</string>
+    <string name="onboarding_sample_translated_ponytail">马尾</string>
+    <string name="onboarding_theme_light">Light</string>
+    <string name="onboarding_theme_dark">Dark</string>
+    <string name="onboarding_theme_black">Pure black</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_back">Back</string>
+    <string name="feedback_dismiss">Dismiss message</string>
+    <string name="feedback_category_neutral">Information</string>
+    <string name="feedback_category_success">Success</string>
+    <string name="feedback_category_warning">Warning</string>
+    <string name="feedback_category_error">Error</string>
+    <string name="comment_show_more">Show more</string>
+    <string name="comment_show_less">Show less</string>
+    <string name="random_gallery_loading">Loading a random gallery…</string>
+    <string name="random_gallery_load_failed">Could not load a gallery. Tap the shuffle button to retry.</string>
+    <string name="random_gallery_retry">Could not load another gallery.</string>
+    <string name="search_keyword_hint">Search keywords</string>
+    <string name="search_show_filters">Advanced filters</string>
+    <string name="search_hide_filters">Close advanced filters</string>
+    <string name="search_filters_title">Advanced search</string>
+    <string name="search_filters_none">No tag filters selected</string>
+    <string name="search_filters_summary">Included: %1$d · Excluded: %2$d</string>
+    <string name="search_filter_section_count">%1$s · Selected: %2$d</string>
+    <string name="search_filter_row_summary" translatable="false">^1 · ^2</string>
+    <string name="search_filter_range_minimum">At least %1$s</string>
+    <string name="search_filter_range_maximum">At most %1$s</string>
+    <string name="search_filter_range_between">%1$s to %2$s</string>
+    <string name="search_filter_expanded">Expanded</string>
+    <string name="search_filter_collapsed">Collapsed</string>
+    <string name="search_tag_hint">Tap a tag to cycle through its available states. Long-press for direct options.</string>
+    <string name="search_add_tag_type">Add %1$s</string>
+    <string name="search_tag_any">No restriction</string>
+    <string name="search_tag_include">Include</string>
+    <string name="search_tag_exclude">Exclude</string>
+    <string name="search_tag_remove">Remove from this list</string>
+    <string name="search_tag_account_exclusion">Excluded by account</string>
+    <string name="search_selected_filter">%1$s: %2$s</string>
+    <string name="search_remove_filter">Remove filter: %1$s</string>
+    <string name="search_selected_show_all">Show all %1$d</string>
+    <string name="search_selected_show_less">Show less</string>
+    <string name="search_clear_filters">Clear filters</string>
+    <string name="search_clear_filters_message">Clear the selected tags and the limits on page count and time since upload? Your keywords, sort order, saved tag rules, and account exclusions will be kept.</string>
+    <string name="search_account_filter_notice">Account exclusions applied: %1$d</string>
+    <string name="search_range_any">Any</string>
+    <string name="search_range_min_pages">Minimum pages</string>
+    <string name="search_range_max_pages">Maximum pages</string>
+    <string name="search_page_range_conflict">The minimum page count must not exceed the maximum. Adjust either value or clear it.</string>
+    <string name="search_range_from_time">Minimum time since upload</string>
+    <string name="search_range_to_time">Maximum time since upload</string>
+    <string name="search_range_relative_time">Time since upload</string>
+    <string name="search_upload_range_conflict">The minimum time since upload must not exceed the maximum. Adjust either value or clear it.</string>
     <string name="account_remember_password">Remember password on this device</string>
+    <string name="preference_key_auto_reauthenticate" translatable="false">auto_reauthenticate</string>
+    <string name="auto_reauthenticate_title">Automatically restore sign-in</string>
+    <string name="auto_reauthenticate_summary">If your password is saved and your session has expired, the app starts verification while you’re using it. You may need to complete verification.</string>
     <string name="account_storage_error">Could not save the account. Please try again.</string>
     <string name="account_login_description">Sign in to use online favorites and tags. You can choose whether to remember your password on this device.</string>
     <string name="account_remove_message">Remove this account and its saved credentials from this device?</string>
@@ -19,7 +95,7 @@
     <string name="accounts_current">Current account</string>
     <string name="accounts_needs_sign_in">Sign-in required</string>
     <string name="accounts_key_invalid">API key needs verification</string>
-    <string name="accounts_detail_format">%1$s · %2$s</string>
+    <string name="accounts_detail_format">%1$s (%2$s)</string>
     <string name="accounts_unnamed_key">API key account</string>
     <string name="accounts_reauthenticate">Sign in again</string>
     <string name="accounts_revalidate_key">Verify API key again</string>
@@ -36,8 +112,8 @@
     <string name="account_sign_in">Sign in</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_out_message">Sign out of this account on this device? Local downloads, favorites and reading history will remain.</string>
-    <string name="account_signed_out">No account session is saved.</string>
-    <string name="account_session_saved">An account session is saved on this device.</string>
+    <string name="account_signed_out">No sign-in session is saved.</string>
+    <string name="account_session_saved">Your sign-in session is saved on this device.</string>
     <string name="account_session_expired">Your sign-in has expired. Sign in again or choose another account from Accounts.</string>
     <string name="account_enter_username">Enter your username or email.</string>
     <string name="account_enter_password">Enter your password.</string>
@@ -72,6 +148,8 @@
     <string name="comment_verification_failed">Verification failed. Please try again.</string>
     <string name="comment_session_expired">Sign in again to post a comment.</string>
     <string name="comment_rate_limited">Too many requests. Please try again later.</string>
+    <string name="api_rate_limited">Too many requests. Please wait before trying again.</string>
+    <string name="api_rate_limited_until">Too many requests. Try again on or after %1$s.</string>
     <string name="comment_disabled">Comments are temporarily unavailable.</string>
     <string name="comment_rejected">The comment could not be posted. Check your text and try again.</string>
     <string name="comment_unknown">The result could not be confirmed. Refresh the comments before trying again.</string>
@@ -82,6 +160,11 @@
     <string name="comment_deleting">Deleting comment…</string>
     <string name="comment_deleted">Comment deleted</string>
     <string name="preference_key_offscreen_limit" translatable="false">offscreen_limit</string>
+    <string name="preference_key_reader_prefetch" translatable="false">reader_prefetch</string>
+    <string name="preference_key_reader_prefetch_metered" translatable="false">reader_prefetch_metered</string>
+    <string name="preference_key_reader_prefetch_byte_budget" translatable="false">reader_prefetch_byte_budget</string>
+    <string name="preference_key_reader_prefetch_metrics" translatable="false">reader_prefetch_metrics</string>
+    <string name="preference_key_reader_wait_metrics" translatable="false">reader_wait_metrics</string>
     <string name="preference_key_enable_beta" translatable="false">enable_beta</string>
     <string name="preference_key_save_path" translatable="false">save_path</string>
     <string name="preference_key_fake_icon" translatable="false">fake_icon</string>
@@ -117,6 +200,7 @@
     <string name="preference_key_data_screen" translatable="false">data_screen</string>
     <string name="preference_key_fetch_metadata" translatable="false">fetch_metadata</string>
     <string name="preference_key_has_credentials" translatable="false">has_credentials</string>
+    <string name="preference_key_secure_window" translatable="false">secure_window</string>
     <string name="preference_key_version" translatable="false">version</string>
     <string name="preference_key_bug" translatable="false">bug</string>
     <string name="preference_key_copy_settings" translatable="false">copy_settings</string>
@@ -130,6 +214,7 @@
     <string name="preference_key_favorite_action_mode" translatable="false">favorite_action_mode</string>
     <string name="key_default_value" translatable="false">default_value</string>
     <string name="key_local_sort" translatable="false">local_sort_type</string>
+    <string name="key_local_pin_downloads" translatable="false">local_pin_downloads</string>
     <string name="key_by_popular" translatable="false">is_by_popular</string>
     <string name="key_column_count" translatable="false">column_count</string>
     <string name="key_only_language" translatable="false">only_language</string>
@@ -163,6 +248,62 @@
     <string name="app_version_format" formatted="true" translatable="false">NReader %s</string>
     <string name="hashtag" translatable="false">#</string>
     <string name="page_format" formatted="true" translatable="false">%d/%d</string>
+    <string name="reader_status_time_description">Time, %1$s</string>
+    <string name="reader_status_battery_description">Battery %1$d percent</string>
+    <string name="reader_status_battery_charging_description">Charging, battery %1$d percent</string>
+    <string name="reader_status_progress_count_description">Page %1$d of %2$d</string>
+    <string name="reader_status_progress_percent_description">Reading progress %1$d percent</string>
+    <string name="reader_status_title">Reader status overlay</string>
+    <string name="reader_status_summary">Time, battery and progress</string>
+    <string name="reader_status_show">Show reader status overlay</string>
+    <string name="reader_status_items">Items</string>
+    <string name="reader_status_time">Time</string>
+    <string name="reader_status_battery">Battery</string>
+    <string name="reader_status_progress">Reading progress</string>
+    <string name="reader_status_battery_format">Battery display</string>
+    <string name="reader_status_battery_both">Icon and percentage</string>
+    <string name="reader_status_battery_icon_only">Icon only</string>
+    <string name="reader_status_battery_percent_only">Percentage only</string>
+    <string name="reader_status_progress_format">Progress display</string>
+    <string name="reader_status_progress_pages">Page number</string>
+    <string name="reader_status_progress_percent">Percentage</string>
+    <string name="reader_status_visibility">Visibility</string>
+    <string name="reader_status_time_idle">Hide time when idle</string>
+    <string name="reader_status_battery_idle">Hide battery when idle</string>
+    <string name="reader_status_progress_idle">Hide progress when idle</string>
+    <string name="reader_status_idle_delay">Hide after</string>
+    <string name="reader_status_idle_delay_value" translatable="false">%1$s: %2$s</string>
+    <string name="reader_status_delay_2">2 s</string>
+    <string name="reader_status_delay_3">3 s</string>
+    <string name="reader_status_delay_5">5 s</string>
+    <string name="reader_status_delay_10">10 s</string>
+    <string name="reader_status_appearance">Appearance</string>
+    <string name="reader_status_style">Background</string>
+    <string name="reader_status_style_backed">With background</string>
+    <string name="reader_status_style_minimal">No background</string>
+    <string name="reader_status_text_size">Text size</string>
+    <string name="reader_status_text_size_value">Text size: %1$d sp</string>
+    <string name="reader_status_opacity">Background opacity</string>
+    <string name="reader_status_opacity_value">Background opacity: %1$d%%</string>
+    <string name="reader_status_positions">Adjust positions</string>
+    <string name="reader_status_near_edges">Place near screen edges</string>
+    <string name="reader_status_reset">Reset overlay settings</string>
+    <string name="reader_status_position_title">Place status items</string>
+    <string name="reader_status_position_back">Back</string>
+    <string name="reader_status_position_horizontal">Horizontal position</string>
+    <string name="reader_status_position_vertical">Vertical position</string>
+    <string name="reader_status_overlap">Items overlap</string>
+    <string name="reader_status_corner_top_left">Top left</string>
+    <string name="reader_status_corner_top_right">Top right</string>
+    <string name="reader_status_corner_bottom_left">Bottom left</string>
+    <string name="reader_status_corner_bottom_right">Bottom right</string>
+    <string name="reader_status_reset_selected">Reset selected item</string>
+    <string name="reader_status_reset_all">Reset all positions</string>
+    <string name="reader_status_progress_short">Progress</string>
+    <string name="reader_status_position_item">Selected item</string>
+    <string name="reader_status_position_corners">Quick position</string>
+    <string name="reader_status_position_horizontal_value">Horizontal position: %1$d%%</string>
+    <string name="reader_status_position_vertical_value">Vertical position: %1$d%%</string>
     <string name="percentage_format" formatted="true" translatable="false">%d%%</string>
     <string name="page_switcher_placeholder" translatable="false">0/0</string>
     <string name="page_placeholder" translatable="false">999/999</string>
@@ -196,8 +337,10 @@
     <string name="channel1_description">Show gallery download progress and results.</string>
     <string name="channel2_description">Show PDF export progress and results.</string>
     <string name="channel3_description">Show ZIP export progress and results.</string>
-    <string name="channel2_title">Creating PDF:</string>
-    <string name="channel3_title">Creating ZIP:</string>
+    <string name="channel4_name">Application updates</string>
+    <string name="channel4_description">Show application update availability, progress and results.</string>
+    <string name="channel2_title">Creating PDF</string>
+    <string name="channel3_title">Creating ZIP</string>
     <string name="only_english">English only</string>
     <string name="only_japanese">Japanese only</string>
     <string name="only_chinese">Chinese only</string>
@@ -244,11 +387,12 @@
     <string name="writing_pdf">Writing PDF</string>
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
-    <string name="nav_header_subtitle">NHentai unofficial client</string>
+    <string name="nav_header_subtitle">Unofficial nhentai client</string>
     <string name="change_page">Change page:</string>
     <string name="prev_page">Previous page</string>
     <string name="next_page">Next page</string>
     <string name="downloaded_manga">Downloaded galleries</string>
+    <string name="downloads_title">Downloads</string>
     <string name="download_gallery">Download gallery</string>
     <string name="share_with">Share with</string>
     <string name="link_copied_to_clipboard">Link copied to clipboard</string>
@@ -257,6 +401,10 @@
     <string name="update_tag_status">Update tag status</string>
     <string name="change_view">Change view</string>
     <string name="tag_preference">Tag preference</string>
+    <string name="tag_rule_unset">Not configured</string>
+    <string name="tag_rule_accepted">Accepted</string>
+    <string name="tag_rule_avoided">Ignored</string>
+    <string name="tag_rule_online_blocked">On online blocklist</string>
     <string name="manage_tags">Manage tags</string>
     <string name="applied_filters">Applied filters</string>
     <string name="show_related">Show related galleries</string>
@@ -264,10 +412,32 @@
     <string name="save_page">Save image</string>
     <string name="upload_date_format" formatted="true">Uploaded on %1$s at %2$s</string>
     <string name="favorite_manga">Local favorites</string>
+    <string name="favorites_empty">No local favorites yet.</string>
+    <string name="favorites_load_failed">Could not load local favorites.</string>
     <string name="setting_on_remove_ignored">Hide galleries with ignored tags.</string>
     <string name="setting_off_remove_ignored">Blur galleries with ignored tags.</string>
     <string name="remove_ignored_galleries">Hide ignored galleries</string>
     <string name="clear_tag_preferences">Clear tag preferences</string>
+    <string name="recent_tags">Recent tags</string>
+    <string name="no_recent_tags">No recently used tags.</string>
+    <string name="clear_recent_tags">Clear tag history</string>
+    <string name="save_tag_view">Save tag view</string>
+    <string name="saved_tag_views">Saved tag views</string>
+    <string name="tag_view_name_hint">Name this tag view</string>
+    <string name="tag_view_invalid_name">Enter a name for this tag view.</string>
+    <string name="tag_view_saved">Tag view saved.</string>
+    <string name="tag_view_storage_error">Could not load or change saved tag views.</string>
+    <string name="no_saved_tag_views">No saved tag views.</string>
+    <string name="tag_view_pinned_format" formatted="true">%1$s (Pinned)</string>
+    <string name="manage_tag_views">Manage saved views</string>
+    <string name="tag_view_load">Choose a view</string>
+    <string name="tag_view_rename">Rename</string>
+    <string name="tag_view_pin">Pin</string>
+    <string name="tag_view_unpin">Unpin</string>
+    <string name="tag_view_delete_title">Delete saved view?</string>
+    <string name="tag_view_delete_message">Delete “%1$s”?</string>
+    <string name="tag_view_changed">This view changed. Select it again.</string>
+    <string name="reset_tag_view_filters">Reset tag view filters</string>
     <string name="check_for_update_on_startup">Check for update on startup</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="no_updates_found">No updates found</string>
@@ -275,9 +445,31 @@
     <string name="new_version_found">New version found</string>
     <string name="update_version_format" formatted="true">Update from version %1$s to version %2$s?\n\nChangelog:\n%3$s</string>
     <string name="clear_this_list">Clear this list?</string>
-    <string name="set_minimum_count">Minimum gallery count per tag</string>
+    <string name="set_minimum_count">Minimum galleries per tag</string>
+    <string name="set_minimum_count_format" formatted="true">Minimum gallery count per tag (%1$d)</string>
     <string name="sort_by_title">Sort by title</string>
     <string name="sort_by_popular">Sort by popularity</string>
+    <string name="filter_by_status">Filter by rule status</string>
+    <string name="filter_status_all">All tags</string>
+    <string name="filter_status_default">Not configured</string>
+    <string name="filter_status_accepted">Accepted only</string>
+    <string name="filter_status_avoided">Ignored tags only</string>
+    <string name="bulk_edit_rules">Bulk edit matching tags</string>
+    <string name="bulk_edit_count_format">Matching tags: %1$d (limit: %2$d). Choose the new rule status.</string>
+    <string name="bulk_set_accepted">Accept</string>
+    <string name="bulk_set_avoided">Ignore</string>
+    <string name="bulk_clear_rules">Clear rules</string>
+    <string name="bulk_edit_saved_format">Tags updated: %1$d.</string>
+    <string name="bulk_edit_no_matches">No matching tags.</string>
+    <string name="tag_rules_empty">No tag rules yet. Choose a tag in another tab to set a rule.</string>
+    <string name="tag_rules_no_matches">No matching tag rules.</string>
+    <string name="bulk_edit_too_many">Too many matching tags. Narrow the search. Limit: %1$d.</string>
+    <string name="undo_bulk_edit">Undo last bulk edit</string>
+    <string name="bulk_undo_saved_format">Tags restored: %1$d.</string>
+    <string name="bulk_undo_stale">The matching tags changed, so nothing was undone.</string>
+    <string name="bulk_undo_unavailable">There is no bulk edit to undo.</string>
+    <string name="filter_translated_all">Translated and untranslated tags</string>
+    <string name="filter_translated_only">Translated tags only</string>
     <string name="next_page_volume_up">Volume up turns to the next page</string>
     <string name="next_page_volume_down">Volume down turns to the next page</string>
     <string name="change_title_type">Change title type</string>
@@ -302,6 +494,8 @@
     <string name="keep_history">Keep search history</string>
     <string name="add">Add</string>
     <string name="insert_tag_name">Enter tag name:</string>
+    <string name="search_tag_invalid_name">Enter a valid tag name.</string>
+    <string name="search_tag_resolve_failed">Could not check this tag. Check the name and try again.</string>
     <string name="favorite_count">Favorite count</string>
     <string name="comments">Comments</string>
     <string name="send">Send</string>
@@ -311,33 +505,72 @@
     <string name="github">GitHub</string>
     <string name="install">Install</string>
     <string name="download_update_failed">Unable to download updated version</string>
+    <string name="application_update">Application update</string>
+    <string name="update_version_format_short" formatted="true">%1$s → %2$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You are up to date</string>
+    <string name="update_available">Update available</string>
+    <string name="update_release_notes_title">What’s new</string>
+    <string name="update_view">View update</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_ready_to_install">Update is ready to install</string>
+    <string name="update_installing">Opening system installer…</string>
+    <string name="update_error">Could not complete the update</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_download">Download update</string>
+    <string name="update_install">Install update</string>
+    <string name="update_cancel_download">Cancel download</string>
+    <string name="update_remind_later">Remind me later</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_no_release_notes">This release does not include release notes.</string>
+    <string name="update_notification_available">NReader update available</string>
+    <string name="update_notification_downloading">Downloading NReader update</string>
+    <string name="update_notification_ready">NReader update ready</string>
+    <string name="update_notification_failed">NReader update failed</string>
+    <string name="update_notification_version" formatted="true">Version %s</string>
+    <string name="update_current_version_format" formatted="true">Current version %s</string>
+    <string name="update_release_channel" formatted="true">Channel: %s</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_prerelease">Prerelease</string>
+    <string name="update_size_format" formatted="true">Download size: %s</string>
+    <string name="update_progress_format" formatted="true">%1$s of %2$s</string>
+    <string name="update_last_checked_format" formatted="true">Last checked: %s</string>
+    <string name="update_last_checked_never">Last checked: Never</string>
+    <string name="update_error_metadata">The release information could not be verified. Check your connection and try again.</string>
+    <string name="update_error_download">The update download was interrupted or incomplete. Try again.</string>
+    <string name="update_error_missing_file">The downloaded update is no longer available. Download it again.</string>
+    <string name="update_error_install_validation">The update package failed validation. Download it again from the configured source.</string>
+    <string name="update_error_retry_hint">The update could not be completed. Check your connection and try again.</string>
     <string name="copyURL">Copy URL</string>
     <string name="add_bookmark">Add bookmark</string>
-    <string name="manage_bookmarks">Manage bookmarks</string>
-    <string name="save_search_plan">Save search plan</string>
-    <string name="search_plan_name">Plan name</string>
+    <string name="manage_bookmarks">Bookmarks and saved searches</string>
+    <string name="bookmarks_empty">No bookmarks or saved searches yet.</string>
+    <string name="saved_searches_load_failed">Could not load saved searches.</string>
+    <string name="save_search_plan">Save search</string>
+    <string name="search_plan_name">Search name</string>
     <string name="search_plan_invalid">Enter a name of at most 200 characters and a valid search.</string>
-    <string name="delete_search_plan">Delete search plan</string>
-    <string name="search_plan_storage_error">Unable to update search plans. Try again.</string>
+    <string name="delete_search_plan">Delete saved search</string>
+    <string name="search_plan_storage_error">Could not update saved searches. Try again.</string>
     <string name="search_plan_actions">Actions</string>
-    <string name="search_plan_edit">Edit plan</string>
-    <string name="search_plan_copy">Duplicate plan</string>
-    <string name="search_plan_pin">Pin plan</string>
-    <string name="search_plan_unpin">Unpin plan</string>
+    <string name="search_plan_edit">Edit saved search</string>
+    <string name="search_plan_copy">Duplicate saved search</string>
+    <string name="search_plan_pin">Pin search</string>
+    <string name="search_plan_unpin">Unpin search</string>
     <string name="search_plan_share">Share search</string>
     <string name="search_plan_pinned_format">Pinned · %1$s</string>
     <string name="search_plan_query">Search query</string>
     <string name="search_plan_sort">Sort order</string>
     <string name="search_plan_page">Page number</string>
     <string name="search_plan_invalid_page">Enter a valid page number.</string>
-    <string name="delete_search_plan_confirm">Delete this search plan?</string>
+    <string name="delete_search_plan_confirm">Delete this saved search?</string>
     <string name="bookmark_page_format">Page %d</string>
+    <string name="search_bookmark_unavailable">This bookmark has no available tag or saved search.</string>
     <string name="bookmark_description">Bookmark description</string>
     <string name="enable_right_to_left">Read right to left</string>
     <string name="setting_on_use_rtl">Images are arranged from right to left.</string>
     <string name="setting_off_use_rtl">Images are arranged from left to right.</string>
     <string name="volume_change_setting">Change page with volume buttons</string>
-    <string name="popular_tag_count">Popular tags shown in advanced search</string>
+    <string name="popular_tag_count">Sets the maximum number of suggested tags per category in advanced search. Set to 0 to hide suggestions.</string>
     <string name="show_gallery_titles">Show gallery titles</string>
     <string name="use_column_port">Column count while in portrait</string>
     <string name="use_column_land">Column count while in landscape</string>
@@ -365,16 +598,29 @@
     <string name="start_download">Start download</string>
     <string name="create_zip">Create ZIP</string>
     <string name="created_zip">ZIP created</string>
-    <string name="failed_zip">Could not create ZIP:</string>
+    <string name="failed_zip">Could not create ZIP</string>
     <string name="start_page">Start page</string>
     <string name="end_page">End page</string>
     <string name="invalid_range_selected">Invalid range selected</string>
+    <string name="download_scope_title">Download scope</string>
+    <string name="download_scope_all">All pages</string>
+    <string name="download_scope_selected">Selected pages</string>
+    <string name="download_mode_title">Download method</string>
+    <string name="download_mode_pages">Download page by page</string>
+    <string name="download_mode_archive">Download as ZIP</string>
+    <string name="download_mode_archive_hint">Download all pages in one ZIP. Requires an eligible account and extra temporary storage.</string>
+    <string name="download_mode_pages_hint">Download pages one at a time. If interrupted, resume from the pages that remain.</string>
+    <string name="download_mode_range_hint">To download a page range, use page-by-page downloading.</string>
     <string name="send_with_title">Share image</string>
     <string name="caption_send_with_title">Include the page link when sharing this image?</string>
     <string name="history_size">Reading history limit</string>
     <string name="history_size_summary">Maximum number of reading history entries to keep</string>
     <string name="view_history">Reading history</string>
+    <string name="browse_page_position" translatable="false">%1$d / %2$d</string>
+    <string name="display_integer" translatable="false">%1$d</string>
+    <string name="status_tab_count" translatable="false">%1$s - %2$d</string>
     <string name="history">Reading history</string>
+    <string name="history_empty">No reading history yet.</string>
     <string name="clear_history">Clear reading history</string>
     <string name="cancelled_format">Cancelled: %s</string>
     <string name="completed_format">Completed: %s</string>
@@ -386,7 +632,7 @@
     <string name="zoom_one_column">Enable zoom</string>
     <string name="insert_pin">Enter PIN</string>
     <string name="confirm_pin">Confirm PIN</string>
-    <string name="setting_device_credentials">Allow biometrics or the device lock-screen PIN, pattern or password to unlock the app.</string>
+    <string name="setting_device_credentials">Unlock with biometrics or the device screen lock.</string>
     <string name="setting_device_credentials_low_sdk">Requires Android 11 or later</string>
     <string name="use_device_credentials">Use device authentication</string>
     <string name="wrong_pin">Incorrect PIN</string>
@@ -409,7 +655,7 @@
     <string name="notification_permission_denied">Notifications are unavailable. You can enable them in system settings.</string>
     <string name="notification_open_settings">Open settings</string>
     <string name="instant_page_turn">Instant page turning</string>
-    <string name="instant_page_turn_summary">Skip the page-turn animation for buttons and page jumps. Finger swipes are unchanged.</string>
+    <string name="instant_page_turn_summary">Skip button and page-jump animations; swipes are unchanged.</string>
     <string name="copy_settings_to_clipboard">Copy settings to clipboard</string>
     <string name="sort_popular_all_time">All-time popular</string>
     <string name="sort_recent">Newest</string>
@@ -428,10 +674,10 @@
     <string name="resume_from_page">Resume from page %d</string>
     <string name="new_beta_version_found">New beta version found</string>
     <string name="check_beta_releases">Check for beta releases</string>
-    <string name="page_range">Page range:</string>
-    <string name="upload_time">Upload time:</string>
-    <string name="from_page">From page:</string>
-    <string name="to_page">To page:</string>
+    <string name="page_range">Page count</string>
+    <string name="upload_time">Time since upload</string>
+    <string name="from_page">@string/search_range_min_pages</string>
+    <string name="to_page">@string/search_range_max_pages</string>
     <string name="from_time">From time:</string>
     <string name="to_time">To time:</string>
     <string name="reset">Reset</string>
@@ -443,6 +689,15 @@
     <string name="choose_unit">Choose unit:</string>
     <string name="change_status">Change status</string>
     <string name="create_new_status">Create new status:</string>
+    <string name="status_name">Status name</string>
+    <string name="status_choose_color">Choose color</string>
+    <string name="status_delete_action">Delete status: %1$s</string>
+    <string name="status_delete_title">Delete status?</string>
+    <string name="status_delete_message">Delete “%1$s”? This also removes the status from all associated galleries.</string>
+    <string name="status_color_hue">Hue</string>
+    <string name="status_color_saturation">Saturation</string>
+    <string name="status_color_brightness">Brightness</string>
+    <string name="status_color_value">Selected color: %1$s</string>
     <string name="invalid_color_selected">Choose a color other than black or white.</string>
     <string name="change_status_title">Select new status:</string>
     <string name="remove_status">None</string>
@@ -453,6 +708,9 @@
     <string name="view_statuses">View statuses</string>
     <string name="status_column_count">Select status column count</string>
     <string name="status_viewer">Status viewer</string>
+    <string name="status_viewer_no_statuses">No statuses yet. Add one in Settings.</string>
+    <string name="status_viewer_empty">No galleries in this status.</string>
+    <string name="status_viewer_no_matches">No galleries match your search.</string>
     <string name="title_hide_multitasking">Hide app content in multitasking</string>
     <string name="title">Title</string>
     <string name="download_date">Download date</string>
@@ -460,7 +718,8 @@
     <string name="artist">Artist</string>
     <string name="group">Group</string>
     <string name="descending_order">Descending order</string>
-    <string name="change_scroll_type">Change scroll type</string>
+    <string name="download_tasks_first">Show download tasks first</string>
+    <string name="change_scroll_type">Scrolling direction</string>
     <string name="export_data">Export data</string>
     <string name="import_data">Import data</string>
     <string name="default_status_1">Reading</string>
@@ -469,8 +728,8 @@
     <string name="default_status_4">Dropped</string>
     <string name="default_status_5">Plan to read</string>
     <string name="title_site_mirror">Change site mirror</string>
-    <string name="disguise_app_in_drawer">Disguise app in drawer</string>
-    <string name="summary_disguise_app">The app will be disguised as a calculator (experimental)</string>
+    <string name="disguise_app_in_drawer">Calculator disguise</string>
+    <string name="summary_disguise_app">Show NReader as a calculator in the launcher (experimental).</string>
     <string name="app_name_fake_calculator">Calculator</string>
     <string name="delete_galleries">Delete galleries</string>
     <string name="delete">Delete</string>
@@ -483,24 +742,24 @@
     <string name="summary_beta">Returning to an older stable version may require uninstalling the app. Export your data before switching versions.</string>
     <string name="navigation_settings_per_screen">Navigation settings per screen</string>
     <string name="downloaded_update_at" formatted="true">Downloaded update at %s</string>
-    <string name="summary_offscreen_limit">Set the number of images to preload offscreen when reading a gallery</string>
-    <string name="title_offscreen_limit">Images to preload</string>
+    <string name="summary_offscreen_limit">Keep this many pages on either side of the current page ready to display. Image prefetch has its own setting.</string>
+    <string name="title_offscreen_limit">Offscreen page limit</string>
     <string name="sort_popoular_month">Monthly popular</string>
     <string name="random">Random</string>
-    <string name="summary_fetch_metadata">Retrieve tags and other missing metadata for galleries downloaded before version 2.3.0.</string>
-    <string name="title_fetch_metadata">Retrieve metadata for older downloads</string>
+    <string name="summary_fetch_metadata">Fetch tags and other gallery details for downloads that have no saved metadata.</string>
+    <string name="title_fetch_metadata">Fetch missing download metadata</string>
     <string name="title_change_page_buttons">Tap image to turn pages</string>
     <string name="export_finished">Export finished</string>
     <string name="import_finished">Import finished</string>
     <string name="system_default">System default</string>
     <string name="clear_cookies">Clear cookies</string>
     <string name="fetching_cloudflare_token">Preparing site verification…</string>
-    <string name="exact_title_match_title">Match all search tags</string>
-    <string name="exact_title_match_summary">Hide galleries that do not contain all the searched tags.</string>
+    <string name="exact_title_match_title">Strict tag matching</string>
+    <string name="exact_title_match_summary">Require all included tags and hide galleries with any excluded tag.</string>
     <string name="hide">Hide</string>
     <string name="shuffle_contentDescription">Random gallery</string>
     <string name="copy_logs">Export logs</string>
-    <string name="copy_logs_summary">Save available app logs to a file for an issue report. Logs may cover several days and contain personal information. Review the file before sharing it.</string>
+    <string name="copy_logs_summary">Export logs for troubleshooting. They may contain personal information; review before sharing.</string>
     <string name="copy_logs_fail">Could not export logs</string>
 
 
@@ -510,12 +769,14 @@
     </string-array>
 
     <string-array name="theme">
+        <item>Follow system</item>
         <item>Light</item>
         <item>Dark</item>
         <item>Pure black</item>
     </string-array>
 
     <string-array name="theme_data" translatable="false">
+        <item>system</item>
         <item>light</item>
         <item>dark</item>
         <item>black</item>
@@ -554,7 +815,7 @@
     <string name="online_blacklist_load_error">Could not load the online blocklist. Try refreshing.</string>
     <string name="online_blacklist_session_expired">Your sign-in has expired. Sign in again to load the online blocklist.</string>
     <string name="online_blacklist_search_unavailable">Online tag preferences are not loaded. Refresh them, or search without these preferences.</string>
-    <string name="online_blacklist_search_without">Search without online tags</string>
+    <string name="online_blacklist_search_without">Search without account tag preferences</string>
     <string name="online_blacklist_sign_in_required">Sign in again or check your API key, then refresh the online blocklist.</string>
     <string name="clipboard_settings_error">Could not copy settings to the clipboard.</string>
     <string name="send_image_error">Could not prepare the image for sharing.</string>
@@ -568,13 +829,16 @@
     <string name="pause_download">Pause download</string>
     <string name="download_failed">Failed</string>
     <string name="download_stopped">Download stopped</string>
+    <string name="download_cleanup_failed">Could not remove the download. Check storage access and try again.</string>
     <string name="download_error_authentication">Access was denied. Check your sign-in and API key before retrying.</string>
     <string name="download_error_rate_limit">The server limited requests. Wait before retrying this task.</string>
     <string name="download_error_storage">Unable to write pages. Check free space and storage access before retrying.</string>
+    <string name="download_error_archive_conflict">The download folder contains existing files. Choose a different folder or remove the conflicting files before retrying.</string>
     <string name="download_error_not_found">The requested gallery or page is no longer available.</string>
     <string name="download_error_invalid_data">The server returned unsupported or invalid gallery data.</string>
     <string name="download_error_network">The download stopped after a limited number of attempts. Check your connection and retry.</string>
     <string name="download_conflicting_task">Another task for this gallery is queued or stopping. Finish or stop it in Downloads before requesting a different range.</string>
+    <string name="download_queue_full">The download queue is full. Finish or stop an existing task before adding another.</string>
     <string name="state_local_favorite">Local favorite</string>
     <string name="state_custom_status">Status: %1$s</string>
     <string name="state_reading_page">Reading position: page %1$d</string>
@@ -607,8 +871,206 @@
     <string name="restore_snapshot">Restore snapshot from before import</string>
     <string name="restore_snapshot_message">Replace the current database and backed-up settings with the snapshot saved before the last import? Downloaded image files are unchanged.</string>
     <string name="restore_snapshot_unavailable">No recent restore snapshot is available.</string>
+    <string name="restore_snapshot_less_than_day">Snapshot created less than a day ago</string>
     <string name="restore_snapshot_checking">Checking restore snapshot…</string>
     <string name="debug_mask_images">Mask images for debugging</string>
     <string name="debug_mask_images_summary">Cover images and reading pages with an opaque checkerboard. Applies when a screen is reopened; downloaded files are unchanged.</string>
     <string name="cover_group_credit">Group: %1$s</string>
+    <string name="update_queued">Waiting to download…</string>
+    <string name="reader_auto_scroll">Auto-scroll</string>
+    <string name="reader_auto_scroll_start">Start auto-scroll</string>
+    <string name="reader_auto_scroll_stop">Stop auto-scroll</string>
+    <string name="reader_auto_scroll_speed">Auto-scroll speed</string>
+    <string name="reader_auto_scroll_slow">Slow</string>
+    <string name="reader_auto_scroll_medium">Medium</string>
+    <string name="reader_auto_scroll_fast">Fast</string>
+    <string-array name="reader_auto_scroll_speeds">
+        <item>@string/reader_auto_scroll_slow</item>
+        <item>@string/reader_auto_scroll_medium</item>
+        <item>@string/reader_auto_scroll_fast</item>
+    </string-array>
+    <string name="tag_translation_packs_title">Tag language packs</string>
+    <string name="tag_display_language_title">Tag display language</string>
+    <string name="tag_display_language_summary">Choose a tag language independently of the app language.</string>
+    <string name="tag_display_language_follow_app">Follow app language</string>
+    <string name="tag_display_language_uninstalled">%1$s (not installed)</string>
+    <string name="tag_translation_rebuild_title">Updating tag languages</string>
+    <string name="tag_translation_rebuild_message">Tag names and search temporarily use their original names while the update runs. The update resumes automatically. If it takes a long time, check that your device has free storage and reopen the app.</string>
+    <string name="tag_translation_rebuild_manage">Manage languages</string>
+    <string name="tag_translation_packs_summary">Install, export, or remove offline tag translations.</string>
+    <string name="tag_rule_transfer_title">Tag rules</string>
+    <string name="tag_rule_transfer_summary">Import or export accepted and ignored tag rules.</string>
+    <string name="tag_rule_export">Export rules</string>
+    <string name="tag_rule_import">Import rules</string>
+    <string name="tag_rule_export_done">Tag rules exported.</string>
+    <string name="tag_rule_transfer_failed">Could not transfer tag rules.</string>
+    <string name="tag_rule_import_preview" formatted="true">Rules: %1$d · Added: %2$d · Updated: %3$d · Unchanged: %4$d · Conflicts: %5$d.</string>
+    <string name="tag_rule_import_merge">Merge</string>
+    <string name="tag_rule_import_replace">Replace all</string>
+    <string name="tag_rule_import_conflict">Resolve type conflicts before importing.</string>
+    <string name="tag_rule_import_done" formatted="true">Tag rules imported: %1$d.</string>
+    <string name="tag_translation_packs_empty">No tag languages are installed.</string>
+    <string name="tag_translation_pack_item">%1$s (revision %2$d)</string>
+    <string name="tag_translation_install">Install or update</string>
+    <string name="tag_translation_remove_title">Remove tag language?</string>
+    <string name="tag_translation_remove_message">Remove the installed translations for %1$s?</string>
+    <string name="tag_translation_remove">Remove</string>
+    <string name="tag_translation_removed">Removed %1$s.</string>
+    <string name="tag_translation_remove_changed">The language pack changed. Open the list again to remove it.</string>
+    <string name="tag_translation_export">Export</string>
+    <string name="tag_translation_exporting">Exporting tag language pack…</string>
+    <string name="tag_translation_export_cancelling">Cancelling export…</string>
+    <string name="tag_translation_export_picker_failed">Could not open the save location. Try again.</string>
+    <string name="tag_translation_export_done">Tag language pack exported.</string>
+    <string name="tag_translation_export_done_without_attribution">Tag language pack exported. The file does not include attribution or license information.</string>
+    <string name="tag_translation_export_changed">The language pack changed. Open the list and try again. The selected file may be empty.</string>
+    <string name="tag_translation_export_unknown_order">This older pack cannot be exported because its alias order is unknown. Use the original pack, or remove and reinstall it first. The selected file may be empty.</string>
+    <string name="tag_translation_export_duplicate_alias">This language pack has aliases that now match each other, so it cannot be exported. Use the original file or install a corrected pack. The selected file may be empty.</string>
+    <string name="tag_translation_export_failed">Export did not finish. The selected file may be empty or incomplete. Try again.</string>
+    <string name="tag_translation_import_changed">The language pack changed during import. Try again if you still want to install it.</string>
+    <string name="tag_translation_installed">Tag language pack installed or updated.</string>
+    <string name="tag_translation_not_newer">This pack is already installed at the same or a newer revision.</string>
+    <string name="tag_translation_install_failed">Could not install this tag language pack.</string>
+    <string name="tag_translation_import_in_progress">A language pack is already being installed.</string>
+    <string name="tag_translation_unknown_tags">Some tags in this pack are missing from your tag catalog. Update the catalog or the app and try again. If it still fails, the pack may be incompatible.</string>
+    <string name="tag_translation_unknown_tags_no_source">Some tags in this pack are missing from your tag catalog. No catalog update source is configured. Update the app or choose a compatible language pack.</string>
+    <string name="tag_catalog_check_updates">Check catalog updates</string>
+    <string name="tag_catalog_check_close">Close</string>
+    <string name="tag_catalog_check_queued">Waiting to check the catalog. A network connection is required; a retry may also be pending. You can close this dialog while the check continues.</string>
+    <string name="tag_catalog_check_running">Checking the tag catalog…</string>
+    <string name="tag_catalog_check_complete">The tag catalog is up to date. Your offline tags remain available.</string>
+    <string name="tag_catalog_check_updated">The tag catalog has been updated. Your offline tags are ready to use.</string>
+    <string name="tag_catalog_check_summary">Check for a newer offline tag catalog</string>
+    <string name="tag_catalog_check_retry">Retry</string>
+    <string name="tag_catalog_check_no_source">No update source is configured for the installed catalog. Try updating the app or obtain a compatible language pack.</string>
+    <string name="tag_catalog_check_failed">The catalog check could not be completed. Try again later.</string>
+    <string name="tag_catalog_check_cancelled">The catalog check was cancelled or replaced. Try again if needed.</string>
+    <string name="local_tag_rule_save_error">Could not save local tag rules. Try again.</string>
+    <string name="preference_key_tag_translation_packs" translatable="false">tag_translation_packs</string>
+    <string name="preference_key_tag_catalog_updates" translatable="false">tag_catalog_updates</string>
+    <string name="preference_key_tag_rule_transfer" translatable="false">tag_rule_transfer</string>
+    <string name="preference_key_tag_display_language" translatable="false">tag_display_language</string>
+    <string name="tag_translation_browse_online">Browse online</string>
+    <string name="tag_translation_online_loading">Checking available tag languages…</string>
+    <string name="tag_translation_online_failed">Could not check online tag languages.</string>
+    <string name="tag_translation_online_empty">No new tag languages or updates are available.</string>
+    <string name="tag_translation_online_confirm">Download and install this language pack (%1$s)?</string>
+    <string name="tag_translation_online_confirm_zh_hans">Download and install this language pack (%1$s)?\n\nTranslations are derived from the EhTagTranslation database and its contributors, curated by TheSkyC. The source is licensed under CC BY-NC-SA 3.0 China Mainland, except where otherwise stated.\n\nSource and attribution: %2$s\nLicense: %3$s</string>
+    <string name="tag_translation_zh_hans_source_url" translatable="false">https://github.com/TheSkyC/NReader/blob/main/feed/translations/README.md</string>
+    <string name="tag_translation_zh_hans_license_url" translatable="false">https://github.com/TheSkyC/NReader/blob/main/feed/translations/LICENSE-zh-Hans.md</string>
+    <string name="tag_translation_display_pair">%1$s (%2$s)</string>
+    <string name="preference_key_reader_snapshot_usage" translatable="false">reader_snapshot_usage</string>
+    <string name="preference_key_reader_snapshot_clear" translatable="false">reader_snapshot_clear</string>
+    <string name="settings_reader_snapshot_cache">Reader snapshots</string>
+    <string name="summary_reader_snapshot_cache_management">Temporary page snapshots created while reading.</string>
+    <string name="title_reader_snapshot_usage">Storage used</string>
+    <string name="reader_snapshot_usage_checking">Checking storage…</string>
+    <string name="summary_reader_snapshot_usage">%1$s used</string>
+    <string name="clear_reader_snapshots">Clear reader snapshots</string>
+    <string name="clear_reader_snapshots_action">Clear snapshots</string>
+    <string name="message_clear_reader_snapshots">Only idle reader page snapshots will be removed. Snapshots in use by an active reader are kept.</string>
+    <string name="reader_snapshots_cleared">Reader snapshots cleared.</string>
+    <string name="reader_snapshots_skipped">Reader snapshots are in use. Close the reader and try again.</string>
+    <string name="reader_snapshots_clear_failed">Could not clear reader snapshots. Some files may remain.</string>
+    <string name="download_waiting_retry">Waiting to retry</string>
+    <string name="download_waiting_retry_until">Retry scheduled for %1$s or later.</string>
+    <string name="download_error_archive_outcome_unknown">The archive request may have been accepted, but its result could not be confirmed.</string>
+    <string name="download_archive_unknown_retry_confirm">The server may have accepted the previous request. Retrying sends a new request and may count again toward your download limit. Continue?</string>
+    <string name="download_error_retry_unrepresentable">Could not schedule the retry. Stop this download.</string>
+    <plurals name="download_total_pages">
+        <item quantity="one">%1$d page in total</item>
+        <item quantity="other">%1$d pages in total</item>
+    </plurals>
+    <plurals name="download_all_count">
+        <item quantity="one">Download %1$d page</item>
+        <item quantity="other">Download all %1$d pages</item>
+    </plurals>
+    <plurals name="download_selected_count">
+        <item quantity="one">Download %1$d page</item>
+        <item quantity="other">Download %1$d pages</item>
+    </plurals>
+    <string name="download_save_default">Set as default download method</string>
+    <string name="download_invalid_pages">Enter pages in order from 1 to %1$d.</string>
+    <string name="download_added_to_queue">Added to the download queue</string>
+    <string name="download_view_action">View</string>
+    <string name="download_zip_account_error">This account cannot download a ZIP. Check your sign-in and download permission.</string>
+    <string name="download_switch_to_pages">Switch to page download</string>
+    <string name="download_options">Download options</string>
+    <string name="download_hide_options">Don\'t show again</string>
+    <string name="download_hide_options_summary">Future downloads use your default method. You can show these options again in %1$s → %2$s.</string>
+    <string name="settings_download_behavior">Download behavior</string>
+    <string name="settings_download_show_options">Show options when downloading</string>
+    <string name="settings_download_show_options_summary">Turn off to start downloads with the default method.</string>
+    <string name="settings_download_default_method">Default download method</string>
+    <string name="download_zip_fallback_queued">ZIP is unavailable. A page download was queued.</string>
+    <string name="update_continue_in_background">Continue in background</string>
+    <string name="update_verifying">Verifying update…</string>
+    <string name="update_close">Close</string>
+    <string name="preference_key_proxy" translatable="false">proxy_settings</string>
+    <string name="proxy_title">Network proxy</string>
+    <string name="proxy_summary_follow_system">Follow system settings</string>
+    <string name="proxy_summary_direct">Direct connection</string>
+    <string name="proxy_summary_http">HTTP proxy: %1$s:%2$d</string>
+    <string name="proxy_configuration_unavailable">Proxy settings could not be read. Save a valid configuration to restore network access.</string>
+    <string name="proxy_dialog_title">Network proxy</string>
+    <string name="proxy_mode">Mode</string>
+    <string name="proxy_mode_follow_system">Follow system</string>
+    <string name="proxy_mode_direct">Direct connection</string>
+    <string name="proxy_mode_http">HTTP proxy</string>
+    <string name="proxy_mode_unavailable">Configuration unavailable — choose a mode</string>
+    <string name="proxy_host">Host</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_username">Username (optional)</string>
+    <string name="proxy_password">Password (optional)</string>
+    <string name="proxy_clear_authentication">Clear saved proxy credentials</string>
+    <string name="proxy_choose_mode">Choose a proxy mode to restore network access.</string>
+    <string name="proxy_save">Save</string>
+    <string name="proxy_test">Test</string>
+    <string name="proxy_test_cancel">Stop test</string>
+    <string name="proxy_test_running">Testing connection…</string>
+    <string name="proxy_test_success">Connected to the test server.</string>
+    <string name="proxy_test_timeout">Connection timed out.</string>
+    <string name="proxy_test_dns_failed">Could not resolve the host.</string>
+    <string name="proxy_test_tls_failed">Secure connection failed.</string>
+    <string name="proxy_test_connect_failed">Could not establish a connection.</string>
+    <string name="proxy_test_failed">Connection test failed.</string>
+    <string name="proxy_test_unavailable">Connection testing is unavailable in this app configuration.</string>
+    <string name="proxy_webview_blocked">Site verification cannot start because this WebView cannot use or confirm the selected proxy route.</string>
+    <string name="proxy_invalid_host">Enter a host name, IPv4 address, or IPv6 address without a URL or path.</string>
+    <string name="proxy_invalid_port">Enter a port from 1 to 65535.</string>
+    <string name="proxy_invalid_credentials">Enter both a username and password, or leave both blank.</string>
+    <string name="proxy_invalid_username_format">Use up to 255 printable ASCII characters, without a colon.</string>
+    <string name="proxy_invalid_password_format">Use up to 1024 printable ASCII characters.</string>
+    <string name="proxy_password_kept">The saved password is kept until you replace it or clear the saved proxy credentials.</string>
+    <string name="proxy_privacy_summary">HTTP proxy traffic can expose the destination host and connection metadata. Proxy passwords are stored separately and are not included in backups.</string>
+    <string name="proxy_effective_summary">New requests use this setting. Requests already in progress may finish with the previous route.</string>
+    <string name="proxy_save_failed">Could not save proxy settings. The previous configuration is still in use.</string>
+    <string name="search_current_conditions">Search criteria</string>
+    <string name="search_editor_reset">Clear</string>
+    <string name="search_editor_options">Filters and sorting</string>
+    <string name="search_editor_sort">Sort order</string>
+    <string name="search_suggested_tags">Suggested tags</string>
+    <string name="search_manage_candidates">Manage</string>
+    <string name="search_manage_suggestions_title">Manage suggested tags</string>
+    <string name="search_suggestions_per_category">Suggestions per category</string>
+    <string name="search_suggestions_turn_off">Turn off suggestions</string>
+    <string name="search_suggestions_turn_off_message">This hides suggested tags from advanced search. To show them again, go to %1$s → %2$s → %3$s and choose a number above 0.</string>
+    <string name="search_suggestions_turn_off_confirm">Turn off</string>
+    <string name="search_no_candidates">No suggestions in this category</string>
+    <string name="search_editor_rules">Automatically applied rules</string>
+    <string name="search_editor_local_rule">Local rule</string>
+    <string name="search_hide_candidate">Hide suggestion</string>
+    <string name="search_candidate_hidden">Suggestion hidden</string>
+    <string name="search_candidate_hidden_and_cleared">Suggestion hidden and its search criterion removed</string>
+    <string name="search_editor_undo">Undo</string>
+    <string name="search_hidden_candidates">Hidden suggestions</string>
+    <string name="search_view_hidden_candidates">View hidden suggestions</string>
+    <string name="search_no_hidden_candidates">No hidden suggestions</string>
+    <string name="search_restore_candidates">Restore all</string>
+    <string name="search_restore_candidate">Restore</string>
+    <string name="search_add_condition">Add criterion</string>
+    <string name="search_editor_history">Search history</string>
+    <string name="search_editor_saved">Saved searches</string>
+    <string name="search_open_plan_editor">Open in search editor</string>
+    <string name="search_editor_label_value">%1$s · %2$s</string>
 </resources>

@@ -13,5 +13,14 @@
     <string name="cover_undo">Deshacer</string>
     <string name="cover_download_queued">Descarga en cola</string>
     <string name="cover_download_running">Descargando: %1$d%%</string>
+    <string name="cover_download_archive_running">Descargando ZIP: %1$d%%</string>
     <string name="cover_download_paused">Descarga en pausa</string>
+    <string name="cover_archive_requesting">Solicitando el ZIP</string>
+    <string name="cover_archive_transferring">Descargando el ZIP</string>
+    <string name="cover_archive_validating">Comprobando el ZIP</string>
+    <string name="cover_archive_publishing">Guardando páginas</string>
+    <string name="cover_local_favorite_selected">En favoritos locales</string>
+    <string name="cover_local_favorite_unselected">No está en favoritos locales</string>
+    <string name="cover_online_favorite_selected">En favoritos en línea</string>
+    <string name="cover_online_favorite_unselected">No está en favoritos en línea</string>
 </resources>

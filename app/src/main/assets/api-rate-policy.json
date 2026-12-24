@@ -1,0 +1,107 @@
+{
+  "schema": 11,
+  "policy_version": 11,
+  "source": "https://nhentai.net/api/v2/openapi.json",
+  "openapi_version": "2.0.0+31a48cf",
+  "rate_limit_source_version": "2.0.0+bc15bef",
+  "reviewed_at": "2026-12-24",
+  "mutation_429_fallback_seconds": 60,
+  "operation": {
+    "method": "GET",
+    "path": "/api/v2/search",
+    "scope": "ip",
+    "window_seconds": 60,
+    "anonymous_limit": 10,
+    "authenticated_limit": 20
+  },
+  "list_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries",
+    "scope": "ip",
+    "window_seconds": 60,
+    "anonymous_limit": 15,
+    "authenticated_limit": 30
+  },
+  "random_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries/random",
+    "scope": "ip",
+    "window_seconds": 60,
+    "anonymous_limit": 20,
+    "authenticated_limit": 30
+  },
+  "comments_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries/{gallery_id}/comments",
+    "scope": "ip",
+    "window_seconds": 60,
+    "anonymous_limit": 30,
+    "authenticated_limit": 60
+  },
+  "archive_operation": {
+    "method": "POST",
+    "path": "/api/v2/galleries/{gallery_id}/download",
+    "format": "zip|cbz",
+    "window_seconds": 300,
+    "ip_limit": 10,
+    "user_limit": 7,
+    "key_owner_limit": 10
+  },
+  "tag_ids_operation": {
+    "method": "GET",
+    "path": "/api/v2/tags/ids",
+    "scope": "ip",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "favorite_check_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries/{gallery_id}/favorite",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "favorites_operation": {
+    "method": "GET",
+    "path": "/api/v2/favorites",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "favorites_random_operation": {
+    "method": "GET",
+    "path": "/api/v2/favorites/random",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "blacklist_operation": {
+    "method": "GET",
+    "path": "/api/v2/blacklist",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 15
+  },
+  "blacklist_ids_operation": {
+    "method": "GET",
+    "path": "/api/v2/blacklist/ids",
+    "scope": "user",
+    "window_seconds": 60,
+    "limit": 45
+  },
+  "user_profile_operation": {
+    "method": "GET",
+    "path": "/api/v2/user",
+    "scope": "user|key_owner",
+    "window_seconds": 60,
+    "limit": 45
+  },
+  "detail_operation": {
+    "method": "GET",
+    "path": "/api/v2/galleries/{gallery_id}",
+    "scope": "ip",
+    "window_seconds": 60,
+    "anonymous_limit": 20,
+    "authenticated_limit": 45
+  }
+}

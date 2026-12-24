@@ -1,6 +1,10 @@
 # Modified for NReader by TheSkyC (2026); see NOTICE.
 name: Update Data
 
+concurrency:
+  group: tag-catalog-update
+  cancel-in-progress: false
+
 on:
   schedule:
     - cron: "42 1 * * 0"
@@ -9,6 +13,7 @@ on:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     permissions:
       contents: write
       pull-requests: write
@@ -27,12 +32,32 @@ jobs:
           pip install -r scripts/requirements.txt
 
       - name: Run update script
-        run: python scripts/update_tags.py
+        run: python scripts/update_tags.py --report-path "$RUNNER_TEMP/tag-update-report.md"
 
       - name: Create Pull Request
+        id: pull-request
         uses: peter-evans/create-pull-request@v8
         with:
           commit-message: Update tags.json
           branch: ci/update-tags
           title: 'Update tags'
-          body: 'Changed files in data directory'
+          body-path: ${{ runner.temp }}/tag-update-report.md
+
+      - name: Summarize collection and pull request
+        if: always()
+        env:
+          REPORT: ${{ runner.temp }}/tag-update-report.md
+          PR_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
+          PR_OPERATION: ${{ steps.pull-request.outputs.pull-request-operation }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ -f "$REPORT" ]; then
+            cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Tag collection did not produce a report.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -n "$PR_NUMBER" ]; then
+            echo "Pull request: $SERVER_URL/$REPOSITORY/pull/$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Pull request action: ${PR_OPERATION:-none}" >> "$GITHUB_STEP_SUMMARY"
