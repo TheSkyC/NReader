@@ -272,7 +272,7 @@ public class SearchTagEntryTest {
         app.getSharedPreferences("Settings", 0).edit()
             .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("State cycle", 100, 501001, TagType.TAG, TagStatus.DEFAULT));
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
                 SearchActivity activity = controller.get();
@@ -308,7 +308,7 @@ public class SearchTagEntryTest {
         app.getSharedPreferences("Settings", 0).edit()
             .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("Candidate fixture", 100, 501005, TagType.TAG, TagStatus.DEFAULT));
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
                 SearchActivity activity = controller.get();
@@ -357,7 +357,7 @@ public class SearchTagEntryTest {
         app.getSharedPreferences("Settings", 0).edit()
             .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("Position fixture", 100, 501001, TagType.TAG, TagStatus.DEFAULT));
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
                 SearchActivity activity = controller.get();
@@ -431,7 +431,7 @@ public class SearchTagEntryTest {
         app.getSharedPreferences("Settings", 0).edit()
             .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("fixture", 100, 501002, TagType.TAG, TagStatus.DEFAULT));
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
                 SearchActivity activity = controller.get();
@@ -525,7 +525,7 @@ public class SearchTagEntryTest {
         app.getSharedPreferences("Settings", 0).edit()
             .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("fixture tag", 1_000_000_000, 501001, TagType.TAG, TagStatus.DEFAULT));
             Queries.TagTable.insert(new Tag("fixture artist", 1_000_000_000, 501002, TagType.ARTIST, TagStatus.DEFAULT));
             Queries.TagTable.insert(new Tag("fixture character", 1_000_000_000, 501003, TagType.CHARACTER, TagStatus.DEFAULT));
@@ -559,7 +559,7 @@ public class SearchTagEntryTest {
         initializeSearch(app);
         Global.setSearchSuggestionLimit(app, 1);
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("first tag", 200, 501001, TagType.TAG, TagStatus.DEFAULT));
             Queries.TagTable.insert(new Tag("second tag", 100, 501002, TagType.TAG, TagStatus.DEFAULT));
             Intent intent = SearchActivity.editorIntent(app, "", new ArrayList<>(), null, SortType.RECENT_ALL_TIME, false);
@@ -620,7 +620,7 @@ public class SearchTagEntryTest {
         initializeSearch(app);
         Global.setSearchSuggestionLimit(app, 2);
         try (DatabaseHelper helper = new DatabaseHelper(app)) {
-            helper.getWritableDatabase();
+            clearTagCatalog(helper);
             Queries.TagTable.insert(new Tag("first hidden", 200, 501001, TagType.TAG, TagStatus.DEFAULT));
             Queries.TagTable.insert(new Tag("second hidden", 100, 501002, TagType.TAG, TagStatus.DEFAULT));
             Intent intent = SearchActivity.editorIntent(app, "", new ArrayList<>(), null, SortType.RECENT_ALL_TIME, false);
@@ -1265,6 +1265,9 @@ public class SearchTagEntryTest {
     }
 
     private static void initializeSearch(Application app) {
+        Queries.setDb(null);
+        app.deleteDatabase("Entries.db");
+        ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
         app.getSharedPreferences("Settings", 0).edit()
             .putInt(app.getString(R.string.preference_key_favorite_limit), 0)
             .putBoolean(app.getString(R.string.preference_key_use_account_tag), false)
@@ -1280,6 +1283,11 @@ public class SearchTagEntryTest {
             if (group.getChildAt(index).getVisibility() == View.VISIBLE) count++;
         }
         return count;
+    }
+
+    private static void clearTagCatalog(DatabaseHelper helper) {
+        helper.getWritableDatabase().delete(Queries.TagTable.TABLE_NAME, null, null);
+        ReflectionHelpers.callStaticMethod(SearchActivity.class, "clearCandidateCache");
     }
 
     private static AlertDialog openTagDialog(SearchActivity activity) throws InterruptedException {

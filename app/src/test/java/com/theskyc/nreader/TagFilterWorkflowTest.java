@@ -13,7 +13,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Looper;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -55,6 +54,7 @@ import org.robolectric.shadows.ShadowDialog;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -227,7 +227,7 @@ public class TagFilterWorkflowTest {
                 View found = firstRow(activity, 1);
                 assertTrue(((TextView) found.findViewById(R.id.title)).getText().toString().contains("Localized fixture"));
                 assertTrue(found.findViewById(R.id.master_layout).performClick());
-                acceptThroughRuleControl(activity, found, wanted);
+                acceptThroughTagActions(activity, found, wanted);
                 search.hide();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 activity.onOptionsItemSelected(toolbar.getMenu().findItem(R.id.recent_tags));
@@ -466,19 +466,24 @@ public class TagFilterWorkflowTest {
         return holder == null ? null : holder.itemView;
     }
 
-    private static void acceptThroughRuleControl(TagFilterActivity activity, View row, Tag tag) {
-        assertTrue(row.findViewById(R.id.tag_rule).performClick());
-        await(activity, () -> {
-            if (!(ShadowDialog.getLatestDialog() instanceof ContextActionSheet)) return false;
-            ViewGroup actions = ShadowDialog.getLatestDialog().findViewById(R.id.sheet_actions);
-            if (actions == null || actions.getChildCount() != 4) return false;
-            for (int index = 0; index < 4; index++)
-                if (!actions.getChildAt(index).isEnabled()) return false;
-            return true;
-        });
+    private static void acceptThroughTagActions(TagFilterActivity activity, View row, Tag tag) {
+        View target = row.findViewById(R.id.master_layout);
+        assertTrue(target.performLongClick());
+        String localRule = activity.getString(R.string.context_local_rule);
+        View editRule = ContextMenuTestSupport.actions(target).stream()
+            .filter(action -> localRule.contentEquals(action.getText()))
+            .findFirst().orElseThrow(() -> new AssertionError("Expected a local rule action"));
+        assertTrue(editRule.performClick());
+
+        assertTrue(ShadowDialog.getLatestDialog() instanceof ContextActionSheet);
         ContextActionSheet sheet = (ContextActionSheet) ShadowDialog.getLatestDialog();
-        ViewGroup actions = sheet.findViewById(R.id.sheet_actions);
-        assertTrue(actions.getChildAt(1).performClick());
+        ArrayList<View> actions = new ArrayList<>();
+        sheet.findViewById(R.id.sheet_actions).findViewsWithText(actions,
+            activity.getString(R.string.tag_rule_accepted), View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, actions.size());
+        View accept = actions.get(0);
+        await(activity, accept::isEnabled);
+        assertTrue(accept.performClick());
         await(activity, () -> Queries.TagTable.getStatus(tag) == TagStatus.ACCEPTED);
         sheet.dismiss();
     }
