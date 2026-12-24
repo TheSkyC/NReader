@@ -2,20 +2,21 @@
 <resources>
     <string name="reader_status_position_done">完了</string>
     <string name="reader_status_position_drag">枠で囲まれた項目をドラッグして移動</string>
+    <string name="reader_status_position_safe_area">色の付いた領域はシステム UI や画面の切り欠き用です</string>
     <string name="reader_status_position_hidden">読書中は「%1$s」が非表示になります</string>
     <string name="reader_status_position_default">既定の配置に従う</string>
     <string name="reader_status_position_fine">微調整</string>
     <string name="reader_status_position_hide_fine">微調整を閉じる</string>
-    <string name="reader_status_position_more">位置のその他のオプション</string>
-    <string name="reader_status_reset_named">既定の位置に戻す · %1$s</string>
+    <string name="reader_status_position_more">配置のその他のオプション</string>
+    <string name="reader_status_reset_named">「%1$s」を既定の位置に戻す</string>
     <string name="reader_status_position_discard_prompt">ステータス項目の位置の変更を破棄しますか？</string>
     <string name="reader_status_position_keep_editing">編集を続ける</string>
     <string name="reader_status_position_discard">破棄</string>
     <string name="reader_status_overlap_named">「%1$s」と「%2$s」が重なっています</string>
     <string name="reader_status_resolve_overlap">重なりを解消</string>
     <string name="reader_status_overlap_no_space">どちらかの項目をページ内の別の場所に移動してください</string>
-    <string name="reader_status_sample_dark">暗いプレビュー</string>
-    <string name="reader_status_sample_light">明るいプレビュー</string>
+    <string name="reader_status_sample_dark">ダークプレビューに切り替え</string>
+    <string name="reader_status_sample_light">ライトプレビューに切り替え</string>
     <string name="reader_status_layout_presets">配置プリセット</string>
     <string name="reader_status_layout_default">既定の配置</string>
     <string name="reader_status_layout_top">上部にまとめる</string>

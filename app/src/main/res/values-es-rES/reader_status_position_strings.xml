@@ -2,6 +2,7 @@
 <resources>
     <string name="reader_status_position_done">Listo</string>
     <string name="reader_status_position_drag">Arrastra el elemento enmarcado para moverlo</string>
+    <string name="reader_status_position_safe_area">Las zonas sombreadas se reservan para la interfaz del sistema o los recortes de la pantalla</string>
     <string name="reader_status_position_hidden">%1$s se oculta durante la lectura</string>
     <string name="reader_status_position_default">Usa la disposición predeterminada</string>
     <string name="reader_status_position_fine">Ajuste fino</string>
@@ -11,11 +12,11 @@
     <string name="reader_status_position_discard_prompt">¿Descartar los cambios en la posición de los indicadores?</string>
     <string name="reader_status_position_keep_editing">Seguir editando</string>
     <string name="reader_status_position_discard">Descartar</string>
-    <string name="reader_status_overlap_named">%1$s y %2$s se superponen</string>
+    <string name="reader_status_overlap_named">%1$s y %2$s se solapan</string>
     <string name="reader_status_resolve_overlap">Separar</string>
     <string name="reader_status_overlap_no_space">Mueve un elemento a otra parte de la página</string>
-    <string name="reader_status_sample_dark">Vista previa oscura</string>
-    <string name="reader_status_sample_light">Vista previa clara</string>
+    <string name="reader_status_sample_dark">Cambiar a la vista previa oscura</string>
+    <string name="reader_status_sample_light">Cambiar a la vista previa clara</string>
     <string name="reader_status_layout_presets">Disposiciones predefinidas</string>
     <string name="reader_status_layout_default">Disposición predeterminada</string>
     <string name="reader_status_layout_top">Agrupar arriba</string>

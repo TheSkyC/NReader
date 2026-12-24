@@ -48,6 +48,7 @@ public final class ReaderStatusPositionEditor {
     private final TextView horizontalLabel;
     private final TextView verticalLabel;
     private final TextView hint;
+    private final View safeAreaHint;
     private final TextView mode;
     private final TextView overlap;
     private final View overlapPanel;
@@ -73,6 +74,7 @@ public final class ReaderStatusPositionEditor {
         horizontalLabel = view(R.id.reader_status_position_horizontal_value);
         verticalLabel = view(R.id.reader_status_position_vertical_value);
         hint = view(R.id.reader_status_position_hint);
+        safeAreaHint = view(R.id.reader_status_position_safe_area);
         mode = view(R.id.reader_status_position_mode);
         overlap = view(R.id.reader_status_overlap);
         overlapPanel = view(R.id.reader_status_overlap_panel);
@@ -260,6 +262,7 @@ public final class ReaderStatusPositionEditor {
         CharSequence name = activity.getText(ITEM_NAMES[selected]);
         hint.setText(preview.isEnabledInReader(selected) ? activity.getText(R.string.reader_status_position_drag)
             : activity.getString(R.string.reader_status_position_hidden, name));
+        safeAreaHint.setVisibility(preview.hasReservedPlacementArea() ? View.VISIBLE : View.GONE);
         reset.setText(activity.getString(R.string.reader_status_reset_named, name));
         boolean custom = preview.editorPositionFor(selected).custom;
         reset.setEnabled(custom);

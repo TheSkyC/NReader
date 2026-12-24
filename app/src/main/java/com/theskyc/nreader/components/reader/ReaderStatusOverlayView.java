@@ -269,6 +269,10 @@ public final class ReaderStatusOverlayView extends FrameLayout {
         return draggedItem >= 0;
     }
 
+    boolean hasReservedPlacementArea() {
+        return !safeInsets.equals(Insets.NONE) || !localCutoutBounds.isEmpty();
+    }
+
     @NonNull
     public float[] normalizedPositionFor(int item) {
         if (item < ReaderStatusSettings.ITEM_TIME || item > ReaderStatusSettings.ITEM_PROGRESS)

@@ -3,10 +3,13 @@ package com.theskyc.nreader.components.reader;
 import android.app.Activity;
 import android.app.Application;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
+
+import androidx.core.graphics.Insets;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.theskyc.nreader.R;
@@ -17,6 +20,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -83,6 +88,28 @@ public class ReaderStatusPositionEditorTest {
         MotionEvent event = MotionEvent.obtain(0, 0, action, x, y, 0);
         preview.dispatchTouchEvent(event);
         event.recycle();
+    }
+
+    @Test
+    public void safeAreaHintAppearsOnlyWhenThePreviewReservesSpace() {
+        Activity activity = createActivity();
+        SharedPreferences preferences = activity.getSharedPreferences("Settings", 0);
+        ReaderStatusPositionEditor.show(activity, preferences, null, () -> {});
+        BottomSheetDialog dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
+        ReaderStatusOverlayView preview = dialog.findViewById(R.id.reader_status_position_preview);
+        View hint = dialog.findViewById(R.id.reader_status_position_safe_area);
+        preview.layout(0, 0, 500, 700);
+        assertEquals(View.GONE, hint.getVisibility());
+
+        Insets topInset = Insets.of(0, 40, 0, 0);
+        preview.setWindowInsets(topInset, topInset, Insets.NONE,
+            Collections.singletonList(new Rect(220, 0, 280, 40)));
+        preview.layout(0, 0, 500, 701);
+        assertEquals(View.VISIBLE, hint.getVisibility());
+
+        preview.setWindowInsets(Insets.NONE, Insets.NONE, Insets.NONE, Collections.emptyList());
+        preview.layout(0, 0, 500, 700);
+        assertEquals(View.GONE, hint.getVisibility());
     }
 
     @Test
