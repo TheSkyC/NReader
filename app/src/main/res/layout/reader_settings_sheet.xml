@@ -9,10 +9,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp">
+        android:paddingStart="28dp"
+        android:paddingTop="28dp"
+        android:paddingEnd="28dp"
+        android:paddingBottom="28dp">
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -22,16 +22,17 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
+            android:layout_marginBottom="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_reader_section_book"
-                app:tint="?attr/colorOnSurface" />
+                app:tint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -46,14 +47,14 @@
             android:id="@+id/reader_direction_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -91,31 +92,31 @@
                 android:id="@+id/reader_horizontal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_vertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_continuous"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_continuous_vertical" />
         </RadioGroup>
         <LinearLayout
             android:id="@+id/reader_spread_mode_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -153,30 +154,30 @@
                 android:id="@+id/reader_spread_single"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_spread_double"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_spread_auto"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
         </RadioGroup>
         <LinearLayout
             android:id="@+id/reader_orientation_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -214,34 +215,35 @@
                 android:id="@+id/reader_orientation_system"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_orientation_system" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_orientation_portrait"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_orientation_portrait" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_orientation_landscape"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_orientation_landscape" />
         </RadioGroup>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
+            android:layout_marginBottom="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_reader_section_display"
-                app:tint="?attr/colorOnSurface" />
+                app:tint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -256,14 +258,14 @@
             android:id="@+id/reader_status_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -296,14 +298,14 @@
             android:id="@+id/reader_scale_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -341,45 +343,45 @@
                 android:id="@+id/reader_scale_smart"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_scale_screen"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_scale_width"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_scale_height"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_scale_fill"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_scale_original"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
         </RadioGroup>
         <LinearLayout
             android:id="@+id/reader_background_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -417,42 +419,43 @@
                 android:id="@+id/reader_background_auto"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_background_black"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_background_gray"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_background_white"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
         </RadioGroup>
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/reader_auto_crop"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:text="@string/reader_auto_crop_title" />
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
+            android:layout_marginBottom="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_reader_section_image"
-                app:tint="?attr/colorOnSurface" />
+                app:tint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -467,14 +470,14 @@
             android:id="@+id/reader_presets_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -510,7 +513,7 @@
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="56dp"
                     android:text="@string/reader_preset_default"
                     android:textAllCaps="false" />
                 <com.google.android.material.button.MaterialButton
@@ -518,7 +521,7 @@
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="56dp"
                     android:text="@string/reader_preset_night"
                     android:textAllCaps="false" />
                 <com.google.android.material.button.MaterialButton
@@ -526,7 +529,7 @@
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="56dp"
                     android:text="@string/reader_preset_scan"
                     android:textAllCaps="false" />
             </LinearLayout>
@@ -535,14 +538,14 @@
             android:id="@+id/reader_filter_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -580,35 +583,35 @@
                 android:id="@+id/reader_filter_none"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_filter_grayscale"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_filter_invert"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_filter_sepia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
         </RadioGroup>
         <LinearLayout
             android:id="@+id/reader_adjustments_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -657,7 +660,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/reader_brightness"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -679,7 +682,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/reader_contrast"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -701,29 +704,30 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/reader_saturation"
-                android:minHeight="48dp" />
+                android:minHeight="56dp" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/reader_adjustments_reset"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_adjustments_reset"
                 android:textAllCaps="false" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="32dp"
+            android:layout_marginBottom="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_reader_sliders"
-                app:tint="?attr/colorOnSurface" />
+                app:tint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -738,14 +742,14 @@
             android:id="@+id/reader_tap_action_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
             android:focusable="true"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -783,32 +787,32 @@
                 android:id="@+id/reader_tap_action_edge"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_tap_action_edge" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_tap_action_controls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_tap_action_controls" />
             <com.google.android.material.radiobutton.MaterialRadioButton
                 android:id="@+id/reader_tap_action_none"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
+                android:minHeight="56dp"
                 android:text="@string/reader_tap_action_none" />
         </RadioGroup>
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/reader_volume_turn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:text="@string/volume_change_setting" />
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/reader_instant_turn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="48dp"
+            android:minHeight="56dp"
             android:text="@string/instant_page_turn" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
