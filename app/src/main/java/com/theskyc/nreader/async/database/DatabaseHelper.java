@@ -26,7 +26,7 @@ import java.util.List;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     static final String DATABASE_NAME = "Entries.db";
-    static final int DATABASE_VERSION = 39;
+    static final int DATABASE_VERSION = 40;
     private final Context context;
 
     public DatabaseHelper(Context context1) {
@@ -52,6 +52,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL(Queries.GalleryBridgeTable.CREATE_TABLE);
         db.execSQL(Queries.BookmarkTable.CREATE_TABLE);
         db.execSQL(SearchPlanStore.CREATE_TABLE);
+        db.execSQL(SearchHistoryStore.CREATE_TABLE);
         db.execSQL(TagViewStore.CREATE_TABLE);
         db.execSQL(Queries.DownloadTable.CREATE_TABLE);
         db.execSQL(DownloadTaskStore.CREATE_TABLE);
@@ -65,7 +66,6 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL(Queries.StatusMangaTable.CREATE_TABLE);
 
     }
-    // TODO: 28/10/20 Add search history to DB instead of shared
 
     private void insertCategoryTags() {
         Tag[] types = {
@@ -131,6 +131,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (oldVersion < 37 && newVersion >= 37) DownloadTaskStore.addArchiveDownloadColumns(db);
         if (oldVersion < 38 && newVersion >= 38) DownloadTaskStore.addArchiveRateLimitRetryColumn(db);
         if (oldVersion < 39 && newVersion >= 39) DownloadTaskStore.addArchiveCancellation(db);
+        if (oldVersion < 40 && newVersion >= 40) db.execSQL(SearchHistoryStore.CREATE_TABLE);
         if (oldVersion <= 16) db.execSQL(SearchPlanStore.CREATE_TABLE);
         if (oldVersion <= 17) db.execSQL(Queries.ReaderBookmarkTable.CREATE_TABLE);
         if (oldVersion <= 19) TagCatalog.upgradeState(db);

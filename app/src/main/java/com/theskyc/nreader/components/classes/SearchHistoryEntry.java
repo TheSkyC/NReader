@@ -1,0 +1,183 @@
+package com.theskyc.nreader.components.classes;
+
+import android.content.Context;
+import android.content.Intent;
+
+import androidx.annotation.Nullable;
+
+import com.theskyc.nreader.SearchActivity;
+import com.theskyc.nreader.api.components.Ranges;
+import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.enums.SortType;
+import com.theskyc.nreader.api.enums.TagStatus;
+import com.theskyc.nreader.api.enums.TagType;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+
+public final class SearchHistoryEntry {
+    private final long id;
+    private final String query;
+    private final ArrayList<Tag> tags;
+    private final Ranges ranges;
+    private final String sort;
+    private final boolean useAccountRules;
+    private final boolean accountRulesApplied;
+    private final int[] manualTagIds;
+    private final int[] localRuleIds;
+    private final long lastUsed;
+
+    public SearchHistoryEntry(long id, String query, ArrayList<Tag> tags, Ranges ranges, String sort,
+                              boolean useAccountRules, boolean accountRulesApplied, int[] manualTagIds,
+                              int[] localRuleIds, long lastUsed) {
+        this.id = id;
+        this.query = query;
+        this.tags = new ArrayList<>(tags);
+        this.ranges = new Ranges(ranges);
+        this.sort = sort == null ? "" : sort;
+        this.useAccountRules = useAccountRules;
+        this.accountRulesApplied = accountRulesApplied;
+        this.manualTagIds = manualTagIds.clone();
+        this.localRuleIds = localRuleIds.clone();
+        Arrays.sort(this.manualTagIds);
+        Arrays.sort(this.localRuleIds);
+        this.lastUsed = lastUsed;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public String getQuery() {
+        return query;
+    }
+
+    public ArrayList<Tag> getTags() {
+        return new ArrayList<>(tags);
+    }
+
+    public Ranges getRanges() {
+        return new Ranges(ranges);
+    }
+
+    public String getSort() {
+        return sort;
+    }
+
+    public boolean usesAccountRules() {
+        return useAccountRules;
+    }
+
+    public boolean hasAppliedAccountRules() {
+        return accountRulesApplied;
+    }
+
+    public int[] getManualTagIds() {
+        return manualTagIds.clone();
+    }
+
+    public int[] getLocalRuleIds() {
+        return localRuleIds.clone();
+    }
+
+    public long getLastUsed() {
+        return lastUsed;
+    }
+
+    public boolean isAdvanced() {
+        return query.isEmpty() || !tags.isEmpty() || !ranges.isDefault() || !sort.isEmpty() || accountRulesApplied;
+    }
+
+    public Intent editorIntent(Context context) {
+        return SearchActivity.historyIntent(context, this, false);
+    }
+
+    public String toJson() {
+        JSONObject value = new JSONObject();
+        JSONArray serializedTags = new JSONArray();
+        ArrayList<Tag> sortedTags = new ArrayList<>(tags);
+        sortedTags.sort(Comparator.comparingInt((Tag tag) -> tag.getType().getId())
+            .thenComparingInt(Tag::getId).thenComparing(Tag::getName));
+        for (Tag tag : sortedTags) {
+            JSONObject serializedTag = new JSONObject();
+            try {
+                serializedTag.put("id", tag.getId());
+                serializedTag.put("name", tag.getName());
+                serializedTag.put("count", tag.getCount());
+                serializedTag.put("type", tag.getType().getSingle());
+                serializedTag.put("status", tag.getStatus().name());
+                serializedTags.put(serializedTag);
+            } catch (JSONException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
+        try {
+            value.put("version", 1);
+            value.put("query", query);
+            value.put("tags", serializedTags);
+            value.put("fromPage", ranges.getFromPage());
+            value.put("toPage", ranges.getToPage());
+            value.put("fromDate", ranges.getFromDate());
+            value.put("toDate", ranges.getToDate());
+            value.put("fromDateUnit", ranges.getFromDateUnit() == null ? -1 : ranges.getFromDateUnit().ordinal());
+            value.put("toDateUnit", ranges.getToDateUnit() == null ? -1 : ranges.getToDateUnit().ordinal());
+            value.put("sort", sort);
+            value.put("useAccountRules", useAccountRules);
+            value.put("accountRulesApplied", accountRulesApplied);
+            value.put("manualTagIds", new JSONArray(manualTagIds));
+            value.put("localRuleIds", new JSONArray(localRuleIds));
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        return value.toString();
+    }
+
+    @Nullable
+    public static SearchHistoryEntry fromJson(long id, String json, long lastUsed) {
+        try {
+            JSONObject value = new JSONObject(json);
+            if (value.optInt("version", 0) != 1) return null;
+            ArrayList<Tag> tags = new ArrayList<>();
+            JSONArray serializedTags = value.getJSONArray("tags");
+            for (int i = 0; i < serializedTags.length(); i++) {
+                JSONObject serializedTag = serializedTags.getJSONObject(i);
+                TagType type = TagType.typeByName(serializedTag.getString("type"));
+                TagStatus status = TagStatus.valueOf(serializedTag.getString("status"));
+                if (type == TagType.UNKNOWN || status == TagStatus.DEFAULT) return null;
+                tags.add(new Tag(serializedTag.getString("name"), serializedTag.getInt("count"),
+                    serializedTag.getInt("id"), type, status));
+            }
+            Ranges ranges = new Ranges();
+            ranges.setFromPage(value.getInt("fromPage"));
+            ranges.setToPage(value.getInt("toPage"));
+            ranges.setFromDate(value.getInt("fromDate"));
+            ranges.setToDate(value.getInt("toDate"));
+            int fromUnit = value.getInt("fromDateUnit");
+            int toUnit = value.getInt("toDateUnit");
+            ranges.setFromDateUnit(fromUnit < 0 ? null : Ranges.TimeUnit.values()[fromUnit]);
+            ranges.setToDateUnit(toUnit < 0 ? null : Ranges.TimeUnit.values()[toUnit]);
+            return new SearchHistoryEntry(id, value.getString("query"), tags, ranges,
+                value.getString("sort"), value.getBoolean("useAccountRules"),
+                value.optBoolean("accountRulesApplied", false),
+                readIds(value.getJSONArray("manualTagIds")), readIds(value.getJSONArray("localRuleIds")), lastUsed);
+        } catch (JSONException | IllegalArgumentException | IndexOutOfBoundsException error) {
+            return null;
+        }
+    }
+
+    private static int[] readIds(JSONArray values) throws JSONException {
+        int[] ids = new int[values.length()];
+        for (int i = 0; i < values.length(); i++) ids[i] = values.getInt(i);
+        return ids;
+    }
+
+    public static SearchHistoryEntry legacy(String query, long lastUsed) {
+        return new SearchHistoryEntry(0, query, new ArrayList<>(), new Ranges(), "", false,
+            false, new int[0], new int[0], lastUsed);
+    }
+}
