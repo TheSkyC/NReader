@@ -2,6 +2,7 @@ package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -14,9 +15,12 @@ import android.view.MenuItem;
 
 import androidx.appcompat.widget.PopupMenu;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.navigation.NavigationView;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -38,6 +42,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -134,6 +139,47 @@ public class MainActivityTagRulesTest {
             String query = HttpUrl.get(inspector.getUrl()).queryParameter("query");
             assertTrue(query.contains(tag.toQueryTag(TagStatus.ACCEPTED)));
             assertFalse(query.contains(tag.toQueryTag(TagStatus.AVOIDED)));
+        }
+    }
+
+    @Test public void tagResultsSearchKeepsTypedTagAndSortInTheEditorAndSubmission() {
+        Tag artist = new Tag("translated", 50, 500_003, TagType.ARTIST, TagStatus.DEFAULT);
+        Queries.TagTable.insert(artist);
+        Intent launch = new Intent(application, MainActivity.class)
+            .setData(Uri.parse("https://nhentai.net/artist/translated/popular-week/"));
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, launch).setup()) {
+            MainActivity activity = controller.get();
+            String appId = activity.getPackageName();
+            PopupMenu menu = new PopupMenu(activity, activity.findViewById(R.id.toolbar));
+            activity.onCreateOptionsMenu(menu.getMenu());
+            assertTrue(activity.onOptionsItemSelected(menu.getMenu().findItem(R.id.search)));
+            Intent edit = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(edit);
+            assertTrue(edit.getBooleanExtra(appId + SearchActivity.FOCUS_SEARCH_EXTRA, false));
+
+            try (ActivityController<SearchActivity> editor = Robolectric.buildActivity(SearchActivity.class, edit).setup()) {
+                SearchActivity search = editor.get();
+                ChipGroup selected = search.findViewById(R.id.search_selected_filters);
+                assertEquals(1, selected.getChildCount());
+                Chip included = (Chip) selected.getChildAt(0);
+                assertTrue(included.getText().toString().contains(artist.getName()));
+                assertTrue(included.isCloseIconVisible());
+
+                await(() -> search.findViewById(R.id.search_submit).isEnabled());
+                search.setQuery("fixture keyword", true);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Intent submitted = Shadows.shadowOf(search).getNextStartedActivity();
+                assertNotNull(submitted);
+                assertEquals("fixture keyword", submitted.getStringExtra(appId + ".QUERY"));
+                assertEquals(SortType.POPULAR_WEEKLY.getUrlAddition(),
+                    submitted.getStringExtra(appId + SearchActivity.SORT_EXTRA));
+                ArrayList<Tag> tags = submitted.getParcelableArrayListExtra(appId + ".TAGS");
+                assertNotNull(tags);
+                assertEquals(1, tags.size());
+                assertEquals(artist.getId(), tags.get(0).getId());
+                assertEquals(artist.getType(), tags.get(0).getType());
+                assertEquals(TagStatus.ACCEPTED, tags.get(0).getStatus());
+            }
         }
     }
 

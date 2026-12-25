@@ -446,11 +446,7 @@ public class MainActivity extends BaseActivity
                 showAccountNotice("tag-search-conflict", R.string.context_tag_search_conflict,
                     R.string.context_edit_this_search, view -> {
                         if (inspector != request || !request.isAccountTagScopeCurrent()) return;
-                        Intent editor = new Intent(this, SearchActivity.class);
-                        editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, browsedTag);
-                        editor.putParcelableArrayListExtra(getPackageName() + SearchActivity.INITIAL_TAGS_EXTRA,
-                            request.copyPortableTags());
-                        startActivity(editor);
+                        startActivity(tagSearchEditorIntent(request));
                     });
                 return;
             }
@@ -1649,7 +1645,7 @@ public class MainActivity extends BaseActivity
         menu.findItem(R.id.random_favorite).setVisible(modeType == ModeType.FAVORITE);
         menu.findItem(R.id.save_search_plan).setVisible(canSaveSearchPlan());
         menu.findItem(R.id.search).setVisible(modeType != ModeType.FAVORITE);
-        menu.findItem(R.id.search).setTitle(modeType == ModeType.SEARCH && inspector != null
+        menu.findItem(R.id.search).setTitle((modeType == ModeType.SEARCH || modeType == ModeType.TAG) && inspector != null
             ? R.string.context_edit_this_search : R.string.search);
 
 
@@ -1724,6 +1720,9 @@ public class MainActivity extends BaseActivity
                 i.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
                 String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
                 i.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
+            } else if (modeType == ModeType.TAG && inspector != null && InspectorV3.isSiteQueryTag(browsedTag)) {
+                startActivity(tagSearchEditorIntent(inspector));
+                return true;
             } else {
                 i = new Intent(this, SearchActivity.class);
             }
@@ -1764,6 +1763,22 @@ public class MainActivity extends BaseActivity
             finish();
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    private Intent tagSearchEditorIntent(InspectorV3 request) {
+        ArrayList<Tag> tags = request.copyPortableTags();
+        Tag tag = browsedTag;
+        boolean hasConflict = request.excludesTag(tag);
+        if (!hasConflict) {
+            tags.remove(tag);
+            tags.add(0, new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.ACCEPTED));
+        }
+        boolean useAccountRules = request.hasCurrentAccountTagScope() || !request.isAccountTagScopeCurrent();
+        Intent editor = SearchActivity.editorIntent(this, request.getSearchQuery(), tags,
+            request.getSearchRanges(), request.getSortType(), useAccountRules);
+        if (hasConflict) editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, tag);
+        else editor.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
+        return editor;
     }
 
     private void saveSearchPlan() {
