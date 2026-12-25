@@ -95,11 +95,11 @@ test and lint reports. The full CI unit-test suites run serially and reuse one
 test JVM per flavor. Pass `-PnreaderReuseUnitTestJvm=true` to reproduce that
 worker configuration locally. Robolectric uses the host JVM's security providers
 to keep its sandboxes compatible with the loopback HTTPS tests in the same JVM.
-The build and unit-test jobs have separate Gradle dependency caches. They
-retry Gradle twice on Maven Central HTTP 429 responses, with 30- and
-60-second delays.
-Lint uses the existing [baseline](../app/lint-baseline.xml);
-review warnings in the report as well. Instrumentation tests require a device;
+The build and unit-test jobs have separate Gradle dependency caches. They retry
+Gradle twice on Maven Central HTTP 429 responses, with 30- and 60-second delays.
+CI runs lint for each flavor in its unit-test job so lint can reuse the resolved
+test dependencies. Lint uses the existing [baseline](../app/lint-baseline.xml).
+Review warnings in the report as well. Instrumentation tests require a device;
 process-death scenarios also require the host scripts in `scripts/` and are not
 run by CI. Those host scripts are currently documented and validated on Windows;
 Linux execution of the device recovery and TalkBack workflows has not been

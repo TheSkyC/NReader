@@ -115,12 +115,12 @@ jobs:
                     java-version: '17'
                     distribution: 'temurin'
                     cache: gradle
-                    # Preserve the dependencies used by packaging and lint.
+                    # Preserve the dependencies used by packaging.
                     cache-dependency-path: |
                         **/*.gradle*
                         **/gradle.properties
                         **/gradle-wrapper.properties
-                        app/lint-baseline.xml
+                        gradlew
 
             -   name: Set up Python
                 uses: actions/setup-python@v7
@@ -161,20 +161,6 @@ jobs:
                     python3 scripts/retry_gradle_maven_central.py \
                         ./gradlew --console plain \
                         :app:assembleMinApi26TagBenchmarkAndroidTest :app:assembleMinApi28TagBenchmarkAndroidTest
-
-            -   name: Run Android lint
-                run: |
-                    python3 scripts/retry_gradle_maven_central.py \
-                        ./gradlew --console plain :app:lintMinApi26Debug :app:lintMinApi28Debug
-
-            -   name: Upload lint reports
-                if: always()
-                uses: actions/upload-artifact@v7
-                with:
-                    name: Android lint reports
-                    path: app/build/reports/lint-results-*
-                    if-no-files-found: warn
-                    retention-days: 14
 
             -   name: Check packaged ICU data and license
                 run: |
@@ -239,6 +225,7 @@ jobs:
                         robolectric-${{ runner.os }}-${{ matrix.flavor }}-
 
             -   name: Run all debug unit tests
+                id: debug_unit_tests
                 timeout-minutes: 55
                 run: |
                     python3 scripts/retry_gradle_maven_central.py \
@@ -289,6 +276,21 @@ jobs:
                     path: |
                         app/build/reports/tests/
                         app/build/test-results/
+                    if-no-files-found: warn
+                    retention-days: 14
+
+            -   name: Run Android lint
+                if: ${{ !cancelled() && (steps.debug_unit_tests.outcome == 'success' || steps.debug_unit_tests.outcome == 'failure') }}
+                run: |
+                    python3 scripts/retry_gradle_maven_central.py \
+                        ./gradlew --no-daemon --console plain :app:lint${{ matrix.flavor }}Debug
+
+            -   name: Upload lint reports
+                if: ${{ !cancelled() }}
+                uses: actions/upload-artifact@v7
+                with:
+                    name: Android lint reports ${{ matrix.flavor }}
+                    path: app/build/reports/lint-results-*
                     if-no-files-found: warn
                     retention-days: 14
 
