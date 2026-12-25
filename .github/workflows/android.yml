@@ -206,6 +206,12 @@ jobs:
                     java-version: '21'
                     distribution: 'temurin'
                     cache: gradle
+                    # The other jobs do not resolve the unit-test dependencies.
+                    cache-dependency-path: |
+                        **/*.gradle*
+                        **/gradle.properties
+                        **/gradle-wrapper.properties
+                        .github/workflows/android.yml
 
             -   name: Cache Robolectric Android runtimes
                 uses: actions/cache@v4
@@ -218,7 +224,8 @@ jobs:
             -   name: Run all debug unit tests
                 timeout-minutes: 55
                 run: |
-                    ./gradlew --no-daemon --console plain -PnreaderReuseUnitTestJvm=true \
+                    python3 scripts/retry_gradle_maven_central.py \
+                        ./gradlew --no-daemon --console plain -PnreaderReuseUnitTestJvm=true \
                         :app:test${{ matrix.flavor }}DebugUnitTest
 
             -   name: Upload test results
@@ -236,7 +243,8 @@ jobs:
                 id: catalog_source_test
                 timeout-minutes: 10
                 run: |
-                    ./gradlew --no-daemon --console plain \
+                    python3 scripts/retry_gradle_maven_central.py \
+                        ./gradlew --no-daemon --console plain \
                         -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
                         :app:test${{ matrix.flavor }}DebugUnitTest \
                         --tests 'com.theskyc.nreader.TranslationFailureDialogTest.missingTagsWithCatalogSourceOffersAnUpdateCheck'
