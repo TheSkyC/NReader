@@ -935,4 +935,8 @@
     <string name="search_editor_saved">Recherches enregistrées</string>
     <string name="search_open_plan_editor">Ouvrir dans l’éditeur de recherche</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · +%2$d autres</string>
+    <string name="search_history_pages">Nombre de pages %1$s–%2$s</string>
+    <string name="search_history_upload">Mis en ligne %1$s</string>
+    <string name="search_history_clear">Effacer l’historique de recherche</string>
 </resources>

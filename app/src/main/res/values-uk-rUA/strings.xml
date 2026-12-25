@@ -941,4 +941,8 @@
     <string name="search_editor_saved">Збережені пошуки</string>
     <string name="search_open_plan_editor">Відкрити в редакторі пошуку</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · ще %2$d</string>
+    <string name="search_history_pages">Сторінок %1$s–%2$s</string>
+    <string name="search_history_upload">Завантажено %1$s</string>
+    <string name="search_history_clear">Очистити історію пошуку</string>
 </resources>

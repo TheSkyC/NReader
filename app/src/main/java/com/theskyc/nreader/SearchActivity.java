@@ -54,9 +54,11 @@ import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.SearchHistoryStore;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.components.activities.GeneralActivity;
+import com.theskyc.nreader.components.classes.SearchHistoryEntry;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.widgets.ChipTag;
@@ -166,6 +168,7 @@ public class SearchActivity extends GeneralActivity {
     static final String LOCAL_RULE_IDS_EXTRA = ".SEARCH_LOCAL_RULE_IDS";
     private static final String EDIT_SEARCH_EXTRA = ".SEARCH_EDIT";
     private static final String USE_ACCOUNT_RULES_EXTRA = ".SEARCH_USE_ACCOUNT_RULES";
+    private static final String HISTORY_AUTO_SUBMIT_EXTRA = ".SEARCH_HISTORY_AUTO_SUBMIT";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
     private Ranges ranges = new Ranges();
@@ -229,6 +232,17 @@ public class SearchActivity extends GeneralActivity {
             .putExtra(prefix + ".RANGES", ranges)
             .putExtra(prefix + SORT_EXTRA, sort.getUrlAddition())
             .putExtra(prefix + USE_ACCOUNT_RULES_EXTRA, useAccountRules);
+    }
+
+    public static Intent historyIntent(Context context, SearchHistoryEntry entry, boolean submit) {
+        String prefix = context.getPackageName();
+        Intent intent = editorIntent(context, entry.getQuery(), entry.getTags(), entry.getRanges(),
+            SortType.findFromAddition(entry.getSort()), entry.usesAccountRules());
+        intent.putExtra(prefix + MANUAL_TAG_IDS_EXTRA, entry.getManualTagIds());
+        intent.putExtra(prefix + LOCAL_RULE_IDS_EXTRA, entry.getLocalRuleIds());
+        intent.putExtra(prefix + FOCUS_SEARCH_EXTRA, true);
+        if (submit) intent.putExtra(context.getPackageName() + HISTORY_AUTO_SUBMIT_EXTRA, true);
+        return intent;
     }
 
     public void setQuery(String str, boolean submit) {
@@ -521,7 +535,26 @@ public class SearchActivity extends GeneralActivity {
         }
         boolean useAdvanced = withoutOnlineTags || advanced || filtersVisible || (scope != null
             && (!onlineChips.isEmpty() || !onlineMergedChips.isEmpty()));
-        if (!query.isEmpty()) adapter.addHistory(query);
+        ArrayList<Tag> historyTags = new ArrayList<>();
+        if (useAdvanced) {
+            for (ChipTag chip : tags) {
+                if (chip.getTag().getStatus() == TagStatus.DEFAULT || onlineChips.contains(chip)
+                    || onlineMergedChips.contains(chip)) continue;
+                Tag tag = chip.getTag();
+                historyTags.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
+            }
+        }
+        boolean changedSort = !Objects.equals(sortType.getUrlAddition(), Global.getSortType().getUrlAddition());
+        boolean activeAccountRules = scope != null && (!onlineChips.isEmpty() || !onlineMergedChips.isEmpty());
+        if (Global.isKeepHistory() && (!query.isEmpty() || !historyTags.isEmpty() || !ranges.isDefault() || changedSort
+            || activeAccountRules || withoutOnlineTags)) {
+            SearchHistoryEntry entry = new SearchHistoryEntry(0, query, historyTags, ranges,
+                sortType.getUrlAddition(), useAccountRules, activeAccountRules,
+                manualTagDecisions.stream().mapToInt(Integer::intValue).toArray(),
+                localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray(), System.currentTimeMillis());
+            SearchHistoryStore.record(entry);
+            adapter.refresh();
+        }
         Intent intent = new Intent(this, MainActivity.class);
         intent.putExtra(getPackageName() + ".SEARCHMODE", true);
         intent.putExtra(getPackageName() + SEARCH_SUBMITTED_EXTRA, true);
@@ -884,6 +917,10 @@ public class SearchActivity extends GeneralActivity {
                 updateFilterSummary();
                 refreshTagLabels();
                 scheduleCandidatePreload();
+                if (getIntent().getBooleanExtra(getPackageName() + HISTORY_AUTO_SUBMIT_EXTRA, false)) {
+                    getIntent().removeExtra(getPackageName() + HISTORY_AUTO_SUBMIT_EXTRA);
+                    searchBar.post(() -> submitSearch(searchBar.getQuery().toString().trim(), false));
+                }
                 if (restoredScrollY != 0) {
                     NestedScrollView scroll = findViewById(R.id.groups);
                     scroll.post(() -> scroll.scrollTo(0, restoredScrollY));
@@ -1939,6 +1976,7 @@ public class SearchActivity extends GeneralActivity {
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.search, menu);
         MenuItem filterItem = menu.findItem(R.id.view_groups);
+        menu.findItem(R.id.search_clear_history).setVisible(adapter.getItemCount() > 0);
         if (filtersVisible) {
             filterItem.setIcon(R.drawable.ic_close);
             filterItem.setTitle(R.string.search_hide_filters);
@@ -1956,6 +1994,13 @@ public class SearchActivity extends GeneralActivity {
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem clearHistory = menu.findItem(R.id.search_clear_history);
+        if (clearHistory != null) clearHistory.setVisible(adapter != null && adapter.getItemCount() > 0);
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
             finish();
@@ -1965,6 +2010,14 @@ public class SearchActivity extends GeneralActivity {
             return true;
         } else if (item.getItemId() == R.id.search_saved_plans) {
             startActivity(new Intent(this, BookmarkActivity.class));
+            return true;
+        } else if (item.getItemId() == R.id.search_clear_history) {
+            new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.search_history_clear)
+                .setMessage(R.string.clear_this_list)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.delete, (dialog, which) -> adapter.clear())
+                .show();
             return true;
         }
         return super.onOptionsItemSelected(item);

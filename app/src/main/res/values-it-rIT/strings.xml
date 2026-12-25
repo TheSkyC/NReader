@@ -935,4 +935,8 @@
     <string name="search_editor_saved">Ricerche salvate</string>
     <string name="search_open_plan_editor">Apri nell’editor di ricerca</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · altri %2$d</string>
+    <string name="search_history_pages">Pagine %1$s–%2$s</string>
+    <string name="search_history_upload">Caricato %1$s</string>
+    <string name="search_history_clear">Cancella la cronologia delle ricerche</string>
 </resources>

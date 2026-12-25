@@ -935,4 +935,8 @@
     <string name="search_editor_saved">Kayıtlı aramalar</string>
     <string name="search_open_plan_editor">Arama düzenleyicisinde aç</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · +%2$d tane daha</string>
+    <string name="search_history_pages">Sayfa %1$s–%2$s</string>
+    <string name="search_history_upload">Yüklenme %1$s</string>
+    <string name="search_history_clear">Arama geçmişini temizle</string>
 </resources>

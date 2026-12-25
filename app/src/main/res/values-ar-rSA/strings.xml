@@ -947,4 +947,8 @@
     <string name="search_editor_saved">عمليات البحث المحفوظة</string>
     <string name="search_open_plan_editor">فتح في محرّر البحث</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · و%2$d أخرى</string>
+    <string name="search_history_pages">الصفحات %1$s–%2$s</string>
+    <string name="search_history_upload">تاريخ الرفع %1$s</string>
+    <string name="search_history_clear">مسح سجل البحث</string>
 </resources>

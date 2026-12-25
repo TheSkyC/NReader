@@ -1076,4 +1076,8 @@
     <string name="search_editor_saved">Saved searches</string>
     <string name="search_open_plan_editor">Open in search editor</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · +%2$d more</string>
+    <string name="search_history_pages">Pages %1$s–%2$s</string>
+    <string name="search_history_upload">Uploaded %1$s</string>
+    <string name="search_history_clear">Clear search history</string>
 </resources>

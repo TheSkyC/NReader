@@ -932,4 +932,8 @@
     <string name="search_editor_saved">保存した検索</string>
     <string name="search_open_plan_editor">検索エディターで開く</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
+    <string name="search_history_tags_more">%1$s · 他%2$d件</string>
+    <string name="search_history_pages">ページ数 %1$s–%2$s</string>
+    <string name="search_history_upload">アップロード %1$s</string>
+    <string name="search_history_clear">検索履歴を消去</string>
 </resources>

@@ -16,4 +16,8 @@
         android:id="@+id/search_saved_plans"
         android:title="@string/manage_bookmarks"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/search_clear_history"
+        android:title="@string/search_history_clear"
+        app:showAsAction="never" />
 </menu>
