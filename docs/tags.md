@@ -286,9 +286,10 @@ new effective rule contributions obey the existing limit, and the same restore
 checks protect explicit choices and cycles. Selectors carry the restore
 generation captured on opening; an unchanged choice does not publish a change.
 The home feed rebuilds its request with the committed rules even if the editor
-has already closed. The gallery tag menu shows the saved
-rule for the tag that opened the page, even when the gallery query includes
-other active filters. Tag links resolve the canonical name within the link's
+has already closed. On tag results, the overflow menu's **Tag preference**
+opens the same rule selector for the browsed tag. It marks the saved choice
+and offers **Use default**, **Accept this tag**, and **Ignore this tag**.
+Tag links resolve the canonical name within the link's
 tag type. A queued edit cannot create a rule of an obsolete type; an existing
 incompatible rule can still be edited or removed from Applied filters.
 A backup restore skips edits that have not passed the restore check inside

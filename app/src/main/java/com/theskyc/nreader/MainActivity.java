@@ -62,6 +62,7 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.adapters.ListAdapter;
+import com.theskyc.nreader.adapters.TagActionMenu;
 import com.theskyc.nreader.api.AccountSearchTags;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
@@ -226,8 +227,6 @@ public class MainActivity extends BaseActivity
     private long normalInspectorRuleRevision = -1;
     private boolean readingTagRules;
     private Tag browsedTag;
-    private Tag displayedRuleTag;
-    private TagStatus displayedRuleStatus;
     private InspectorV3 blacklistLoadingInspector;
     private InspectorV3 staleAccountSearch;
     private boolean acceptedAccountTagFallback;
@@ -1649,11 +1648,12 @@ public class MainActivity extends BaseActivity
             ? R.string.context_edit_this_search : R.string.search);
 
 
+        menu.findItem(R.id.tag_manager).setVisible(canEditTagPreference());
         if (modeType == ModeType.TAG) {
-            MenuItem item = menu.findItem(R.id.tag_manager);
-            Tag tag = browsedTag;
-            item.setVisible(tag != null && tag.getId() > 0 && tag == displayedRuleTag);
-            if (item.isVisible()) updateTagStatus(item, displayedRuleStatus);
+            menu.findItem(R.id.list_columns).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.findItem(R.id.by_popular).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.findItem(R.id.open_browser).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+            menu.findItem(R.id.add_bookmark).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
         Utility.tintMenu(this, menu);
         return true;
@@ -1748,16 +1748,8 @@ public class MainActivity extends BaseActivity
             saveSearchPlan();
             return true;
         } else if (item.getItemId() == R.id.tag_manager) {
-            Tag tag = browsedTag;
-            if (tag == null || !showsTagRule(tag)) return true;
-            TagRuleEdits.cycle(tag, false, result -> {
-                if (!showsTagRule(tag)) return;
-                if (result.outcome != TagRuleEdits.Outcome.SAVED) {
-                    FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.local_tag_rule_save_error),
-                        FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.ROUTINE,
-                        "tag-rule-error", 4000, false, null, null));
-                }
-            });
+            if (canEditTagPreference() && !isFinishing() && !isDestroyed())
+                TagActionMenu.editPreference(toolbar, browsedTag);
             return true;
         } else if (item.getItemId() == android.R.id.home) {
             finish();
@@ -1926,71 +1918,46 @@ public class MainActivity extends BaseActivity
         builder.show();
     }
 
-    private boolean showsTagRule(Tag tag) {
-        return !isFinishing() && !isDestroyed() && modeType == ModeType.TAG
-            && browsedTag == tag;
+    private boolean canEditTagPreference() {
+        return modeType == ModeType.TAG && InspectorV3.isSiteQueryTag(browsedTag) && browsedTag.getId() > 0;
     }
 
     private void refreshTagRules() {
-        if (readingTagRules || inspector == null || isFinishing() || isDestroyed()
+        if (modeType != ModeType.NORMAL || readingTagRules || inspector == null || blacklistLoadingInspector != null
+            || isFinishing() || isDestroyed()
             || Login.isRestoringTagData()
             || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
         long revision = TagRuleEdits.revision();
-        boolean home = modeType == ModeType.NORMAL;
-        Tag tag = modeType == ModeType.TAG ? browsedTag : null;
-        if (home ? normalInspectorRuleRevision == revision || blacklistLoadingInspector != null
-            : tag == null || tag.getId() <= 0 || tag.getType() == null) return;
+        if (normalInspectorRuleRevision == revision) return;
         readingTagRules = true;
         InspectorV3 previous = inspector;
         SortType sort = previous.getSortType();
         long restore = Login.onlineTagsRestoreGeneration();
         TAG_RULE_READER.execute(() -> {
             InspectorV3 updated = null;
-            TagStatus status = null;
             try {
-                if (home) updated = InspectorV3.searchInspector(this, null, null, 1, sort, null, resetDataset);
-                else status = TagRuleEdits.readStoredStatus(tag);
+                updated = InspectorV3.searchInspector(this, null, null, 1, sort, null, resetDataset);
             } catch (RuntimeException error) {
                 LogUtility.w("Could not refresh local tag rules", error);
             }
             InspectorV3 result = updated;
-            TagStatus saved = status;
             runOnUiThread(() -> {
                 readingTagRules = false;
                 if (isFinishing() || isDestroyed()
                     || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
                 if (Login.isRestoringTagData() || Login.onlineTagsRestoreGeneration() != restore
-                    || TagRuleEdits.revision() != revision || (home ? inspector != previous : !showsTagRule(tag))) {
+                    || TagRuleEdits.revision() != revision || inspector != previous) {
                     refreshTagRules();
                     return;
                 }
-                if (home && result != null) {
+                if (result != null) {
                     inspector = result;
                     normalInspectorRuleRevision = revision;
                     adapter.restartDataset(java.util.Collections.emptyList());
                     startInspector();
-                } else if (saved != null) {
-                    displayedRuleTag = tag;
-                    displayedRuleStatus = saved;
-                    invalidateOptionsMenu();
                 }
             });
         });
-    }
-
-    private void updateTagStatus(MenuItem item, TagStatus ts) {
-        switch (ts) {
-            case DEFAULT:
-                item.setIcon(R.drawable.ic_help);
-                break;
-            case AVOIDED:
-                item.setIcon(R.drawable.ic_close);
-                break;
-            case ACCEPTED:
-                item.setIcon(R.drawable.ic_check);
-                break;
-        }
-        Global.setTint(this, item.getIcon());
     }
 
     @Override

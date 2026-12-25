@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">Ссылка скопирована в буфер обмена</string>
     <string name="open_in_browser">Открыть в браузере</string>
     <string name="go_online">Открыть онлайн</string>
-    <string name="update_tag_status">Обновить статус тега</string>
+    <string name="update_tag_status">Настройка тега</string>
+    <string name="tag_preference_default">Использовать настройку по умолчанию</string>
+    <string name="tag_preference_accept">Принимать этот тег</string>
+    <string name="tag_preference_ignore">Игнорировать этот тег</string>
     <string name="change_view">Сменить вид</string>
     <string name="tag_preference">Настройка тега</string>
     <string name="manage_tags">Управление тегами</string>

@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">リンクをクリップボードにコピーしました</string>
     <string name="open_in_browser">ブラウザで開く</string>
     <string name="go_online">オンラインで開く</string>
-    <string name="update_tag_status">タグステータスの更新</string>
+    <string name="update_tag_status">タグの扱い</string>
+    <string name="tag_preference_default">既定の設定に従う</string>
+    <string name="tag_preference_accept">このタグを許可</string>
+    <string name="tag_preference_ignore">このタグを無視</string>
     <string name="change_view">ビューを変更</string>
     <string name="tag_preference">タグの設定</string>
     <string name="manage_tags">タグを管理</string>

@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">Enlace copiado al portapapeles</string>
     <string name="open_in_browser">Abrir en el navegador</string>
     <string name="go_online">Ir en línea</string>
-    <string name="update_tag_status">Actualizar el estado de la etiqueta</string>
+    <string name="update_tag_status">Preferencia de etiqueta</string>
+    <string name="tag_preference_default">Usar el valor predeterminado</string>
+    <string name="tag_preference_accept">Aceptar esta etiqueta</string>
+    <string name="tag_preference_ignore">Ignorar esta etiqueta</string>
     <string name="change_view">Cambiar vista</string>
     <string name="tag_preference">Preferencia de etiquetas</string>
     <string name="manage_tags">Gestionar etiquetas</string>

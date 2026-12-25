@@ -12,9 +12,11 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Looper;
 import android.view.MenuItem;
+import android.view.View;
 
 import androidx.appcompat.widget.PopupMenu;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.navigation.NavigationView;
@@ -26,6 +28,7 @@ import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagRuleEdits;
+import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 
@@ -40,6 +43,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowDialog;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -129,9 +133,7 @@ public class MainActivityTagRulesTest {
             .putExtra(appId + ".ISBYTAG", true).putExtra(appId + ".TAG", tag);
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, launch).setup()) {
             MainActivity activity = controller.get();
-            Field displayedStatus = MainActivity.class.getDeclaredField("displayedRuleStatus");
-            displayedStatus.setAccessible(true);
-            await(() -> value(displayedStatus, activity) == TagStatus.AVOIDED);
+            await(() -> !requests.isEmpty());
             Field request = MainActivity.class.getDeclaredField("inspector");
             request.setAccessible(true);
             InspectorV3 inspector = (InspectorV3) request.get(activity);
@@ -183,7 +185,7 @@ public class MainActivityTagRulesTest {
         }
     }
 
-    @Test public void typedLinkMenuEditsTheOpenedTagAndPreservesOtherRules() throws Exception {
+    @Test public void typedLinkMenuShowsAndEditsOnlyTheOpenedTagPreference() {
         Tag unrelated = new Tag("other-rule", 50, 500_000, TagType.TAG, TagStatus.ACCEPTED);
         Tag artist = new Tag(tag.getName(), 50, 500_003, TagType.ARTIST, TagStatus.DEFAULT);
         Queries.TagTable.insert(unrelated);
@@ -196,19 +198,44 @@ public class MainActivityTagRulesTest {
             .setData(Uri.parse("https://nhentai.net/artist/rule-fixture/"));
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, launch).setup()) {
             MainActivity activity = controller.get();
-            Field status = MainActivity.class.getDeclaredField("displayedRuleStatus");
-            status.setAccessible(true);
-            await(() -> value(status, activity) != null);
             PopupMenu menu = new PopupMenu(activity, activity.findViewById(R.id.toolbar));
             activity.onCreateOptionsMenu(menu.getMenu());
             MenuItem edit = menu.getMenu().findItem(R.id.tag_manager);
             assertTrue(edit.isVisible());
+            assertNull(edit.getIcon());
+            assertEquals(activity.getString(R.string.update_tag_status), edit.getTitle());
             assertTrue(activity.onOptionsItemSelected(edit));
-            await(() -> value(status, activity) != TagStatus.DEFAULT);
-            assertEquals(TagStatus.ACCEPTED, Queries.TagTable.getStatus(artist));
+
+            ContextActionSheet sheet = (ContextActionSheet) ShadowDialog.getLatestDialog();
+            MaterialButton defaults = findRuleChoice(sheet, R.string.tag_preference_default);
+            MaterialButton accept = findRuleChoice(sheet, R.string.tag_preference_accept);
+            MaterialButton ignore = findRuleChoice(sheet, R.string.tag_preference_ignore);
+            await(defaults::isEnabled);
+            assertTrue(defaults.isChecked());
+            assertFalse(accept.isChecked());
+            assertFalse(ignore.isChecked());
+            assertEquals(TagStatus.DEFAULT, Queries.TagTable.getStatus(artist));
+
+            assertTrue(ignore.performClick());
+            await(ignore::isChecked);
+            assertFalse(defaults.isChecked());
+            assertEquals(TagStatus.AVOIDED, Queries.TagTable.getStatus(artist));
+
+            assertTrue(defaults.performClick());
+            await(defaults::isChecked);
+            assertEquals(TagStatus.DEFAULT, Queries.TagTable.getStatus(artist));
             assertEquals(TagStatus.ACCEPTED, Queries.TagTable.getStatus(unrelated));
             assertEquals(TagStatus.DEFAULT, Queries.TagTable.getStatus(tag));
+            sheet.dismiss();
         }
+    }
+
+    private static MaterialButton findRuleChoice(ContextActionSheet sheet, int label) {
+        ArrayList<View> matches = new ArrayList<>();
+        sheet.findViewById(R.id.sheet_actions).findViewsWithText(matches,
+            sheet.getContext().getString(label), View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, matches.size());
+        return (MaterialButton) matches.get(0);
     }
 
     @Test public void unfilteredBookmarkKeepsItsSavedPageUntilRulesChange() {

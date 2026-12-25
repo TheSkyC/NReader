@@ -255,7 +255,10 @@
     <string name="link_copied_to_clipboard">链接已复制到剪贴板</string>
     <string name="open_in_browser">在浏览器中打开</string>
     <string name="go_online">在线查看</string>
-    <string name="update_tag_status">更新标签状态</string>
+    <string name="update_tag_status">标签偏好</string>
+    <string name="tag_preference_default">按默认处理</string>
+    <string name="tag_preference_accept">接受此标签</string>
+    <string name="tag_preference_ignore">忽略此标签</string>
     <string name="change_view">切换视图</string>
     <string name="tag_preference">标签偏好</string>
     <string name="manage_tags">管理标签</string>

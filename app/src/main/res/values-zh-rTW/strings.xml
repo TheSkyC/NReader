@@ -255,7 +255,10 @@
     <string name="link_copied_to_clipboard">連結已複製到剪貼簿</string>
     <string name="open_in_browser">在瀏覽器中開啟</string>
     <string name="go_online">線上查看</string>
-    <string name="update_tag_status">更新標籤狀態</string>
+    <string name="update_tag_status">標籤偏好</string>
+    <string name="tag_preference_default">依預設處理</string>
+    <string name="tag_preference_accept">接受此標籤</string>
+    <string name="tag_preference_ignore">忽略此標籤</string>
     <string name="change_view">變更視圖</string>
     <string name="tag_preference">標籤偏好</string>
     <string name="manage_tags">管理標籤</string>

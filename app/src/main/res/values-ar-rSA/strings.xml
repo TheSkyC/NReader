@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">تم نسخ الرابط إلى الحافظة</string>
     <string name="open_in_browser">افتح في المُتصفِّح</string>
     <string name="go_online">عرض عبر الإنترنت</string>
-    <string name="update_tag_status">حدِّث وضعية الوسم</string>
+    <string name="update_tag_status">تفضيل الوسم</string>
+    <string name="tag_preference_default">استخدام الإعداد الافتراضي</string>
+    <string name="tag_preference_accept">قبول هذا الوسم</string>
+    <string name="tag_preference_ignore">تجاهل هذا الوسم</string>
     <string name="change_view">غيِّر المنظر</string>
     <string name="tag_preference">إعداد الوسم</string>
     <string name="manage_tags">إدارة الوسوم</string>

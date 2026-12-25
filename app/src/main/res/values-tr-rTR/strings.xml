@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">Link panoya kopyalandı</string>
     <string name="open_in_browser">Tarayıcıda aç</string>
     <string name="go_online">Çevrimiçi görüntüle</string>
-    <string name="update_tag_status">Etiket durumunu güncelle</string>
+    <string name="update_tag_status">Etiket tercihi</string>
+    <string name="tag_preference_default">Varsayılanı kullan</string>
+    <string name="tag_preference_accept">Bu etiketi kabul et</string>
+    <string name="tag_preference_ignore">Bu etiketi yok say</string>
     <string name="change_view">Görünümü değiştir</string>
     <string name="tag_preference">Etiket tercihi</string>
     <string name="manage_tags">Etiketleri yönet</string>

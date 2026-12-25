@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">Посилання скопійовано до буфера обміну</string>
     <string name="open_in_browser">Відкрити у браузері</string>
     <string name="go_online">Онлайн</string>
-    <string name="update_tag_status">Оновити статус тега</string>
+    <string name="update_tag_status">Налаштування тегу</string>
+    <string name="tag_preference_default">Використовувати типове налаштування</string>
+    <string name="tag_preference_accept">Приймати цей тег</string>
+    <string name="tag_preference_ignore">Ігнорувати цей тег</string>
     <string name="change_view">Змінити режим перегляду</string>
     <string name="tag_preference">Налаштування тегів</string>
     <string name="manage_tags">Керування тегами</string>

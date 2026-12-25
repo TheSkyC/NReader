@@ -1,6 +1,8 @@
 package com.theskyc.nreader.adapters;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -10,6 +12,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
@@ -34,7 +37,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /** Keeps persistent local rules and account blocking separate from browsing. */
-final class TagActionMenu {
+public final class TagActionMenu {
     private static final ExecutorService READS = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private View anchor;
@@ -94,6 +97,13 @@ final class TagActionMenu {
         new TagActionMenu(anchor, tag, translation).showRule();
     }
 
+    public static void editPreference(View anchor, Tag tag) {
+        TagActionMenu owner = new TagActionMenu(anchor, tag, null);
+        ContextActionSheet editor = owner.createSheet(anchor.getResources().getText(R.string.update_tag_status));
+        owner.showRule(editor, owner.title, new TagStatus[]{TagStatus.DEFAULT, TagStatus.ACCEPTED, TagStatus.AVOIDED},
+            new int[]{R.string.tag_preference_default, R.string.tag_preference_accept, R.string.tag_preference_ignore}, false);
+    }
+
     static void viewResults(View anchor, Tag tag) {
         tag = new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.DEFAULT);
         TagV2.recordRecentTag(anchor.getContext(), tag);
@@ -114,8 +124,12 @@ final class TagActionMenu {
     }
 
     private ContextActionSheet createSheet() {
+        return createSheet(title);
+    }
+
+    private ContextActionSheet createSheet(CharSequence heading) {
         close();
-        ContextActionSheet created = new ContextActionSheet(anchor, title);
+        ContextActionSheet created = new ContextActionSheet(anchor, heading);
         sheet = created;
         created.onClosed(this::cancelReads);
         return created;
@@ -127,24 +141,37 @@ final class TagActionMenu {
     }
 
     private void showRule() {
-        ContextActionSheet editor = createSheet();
-        editor.detail(R.string.context_local_rule);
         TagStatus[] statuses = {TagStatus.ACCEPTED, TagStatus.AVOIDED, TagStatus.DEFAULT};
         int[] labels = {R.string.tag_rule_accepted, R.string.tag_rule_avoided, R.string.context_clear_rule};
+        showRule(createSheet(), anchor.getResources().getText(R.string.context_local_rule), statuses, labels, true);
+    }
+
+    private void showRule(ContextActionSheet editor, CharSequence detail, TagStatus[] statuses, int[] labels,
+                          boolean enforceLimit) {
         MaterialButton[] choices = new MaterialButton[statuses.length];
         MaterialButton retry = editor.action(R.string.retry, () -> { });
-        retry.setOnClickListener(view -> loadRule(editor, choices, statuses, retry));
+        retry.setVisibility(View.GONE);
+        retry.setOnClickListener(view -> loadRule(editor, detail, choices, statuses, retry));
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        ColorStateList background = new ColorStateList(states, new int[]{
+            MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorSecondaryContainer),
+            Color.TRANSPARENT
+        });
+        ColorStateList foreground = new ColorStateList(states, new int[]{
+            MaterialColors.getColor(anchor, com.google.android.material.R.attr.colorOnSecondaryContainer),
+            MaterialColors.getColor(anchor, androidx.appcompat.R.attr.colorPrimary)
+        });
         for (int index = 0; index < statuses.length; index++) {
             final TagStatus desired = statuses[index];
             choices[index] = editor.action(labels[index], () -> {
                 for (MaterialButton choice : choices) choice.setEnabled(false);
                 retry.setEnabled(false);
                 editor.detail(R.string.context_working);
-                TagRuleEdits.set(tag, desired, true, restoreGeneration, result -> {
+                TagRuleEdits.set(tag, desired, enforceLimit, restoreGeneration, result -> {
                     if (!current(editor)) return;
                     retry.setEnabled(true);
                     if (result.outcome == TagRuleEdits.Outcome.SAVED) {
-                        showRuleState(editor, choices, statuses, result.status);
+                        showRuleState(editor, detail, choices, statuses, result.status);
                     } else {
                         for (MaterialButton choice : choices) choice.setEnabled(true);
                         editor.detail(result.outcome == TagRuleEdits.Outcome.LIMIT_REACHED
@@ -153,15 +180,18 @@ final class TagActionMenu {
                     }
                 });
             });
+            choices[index].setBackgroundTintList(background);
+            choices[index].setTextColor(foreground);
             choices[index].setCheckable(true);
             choices[index].setToggleCheckedStateOnClick(false);
             choices[index].setEnabled(false);
         }
         editor.show();
-        loadRule(editor, choices, statuses, retry);
+        loadRule(editor, detail, choices, statuses, retry);
     }
 
-    private void loadRule(ContextActionSheet editor, MaterialButton[] choices, TagStatus[] statuses, MaterialButton retry) {
+    private void loadRule(ContextActionSheet editor, CharSequence detail, MaterialButton[] choices,
+                          TagStatus[] statuses, MaterialButton retry) {
         editor.detail(R.string.context_working);
         retry.setEnabled(false);
         for (MaterialButton choice : choices) choice.setEnabled(false);
@@ -175,13 +205,15 @@ final class TagActionMenu {
                         editor.detail(R.string.context_state_failed);
                         return;
                     }
-                    showRuleState(editor, choices, statuses, stored);
+                    retry.setVisibility(View.GONE);
+                    showRuleState(editor, detail, choices, statuses, stored);
                 });
             } catch (RuntimeException error) {
                 LogUtility.w("Unable to read contextual tag rule", error);
                 MAIN.post(() -> {
                     if (current(editor)) {
                         retry.setEnabled(true);
+                        retry.setVisibility(View.VISIBLE);
                         editor.detail(R.string.context_state_failed);
                     }
                 });
@@ -189,9 +221,9 @@ final class TagActionMenu {
         });
     }
 
-    private static void showRuleState(ContextActionSheet editor, MaterialButton[] choices,
+    private static void showRuleState(ContextActionSheet editor, CharSequence detail, MaterialButton[] choices,
                                       TagStatus[] statuses, TagStatus stored) {
-        editor.detail(R.string.context_local_rule);
+        editor.detail(detail);
         for (int index = 0; index < choices.length; index++) {
             choices[index].setEnabled(true);
             choices[index].setChecked(statuses[index] == stored);

@@ -158,7 +158,10 @@
     <string name="link_copied_to_clipboard">Lien copié dans le presse-papiers</string>
     <string name="open_in_browser">Ouvrir dans le navigateur</string>
     <string name="go_online">Ouvrir en ligne</string>
-    <string name="update_tag_status">Mettre à jour le statut des tags</string>
+    <string name="update_tag_status">Préférence du tag</string>
+    <string name="tag_preference_default">Utiliser le réglage par défaut</string>
+    <string name="tag_preference_accept">Accepter ce tag</string>
+    <string name="tag_preference_ignore">Ignorer ce tag</string>
     <string name="change_view">Changer la vue</string>
     <string name="tag_preference">Préférences de tags</string>
     <string name="manage_tags">Gérer les tags</string>
