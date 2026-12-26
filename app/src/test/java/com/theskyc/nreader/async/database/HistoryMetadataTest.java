@@ -86,6 +86,51 @@ public class HistoryMetadataTest {
     }
 
     @Test
+    public void parcelledDetailsRepairLegacyMetadataAndPersistAcrossDatabaseReopen() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        Global.initFromShared(context);
+        SimpleGallery shell = SimpleGallery.fromV2ListItem(context,
+            new JSONObject("{\"id\":123,\"media_id\":1,\"english_title\":\"Title\"}"));
+        String detail = "{\"id\":123,\"media_id\":1,\"num_pages\":1,\"title\":{\"pretty\":\"Title\"},"
+            + "\"cover\":{\"path\":\"galleries/1/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/1/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}],"
+            + "\"tags\":[{\"id\":7,\"name\":\"Artist\",\"type\":\"artist\"},"
+            + "{\"id\":8,\"name\":\"Circle\",\"type\":\"group\"},"
+            + "{\"id\":" + SpecialTagIds.LANGUAGE_CHINESE + ",\"name\":\"chinese\",\"type\":\"language\"}]}";
+        long openedAt;
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            helper.getWritableDatabase();
+            openedAt = Queries.HistoryTable.addGallery(shell);
+            ContentValues legacy = new ContentValues();
+            legacy.put(Queries.HistoryTable.TAGS, "[{\"type\":\"history_complete\"}]");
+            legacy.put(Queries.HistoryTable.PAGE_COUNT, 1);
+            helper.getWritableDatabase().update(Queries.HistoryTable.TABLE_NAME, legacy, null, null);
+            Gallery gallery = new Gallery(context, detail, null, false);
+            Parcel parcel = Parcel.obtain();
+            try {
+                gallery.writeToParcel(parcel, 0);
+                parcel.setDataPosition(0);
+                SimpleGallery snapshot = Gallery.CREATOR.createFromParcel(parcel).toSimpleGallery();
+                assertTrue(Queries.HistoryTable.updateMetadata(snapshot, Queries.HistoryTable.generation(), openedAt));
+            } finally {
+                parcel.recycle();
+            }
+        }
+        try (DatabaseHelper reopened = new DatabaseHelper(context)) {
+            reopened.getWritableDatabase();
+            SimpleGallery entry = Queries.HistoryTable.getHistory().get(0);
+            assertEquals("Artist", entry.getTags().getTag(TagType.ARTIST, 0).getName());
+            assertEquals("Circle", entry.getTags().getTag(TagType.GROUP, 0).getName());
+            assertEquals(Language.CHINESE, entry.getLanguage());
+            assertEquals(1, entry.getPageCount());
+            assertEquals(openedAt, entry.getHistoryOpenedAt());
+            assertFalse(entry.needsHistoryMetadata());
+        }
+    }
+
+    @Test
     public void totalOnlyWritePreservesTimeAndRejectsAnOlderOpen() throws Exception {
         Application context = RuntimeEnvironment.getApplication();
         context.deleteDatabase("Entries.db");
