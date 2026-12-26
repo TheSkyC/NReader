@@ -20,7 +20,7 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class, qualifiers = "w320dp-h640dp")
 public class CommentLayoutTest {
     @Test
-    public void bodyUsesAvailableWidthBelowTheHeaderInBothLayoutDirections() {
+    public void headerAndBodyAlignInBothLayoutDirections() {
         GalleryActivity activity = Robolectric.buildActivity(GalleryActivity.class).get();
         Configuration configuration = new Configuration(activity.getResources().getConfiguration());
         configuration.fontScale = 1.5f;
@@ -44,6 +44,15 @@ public class CommentLayoutTest {
                 assertTrue(header.getWidth() > 0 && body.getWidth() > 0);
                 assertTrue(direction == View.LAYOUT_DIRECTION_LTR
                     ? header.getRight() <= actions.getLeft() : header.getLeft() >= actions.getRight());
+                int avatarCenter = avatar.getTop() + avatar.getHeight() / 2;
+                int headerCenter = header.getTop() + header.getHeight() / 2;
+                assertEquals("Avatar and header centers", headerCenter, avatarCenter, 1);
+                if (name.equals("A")) {
+                    assertEquals(1, header.getLineCount());
+                    int textCenter = header.getTop() + header.getTotalPaddingTop()
+                        + header.getLayout().getHeight() / 2;
+                    assertEquals("Avatar and text centers", textCenter, avatarCenter, 1);
+                }
                 assertTrue(body.getTop() >= Math.max(avatar.getBottom(), header.getBottom()));
                 assertEquals(row.getWidth() - row.getPaddingRight(), body.getRight());
                 assertEquals(row.getPaddingLeft(), body.getLeft());

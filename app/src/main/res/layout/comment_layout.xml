@@ -12,12 +12,12 @@
         android:id="@+id/propic"
         android:layout_width="32dp"
         android:layout_height="32dp"
-        android:layout_marginTop="8dp"
         android:background="@drawable/bg_comment_avatar"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
+        app:layout_constraintBottom_toBottomOf="@id/comment_header"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="@id/comment_header" />
 
     <TextView
         android:id="@+id/comment_header"
@@ -25,11 +25,13 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
+        android:gravity="start|center_vertical"
+        android:minHeight="32dp"
         android:textColor="?attr/colorOnSurface"
         app:layout_constraintEnd_toStartOf="@+id/comment_actions"
         app:layout_constraintStart_toEndOf="@id/propic"
-        app:layout_constraintTop_toTopOf="@id/propic" />
+        app:layout_constraintTop_toTopOf="parent" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@id/comment_actions"
