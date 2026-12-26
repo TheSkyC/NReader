@@ -1,0 +1,163 @@
+# Modified for NReader by TheSkyC (2026); see NOTICE.
+name: Unit test JVM benchmark
+
+on:
+    pull_request:
+        branches: [main]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: unit-test-jvm-benchmark-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    benchmark:
+        if: github.head_ref == 'experiment/unit-test-forks' && github.event.pull_request.head.repo.full_name == github.repository
+        name: ${{ matrix.flavor }} / ${{ matrix.config.label }} / trial ${{ matrix.trial }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        strategy:
+            fail-fast: false
+            matrix:
+                flavor: [MinApi26, MinApi28]
+                trial: [1, 2]
+                config:
+                    - {label: p1-2g, forks: 1, heap: 2g, recycle: 0}
+                    - {label: p2-2g, forks: 2, heap: 2g, recycle: 0}
+                    - {label: p3-2g, forks: 3, heap: 2g, recycle: 0}
+                    - {label: p4-2g, forks: 4, heap: 2g, recycle: 0}
+                    - {label: p2-1536m, forks: 2, heap: 1536m, recycle: 0}
+                    - {label: p4-1536m, forks: 4, heap: 1536m, recycle: 0}
+                    - {label: p2-recycle32, forks: 2, heap: 2g, recycle: 32}
+                    - {label: p4-recycle32, forks: 4, heap: 2g, recycle: 32}
+        env:
+            JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+            BENCHMARK_FLAVOR: ${{ matrix.flavor }}
+            BENCHMARK_TASK: test${{ matrix.flavor }}DebugUnitTest
+            BENCHMARK_LABEL: ${{ matrix.config.label }}
+            BENCHMARK_FORKS: ${{ matrix.config.forks }}
+            BENCHMARK_HEAP: ${{ matrix.config.heap }}
+            BENCHMARK_RECYCLE: ${{ matrix.config.recycle }}
+            BENCHMARK_TRIAL: ${{ matrix.trial }}
+        steps:
+            -   name: Checkout sources
+                uses: actions/checkout@v7
+                with:
+                    persist-credentials: false
+
+            -   name: Set up JDK 21
+                id: java
+                uses: actions/setup-java@v6.3.0
+                with:
+                    java-version: '21'
+                    distribution: temurin
+                    cache: gradle
+
+            -   name: Restore Robolectric Android runtimes
+                id: robolectric
+                uses: actions/cache/restore@v4
+                with:
+                    path: ~/.m2/repository/org/robolectric/android-all-instrumented
+                    key: robolectric-${{ runner.os }}-${{ matrix.flavor }}-${{ hashFiles('app/build.gradle.kts', 'app/src/test/**/*.java') }}
+                    restore-keys: |
+                        robolectric-${{ runner.os }}-${{ matrix.flavor }}-
+
+            -   name: Run full debug unit tests and measure Gradle
+                id: benchmark
+                timeout-minutes: 30
+                run: |
+                    nproc
+                    free -m
+                    mkdir -p "$RUNNER_TEMP/benchmark"
+                    cat > "$RUNNER_TEMP/benchmark.init.gradle" <<'GRADLE'
+                    import org.gradle.api.tasks.testing.Test
+
+                    gradle.projectsEvaluated {
+                        def app = gradle.rootProject.project(':app')
+                        app.tasks.named(System.getenv('BENCHMARK_TASK'), Test).configure {
+                            maxParallelForks = System.getenv('BENCHMARK_FORKS').toInteger()
+                            maxHeapSize = System.getenv('BENCHMARK_HEAP')
+                            forkEvery = System.getenv('BENCHMARK_RECYCLE').toLong()
+                            doFirst {
+                                logger.lifecycle("Benchmark test settings: forks=$maxParallelForks heap=$maxHeapSize forkEvery=$forkEvery")
+                            }
+                        }
+                    }
+                    GRADLE
+                    /usr/bin/time -f '%e' -o "$RUNNER_TEMP/benchmark/gradle-seconds.txt" \
+                        ./gradlew --no-daemon --console plain --no-build-cache --max-workers=4 --profile \
+                        -PnreaderReuseUnitTestJvm=true --init-script "$RUNNER_TEMP/benchmark.init.gradle" \
+                        ":app:$BENCHMARK_TASK"
+
+            -   name: Summarize timings and verify test reports
+                if: always()
+                env:
+                    BENCHMARK_OUTCOME: ${{ steps.benchmark.outcome }}
+                    GRADLE_CACHE_HIT: ${{ steps.java.outputs.cache-hit }}
+                    ROBOLECTRIC_CACHE_KEY: ${{ steps.robolectric.outputs.cache-matched-key }}
+                run: |
+                    python3 - <<'PY'
+                    import json
+                    import os
+                    import re
+                    from pathlib import Path
+                    from xml.etree import ElementTree
+
+                    env = os.environ
+                    task = env["BENCHMARK_TASK"]
+                    reports = Path("app/build/test-results") / task
+                    output = Path(env["RUNNER_TEMP"]) / "benchmark"
+                    output.mkdir(exist_ok=True)
+                    suites = [ElementTree.parse(path).getroot() for path in reports.glob("TEST-*.xml")]
+                    profiles = sorted(Path("build/reports/profile").glob("profile-*.html"))
+                    profile = profiles[-1].read_text(encoding="utf-8") if profiles else ""
+                    match = re.search(rf":app:{task}</td>\s*<td[^>]*>([^<]+)</td>", profile)
+                    wall_file = output / "gradle-seconds.txt"
+                    wall = wall_file.read_text(encoding="utf-8").splitlines()[-1] if wall_file.is_file() else None
+
+                    result = {
+                        "flavor": env["BENCHMARK_FLAVOR"],
+                        "config": env["BENCHMARK_LABEL"],
+                        "trial": int(env["BENCHMARK_TRIAL"]),
+                        "outcome": env["BENCHMARK_OUTCOME"],
+                        "forks": int(env["BENCHMARK_FORKS"]),
+                        "heap": env["BENCHMARK_HEAP"],
+                        "fork_every": int(env["BENCHMARK_RECYCLE"]),
+                        "cpus": len(os.sched_getaffinity(0)),
+                        "runner_image": env.get("ImageVersion"),
+                        "gradle_cache_hit": env["GRADLE_CACHE_HIT"],
+                        "robolectric_cache_key": env["ROBOLECTRIC_CACHE_KEY"],
+                        "gradle_seconds": float(wall) if wall else None,
+                        "test_task_duration": match.group(1).strip() if match else None,
+                        "suites": len(suites),
+                        **{
+                            attr: sum(int(suite.get(attr, "0")) for suite in suites)
+                            for attr in ("tests", "failures", "errors", "skipped")
+                        },
+                    }
+                    metrics = json.dumps(result, indent=2)
+                    print(f"BENCHMARK_RESULT {json.dumps(result)}")
+                    (output / "metrics.json").write_text(metrics + "\n", encoding="utf-8")
+                    with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                        summary.write(f"\n```json\n{metrics}\n```\n")
+                    if result["outcome"] == "success" and (
+                        not result["tests"] or not match or result["gradle_seconds"] is None
+                    ):
+                        raise SystemExit("Successful Gradle invocation did not produce complete benchmark data")
+                    PY
+
+            -   name: Upload benchmark results
+                if: always()
+                uses: actions/upload-artifact@v7
+                with:
+                    name: jvm-benchmark-${{ matrix.flavor }}-${{ matrix.config.label }}-trial-${{ matrix.trial }}
+                    path: |
+                        ${{ runner.temp }}/benchmark/metrics.json
+                        build/reports/profile/
+                        app/build/test-results/test${{ matrix.flavor }}DebugUnitTest/TEST-*.xml
+                        hs_err_pid*.log
+                        app/hs_err_pid*.log
+                    if-no-files-found: error
+                    retention-days: 14
