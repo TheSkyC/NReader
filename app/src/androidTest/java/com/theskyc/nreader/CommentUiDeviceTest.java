@@ -115,7 +115,7 @@ public class CommentUiDeviceTest {
             LinearLayoutManager layout = (LinearLayoutManager) list.getLayoutManager();
             instrumentation.runOnMainSync(() ->
                 ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(2).select());
-            await(instrumentation, () -> layout.findViewByPosition(0) != null);
+            await(instrumentation, () -> layout.findViewByPosition(0) != null && layout.findViewByPosition(1) != null);
             instrumentation.runOnMainSync(() -> {
                 View first = layout.findViewByPosition(0);
                 assertTrue(first.findViewById(R.id.propic).getClipToOutline());
@@ -123,6 +123,15 @@ public class CommentUiDeviceTest {
                     Math.round(48 * context.getResources().getDisplayMetrics().density));
                 TextView header = first.findViewById(R.id.comment_header);
                 assertTrue(header.getText().toString().contains(context.getText(R.string.comment_author_self)));
+                TextView date = first.findViewById(R.id.comment_date);
+                assertTrue(date.length() > 0);
+                assertEquals(header.getTop() + header.getBaseline(), date.getTop() + date.getBaseline());
+                assertEquals(0, date.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                    ? date.getLeft() : ((View) date.getParent()).getWidth() - date.getRight());
+                View longNameRow = layout.findViewByPosition(1);
+                View longName = longNameRow.findViewById(R.id.comment_header);
+                View stackedDate = longNameRow.findViewById(R.id.comment_date);
+                assertTrue(stackedDate.getTop() >= longName.getBottom());
                 first.findViewById(R.id.comment_actions).performClick();
             });
             awaitCommentActions(instrumentation, context);
@@ -274,9 +283,12 @@ public class CommentUiDeviceTest {
     }
 
     private static JSONObject comment(int id) throws Exception {
+        String username = id == 2
+            ? "A long account name that takes more room than one row can provide"
+            : "Reader";
         return new JSONObject().put("id", id).put("post_date", 1700000000)
             .put("body", id == 5 ? "A longer comment to test expansion.\n".repeat(12) : "Comment " + id)
-            .put("poster", new JSONObject().put("id", 7).put("username", "Reader"));
+            .put("poster", new JSONObject().put("id", id == 2 ? 8 : 7).put("username", username));
     }
 
     private static void await(Instrumentation instrumentation, BooleanSupplier condition) {

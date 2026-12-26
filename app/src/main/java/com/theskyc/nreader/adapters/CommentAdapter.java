@@ -123,6 +123,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         holder.expand.setOnClickListener(toggle);
         long postingUserId = postingAccount == null ? userId : postingAccount.getAsLong();
         bindHeader(holder.header, c, postingUserId > 0 && c.getPosterId() == postingUserId);
+        holder.date.setText(format.format(c.getPostDate()));
         holder.body.setText(c.getComment());
         holder.bindExpansion(expandedComments.contains(c.getId()));
         ContextActionMenu.clear(holder.actions);
@@ -147,12 +148,6 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             header.setSpan(new RelativeSizeSpan(0.86f), start, header.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        int start = header.append("  ").length();
-        header.append(bidi.unicodeWrap(format.format(comment.getPostDate())));
-        header.setSpan(new ForegroundColorSpan(MaterialColors.getColor(view,
-            com.google.android.material.R.attr.colorOnSurfaceVariant)), start, header.length(),
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        header.setSpan(new RelativeSizeSpan(0.86f), start, header.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(header);
     }
 
@@ -388,6 +383,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         final ImageView userImage;
         final ImageButton actions;
         final TextView header;
+        final TextView date;
         final TextView body;
         final ConstraintLayout layout;
         final Button loadMore;
@@ -403,6 +399,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             if (userImage != null) userImage.setClipToOutline(true);
             actions = v.findViewById(R.id.comment_actions);
             header = v.findViewById(R.id.comment_header);
+            date = v.findViewById(R.id.comment_date);
             body = v.findViewById(R.id.body);
             loadMore = v.findViewById(R.id.comments_more);
             moreStatus = v.findViewById(R.id.comments_more_status);

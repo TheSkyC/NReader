@@ -15,23 +15,46 @@
         android:background="@drawable/bg_comment_avatar"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
-        app:layout_constraintBottom_toBottomOf="@id/comment_header"
+        app:layout_constraintBottom_toBottomOf="@id/comment_metadata"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/comment_header" />
+        app:layout_constraintTop_toTopOf="@id/comment_metadata" />
 
-    <TextView
-        android:id="@+id/comment_header"
-        style="@style/TextAppearance.Material3.TitleSmall"
+    <FrameLayout
+        android:id="@+id/comment_metadata"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginTop="8dp"
-        android:gravity="start|center_vertical"
         android:minHeight="32dp"
-        android:textColor="?attr/colorOnSurface"
         app:layout_constraintEnd_toStartOf="@+id/comment_actions"
         app:layout_constraintStart_toEndOf="@id/propic"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.theskyc.nreader.components.views.CommentMetadataLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/comment_header"
+                style="@style/TextAppearance.Material3.TitleSmall"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:id="@+id/comment_date"
+                style="@style/TextAppearance.Material3.BodySmall"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_marginStart="8dp"
+                android:gravity="end"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+        </com.theskyc.nreader.components.views.CommentMetadataLayout>
+    </FrameLayout>
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@id/comment_actions"
@@ -50,7 +73,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:barrierDirection="bottom"
-        app:constraint_referenced_ids="propic,comment_header" />
+        app:constraint_referenced_ids="propic,comment_metadata" />
 
     <TextView
         android:id="@+id/body"
