@@ -2,6 +2,8 @@ package com.theskyc.nreader.async.database;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -86,7 +88,7 @@ public class HistoryMetadataTest {
     }
 
     @Test
-    public void parcelledDetailsRepairLegacyMetadataAndPersistAcrossDatabaseReopen() throws Exception {
+    public void parcelledDetailsAndScopedCacheRepairLegacyMetadata() throws Exception {
         Application context = RuntimeEnvironment.getApplication();
         context.deleteDatabase("Entries.db");
         Global.initFromShared(context);
@@ -113,9 +115,29 @@ public class HistoryMetadataTest {
                 gallery.writeToParcel(parcel, 0);
                 parcel.setDataPosition(0);
                 SimpleGallery snapshot = Gallery.CREATOR.createFromParcel(parcel).toSimpleGallery();
-                assertTrue(Queries.HistoryTable.updateMetadata(snapshot, Queries.HistoryTable.generation(), openedAt));
+                assertEquals("Artist", snapshot.getTags().getTag(TagType.ARTIST, 0).getName());
+                assertEquals("Circle", snapshot.getTags().getTag(TagType.GROUP, 0).getName());
+                assertEquals(Language.CHINESE, snapshot.getLanguage());
             } finally {
                 parcel.recycle();
+            }
+            String source = "https://history.example";
+            GalleryDetailCacheStore.Request write = GalleryDetailCacheStore.beginRequest(source, null, shell.getId());
+            try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(context)) {
+                try {
+                    assertTrue(store.save(write, detail, System.currentTimeMillis()));
+                } finally {
+                    GalleryDetailCacheStore.finishRequest(write);
+                }
+                SimpleGallery oldRow = Queries.HistoryTable.getHistory().get(0);
+                assertTrue(oldRow.needsHistoryMetadata());
+                assertNull(HistoryMetadata.cached(context, oldRow, "https://other.example"));
+                HistoryMetadata.CachedResult cached = HistoryMetadata.cached(context, oldRow, source);
+                assertNotNull(cached);
+                assertTrue(cached.current.getAsBoolean());
+                assertTrue(Queries.HistoryTable.updateMetadata(cached.metadata, Queries.HistoryTable.generation(), openedAt));
+                store.clearAll(GalleryDetailCacheStore.markClearPending());
+                assertNull(HistoryMetadata.cached(context, oldRow, source));
             }
         }
         try (DatabaseHelper reopened = new DatabaseHelper(context)) {
