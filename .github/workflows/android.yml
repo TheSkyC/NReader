@@ -229,7 +229,7 @@ jobs:
                 timeout-minutes: 55
                 run: |
                     python3 scripts/retry_gradle_maven_central.py \
-                        ./gradlew --no-daemon --console plain -PnreaderReuseUnitTestJvm=true \
+                        ./gradlew --daemon --console plain -PnreaderReuseUnitTestJvm=true \
                         :app:test${{ matrix.flavor }}DebugUnitTest
 
             -   name: Upload test results
@@ -248,7 +248,7 @@ jobs:
                 timeout-minutes: 10
                 run: |
                     python3 scripts/retry_gradle_maven_central.py \
-                        ./gradlew --no-daemon --console plain \
+                        ./gradlew --daemon --console plain \
                         -PnreaderTagCatalogManifestUrl=https://feed.example/tags/manifest-v2.json \
                         :app:test${{ matrix.flavor }}DebugUnitTest \
                         --tests 'com.theskyc.nreader.TranslationFailureDialogTest.missingTagsWithCatalogSourceOffersAnUpdateCheck'
@@ -283,7 +283,7 @@ jobs:
                 if: ${{ !cancelled() && (steps.debug_unit_tests.outcome == 'success' || steps.debug_unit_tests.outcome == 'failure') }}
                 run: |
                     python3 scripts/retry_gradle_maven_central.py \
-                        ./gradlew --no-daemon --console plain :app:lint${{ matrix.flavor }}Debug
+                        ./gradlew --daemon --console plain :app:lint${{ matrix.flavor }}Debug
 
             -   name: Upload lint reports
                 if: ${{ !cancelled() }}
