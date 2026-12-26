@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,6 +17,7 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
@@ -23,6 +25,7 @@ import androidx.core.widget.TextViewCompat;
 import androidx.lifecycle.Observer;
 
 import com.google.android.material.progressindicator.CircularProgressIndicator;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -82,6 +85,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     private GalleryDownloaderV2 task;
     private GalleryState state;
     private List<Tag> creditTags = Collections.emptyList();
+    private Map<Integer, String> creditTranslations = Collections.emptyMap();
     private Future<?> creditLookup;
     private long creditRequest;
     private int id;
@@ -268,11 +272,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
             : gallery != null && gallery.hasGalleryData() ? gallery.getGalleryData().getTags() : null;
         creditTags = namedCredits(tags, TagType.ARTIST);
         if (creditTags.isEmpty()) creditTags = namedCredits(tags, TagType.GROUP);
-        if (sameGallery) {
-            author.setVisibility(showTitles && author.length() > 0 ? View.VISIBLE : View.INVISIBLE);
-        } else {
-            setAuthor("", false);
-        }
+        if (!sameGallery) creditTranslations = Collections.emptyMap();
+        renderAuthor(creditTranslations);
         loadCreditTranslations();
     }
 
@@ -292,6 +293,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
             if (tag.getId() > 0) ids.add(tag.getId());
         }
         if (ids.isEmpty()) {
+            creditTranslations = Collections.emptyMap();
             renderAuthor(Collections.emptyMap());
             return;
         }
@@ -310,6 +312,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
             main.post(() -> {
                 if (requested == creditRequest) {
                     creditLookup = null;
+                    creditTranslations = result;
                     renderAuthor(result);
                 }
             });
@@ -325,16 +328,57 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     }
 
     private void renderAuthor(Map<Integer, String> translations) {
+        boolean hasCredit = !creditTags.isEmpty();
+        boolean group = hasCredit && TagType.GROUP.equals(creditTags.get(0).getType());
         Set<String> labels = new LinkedHashSet<>();
+        List<String> choices = new ArrayList<>();
         for (Tag tag : creditTags) {
-            labels.add(TagLabel.format(author, tag.getName().trim(), translations.get(tag.getId())));
+            String label = TagLabel.format(author, tag.getName().trim(), translations.get(tag.getId()));
+            choices.add(label);
+            labels.add(label);
         }
-        String names = TextUtils.join(", ", labels);
-        setAuthor(names, !names.isEmpty() && creditTags.get(0).getType() == TagType.GROUP);
+        boolean visible = Global.showTitles();
+        String names = hasCredit ? TextUtils.join(", ", labels)
+            : author.getResources().getString(R.string.unknown);
+        setAuthor(names, group, visible);
+        ViewCompat.removeAccessibilityAction(author, AccessibilityNodeInfoCompat.ACTION_CLICK);
+        List<Tag> selected = creditTags;
+        int actionLabel = group ? R.string.cover_search_group : R.string.cover_search_artist;
+        author.setOnClickListener(hasCredit && visible ? view -> openCredit(selected, choices, actionLabel) : null);
+        author.setClickable(hasCredit && visible);
+        author.setFocusable(hasCredit && visible);
+        author.setPaintFlags(hasCredit && visible ? author.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG
+            : author.getPaintFlags() & ~Paint.UNDERLINE_TEXT_FLAG);
+        if (hasCredit && visible) {
+            ViewCompat.replaceAccessibilityAction(author,
+                AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+                author.getResources().getString(actionLabel), (view, args) -> author.performClick());
+        }
     }
 
-    private void setAuthor(String names, boolean group) {
-        boolean visible = !names.isEmpty();
+    private void openCredit(List<Tag> selected, List<String> choices, int title) {
+        if (selected != creditTags || !Global.showTitles()) return;
+        if (selected.size() == 1) {
+            TagActionMenu.viewResults(author, selected.get(0));
+            return;
+        }
+        CharSequence[] rows = new CharSequence[selected.size()];
+        for (int index = 0; index < rows.length; index++) {
+            String label = choices.get(index);
+            String canonical = selected.get(index).getName().trim();
+            rows[index] = Collections.frequency(choices, label) > 1 && !label.equals(canonical)
+                ? author.getResources().getString(R.string.tag_translation_display_pair, label, canonical) : label;
+        }
+        new MaterialAlertDialogBuilder(author.getContext())
+            .setTitle(title)
+            .setItems(rows, (dialog, index) -> {
+                if (selected == creditTags) TagActionMenu.viewResults(author, selected.get(index));
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .show();
+    }
+
+    private void setAuthor(String names, boolean group, boolean visible) {
         if (!TextUtils.equals(author.getText(), names)) author.setText(names);
         if (group != (author.getCompoundDrawablesRelative()[0] != null)) {
             TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(author,
@@ -346,8 +390,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
             author.setContentDescription(description);
             author.setTooltipText(description);
         }
-        // Keep the language flag and neighboring cards aligned when credits are absent.
-        author.setVisibility(visible && Global.showTitles() ? View.VISIBLE : View.INVISIBLE);
+        author.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void refresh() {

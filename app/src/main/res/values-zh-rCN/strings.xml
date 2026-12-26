@@ -659,6 +659,8 @@
     <string name="list_wide_columns">宽窗口列数</string>
     <string name="list_columns_summary">根据可用宽度和字体大小自动调整；仅宽窗口支持 4 列。</string>
     <string name="cover_group_credit">社团：%1$s</string>
+    <string name="cover_search_artist">按作者搜索</string>
+    <string name="cover_search_group">按社团搜索</string>
     <string name="restore_snapshot_checking">正在检查恢复快照…</string>
     <string name="online_blacklist_update_error">无法更新在线屏蔽列表，请重试。</string>
     <string name="online_blacklist_refresh">刷新</string>

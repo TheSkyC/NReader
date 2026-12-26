@@ -182,7 +182,7 @@ public class GalleryStateBadgeTest {
         GalleryStateBadge badge = new GalleryStateBadge(card);
         TextView author = card.findViewById(R.id.gallery_author);
         badge.bind(online);
-        assertEmptyCredit(author);
+        assertEquals("Artist A, Artist B", author.getText().toString());
         awaitCredit(author, "Artist A, Artist B");
 
         String artistTranslation = "\u753b\u5e08\u7532";
@@ -198,11 +198,11 @@ public class GalleryStateBadgeTest {
 
         online.getTags().addTag(creditTag(501004, TagType.ARTIST, "Artist C"));
         badge.bind(online);
-        assertEquals(artistTranslation + ", Artist B", author.getText().toString());
+        assertEquals(artistTranslation + ", Artist B, Artist C", author.getText().toString());
         awaitCredit(author, artistTranslation + ", Artist B, Artist C");
 
         badge.bind(local);
-        assertEmptyCredit(author);
+        assertEquals("Circle A", author.getText().toString());
         awaitCredit(author, groupTranslation);
         assertNotNull(author.getCompoundDrawablesRelative()[0]);
         assertEquals(activity.getString(R.string.cover_group_credit, groupTranslation),
@@ -257,11 +257,10 @@ public class GalleryStateBadgeTest {
     }
 
     private static void assertEmptyCredit(TextView author) {
-        assertEquals("", author.getText().toString());
-        assertEquals(View.INVISIBLE, author.getVisibility());
+        assertEquals(author.getContext().getString(R.string.unknown), author.getText().toString());
+        assertEquals(View.VISIBLE, author.getVisibility());
+        assertFalse(author.isClickable());
         assertNull(author.getCompoundDrawablesRelative()[0]);
-        assertNull(author.getContentDescription());
-        assertNull(author.getTooltipText());
     }
 
     private static void awaitCredit(TextView author, String expected) throws InterruptedException {
