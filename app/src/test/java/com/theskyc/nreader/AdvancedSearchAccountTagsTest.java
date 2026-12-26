@@ -12,19 +12,26 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
+import com.theskyc.nreader.adapters.HistoryAdapter;
 import com.theskyc.nreader.api.InspectorV3;
+import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.SearchHistoryStore;
 import com.theskyc.nreader.async.database.SearchPlanStore;
+import com.theskyc.nreader.components.classes.SearchHistoryEntry;
 import com.theskyc.nreader.components.widgets.ChipTag;
 import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
@@ -43,6 +50,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowActivity;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -61,6 +69,7 @@ import okhttp3.Protocol;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -136,6 +145,75 @@ public class AdvancedSearchAccountTagsTest {
             awaitSearch(activity);
             assertEquals(1, queries.size());
             assertManualOnly(queries.get(0));
+        }
+    }
+
+    @Test public void tappingPlainHistoryOpensResultsAndBackReturnsToHistory() throws Exception {
+        SearchHistoryStore.record(SearchHistoryEntry.legacy("older fixture", 1));
+        SearchHistoryStore.record(SearchHistoryEntry.legacy("newer fixture", 2));
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            tapHistoryRow(activity, 1, 2);
+            Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(intent);
+            assertEquals(MainActivity.class.getName(), intent.getComponent().getClassName());
+            assertFalse(activity.isFinishing());
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+            try (ActivityController<MainActivity> results = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                awaitSearch(results.get());
+                assertEquals(Collections.singletonList("older fixture"), queries);
+            }
+            RecyclerView history = activity.findViewById(R.id.recycler);
+            HistoryAdapter adapter = (HistoryAdapter) history.getAdapter();
+            await(() -> {
+                HistoryAdapter.ViewHolder row = adapter.onCreateViewHolder(history, 0);
+                adapter.onBindViewHolder(row, 0);
+                TextView title = row.itemView.findViewById(R.id.text);
+                return "older fixture".contentEquals(title.getText());
+            });
+            assertEquals(2, adapter.getItemCount());
+        }
+    }
+
+    @Test public void tappingAdvancedHistoryKeepsSavedFiltersAndAppliesCurrentAccountRules() throws Exception {
+        int ignoredAccountTagId = 58003;
+        replaceBlacklist(Arrays.asList(
+            new Tag("manual selection", 1, MANUAL_ID, TagType.TAG, TagStatus.DEFAULT),
+            new Tag("automatic selection", 1, AUTOMATIC_ID, TagType.TAG, TagStatus.DEFAULT),
+            new Tag("ignored selection", 1, ignoredAccountTagId, TagType.TAG, TagStatus.DEFAULT)));
+        Tag manual = new Tag("manual selection", 1, MANUAL_ID, TagType.TAG, TagStatus.ACCEPTED);
+        Ranges ranges = new Ranges();
+        ranges.setFromPage(10);
+        ranges.setToPage(20);
+        String sort = SortType.POPULAR_WEEKLY.getUrlAddition();
+        SearchHistoryStore.record(new SearchHistoryEntry(0, "fixture", new ArrayList<>(Collections.singletonList(manual)),
+            ranges, sort, true, true, new int[]{ignoredAccountTagId}, new int[]{MANUAL_ID}, 1));
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            tapHistoryRow(activity, 0, 1);
+            ShadowActivity shadow = Shadows.shadowOf(activity);
+            await(() -> shadow.peekNextStartedActivity() != null);
+            Intent intent = shadow.getNextStartedActivity();
+            assertEquals(MainActivity.class.getName(), intent.getComponent().getClassName());
+            assertFalse(activity.isFinishing());
+            String prefix = app.getPackageName();
+            ArrayList<Tag> portable = intent.getParcelableArrayListExtra(prefix + ".TAGS");
+            assertEquals(Collections.singletonList(manual), portable);
+            assertEquals(TagStatus.ACCEPTED, portable.get(0).getStatus());
+            assertArrayEquals(new int[]{ignoredAccountTagId}, intent.getIntArrayExtra(prefix + SearchActivity.MANUAL_TAG_IDS_EXTRA));
+            assertArrayEquals(new int[]{MANUAL_ID}, intent.getIntArrayExtra(prefix + SearchActivity.LOCAL_RULE_IDS_EXTRA));
+            try (ActivityController<MainActivity> results = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                assertEquals(SortType.POPULAR_WEEKLY, awaitSearch(results.get()).getSortType());
+                assertEquals(1, queries.size());
+                String query = queries.get(0);
+                assertTrue(query.contains("fixture"));
+                assertTrue(query.contains("tag:\"manual selection\""));
+                assertFalse(query.contains("-tag:\"manual selection\""));
+                assertTrue(query.contains("-tag:\"automatic selection\""));
+                assertFalse(query.contains("ignored selection"));
+                assertTrue(query.contains("pages:>=10"));
+                assertTrue(query.contains("pages:<=20"));
+            }
         }
     }
 
@@ -606,6 +684,15 @@ public class AdvancedSearchAccountTagsTest {
             Thread.sleep(20);
         }
         throw new AssertionError("Search form did not apply the blacklist revision");
+    }
+
+    private static void tapHistoryRow(SearchActivity activity, int position, int expectedCount) throws InterruptedException {
+        RecyclerView history = activity.findViewById(R.id.recycler);
+        HistoryAdapter adapter = (HistoryAdapter) history.getAdapter();
+        await(() -> adapter.getItemCount() == expectedCount);
+        HistoryAdapter.ViewHolder row = adapter.onCreateViewHolder(history, 0);
+        adapter.onBindViewHolder(row, position);
+        assertTrue(row.itemView.findViewById(R.id.master_layout).performClick());
     }
 
     private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {

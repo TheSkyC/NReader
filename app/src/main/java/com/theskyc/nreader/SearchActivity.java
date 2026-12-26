@@ -81,6 +81,7 @@ import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -169,7 +170,6 @@ public class SearchActivity extends GeneralActivity {
     static final String LOCAL_RULE_IDS_EXTRA = ".SEARCH_LOCAL_RULE_IDS";
     private static final String EDIT_SEARCH_EXTRA = ".SEARCH_EDIT";
     private static final String USE_ACCOUNT_RULES_EXTRA = ".SEARCH_USE_ACCOUNT_RULES";
-    private static final String HISTORY_AUTO_SUBMIT_EXTRA = ".SEARCH_HISTORY_AUTO_SUBMIT";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
     private Ranges ranges = new Ranges();
@@ -196,6 +196,7 @@ public class SearchActivity extends GeneralActivity {
     private InlineSearchBar searchBar;
     private boolean restoreSearchExpanded;
     private HistoryAdapter adapter;
+    private int historyReplayGeneration;
     private boolean advanced = false;
     private Ranges.TimeUnit temporaryUnit;
     private InputMethodManager inputMethodManager;
@@ -236,15 +237,67 @@ public class SearchActivity extends GeneralActivity {
             .putExtra(prefix + USE_ACCOUNT_RULES_EXTRA, useAccountRules);
     }
 
-    public static Intent historyIntent(Context context, SearchHistoryEntry entry, boolean submit) {
+    public static Intent historyEditorIntent(Context context, SearchHistoryEntry entry) {
         String prefix = context.getPackageName();
         Intent intent = editorIntent(context, entry.getQuery(), entry.getTags(), entry.getRanges(),
             SortType.findFromAddition(entry.getSort()), entry.usesAccountRules());
         intent.putExtra(prefix + MANUAL_TAG_IDS_EXTRA, entry.getManualTagIds());
         intent.putExtra(prefix + LOCAL_RULE_IDS_EXTRA, entry.getLocalRuleIds());
         intent.putExtra(prefix + FOCUS_SEARCH_EXTRA, true);
-        if (submit) intent.putExtra(context.getPackageName() + HISTORY_AUTO_SUBMIT_EXTRA, true);
         return intent;
+    }
+
+    public void replayHistory(SearchHistoryEntry entry) {
+        if (isFinishing() || !validateSearchRanges(entry.getRanges())) return;
+        int generation = ++historyReplayGeneration;
+        Login.OnlineTagScope scope = entry.usesAccountRules() ? Login.currentOnlineTagScope() : null;
+        if (scope == null) {
+            if (entry.usesAccountRules() && Login.wantsAccountTag()) {
+                showAccountRulesUnavailable(() -> launchHistorySearch(entry, null, Collections.emptyList()));
+            } else {
+                launchHistorySearch(entry, null, Collections.emptyList());
+            }
+            return;
+        }
+        tagLoader.execute(() -> {
+            List<Tag> automatic = readHistoryAccountTags(entry);
+            runOnUiThread(() -> {
+                if (generation != historyReplayGeneration || isFinishing() || isDestroyed()) return;
+                if (automatic == null || !scope.isCurrent()) {
+                    showAccountRulesUnavailable(() -> launchHistorySearch(entry, null, Collections.emptyList()));
+                } else {
+                    launchHistorySearch(entry, scope, automatic);
+                }
+            });
+        });
+    }
+
+    @Nullable
+    private List<Tag> readHistoryAccountTags(SearchHistoryEntry entry) {
+        int[] manualIds = entry.getManualTagIds();
+        Set<Tag> selected = new HashSet<>(entry.getTags());
+        try {
+            List<Tag> automatic = Queries.TagTable.getAllOnlineBlacklisted();
+            automatic.removeIf(tag -> Arrays.binarySearch(manualIds, tag.getId()) >= 0 || selected.contains(tag));
+            return automatic;
+        } catch (SQLiteException error) {
+            LogUtility.w("Unable to load account rules for search history", error);
+            return null;
+        }
+    }
+
+    private void launchHistorySearch(SearchHistoryEntry saved, @Nullable Login.OnlineTagScope scope,
+                                     List<Tag> automatic) {
+        SearchHistoryEntry submitted = new SearchHistoryEntry(saved.getId(), saved.getQuery().trim(),
+            saved.getTags(), saved.getRanges(), SortType.findFromAddition(saved.getSort()).getUrlAddition(),
+            saved.usesAccountRules(), !automatic.isEmpty(),
+            saved.getManualTagIds(), saved.getLocalRuleIds(), System.currentTimeMillis());
+        if (Global.isKeepHistory()) {
+            SearchHistoryStore.record(submitted);
+            adapter.refresh();
+        }
+        // A saved search supplies its own filters, even when the selection is empty.
+        launchSearch(submitted, true, scope, automatic);
     }
 
     public void setQuery(String str, boolean submit) {
@@ -458,6 +511,12 @@ public class SearchActivity extends GeneralActivity {
         if (groupsPopulated) loadCandidates(candidateType);
     }
 
+    @Override
+    protected void onPause() {
+        historyReplayGeneration++;
+        super.onPause();
+    }
+
     private void setSearchText(String query) {
         searchBar.setQuery(query);
     }
@@ -508,70 +567,79 @@ public class SearchActivity extends GeneralActivity {
     private void submitSearch(String query, boolean withoutOnlineTags) {
         if (isResolvingTagEntry() || (!groupsPopulated && (advanced || filtersVisible))) return;
         if ((advanced || filtersVisible || withoutOnlineTags)
-            && (ranges.hasConflictingPageBounds() || ranges.hasConflictingUploadBounds())) {
-            new MaterialAlertDialogBuilder(this)
-                .setMessage(ranges.hasConflictingPageBounds()
-                    ? R.string.search_page_range_conflict : R.string.search_upload_range_conflict)
-                .setPositiveButton(R.string.ok, null)
-                .show();
-            return;
-        }
+            && !validateSearchRanges(ranges)) return;
         removeStaleOnlineTags();
         Login.OnlineTagScope scope = withoutOnlineTags || !useAccountRules ? null
             : Login.currentOnlineTagScope(onlineChipsIdentity, onlineChipsRevision);
         if (useAccountRules && !withoutOnlineTags && scope == null && Login.wantsAccountTag()) {
-            new MaterialAlertDialogBuilder(this)
-                .setMessage(R.string.online_blacklist_search_unavailable)
-                .setPositiveButton(R.string.online_blacklist_refresh, (dialog, which) -> loadOnlineSearchTags())
-                .setNegativeButton(R.string.online_blacklist_search_without, (dialog, which) -> submitSearch(query, true))
-                .setNeutralButton(R.string.cancel, null).show();
+            showAccountRulesUnavailable(() -> submitSearch(query, true));
             return;
         }
         boolean useAdvanced = withoutOnlineTags || advanced || filtersVisible || (scope != null
             && (!onlineChips.isEmpty() || !onlineMergedChips.isEmpty()));
         ArrayList<Tag> historyTags = useAdvanced ? captureSearchTags() : new ArrayList<>();
+        ArrayList<Tag> automatic = new ArrayList<>();
+        if (scope != null) {
+            for (ChipTag chip : tags) {
+                Tag tag = chip.getTag();
+                if (tag.getStatus() != TagStatus.DEFAULT
+                    && (onlineChips.contains(chip) || onlineMergedChips.contains(chip))) automatic.add(tag);
+            }
+        }
         boolean changedSort = !Objects.equals(sortType.getUrlAddition(), Global.getSortType().getUrlAddition());
-        boolean activeAccountRules = scope != null && (!onlineChips.isEmpty() || !onlineMergedChips.isEmpty());
+        boolean activeAccountRules = !automatic.isEmpty();
+        SearchHistoryEntry entry = new SearchHistoryEntry(0, query, historyTags, ranges,
+            sortType.getUrlAddition(), useAccountRules, activeAccountRules,
+            manualTagDecisions.stream().mapToInt(Integer::intValue).toArray(),
+            localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray(), System.currentTimeMillis());
         if (Global.isKeepHistory() && (!query.isEmpty() || !historyTags.isEmpty() || !ranges.isDefault() || changedSort
             || activeAccountRules || withoutOnlineTags)) {
-            SearchHistoryEntry entry = new SearchHistoryEntry(0, query, historyTags, ranges,
-                sortType.getUrlAddition(), useAccountRules, activeAccountRules,
-                manualTagDecisions.stream().mapToInt(Integer::intValue).toArray(),
-                localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray(), System.currentTimeMillis());
             SearchHistoryStore.record(entry);
             adapter.refresh();
         }
+        launchSearch(entry, useAdvanced, scope, automatic);
+        finish();
+    }
+
+    private boolean validateSearchRanges(Ranges searchRanges) {
+        if (!searchRanges.hasConflictingPageBounds() && !searchRanges.hasConflictingUploadBounds()) return true;
+        new MaterialAlertDialogBuilder(this)
+            .setMessage(searchRanges.hasConflictingPageBounds()
+                ? R.string.search_page_range_conflict : R.string.search_upload_range_conflict)
+            .setPositiveButton(R.string.ok, null).show();
+        return false;
+    }
+
+    private void showAccountRulesUnavailable(Runnable searchWithoutOnlineTags) {
+        new MaterialAlertDialogBuilder(this)
+            .setMessage(R.string.online_blacklist_search_unavailable)
+            .setPositiveButton(R.string.online_blacklist_refresh, (dialog, which) -> loadOnlineSearchTags())
+            .setNegativeButton(R.string.online_blacklist_search_without, (dialog, which) -> searchWithoutOnlineTags.run())
+            .setNeutralButton(R.string.cancel, null).show();
+    }
+
+    private void launchSearch(SearchHistoryEntry entry, boolean useAdvanced, @Nullable Login.OnlineTagScope scope,
+                              List<Tag> automatic) {
+        String prefix = getPackageName();
         Intent intent = new Intent(this, MainActivity.class);
-        intent.putExtra(getPackageName() + ".SEARCHMODE", true);
-        intent.putExtra(getPackageName() + SEARCH_SUBMITTED_EXTRA, true);
-        intent.putExtra(getPackageName() + ".QUERY", query);
-        intent.putExtra(getPackageName() + SORT_EXTRA, sortType.getUrlAddition());
-        intent.putExtra(getPackageName() + MANUAL_TAG_IDS_EXTRA,
-            manualTagDecisions.stream().mapToInt(Integer::intValue).toArray());
-        intent.putExtra(getPackageName() + LOCAL_RULE_IDS_EXTRA,
-            localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray());
-        intent.putExtra(getPackageName() + ".ADVANCED", useAdvanced);
-        ArrayList<Tag> automatic = new ArrayList<>();
+        intent.putExtra(prefix + ".SEARCHMODE", true);
+        intent.putExtra(prefix + SEARCH_SUBMITTED_EXTRA, true);
+        intent.putExtra(prefix + ".QUERY", entry.getQuery());
+        intent.putExtra(prefix + SORT_EXTRA, SortType.findFromAddition(entry.getSort()).getUrlAddition());
+        intent.putExtra(prefix + MANUAL_TAG_IDS_EXTRA, entry.getManualTagIds());
+        intent.putExtra(prefix + LOCAL_RULE_IDS_EXTRA, entry.getLocalRuleIds());
+        intent.putExtra(prefix + ".ADVANCED", useAdvanced);
         if (useAdvanced) {
-            ArrayList<Tag> selected = new ArrayList<>(tags.size());
-            for (ChipTag chip : tags) {
-                Tag tag = chip.getTag();
-                if (tag.getStatus() == TagStatus.DEFAULT) continue;
-                if (onlineChips.contains(chip) || onlineMergedChips.contains(chip)) {
-                    if (scope != null) automatic.add(tag);
-                } else selected.add(tag);
-            }
-            intent.putParcelableArrayListExtra(getPackageName() + ".TAGS", selected);
-            intent.putExtra(getPackageName() + ".RANGES", ranges);
+            intent.putParcelableArrayListExtra(prefix + ".TAGS", entry.getTags());
+            intent.putExtra(prefix + ".RANGES", entry.getRanges());
         }
         if (scope != null) {
-            intent.putExtra(getPackageName() + ACCOUNT_TAGS_EXPECTED_EXTRA, true);
+            intent.putExtra(prefix + ACCOUNT_TAGS_EXPECTED_EXTRA, true);
             Bundle account = new Bundle();
-            account.putBinder(getPackageName() + ACCOUNT_TAGS_EXTRA, new AccountSearchTags(scope, automatic));
+            account.putBinder(prefix + ACCOUNT_TAGS_EXTRA, new AccountSearchTags(scope, automatic));
             intent.putExtras(account);
         }
         startActivity(intent);
-        finish();
     }
 
     private void loadOnlineSearchTags() {
@@ -917,10 +985,6 @@ public class SearchActivity extends GeneralActivity {
                 updateFilterSummary();
                 refreshTagLabels();
                 scheduleCandidatePreload();
-                if (getIntent().getBooleanExtra(getPackageName() + HISTORY_AUTO_SUBMIT_EXTRA, false)) {
-                    getIntent().removeExtra(getPackageName() + HISTORY_AUTO_SUBMIT_EXTRA);
-                    searchBar.post(() -> submitSearch(searchBar.getQuery().toString().trim(), false));
-                }
                 if (restoredScrollY != 0) {
                     NestedScrollView scroll = findViewById(R.id.groups);
                     scroll.post(() -> scroll.scrollTo(0, restoredScrollY));

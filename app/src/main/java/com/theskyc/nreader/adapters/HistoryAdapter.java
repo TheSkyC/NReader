@@ -70,7 +70,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         List<String> conditions = createSummaryParts(holder.summary, historyEntry);
         holder.summary.setConditions(conditions);
         holder.summary.setVisibility(conditions.isEmpty() ? View.GONE : View.VISIBLE);
-        holder.master.setOnClickListener(v -> context.startActivity(SearchActivity.historyIntent(context, historyEntry, true)));
+        holder.master.setOnClickListener(v -> context.replayHistory(historyEntry));
         ContextActionMenu.clear(holder.imageButton);
         holder.imageButton.setOnClickListener(v -> showActions(v, historyEntry, null));
         ContextActionMenu.bindLongPress(holder.master, R.string.options,
@@ -85,7 +85,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     private void showActions(View anchor, SearchHistoryEntry entry, Float touchX) {
         new ContextActionMenu(anchor, getTitle(entry), touchX)
             .action(R.string.context_edit_search,
-                () -> context.startActivity(SearchActivity.historyIntent(context, entry, false)))
+                () -> context.startActivity(entry.editorIntent(context)))
             .action(R.string.context_copy_search, () -> {
                 String copy = entry.getQuery();
                 if (copy.isEmpty()) {

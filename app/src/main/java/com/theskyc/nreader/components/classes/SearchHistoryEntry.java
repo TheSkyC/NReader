@@ -95,7 +95,7 @@ public final class SearchHistoryEntry {
     }
 
     public Intent editorIntent(Context context) {
-        return SearchActivity.historyIntent(context, this, false);
+        return SearchActivity.historyEditorIntent(context, this);
     }
 
     public String toJson() {

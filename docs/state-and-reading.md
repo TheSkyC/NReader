@@ -8,7 +8,10 @@ Short saved-search and search-history menus share their overflow and long-press
 actions. They anchor inside visible window bounds when all wrapping rows fit,
 otherwise they use a scrollable sheet. Rebinding, scrolling the anchor, or
 stopping its host dismisses the menu. Opening-touch release does not select a row.
-Search history keeps Edit before searching, Copy search text, and Delete in that
+Tapping a search-history row opens results directly using the saved query, tags,
+ranges, and sort order. When the saved search uses account rules, replay uses the
+active account's current rules and preserves the saved manual choices.
+The row menu keeps Edit before searching, Copy search text, and Delete in that
 order. The menu title matches the history row title, even without search text.
 Advanced history rows show a single line of localized filter conditions and
 count any conditions that do not fit. New records keep tags in the order
