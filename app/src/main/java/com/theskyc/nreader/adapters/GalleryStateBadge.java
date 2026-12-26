@@ -93,8 +93,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     private boolean onlineFavoritePending;
     private Boolean onlineFavoriteState;
     private String onlineFavoriteIdentity;
-    private boolean compactProgressStyle;
-    private boolean progressStyleInitialized;
+    private boolean compactCoverLabelStyle;
+    private boolean coverLabelStyleInitialized;
     private boolean onlinePrimaryStyle;
     private final DownloadObserver observer = new DownloadObserver() {
         private void update(GalleryDownloaderV2 downloader) {
@@ -175,12 +175,16 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         float badgeOffset = ((onlinePrimaryStyle ? compactBadge : compact) ? 6 : 9) * density;
         onlineFavorite.setTranslationX(badgeOffset);
         onlineFavorite.setTranslationY(badgeOffset);
-        if (progressStyleInitialized && compact == compactProgressStyle) return;
-        progressStyleInitialized = true;
-        compactProgressStyle = compact;
+        if (coverLabelStyleInitialized && compact == compactCoverLabelStyle) return;
+        coverLabelStyleInitialized = true;
+        compactCoverLabelStyle = compact;
         int horizontal = Math.round((compact ? 4 : 6) * density);
         int vertical = Math.round((compact ? 2 : 3) * density);
-        progress.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 10 : 11);
+        int textSize = compact ? 10 : 11;
+        customStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        customStatus.setPaddingRelative(customStatus.getPaddingStart(), vertical,
+            customStatus.getPaddingEnd(), vertical);
+        progress.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
         progress.setPaddingRelative(horizontal, vertical, horizontal, vertical);
     }
 

@@ -462,6 +462,8 @@ two-column lists keep their existing centered glyphs, 48dp targets and 36dp ring
 API list cards retain `num_pages`, including their in-app Parcelable transfer;
 legacy history without a known total continues to show `page/?` when started.
 Custom status names appear at the top of the cover with their own label color.
+The status and page badges share the height required by the taller label.
+Both scale with the system font size and use tighter spacing on narrow cards.
 Favorite controls toggle local favorites and offer Undo after removal. A gallery
 with a positive site ID, including a downloaded gallery, can also use online
 favorites with a validated API key. The secondary icon appears at the lower right

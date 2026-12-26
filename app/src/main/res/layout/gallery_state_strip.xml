@@ -7,27 +7,58 @@
     android:layout_height="match_parent"
     android:visibility="invisible">
 
-    <TextView
-        android:id="@+id/gallery_custom_status"
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginTop="8dp"
-        android:layout_marginEnd="6dp"
-        android:ellipsize="end"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:paddingStart="7dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="7dp"
-        android:paddingBottom="4dp"
-        android:textAppearance="?attr/textAppearanceLabelSmall"
-        android:visibility="gone"
-        app:layout_constraintWidth_max="wrap"
-        app:layout_constraintHorizontal_bias="0"
-        app:layout_constraintEnd_toStartOf="@id/gallery_reading_progress"
+        android:layout_marginEnd="8dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:paddingEnd="6dp">
+
+            <TextView
+                android:id="@+id/gallery_custom_status"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="7dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="7dp"
+                android:paddingBottom="4dp"
+                android:textAppearance="?attr/textAppearanceLabelSmall"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/gallery_reading_progress"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:minWidth="36dp"
+            android:background="@drawable/gallery_cover_badge"
+            android:paddingStart="7dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textColor="@color/theme_on_image_overlay"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/gallery_favorite"
@@ -55,32 +86,6 @@
         app:layout_constraintBottom_toBottomOf="@id/gallery_favorite"
         app:srcCompat="@drawable/ic_star_border"
         app:tint="@color/cover_unknown" />
-
-    <TextView
-        android:id="@+id/gallery_reading_progress"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="8dp"
-        android:minWidth="36dp"
-        android:background="@drawable/gallery_cover_badge"
-        android:paddingStart="7dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="7dp"
-        android:paddingBottom="4dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:textAppearance="?attr/textAppearanceLabelSmall"
-        android:textColor="@color/theme_on_image_overlay"
-        android:visibility="gone"
-        app:layout_constrainedWidth="true"
-        app:layout_constraintWidth_max="wrap"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintHorizontal_bias="1"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/gallery_local_files"

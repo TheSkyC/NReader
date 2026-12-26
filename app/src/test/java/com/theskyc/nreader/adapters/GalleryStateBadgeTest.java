@@ -388,6 +388,8 @@ public class GalleryStateBadgeTest {
         activity.setContentView(card);
         Queries.ReadingProgressTable.insert(114, new ReadingPosition(9999, 0));
         database.getWritableDatabase().execSQL("INSERT INTO Favorite VALUES (114, 1)");
+        database.getWritableDatabase().execSQL("INSERT INTO Status VALUES ('Reading later', 12345)");
+        database.getWritableDatabase().execSQL("INSERT INTO StatusManga VALUES (114, 'Reading later', 1)");
         new GalleryStateBadge(card).bind(gallery(114, "{\"num_pages\":10000}"));
         awaitProgress(card, "9999/10000");
         int width = Math.round(104 * activity.getResources().getDisplayMetrics().density);
@@ -407,6 +409,11 @@ public class GalleryStateBadgeTest {
             assertTrue(child.getBottom() <= strip.getHeight());
         }
         TextView progress = card.findViewById(R.id.gallery_reading_progress);
+        TextView status = card.findViewById(R.id.gallery_custom_status);
+        assertEquals(View.VISIBLE, status.getVisibility());
+        assertEquals(progress.getTop(), status.getTop());
+        assertEquals(progress.getHeight(), status.getHeight());
+        assertTrue(status.getRight() <= progress.getLeft());
         assertEquals(1, progress.getMaxLines());
         assertEquals(15f, progress.getTextSize(), 0f);
         assertTrue(progress.getHeight() <= Math.round(48 * activity.getResources().getDisplayMetrics().density));
@@ -446,6 +453,56 @@ public class GalleryStateBadgeTest {
         assertNull(Queries.ReadingProgressTable.fromId(115));
         TextView title = card.findViewById(R.id.title);
         assertEquals(2, title.getMaxLines());
+    }
+
+    @Test
+    public void topCoverBadgesAlignOnWideCardsAndCanAppearIndependently() throws Exception {
+        View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
+        activity.setContentView(card);
+        GalleryStateBadge badge = new GalleryStateBadge(card);
+        database.getWritableDatabase().execSQL("INSERT INTO Status VALUES ('Reading later', 12345)");
+        database.getWritableDatabase().execSQL("INSERT INTO StatusManga VALUES (116, 'Reading later', 1)");
+        database.getWritableDatabase().execSQL("INSERT INTO StatusManga VALUES (117, 'Reading later', 2)");
+        TextView status = card.findViewById(R.id.gallery_custom_status);
+        TextView progress = card.findViewById(R.id.gallery_reading_progress);
+        String pageTotal = activity.getResources().getQuantityString(R.plurals.page_count_format, 28, 28);
+        int width = Math.round(220 * activity.getResources().getDisplayMetrics().density);
+        int widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY);
+        int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+
+        badge.bind(gallery(116, "{\"num_pages\":28}"));
+        awaitProgress(card, pageTotal);
+        card.measure(widthSpec, heightSpec);
+        card.layout(0, 0, width, card.getMeasuredHeight());
+        int top = status.getTop();
+        int height = status.getHeight();
+        assertEquals(View.VISIBLE, status.getVisibility());
+        assertTrue(height > 0);
+        assertEquals(top, progress.getTop());
+        assertEquals(height, progress.getHeight());
+
+        status.setMinHeight(height + 8);
+        card.measure(widthSpec, heightSpec);
+        card.layout(0, 0, width, card.getMeasuredHeight());
+        assertEquals(height + 8, status.getHeight());
+        assertEquals(status.getHeight(), progress.getHeight());
+        status.setMinHeight(0);
+
+        badge.bind(gallery(117, "{}"));
+        awaitProgress(card, null);
+        card.measure(widthSpec, heightSpec);
+        card.layout(0, 0, width, card.getMeasuredHeight());
+        assertEquals(View.VISIBLE, status.getVisibility());
+        assertEquals(top, status.getTop());
+        assertEquals(height, status.getHeight());
+
+        badge.bind(gallery(118, "{\"num_pages\":28}"));
+        awaitProgress(card, pageTotal);
+        card.measure(widthSpec, heightSpec);
+        card.layout(0, 0, width, card.getMeasuredHeight());
+        assertEquals(View.GONE, status.getVisibility());
+        assertEquals(top, progress.getTop());
+        assertEquals(height, progress.getHeight());
     }
 
     @Test
