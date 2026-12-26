@@ -91,10 +91,12 @@ git diff --check
 ```
 
 CI runs both debug unit-test variants, builds instrumentation APKs, and publishes
-test and lint reports. The full CI unit-test suites run serially and reuse one
-test JVM per flavor. Pass `-PnreaderReuseUnitTestJvm=true` to reproduce that
-worker configuration locally. Robolectric uses the host JVM's security providers
-to keep its sandboxes compatible with the loopback HTTPS tests in the same JVM.
+test and lint reports. Each unit-test job reuses its Gradle daemon for the full
+suite, configured-catalog test, and lint. The full suites run serially and reuse
+one test JVM per flavor. Pass `-PnreaderReuseUnitTestJvm=true` to reproduce that
+test worker configuration locally. Robolectric uses the host JVM's security
+providers to keep its sandboxes compatible with the loopback HTTPS tests in the
+same JVM.
 The build and unit-test jobs have separate Gradle dependency caches. They retry
 Gradle twice on Maven Central HTTP 429 responses, with 30- and 60-second delays.
 CI runs lint for each flavor in its unit-test job so lint can reuse the resolved
