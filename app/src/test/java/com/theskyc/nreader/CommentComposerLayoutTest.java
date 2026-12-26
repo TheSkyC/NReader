@@ -4,8 +4,10 @@ package com.theskyc.nreader;
 import android.app.Application;
 import android.content.res.Configuration;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.CheckedTextView;
 
 import androidx.appcompat.widget.AppCompatEditText;
 
@@ -94,6 +96,30 @@ public class CommentComposerLayoutTest {
             card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
             assertEquals(inputWidth, input.getWidth());
             assertEquals(avatarLeft, avatar.getLeft());
+        }
+    }
+
+    @Test
+    public void accountPickerCentersTheNameAndChoiceIndicatorAlongsideTheAvatar() {
+        CommentActivity activity = Robolectric.buildActivity(CommentActivity.class).get();
+        activity.setTheme(R.style.AppTheme_Material3);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.round(272 * density), View.MeasureSpec.EXACTLY);
+        int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        View row = LayoutInflater.from(activity).inflate(R.layout.item_comment_account, null, false);
+        View avatar = row.findViewById(R.id.comment_account_avatar);
+        CheckedTextView label = row.findViewById(R.id.comment_account_label);
+        label.setChecked(true);
+        for (String name : new String[]{"Reader", "A saved account whose long name can wrap in the picker"}) {
+            label.setText(name);
+            row.measure(widthSpec, heightSpec);
+            row.layout(0, 0, row.getMeasuredWidth(), row.getMeasuredHeight());
+            assertEquals(Gravity.CENTER_VERTICAL, label.getGravity() & Gravity.VERTICAL_GRAVITY_MASK);
+            int avatarCenter = avatar.getTop() + avatar.getHeight() / 2;
+            int labelCenter = label.getTop() + label.getHeight() / 2;
+            int textCenter = label.getTop() + label.getTotalPaddingTop() + label.getLayout().getHeight() / 2;
+            assertEquals("Avatar and choice indicator centers", avatarCenter, labelCenter, 1);
+            assertEquals("Avatar and account name centers", avatarCenter, textCenter, 1);
         }
     }
 

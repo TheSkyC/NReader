@@ -23,5 +23,6 @@
         android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:checkMark="?android:attr/listChoiceIndicatorSingle"
+        android:gravity="start|center_vertical"
         android:textColor="?attr/colorOnSurface" />
 </LinearLayout>
