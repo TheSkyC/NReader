@@ -40,6 +40,14 @@ public final class GalleryDetailRequests {
     }
 
     public static Subscription open(@NonNull Context context, int id, @NonNull Callback callback) {
+        return open(context, id, callback, true);
+    }
+
+    public static Subscription openMetadata(@NonNull Context context, int id, @NonNull Callback callback) {
+        return open(context, id, callback, false);
+    }
+
+    private static Subscription open(Context context, int id, Callback callback, boolean wantsRelated) {
         long identity = AuthStore.identityGeneration();
         Entry entry;
         Subscription subscription;
@@ -50,11 +58,11 @@ public final class GalleryDetailRequests {
                 entry = new Entry(context.getApplicationContext(), key);
                 if (identity >= 0) entries.put(key, entry);
             }
-            subscription = new Subscription(entry, callback);
+            subscription = new Subscription(entry, callback, wantsRelated);
             entry.subscribers.add(subscription);
             if (entry.main == null && entry.cache != null) entry.enqueue(subscription, Stage.CACHE, entry.cache, null);
             if (entry.main != null) entry.enqueue(subscription, Stage.MAIN, entry.main, null);
-            if (entry.related != null) entry.enqueue(subscription, Stage.RELATED, entry.related, null);
+            if (wantsRelated && entry.related != null) entry.enqueue(subscription, Stage.RELATED, entry.related, null);
             if (entry.failure != null) entry.enqueue(subscription, Stage.FAILURE, null, entry.failure);
             if (!entry.started) {
                 entry.started = true;
@@ -68,12 +76,14 @@ public final class GalleryDetailRequests {
     public static final class Subscription {
         private final Entry entry;
         private final Callback callback;
+        private final boolean wantsRelated;
         private final AtomicBoolean active = new AtomicBoolean(true);
         private boolean failed;
 
-        private Subscription(Entry entry, Callback callback) {
+        private Subscription(Entry entry, Callback callback, boolean wantsRelated) {
             this.entry = entry;
             this.callback = callback;
+            this.wantsRelated = wantsRelated;
         }
 
         /** Stops future deliveries where possible; a callback already in progress may finish. */
@@ -162,6 +172,18 @@ public final class GalleryDetailRequests {
             });
             inspector.setGalleryCacheScope(key.baseUrl, this::isCurrent);
             inspector.setDeferredRelatedResponse(items -> publish(Stage.RELATED, snapshot(items), null));
+            inspector.setWantsDeferredRelated(this::needsRelated);
+        }
+
+        boolean needsRelated() {
+            synchronized (lock) {
+                for (Subscription subscriber : subscribers) {
+                    if (subscriber.wantsRelated) return true;
+                }
+                // A later detail subscriber needs an entry that can still deliver related galleries.
+                entries.remove(key, this);
+                return false;
+            }
         }
 
         void failWithoutStarting() {
@@ -175,7 +197,9 @@ public final class GalleryDetailRequests {
                 if (stage == Stage.MAIN) main = data;
                 if (stage == Stage.RELATED) related = data;
                 if (stage == Stage.FAILURE) failure = error;
-                for (Subscription subscriber : subscribers) enqueue(subscriber, stage, data, error);
+                for (Subscription subscriber : subscribers) {
+                    if (stage != Stage.RELATED || subscriber.wantsRelated) enqueue(subscriber, stage, data, error);
+                }
             }
         }
 

@@ -170,14 +170,13 @@ public class SimpleGallery extends GenericGallery {
     }
 
     public SimpleGallery(Gallery gallery) {
-        title = gallery.getTitle();
-        mediaId = gallery.getMediaId();
-        id = gallery.getId();
-        thumbnail = gallery.getThumbnail();
-        pageCount = gallery.getPageCount();
-        language = gallery.getLanguage();
-        tags = gallery.getTags();
-        historyMetadataComplete = gallery.getGalleryData().hasTagMetadata();
+        this(gallery.getGalleryData(), gallery.getTitle(), gallery.getThumbnail());
+    }
+
+    public SimpleGallery(GalleryData data, String title, Uri thumbnail) {
+        this(title, data.getId(), data.getMediaId(), thumbnail, Gallery.loadLanguage(data.getTags()), data.getTags());
+        pageCount = Math.max(0, data.getPageCount());
+        historyMetadataComplete = data.hasTagMetadata();
         if (tags != null) for (Tag tag : tags.getAllTagsList()) tagIds.add(tag.getId());
     }
 

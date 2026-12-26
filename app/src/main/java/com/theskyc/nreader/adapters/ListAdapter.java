@@ -2,6 +2,7 @@
 package com.theskyc.nreader.adapters;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -93,8 +94,18 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         try {
             if (Global.isDestroyed(context)) return;
 
-            ImageDownloadUtility.loadImage(context, ent.getThumbnail(), holder.imgView);
+            Uri local = context instanceof HistoryActivity ? ((HistoryActivity) context).getLocalCover(ent) : null;
+            ImageDownloadUtility.loadImage(context, local == null ? ent.getThumbnail() : local, holder.imgView);
         } catch (VerifyError ignore) {
+        }
+    }
+
+    public void retryVisibleHistoryMetadata() {
+        if (!(context instanceof HistoryActivity) || attachedRecycler == null) return;
+        HistoryActivity history = (HistoryActivity) context;
+        for (int index = 0; index < attachedRecycler.getChildCount(); index++) {
+            int position = attachedRecycler.getChildAdapterPosition(attachedRecycler.getChildAt(index));
+            if (position >= 0 && position < mDataset.size()) history.resolveMetadata(mDataset.get(position));
         }
     }
 
@@ -120,7 +131,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         if (holderPos < 0 || holderPos >= mDataset.size()) return;
         final SimpleGallery ent = mDataset.get(holderPos);
         if (ent == null) return;
-        if (context instanceof HistoryActivity && ent.needsHistoryMetadata())
+        if (context instanceof HistoryActivity)
             ((HistoryActivity) context).resolveMetadata(ent);
         if (context instanceof GalleryActivity) {
             ViewGroup.LayoutParams params = holder.layout.getLayoutParams();

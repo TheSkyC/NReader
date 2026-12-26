@@ -90,6 +90,39 @@ public class GalleryDetailRequestsTest {
     }
 
     @Test
+    public void metadataOnlySubscriberSkipsRelatedTagRequests() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        app.deleteDatabase("Entries.db");
+        OkHttpClient previous = Global.client;
+        AtomicInteger relatedCalls = new AtomicInteger();
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            Global.initFromShared(app);
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+                boolean related = chain.request().url().encodedPath().endsWith("/tags/ids");
+                if (related) relatedCalls.incrementAndGet();
+                return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("OK").body(ResponseBody.create(related ? "[]" : DETAIL, null)).build();
+            }).build();
+
+            Result metadata = new Result();
+            GalleryDetailRequests.openMetadata(app, 117, metadata);
+            assertTrue(metadata.main.await(5, TimeUnit.SECONDS));
+            assertTrue(metadata.end.await(5, TimeUnit.SECONDS));
+            assertEquals(1, metadata.related.getCount());
+            assertEquals(0, relatedCalls.get());
+
+            Result detail = new Result();
+            GalleryDetailRequests.open(app, 117, detail);
+            assertTrue(detail.related.await(5, TimeUnit.SECONDS));
+            assertTrue(detail.end.await(5, TimeUnit.SECONDS));
+            assertEquals(1, relatedCalls.get());
+        } finally {
+            Global.client = previous;
+        }
+    }
+
+    @Test
     public void sharesStagesWithLateSubscriberAndIndependentSnapshots() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         app.deleteDatabase("Entries.db");
@@ -116,7 +149,7 @@ public class GalleryDetailRequestsTest {
                         : DETAIL, null)).build();
             }).build();
             Result canceled = new Result(), first = new Result(), late = new Result();
-            GalleryDetailRequests.Subscription discarded = GalleryDetailRequests.open(app, 117, canceled);
+            GalleryDetailRequests.Subscription discarded = GalleryDetailRequests.openMetadata(app, 117, canceled);
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             GalleryDetailRequests.Subscription active = GalleryDetailRequests.open(app, 117, first);
             discarded.cancelRequest();

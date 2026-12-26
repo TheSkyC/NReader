@@ -19,12 +19,15 @@ import com.theskyc.nreader.api.enums.TitleType;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.JsonStringGuard;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.net.HttpURLConnection;
@@ -83,6 +86,18 @@ public class GalleryData implements Parcelable {
     GalleryData(JsonReader jr, boolean persistTags) throws IOException {
         this((Context) null);
         parseJSON(jr, persistTags);
+    }
+
+    @Nullable
+    public static GalleryData readDownloadMetadata(GalleryFolder folder, int id, int mediaId) throws IOException {
+        if (folder.getId() != id) return null;
+        File file = folder.getGalleryDataFile();
+        if (file == null || !file.isFile() || file.length() > MAX_DETAIL_RESPONSE_BYTES) return null;
+        try (JsonReader reader = JsonStringGuard.open(new FileInputStream(file), (int) MAX_DETAIL_RESPONSE_BYTES)) {
+            GalleryData data = new GalleryData(reader, false);
+            return reader.peek() == JsonToken.END_DOCUMENT && data.isValid() && data.id == id
+                && (mediaId <= 0 || data.mediaId <= 0 || data.mediaId == mediaId) ? data : null;
+        }
     }
 
     public GalleryData(@NonNull Context context, Cursor cursor, @NonNull TagList tagList) {

@@ -322,8 +322,12 @@ History stores author, group, language, and the original page total with each
 entry when available. A confirmed empty tag list and a known page total are
 tracked independently. Metadata updates preserve the entry's opened time.
 Clearing, reopening, or restoring history invalidates callbacks for the
-earlier entry. The history screen can reuse the current source and account's
-detail cache before requesting missing metadata online.
+earlier entry. History loads saved gallery records and matching download
+metadata in the background, followed by the current source and account's
+detail cache. If data is still missing and the network policy permits it,
+history requests detail metadata through the shared loader. A matching local
+page can supply the cover offline. Only an explicit total in download
+metadata can fill the original page count.
 
 Database version 41 adds the optional page total to existing history rows.
 Backups keep the existing History column names and carry known totals in an

@@ -1,6 +1,7 @@
 package com.theskyc.nreader;
 
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -17,22 +18,28 @@ import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
-import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
+import com.theskyc.nreader.async.database.HistoryMetadata;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.widgets.GalleryListGrid;
-import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
+import com.theskyc.nreader.utility.network.NetworkUtil;
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 public class HistoryActivity extends BaseActivity {
     @Override
@@ -44,10 +51,23 @@ public class HistoryActivity extends BaseActivity {
     private GalleryListGrid listGrid;
     private final ArrayDeque<SimpleGallery> pendingMetadata = new ArrayDeque<>();
     private final Set<Integer> requestedMetadata = new HashSet<>();
+    private final Set<Integer> retryOnNetwork = new HashSet<>();
+    private final Map<Integer, Uri> localCovers = new HashMap<>();
+    private final ExecutorService historyWorker = Executors.newSingleThreadExecutor();
+    private final Consumer<NetworkUtil.ConnectionType> networkObserver = type -> {
+        if (Global.getDownloadPolicy(type) == Global.DataUsageType.NONE || adapter == null) return;
+        requestedMetadata.removeAll(retryOnNetwork);
+        retryOnNetwork.clear();
+        adapter.retryVisibleHistoryMetadata();
+    };
     private GalleryDetailRequests.Subscription metadataRequest;
     private boolean metadataLoading;
-    private boolean historyCleared;
-    private long historyGeneration;
+    private boolean historyLoaded;
+    private volatile boolean historyCleared;
+    private volatile boolean disposed;
+    private long historyGeneration = -1;
+    private long identityGeneration;
+    private long mirrorGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,8 +83,6 @@ public class HistoryActivity extends BaseActivity {
         recycler = findViewById(R.id.recycler);
         masterLayout = findViewById(R.id.master_layout);
         adapter = new ListAdapter(this);
-        historyGeneration = Queries.HistoryTable.generation();
-        adapter.addGalleries(new ArrayList<>(Queries.HistoryTable.getHistory()));
         adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
             @Override
             public void onChanged() {
@@ -74,10 +92,58 @@ public class HistoryActivity extends BaseActivity {
         updateEmptyState();
         changeLayout(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         recycler.setAdapter(adapter);
+        loadHistory();
+        NetworkUtil.observe(networkObserver);
+    }
+
+    private void loadHistory() {
+        historyLoaded = false;
+        historyGeneration = Queries.HistoryTable.generation();
+        long generation = historyGeneration;
+        historyWorker.execute(() -> {
+            List<SimpleGallery> rows;
+            try {
+                rows = Queries.HistoryTable.getHistory();
+            } catch (RuntimeException exception) {
+                if (!disposed) LogUtility.w("Unable to load reading history", exception);
+                return;
+            }
+            List<SimpleGallery> result = rows;
+            runOnUiThread(() -> {
+                if (disposed || historyCleared || generation != historyGeneration) return;
+                if (generation != Queries.HistoryTable.generation()) {
+                    loadHistory();
+                    return;
+                }
+                historyLoaded = true;
+                adapter.restartDataset(new ArrayList<>(result));
+                updateEmptyState();
+            });
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        long identity = AuthStore.identityGeneration();
+        long mirror = Global.getMirrorGeneration();
+        if (identity != identityGeneration || mirror != mirrorGeneration) {
+            identityGeneration = identity;
+            mirrorGeneration = mirror;
+            requestedMetadata.clear();
+            retryOnNetwork.clear();
+            adapter.retryVisibleHistoryMetadata();
+        }
+        if (!historyCleared && historyLoaded && historyGeneration != Queries.HistoryTable.generation()) {
+            requestedMetadata.clear();
+            retryOnNetwork.clear();
+            localCovers.clear();
+            loadHistory();
+        }
     }
 
     private void updateEmptyState() {
-        findViewById(R.id.history_empty).setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+        findViewById(R.id.history_empty).setVisibility(historyLoaded && adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
         invalidateOptionsMenu();
     }
 
@@ -108,59 +174,83 @@ public class HistoryActivity extends BaseActivity {
         pendingMetadata.clear();
         if (metadataRequest != null) metadataRequest.cancelRequest();
         Queries.HistoryTable.emptyHistory();
+        historyLoaded = true;
+        localCovers.clear();
         adapter.restartDataset(new ArrayList<>(1));
     }
 
     public void resolveMetadata(SimpleGallery gallery) {
-        if (historyCleared || gallery.getId() <= 0 || !gallery.needsHistoryMetadata()
-            || !requestedMetadata.add(gallery.getId())) return;
+        if (historyCleared || disposed || gallery.getId() <= 0 || !requestedMetadata.add(gallery.getId())) return;
         pendingMetadata.add(gallery);
         loadNextMetadata();
     }
 
+    public Uri getLocalCover(SimpleGallery gallery) {
+        return localCovers.get(gallery.getId());
+    }
+
     private void loadNextMetadata() {
-        if (metadataLoading || historyCleared || isFinishing() || isDestroyed()) return;
+        if (metadataLoading || historyCleared || disposed || isFinishing()) return;
         SimpleGallery target = pendingMetadata.poll();
         if (target == null) return;
         metadataLoading = true;
-        long identityGeneration = AuthStore.identityGeneration();
-        long mirrorGeneration = Global.getMirrorGeneration();
+        long identity = AuthStore.identityGeneration();
+        long mirror = Global.getMirrorGeneration();
+        long generation = historyGeneration;
         String source = Utility.getBaseUrl();
-        java.util.function.BooleanSupplier current = () -> identityGeneration >= 0
-            && identityGeneration == AuthStore.identityGeneration() && mirrorGeneration == Global.getMirrorGeneration()
-            && source.equals(Utility.getBaseUrl());
-        new Thread(() -> {
-            String identity = AuthStore.activeIdentity(getApplicationContext());
-            GalleryDetailCacheStore.Request read = GalleryDetailCacheStore.beginRead(source, identity, target.getId());
-            SimpleGallery cached = null;
-            if (current.getAsBoolean() && (identity != null
-                || (!AuthSessionStore.hasStoredSession(this) && !AuthStore.hasCredentials(this)))) {
-                try (GalleryDetailCacheStore store = GalleryDetailCacheStore.open(getApplicationContext())) {
-                    GalleryDetailCacheStore.CachedDetail detail = store.load(read, System.currentTimeMillis());
-                    if (detail != null) cached = Gallery.fromCachedDetail(this, detail.payload).toSimpleGallery();
-                } catch (java.io.IOException | RuntimeException error) {
-                    LogUtility.w("Unable to read cached history metadata", error);
-                }
+        BooleanSupplier current = () -> !disposed && !historyCleared && !isFinishing()
+            && generation == Queries.HistoryTable.generation() && identity == AuthStore.identityGeneration()
+            && mirror == Global.getMirrorGeneration() && source.equals(Utility.getBaseUrl());
+        boolean needsMetadata = target.needsHistoryMetadata();
+        historyWorker.execute(() -> {
+            HistoryMetadata.LocalResult local = HistoryMetadata.local(getApplicationContext(), target, needsMetadata);
+            List<SimpleGallery> saved = new ArrayList<>();
+            for (SimpleGallery item : local.metadata) {
+                if (persist(target, item, generation, current)) saved.add(item);
             }
-            SimpleGallery result = cached;
             runOnUiThread(() -> {
-                if (historyCleared || isFinishing() || isDestroyed()) return;
                 if (!current.getAsBoolean()) {
+                    requestedMetadata.remove(target.getId());
                     finishMetadata();
-                } else {
-                    if (result != null && GalleryDetailCacheStore.canDeliverCached(read)) applyMetadata(target, result);
-                    if (target.needsHistoryMetadata() && Global.getDownloadPolicy() != Global.DataUsageType.NONE)
-                        loadNetworkMetadata(target, current);
-                    else finishMetadata();
+                    return;
                 }
+                if (local.cover != null) localCovers.put(target.getId(), local.cover);
+                saved.forEach(target::applyHistoryMetadata);
+                if (!saved.isEmpty() || local.cover != null) adapter.updateColor(target.getId());
+                if (target.needsHistoryMetadata() && identity >= 0)
+                    loadCachedMetadata(target, generation, source, current);
+                else finishMetadata();
             });
-        }, "history-metadata-cache").start();
+        });
     }
 
-    private void loadNetworkMetadata(SimpleGallery target, java.util.function.BooleanSupplier current) {
-        metadataRequest = GalleryDetailRequests.open(this, target.getId(), new GalleryDetailRequests.Callback() {
+    private void loadCachedMetadata(SimpleGallery target, long generation, String source, BooleanSupplier current) {
+        historyWorker.execute(() -> {
+            HistoryMetadata.CachedResult cached = current.getAsBoolean()
+                ? HistoryMetadata.cached(getApplicationContext(), target, source) : null;
+            BooleanSupplier valid = () -> current.getAsBoolean() && cached != null && cached.current.getAsBoolean();
+            boolean saved = cached != null && persist(target, cached.metadata, generation, valid);
+            runOnUiThread(() -> {
+                if (!current.getAsBoolean()) {
+                    requestedMetadata.remove(target.getId());
+                    finishMetadata();
+                    return;
+                }
+                if (saved && valid.getAsBoolean()) deliverMetadata(target, cached.metadata);
+                if (target.needsHistoryMetadata() && Global.getDownloadPolicy() != Global.DataUsageType.NONE) {
+                    loadNetworkMetadata(target, generation, current);
+                } else {
+                    if (target.needsHistoryMetadata()) retryOnNetwork.add(target.getId());
+                    finishMetadata();
+                }
+            });
+        });
+    }
+
+    private void loadNetworkMetadata(SimpleGallery target, long generation, BooleanSupplier current) {
+        metadataRequest = GalleryDetailRequests.openMetadata(this, target.getId(), new GalleryDetailRequests.Callback() {
             @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
-                                             java.util.function.BooleanSupplier valid) {
+                                             BooleanSupplier valid) {
                 accept(galleries, () -> current.getAsBoolean() && valid.getAsBoolean());
             }
 
@@ -168,29 +258,52 @@ public class HistoryActivity extends BaseActivity {
                 accept(galleries, current);
             }
 
-            private void accept(List<GenericGallery> galleries, java.util.function.BooleanSupplier valid) {
+            private void accept(List<GenericGallery> galleries, BooleanSupplier valid) {
                 if (galleries.size() != 1 || !(galleries.get(0) instanceof Gallery)
                     || galleries.get(0).getId() != target.getId()) return;
                 SimpleGallery resolved = ((Gallery) galleries.get(0)).toSimpleGallery();
                 runOnUiThread(() -> {
-                    if (valid.getAsBoolean()) applyMetadata(target, resolved);
+                    if (!valid.getAsBoolean()) return;
+                    historyWorker.execute(() -> {
+                        if (!persist(target, resolved, generation, valid)) return;
+                        runOnUiThread(() -> {
+                            if (valid.getAsBoolean()) deliverMetadata(target, resolved);
+                        });
+                    });
                 });
             }
 
             @Override public void onRelated(List<SimpleGallery> related) { }
             @Override public void onFailure(Exception error) { }
             @Override public void onEnd() {
-                runOnUiThread(HistoryActivity.this::finishMetadata);
+                runOnUiThread(() -> {
+                    if (disposed || historyCleared) return;
+                    historyWorker.execute(() -> runOnUiThread(() -> {
+                        if (current.getAsBoolean() && target.needsHistoryMetadata()) {
+                            retryOnNetwork.add(target.getId());
+                        } else if (!current.getAsBoolean()) {
+                            requestedMetadata.remove(target.getId());
+                        }
+                        finishMetadata();
+                    }));
+                });
             }
         });
     }
 
-    private void applyMetadata(SimpleGallery target, SimpleGallery resolved) {
-        if (historyCleared || isFinishing() || isDestroyed()) return;
-        if (Queries.HistoryTable.updateMetadata(resolved, historyGeneration, target.getHistoryOpenedAt())) {
-            target.applyHistoryMetadata(resolved);
-            adapter.updateColor(target.getId());
+    private boolean persist(SimpleGallery target, SimpleGallery resolved, long generation, BooleanSupplier current) {
+        try {
+            return HistoryMetadata.matches(target, resolved)
+                && Queries.HistoryTable.updateMetadata(resolved, generation, target.getHistoryOpenedAt(), current);
+        } catch (RuntimeException error) {
+            LogUtility.w("Unable to store history metadata", error);
+            return false;
         }
+    }
+
+    private void deliverMetadata(SimpleGallery target, SimpleGallery resolved) {
+        target.applyHistoryMetadata(resolved);
+        adapter.updateColor(target.getId());
     }
 
     private void finishMetadata() {
@@ -201,6 +314,9 @@ public class HistoryActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        disposed = true;
+        NetworkUtil.removeObserver(networkObserver);
+        historyWorker.shutdownNow();
         if (metadataRequest != null) metadataRequest.cancelRequest();
         pendingMetadata.clear();
         listGrid.close();

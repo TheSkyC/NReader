@@ -105,6 +105,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     private volatile boolean canceled;
     private java.util.function.BooleanSupplier resultCurrent = () -> true;
     @Nullable private java.util.function.Consumer<List<SimpleGallery>> deferredRelatedResponse;
+    private java.util.function.BooleanSupplier wantsDeferredRelated = () -> true;
     @Nullable private JSONArray pendingRelated;
     private OnlineFavoriteClient.FavoriteListSnapshot favoriteListSnapshot;
     private volatile long favoriteAuthGeneration = -1;
@@ -189,6 +190,10 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public void setDeferredRelatedResponse(@NonNull java.util.function.Consumer<List<SimpleGallery>> callback) {
         deferredRelatedResponse = callback;
+    }
+
+    void setWantsDeferredRelated(@NonNull java.util.function.BooleanSupplier wantsRelated) {
+        wantsDeferredRelated = wantsRelated;
     }
 
     void setGalleryCacheScope(@NonNull String source, @NonNull java.util.function.BooleanSupplier current) {
@@ -794,7 +799,8 @@ public class InspectorV3 extends Thread implements Parcelable {
                 && isFavoritePageDeliveryCurrent()) {
                 deliveryResponse.onSuccess(galleries);
             }
-            if (pendingRelated != null && deferredRelatedResponse != null && !canceled) {
+            if (pendingRelated != null && deferredRelatedResponse != null && !canceled
+                && wantsDeferredRelated.getAsBoolean()) {
                 try {
                     List<SimpleGallery> related = parseDeferredRelated(pendingRelated);
                     hydrateRelatedTags(related);

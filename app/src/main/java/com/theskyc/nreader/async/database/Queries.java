@@ -44,6 +44,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 @SuppressLint("Range")
 public class Queries {
@@ -150,6 +151,18 @@ public class Queries {
                     g = cursorToGallery(context, cursor);
                 }
                 return g;
+            }
+        }
+
+        @Nullable
+        static Gallery localMetadataFromId(Context context, int id) {
+            try (Cursor cursor = db.query(TABLE_NAME, null, IDGALLERY + "=?",
+                new String[]{Integer.toString(id)}, null, null, null)) {
+                if (!cursor.moveToFirst()) return null;
+                String path = cursor.getString(cursor.getColumnIndexOrThrow(PAGES));
+                if (path == null || !(path.startsWith("partial-v1;") || (path.contains(";") && path.contains("/"))))
+                    return null;
+                return cursorToGallery(context, cursor);
             }
         }
 
@@ -922,7 +935,7 @@ public class Queries {
     }
 
     public static class HistoryTable {
-        private static long generation;
+        private static volatile long generation;
         public static final String ID = "id";
         public static final String MEDIAID = "mediaId";
         public static final String TITLE = "title";
@@ -979,7 +992,7 @@ public class Queries {
             }
         }
 
-        public static synchronized long generation() {
+        public static long generation() {
             return generation;
         }
 
@@ -990,7 +1003,13 @@ public class Queries {
 
         public static synchronized boolean updateMetadata(SimpleGallery gallery, long expectedGeneration,
                                                           @Nullable Long openedAt) {
+            return updateMetadata(gallery, expectedGeneration, openedAt, () -> true);
+        }
+
+        public static synchronized boolean updateMetadata(SimpleGallery gallery, long expectedGeneration,
+                                                          @Nullable Long openedAt, BooleanSupplier current) {
             if (expectedGeneration != generation
+                || !current.getAsBoolean()
                 || (gallery.getPageCount() <= 0 && gallery.historyTagsJson() == null)) return false;
             String where = ID + "=?";
             String[] args = {String.valueOf(gallery.getId())};
@@ -1009,6 +1028,7 @@ public class Queries {
                 ContentValues values = new ContentValues(2);
                 putMetadata(values, existing);
                 boolean updated = db.update(TABLE_NAME, values, where, args) == 1;
+                if (!current.getAsBoolean()) return false;
                 db.setTransactionSuccessful();
                 return updated;
             } finally {
