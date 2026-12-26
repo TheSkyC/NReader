@@ -74,8 +74,7 @@ public class FavoriteActivity extends BaseActivity {
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
         actionBar.setTitle(R.string.favorite_manga);
-        searchBar.setNavigationIcon(R.drawable.ic_arrow_back);
-        searchBar.setNavigationOnClickListener(view -> finish());
+        searchBar.setBackAction(getOnBackPressedDispatcher()::onBackPressed);
         searchBar.getEditText().setHint(R.string.search);
         pageSwitcher = findViewById(R.id.page_switcher);
         recycler = findViewById(R.id.recycler);

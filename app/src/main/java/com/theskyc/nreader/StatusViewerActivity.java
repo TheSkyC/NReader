@@ -59,6 +59,7 @@ public class StatusViewerActivity extends GeneralActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
+        searchBar.setBackAction(getOnBackPressedDispatcher()::onBackPressed);
         searchBar.getEditText().setHint(getString(R.string.search));
         searchBar.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         if (savedInstanceState != null) {
@@ -172,7 +173,7 @@ public class StatusViewerActivity extends GeneralActivity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
-            finish();
+            getOnBackPressedDispatcher().onBackPressed();
             return true;
         } else if (item.getItemId() == R.id.sort_by_name) {
             sortByTitle = !sortByTitle;

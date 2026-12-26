@@ -312,9 +312,7 @@ public class SearchActivity extends GeneralActivity {
         assert getSupportActionBar() != null;
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(false);
-        searchBar.setNavigationIcon(R.drawable.ic_arrow_back);
-        searchBar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
-        searchBar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+        searchBar.setBackAction(getOnBackPressedDispatcher()::onBackPressed);
 
         inputMethodManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
 

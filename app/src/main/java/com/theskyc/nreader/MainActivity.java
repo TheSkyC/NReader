@@ -947,9 +947,13 @@ public class MainActivity extends BaseActivity
     }
 
     private void initializeNavigationView() {
-        Toolbar activeToolbar = modeType == ModeType.FAVORITE ? favoriteSearchBar : toolbar;
-        activeToolbar.setNavigationIcon(R.drawable.ic_arrow_back);
-        activeToolbar.setNavigationOnClickListener(v -> finish());
+        if (modeType == ModeType.FAVORITE) {
+            favoriteSearchBar.setBackAction(getOnBackPressedDispatcher()::onBackPressed);
+        } else if (modeType != ModeType.NORMAL) {
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+            toolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+            toolbar.setNavigationOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+        }
         navigationView.setNavigationItemSelectedListener(this);
         navigationView.getHeaderView(0).setOnClickListener(view -> startActivity(new Intent(this, AccountsActivity.class)));
         onlineFavoriteManager.setVisible(AuthStore.hasOnlineIdentity(this));
@@ -1751,8 +1755,9 @@ public class MainActivity extends BaseActivity
             if (canEditTagPreference() && !isFinishing() && !isDestroyed())
                 TagActionMenu.editPreference(toolbar, browsedTag);
             return true;
-        } else if (item.getItemId() == android.R.id.home) {
-            finish();
+        } else if (item.getItemId() == android.R.id.home && modeType != ModeType.NORMAL) {
+            getOnBackPressedDispatcher().onBackPressed();
+            return true;
         }
         return super.onOptionsItemSelected(item);
     }

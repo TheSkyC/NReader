@@ -88,6 +88,7 @@ public class TagFilterActivity extends GeneralActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
+        searchBar.setBackAction(getOnBackPressedDispatcher()::onBackPressed);
         configureSearchBar();
         searchBar.getEditText().setHint(getString(R.string.search));
         searchBar.getEditText().addTextChangedListener(new TextWatcher() {

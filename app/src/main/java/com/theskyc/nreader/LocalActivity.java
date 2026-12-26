@@ -81,6 +81,7 @@ public class LocalActivity extends BaseActivity {
         ActionBar actionBar = Objects.requireNonNull(getSupportActionBar());
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setDisplayShowTitleEnabled(false);
+        searchBar.setBackAction(getOnBackPressedDispatcher()::onBackPressed);
         searchBar.getEditText().setHint(R.string.search);
         searchBar.getEditText().addTextChangedListener(new TextWatcher() {
             @Override

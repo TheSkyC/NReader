@@ -302,6 +302,14 @@ the attempt budget as if an unfinished reservation had been returned.
 - A missing or out-of-range position falls back to a valid page. Saved activity
   state takes precedence when Android recreates an active reader.
 
+## Gallery browsing navigation
+
+Home opens the navigation drawer from its toolbar. Child gallery browsing
+screens show a back arrow. In screens with inline search or batch selection,
+the arrow takes the same action as system Back. It closes inline search, exits
+selection, or returns to the previous screen when the list is in its normal
+state.
+
 ## Database and backups
 
 History stores author, group, and language metadata with each entry. When an

@@ -16,6 +16,7 @@ import androidx.appcompat.widget.AppCompatEditText;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.search.SearchBar;
+import com.theskyc.nreader.R;
 
 /** A toolbar whose search field remains in place while editing. */
 public class InlineSearchBar extends SearchBar {
@@ -47,6 +48,12 @@ public class InlineSearchBar extends SearchBar {
         labelContainer.addView(editor, params);
         setOnClickListener(view -> show());
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    public void setBackAction(Runnable action) {
+        setNavigationIcon(R.drawable.ic_arrow_back);
+        setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+        setNavigationOnClickListener(view -> action.run());
     }
 
     public EditText getEditText() {

@@ -1,9 +1,11 @@
 package com.theskyc.nreader;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.view.View;
 
 import com.google.android.material.appbar.AppBarLayout;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
@@ -56,6 +58,20 @@ public class LocalSelectionToolbarTest {
             AppBarLayout appBar = activity.findViewById(R.id.local_app_bar);
             search.show();
             assertTrue(search.isEditing());
+            CharSequence description = activity.getText(androidx.appcompat.R.string.abc_action_bar_up_description);
+            View back = null;
+            for (int index = 0; index < search.getChildCount(); index++) {
+                View child = search.getChildAt(index);
+                if (description.equals(child.getContentDescription())) {
+                    back = child;
+                    break;
+                }
+            }
+            assertNotNull(back);
+            assertTrue(back.performClick());
+            assertFalse(search.isEditing());
+            assertFalse(activity.isFinishing());
+            search.show();
             appBar.setExpanded(false, false);
 
             adapter.selectAll();
@@ -63,7 +79,11 @@ public class LocalSelectionToolbarTest {
             assertFalse(search.isEditing());
             int pendingAction = ReflectionHelpers.callInstanceMethod(appBar, "getPendingAction");
             assertTrue((pendingAction & 1) != 0);
-            adapter.deselectAll();
+            assertTrue(back.performClick());
+            assertTrue(adapter.getSelected().isEmpty());
+            assertFalse(activity.isFinishing());
+            assertTrue(back.performClick());
+            assertTrue(activity.isFinishing());
             adapter.removeObserver();
         }
     }
