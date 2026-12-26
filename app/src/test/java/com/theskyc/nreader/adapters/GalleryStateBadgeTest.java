@@ -26,6 +26,7 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.GalleryStateRepository;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
@@ -34,6 +35,8 @@ import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.TagDisplayMode;
+import com.theskyc.nreader.settings.TagLanguage;
 
 import org.junit.After;
 import org.junit.Before;
@@ -47,6 +50,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -156,6 +160,65 @@ public class GalleryStateBadgeTest {
     }
 
     @Test
+    public void coverCreditsRefreshFromInstalledTranslationsAndDisplaySettings() throws Exception {
+        Tag artist = creditTag(501001, TagType.ARTIST, "Artist A");
+        Tag group = creditTag(501002, TagType.GROUP, "Circle A");
+        Queries.TagTable.insert(artist);
+        Queries.TagTable.insert(group);
+        TagLanguage.select(activity, "zh-Hans");
+
+        SimpleGallery online = SimpleGallery.fromV2ListItem(null,
+            new JSONObject("{\"id\":119,\"media_id\":\"1\",\"english_title\":\"Credit test\"}"));
+        online.getTags().addTag(artist);
+        online.getTags().addTag(creditTag(501003, TagType.ARTIST, "Artist B"));
+        online.getTags().addTag(group);
+        LocalGallery local = gallery(120, "{}");
+        local.getGalleryData().getTags().addTag(group);
+
+        View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
+        activity.setContentView(card);
+        GalleryStateBadge badge = new GalleryStateBadge(card);
+        TextView author = card.findViewById(R.id.gallery_author);
+        badge.bind(online);
+        assertEquals("Artist A, Artist B", author.getText().toString());
+
+        String artistTranslation = "\u753b\u5e08\u7532";
+        String groupTranslation = "\u793e\u56e2\u7532";
+        String pack = "{\"schemaVersion\":2,\"locale\":\"zh-Hans\",\"revision\":1,\"entries\":["
+            + "{\"id\":501001,\"name\":\"" + artistTranslation + "\"},"
+            + "{\"id\":501002,\"name\":\"" + groupTranslation + "\"}]}";
+        assertTrue(TagTranslationCatalog.apply(database.getWritableDatabase(),
+            new ByteArrayInputStream(pack.getBytes(StandardCharsets.UTF_8)), root, () -> false));
+        awaitCredit(author, artistTranslation + ", Artist B");
+        assertEquals(author.getText(), author.getTooltipText());
+        assertNull(author.getCompoundDrawablesRelative()[0]);
+
+        badge.bind(local);
+        assertEquals("Circle A", author.getText().toString());
+        awaitCredit(author, groupTranslation);
+        assertNotNull(author.getCompoundDrawablesRelative()[0]);
+        assertEquals(activity.getString(R.string.cover_group_credit, groupTranslation),
+            author.getContentDescription());
+        assertEquals(author.getContentDescription(), author.getTooltipText());
+
+        activity.getSharedPreferences("Settings", Activity.MODE_PRIVATE).edit()
+            .putString(activity.getString(R.string.preference_key_tag_display_format), TagDisplayMode.BILINGUAL)
+            .apply();
+        awaitCredit(author, activity.getString(R.string.tag_translation_display_pair, groupTranslation, "Circle A"));
+
+        Gallery queued = new Gallery(activity,
+            "{\"id\":122,\"media_id\":1,\"num_pages\":1,\"title\":{\"pretty\":\"Queued\"},"
+                + "\"pages\":[{\"path\":\"galleries/122/1.png\"}]}", null, false);
+        queued.getGalleryData().getTags().addTag(artist);
+        badge.bindDownload(new GalleryDownloaderV2(activity, queued, 1, 1));
+        awaitCredit(author, activity.getString(R.string.tag_translation_display_pair, artistTranslation, "Artist A"));
+        assertNull(author.getCompoundDrawablesRelative()[0]);
+
+        TagLanguage.select(activity, "ja");
+        awaitCredit(author, "Artist A");
+    }
+
+    @Test
     public void localCreditsUseTheSameFallbackAndPreserveRowHeight() throws Exception {
         LocalGallery gallery = gallery(120, "{}");
         gallery.getGalleryData().getTags().addTag(creditTag(10, TagType.GROUP, "Local Circle"));
@@ -186,6 +249,16 @@ public class GalleryStateBadgeTest {
         assertNull(author.getCompoundDrawablesRelative()[0]);
         assertNull(author.getContentDescription());
         assertNull(author.getTooltipText());
+    }
+
+    private static void awaitCredit(TextView author, String expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (expected.contentEquals(author.getText())) return;
+            Thread.sleep(10);
+        }
+        fail("Expected credit " + expected + ", got " + author.getText());
     }
 
     @Test

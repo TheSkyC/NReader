@@ -398,6 +398,10 @@ galleries show only the known total. A bottom gradient keeps controls legible.
 Titles reserve two lines below the cover, followed by a single credit line.
 Credits prefer nonblank artist names, falling back to group names with the
 Bootstrap Icons outline people glyph. Blank and duplicate names are omitted.
+Credits use the selected tag language and tag name display setting. Cards look
+up installed translations by site tag ID in the background and show the
+original name when a translation is missing. Visible cards refresh when the tag
+language, display setting, or installed packs change.
 Missing credits hide the text and glyph while preserving the row height and
 language-flag alignment. Group credits retain a localized group label for
 accessibility and tooltips; recycled cards clear all previous credit state.

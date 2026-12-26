@@ -20,6 +20,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
+import androidx.lifecycle.Observer;
 
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.theskyc.nreader.AccountLoginActivity;
@@ -36,18 +37,33 @@ import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.GalleryState;
 import com.theskyc.nreader.async.database.GalleryStateRepository;
+import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.downloader.DownloadObserver;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.settings.AuthStore;
+import com.theskyc.nreader.settings.TagLanguage;
+import com.theskyc.nreader.ui.TagLabel;
+import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.IntConsumer;
 
 final class GalleryStateBadge implements View.OnAttachStateChangeListener {
+    private static final ExecutorService CREDIT_LOOKUPS = Executors.newSingleThreadExecutor();
+
     private final View item;
     private final View strip;
     private final ImageButton favorite;
@@ -59,10 +75,14 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     private final CircularProgressIndicator downloadProgress;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refresh;
+    private final Observer<Void> creditTranslationsChanged = ignored -> loadCreditTranslations();
     private final IntConsumer onlineStateChanged = this::onOnlineStateChanged;
     private GenericGallery gallery;
     private GalleryDownloaderV2 task;
     private GalleryState state;
+    private List<Tag> creditTags = Collections.emptyList();
+    private Future<?> creditLookup;
+    private long creditRequest;
     private int id;
     private int onlineTotal;
     private File directory;
@@ -237,13 +257,68 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     private void bindAuthor(GenericGallery gallery) {
         TagList tags = gallery instanceof SimpleGallery ? ((SimpleGallery) gallery).getTags()
             : gallery != null && gallery.hasGalleryData() ? gallery.getGalleryData().getTags() : null;
-        String names = creditNames(tags, TagType.ARTIST);
-        boolean group = names.isEmpty();
-        if (group) names = creditNames(tags, TagType.GROUP);
+        creditTags = namedCredits(tags, TagType.ARTIST);
+        if (creditTags.isEmpty()) creditTags = namedCredits(tags, TagType.GROUP);
+        renderAuthor(Collections.emptyMap());
+        loadCreditTranslations();
+    }
+
+    private static List<Tag> namedCredits(TagList tags, TagType type) {
+        if (tags == null) return Collections.emptyList();
+        List<Tag> credits = new ArrayList<>();
+        for (Tag tag : tags.retrieveForType(type)) {
+            if (tag != null && tag.getName() != null && !tag.getName().trim().isEmpty()) credits.add(tag);
+        }
+        return credits;
+    }
+
+    private void loadCreditTranslations() {
+        cancelCreditLookup();
+        if (!item.isAttachedToWindow()) return;
+        List<Integer> ids = new ArrayList<>();
+        for (Tag tag : creditTags) {
+            if (tag.getId() > 0) ids.add(tag.getId());
+        }
+        if (ids.isEmpty()) return;
+        Locale locale = TagLanguage.current(item.getContext());
+        long requested = creditRequest;
+        creditLookup = CREDIT_LOOKUPS.submit(() -> {
+            Map<Integer, String> names;
+            try {
+                names = Queries.TagTable.getDisplayNames(ids, locale);
+            } catch (RuntimeException exception) {
+                LogUtility.e("Unable to load cover credit translations", exception);
+                names = Collections.emptyMap();
+            }
+            Map<Integer, String> result = names;
+            main.post(() -> {
+                if (requested == creditRequest) {
+                    creditLookup = null;
+                    renderAuthor(result);
+                }
+            });
+        });
+    }
+
+    private void cancelCreditLookup() {
+        creditRequest++;
+        if (creditLookup != null) {
+            creditLookup.cancel(false);
+            creditLookup = null;
+        }
+    }
+
+    private void renderAuthor(Map<Integer, String> translations) {
+        Set<String> labels = new LinkedHashSet<>();
+        for (Tag tag : creditTags) {
+            labels.add(TagLabel.format(author, tag.getName().trim(), translations.get(tag.getId())));
+        }
+        String names = TextUtils.join(", ", labels);
         boolean visible = !names.isEmpty();
+        boolean group = visible && creditTags.get(0).getType() == TagType.GROUP;
         author.setText(names);
         TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(author,
-            visible && group ? R.drawable.ic_credit_group : 0, 0, 0, 0);
+            group ? R.drawable.ic_credit_group : 0, 0, 0, 0);
         CharSequence description = !visible ? null : group
             ? author.getContext().getString(R.string.cover_group_credit, names) : names;
         author.setContentDescription(description);
@@ -251,18 +326,6 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         // Keep the language flag and neighboring cards aligned when credits are absent.
         author.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
         author.setAlpha(item.findViewById(R.id.title).getAlpha());
-    }
-
-    private static String creditNames(TagList tags, TagType type) {
-        Set<String> names = new LinkedHashSet<>();
-        if (tags != null) {
-            for (Tag tag : tags.retrieveForType(type)) {
-                if (tag == null || tag.getName() == null) continue;
-                String name = tag.getName().trim();
-                if (!name.isEmpty()) names.add(name);
-            }
-        }
-        return TextUtils.join(", ", names);
     }
 
     private void refresh() {
@@ -562,6 +625,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     public void onViewAttachedToWindow(View view) {
         GalleryStateRepository.observe(refresh);
         OnlineFavoriteClient.observe(item.getContext(), onlineStateChanged);
+        if (!TagTranslationCatalog.changes().isInitialized()) loadCreditTranslations();
+        TagTranslationCatalog.changes().observeForever(creditTranslationsChanged);
         if (task != null) task.addObserver(observer);
         refresh();
     }
@@ -572,6 +637,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         request++;
         favoritePending = false;
         onlineFavoritePending = false;
+        TagTranslationCatalog.changes().removeObserver(creditTranslationsChanged);
+        cancelCreditLookup();
         if (task != null) task.removeObserver(observer);
         main.removeCallbacksAndMessages(null);
         GalleryStateRepository.removeObserver(refresh);
