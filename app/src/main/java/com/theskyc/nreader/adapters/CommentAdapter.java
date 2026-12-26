@@ -2,19 +2,27 @@
 package com.theskyc.nreader.adapters;
 
 import android.text.Layout;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.text.BidiFormatter;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.api.comments.Comment;
@@ -40,6 +48,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -56,8 +66,9 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     private final AppCompatActivity context;
     private final boolean readOnly;
     private final Set<Integer> expandedComments = new HashSet<>();
-    private java.util.function.LongSupplier commentOwner;
-    private java.util.function.Consumer<Comment> deleteComment;
+    private LongSupplier postingAccount;
+    private LongSupplier commentOwner;
+    private Consumer<Comment> deleteComment;
     private boolean hasMore;
     private boolean loadingMore;
     private Runnable loadMore;
@@ -103,18 +114,39 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         };
         holder.layout.setOnClickListener(toggle);
         holder.expand.setOnClickListener(toggle);
-        long currentOwner = commentOwner == null ? userId : commentOwner.getAsLong();
-        holder.close.setVisibility((readOnly && deleteComment == null) || c.getPosterId() != currentOwner
-            ? View.GONE : View.VISIBLE);
-        holder.user.setText(c.getUsername());
+        long postingUserId = postingAccount == null ? userId : postingAccount.getAsLong();
+        bindHeader(holder.header, c, postingUserId > 0 && c.getPosterId() == postingUserId);
         holder.body.setText(c.getComment());
         holder.bindExpansion(expandedComments.contains(c.getId()));
-        holder.date.setText(format.format(c.getPostDate()));
-        holder.close.setOnClickListener(v -> delete(c));
+        ContextActionMenu.clear(holder.actions);
+        holder.actions.setOnClickListener(anchor -> showActions(anchor, c, null));
         ContextActionMenu.bindLongPress(holder.layout, R.string.context_comment_actions,
             (anchor, touchX) -> showActions(anchor, c, touchX));
         ImageDownloadUtility.loadAvatarImage(context,
             Global.getDownloadPolicy() == Global.DataUsageType.FULL ? c.getAvatarUrl() : null, holder.userImage);
+    }
+
+    private void bindHeader(TextView view, Comment comment, boolean ownComment) {
+        BidiFormatter bidi = BidiFormatter.getInstance(view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
+        SpannableStringBuilder header = new SpannableStringBuilder(bidi.unicodeWrap(comment.getUsername()));
+        if (ownComment) {
+            int start = header.append("  ").length();
+            header.append('\u00a0').append(view.getResources().getText(R.string.comment_author_self)).append('\u00a0');
+            header.setSpan(new BackgroundColorSpan(MaterialColors.getColor(view,
+                com.google.android.material.R.attr.colorSecondaryContainer)), start, header.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            header.setSpan(new ForegroundColorSpan(MaterialColors.getColor(view,
+                com.google.android.material.R.attr.colorOnSecondaryContainer)), start, header.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            header.setSpan(new RelativeSizeSpan(0.86f), start, header.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        int start = header.append("  ").length();
+        header.append(bidi.unicodeWrap(format.format(comment.getPostDate())));
+        header.setSpan(new ForegroundColorSpan(MaterialColors.getColor(view,
+            com.google.android.material.R.attr.colorOnSurfaceVariant)), start, header.length(),
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        header.setSpan(new RelativeSizeSpan(0.86f), start, header.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        view.setText(header);
     }
 
     private long ownerId() {
@@ -155,10 +187,6 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             anchor.getResources().getString(R.string.copied_to_clipboard),
             FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
             "clipboard-copy", 2800, false, null, null));
-    }
-
-    private void delete(Comment comment) {
-        delete(comment, AuthStore.activeIdentity(context), AuthStore.identityGeneration());
     }
 
     private void delete(Comment comment, @Nullable String expectedIdentity, long expectedGeneration) {
@@ -238,8 +266,9 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         return new ArrayList<>(comments);
     }
 
-    public void setCommentActions(@NonNull java.util.function.LongSupplier owner,
-                                  @NonNull java.util.function.Consumer<Comment> delete) {
+    public void setCommentActions(@NonNull LongSupplier postingAccount, @NonNull LongSupplier owner,
+                                  @NonNull Consumer<Comment> delete) {
+        this.postingAccount = postingAccount;
         commentOwner = owner;
         deleteComment = delete;
         notifyDataSetChanged();
@@ -260,16 +289,19 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
 
     @Override
     public void onViewRecycled(@NonNull ViewHolder holder) {
-        if (holder.body != null) holder.body.removeCallbacks(holder.checkExpansion);
+        if (holder.body != null) {
+            holder.body.removeCallbacks(holder.checkExpansion);
+            ContextActionMenu.clear(holder.layout);
+            ContextActionMenu.clear(holder.actions);
+        }
         super.onViewRecycled(holder);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        final ImageButton userImage;
-        final ImageButton close;
-        final TextView user;
+        final ImageView userImage;
+        final ImageButton actions;
+        final TextView header;
         final TextView body;
-        final TextView date;
         final ConstraintLayout layout;
         final Button loadMore;
         final Button expand;
@@ -280,10 +312,10 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             super(v);
             layout = v.findViewById(R.id.master_layout);
             userImage = v.findViewById(R.id.propic);
-            close = v.findViewById(R.id.close);
-            user = v.findViewById(R.id.username);
+            if (userImage != null) userImage.setClipToOutline(true);
+            actions = v.findViewById(R.id.comment_actions);
+            header = v.findViewById(R.id.comment_header);
             body = v.findViewById(R.id.body);
-            date = v.findViewById(R.id.date);
             loadMore = v.findViewById(R.id.comments_more);
             expand = v.findViewById(R.id.comment_expand);
             if (body != null) body.addOnLayoutChangeListener((view, left, top, right, bottom,

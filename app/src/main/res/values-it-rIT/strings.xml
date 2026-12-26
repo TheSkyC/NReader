@@ -941,4 +941,5 @@
     <string name="search_history_pages">Pagine %1$s–%2$s</string>
     <string name="search_history_upload">Caricato %1$s</string>
     <string name="search_history_clear">Cancella la cronologia delle ricerche</string>
+    <string name="comment_author_self">Io</string>
 </resources>

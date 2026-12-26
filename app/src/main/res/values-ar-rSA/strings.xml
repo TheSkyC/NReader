@@ -953,4 +953,5 @@
     <string name="search_history_pages">الصفحات %1$s–%2$s</string>
     <string name="search_history_upload">تاريخ الرفع %1$s</string>
     <string name="search_history_clear">مسح سجل البحث</string>
+    <string name="comment_author_self">أنا</string>
 </resources>

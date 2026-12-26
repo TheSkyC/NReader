@@ -122,8 +122,11 @@ only the clipboard and report through the existing feedback channel; opening or
 dismissing the menu leaves gallery, download, and reading state untouched. Both
 the toolbar and comment rows expose their long-press action by name.
 
-Comments keep tap-to-expand. A long press opens Copy full comment, plus Delete
-comment for the posting account where the host permits deletion. The comment and
+Comments use a compact header with a circular avatar, author, date, and
+comment actions. The selected posting account's comments show a Me marker.
+The body uses the full list width and keeps tap-to-expand. The three-dot button
+and long press open Copy full comment, plus Delete comment for the posting
+account where the host permits deletion. The comment and
 its position are not captured when the menu opens; a confirmed removal uses the
 comment at its current list position. The menu captures the account identity and
 generation, and Delete rechecks both, plus the current ownership rule, before it

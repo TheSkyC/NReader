@@ -73,6 +73,19 @@ public class CommentExpansionTest {
 
             View longRow = list.getLayoutManager().findViewByPosition(0);
             assertNotNull(longRow);
+            TextView author = longRow.findViewById(R.id.comment_header);
+            String self = activity.getString(R.string.comment_author_self);
+            assertFalse(author.getText().toString().contains(self));
+            adapter.setCommentActions(() -> 2, () -> -1, comment -> fail("Expired account can delete"));
+            layout(list, activity, 320);
+            longRow = list.getLayoutManager().findViewByPosition(0);
+            author = longRow.findViewById(R.id.comment_header);
+            assertTrue(author.getText().toString().contains(self));
+            adapter.setCommentActions(() -> 7, () -> 7, comment -> fail("Different account can delete"));
+            layout(list, activity, 320);
+            longRow = list.getLayoutManager().findViewByPosition(0);
+            author = longRow.findViewById(R.id.comment_header);
+            assertFalse(author.getText().toString().contains(self));
             Button more = longRow.findViewById(R.id.comment_expand);
             TextView body = longRow.findViewById(R.id.body);
             assertEquals("lines=" + body.getLayout().getLineCount() + " ellipsis="

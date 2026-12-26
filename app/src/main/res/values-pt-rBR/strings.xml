@@ -941,4 +941,5 @@
     <string name="search_history_pages">Páginas %1$s–%2$s</string>
     <string name="search_history_upload">Enviado %1$s</string>
     <string name="search_history_clear">Limpar histórico de pesquisa</string>
+    <string name="comment_author_self">Eu</string>
 </resources>

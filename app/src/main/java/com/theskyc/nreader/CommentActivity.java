@@ -12,7 +12,6 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.widget.Toolbar;
-import androidx.recyclerview.widget.DividerItemDecoration;
 
 import com.theskyc.nreader.adapters.CommentAdapter;
 import com.theskyc.nreader.api.comments.Comment;
@@ -114,7 +113,6 @@ public class CommentActivity extends BaseActivity {
         ((TextInputLayout) findViewById(R.id.comment_input)).setHelperText(getString(R.string.comment_feature_unavailable));
         // TODO: end
         changeLayout(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
-        recycler.addItemDecoration(new DividerItemDecoration(this, DividerItemDecoration.VERTICAL));
         refresher.setRefreshing(true);
         loadComments(galleryId, 1, true);
     }

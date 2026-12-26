@@ -37,7 +37,7 @@ public class IconButtonLayoutTest {
         assertIconButton(R.layout.zoom_manager, R.id.reader_page_preview);
         assertIconButton(R.layout.zoom_manager, R.id.reader_auto_scroll);
         assertIconButton(R.layout.zoom_manager, R.id.reader_settings);
-        assertIconButton(R.layout.comment_layout, R.id.close);
+        assertIconButton(R.layout.comment_layout, R.id.comment_actions);
         assertIconButton(R.layout.gallery_state_strip, R.id.gallery_favorite);
         assertIconButton(R.layout.gallery_state_strip, R.id.gallery_local_files);
     }

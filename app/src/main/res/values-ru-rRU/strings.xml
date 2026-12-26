@@ -947,4 +947,5 @@
     <string name="search_history_pages">Страниц %1$s–%2$s</string>
     <string name="search_history_upload">Загружено %1$s</string>
     <string name="search_history_clear">Очистить историю поиска</string>
+    <string name="comment_author_self">Я</string>
 </resources>

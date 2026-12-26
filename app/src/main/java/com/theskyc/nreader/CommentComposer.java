@@ -270,6 +270,11 @@ final class CommentComposer {
         render();
     }
 
+    long postingUserId() {
+        AccountVault.Account account = selectedAccount();
+        return account == null ? -1 : account.userId;
+    }
+
     long currentUserId() {
         AccountVault.Account account = selectedAccount();
         return usable(account) && !account.id.equals(reauthenticate) ? account.userId : -1;

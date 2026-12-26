@@ -941,4 +941,5 @@
     <string name="search_history_pages">Sayfa %1$s–%2$s</string>
     <string name="search_history_upload">Yüklenme %1$s</string>
     <string name="search_history_clear">Arama geçmişini temizle</string>
+    <string name="comment_author_self">Ben</string>
 </resources>

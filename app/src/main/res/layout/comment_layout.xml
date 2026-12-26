@@ -4,57 +4,63 @@
     android:id="@+id/master_layout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:clickable="true"
-    android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingTop="4dp">
 
-    <ImageButton
+    <ImageView
         android:id="@+id/propic"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:background="@null"
-        android:clickable="false"
-        android:contentDescription="@string/profile_picture"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_comment_avatar"
+        android:importantForAccessibility="no"
         android:scaleType="centerCrop"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
-        android:id="@+id/username"
+        android:id="@+id/comment_header"
         style="@style/TextAppearance.Material3.TitleSmall"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="4dp"
         android:textColor="?attr/colorOnSurface"
-        app:layout_constraintEnd_toStartOf="@+id/close"
+        app:layout_constraintEnd_toStartOf="@+id/comment_actions"
         app:layout_constraintStart_toEndOf="@id/propic"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="@id/propic" />
 
-    <TextView
-        android:id="@+id/date"
-        style="@style/TextAppearance.Material3.BodySmall"
-        android:layout_width="0dp"
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@id/comment_actions"
+        style="@style/NReaderIconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/context_comment_actions"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:srcCompat="@drawable/ic_account_more"
+        app:tint="?attr/colorOnSurfaceVariant" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/comment_header_bottom"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        app:layout_constraintEnd_toEndOf="@id/username"
-        app:layout_constraintStart_toStartOf="@id/username"
-        app:layout_constraintTop_toBottomOf="@id/username" />
+        app:barrierDirection="bottom"
+        app:constraint_referenced_ids="propic,comment_header" />
 
     <TextView
         android:id="@+id/body"
         style="@style/TextAppearance.Material3.BodyMedium"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
         android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="7"
         android:textColor="?attr/colorOnSurface"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/propic"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/comment_header_bottom" />
 
     <com.google.android.material.button.MaterialButton
@@ -62,30 +68,24 @@
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:insetLeft="0dp"
+        android:insetRight="0dp"
         android:minHeight="48dp"
+        android:minWidth="0dp"
+        android:paddingStart="0dp"
         android:text="@string/comment_show_more"
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="@id/body"
         app:layout_constraintTop_toBottomOf="@id/body" />
 
-    <androidx.constraintlayout.widget.Barrier
-        android:id="@+id/comment_header_bottom"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:barrierAllowsGoneWidgets="false"
-        app:barrierDirection="bottom"
-        app:constraint_referenced_ids="date,close" />
-
-    <androidx.appcompat.widget.AppCompatImageButton
-        android:id="@+id/close"
-        style="@style/NReaderIconButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/delete"
-        android:visibility="gone"
+    <View
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_marginTop="10dp"
+        android:alpha="0.55"
+        android:background="?attr/colorOutlineVariant"
+        app:layout_goneMarginTop="10dp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:srcCompat="@drawable/ic_close"
-        app:tint="?attr/colorOnSurfaceVariant" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/comment_expand" />
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -85,7 +85,7 @@ public class ContextualDetailMenuTest {
             comments.add(comment(7, "Full comment body"));
             CommentAdapter adapter = new CommentAdapter(host, comments);
             AtomicInteger deleted = new AtomicInteger();
-            adapter.setCommentActions(() -> 7, comment -> deleted.incrementAndGet());
+            adapter.setCommentActions(() -> 7, () -> 7, comment -> deleted.incrementAndGet());
             View row = bindRow(host, adapter, 1);
 
             assertTrue(row.performLongClick());
@@ -109,7 +109,7 @@ public class ContextualDetailMenuTest {
             comments.add(comment(8, "Someone else"));
             CommentAdapter adapter = new CommentAdapter(host, comments);
             AtomicInteger deleted = new AtomicInteger();
-            adapter.setCommentActions(() -> 7, comment -> deleted.incrementAndGet());
+            adapter.setCommentActions(() -> 7, () -> 7, comment -> deleted.incrementAndGet());
             View row = bindRow(host, adapter, 1);
 
             assertTrue(row.performLongClick());

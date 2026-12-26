@@ -938,4 +938,5 @@
     <string name="search_history_pages">%1$s–%2$s 頁</string>
     <string name="search_history_upload">上傳時間 %1$s</string>
     <string name="search_history_clear">清除搜尋記錄</string>
+    <string name="comment_author_self">我</string>
 </resources>

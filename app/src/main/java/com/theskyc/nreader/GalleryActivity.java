@@ -1177,7 +1177,8 @@ public class GalleryActivity extends BaseActivity {
 
     void updateCommentActions() {
         if (commentsAdapter != null && commentComposer != null)
-            commentsAdapter.setCommentActions(commentComposer::currentUserId, commentComposer::delete);
+            commentsAdapter.setCommentActions(commentComposer::postingUserId, commentComposer::currentUserId,
+                commentComposer::delete);
     }
 
     @Override

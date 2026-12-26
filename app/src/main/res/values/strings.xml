@@ -1089,4 +1089,5 @@
     <string name="search_history_pages">Pages %1$s–%2$s</string>
     <string name="search_history_upload">Uploaded %1$s</string>
     <string name="search_history_clear">Clear search history</string>
+    <string name="comment_author_self">Me</string>
 </resources>

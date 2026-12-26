@@ -941,4 +941,5 @@
     <string name="search_history_pages">Seiten %1$s–%2$s</string>
     <string name="search_history_upload">Hochgeladen %1$s</string>
     <string name="search_history_clear">Suchverlauf löschen</string>
+    <string name="comment_author_self">Ich</string>
 </resources>
