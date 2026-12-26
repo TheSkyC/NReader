@@ -52,10 +52,32 @@ public final class SearchHistoryStore {
             values.put("spec", entry.toJson());
             values.put("query", entry.getQuery());
             values.put("last_used", now);
-            db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE);
-            db.execSQL("DELETE FROM " + TABLE_NAME + " WHERE id NOT IN (SELECT id FROM " + TABLE_NAME
-                + " ORDER BY last_used DESC, id DESC LIMIT " + MAX_ENTRIES + ")");
+            db.beginTransaction();
+            try {
+                removeMatchingSearches(db, entry);
+                db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+                db.execSQL("DELETE FROM " + TABLE_NAME + " WHERE id NOT IN (SELECT id FROM " + TABLE_NAME
+                    + " ORDER BY last_used DESC, id DESC LIMIT " + MAX_ENTRIES + ")");
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
         });
+    }
+
+    private static void removeMatchingSearches(SQLiteDatabase db, SearchHistoryEntry entry) {
+        String key = entry.deduplicationKey();
+        List<String> matchingIds = new ArrayList<>();
+        try (Cursor cursor = db.query(TABLE_NAME, new String[]{"id", "spec"}, "query=?",
+            new String[]{entry.getQuery()}, null, null, null)) {
+            while (cursor.moveToNext()) {
+                SearchHistoryEntry existing = SearchHistoryEntry.fromJson(cursor.getLong(0), cursor.getString(1), 0);
+                if (existing != null && key.equals(existing.deduplicationKey())) {
+                    matchingIds.add(cursor.getString(0));
+                }
+            }
+        }
+        for (String id : matchingIds) db.delete(TABLE_NAME, "id=?", new String[]{id});
     }
 
     public static void delete(long id) {

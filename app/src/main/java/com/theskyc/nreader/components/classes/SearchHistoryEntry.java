@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 
 public final class SearchHistoryEntry {
     private final long id;
@@ -98,17 +99,25 @@ public final class SearchHistoryEntry {
     }
 
     public String toJson() {
-        JSONObject value = new JSONObject();
-        JSONArray serializedTags = new JSONArray();
+        return serialize(tags, true);
+    }
+
+    public String deduplicationKey() {
         ArrayList<Tag> sortedTags = new ArrayList<>(tags);
         sortedTags.sort(Comparator.comparingInt((Tag tag) -> tag.getType().getId())
-            .thenComparingInt(Tag::getId).thenComparing(Tag::getName));
-        for (Tag tag : sortedTags) {
+            .thenComparingInt(Tag::getId).thenComparing(Tag::getName).thenComparing(Tag::getStatus));
+        return serialize(sortedTags, false);
+    }
+
+    private String serialize(List<Tag> orderedTags, boolean includeReplayMetadata) {
+        JSONObject value = new JSONObject();
+        JSONArray serializedTags = new JSONArray();
+        for (Tag tag : orderedTags) {
             JSONObject serializedTag = new JSONObject();
             try {
                 serializedTag.put("id", tag.getId());
                 serializedTag.put("name", tag.getName());
-                serializedTag.put("count", tag.getCount());
+                if (includeReplayMetadata) serializedTag.put("count", tag.getCount());
                 serializedTag.put("type", tag.getType().getSingle());
                 serializedTag.put("status", tag.getStatus().name());
                 serializedTags.put(serializedTag);
@@ -127,7 +136,7 @@ public final class SearchHistoryEntry {
             value.put("fromDateUnit", ranges.getFromDateUnit() == null ? -1 : ranges.getFromDateUnit().ordinal());
             value.put("toDateUnit", ranges.getToDateUnit() == null ? -1 : ranges.getToDateUnit().ordinal());
             value.put("sort", sort);
-            value.put("useAccountRules", useAccountRules);
+            if (includeReplayMetadata) value.put("useAccountRules", useAccountRules);
             value.put("accountRulesApplied", accountRulesApplied);
             value.put("manualTagIds", new JSONArray(manualTagIds));
             value.put("localRuleIds", new JSONArray(localRuleIds));

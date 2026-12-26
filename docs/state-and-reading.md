@@ -9,7 +9,13 @@ actions. They anchor inside visible window bounds when all wrapping rows fit,
 otherwise they use a scrollable sheet. Rebinding, scrolling the anchor, or
 stopping its host dismisses the menu. Opening-touch release does not select a row.
 Search history keeps Edit before searching, Copy search text, and Delete in that
-order. Search-plan pin commands change only the pinned column, and editing a plan
+order. Advanced history rows show a single line of localized filter conditions
+and count any conditions that do not fit. New records keep tags in the order
+they were selected. Repeating the same search moves the record to the top and
+uses the latest selection order. A preference to use account rules does not
+split the history when neither search applied those rules. Editing a row opens
+the full search.
+Search-plan pin commands change only the pinned column, and editing a plan
 does not overwrite its pin. Menu writes retain the bound plan's restore generation
 and validate it after acquiring the database writer.
 

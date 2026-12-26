@@ -933,7 +933,7 @@
     <string name="search_open_plan_editor">在搜尋編輯器中開啟</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
     <string name="search_history_tags_more">%1$s · 另有 %2$d 項</string>
-    <string name="search_history_pages">頁數 %1$s–%2$s</string>
+    <string name="search_history_pages">%1$s–%2$s 頁</string>
     <string name="search_history_upload">上傳時間 %1$s</string>
     <string name="search_history_clear">清除搜尋記錄</string>
 </resources>

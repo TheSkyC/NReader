@@ -1,5 +1,6 @@
 package com.theskyc.nreader.adapters;
 
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,33 +15,40 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.SearchActivity;
-import com.theskyc.nreader.components.classes.SearchHistoryEntry;
-import com.theskyc.nreader.components.views.ContextActionMenu;
-import com.theskyc.nreader.components.feedback.FeedbackCenter;
-import com.theskyc.nreader.components.feedback.FeedbackMessage;
-import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.async.database.SearchHistoryStore;
 import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
+import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.SearchHistoryStore;
+import com.theskyc.nreader.components.classes.SearchHistoryEntry;
+import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.components.views.SearchHistorySummaryView;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.TagLanguage;
+import com.theskyc.nreader.ui.TagLabel;
+import com.theskyc.nreader.utility.LogUtility;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHolder> {
     private final List<SearchHistoryEntry> history = new ArrayList<>();
     private final SearchActivity context;
+    private Map<Integer, String> displayNames = Collections.emptyMap();
+    private int loadGeneration;
 
     public HistoryAdapter(SearchActivity context) {
         this.context = context;
         if (Global.isKeepHistory()) {
-            SearchHistoryStore.load(context, entries -> context.runOnUiThread(() -> {
-                if (context.isFinishing() || context.isDestroyed()) return;
-                history.clear();
-                history.addAll(entries);
-                notifyDataSetChanged();
-                context.invalidateOptionsMenu();
-            }));
+            refresh();
         } else {
             SearchHistoryStore.clear(context);
         }
@@ -57,15 +65,12 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         SearchHistoryEntry historyEntry = history.get(position);
         holder.text.setText(historyEntry.getQuery().isEmpty()
             ? context.getString(R.string.search_filters_title) : historyEntry.getQuery());
-        holder.icon.setImageResource(historyEntry.isAdvanced() ? R.drawable.ic_filter_list_active : R.drawable.ic_search);
+        holder.icon.setImageResource(historyEntry.isAdvanced() ? R.drawable.ic_filter_list : R.drawable.ic_search);
         holder.icon.setContentDescription(context.getString(historyEntry.isAdvanced()
             ? R.string.search_filters_title : R.string.search));
-        if (historyEntry.isAdvanced()) {
-            holder.summary.setVisibility(View.VISIBLE);
-            holder.summary.setText(createSummary(historyEntry));
-        } else {
-            holder.summary.setVisibility(View.GONE);
-        }
+        List<String> conditions = createSummaryParts(holder.summary, historyEntry);
+        holder.summary.setConditions(conditions);
+        holder.summary.setVisibility(conditions.isEmpty() ? View.GONE : View.VISIBLE);
         holder.master.setOnClickListener(v -> context.startActivity(SearchActivity.historyIntent(context, historyEntry, true)));
         ContextActionMenu.clear(holder.imageButton);
         holder.imageButton.setOnClickListener(v -> showActions(v, historyEntry, null));
@@ -78,7 +83,12 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
             .action(R.string.context_edit_search,
                 () -> context.startActivity(SearchActivity.historyIntent(context, entry, false)))
             .action(R.string.context_copy_search, () -> {
-                String copy = entry.getQuery().isEmpty() ? createSummary(entry) : entry.getQuery();
+                String copy = entry.getQuery();
+                if (copy.isEmpty()) {
+                    List<String> conditions = createSummaryParts(anchor, entry);
+                    copy = conditions.isEmpty() ? context.getString(R.string.search_filters_title)
+                        : TextUtils.join(SearchHistorySummaryView.SEPARATOR, conditions);
+                }
                 CopyToClipboardActivity.copyTextToClipboard(context, copy);
                 FeedbackCenter.show(context, new FeedbackMessage(context.getString(R.string.copied_to_clipboard),
                     FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.ROUTINE,
@@ -87,47 +97,72 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
             .action(R.string.delete, () -> removeHistory(entry)).show();
     }
 
-    private String createSummary(SearchHistoryEntry entry) {
+    private List<String> createSummaryParts(View view, SearchHistoryEntry entry) {
         ArrayList<String> parts = new ArrayList<>();
-        int included = 0;
-        int excluded = 0;
-        ArrayList<String> labels = new ArrayList<>();
         for (Tag tag : entry.getTags()) {
-            if (tag.getStatus() == TagStatus.ACCEPTED) included++;
-            if (tag.getStatus() == TagStatus.AVOIDED) excluded++;
-            if (labels.size() < 2) {
-                labels.add(tag.getType() == com.theskyc.nreader.api.enums.TagType.TAG
-                    ? tag.getName() : context.getString(R.string.search_editor_label_value,
-                    tag.getType().getSingle(), tag.getName()));
+            String label = TagLabel.format(view, tag.getName(), displayNames.get(tag.getId()))
+                .replace('\n', ' ').replace('\r', ' ').trim();
+            if (label.isEmpty()) continue;
+            TagType type = tag.getType();
+            if (!type.equals(TagType.TAG) && !type.equals(TagType.UNKNOWN)) {
+                label = context.getString(R.string.search_selected_filter, context.tagTypeLabel(type), label);
             }
+            if (tag.getStatus() == TagStatus.AVOIDED) {
+                label = context.getString(R.string.search_selected_filter,
+                    context.getString(R.string.search_tag_exclude), label);
+            }
+            parts.add(label);
         }
-        if (!labels.isEmpty()) {
-            String joined = android.text.TextUtils.join(", ", labels);
-            int remaining = entry.getTags().size() - labels.size();
-            parts.add(remaining > 0 ? context.getString(R.string.search_history_tags_more, joined, remaining) : joined);
-        }
-        if (included > 0 || excluded > 0)
-            parts.add(context.getString(R.string.search_filters_summary, included, excluded));
         Ranges ranges = entry.getRanges();
-        if (ranges.getFromPage() != Ranges.UNDEFINED || ranges.getToPage() != Ranges.UNDEFINED) {
-            String lower = ranges.getFromPage() == Ranges.UNDEFINED ? "…" : Integer.toString(ranges.getFromPage());
-            String upper = ranges.getToPage() == Ranges.UNDEFINED ? "…" : Integer.toString(ranges.getToPage());
-            parts.add(context.getString(R.string.search_history_pages, lower, upper));
-        }
-        if (ranges.getFromDate() != Ranges.UNDEFINED || ranges.getToDate() != Ranges.UNDEFINED) {
-            String value = ranges.toQuery();
-            int uploaded = value.indexOf("uploaded:");
-            if (uploaded >= 0) parts.add(context.getString(R.string.search_history_upload, value.substring(uploaded + 9)));
-        }
+        String pages = formatPages(ranges);
+        if (pages != null) parts.add(pages);
+        String uploadAge = formatUploadRange(ranges);
+        if (uploadAge != null) parts.add(uploadAge);
         if (!entry.getSort().isEmpty()) {
-            com.theskyc.nreader.api.enums.SortType sort =
-                com.theskyc.nreader.api.enums.SortType.findFromAddition(entry.getSort());
-            parts.add(context.getString(R.string.search_editor_label_value,
-                context.getString(R.string.search_editor_sort), context.getString(sort.getNameId())));
+            SortType sort = SortType.findFromAddition(entry.getSort());
+            parts.add(context.getString(sort.getNameId()));
         }
         if (entry.hasAppliedAccountRules()) parts.add(context.getString(R.string.search_editor_rules));
-        if (parts.isEmpty()) parts.add(context.getString(R.string.search_filters_title));
-        return android.text.TextUtils.join(" · ", parts);
+        return parts;
+    }
+
+    private String formatPages(Ranges ranges) {
+        int minimum = ranges.getFromPage();
+        int maximum = ranges.getToPage();
+        if (minimum == Ranges.UNDEFINED && maximum == Ranges.UNDEFINED) return null;
+        NumberFormat numbers = NumberFormat.getIntegerInstance(context.getResources().getConfiguration().getLocales().get(0));
+        if (minimum == Ranges.UNDEFINED) {
+            return context.getString(R.string.search_selected_filter, context.getString(R.string.search_range_max_pages),
+                numbers.format(maximum));
+        }
+        if (maximum == Ranges.UNDEFINED) {
+            return context.getString(R.string.search_selected_filter, context.getString(R.string.search_range_min_pages),
+                numbers.format(minimum));
+        }
+        if (minimum == maximum) {
+            return context.getString(R.string.search_selected_filter, context.getString(R.string.page_count),
+                numbers.format(minimum));
+        }
+        return context.getString(R.string.search_history_pages, numbers.format(minimum), numbers.format(maximum));
+    }
+
+    private String formatUploadRange(Ranges ranges) {
+        String lower = ranges.getFromDate() == Ranges.UNDEFINED || ranges.getFromDateUnit() == null ? null
+            : context.formatUploadAge(ranges.getFromDate(), ranges.getFromDateUnit());
+        String upper = ranges.getToDate() == Ranges.UNDEFINED || ranges.getToDateUnit() == null ? null
+            : context.formatUploadAge(ranges.getToDate(), ranges.getToDateUnit());
+        if (lower == null && upper == null) return null;
+        int label = R.string.search_range_relative_time;
+        String age = lower;
+        if (lower == null) {
+            label = R.string.search_range_to_time;
+            age = upper;
+        } else if (upper == null) {
+            label = R.string.search_range_from_time;
+        } else if (!lower.equals(upper)) {
+            age = lower + "–" + upper;
+        }
+        return context.getString(R.string.search_selected_filter, context.getString(label), age);
     }
 
     @Override
@@ -137,17 +172,41 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
 
     public void refresh() {
         if (!Global.isKeepHistory()) return;
-        SearchHistoryStore.load(context, entries -> context.runOnUiThread(() -> {
-            if (context.isFinishing() || context.isDestroyed()) return;
-            history.clear();
-            history.addAll(entries);
-            notifyDataSetChanged();
-            context.invalidateOptionsMenu();
-        }));
+        int generation = ++loadGeneration;
+        Locale locale = TagLanguage.current(context);
+        SearchHistoryStore.load(context, entries -> {
+            Map<Integer, String> names = loadDisplayNames(entries, locale);
+            context.runOnUiThread(() -> {
+                if (generation != loadGeneration || context.isFinishing() || context.isDestroyed()) return;
+                displayNames = names;
+                history.clear();
+                history.addAll(entries);
+                notifyDataSetChanged();
+                context.invalidateOptionsMenu();
+            });
+        });
+    }
+
+    private Map<Integer, String> loadDisplayNames(List<SearchHistoryEntry> entries, Locale locale) {
+        ArrayList<Integer> ids = new ArrayList<>();
+        for (SearchHistoryEntry entry : entries) {
+            for (Tag tag : entry.getTags()) {
+                if (tag.getId() > 0) ids.add(tag.getId());
+            }
+        }
+        if (ids.isEmpty()) return Collections.emptyMap();
+        try {
+            return Queries.TagTable.getDisplayNames(ids, locale);
+        } catch (RuntimeException error) {
+            LogUtility.w("Could not load search history translations", error);
+            return Collections.emptyMap();
+        }
     }
 
     public void clear() {
         SearchHistoryStore.clear(context);
+        loadGeneration++;
+        displayNames = Collections.emptyMap();
         int count = history.size();
         history.clear();
         if (count > 0) notifyItemRangeRemoved(0, count);
@@ -160,6 +219,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
                 SearchHistoryStore.delete(entry.getId());
                 history.remove(i);
                 notifyItemRemoved(i);
+                refresh();
                 return;
             }
         }
@@ -168,7 +228,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     public static class ViewHolder extends RecyclerView.ViewHolder {
         final ConstraintLayout master;
         final TextView text;
-        final TextView summary;
+        final SearchHistorySummaryView summary;
         final ImageView icon;
         final ImageButton imageButton;
 

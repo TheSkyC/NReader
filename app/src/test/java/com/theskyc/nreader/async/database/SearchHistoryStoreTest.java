@@ -5,8 +5,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.ContentValues;
 import android.content.Context;
 
+import com.theskyc.nreader.api.components.Ranges;
+import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.enums.TagStatus;
+import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.components.classes.SearchHistoryEntry;
 
 import org.junit.Test;
@@ -55,6 +60,49 @@ public class SearchHistoryStoreTest {
         List<SearchHistoryEntry> afterDelete = load(context);
         assertEquals(2, afterDelete.size());
         assertFalse(afterDelete.stream().anyMatch(entry -> entry.getQuery().equals("fixture")));
+    }
+
+    @Test
+    public void repeatedSearchReplacesLegacyRecordAndKeepsTheNewSelectionOrder() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            Tag tag = new Tag("sample tag", 1, 42, TagType.TAG, TagStatus.ACCEPTED);
+            Tag character = new Tag("sample character", 1, 43, TagType.CHARACTER, TagStatus.AVOIDED);
+            SearchHistoryEntry first = new SearchHistoryEntry(0, "fixture", new ArrayList<>(Arrays.asList(tag, character)),
+                new Ranges(), "", true, false, new int[0], new int[0], 100);
+            SearchHistoryEntry legacyEntry = new SearchHistoryEntry(0, "fixture",
+                new ArrayList<>(Arrays.asList(character, tag)), new Ranges(), "", true, false,
+                new int[0], new int[0], 100);
+            ContentValues legacy = new ContentValues();
+            legacy.put("spec", legacyEntry.toJson());
+            legacy.put("query", first.getQuery());
+            legacy.put("last_used", first.getLastUsed());
+            helper.getWritableDatabase().insertOrThrow(SearchHistoryStore.TABLE_NAME, null, legacy);
+
+            SearchHistoryStore.record(first);
+            List<SearchHistoryEntry> afterFirst = load(context);
+            assertEquals(1, afterFirst.size());
+            assertEquals(TagType.TAG, afterFirst.get(0).getTags().get(0).getType());
+            assertEquals(TagType.CHARACTER, afterFirst.get(0).getTags().get(1).getType());
+
+            SearchHistoryStore.record(new SearchHistoryEntry(0, "fixture",
+                new ArrayList<>(Arrays.asList(tag, character)), new Ranges(), "", true, true,
+                new int[0], new int[0], 150));
+            assertTrue(load(context).get(0).hasAppliedAccountRules());
+
+            Tag updatedTag = new Tag("sample tag", 7, 42, TagType.TAG, TagStatus.ACCEPTED);
+            SearchHistoryStore.record(new SearchHistoryEntry(0, "fixture",
+                new ArrayList<>(Arrays.asList(character, updatedTag)), new Ranges(), "", false, false,
+                new int[0], new int[0], 200));
+            List<SearchHistoryEntry> afterRepeat = load(context);
+            assertEquals(2, afterRepeat.size());
+            assertFalse(afterRepeat.get(0).usesAccountRules());
+            assertTrue(afterRepeat.get(1).hasAppliedAccountRules());
+            assertEquals(TagType.CHARACTER, afterRepeat.get(0).getTags().get(0).getType());
+            assertEquals(TagType.TAG, afterRepeat.get(0).getTags().get(1).getType());
+            assertEquals(7, afterRepeat.get(0).getTags().get(1).getCount());
+        }
     }
 
     private static List<SearchHistoryEntry> load(Context context) throws InterruptedException {

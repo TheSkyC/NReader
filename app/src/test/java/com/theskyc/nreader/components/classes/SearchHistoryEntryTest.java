@@ -39,8 +39,10 @@ public class SearchHistoryEntryTest {
         assertEquals(7, restored.getId());
         assertEquals("fixture", restored.getQuery());
         assertEquals(2, restored.getTags().size());
-        assertEquals(TagStatus.AVOIDED, restored.getTags().get(0).getStatus());
-        assertEquals(TagStatus.ACCEPTED, restored.getTags().get(1).getStatus());
+        assertEquals(TagType.ARTIST, restored.getTags().get(0).getType());
+        assertEquals(TagStatus.ACCEPTED, restored.getTags().get(0).getStatus());
+        assertEquals(TagType.TAG, restored.getTags().get(1).getType());
+        assertEquals(TagStatus.AVOIDED, restored.getTags().get(1).getStatus());
         assertEquals(10, restored.getRanges().getFromPage());
         assertEquals(20, restored.getRanges().getToPage());
         assertEquals(Ranges.TimeUnit.MONTH, restored.getRanges().getFromDateUnit());

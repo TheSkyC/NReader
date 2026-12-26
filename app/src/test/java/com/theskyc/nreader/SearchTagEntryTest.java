@@ -104,6 +104,35 @@ public class SearchTagEntryTest {
         }
     }
 
+    @Test public void advancedSearchKeepsTagSelectionOrderAcrossRecreation() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                TagType[] types = {TagType.TAG, TagType.ARTIST, TagType.CHARACTER, TagType.PARODY, TagType.GROUP};
+                ChipTag[] chips = new ChipTag[types.length];
+                await(() -> Boolean.TRUE.equals(ReflectionHelpers.getField(controller.get(), "groupsPopulated")));
+                for (int index = types.length - 1; index >= 0; index--) {
+                    Tag tag = new Tag("Order fixture " + index, 1, 701001 + index, types[index], TagStatus.DEFAULT);
+                    chips[index] = ReflectionHelpers.callInstanceMethod(controller.get(), "addChipTag",
+                        ReflectionHelpers.ClassParameter.from(Tag.class, tag),
+                        ReflectionHelpers.ClassParameter.from(boolean.class, true));
+                }
+                for (ChipTag chip : chips) assertTrue(chip.performClick());
+                controller.recreate();
+
+                ArrayList<Tag> captured = ReflectionHelpers.callInstanceMethod(controller.get(), "captureSearchTags");
+                assertEquals(types.length, captured.size());
+                for (int index = 0; index < types.length; index++) {
+                    assertEquals(types[index], captured.get(index).getType());
+                }
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
     @Test public void filterSearchActionStaysWithinTheViewport() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);

@@ -933,7 +933,7 @@
     <string name="search_open_plan_editor">在搜索编辑器中打开</string>
     <string name="search_editor_label_value">%1$s · %2$s</string>
     <string name="search_history_tags_more">%1$s · 另有 %2$d 项</string>
-    <string name="search_history_pages">页数 %1$s–%2$s</string>
+    <string name="search_history_pages">%1$s–%2$s 页</string>
     <string name="search_history_upload">上传时间 %1$s</string>
     <string name="search_history_clear">清除搜索历史</string>
 </resources>
