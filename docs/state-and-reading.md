@@ -329,6 +329,12 @@ history requests detail metadata through the shared loader. A matching local
 page can supply the cover offline. Only an explicit total in download
 metadata can fill the original page count.
 
+Favoriting a card saves its available artist, group, and language tags along
+with its thumbnail and page total. Local favorites can fill gaps from
+matching history and downloaded metadata or from a detail that has already
+loaded. The operation preserves the favorite's membership, date, and
+previously stored gallery data.
+
 Database version 41 adds the optional page total to existing history rows.
 Backups keep the existing History column names and carry known totals in an
 optional HistoryPageTotals section. Older importers can skip that section

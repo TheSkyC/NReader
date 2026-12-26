@@ -20,6 +20,7 @@ import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.components.TagList;
 import com.theskyc.nreader.api.components.TagSuggestion;
 import com.theskyc.nreader.api.enums.ApiRequestType;
+import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.enums.TitleType;
@@ -243,18 +244,21 @@ public class Queries {
             values.put(MAX_HEIGHT, gallery.getMaxSize().getHeight());
             values.put(MIN_WIDTH, gallery.getMinSize().getWidth());
             values.put(MIN_HEIGHT, gallery.getMinSize().getHeight());
-            //Insert gallery
-            db.insertWithOnConflict(TABLE_NAME, null, values, gallery instanceof Gallery ? SQLiteDatabase.CONFLICT_REPLACE : SQLiteDatabase.CONFLICT_IGNORE);
-            TagTable.insertTagsForGallery(data);
+            db.beginTransaction();
+            try {
+                if (db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1
+                    && gallery instanceof Gallery) {
+                    db.update(TABLE_NAME, values, IDGALLERY + "=?", new String[]{Integer.toString(gallery.getId())});
+                }
+                TagTable.insertTagsForGallery(data);
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
         }
 
         static void insertMinimal(SimpleGallery gallery) {
             insertMinimal(gallery.getId(), gallery.getTitle(), gallery.getPageCount(),
-                gallery.getMediaId(), gallery.getThumbnail().toString());
-        }
-
-        static void insertMinimal(Gallery gallery) {
-            insertMinimal(gallery.getId(), gallery.getTitle(TitleType.PRETTY), gallery.getPageCount(),
                 gallery.getMediaId(), gallery.getThumbnail().toString());
         }
 
@@ -870,16 +874,15 @@ public class Queries {
          * Insert all tags owned by a gallery and link it using {@link GalleryBridgeTable}
          */
         public static void insertTagsForGallery(GalleryData gallery) {
-            TagList tags = gallery.getTags();
-            int len;
-            Tag tag;
-            for (TagType t : TagType.values) {
-                len = tags.getCount(t);
-                for (int i = 0; i < len; i++) {
-                    tag = tags.getTag(t, i);
-                    TagTable.insert(tag);//Insert tag
-                    GalleryBridgeTable.insert(gallery.getId(), tag.getId());//Insert link
-                }
+            insertTagsForGallery(gallery.getId(), gallery.getTags());
+        }
+
+        private static void insertTagsForGallery(int id, @Nullable TagList tags) {
+            if (tags == null) return;
+            for (Tag tag : tags.getAllTagsList()) {
+                if (tag.getId() <= 0 || tag.getType() == null || !TagCatalog.isCanonicalName(tag.getName())) continue;
+                TagTable.insert(tag);
+                GalleryBridgeTable.insert(id, tag.getId());
             }
         }
     }
@@ -1055,6 +1058,14 @@ public class Queries {
             return galleries;
         }
 
+        @Nullable
+        static SimpleGallery find(int id) {
+            try (Cursor cursor = db.query(TABLE_NAME, null, ID + "=?", new String[]{Integer.toString(id)},
+                null, null, null)) {
+                return cursor.moveToFirst() ? new SimpleGallery(cursor) : null;
+            }
+        }
+
         public static synchronized void emptyHistory() {
             db.delete(TABLE_NAME, null, null);
             generation++;
@@ -1198,11 +1209,19 @@ public class Queries {
             if (gallery == null || gallery.getId() <= 0) throw new IllegalArgumentException("Invalid gallery for local favorite");
             db.beginTransaction();
             try {
-                if (gallery instanceof SimpleGallery) GalleryTable.insertMinimal((SimpleGallery) gallery);
-                else if (gallery instanceof Gallery && gallery.getGalleryData().isIncomplete())
-                    GalleryTable.insertMinimal((Gallery) gallery);
-                else if (gallery.hasGalleryData()) GalleryTable.insert(gallery);
-                else throw new IllegalArgumentException("Gallery has no data for local favorite");
+                if (gallery instanceof SimpleGallery) {
+                    SimpleGallery summary = (SimpleGallery) gallery;
+                    GalleryTable.insertMinimal(summary);
+                    mergeSummary(summary);
+                } else if (gallery instanceof Gallery && gallery.getGalleryData().isIncomplete()) {
+                    SimpleGallery summary = ((Gallery) gallery).toSimpleGallery();
+                    GalleryTable.insertMinimal(summary);
+                    mergeSummary(summary);
+                } else if (gallery.hasGalleryData()) {
+                    GalleryTable.insert(gallery);
+                } else {
+                    throw new IllegalArgumentException("Gallery has no data for local favorite");
+                }
                 try (Cursor cursor = db.query(GalleryTable.TABLE_NAME, new String[]{GalleryTable.IDGALLERY},
                     GalleryTable.IDGALLERY + "=?", new String[]{Integer.toString(gallery.getId())}, null, null, null)) {
                     if (!cursor.moveToFirst()) throw new android.database.SQLException("Unable to save favorite gallery");
@@ -1214,6 +1233,58 @@ public class Queries {
             } finally {
                 db.endTransaction();
             }
+        }
+
+        public static void backfillFromDetail(SimpleGallery detail, BooleanSupplier current) {
+            if (!current.getAsBoolean()) return;
+            db.beginTransaction();
+            try {
+                if (isFavorite(detail.getId()) && current.getAsBoolean()) mergeSummary(detail);
+                if (current.getAsBoolean()) db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        }
+
+        public static void backfillLocalMetadata(Context context, int id, BooleanSupplier current) {
+            Gallery saved = GalleryTable.localMetadataFromId(context, id);
+            if (saved == null) return;
+            SimpleGallery summary = saved.toSimpleGallery();
+            if (!needsMetadata(summary)) return;
+            SimpleGallery history = HistoryTable.find(id);
+            if (history != null && HistoryMetadata.matches(summary, history)) {
+                backfillFromDetail(history, current);
+                summary.applyHistoryMetadata(history);
+            }
+            if (!current.getAsBoolean() || !needsMetadata(summary)) return;
+            HistoryMetadata.readDownload(context, summary, download -> backfillFromDetail(download, current));
+        }
+
+        private static boolean needsMetadata(SimpleGallery summary) {
+            TagList tags = summary.getTags();
+            return summary.getPageCount() <= 0 || summary.getLanguage() == Language.UNKNOWN
+                || (tags.getCount(TagType.ARTIST) == 0 && tags.getCount(TagType.GROUP) == 0);
+        }
+
+        private static void mergeSummary(SimpleGallery summary) {
+            String id = Integer.toString(summary.getId());
+            int mediaId;
+            String path;
+            try (Cursor cursor = db.query(GalleryTable.TABLE_NAME, new String[]{GalleryTable.MEDIAID, GalleryTable.PAGES},
+                GalleryTable.IDGALLERY + "=?", new String[]{id}, null, null, null)) {
+                if (!cursor.moveToFirst()) return;
+                mediaId = cursor.getInt(0);
+                path = cursor.getString(1);
+            }
+            if (mediaId > 0 && summary.getMediaId() > 0 && mediaId != summary.getMediaId()) return;
+            TagTable.insertTagsForGallery(summary.getId(), summary.getTags());
+            ContentValues values = new ContentValues(2);
+            if (mediaId <= 0 && summary.getMediaId() > 0) values.put(GalleryTable.MEDIAID, summary.getMediaId());
+            String prefix = "partial-v1;0;";
+            if (summary.getPageCount() > 0 && path != null && path.startsWith(prefix)) {
+                values.put(GalleryTable.PAGES, "partial-v1;" + summary.getPageCount() + ";" + path.substring(prefix.length()));
+            }
+            if (values.size() > 0) db.update(GalleryTable.TABLE_NAME, values, GalleryTable.IDGALLERY + "=?", new String[]{id});
         }
 
 

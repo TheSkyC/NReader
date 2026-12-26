@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Reads potential history metadata without writing gallery or tag records. */
 public final class HistoryMetadata {
@@ -41,22 +42,27 @@ public final class HistoryMetadata {
                 LogUtility.w("Unable to read saved history metadata", error);
             }
         }
-        Uri cover = null;
+        Uri cover = readDownload(context, target, needsMetadata ? candidates::add : null);
+        return new LocalResult(candidates, cover);
+    }
+
+    @Nullable
+    static Uri readDownload(Context context, SimpleGallery target, @Nullable Consumer<SimpleGallery> metadata) {
         try {
             GalleryFolder folder = GalleryFolder.fromId(context, target.getId());
             if (folder != null && folder.getId() == target.getId()) {
                 GalleryData data = GalleryData.readDownloadMetadata(folder, target.getId(), target.getMediaId());
-                if (data != null && needsMetadata) {
-                    candidates.add(new SimpleGallery(data, target.getTitle(), target.getThumbnail()));
+                if (data != null && metadata != null) {
+                    metadata.accept(new SimpleGallery(data, target.getTitle(), target.getThumbnail()));
                 }
                 PageFile page = folder.getFirstPage();
                 if ((data != null || folder.getGalleryDataFile() == null)
-                    && page != null && page.isFile() && page.length() > 0) cover = page.toUri();
+                    && page != null && page.isFile() && page.length() > 0) return page.toUri();
             }
         } catch (IOException | RuntimeException error) {
             LogUtility.w("Unable to read downloaded history metadata", error);
         }
-        return new LocalResult(candidates, cover);
+        return null;
     }
 
     @Nullable

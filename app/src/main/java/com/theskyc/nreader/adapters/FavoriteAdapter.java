@@ -21,6 +21,7 @@ import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.AsyncCursorQuery;
 import com.theskyc.nreader.components.GalleryOpenGate;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LogUtility;
@@ -40,6 +41,7 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
     private Cursor cursor;
     private final AsyncCursorQuery queryLoader = new AsyncCursorQuery();
     private boolean sortByTitle = false;
+    private volatile long loadGeneration;
 
     public FavoriteAdapter(FavoriteActivity activity) {
         this.activity = activity;
@@ -144,6 +146,13 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
         String query = lastQuery;
         boolean sort = sortByTitle;
         int requestedPage = Math.max(1, activity.getActualPage());
+        long load = ++loadGeneration;
+        long restore = Queries.HistoryTable.generation();
+        long identity = AuthStore.identityGeneration();
+        long mirror = Global.getMirrorGeneration();
+        java.util.function.BooleanSupplier current = () -> load == loadGeneration
+            && restore == Queries.HistoryTable.generation() && identity == AuthStore.identityGeneration()
+            && mirror == Global.getMirrorGeneration();
         int[] pages = new int[2];
         activity.onFavoritesLoading();
         setRefresh(true);
@@ -151,7 +160,18 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
             int count = Queries.FavoriteTable.countFavorite(query);
             pages[0] = Math.max(1, count / perPage + (count % perPage == 0 ? 0 : 1));
             pages[1] = Math.min(requestedPage, pages[0]);
-            return Queries.FavoriteTable.getAllFavoriteGalleriesCursor(query, sort, perPage, (pages[1] - 1) * perPage);
+            int offset = (pages[1] - 1) * perPage;
+            try (Cursor rows = Queries.FavoriteTable.getAllFavoriteGalleriesCursor(query, sort, perPage, offset)) {
+                int idColumn = rows.getColumnIndexOrThrow(Queries.GalleryTable.IDGALLERY);
+                while (current.getAsBoolean() && rows.moveToNext()) {
+                    try {
+                        Queries.FavoriteTable.backfillLocalMetadata(activity.getApplicationContext(), rows.getInt(idColumn), current);
+                    } catch (RuntimeException error) {
+                        LogUtility.w("Unable to backfill local favorite metadata", error);
+                    }
+                }
+            }
+            return Queries.FavoriteTable.getAllFavoriteGalleriesCursor(query, sort, perPage, offset);
         }, result -> {
             int oldSize = getItemCount(), newSize = result.getCount();
             cursor = result;
@@ -172,6 +192,7 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
     }
 
     public void close() {
+        loadGeneration++;
         cursor = null;
         galleries = new Gallery[0];
         queryLoader.close();
