@@ -36,14 +36,12 @@
             android:icon="@drawable/ic_access_time"
             android:title="@string/view_history" />
     </group>
-    <item android:title="@string/settings">
-        <menu>
-            <group android:checkableBehavior="none">
-                <item
-                    android:id="@+id/action_settings"
-                    android:icon="@drawable/ic_settings"
-                    android:title="@string/settings" />
-            </group>
-        </menu>
-    </item>
+    <group
+        android:id="@+id/drawer_settings_group"
+        android:checkableBehavior="none">
+        <item
+            android:id="@+id/action_settings"
+            android:icon="@drawable/ic_settings"
+            android:title="@string/settings" />
+    </group>
 </menu>
