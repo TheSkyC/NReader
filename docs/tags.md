@@ -354,8 +354,11 @@ The search editor shows explicit conditions separately from automatically
 applied rules and suggestions. When reopening a search, the editor shows its
 carried-over conditions before the background tag lookup finishes. Suggestions
 load for the current category and are reused when switching back to it in the
-same editor. Manage adjusts the shared per-category suggestion limit or turns
-the card off. A zero limit hides the card and skips suggestion reads; only the
+same editor. Custom suggestions appear first in their category and count
+separately from built-in suggestions. Adding or removing a custom suggestion
+edits the device's recommendation list. Tapping a suggestion edits the draft.
+Manage lists custom and hidden suggestions, adjusts the built-in per-category
+limit, or turns the card off. A zero limit hides the card and skips built-in suggestion reads; only the
 search settings can re-enable it. The limit does not affect the current draft,
 automatic rules, or manual tag entry. The filters card distinguishes
 unrestricted fields from selected values and always shows the current sort

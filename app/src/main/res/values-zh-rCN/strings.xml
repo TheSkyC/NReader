@@ -964,4 +964,12 @@
     <string name="viewer_zoom_out">缩小</string>
     <string name="viewer_reset_zoom">重置缩放</string>
     <string name="viewer_view_avatar">查看头像</string>
+    <string name="search_add_recommendation">添加推荐标签</string>
+    <string name="search_custom_recommendations">自定义推荐标签</string>
+    <string name="search_no_custom_recommendations">暂无自定义推荐标签</string>
+    <string name="search_remove_recommendation">移除推荐标签</string>
+    <string name="search_restore_add_recommendation">恢复并添加</string>
+    <string name="search_recommendation_added">已添加推荐标签</string>
+    <string name="search_recommendation_duplicate">此标签已在自定义推荐列表中</string>
+    <string name="search_recommendation_removed">已移除推荐标签</string>
 </resources>

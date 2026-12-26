@@ -52,6 +52,17 @@
             app:dividerColor="?attr/colorOutlineVariant" />
 
         <TextView
+            android:id="@+id/search_suggestions_custom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+        <TextView
             android:id="@+id/search_suggestions_hidden"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

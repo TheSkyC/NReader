@@ -380,6 +380,96 @@ public class SearchTagEntryTest {
         }
     }
 
+    @Test public void customRecommendationPersistsAndRemovingItKeepsTheActiveFilter() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        app.getSharedPreferences("Settings", 0).edit()
+            .putInt(app.getString(R.string.preference_key_favorite_limit), 1).commit();
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            clearTagCatalog(helper);
+            Queries.TagTable.insert(new Tag("Built-in fixture", 100, 501005, TagType.TAG, TagStatus.DEFAULT));
+            Queries.TagTable.insert(new Tag("Custom fixture", 10, 501006, TagType.TAG, TagStatus.DEFAULT));
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                SearchActivity activity = controller.get();
+                View add = activity.findViewById(R.id.search_add_recommendation);
+                await(add::isEnabled);
+                assertTrue(add.performClick());
+                AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+                AppCompatAutoCompleteTextView entry = dialog.findViewById(R.id.edit);
+                entry.setText("Custom fixture", false);
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() == 2);
+                assertEquals(501006, ((ChipTag) candidates.getChildAt(0)).getTag().getId());
+                ViewGroup conditions = activity.findViewById(R.id.search_selected_filters);
+                assertEquals(0, conditions.getChildCount());
+            }
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                SearchActivity activity = controller.get();
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() == 2);
+                ChipTag custom = (ChipTag) candidates.getChildAt(0);
+                assertEquals(501006, custom.getTag().getId());
+                assertTrue(custom.performClick());
+                ViewGroup conditions = activity.findViewById(R.id.search_selected_filters);
+                assertEquals(1, conditions.getChildCount());
+                ReflectionHelpers.callInstanceMethod(activity, "removeRecommendation",
+                    ReflectionHelpers.ClassParameter.from(Tag.class, custom.getTag()));
+                assertEquals(View.GONE, custom.getVisibility());
+                assertEquals(TagStatus.ACCEPTED, custom.getTag().getStatus());
+                assertEquals(1, conditions.getChildCount());
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    @Test public void restoringAndPromotingABuiltInSuggestionKeepsOneChip() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        app.getSharedPreferences("Settings", 0).edit()
+            .putInt(app.getString(R.string.preference_key_favorite_limit), 2).commit();
+        Tag top = new Tag("Top fixture", 100, 501005, TagType.TAG, TagStatus.DEFAULT);
+        Tag lower = new Tag("Lower fixture", 10, 501006, TagType.TAG, TagStatus.DEFAULT);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            clearTagCatalog(helper);
+            Queries.TagTable.insert(top);
+            Queries.TagTable.insert(lower);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+                SearchActivity activity = controller.get();
+                ViewGroup candidates = activity.findViewById(R.id.tag_group);
+                await(() -> candidates.getChildCount() == 2);
+                ChipTag lowerChip = (ChipTag) candidates.getChildAt(1);
+                assertEquals(lower.getId(), lowerChip.getTag().getId());
+                ReflectionHelpers.callInstanceMethod(activity, "hideCandidate",
+                    ReflectionHelpers.ClassParameter.from(ChipTag.class, lowerChip));
+                assertEquals(View.GONE, lowerChip.getVisibility());
+
+                ReflectionHelpers.callInstanceMethod(activity, "addRecommendation",
+                    ReflectionHelpers.ClassParameter.from(Tag.class, lower));
+                AlertDialog confirmation = (AlertDialog) ShadowDialog.getLatestDialog();
+                assertEquals(activity.getString(R.string.search_restore_add_recommendation),
+                    confirmation.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+                confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(View.VISIBLE, lowerChip.getVisibility());
+                assertEquals(lowerChip, candidates.getChildAt(0));
+
+                ReflectionHelpers.callInstanceMethod(activity, "addRecommendation",
+                    ReflectionHelpers.ClassParameter.from(Tag.class, lower));
+                assertEquals(2, candidates.getChildCount());
+                assertEquals(lowerChip, candidates.getChildAt(0));
+                ReflectionHelpers.callInstanceMethod(activity, "removeRecommendation",
+                    ReflectionHelpers.ClassParameter.from(Tag.class, lower));
+                assertEquals(View.VISIBLE, lowerChip.getVisibility());
+                assertEquals(lowerChip, candidates.getChildAt(1));
+                assertEquals(0, ((ViewGroup) activity.findViewById(R.id.search_selected_filters)).getChildCount());
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
     @Test public void changingTagStatusKeepsItsScreenPositionWhenSummaryChanges() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);

@@ -1115,4 +1115,12 @@
     <string name="viewer_zoom_out">Zoom out</string>
     <string name="viewer_reset_zoom">Reset zoom</string>
     <string name="viewer_view_avatar">View avatar</string>
+    <string name="search_add_recommendation">Add suggested tag</string>
+    <string name="search_custom_recommendations">Custom suggestions</string>
+    <string name="search_no_custom_recommendations">No custom suggestions</string>
+    <string name="search_remove_recommendation">Remove suggestion</string>
+    <string name="search_restore_add_recommendation">Restore and add</string>
+    <string name="search_recommendation_added">Suggestion added</string>
+    <string name="search_recommendation_duplicate">This suggestion is already on your list</string>
+    <string name="search_recommendation_removed">Suggestion removed</string>
 </resources>

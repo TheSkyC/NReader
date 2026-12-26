@@ -61,6 +61,7 @@
                         android:layout_marginStart="4dp"
                         android:minHeight="48dp"
                         android:paddingHorizontal="12dp"
+                        android:contentDescription="@string/search_add_condition"
                         android:text="@string/add"
                         app:icon="@drawable/ic_add"
                         app:iconGravity="textStart"
@@ -110,6 +111,7 @@
                 android:paddingVertical="10dp">
 
                 <LinearLayout
+                    android:id="@+id/search_recommendation_header"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
@@ -123,13 +125,35 @@
                         android:accessibilityHeading="true"
                         android:text="@string/search_suggested_tags" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/search_manage_candidates"
-                        style="@style/Widget.Material3.Button.TextButton"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minHeight="48dp"
-                        android:text="@string/search_manage_candidates" />
+                        android:gravity="end|center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/search_manage_candidates"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="@string/search_manage_candidates" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/search_add_recommendation"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="@string/search_add_recommendation"
+                            android:minHeight="48dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="@string/add"
+                            app:icon="@drawable/ic_add"
+                            app:iconGravity="textStart"
+                            app:iconPadding="4dp"
+                            app:iconSize="16dp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <HorizontalScrollView

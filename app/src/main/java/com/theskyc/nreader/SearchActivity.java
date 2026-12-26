@@ -69,6 +69,7 @@ import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.settings.SearchRecommendations;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LogUtility;
@@ -179,6 +180,9 @@ public class SearchActivity extends GeneralActivity {
     private final ArrayList<ChipTag> onlineMergedChips = new ArrayList<>();
     private final Set<Integer> onlineRuleIds = new HashSet<>();
     private final Map<ChipTag, Integer> candidateRanks = new HashMap<>();
+    private final Map<ChipTag, Tag> customCandidates = new HashMap<>();
+    private SearchRecommendations recommendations;
+    @Nullable private TextView customRecommendationCount;
     private final Map<TagType, Integer> requestedCandidateLimits = new HashMap<>();
     private final Map<TagType, Integer> loadedCandidateLimits = new HashMap<>();
     private final Map<CandidateCacheKey, CandidateRequest> candidateRequests = new HashMap<>();
@@ -319,6 +323,7 @@ public class SearchActivity extends GeneralActivity {
         setContentView(R.layout.activity_search);
         String prefix = getPackageName();
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        recommendations = new SearchRecommendations(getPreferences(MODE_PRIVATE));
         loadHiddenCandidates(getPreferences(MODE_PRIVATE));
         candidateLimit = Global.getSearchSuggestionLimit(this);
         useAccountRules = getIntent().getBooleanExtra(prefix + USE_ACCOUNT_RULES_EXTRA, true);
@@ -403,6 +408,11 @@ public class SearchActivity extends GeneralActivity {
         });
         findViewById(R.id.tag_add).setEnabled(false);
         findViewById(R.id.tag_add).setOnClickListener(view -> loadTag(null));
+        findViewById(R.id.search_add_recommendation).setEnabled(false);
+        findViewById(R.id.search_add_recommendation).setOnClickListener(view -> {
+            if (tagEntry == null) tagEntry = new TagEntryDialog(candidateType, true);
+        });
+        fitRecommendationHeader();
         findViewById(R.id.search_manage_candidates).setOnClickListener(view -> showCandidateSettings());
         findViewById(R.id.search_account_filters).setOnClickListener(view -> {
             rulesExpanded = !rulesExpanded;
@@ -457,6 +467,7 @@ public class SearchActivity extends GeneralActivity {
         bindRangeToggle(R.id.search_pages_toggle, R.id.page_range, pagesExpanded);
         bindRangeToggle(R.id.search_upload_toggle, R.id.upload_range, uploadsExpanded);
         restoreDraftTags(restoredTags, restoredLocalRuleIds);
+        bindCustomRecommendations();
         updateFilterSummary();
         applyFilterVisibility();
         initRanges();
@@ -507,8 +518,12 @@ public class SearchActivity extends GeneralActivity {
         }
         loadHiddenCandidates(getPreferences(MODE_PRIVATE));
         candidateLimit = Global.getSearchSuggestionLimit(this);
+        bindCustomRecommendations();
         updateCandidateVisibility();
-        if (groupsPopulated) loadCandidates(candidateType);
+        if (groupsPopulated) {
+            loadCandidates(candidateType);
+            resolveCustomRecommendations();
+        }
     }
 
     @Override
@@ -954,6 +969,8 @@ public class SearchActivity extends GeneralActivity {
                 groupsPopulated = true;
                 if (initialLimit != candidateLimit) loadCandidates(candidateType);
                 findViewById(R.id.tag_add).setEnabled(true);
+                findViewById(R.id.search_add_recommendation).setEnabled(true);
+                resolveCustomRecommendations();
                 findViewById(R.id.search_submit).setEnabled(true);
                 findViewById(R.id.search_clear_filters).setEnabled(true);
                 if (identity != null) addOnlineSearchTags(identity, revision, online);
@@ -1138,14 +1155,17 @@ public class SearchActivity extends GeneralActivity {
             ChipTag chip = addCatalogChip(tag);
             chip.setText(TagLabel.format(chip, tag.getName(), displayNames.get(tag.getId())));
             candidateRanks.put(chip, rank);
+            if (customCandidates.containsKey(chip)) recommendations.resolve(tag);
             if (onlineChips.remove(chip)) onlineMergedChips.add(chip);
         }
         loadedCandidateLimits.put(type, limit);
+        bindCustomRecommendations();
     }
 
     private ChipTag addCatalogChip(Tag tag) {
         ChipTag existing = findTagChip(tag);
         if (existing == null) return addChipTag(tag, canExclude(tag.getType()));
+        promoteRecommendationIdentity(existing, tag);
         ChipGroup group = getGroup(tag.getType());
         group.removeView(existing);
         group.addView(existing);
@@ -1179,7 +1199,7 @@ public class SearchActivity extends GeneralActivity {
     private ChipTag findTagChip(Tag tag) {
         for (ChipTag chip : tags) {
             Tag existing = chip.getTag();
-            if (existing.getType().equals(tag.getType()) && existing.equals(tag)) return chip;
+            if (SearchRecommendations.matches(existing, tag)) return chip;
         }
         return null;
     }
@@ -1190,7 +1210,7 @@ public class SearchActivity extends GeneralActivity {
         c.init(t, false, canBeAvoided);
         c.setEnsureMinTouchTargetSize(true);
         c.setOnClickListener(v -> {
-            if (candidateRanks.containsKey(c) && c.getTag().getStatus() != TagStatus.DEFAULT) {
+            if (isRecommendation(c) && c.getTag().getStatus() != TagStatus.DEFAULT) {
                 showTagStatusDialog(c, c, canBeAvoided);
                 return;
             }
@@ -1200,7 +1220,12 @@ public class SearchActivity extends GeneralActivity {
             updateFilterSummaryKeepingTagPosition(c);
         });
         c.setOnLongClickListener(v -> {
-            if (candidateRanks.containsKey(c)) {
+            Tag custom = customCandidates.get(c);
+            if (custom != null) {
+                new com.theskyc.nreader.components.views.ContextActionMenu(c, c.getText())
+                    .action(R.string.search_remove_recommendation, () -> removeRecommendation(custom))
+                    .show();
+            } else if (candidateRanks.containsKey(c)) {
                 new com.theskyc.nreader.components.views.ContextActionMenu(c, c.getText())
                     .action(R.string.search_hide_candidate, () -> hideCandidate(c))
                     .show();
@@ -1294,12 +1319,171 @@ public class SearchActivity extends GeneralActivity {
         hiddenCandidates.addAll(preferences.getStringSet(HIDDEN_CANDIDATES, Collections.emptySet()));
     }
 
+    private void fitRecommendationHeader() {
+        android.content.res.Configuration config = getResources().getConfiguration();
+        if (config.screenWidthDp >= 360 && config.fontScale < 1.3f) return;
+        android.widget.LinearLayout header = findViewById(R.id.search_recommendation_header);
+        header.setOrientation(android.widget.LinearLayout.VERTICAL);
+        header.setGravity(android.view.Gravity.START);
+        header.getChildAt(0).setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.LinearLayout.LayoutParams actions = (android.widget.LinearLayout.LayoutParams)
+            header.getChildAt(1).getLayoutParams();
+        actions.gravity = android.view.Gravity.END;
+    }
+
+    private boolean isRecommendation(ChipTag chip) {
+        return customCandidates.containsKey(chip) || candidateRanks.containsKey(chip);
+    }
+
+    private void bindCustomRecommendations() {
+        Set<ChipTag> previousCustom = new HashSet<>(customCandidates.keySet());
+        customCandidates.clear();
+        List<Tag> saved = recommendations.read();
+        for (int index = saved.size() - 1; index >= 0; index--) {
+            Tag tag = saved.get(index);
+            ChipTag chip = findTagChip(tag);
+            if (chip == null) chip = addChipTag(tag, true);
+            else promoteRecommendationIdentity(chip, tag);
+            customCandidates.put(chip, tag);
+            previousCustom.remove(chip);
+            ChipGroup group = getGroup(tag.getType());
+            if (group.indexOfChild(chip) > 0) {
+                group.removeView(chip);
+                group.addView(chip, 0);
+            }
+        }
+        for (ChipTag chip : previousCustom) {
+            Integer rank = candidateRanks.get(chip);
+            if (rank == null) continue;
+            ChipGroup group = getGroup(chip.getTag().getType());
+            group.removeView(chip);
+            int position = 0;
+            while (position < group.getChildCount()) {
+                View other = group.getChildAt(position);
+                if (!customCandidates.containsKey(other)
+                    && candidateRanks.getOrDefault(other, Integer.MAX_VALUE) > rank) break;
+                position++;
+            }
+            group.addView(chip, position);
+        }
+        if (customRecommendationCount != null) {
+            setFilterRowSummary(customRecommendationCount, getString(R.string.search_custom_recommendations),
+                getString(R.string.display_integer, saved.size()), true);
+        }
+    }
+
+    private void promoteRecommendationIdentity(ChipTag chip, Tag resolved) {
+        if (chip.getTag().getId() > 0 || resolved.getId() <= 0) return;
+        if (selectedTagOrder.contains(chip)) manualTagDecisions.add(resolved.getId());
+        chip.refreshTag(resolved);
+    }
+
+    private void resolveCustomRecommendations() {
+        List<Tag> saved = recommendations.read();
+        if (saved.isEmpty()) return;
+        long generation = currentCandidateCacheGeneration();
+        tagLoader.execute(() -> {
+            List<Tag> resolved = new ArrayList<>();
+            try {
+                for (Tag tag : saved) {
+                    Tag current = tag.getId() > 0 ? Queries.TagTable.getTagById(tag.getId())
+                        : Queries.TagTable.searchTypedName(tag.getName(), tag.getType());
+                    if (current != null && SearchRecommendations.matches(tag, current)) resolved.add(current);
+                }
+            } catch (RuntimeException error) {
+                LogUtility.w("Could not resolve custom search suggestions", error);
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || generation != currentCandidateCacheGeneration()) return;
+                for (Tag tag : resolved) recommendations.resolve(tag);
+                bindCustomRecommendations();
+                refreshTagLabels();
+                updateFilterSummary();
+            });
+        });
+    }
+
+    private void addRecommendation(Tag tag) {
+        loadHiddenCandidates(getPreferences(MODE_PRIVATE));
+        if (tag.getId() > 0 && hiddenCandidates.contains(candidateKey(tag))) {
+            new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.search_restore_add_recommendation)
+                .setMessage(tag.getName())
+                .setPositiveButton(R.string.search_restore_add_recommendation,
+                    (dialog, which) -> saveRecommendation(tag, true))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+        } else saveRecommendation(tag, false);
+    }
+
+    private void saveRecommendation(Tag tag, boolean restoreHidden) {
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        loadHiddenCandidates(preferences);
+        SharedPreferences.Editor editor = preferences.edit();
+        if (restoreHidden && hiddenCandidates.remove(candidateKey(tag)))
+            editor.putStringSet(HIDDEN_CANDIDATES, new HashSet<>(hiddenCandidates));
+        boolean added = recommendations.add(tag, editor);
+        editor.apply();
+        bindCustomRecommendations();
+        updateFilterSummary();
+        refreshTagLabels();
+        FeedbackCenter.show(this, new FeedbackMessage(getString(added
+            ? R.string.search_recommendation_added : R.string.search_recommendation_duplicate),
+            FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.NORMAL,
+            "custom-search-recommendation", 3000, false, null, null, true));
+    }
+
+    private void removeRecommendation(Tag tag) {
+        int position = recommendations.remove(tag);
+        if (position < 0) return;
+        bindCustomRecommendations();
+        updateFilterSummary();
+        FeedbackCenter.show(this, new FeedbackMessage(getString(R.string.search_recommendation_removed),
+            FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.NORMAL, "custom-search-recommendation",
+            5000, false, getString(R.string.search_editor_undo), host -> {
+                if (host instanceof SearchActivity) {
+                    SearchActivity screen = (SearchActivity) host;
+                    screen.recommendations.insert(tag, position);
+                    screen.bindCustomRecommendations();
+                    screen.updateFilterSummary();
+                    screen.refreshTagLabels();
+                }
+            }, true));
+    }
+
+    private void showCustomRecommendations() {
+        List<Tag> saved = recommendations.read();
+        saved.sort(java.util.Comparator.comparingInt(tag -> tag.getType().getId()));
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.search_custom_recommendations).setNegativeButton(R.string.cancel, null);
+        if (saved.isEmpty()) {
+            builder.setMessage(R.string.search_no_custom_recommendations).show();
+            return;
+        }
+        CharSequence[] labels = new CharSequence[saved.size()];
+        for (int index = 0; index < labels.length; index++) {
+            Tag tag = saved.get(index);
+            ChipTag chip = findTagChip(tag);
+            labels[index] = getString(R.string.search_editor_label_value, tagTypeLabel(tag.getType()),
+                chip == null ? tag.getName() : chip.getText());
+        }
+        builder.setItems(labels, (dialog, which) -> new MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.search_remove_recommendation)
+            .setMessage(labels[which])
+            .setPositiveButton(R.string.search_remove_recommendation,
+                (confirmation, action) -> removeRecommendation(saved.get(which)))
+            .setNegativeButton(R.string.cancel, null)
+            .show()).show();
+    }
+
     private void showCandidateSettings() {
         if (candidateLimit == 0) return;
         View content = getLayoutInflater().inflate(R.layout.dialog_search_suggestions, null);
         Slider limit = content.findViewById(R.id.search_suggestions_limit);
         TextView count = content.findViewById(R.id.search_suggestions_count);
         TextView hidden = content.findViewById(R.id.search_suggestions_hidden);
+        TextView custom = content.findViewById(R.id.search_suggestions_custom);
         limit.setValueTo(getResources().getInteger(R.integer.search_suggestions_max_count));
         limit.setValueFrom(1);
         limit.setStepSize(1);
@@ -1315,6 +1499,14 @@ public class SearchActivity extends GeneralActivity {
             .setNegativeButton(R.string.cancel, null)
             .create();
         updateHiddenCandidateRow(hidden);
+        customRecommendationCount = custom;
+        setFilterRowSummary(custom, getString(R.string.search_custom_recommendations),
+            getString(R.string.display_integer, recommendations.read().size()), true);
+        setFilterRowChevron(custom, false);
+        manager.setOnDismissListener(ignored -> {
+            if (customRecommendationCount == custom) customRecommendationCount = null;
+        });
+        custom.setOnClickListener(view -> showCustomRecommendations());
         hidden.setOnClickListener(view -> showHiddenCandidates(manager, hidden));
         content.findViewById(R.id.search_suggestions_disable).setOnClickListener(view ->
             new MaterialAlertDialogBuilder(this)
@@ -1437,7 +1629,7 @@ public class SearchActivity extends GeneralActivity {
             ? ColorUtils.setAlphaComponent(MaterialColors.getColor(chip,
                 com.google.android.material.R.attr.colorOnSurface), 0x99)
             : accent;
-        if (status == TagStatus.DEFAULT && candidateRanks.containsKey(chip)) chip.setChipIconResource(R.drawable.ic_add);
+        if (status == TagStatus.DEFAULT && isRecommendation(chip)) chip.setChipIconResource(R.drawable.ic_add);
         chip.setChipIconTint(ColorStateList.valueOf(iconColor));
         chip.setChipBackgroundColor(ColorStateList.valueOf(MaterialColors.layer(surface, accent,
             status == TagStatus.DEFAULT ? 0.04f : 0.16f)));
@@ -1648,8 +1840,8 @@ public class SearchActivity extends GeneralActivity {
         for (ChipTag chip : tags) {
             Tag tag = chip.getTag();
             if (!canExclude(tag.getType())) continue;
-            boolean visible = candidateRanks.getOrDefault(chip, Integer.MAX_VALUE) < candidateLimit
-                && !isAutomaticRule(chip)
+            boolean visible = (customCandidates.containsKey(chip)
+                || (candidateRanks.getOrDefault(chip, Integer.MAX_VALUE) < candidateLimit && !isAutomaticRule(chip)))
                 && !hiddenCandidates.contains(candidateKey(tag));
             chip.setVisibility(visible ? View.VISIBLE : View.GONE);
             if (visible && candidateType.equals(tag.getType())) hasCandidates = true;
@@ -1881,7 +2073,7 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private void loadTag(TagType type) {
-        if (tagEntry == null) tagEntry = new TagEntryDialog(type);
+        if (tagEntry == null) tagEntry = new TagEntryDialog(type, false);
     }
 
     private ChipGroup getGroup(TagType type) {
@@ -1911,6 +2103,7 @@ public class SearchActivity extends GeneralActivity {
     }
 
     private final class TagEntryDialog {
+        private final boolean recommendation;
         private final TagType fallbackType;
         private final AppCompatAutoCompleteTextView entry;
         private final TextInputLayout input;
@@ -1919,13 +2112,15 @@ public class SearchActivity extends GeneralActivity {
         private Tag selected;
         private Future<?> lookup;
 
-        TagEntryDialog(TagType type) {
+        TagEntryDialog(TagType type, boolean recommendation) {
+            this.recommendation = recommendation;
             fallbackType = type == null ? (candidateLimit == 0 ? TagType.TAG : candidateType) : type;
             View content = getLayoutInflater().inflate(
                 R.layout.autocomplete_entry, findViewById(R.id.appbar), false);
             entry = content.findViewById(R.id.edit);
             input = content.findViewById(R.id.autocomplete_input);
             input.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+            if (recommendation) input.setHelperText(tagTypeLabel(type));
             suggestions = new TagSuggestionAdapter(type, entry);
             entry.setAdapter(suggestions);
             entry.addTextChangedListener(new TextWatcher() {
@@ -1945,13 +2140,13 @@ public class SearchActivity extends GeneralActivity {
                 resolve(TagStatus.ACCEPTED);
                 return true;
             });
-            dialog = new MaterialAlertDialogBuilder(SearchActivity.this)
+            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(SearchActivity.this)
                 .setView(content)
-                .setTitle(R.string.search_add_condition)
-                .setPositiveButton(R.string.search_tag_include, null)
-                .setNeutralButton(R.string.search_tag_exclude, null)
-                .setNegativeButton(R.string.cancel, null)
-                .create();
+                .setTitle(recommendation ? R.string.search_add_recommendation : R.string.search_add_condition)
+                .setPositiveButton(recommendation ? R.string.add : R.string.search_tag_include, null)
+                .setNegativeButton(R.string.cancel, null);
+            if (!recommendation) builder.setNeutralButton(R.string.search_tag_exclude, null);
+            dialog = builder.create();
             Window window = dialog.getWindow();
             if (window != null) {
                 window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
@@ -1960,7 +2155,8 @@ public class SearchActivity extends GeneralActivity {
             entry.requestFocus();
             dialog.show();
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> resolve(TagStatus.ACCEPTED));
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> resolve(TagStatus.AVOIDED));
+            if (!recommendation) dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                .setOnClickListener(view -> resolve(TagStatus.AVOIDED));
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> dismiss());
             dialog.setOnCancelListener(ignored -> retire());
             dialog.setOnDismissListener(ignored -> retire());
@@ -1989,14 +2185,14 @@ public class SearchActivity extends GeneralActivity {
             entry.dismissDropDown();
             input.setEnabled(false);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+            if (!recommendation) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
             lookup = tagLoader.submit(() -> {
                 Tag tag = null;
                 boolean failed = false;
                 try {
                     tag = selectedId > 0 ? Queries.TagTable.getTagById(selectedId)
                         : Queries.TagTable.searchTypedName(name, type);
-                    failed = selectedId > 0 && (tag == null || tag.getType() != type);
+                    failed = selectedId > 0 && (tag == null || !tag.getType().equals(type));
                 } catch (SQLiteException | IllegalStateException error) {
                     failed = true;
                     LogUtility.w("Could not resolve a search tag", error);
@@ -2014,15 +2210,17 @@ public class SearchActivity extends GeneralActivity {
             if (unavailable) {
                 input.setEnabled(true);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
+                if (!recommendation) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(true);
                 entry.requestFocus();
                 input.setError(getString(R.string.search_tag_resolve_failed));
                 return;
             }
-            addSearchTag(tag != null ? tag
-                : new Tag(name.toLowerCase(Locale.US), 0, SpecialTagIds.INVALID_ID, type, status), status);
+            Tag resolved = tag != null ? tag
+                : new Tag(name.toLowerCase(Locale.US), 0, SpecialTagIds.INVALID_ID, type, status);
             inputMethodManager.hideSoftInputFromWindow(entry.getWindowToken(), InputMethodManager.HIDE_NOT_ALWAYS);
             dismiss();
+            if (recommendation) addRecommendation(resolved);
+            else addSearchTag(resolved, status);
         }
 
         private void dismiss() {
