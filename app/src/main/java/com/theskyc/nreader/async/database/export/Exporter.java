@@ -37,6 +37,7 @@ public class Exporter {
     static final String DB_ZIP_FILE = "Database.json";
     static final String MANIFEST_ZIP_FILE = "Manifest.json";
     static final int BACKUP_FORMAT_VERSION = 4;
+    static final String HISTORY_PAGE_TOTALS = "HistoryPageTotals";
     private static final String[] SHARED_FILES = new String[]{
         "Settings",
         "ScrapedTags",
@@ -53,6 +54,7 @@ public class Exporter {
         Queries.DownloadTable.TABLE_NAME,
         DownloadTaskStore.TABLE_NAME,
         Queries.HistoryTable.TABLE_NAME,
+        HISTORY_PAGE_TOTALS,
         Queries.FavoriteTable.TABLE_NAME,
         Queries.ResumeTable.TABLE_NAME,
         Queries.ReaderBookmarkTable.TABLE_NAME,
@@ -79,7 +81,7 @@ public class Exporter {
         JsonWriter writer = new JsonWriter(new OutputStreamWriter(stream, StandardCharsets.UTF_8));
         writer.beginObject();
         for (String s : SCHEMAS) {
-            try (Cursor cur = BackupTags.exportRows(db, s)) {
+            try (Cursor cur = exportRows(db, s)) {
                 writer.name(s).beginArray();
                 if (cur.moveToFirst()) {
                     do {
@@ -116,6 +118,18 @@ public class Exporter {
         }
         writer.endObject();
         writer.flush();
+    }
+
+    private static Cursor exportRows(SQLiteDatabase db, String table) throws IOException {
+        if (Queries.HistoryTable.TABLE_NAME.equals(table)) {
+            return db.query(table, new String[]{"id", "mediaId", "title", "thumbType", "time", "tags"},
+                null, null, null, null, null);
+        }
+        if (HISTORY_PAGE_TOTALS.equals(table)) {
+            return db.query(Queries.HistoryTable.TABLE_NAME, new String[]{"id", Queries.HistoryTable.PAGE_COUNT},
+                Queries.HistoryTable.PAGE_COUNT + " IS NOT NULL", null, null, null, null);
+        }
+        return BackupTags.exportRows(db, table);
     }
 
     public static String defaultExportName(SettingsActivity context) {

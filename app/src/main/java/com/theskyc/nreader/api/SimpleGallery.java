@@ -79,6 +79,7 @@ public class SimpleGallery extends GenericGallery {
         mediaId = c.getInt(c.getColumnIndex(Queries.HistoryTable.MEDIAID));
         thumbnail = Uri.parse(c.getString(c.getColumnIndex(Queries.HistoryTable.THUMB)));
         historyOpenedAt = c.getLong(c.getColumnIndex(Queries.HistoryTable.TIME));
+        pageCount = Math.max(0, c.getInt(c.getColumnIndexOrThrow(Queries.HistoryTable.PAGE_COUNT)));
         String metadata = c.getString(c.getColumnIndex(Queries.HistoryTable.TAGS));
         if (metadata != null) {
             try {
@@ -127,6 +128,9 @@ public class SimpleGallery extends GenericGallery {
     }
 
     public void applyHistoryMetadata(SimpleGallery source) {
+        if (source.pageCount > 0 && (pageCount == 0 || source.historyMetadataComplete)) {
+            pageCount = source.pageCount;
+        }
         if (source.tags == null) return;
         TagList merged = new TagList();
         for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP, TagType.LANGUAGE}) {
@@ -146,6 +150,10 @@ public class SimpleGallery extends GenericGallery {
 
     public boolean hasCompleteHistoryMetadata() {
         return historyMetadataComplete;
+    }
+
+    public boolean needsHistoryMetadata() {
+        return !historyMetadataComplete || pageCount <= 0;
     }
 
     public long getHistoryOpenedAt() {

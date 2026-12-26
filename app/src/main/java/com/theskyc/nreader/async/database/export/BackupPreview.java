@@ -30,7 +30,7 @@ public final class BackupPreview {
                 reader.beginArray();
                 while (reader.hasNext()) { BackupJson.skipValue(reader, 1); count++; }
                 reader.endArray();
-                counts.put(table, count);
+                if (!Exporter.HISTORY_PAGE_TOTALS.equals(table)) counts.put(table, count);
             }
             reader.endObject();
             if (reader.peek() != android.util.JsonToken.END_DOCUMENT) throw new IOException("Trailing database backup data");

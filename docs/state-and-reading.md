@@ -318,11 +318,17 @@ and a folder it could not read.
 
 ## Database and backups
 
-History stores author, group, and language metadata with each entry. When an
-entry needs more metadata, the history screen checks the current source and
-account's detail cache before requesting it online. Successful lookups can
-record empty metadata. Clearing or reopening an entry invalidates callbacks
-for the earlier entry.
+History stores author, group, language, and the original page total with each
+entry when available. A confirmed empty tag list and a known page total are
+tracked independently. Metadata updates preserve the entry's opened time.
+Clearing, reopening, or restoring history invalidates callbacks for the
+earlier entry. The history screen can reuse the current source and account's
+detail cache before requesting missing metadata online.
+
+Database version 41 adds the optional page total to existing history rows.
+Backups keep the existing History column names and carry known totals in an
+optional HistoryPageTotals section. Older importers can skip that section
+while restoring History. Backups without the section restore unknown totals.
 
 Upgrading version 13 preserves favorites, history, downloads, bookmarks, tags
 and custom statuses. Older supported migrations still run in order. Initialization

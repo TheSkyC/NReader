@@ -120,7 +120,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         if (holderPos < 0 || holderPos >= mDataset.size()) return;
         final SimpleGallery ent = mDataset.get(holderPos);
         if (ent == null) return;
-        if (context instanceof HistoryActivity && !ent.hasCompleteHistoryMetadata())
+        if (context instanceof HistoryActivity && ent.needsHistoryMetadata())
             ((HistoryActivity) context).resolveMetadata(ent);
         if (context instanceof GalleryActivity) {
             ViewGroup.LayoutParams params = holder.layout.getLayoutParams();

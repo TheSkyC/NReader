@@ -32,13 +32,14 @@ public class HistoryMetadataTest {
             Global.initFromShared(context);
             String base = "{\"id\":123,\"media_id\":\"456\",\"english_title\":\"Title\",\"thumbnail\":\"thumb.jpg\"";
             SimpleGallery complete = SimpleGallery.fromV2ListItem(context, new JSONObject(base
-                + ",\"tags\":[{\"id\":7,\"name\":\"Artist, Name\",\"type\":\"artist\"},"
+                + ",\"num_pages\":31,\"tags\":[{\"id\":7,\"name\":\"Artist, Name\",\"type\":\"artist\"},"
                 + "{\"id\":" + SpecialTagIds.LANGUAGE_CHINESE + ",\"name\":\"chinese\",\"type\":\"language\"}]}"));
             Queries.HistoryTable.addGallery(complete);
             Queries.HistoryTable.addGallery(SimpleGallery.fromV2ListItem(context, new JSONObject(base + "}")));
             SimpleGallery restored = Queries.HistoryTable.getHistory().get(0);
             assertEquals(Language.CHINESE, restored.getLanguage());
             assertEquals("Artist, Name", restored.getTags().getTag(TagType.ARTIST, 0).getName());
+            assertEquals(31, restored.getPageCount());
         }
     }
 
@@ -62,10 +63,34 @@ public class HistoryMetadataTest {
             assertFalse(oldRow.hasCompleteHistoryMetadata());
             assertTrue(Queries.HistoryTable.updateMetadata(confirmed, generation, oldRow.getHistoryOpenedAt()));
             assertTrue(Queries.HistoryTable.getHistory().get(0).hasCompleteHistoryMetadata());
+            assertEquals(1, Queries.HistoryTable.getHistory().get(0).getPageCount());
             Queries.HistoryTable.emptyHistory();
             Queries.HistoryTable.addGallery(shell);
             assertFalse(Queries.HistoryTable.updateMetadata(confirmed, generation, oldRow.getHistoryOpenedAt()));
             assertFalse(Queries.HistoryTable.getHistory().get(0).hasCompleteHistoryMetadata());
+        }
+    }
+
+    @Test
+    public void totalOnlyWritePreservesTimeAndRejectsAnOlderOpen() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            helper.getWritableDatabase();
+            Global.initFromShared(context);
+            String base = "{\"id\":123,\"media_id\":\"456\",\"english_title\":\"Title\"";
+            SimpleGallery shell = SimpleGallery.fromV2ListItem(context, new JSONObject(base + "}"));
+            SimpleGallery totalOnly = SimpleGallery.fromV2ListItem(context, new JSONObject(base + ",\"num_pages\":35}"));
+            long firstOpen = Queries.HistoryTable.addGallery(shell);
+            long secondOpen = Queries.HistoryTable.addGallery(shell);
+            long generation = Queries.HistoryTable.generation();
+            assertTrue(secondOpen > firstOpen);
+            assertFalse(Queries.HistoryTable.updateMetadata(totalOnly, generation, firstOpen));
+            assertTrue(Queries.HistoryTable.updateMetadata(totalOnly, generation, secondOpen));
+            SimpleGallery restored = Queries.HistoryTable.getHistory().get(0);
+            assertEquals(35, restored.getPageCount());
+            assertEquals(secondOpen, restored.getHistoryOpenedAt());
+            assertTrue(restored.needsHistoryMetadata());
         }
     }
 }

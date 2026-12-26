@@ -29,6 +29,26 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class DatabaseMigrationTest {
     @Test
+    public void version40HistoryGainsAnOptionalPageTotal() {
+        Context context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            database.execSQL("DROP TABLE History");
+            database.execSQL("CREATE TABLE History (id INT PRIMARY KEY, mediaId INT, title TEXT, thumbType TEXT, time INT, tags TEXT)");
+            database.execSQL("INSERT INTO History VALUES (123,456,'Title','thumb',77,'[]')");
+            database.setVersion(40);
+        }
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
+            assertEquals(77, scalar(database, "SELECT time FROM History WHERE id=123 AND tags='[]' AND page_count IS NULL"));
+            database.execSQL("UPDATE History SET page_count=35 WHERE id=123");
+            assertEquals(35, scalar(database, "SELECT page_count FROM History WHERE id=123"));
+        }
+    }
+
+    @Test
     public void version39CreatesSearchHistoryTable() {
         Context context = RuntimeEnvironment.getApplication();
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME);

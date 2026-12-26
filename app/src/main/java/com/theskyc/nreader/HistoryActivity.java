@@ -112,7 +112,7 @@ public class HistoryActivity extends BaseActivity {
     }
 
     public void resolveMetadata(SimpleGallery gallery) {
-        if (historyCleared || gallery.getId() <= 0 || gallery.hasCompleteHistoryMetadata()
+        if (historyCleared || gallery.getId() <= 0 || !gallery.needsHistoryMetadata()
             || !requestedMetadata.add(gallery.getId())) return;
         pendingMetadata.add(gallery);
         loadNextMetadata();
@@ -149,7 +149,7 @@ public class HistoryActivity extends BaseActivity {
                     finishMetadata();
                 } else {
                     if (result != null && GalleryDetailCacheStore.canDeliverCached(read)) applyMetadata(target, result);
-                    if (!target.hasCompleteHistoryMetadata() && Global.getDownloadPolicy() != Global.DataUsageType.NONE)
+                    if (target.needsHistoryMetadata() && Global.getDownloadPolicy() != Global.DataUsageType.NONE)
                         loadNetworkMetadata(target, current);
                     else finishMetadata();
                 }

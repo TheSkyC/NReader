@@ -33,6 +33,8 @@ import java.util.HashSet;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -107,7 +109,7 @@ public class Importer {
         com.theskyc.nreader.settings.Login.beginOnlineTagsRestore();
         try {
             DownloadTaskStore.restore(null, () -> ReadingProgress.restore(() -> {
-                importDBLocked(stream, 0);
+                Queries.HistoryTable.restore(() -> importDBLocked(stream, 0));
                 Queries.StatusTable.initStatuses();
                 com.theskyc.nreader.async.database.GalleryStateRepository.invalidate();
             }));
@@ -133,6 +135,7 @@ public class Importer {
             db.delete(SearchHistoryStore.TABLE_NAME, null, null);
             db.delete(TagViewStore.TABLE_NAME, null, null);
             Set<String> seenTables = new HashSet<>();
+            Map<Integer, Integer> historyPageTotals = new HashMap<>();
             while (reader.hasNext()) {
                 String tableName = reader.nextName();
                 boolean tagSection = BackupTags.isTagSection(tableName);
@@ -141,6 +144,10 @@ public class Importer {
                     continue;
                 }
                 if (!seenTables.add(tableName)) throw new IOException("Duplicate backup table");
+                if (Exporter.HISTORY_PAGE_TOTALS.equals(tableName)) {
+                    readHistoryPageTotals(reader, historyPageTotals);
+                    continue;
+                }
                 if (tagSection) {
                     BackupTags.readRows(db, tableName, reader);
                     continue;
@@ -192,6 +199,8 @@ public class Importer {
                         throw new IOException("Invalid search history entry");
                     if (tableName.equals(TagViewStore.TABLE_NAME) && !TagViewStore.isValid(values, true))
                         throw new IOException("Invalid tag view");
+                    if (tableName.equals(Queries.HistoryTable.TABLE_NAME))
+                        values.remove(Queries.HistoryTable.PAGE_COUNT);
                     if (db.insertWithOnConflict(tableName, null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1)
                         throw new IOException("Unable to restore backup row");
                     reader.endObject();
@@ -200,6 +209,15 @@ public class Importer {
             }
             reader.endObject();
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing database backup data");
+            if (!historyPageTotals.isEmpty()) {
+                if (!seenTables.contains(Queries.HistoryTable.TABLE_NAME)) throw new IOException("Missing backup history");
+                for (Map.Entry<Integer, Integer> total : historyPageTotals.entrySet()) {
+                    ContentValues values = new ContentValues(1);
+                    values.put(Queries.HistoryTable.PAGE_COUNT, total.getValue());
+                    if (db.update(Queries.HistoryTable.TABLE_NAME, values, Queries.HistoryTable.ID + "=?",
+                        new String[]{total.getKey().toString()}) != 1) throw new IOException("Missing backup history row");
+                }
+            }
             boolean legacyTags = seenTables.contains(BackupTags.LEGACY);
             boolean tagRules = seenTables.contains(BackupTags.RULES);
             boolean tagReferences = seenTables.contains(BackupTags.REFERENCES);
@@ -217,6 +235,30 @@ public class Importer {
         } finally {
             db.endTransaction();
         }
+    }
+
+    private static void readHistoryPageTotals(JsonReader reader, Map<Integer, Integer> totals) throws IOException {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            Integer id = null;
+            Integer pages = null;
+            reader.beginObject();
+            while (reader.hasNext()) {
+                String key = reader.nextName();
+                if (Queries.HistoryTable.ID.equals(key) && id == null && reader.peek() == JsonToken.NUMBER) {
+                    id = reader.nextInt();
+                } else if (Queries.HistoryTable.PAGE_COUNT.equals(key) && pages == null && reader.peek() == JsonToken.NUMBER) {
+                    pages = reader.nextInt();
+                } else {
+                    throw new IOException("Invalid history page total");
+                }
+            }
+            reader.endObject();
+            if (id == null || id <= 0 || pages == null || pages <= 0 || totals.put(id, pages) != null) {
+                throw new IOException("Invalid history page total");
+            }
+        }
+        reader.endArray();
     }
 
     private static void validateReadingPosition(ContentValues values) throws IOException {
@@ -315,7 +357,8 @@ public class Importer {
     public static synchronized void importData(@NonNull Context context, Uri selectedFile) throws IOException {
         com.theskyc.nreader.settings.Login.beginOnlineTagsRestore();
         try {
-            DownloadTaskStore.restore(context, () -> ReadingProgress.restore(() -> importDataLocked(context, selectedFile)));
+            DownloadTaskStore.restore(context, () -> ReadingProgress.restore(() -> Queries.HistoryTable.restore(() ->
+                importDataLocked(context, selectedFile))));
         } finally {
             com.theskyc.nreader.settings.Login.endOnlineTagsRestore();
         }
@@ -448,7 +491,7 @@ public class Importer {
         com.theskyc.nreader.settings.Login.beginOnlineTagsRestore();
         try {
             DownloadTaskStore.restore(context, () -> ReadingProgress.restore(() -> {
-                importDBLocked(new ByteArrayInputStream(snapshot.database), 0);
+                Queries.HistoryTable.restore(() -> importDBLocked(new ByteArrayInputStream(snapshot.database), 0));
                 settings.apply();
                 tags.apply();
                 Queries.StatusTable.initStatuses();
