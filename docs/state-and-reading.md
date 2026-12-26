@@ -71,6 +71,11 @@ existing confirmation.
 
 ## Contextual page actions
 
+The single-image viewer opens a cover, avatar, or page preview independently
+of reader progress. Save and Share export the encoded source shown by the viewer.
+Images save to Pictures on API 29 and newer. Android 8 and 9 use the system
+file picker. A thumbnail-only image identifies its exports as previews.
+
 Detail previews and all reader modes share page actions with a one-based page
 label. Previews and reader pages expose actions through long press and the
 accessibility long-click action; pressing a reader image targets that pane.
@@ -100,6 +105,10 @@ page is unavailable and requires a fresh selection. It cannot export a later
 current page. Initial bookmark lookup cannot replace an action's error message.
 
 ## Gallery title and comment actions
+
+Gallery card credits open the existing typed artist or group search. A card with
+multiple credits offers a picker. Missing credits use the localized unknown
+label in the same metadata row.
 
 The language flag and gallery ID sit below the cover. They share a row when
 there is room and stack when the ID needs more space. The ID remains tappable
@@ -331,6 +340,11 @@ The downloads list distinguishes an empty folder, an empty search or filter,
 and a folder it could not read.
 
 ## Database and backups
+
+History repairs missing credits and language when affected entries are visible.
+A verified tag snapshot records genuine absences as complete. Legacy snapshots
+with missing metadata remain eligible for recovery through matching local
+metadata, the scoped detail cache, or online details when policy allows.
 
 History stores author, group, language, and the original page total with each
 entry when available. A confirmed empty tag list and a known page total are
