@@ -948,4 +948,6 @@
     <string name="search_history_upload">Завантажено %1$s</string>
     <string name="search_history_clear">Очистити історію пошуку</string>
     <string name="comment_author_self">Я</string>
+    <string name="gallery_comments_loading">Завантаження коментарів…</string>
+    <string name="gallery_comments_offline">Коментарі недоступні без підключення.</string>
 </resources>

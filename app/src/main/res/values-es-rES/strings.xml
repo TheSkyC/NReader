@@ -942,4 +942,6 @@
     <string name="search_history_upload">Subido %1$s</string>
     <string name="search_history_clear">Borrar historial de búsqueda</string>
     <string name="comment_author_self">Yo</string>
+    <string name="gallery_comments_loading">Cargando comentarios…</string>
+    <string name="gallery_comments_offline">Los comentarios no están disponibles sin conexión.</string>
 </resources>

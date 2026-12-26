@@ -939,4 +939,6 @@
     <string name="search_history_upload">上傳時間 %1$s</string>
     <string name="search_history_clear">清除搜尋記錄</string>
     <string name="comment_author_self">我</string>
+    <string name="gallery_comments_loading">正在載入留言…</string>
+    <string name="gallery_comments_offline">離線時無法載入留言。</string>
 </resources>

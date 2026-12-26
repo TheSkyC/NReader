@@ -96,6 +96,7 @@ import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -137,11 +138,14 @@ public class GalleryActivity extends BaseActivity {
     private TabLayout tabs;
     private RecyclerView commentsList;
     private SwipeRefreshLayout commentsRefresher;
-    private boolean commentsLoaded;
     private boolean commentsLoading;
     private int commentsPage;
     private int commentsPages;
     private int commentsRequestedPage = 1;
+    private int commentsRefreshThrough;
+    @Nullable private ArrayList<Comment> commentsRefresh;
+    @Nullable private CharSequence commentsFooterError;
+    private final Map<Integer, Comment> confirmedPosts = new LinkedHashMap<>();
     private boolean commentsInitialLoadStarted;
     private boolean skipFirstCommentsPrefetch;
     private boolean commentsWaitingForNetwork;
@@ -190,13 +194,20 @@ public class GalleryActivity extends BaseActivity {
         final int pages;
         final int pendingPage;
         final Parcelable layoutState;
+        final ArrayList<Integer> expanded;
+        final Map<Integer, Comment> confirmedPosts;
+        final CharSequence footerError;
 
-        RetainedComments(List<Comment> comments, int page, int pages, int pendingPage, Parcelable layoutState) {
+        RetainedComments(List<Comment> comments, int page, int pages, int pendingPage, Parcelable layoutState,
+                         ArrayList<Integer> expanded, Map<Integer, Comment> confirmedPosts, CharSequence footerError) {
             this.comments = comments;
             this.page = page;
             this.pages = pages;
             this.pendingPage = pendingPage;
             this.layoutState = layoutState;
+            this.expanded = expanded;
+            this.confirmedPosts = confirmedPosts;
+            this.footerError = footerError;
         }
     }
 
@@ -890,16 +901,18 @@ public class GalleryActivity extends BaseActivity {
             state.putFloat("readerOffset", currentPosition.offset);
         }
         if (tabs != null) state.putInt("galleryTab", tabs.getSelectedTabPosition());
+        if (commentsAdapter != null) state.putIntegerArrayList("expandedComments", commentsAdapter.getExpandedComments());
         super.onSaveInstanceState(state);
     }
 
     @Nullable
     @Override
     public Object onRetainCustomNonConfigurationInstance() {
-        if (!commentsLoaded || commentsAdapter == null || commentsList.getLayoutManager() == null) return null;
+        if (commentsAdapter == null || commentsList.getLayoutManager() == null) return null;
         return new RetainedComments(commentsAdapter.getComments(), commentsPage, commentsPages,
             commentsLoading ? commentsRequestedPage : commentsRestoredPendingPage,
-            commentsList.getLayoutManager().onSaveInstanceState());
+            commentsList.getLayoutManager().onSaveInstanceState(), commentsAdapter.getExpandedComments(),
+            new LinkedHashMap<>(confirmedPosts), commentsFooterError);
     }
 
     @NonNull
@@ -972,29 +985,30 @@ public class GalleryActivity extends BaseActivity {
         View composer = findViewById(R.id.comment_composer);
         composer.setVisibility(gallery.getId() > 0 ? View.VISIBLE : View.GONE);
         if (gallery.getId() > 0) {
-            commentComposer = new CommentComposer(this, gallery.getId(), state, () -> {
-                if (commentsRequest != null) commentsRequest.cancel();
-                commentsRequest = null;
-                commentsLoading = false;
-                loadComments(1);
-            });
+            commentComposer = new CommentComposer(this, gallery.getId(), state, this::showPostedComment,
+                this::removeDeletedComment);
         }
         Object retained = getLastCustomNonConfigurationInstance();
         if (retained instanceof RetainedComments) {
             RetainedComments previous = (RetainedComments) retained;
             commentsAdapter = new CommentAdapter(this, previous.comments, true);
+            commentsAdapter.restoreExpandedComments(previous.expanded);
             commentsList.setAdapter(commentsAdapter);
             commentsList.getLayoutManager().onRestoreInstanceState(previous.layoutState);
             updateCommentActions();
-            commentsLoaded = true;
             commentsInitialLoadStarted = true;
             commentsPage = previous.page;
             commentsPages = previous.pages;
             commentsRestoredPendingPage = previous.pendingPage;
-            TextView message = findViewById(R.id.comments_message);
-            message.setText(R.string.gallery_comments_empty);
-            message.setVisibility(commentsAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+            confirmedPosts.putAll(previous.confirmedPosts);
+            commentsFooterError = previous.footerError;
+            showCommentsState(previous.comments.isEmpty() ? getText(R.string.gallery_comments_empty) : null,
+                false, false);
             updateCommentsFooter();
+        } else if (state != null) {
+            commentsAdapter = new CommentAdapter(this, null, true);
+            commentsAdapter.restoreExpandedComments(state.getIntegerArrayList("expandedComments"));
+            commentsList.setAdapter(commentsAdapter);
         }
         findViewById(R.id.gallery_jump_page).setOnClickListener(v -> {
             if (!detailReady || gallery.getPageCount() <= 0) return;
@@ -1082,29 +1096,33 @@ public class GalleryActivity extends BaseActivity {
         if (commentsLoading) return;
         commentsInitialLoadStarted = true;
         commentsWaitingForNetwork = false;
-        TextView message = findViewById(R.id.comments_message);
-        View retry = findViewById(R.id.comments_retry);
         if (gallery.getId() <= 0) {
-            message.setText(R.string.gallery_comments_unavailable);
-            message.setVisibility(View.VISIBLE);
-            retry.setVisibility(View.GONE);
+            showCommentsState(getText(R.string.gallery_comments_unavailable), false, false);
             commentsRefresher.setEnabled(false);
             return;
         }
         commentsLoading = true;
         commentsRequestedPage = page;
-        commentsRefresher.setRefreshing(true);
+        commentsRefresh = page == 1 ? new ArrayList<>() : null;
+        commentsRefreshThrough = Math.max(1, commentsPage);
+        boolean hasComments = commentsAdapter != null && commentsAdapter.commentIdAt(0) > 0;
+        commentsRefresher.setRefreshing(page == 1 && hasComments);
+        if (page == 1) {
+            showCommentsState(hasComments ? null : getText(R.string.gallery_comments_loading), !hasComments, false);
+        } else commentsFooterError = null;
         updateCommentsFooter();
-        retry.setVisibility(View.GONE);
-        message.setVisibility(View.GONE);
-        long generation = ++commentsGeneration;
+        commentsGeneration++;
         if (Global.getDownloadPolicy() == Global.DataUsageType.NONE) {
             commentsWaitingForNetwork = true;
             applyCommentsResult(page, java.util.Collections.emptyList(), 0, false, null);
             return;
         }
+        requestCommentsPage(page);
+    }
+
+    private void requestCommentsPage(int page) {
         commentsRequest = CommentsFetcher.fetch(this, gallery.getId(), page,
-            new CommentsResultCallback(this, page, generation));
+            new CommentsResultCallback(this, page, commentsGeneration));
     }
 
     private static final class CommentsResultCallback implements CommentsFetcher.Callback {
@@ -1133,44 +1151,118 @@ public class GalleryActivity extends BaseActivity {
     private void applyCommentsResult(int page, List<Comment> comments, int pages, boolean success,
                                      com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
         commentsRequest = null;
+        if (success && commentsRefresh != null) {
+            commentsRefresh.addAll(comments);
+            if (page < Math.min(commentsRefreshThrough, pages)) {
+                requestCommentsPage(page + 1);
+                return;
+            }
+            comments = commentsRefresh;
+        }
+        boolean refresh = commentsRequestedPage == 1;
+        commentsRefresh = null;
         commentsLoading = false;
         commentsRefresher.setRefreshing(false);
-        TextView message = findViewById(R.id.comments_message);
-        View retry = findViewById(R.id.comments_retry);
         if (success) {
-            commentsLoaded = true;
             commentsPage = page;
             commentsPages = pages;
-            if (page == 1 || commentsAdapter == null) {
+            commentsFooterError = null;
+            if (refresh) {
+                for (Comment comment : comments) confirmedPosts.remove(comment.getId());
+                List<Comment> refreshed = new ArrayList<>(confirmedPosts.values());
+                Collections.reverse(refreshed);
+                refreshed.addAll(comments);
+                replaceComments(refreshed);
+            } else if (commentsAdapter == null) {
                 commentsAdapter = new CommentAdapter(this, comments, true);
                 commentsList.setAdapter(commentsAdapter);
             } else {
                 commentsAdapter.addComments(comments);
             }
             updateCommentActions();
-            message.setText(R.string.gallery_comments_empty);
-            message.setVisibility(commentsAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
-            updateCommentsFooter();
+            showCommentsState(commentsAdapter.commentIdAt(0) <= 0 ? getText(R.string.gallery_comments_empty) : null,
+                false, false);
         } else {
-            if (rateLimit == null) message.setText(R.string.gallery_comments_failed);
-            else {
-                long wait = rateLimit.getRetryAfterMillis();
-                if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-                    String time = android.text.format.DateUtils.formatDateTime(this,
-                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
-                    message.setText(getString(R.string.api_rate_limited_until, time));
-                } else message.setText(R.string.api_rate_limited);
+            CharSequence failure = commentsFailure(rateLimit);
+            if (!refresh) {
+                commentsFooterError = failure;
+            } else if (commentsAdapter == null || commentsAdapter.commentIdAt(0) <= 0) {
+                showCommentsState(failure, false, true);
+            } else {
+                FeedbackCenter.show(this, new FeedbackMessage(failure.toString(), FeedbackMessage.Category.WARNING,
+                    FeedbackMessage.Priority.NORMAL, "comment-refresh", 6000, false, getString(R.string.retry),
+                    host -> ((GalleryActivity) host).loadComments(1)));
             }
-            message.setVisibility(View.VISIBLE);
-            retry.setVisibility(View.VISIBLE);
-            updateCommentsFooter();
         }
+        updateCommentsFooter();
+    }
+
+    private CharSequence commentsFailure(@Nullable com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
+        if (commentsWaitingForNetwork) return getText(R.string.gallery_comments_offline);
+        if (rateLimit == null) return getText(R.string.gallery_comments_failed);
+        long wait = rateLimit.getRetryAfterMillis();
+        if (wait <= 0 || wait > 7L * 24 * 60 * 60 * 1000) return getText(R.string.api_rate_limited);
+        String time = android.text.format.DateUtils.formatDateTime(this,
+            System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+        return getString(R.string.api_rate_limited_until, time);
+    }
+
+    private void showCommentsState(@Nullable CharSequence text, boolean loading, boolean retry) {
+        TextView message = findViewById(R.id.comments_message);
+        message.setText(text);
+        message.setVisibility(text != null ? View.VISIBLE : View.GONE);
+        findViewById(R.id.comments_progress).setVisibility(loading ? View.VISIBLE : View.GONE);
+        findViewById(R.id.comments_retry).setVisibility(retry ? View.VISIBLE : View.GONE);
+    }
+
+    private void replaceComments(List<Comment> updated) {
+        if (commentsAdapter == null) {
+            commentsAdapter = new CommentAdapter(this, updated, true);
+            commentsList.setAdapter(commentsAdapter);
+            return;
+        }
+        LinearLayoutManager layout = (LinearLayoutManager) commentsList.getLayoutManager();
+        int position = layout.findFirstVisibleItemPosition();
+        View anchor = layout.findViewByPosition(position);
+        int id = commentsAdapter.commentIdAt(position);
+        int offset = anchor == null ? 0 : layout.getDecoratedTop(anchor) - commentsList.getPaddingTop();
+        commentsAdapter.replaceComments(updated);
+        if (position != RecyclerView.NO_POSITION && commentsAdapter.getItemCount() > 0) {
+            int restored = commentsAdapter.positionOfComment(id);
+            if (restored == RecyclerView.NO_POSITION) restored = Math.min(position, updated.size() - 1);
+            if (restored >= 0) layout.scrollToPositionWithOffset(restored, offset);
+        }
+    }
+
+    private void showPostedComment(@Nullable Comment comment) {
+        if (comment == null) return;
+        confirmedPosts.put(comment.getId(), comment);
+        if (commentsAdapter == null) {
+            commentsAdapter = new CommentAdapter(this, null, true);
+            commentsList.setAdapter(commentsAdapter);
+        }
+        commentsAdapter.revealPostedComment(comment);
+        updateCommentActions();
+        showCommentsState(null, false, false);
+        selectTab(2);
+        ((LinearLayoutManager) commentsList.getLayoutManager()).scrollToPositionWithOffset(0, 0);
+    }
+
+    private void removeDeletedComment(Comment comment) {
+        confirmedPosts.remove(comment.getId());
+        if (commentsAdapter != null) commentsAdapter.removeComment(comment.getId());
+        if (commentsRequest != null) commentsRequest.cancel();
+        commentsRequest = null;
+        commentsLoading = false;
+        loadComments(1);
     }
 
     private void updateCommentsFooter() {
         if (commentsAdapter != null) {
-            commentsAdapter.setLoadMore(commentsPage < commentsPages, commentsLoading,
+            boolean loading = commentsLoading && commentsRequestedPage > 1;
+            commentsAdapter.setLoadMore(commentsPage < commentsPages, loading,
+                loading ? getText(R.string.gallery_comments_loading) : commentsFooterError,
                 () -> loadComments(commentsPage + 1));
         }
     }

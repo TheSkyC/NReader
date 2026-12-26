@@ -939,4 +939,6 @@
     <string name="search_history_upload">アップロード %1$s</string>
     <string name="search_history_clear">検索履歴を消去</string>
     <string name="comment_author_self">自分</string>
+    <string name="gallery_comments_loading">コメントを読み込み中…</string>
+    <string name="gallery_comments_offline">オフラインではコメントを表示できません。</string>
 </resources>

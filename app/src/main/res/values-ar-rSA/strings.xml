@@ -954,4 +954,6 @@
     <string name="search_history_upload">تاريخ الرفع %1$s</string>
     <string name="search_history_clear">مسح سجل البحث</string>
     <string name="comment_author_self">أنا</string>
+    <string name="gallery_comments_loading">جارٍ تحميل التعليقات…</string>
+    <string name="gallery_comments_offline">التعليقات غير متاحة دون اتصال.</string>
 </resources>

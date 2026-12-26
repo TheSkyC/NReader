@@ -69,8 +69,11 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     private LongSupplier postingAccount;
     private LongSupplier commentOwner;
     private Consumer<Comment> deleteComment;
+    private long knownPostingAccount = -1;
+    private long knownCommentOwner = -1;
     private boolean hasMore;
     private boolean loadingMore;
+    @Nullable private CharSequence moreStatus;
     private Runnable loadMore;
 
     public CommentAdapter(AppCompatActivity context, List<Comment> comments) {
@@ -81,7 +84,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         this.context = context;
         this.readOnly = readOnly;
         format = android.text.format.DateFormat.getDateFormat(context);
-        this.comments = comments == null ? new ArrayList<>() : comments;
+        this.comments = comments == null ? new ArrayList<>() : new ArrayList<>(comments);
         if (Login.isLogged() && Login.getUser() != null) {
             userId = Login.getUser().getId();
         } else userId = -1;
@@ -97,7 +100,10 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull CommentAdapter.ViewHolder holder, int pos) {
         if (holder.getItemViewType() == VIEW_MORE) {
-            holder.loadMore.setEnabled(!loadingMore);
+            holder.moreStatus.setText(moreStatus);
+            holder.moreStatus.setVisibility(moreStatus == null ? View.GONE : View.VISIBLE);
+            holder.loadMore.setVisibility(loadingMore ? View.GONE : View.VISIBLE);
+            holder.loadMore.setText(moreStatus == null ? R.string.gallery_comments_more : R.string.retry);
             holder.loadMore.setOnClickListener(v -> {
                 if (!loadingMore && loadMore != null) loadMore.run();
             });
@@ -214,7 +220,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
                 public void onResponse(@NonNull Call call, @NonNull Response response) {
                     try (Response received = response) {
                         if (!deleteConfirmed(received)) return;
-                        context.runOnUiThread(() -> remove(comment));
+                        context.runOnUiThread(() -> removeComment(comment.getId()));
                     } catch (IOException exception) {
                         LogUtility.w("Unable to confirm comment deletion", exception);
                     }
@@ -222,10 +228,11 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             });
     }
 
-    private void remove(Comment comment) {
-        int index = comments.indexOf(comment);
+    public void removeComment(int id) {
+        int index = positionOfComment(id);
         if (index < 0) return;
         comments.remove(index);
+        expandedComments.remove(id);
         notifyItemRemoved(index);
     }
 
@@ -258,8 +265,49 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     }
 
     public void addComments(List<Comment> additional) {
-        comments.addAll(additional);
+        Set<Integer> seen = new HashSet<>();
+        for (Comment comment : comments) seen.add(comment.getId());
+        int position = comments.size();
+        for (Comment comment : additional) {
+            if (seen.add(comment.getId())) comments.add(comment);
+        }
+        if (position < comments.size()) notifyItemRangeInserted(position, comments.size() - position);
+    }
+
+    public void replaceComments(List<Comment> updated) {
+        comments.clear();
+        Set<Integer> seen = new HashSet<>();
+        for (Comment comment : updated) {
+            if (seen.add(comment.getId())) comments.add(comment);
+        }
+        expandedComments.retainAll(seen);
         notifyDataSetChanged();
+    }
+
+    public void revealPostedComment(Comment comment) {
+        int existing = positionOfComment(comment.getId());
+        if (existing >= 0) comments.remove(existing);
+        comments.add(0, comment);
+        notifyDataSetChanged();
+    }
+
+    public int positionOfComment(int id) {
+        for (int position = 0; position < comments.size(); position++) {
+            if (comments.get(position).getId() == id) return position;
+        }
+        return RecyclerView.NO_POSITION;
+    }
+
+    public int commentIdAt(int position) {
+        return position >= 0 && position < comments.size() ? comments.get(position).getId() : -1;
+    }
+
+    public ArrayList<Integer> getExpandedComments() {
+        return new ArrayList<>(expandedComments);
+    }
+
+    public void restoreExpandedComments(@Nullable List<Integer> expanded) {
+        if (expanded != null) expandedComments.addAll(expanded);
     }
 
     public List<Comment> getComments() {
@@ -271,14 +319,29 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         this.postingAccount = postingAccount;
         commentOwner = owner;
         deleteComment = delete;
-        notifyDataSetChanged();
+        long postingId = postingAccount.getAsLong();
+        long ownerId = owner.getAsLong();
+        if (knownPostingAccount != postingId || knownCommentOwner != ownerId) {
+            knownPostingAccount = postingId;
+            knownCommentOwner = ownerId;
+            notifyItemRangeChanged(0, comments.size());
+        }
     }
 
     public void setLoadMore(boolean hasMore, boolean loading, @NonNull Runnable action) {
+        setLoadMore(hasMore, loading, loading ? context.getText(R.string.gallery_comments_loading) : null, action);
+    }
+
+    public void setLoadMore(boolean hasMore, boolean loading, @Nullable CharSequence status, @NonNull Runnable action) {
+        boolean previous = this.hasMore;
+        boolean changed = loadingMore != loading || !android.text.TextUtils.equals(moreStatus, status);
         this.hasMore = hasMore;
         loadingMore = loading;
+        moreStatus = status;
         loadMore = action;
-        notifyDataSetChanged();
+        if (previous && !hasMore) notifyItemRemoved(comments.size());
+        else if (!previous && hasMore) notifyItemInserted(comments.size());
+        else if (hasMore && changed) notifyItemChanged(comments.size());
     }
 
     @Override
@@ -304,6 +367,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         final TextView body;
         final ConstraintLayout layout;
         final Button loadMore;
+        final TextView moreStatus;
         final Button expand;
         boolean expanded;
         final Runnable checkExpansion = this::updateExpansionControl;
@@ -317,6 +381,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             header = v.findViewById(R.id.comment_header);
             body = v.findViewById(R.id.body);
             loadMore = v.findViewById(R.id.comments_more);
+            moreStatus = v.findViewById(R.id.comments_more_status);
             expand = v.findViewById(R.id.comment_expand);
             if (body != null) body.addOnLayoutChangeListener((view, left, top, right, bottom,
                                                               oldLeft, oldTop, oldRight, oldBottom) -> scheduleExpansionCheck());

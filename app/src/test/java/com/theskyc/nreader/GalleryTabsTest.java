@@ -41,6 +41,7 @@ import java.io.File;
 import java.io.StringReader;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -121,7 +122,6 @@ public class GalleryTabsTest {
                 CommentAdapter commentsAdapter = new CommentAdapter(activity, comments, true);
                 ((RecyclerView) activity.findViewById(R.id.comments_list)).setAdapter(commentsAdapter);
                 ReflectionHelpers.setField(activity, "commentsAdapter", commentsAdapter);
-                ReflectionHelpers.setField(activity, "commentsLoaded", true);
                 ReflectionHelpers.setField(activity, "commentsPage", 2);
                 ReflectionHelpers.setField(activity, "commentsPages", 3);
                 controller.recreate();
@@ -135,7 +135,7 @@ public class GalleryTabsTest {
     }
 
     @Test
-    public void rateLimitedCommentPageRetainsExistingCommentsAndShowsRetryTime() throws Exception {
+    public void commentFooterAndRefreshPreserveRowsExpansionAndConfirmedPosts() throws Exception {
         File folder = temporaryFolder.newFolder("limited-comments");
         assertTrue(new File(folder, "1.jpg").createNewFile());
         Application application = RuntimeEnvironment.getApplication();
@@ -152,8 +152,13 @@ public class GalleryTabsTest {
                 comments.add(new Comment(new JsonReader(new StringReader("{\"id\":1,\"post_date\":1,"
                     + "\"body\":\"test\",\"poster\":{\"id\":2,\"username\":\"reader\"}}"))));
                 CommentAdapter adapter = new CommentAdapter(activity, comments, true);
-                ((RecyclerView) activity.findViewById(R.id.comments_list)).setAdapter(adapter);
+                ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(2).select();
+                RecyclerView list = activity.findViewById(R.id.comments_list);
+                list.setAdapter(adapter);
                 ReflectionHelpers.setField(activity, "commentsAdapter", adapter);
+                ReflectionHelpers.setField(activity, "commentsPage", 1);
+                ReflectionHelpers.setField(activity, "commentsPages", 2);
+                ReflectionHelpers.setField(activity, "commentsRequestedPage", 2);
                 Class<?> callbackClass = Class.forName(GalleryActivity.class.getName() + "$CommentsResultCallback");
                 Constructor<?> constructor = callbackClass.getDeclaredConstructor(GalleryActivity.class, int.class, long.class);
                 constructor.setAccessible(true);
@@ -162,13 +167,38 @@ public class GalleryTabsTest {
                 long retryAtMillis = System.currentTimeMillis() + retryAfterMillis;
                 callback.onResult(new ArrayList<>(), 0, false, new ApiRateLimitException(retryAfterMillis, true));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals(1, adapter.getItemCount());
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.comments_retry).getVisibility());
-                TextView message = activity.findViewById(R.id.comments_message);
+                assertEquals(2, adapter.getItemCount());
+                assertEquals(1, adapter.commentIdAt(0));
+                assertEquals(View.GONE, activity.findViewById(R.id.comments_retry).getVisibility());
+                int width = View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY);
+                int height = View.MeasureSpec.makeMeasureSpec(700, View.MeasureSpec.EXACTLY);
+                list.measure(width, height);
+                list.layout(0, 0, 400, 700);
+                TextView message = list.findViewById(R.id.comments_more_status);
                 String retryTime = DateUtils.formatDateTime(activity, retryAtMillis,
                     DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
                 assertEquals(View.VISIBLE, message.getVisibility());
                 assertEquals(activity.getString(R.string.api_rate_limited_until, retryTime), message.getText().toString());
+                assertEquals(activity.getString(R.string.retry),
+                    ((TextView) list.findViewById(R.id.comments_more)).getText().toString());
+
+                adapter.restoreExpandedComments(java.util.Collections.singletonList(1));
+                Comment posted = new Comment(new JsonReader(new StringReader("{\"id\":3,\"post_date\":2,"
+                    + "\"body\":\"Newly published\",\"poster\":{\"id\":2,\"username\":\"reader\"}}")));
+                ReflectionHelpers.callInstanceMethod(activity, "showPostedComment",
+                    ReflectionHelpers.ClassParameter.from(Comment.class, posted));
+                assertEquals(3, adapter.commentIdAt(0));
+                assertEquals(2, ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getSelectedTabPosition());
+                ReflectionHelpers.setField(activity, "commentsRequestedPage", 1);
+                ReflectionHelpers.callInstanceMethod(activity, "applyCommentsResult",
+                    ReflectionHelpers.ClassParameter.from(int.class, 1),
+                    ReflectionHelpers.ClassParameter.from(List.class, comments),
+                    ReflectionHelpers.ClassParameter.from(int.class, 1),
+                    ReflectionHelpers.ClassParameter.from(boolean.class, true),
+                    ReflectionHelpers.ClassParameter.from(ApiRateLimitException.class, null));
+                assertEquals(3, adapter.commentIdAt(0));
+                assertEquals(1, adapter.commentIdAt(1));
+                assertTrue(adapter.getExpandedComments().contains(1));
             }
         }
     }
@@ -194,7 +224,7 @@ public class GalleryTabsTest {
             callback.onResult(new ArrayList<>(), 0, true, null);
             controller.pause().stop().destroy();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
-            assertEquals(false, ReflectionHelpers.getField(activity, "commentsLoaded"));
+            assertEquals(0, (int) ReflectionHelpers.getField(activity, "commentsPage"));
         }
     }
 
@@ -251,7 +281,7 @@ public class GalleryTabsTest {
                 assertTrue(firstPageEntered.await(5, TimeUnit.SECONDS));
                 ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(2).select();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "commentsLoaded"))
+                while (((Integer) ReflectionHelpers.getField(activity, "commentsPage")) == 0
                     && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);

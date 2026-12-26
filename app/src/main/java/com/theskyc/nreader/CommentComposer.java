@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 final class CommentComposer {
     static final int LOGIN_REQUEST = 7931;
@@ -51,7 +52,8 @@ final class CommentComposer {
     private static final String BROWSING_ACCOUNT = "browsing_account";
     private final GalleryActivity activity;
     private final int galleryId;
-    private final Runnable refresh;
+    private final Consumer<Comment> published;
+    private final Consumer<Comment> deleted;
     private final Button identity;
     private final Button send;
     private final EditText input;
@@ -79,11 +81,13 @@ final class CommentComposer {
     private boolean browsingKnown;
     private volatile long attempt;
 
-    CommentComposer(GalleryActivity activity, int galleryId, @Nullable Bundle state, Runnable refresh) {
+    CommentComposer(GalleryActivity activity, int galleryId, @Nullable Bundle state,
+                    Consumer<Comment> published, Consumer<Comment> deleted) {
         this.activity = activity;
         observer = () -> activity.runOnUiThread(this::render);
         this.galleryId = galleryId;
-        this.refresh = refresh;
+        this.published = published;
+        this.deleted = deleted;
         identity = activity.findViewById(R.id.comment_identity);
         send = activity.findViewById(R.id.comment_send);
         input = activity.findViewById(R.id.comment_input);
@@ -309,7 +313,7 @@ final class CommentComposer {
                                 finishRateLimitedAttempt(currentAttempt, result.retryAfterMillis);
                             else finishAttempt(currentAttempt, result.confirmed ? R.string.comment_deleted
                                 : errorForStatus(result.status));
-                            if (result.confirmed) refresh.run();
+                            if (result.confirmed) deleted.accept(comment);
                         });
                     } catch (IOException | RuntimeException exception) {
                         post(currentAttempt, () -> {
@@ -443,7 +447,7 @@ final class CommentComposer {
                             if (accountId.equals(selected)) showDraft();
                         }
                         finishAttempt(currentAttempt, R.string.comment_posted);
-                        refresh.run();
+                        published.accept(result.comment);
                     } else {
                         if (result.status == 401) reauthenticate = accountId;
                         if (result.status == 429) finishRateLimitedAttempt(currentAttempt, result.retryAfterMillis);

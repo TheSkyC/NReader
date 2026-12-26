@@ -942,4 +942,6 @@
     <string name="search_history_upload">Enviado %1$s</string>
     <string name="search_history_clear">Limpar histórico de pesquisa</string>
     <string name="comment_author_self">Eu</string>
+    <string name="gallery_comments_loading">Carregando comentários…</string>
+    <string name="gallery_comments_offline">Os comentários não estão disponíveis offline.</string>
 </resources>

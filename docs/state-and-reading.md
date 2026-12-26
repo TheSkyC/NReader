@@ -283,8 +283,12 @@ the attempt budget as if an unfinished reservation had been returned.
   them while it runs. Manual movement, zoom, or explicit navigation stops it.
   The standard speed uses the previous fast speed of 220 pixels per second.
 - A gallery detail screen preloads the first comments page when network policy
-  permits. The comments tab shares that request and its result. Unavailable, empty, and failed results
-  are distinguished. Comment publishing uses a separately selected saved
+  permits. The comments tab shares that request and its result. The list area
+  shows initial loading, empty, unavailable, offline, and error states. Page
+  loading and retry appear in the footer and preserve the visible comments.
+  Refresh replaces the loaded pages together and restores the visible comment,
+  its offset, and expanded comments by ID. A confirmed post is inserted and
+  revealed using the comment returned by the service. Comment publishing uses a separately selected saved
   username/password account; browsing and online favorites keep their selected
   account. API-key-only and guest users can read comments and choose or sign in
   to a comment account. Failed or uncertain submissions retain the draft and are

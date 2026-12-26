@@ -942,4 +942,6 @@
     <string name="search_history_upload">Caricato %1$s</string>
     <string name="search_history_clear">Cancella la cronologia delle ricerche</string>
     <string name="comment_author_self">Io</string>
+    <string name="gallery_comments_loading">Caricamento dei commenti…</string>
+    <string name="gallery_comments_offline">I commenti non sono disponibili offline.</string>
 </resources>

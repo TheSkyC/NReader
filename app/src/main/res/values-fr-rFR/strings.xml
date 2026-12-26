@@ -942,4 +942,6 @@
     <string name="search_history_upload">Mis en ligne %1$s</string>
     <string name="search_history_clear">Effacer l’historique de recherche</string>
     <string name="comment_author_self">Moi</string>
+    <string name="gallery_comments_loading">Chargement des commentaires…</string>
+    <string name="gallery_comments_offline">Les commentaires sont indisponibles hors ligne.</string>
 </resources>

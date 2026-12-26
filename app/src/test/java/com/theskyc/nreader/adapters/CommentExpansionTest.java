@@ -101,7 +101,7 @@ public class CommentExpansionTest {
             assertEquals(activity.getString(R.string.comment_show_less), more.getText().toString());
 
             java.util.Collections.swap(comments, 0, 1);
-            adapter.notifyDataSetChanged();
+            adapter.replaceComments(comments);
             layout(list, activity, 320);
             longRow = list.getLayoutManager().findViewByPosition(1);
             body = longRow.findViewById(R.id.body);

@@ -942,4 +942,6 @@
     <string name="search_history_upload">Yüklenme %1$s</string>
     <string name="search_history_clear">Arama geçmişini temizle</string>
     <string name="comment_author_self">Ben</string>
+    <string name="gallery_comments_loading">Yorumlar yükleniyor…</string>
+    <string name="gallery_comments_offline">Yorumlar çevrimdışı kullanılamıyor.</string>
 </resources>

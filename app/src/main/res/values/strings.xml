@@ -1090,4 +1090,6 @@
     <string name="search_history_upload">Uploaded %1$s</string>
     <string name="search_history_clear">Clear search history</string>
     <string name="comment_author_self">Me</string>
+    <string name="gallery_comments_loading">Loading comments…</string>
+    <string name="gallery_comments_offline">Comments are offline.</string>
 </resources>
