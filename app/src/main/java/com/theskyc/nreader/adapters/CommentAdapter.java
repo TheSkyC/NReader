@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.text.BidiFormatter;
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -109,8 +111,7 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             });
             return;
         }
-        int position = holder.getBindingAdapterPosition();
-        Comment c = comments.get(position);
+        Comment c = comments.get(pos);
         View.OnClickListener toggle = view -> {
             if (holder.expand.getVisibility() != View.VISIBLE) return;
             boolean expanded = !expandedComments.contains(c.getId());
@@ -139,10 +140,10 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
             int start = header.append("  ").length();
             header.append('\u00a0').append(view.getResources().getText(R.string.comment_author_self)).append('\u00a0');
             header.setSpan(new BackgroundColorSpan(MaterialColors.getColor(view,
-                com.google.android.material.R.attr.colorSecondaryContainer)), start, header.length(),
+                com.google.android.material.R.attr.colorSurfaceContainerHigh)), start, header.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             header.setSpan(new ForegroundColorSpan(MaterialColors.getColor(view,
-                com.google.android.material.R.attr.colorOnSecondaryContainer)), start, header.length(),
+                com.google.android.material.R.attr.colorOnSurfaceVariant)), start, header.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             header.setSpan(new RelativeSizeSpan(0.86f), start, header.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
@@ -275,20 +276,43 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
     }
 
     public void replaceComments(List<Comment> updated) {
-        comments.clear();
+        List<Comment> unique = new ArrayList<>(updated.size());
         Set<Integer> seen = new HashSet<>();
         for (Comment comment : updated) {
-            if (seen.add(comment.getId())) comments.add(comment);
+            if (seen.add(comment.getId())) unique.add(comment);
         }
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override public int getOldListSize() { return comments.size(); }
+            @Override public int getNewListSize() { return unique.size(); }
+            @Override public boolean areItemsTheSame(int oldPosition, int newPosition) {
+                return comments.get(oldPosition).getId() == unique.get(newPosition).getId();
+            }
+            @Override public boolean areContentsTheSame(int oldPosition, int newPosition) {
+                Comment old = comments.get(oldPosition);
+                Comment fresh = unique.get(newPosition);
+                return old.getPosterId() == fresh.getPosterId()
+                    && old.getPostDate().equals(fresh.getPostDate())
+                    && Objects.equals(old.getUsername(), fresh.getUsername())
+                    && Objects.equals(old.getComment(), fresh.getComment())
+                    && Objects.equals(old.getAvatarUrl(), fresh.getAvatarUrl());
+            }
+        });
+        comments.clear();
+        comments.addAll(unique);
         expandedComments.retainAll(seen);
-        notifyDataSetChanged();
+        diff.dispatchUpdatesTo(this);
     }
 
     public void revealPostedComment(Comment comment) {
         int existing = positionOfComment(comment.getId());
-        if (existing >= 0) comments.remove(existing);
+        if (existing != RecyclerView.NO_POSITION) comments.remove(existing);
         comments.add(0, comment);
-        notifyDataSetChanged();
+        if (existing == RecyclerView.NO_POSITION) {
+            notifyItemInserted(0);
+        } else {
+            if (existing > 0) notifyItemMoved(existing, 0);
+            notifyItemChanged(0);
+        }
     }
 
     public int positionOfComment(int id) {

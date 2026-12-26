@@ -73,6 +73,7 @@
         android:minHeight="48dp"
         android:minWidth="0dp"
         android:paddingStart="0dp"
+        android:paddingEnd="0dp"
         android:text="@string/comment_show_more"
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="@id/body"
