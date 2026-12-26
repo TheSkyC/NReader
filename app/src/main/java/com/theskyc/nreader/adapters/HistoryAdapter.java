@@ -63,8 +63,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         SearchHistoryEntry historyEntry = history.get(position);
-        holder.text.setText(historyEntry.getQuery().isEmpty()
-            ? context.getString(R.string.search_filters_title) : historyEntry.getQuery());
+        holder.text.setText(getTitle(historyEntry));
         holder.icon.setImageResource(historyEntry.isAdvanced() ? R.drawable.ic_filter_list : R.drawable.ic_search);
         holder.icon.setContentDescription(context.getString(historyEntry.isAdvanced()
             ? R.string.search_filters_title : R.string.search));
@@ -78,8 +77,13 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
             (view, touchX) -> showActions(view, historyEntry, touchX));
     }
 
+    private String getTitle(SearchHistoryEntry entry) {
+        String query = entry.getQuery();
+        return query.isEmpty() ? context.getString(R.string.search_filters_title) : query;
+    }
+
     private void showActions(View anchor, SearchHistoryEntry entry, Float touchX) {
-        new ContextActionMenu(anchor, entry.getQuery(), touchX)
+        new ContextActionMenu(anchor, getTitle(entry), touchX)
             .action(R.string.context_edit_search,
                 () -> context.startActivity(SearchActivity.historyIntent(context, entry, false)))
             .action(R.string.context_copy_search, () -> {
