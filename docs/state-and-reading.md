@@ -308,7 +308,8 @@ Home opens the navigation drawer from its toolbar. Child gallery browsing
 screens show a back arrow. In screens with inline search or batch selection,
 the arrow takes the same action as system Back. It closes inline search, exits
 selection, or returns to the previous screen when the list is in its normal
-state.
+state. A touch on the Downloads toolbar lets the tapped control handle the
+interaction before any outside-tap search dismissal.
 
 Downloads keeps the shared gallery card margins when switching between normal
 and selection modes. The selection overlay follows the card bounds. Downloaded

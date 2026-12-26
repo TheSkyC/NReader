@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 
 import com.google.android.material.appbar.AppBarLayout;
@@ -68,6 +70,25 @@ public class LocalSelectionToolbarTest {
                 }
             }
             assertNotNull(back);
+            View decor = activity.getWindow().getDecorView();
+            decor.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+            decor.layout(0, 0, 1080, 1920);
+            int[] buttonLocation = new int[2];
+            back.getLocationOnScreen(buttonLocation);
+            float x = buttonLocation[0] + back.getWidth() / 2f;
+            float y = buttonLocation[1] + back.getHeight() / 2f;
+            long now = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+            try {
+                activity.dispatchTouchEvent(down);
+                assertTrue(search.isEditing());
+            } finally {
+                down.recycle();
+            }
+            MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, x, y, 0);
+            activity.dispatchTouchEvent(cancel);
+            cancel.recycle();
             assertTrue(back.performClick());
             assertFalse(search.isEditing());
             assertFalse(activity.isFinishing());

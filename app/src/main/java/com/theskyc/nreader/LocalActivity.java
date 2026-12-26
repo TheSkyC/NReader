@@ -263,7 +263,7 @@ public class LocalActivity extends BaseActivity {
         if (event.getAction() == MotionEvent.ACTION_DOWN && searchBar != null
             && searchBar.isEditing()) {
             Rect bounds = new Rect();
-            if (searchBar.getEditText().getGlobalVisibleRect(bounds)) {
+            if (searchBar.getGlobalVisibleRect(bounds)) {
                 int[] rootLocation = new int[2];
                 searchBar.getRootView().getLocationOnScreen(rootLocation);
                 bounds.offset(rootLocation[0], rootLocation[1]);
