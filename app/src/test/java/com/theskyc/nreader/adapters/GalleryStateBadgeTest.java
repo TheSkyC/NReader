@@ -3,6 +3,7 @@ package com.theskyc.nreader.adapters;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.Paint;
 import android.os.Looper;
 import android.os.Parcel;
 import android.view.LayoutInflater;
@@ -122,6 +123,8 @@ public class GalleryStateBadgeTest {
             badge.bind(gallery);
             awaitCredit(author, "Circle A, Circle B");
             assertEquals(View.VISIBLE, author.getVisibility());
+            assertTrue(author.isClickable());
+            assertEquals(0, author.getPaintFlags() & Paint.UNDERLINE_TEXT_FLAG);
             assertNotNull(author.getCompoundDrawablesRelative()[0]);
             assertNull(author.getCompoundDrawablesRelative()[2]);
             assertEquals(activity.getString(R.string.cover_group_credit, "Circle A, Circle B"),
@@ -136,6 +139,8 @@ public class GalleryStateBadgeTest {
             badge.bind(gallery);
             awaitCredit(author, "Artist A, Artist B");
             assertEquals(View.VISIBLE, author.getVisibility());
+            assertTrue(author.isClickable());
+            assertEquals(0, author.getPaintFlags() & Paint.UNDERLINE_TEXT_FLAG);
             assertNull(author.getCompoundDrawablesRelative()[0]);
             assertEquals("Artist A, Artist B", author.getContentDescription());
             assertEquals(author.getContentDescription(), author.getTooltipText());

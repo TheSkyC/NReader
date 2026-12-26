@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -347,8 +346,6 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         author.setOnClickListener(hasCredit && visible ? view -> openCredit(selected, choices, actionLabel) : null);
         author.setClickable(hasCredit && visible);
         author.setFocusable(hasCredit && visible);
-        author.setPaintFlags(hasCredit && visible ? author.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG
-            : author.getPaintFlags() & ~Paint.UNDERLINE_TEXT_FLAG);
         if (hasCredit && visible) {
             ViewCompat.replaceAccessibilityAction(author,
                 AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
