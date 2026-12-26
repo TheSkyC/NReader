@@ -1,6 +1,7 @@
 package com.theskyc.nreader;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
@@ -24,6 +25,7 @@ import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.AuthStore;
+import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 
 import java.util.Objects;
@@ -158,8 +160,14 @@ public final class AccountsActivity extends GeneralActivity {
     }
 
     private void manage(AccountVault.Account account) {
-        String[] actions = {getString(account.type == AccountVault.Type.API_KEY
-            ? R.string.accounts_revalidate_key : R.string.accounts_reauthenticate), getString(R.string.accounts_remove)};
+        String avatar = NhentaiLoginApi.accountAvatarUrl(account.avatarUrl, account.userId);
+        boolean showAvatar = avatar != null && Global.getDownloadPolicy() == Global.DataUsageType.FULL;
+        String reauthenticate = getString(account.type == AccountVault.Type.API_KEY
+            ? R.string.accounts_revalidate_key : R.string.accounts_reauthenticate);
+        String remove = getString(R.string.accounts_remove);
+        String[] actions = showAvatar
+            ? new String[]{reauthenticate, remove, getString(R.string.viewer_view_avatar)}
+            : new String[]{reauthenticate, remove};
         new MaterialAlertDialogBuilder(this).setTitle(account.username)
             .setItems(actions, (dialog, which) -> {
                 if (which == 0) {
@@ -169,7 +177,8 @@ public final class AccountsActivity extends GeneralActivity {
                         ? ApiKeyActivity.EXTRA_ACCOUNT_ID : AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id);
                     startActivity(intent);
                 }
-                else confirmRemove(account);
+                else if (which == 1) confirmRemove(account);
+                else ImageViewerActivity.openAvatar(this, Uri.parse(avatar));
             }).setNegativeButton(R.string.cancel, null).show();
     }
 

@@ -948,4 +948,20 @@
     <string name="comment_refresh">重新整理留言</string>
     <string name="comment_delete_unknown">無法確認是否已刪除，請重新整理留言查看。</string>
     <string name="comment_delete_failed">無法刪除這則留言。</string>
+    <string name="viewer_view_cover">查看封面</string>
+    <string name="viewer_preview_image">預覽圖片</string>
+    <string name="viewer_avatar">頭像</string>
+    <string name="viewer_preview">預覽</string>
+    <string name="viewer_loading">正在載入圖片…</string>
+    <string name="viewer_unavailable">圖片無法使用</string>
+    <string name="viewer_save_image">儲存圖片</string>
+    <string name="viewer_share_image">分享圖片</string>
+    <string name="viewer_save_preview">儲存預覽</string>
+    <string name="viewer_share_preview">分享預覽</string>
+    <string name="viewer_saved">已儲存圖片</string>
+    <string name="viewer_export_failed">無法匯出圖片。</string>
+    <string name="viewer_zoom_in">放大</string>
+    <string name="viewer_zoom_out">縮小</string>
+    <string name="viewer_reset_zoom">重設縮放</string>
+    <string name="viewer_view_avatar">查看頭像</string>
 </resources>

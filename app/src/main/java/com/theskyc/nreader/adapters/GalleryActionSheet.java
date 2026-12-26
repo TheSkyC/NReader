@@ -2,6 +2,7 @@ package com.theskyc.nreader.adapters;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -10,9 +11,11 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.button.MaterialButton;
+import com.theskyc.nreader.ImageViewerActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
+import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.GalleryState;
@@ -31,6 +34,7 @@ import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 final class GalleryActionSheet {
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -51,15 +55,19 @@ final class GalleryActionSheet {
     private OnlineFavoriteClient.ReadRequest membershipRead;
 
     static void bind(View anchor, GenericGallery gallery) {
+        bind(anchor, gallery, () -> gallery instanceof Gallery ? ((Gallery) gallery).getThumbnail() : null);
+    }
+
+    static void bind(View anchor, GenericGallery gallery, Supplier<Uri> cover) {
         clear(anchor);
         anchor.setOnLongClickListener(view -> {
-            show(view, gallery);
+            show(view, gallery, cover);
             return true;
         });
         ViewCompat.replaceAccessibilityAction(anchor,
             AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
             anchor.getContext().getString(R.string.context_gallery_actions), (view, args) -> {
-                show(view, gallery);
+                show(view, gallery, cover);
                 return true;
             });
     }
@@ -70,22 +78,31 @@ final class GalleryActionSheet {
         anchor.setTag(R.id.contextual_action_owner, null);
     }
 
-    static void show(View anchor, GenericGallery gallery) {
+    private static void show(View anchor, GenericGallery gallery, Supplier<Uri> cover) {
         Object previous = anchor.getTag(R.id.contextual_action_owner);
         if (previous instanceof GalleryActionSheet && ((GalleryActionSheet) previous).sheet.isShowing()) return;
-        GalleryActionSheet menu = new GalleryActionSheet(anchor, gallery);
+        GalleryActionSheet menu = new GalleryActionSheet(anchor, gallery, cover);
         anchor.setTag(R.id.contextual_action_owner, menu);
         menu.sheet.show();
         menu.refresh();
         if (menu.online != null && menu.onlineState == null) menu.onlineFavorite();
     }
 
-    private GalleryActionSheet(View anchor, GenericGallery gallery) {
+    private GalleryActionSheet(View anchor, GenericGallery gallery, Supplier<Uri> cover) {
         this.anchor = anchor;
         this.gallery = gallery;
         identity = OnlineFavoriteClient.sessionIdentity(anchor.getContext());
         identityGeneration = AuthStore.identityGeneration();
         sheet = new ContextActionSheet(anchor, gallery.getTitle(), 1);
+        if (cover.get() != null) sheet.action(R.string.viewer_view_cover, () -> {
+            Uri displayed = cover.get();
+            if (displayed == null) return;
+            boolean local = "file".equals(displayed.getScheme()) || "content".equals(displayed.getScheme());
+            Uri full = local ? displayed : gallery instanceof Gallery ? ((Gallery) gallery).getCover() : null;
+            sheet.dismiss();
+            ImageViewerActivity.open(anchor.getContext(), full, local ? null : displayed,
+                anchor.getResources().getText(R.string.viewer_view_cover));
+        });
         read = sheet.action(R.string.context_read, () -> prepare(onlineRecovery && recoveryFromBeginning, onlineRecovery));
         beginning = sheet.action(R.string.gallery_read_from_start, () -> prepare(true, false));
         beginning.setVisibility(View.GONE);

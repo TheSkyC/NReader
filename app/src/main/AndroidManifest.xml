@@ -66,6 +66,9 @@
             android:targetActivity=".components.activities.LegacyDownloadNotificationActivity" />
         <activity android:name=".AccountsActivity" android:exported="false"
             android:theme="@style/AppTheme.Material3" />
+        <activity android:name=".ImageViewerActivity"
+            android:exported="false"
+            android:theme="@style/NReaderImageViewerTheme" />
         <activity
             android:name=".PINActivity"
             android:configChanges="orientation|screenSize"

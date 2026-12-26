@@ -82,10 +82,14 @@ public final class PageActions {
     }
 
     public void show(View anchor, PageActionTarget target, Renderer renderer, Runnable settings) {
+        show(anchor, target, renderer, settings, null);
+    }
+
+    public void show(View anchor, PageActionTarget target, Renderer renderer, Runnable settings, Runnable preview) {
         restoredPermission = false;
         permissionSession = null;
         if (session != null) session.close();
-        session = new Session(anchor, target, renderer, settings);
+        session = new Session(anchor, target, renderer, settings, preview);
         session.show();
     }
 
@@ -113,7 +117,8 @@ public final class PageActions {
         permissionSession = null;
         permissionResolved = false;
         if (session != pending) return;
-        show(activity.findViewById(android.R.id.content), pending.target, pending.renderer, pending.settings);
+        show(activity.findViewById(android.R.id.content), pending.target, pending.renderer, pending.settings,
+            pending.preview);
         if (permissionGranted) session.export(false, false);
         else {
             session.initialDetail = false;
@@ -126,6 +131,7 @@ public final class PageActions {
         final View anchor;
         final Renderer renderer;
         final Runnable settings;
+        final Runnable preview;
         final ContextActionSheet sheet;
         final MaterialButton bookmark, save, share, rotate, retry;
         Future<?> read, export;
@@ -153,12 +159,17 @@ public final class PageActions {
             }
         };
 
-        Session(View anchor, PageActionTarget target, Renderer renderer, Runnable settings) {
+        Session(View anchor, PageActionTarget target, Renderer renderer, Runnable settings, Runnable preview) {
             this.anchor = anchor;
             this.target = target;
             this.renderer = renderer;
             this.settings = settings;
+            this.preview = preview;
             sheet = new ContextActionSheet(anchor, activity.getString(R.string.context_page_actions, target.page));
+            if (preview != null) sheet.action(R.string.viewer_preview_image, () -> {
+                if (target.isCurrent()) preview.run();
+                sheet.dismiss();
+            });
             bookmark = sheet.action(R.string.reader_bookmark_add, this::editBookmark);
             bookmark.setEnabled(false);
             save = sheet.action(R.string.context_save_original, () -> export(false, false));

@@ -24,8 +24,9 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
-import com.theskyc.nreader.R;
 import com.theskyc.nreader.CopyToClipboardActivity;
+import com.theskyc.nreader.ImageViewerActivity;
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.comments.Comment;
 import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -130,8 +131,12 @@ public class CommentAdapter extends RecyclerView.Adapter<CommentAdapter.ViewHold
         holder.actions.setOnClickListener(anchor -> showActions(anchor, c, null));
         ContextActionMenu.bindLongPress(holder.layout, R.string.context_comment_actions,
             (anchor, touchX) -> showActions(anchor, c, touchX));
-        ImageDownloadUtility.loadAvatarImage(context,
-            Global.getDownloadPolicy() == Global.DataUsageType.FULL ? c.getAvatarUrl() : null, holder.userImage);
+        android.net.Uri avatar = Global.getDownloadPolicy() == Global.DataUsageType.FULL ? c.getAvatarUrl() : null;
+        ImageDownloadUtility.loadAvatarImage(context, avatar, holder.userImage);
+        holder.userImage.setOnClickListener(avatar == null ? null : view -> ImageViewerActivity.openAvatar(context, avatar));
+        holder.userImage.setClickable(avatar != null);
+        holder.userImage.setFocusable(avatar != null);
+        holder.userImage.setContentDescription(avatar == null ? null : context.getText(R.string.viewer_view_avatar));
     }
 
     private void bindHeader(TextView view, Comment comment, boolean ownComment) {

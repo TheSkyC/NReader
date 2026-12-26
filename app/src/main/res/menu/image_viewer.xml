@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/viewer_save"
+        android:icon="@drawable/ic_save"
+        android:title="@string/viewer_save_image"
+        app:iconTint="@color/viewer_action_tint"
+        app:showAsAction="ifRoom" />
+    <item android:id="@+id/viewer_share"
+        android:icon="@drawable/ic_share"
+        android:title="@string/viewer_share_image"
+        app:iconTint="@color/viewer_action_tint"
+        app:showAsAction="ifRoom" />
+    <item android:id="@+id/viewer_zoom_in" android:title="@string/viewer_zoom_in" />
+    <item android:id="@+id/viewer_zoom_out" android:title="@string/viewer_zoom_out" />
+    <item android:id="@+id/viewer_reset" android:title="@string/viewer_reset_zoom" />
+</menu>

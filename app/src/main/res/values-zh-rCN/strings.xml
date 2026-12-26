@@ -948,4 +948,20 @@
     <string name="comment_refresh">刷新评论</string>
     <string name="comment_delete_unknown">无法确认是否已删除，请刷新评论查看。</string>
     <string name="comment_delete_failed">无法删除这条评论。</string>
+    <string name="viewer_view_cover">查看封面</string>
+    <string name="viewer_preview_image">预览图片</string>
+    <string name="viewer_avatar">头像</string>
+    <string name="viewer_preview">预览</string>
+    <string name="viewer_loading">正在加载图片…</string>
+    <string name="viewer_unavailable">图片不可用</string>
+    <string name="viewer_save_image">保存图片</string>
+    <string name="viewer_share_image">分享图片</string>
+    <string name="viewer_save_preview">保存预览</string>
+    <string name="viewer_share_preview">分享预览</string>
+    <string name="viewer_saved">已保存图片</string>
+    <string name="viewer_export_failed">无法导出图片。</string>
+    <string name="viewer_zoom_in">放大</string>
+    <string name="viewer_zoom_out">缩小</string>
+    <string name="viewer_reset_zoom">重置缩放</string>
+    <string name="viewer_view_avatar">查看头像</string>
 </resources>

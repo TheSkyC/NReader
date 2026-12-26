@@ -31,4 +31,7 @@
         android:icon="@drawable/ic_select_all"
         android:title="@android:string/selectAll"
         app:showAsAction="ifRoom|collapseActionView" />
+    <item
+        android:id="@+id/local_view_cover"
+        android:title="@string/viewer_view_cover" />
 </menu>

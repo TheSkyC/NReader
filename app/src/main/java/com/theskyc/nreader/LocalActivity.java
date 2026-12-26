@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -226,6 +227,7 @@ public class LocalActivity extends BaseActivity {
         menu.findItem(R.id.random_favorite).setVisible(normalMode);
 
         menu.findItem(R.id.delete_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING);
+        menu.findItem(R.id.local_view_cover).setVisible(hasGallery && adapter.getSelected().size() == 1);
         menu.findItem(R.id.select_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING);
         menu.findItem(R.id.pause_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING && !hasGallery && hasDownloads);
         menu.findItem(R.id.start_all).setVisible(mode == MultichoiceAdapter.Mode.SELECTING && !hasGallery && hasDownloads);
@@ -300,6 +302,15 @@ public class LocalActivity extends BaseActivity {
             return true;
         } else if (item.getItemId() == R.id.list_columns) {
             listGrid.cycle();
+            return true;
+        } else if (item.getItemId() == R.id.local_view_cover) {
+            if (adapter != null && adapter.getSelected().size() == 1
+                && adapter.getSelected().iterator().next() instanceof LocalGallery) {
+                LocalGallery gallery = (LocalGallery) adapter.getSelected().iterator().next();
+                File page = gallery.getPage(gallery.getMin());
+                if (page != null) ImageViewerActivity.open(this, Uri.fromFile(page), null,
+                    getText(R.string.viewer_view_cover));
+            }
             return true;
         } else if (item.getItemId() == R.id.pause_all) {
             adapter.pauseSelected();

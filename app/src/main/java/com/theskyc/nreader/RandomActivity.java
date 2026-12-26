@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.ImageButton;
@@ -89,7 +90,10 @@ public class RandomActivity extends GeneralActivity {
         share.setOnClickListener(v -> {
             if (loadedGallery != null) Global.shareGallery(RandomActivity.this, loadedGallery);
         });
-        censor.setOnClickListener(v -> censor.setVisibility(View.GONE));
+        censor.setOnClickListener(v -> {
+            censor.setVisibility(View.GONE);
+            invalidateOptionsMenu();
+        });
 
         favorite.setOnClickListener(v -> {
             if (loadedGallery != null) {
@@ -113,6 +117,20 @@ public class RandomActivity extends GeneralActivity {
                 setEnabled(true);
             }
         });
+    }
+
+    @Override public boolean onCreateOptionsMenu(Menu menu) {
+        Gallery selected = loadedGallery;
+        if (selected != null && censor.getVisibility() != View.VISIBLE) {
+            menu.add(R.string.viewer_view_cover).setOnMenuItemClickListener(item -> {
+                if (selected == loadedGallery && censor.getVisibility() != View.VISIBLE) {
+                    ImageViewerActivity.open(this, selected.getCover(), selected.getThumbnail(),
+                        getText(R.string.viewer_view_cover));
+                }
+                return true;
+            });
+        }
+        return true;
     }
 
     @Override
@@ -140,6 +158,7 @@ public class RandomActivity extends GeneralActivity {
         page.setText(getResources().getQuantityString(R.plurals.page_count_format,
             gallery.getPageCount(), gallery.getPageCount()));
         censor.setVisibility(gallery.hasIgnoredTags() ? View.VISIBLE : View.GONE);
+        invalidateOptionsMenu();
     }
 
     public void showRandomLoading() {

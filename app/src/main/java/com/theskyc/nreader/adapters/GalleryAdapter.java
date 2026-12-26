@@ -1,6 +1,8 @@
 // Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.adapters;
 
+import android.net.Uri;
+
 import android.content.Intent;
 import android.util.SparseIntArray;
 import android.view.LayoutInflater;
@@ -20,6 +22,7 @@ import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.ImageViewerActivity;
 import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -223,15 +226,29 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             initialCover = null;
         }
         File firstPage = directory == null ? null : directory.getPage(1);
+        Uri source = null;
+        Uri preview = null;
         if (firstPage != null && firstPage.exists()) {
+            source = Uri.fromFile(firstPage);
             ImageDownloadUtility.loadImageOp(context, cover, firstPage, 0);
         } else if (gallery instanceof Gallery && gallery.hasGalleryData()) {
-            ImageDownloadUtility.loadImagePreservingCurrent(context, ((Gallery) gallery).getCover(), cover);
+            source = ((Gallery) gallery).getCover();
+            preview = ((Gallery) gallery).getThumbnail();
+            ImageDownloadUtility.loadImagePreservingCurrent(context, source, cover);
         } else if (gallery instanceof SimpleGallery) {
-            ImageDownloadUtility.loadImagePreservingCurrent(context, ((SimpleGallery) gallery).getThumbnail(), cover);
+            preview = ((SimpleGallery) gallery).getThumbnail();
+            ImageDownloadUtility.loadImagePreservingCurrent(context, preview, cover);
         } else {
             ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, cover);
         }
+        Uri fullCover = source;
+        Uri coverPreview = preview;
+        boolean canOpen = fullCover != null || coverPreview != null;
+        cover.setOnClickListener(canOpen ? view -> ImageViewerActivity.open(context, fullCover,
+            coverPreview, context.getText(R.string.viewer_view_cover)) : null);
+        cover.setClickable(canOpen);
+        cover.setFocusable(canOpen);
+        cover.setContentDescription(context.getText(canOpen ? R.string.viewer_view_cover : R.string.image));
     }
 
     public void reloadAttachedImages(@Nullable RecyclerView recycler) {
@@ -466,7 +483,14 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             @Override public void retry(int selected) {
                 if (holder.getBindingAdapterPosition() == selected) loadImageOnPolicy(image, selected);
             }
-        }, null);
+        }, null, () -> {
+            if (!target.isCurrent() || holder.getBindingAdapterPosition() != page) return;
+            Uri localOrFull = target.source instanceof File ? Uri.fromFile((File) target.source)
+                : (Uri) target.source;
+            Uri pagePreview = gallery instanceof Gallery && !gallery.isLocal()
+                ? ((Gallery) gallery).getLowPage(page - 1) : null;
+            ImageViewerActivity.openPage(context, localOrFull, pagePreview, page);
+        });
     }
 
     private void rotate(int pos) {
