@@ -108,6 +108,7 @@ public class GalleryStateBadgeTest {
     public void creditsPreferArtistsAndClearGroupStateWhenRecycled() throws Exception {
         for (int layout : new int[]{R.layout.entry_layout, R.layout.entry_layout_single}) {
             View card = LayoutInflater.from(activity).inflate(layout, null);
+            activity.setContentView(card);
             GalleryStateBadge badge = new GalleryStateBadge(card);
             TextView author = card.findViewById(R.id.gallery_author);
             SimpleGallery gallery = SimpleGallery.fromV2ListItem(null, new JSONObject(
@@ -119,7 +120,7 @@ public class GalleryStateBadgeTest {
             tags.addTag(creditTag(4, TagType.ARTIST, " \t\n"));
             tags.addTag(creditTag(5, TagType.ARTIST, null));
             badge.bind(gallery);
-            assertEquals("Circle A, Circle B", author.getText().toString());
+            awaitCredit(author, "Circle A, Circle B");
             assertEquals(View.VISIBLE, author.getVisibility());
             assertNotNull(author.getCompoundDrawablesRelative()[0]);
             assertNull(author.getCompoundDrawablesRelative()[2]);
@@ -133,7 +134,7 @@ public class GalleryStateBadgeTest {
             tags.addTag(creditTag(7, TagType.ARTIST, "Artist A"));
             tags.addTag(creditTag(8, TagType.ARTIST, "Artist B"));
             badge.bind(gallery);
-            assertEquals("Artist A, Artist B", author.getText().toString());
+            awaitCredit(author, "Artist A, Artist B");
             assertEquals(View.VISIBLE, author.getVisibility());
             assertNull(author.getCompoundDrawablesRelative()[0]);
             assertEquals("Artist A, Artist B", author.getContentDescription());
@@ -141,6 +142,7 @@ public class GalleryStateBadgeTest {
 
             tags.retrieveForType(TagType.ARTIST).clear();
             badge.bind(gallery);
+            awaitCredit(author, "Circle A, Circle B");
             assertNotNull(author.getCompoundDrawablesRelative()[0]);
             tags.retrieveForType(TagType.GROUP).clear();
             tags.addTag(creditTag(9, TagType.GROUP, " \t"));
@@ -180,7 +182,8 @@ public class GalleryStateBadgeTest {
         GalleryStateBadge badge = new GalleryStateBadge(card);
         TextView author = card.findViewById(R.id.gallery_author);
         badge.bind(online);
-        assertEquals("Artist A, Artist B", author.getText().toString());
+        assertEmptyCredit(author);
+        awaitCredit(author, "Artist A, Artist B");
 
         String artistTranslation = "\u753b\u5e08\u7532";
         String groupTranslation = "\u793e\u56e2\u7532";
@@ -193,8 +196,13 @@ public class GalleryStateBadgeTest {
         assertEquals(author.getText(), author.getTooltipText());
         assertNull(author.getCompoundDrawablesRelative()[0]);
 
+        online.getTags().addTag(creditTag(501004, TagType.ARTIST, "Artist C"));
+        badge.bind(online);
+        assertEquals(artistTranslation + ", Artist B", author.getText().toString());
+        awaitCredit(author, artistTranslation + ", Artist B, Artist C");
+
         badge.bind(local);
-        assertEquals("Circle A", author.getText().toString());
+        assertEmptyCredit(author);
         awaitCredit(author, groupTranslation);
         assertNotNull(author.getCompoundDrawablesRelative()[0]);
         assertEquals(activity.getString(R.string.cover_group_credit, groupTranslation),
@@ -210,9 +218,13 @@ public class GalleryStateBadgeTest {
             "{\"id\":122,\"media_id\":1,\"num_pages\":1,\"title\":{\"pretty\":\"Queued\"},"
                 + "\"pages\":[{\"path\":\"galleries/122/1.png\"}]}", null, false);
         queued.getGalleryData().getTags().addTag(artist);
-        badge.bindDownload(new GalleryDownloaderV2(activity, queued, 1, 1));
-        awaitCredit(author, activity.getString(R.string.tag_translation_display_pair, artistTranslation, "Artist A"));
+        GalleryDownloaderV2 downloader = new GalleryDownloaderV2(activity, queued, 1, 1);
+        badge.bindDownload(downloader);
+        String bilingualArtist = activity.getString(R.string.tag_translation_display_pair, artistTranslation, "Artist A");
+        awaitCredit(author, bilingualArtist);
         assertNull(author.getCompoundDrawablesRelative()[0]);
+        badge.bindDownload(downloader);
+        assertEquals(bilingualArtist, author.getText().toString());
 
         TagLanguage.select(activity, "ja");
         awaitCredit(author, "Artist A");
@@ -223,10 +235,11 @@ public class GalleryStateBadgeTest {
         LocalGallery gallery = gallery(120, "{}");
         gallery.getGalleryData().getTags().addTag(creditTag(10, TagType.GROUP, "Local Circle"));
         View card = LayoutInflater.from(activity).inflate(R.layout.entry_layout, null);
+        activity.setContentView(card);
         GalleryStateBadge badge = new GalleryStateBadge(card);
         TextView author = card.findViewById(R.id.gallery_author);
         badge.bind(gallery);
-        assertEquals("Local Circle", author.getText().toString());
+        awaitCredit(author, "Local Circle");
         assertNotNull(author.getCompoundDrawablesRelative()[0]);
         int width = Math.round(116 * activity.getResources().getDisplayMetrics().density);
         card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),

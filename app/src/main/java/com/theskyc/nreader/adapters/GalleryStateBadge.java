@@ -189,7 +189,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     }
 
     void bind(GenericGallery gallery) {
-        boolean preserveRenderedState = this.gallery != null && this.id == gallery.getId() && this.state != null;
+        boolean sameGallery = this.gallery != null && id == gallery.getId();
+        boolean preserveRenderedState = sameGallery && state != null;
         if (preserveRenderedState) {
             binding++;
             request++;
@@ -202,14 +203,15 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         id = gallery.getId();
         directory = gallery instanceof LocalGallery ? ((LocalGallery) gallery).getDirectory() : null;
         onlineTotal = directory == null ? gallery.getPageCount() : 0;
-        bindAuthor(gallery);
+        bindAuthor(sameGallery);
         if (preserveRenderedState) render(state);
         refresh();
     }
 
     void bindDownload(GalleryDownloaderV2 downloader) {
         int downloaderId = downloader.getId();
-        boolean preserveRenderedState = this.gallery != null && this.id == downloaderId && this.state != null;
+        boolean sameGallery = gallery != null && id == downloaderId;
+        boolean preserveRenderedState = sameGallery && state != null;
         if (preserveRenderedState) {
             binding++;
             request++;
@@ -222,7 +224,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         id = downloaderId;
         directory = downloader.getFolder();
         onlineTotal = gallery == null ? 0 : gallery.getPageCount();
-        bindAuthor(gallery);
+        bindAuthor(sameGallery);
         follow(downloader);
         if (preserveRenderedState) render(state);
         refresh();
@@ -259,13 +261,18 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         title.setOnClickListener(view -> item.findViewById(R.id.master_layout).performClick());
     }
 
-    private void bindAuthor(GenericGallery gallery) {
-        item.findViewById(R.id.title).setVisibility(Global.showTitles() ? View.VISIBLE : View.INVISIBLE);
+    private void bindAuthor(boolean sameGallery) {
+        boolean showTitles = Global.showTitles();
+        item.findViewById(R.id.title).setVisibility(showTitles ? View.VISIBLE : View.INVISIBLE);
         TagList tags = gallery instanceof SimpleGallery ? ((SimpleGallery) gallery).getTags()
             : gallery != null && gallery.hasGalleryData() ? gallery.getGalleryData().getTags() : null;
         creditTags = namedCredits(tags, TagType.ARTIST);
         if (creditTags.isEmpty()) creditTags = namedCredits(tags, TagType.GROUP);
-        renderAuthor(Collections.emptyMap());
+        if (sameGallery) {
+            author.setVisibility(showTitles && author.length() > 0 ? View.VISIBLE : View.INVISIBLE);
+        } else {
+            setAuthor("", false);
+        }
         loadCreditTranslations();
     }
 
@@ -280,12 +287,15 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
 
     private void loadCreditTranslations() {
         cancelCreditLookup();
-        if (!item.isAttachedToWindow()) return;
         List<Integer> ids = new ArrayList<>();
         for (Tag tag : creditTags) {
             if (tag.getId() > 0) ids.add(tag.getId());
         }
-        if (ids.isEmpty()) return;
+        if (ids.isEmpty()) {
+            renderAuthor(Collections.emptyMap());
+            return;
+        }
+        if (!item.isAttachedToWindow()) return;
         Locale locale = TagLanguage.current(item.getContext());
         long requested = creditRequest;
         creditLookup = CREDIT_LOOKUPS.submit(() -> {
@@ -320,15 +330,22 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
             labels.add(TagLabel.format(author, tag.getName().trim(), translations.get(tag.getId())));
         }
         String names = TextUtils.join(", ", labels);
+        setAuthor(names, !names.isEmpty() && creditTags.get(0).getType() == TagType.GROUP);
+    }
+
+    private void setAuthor(String names, boolean group) {
         boolean visible = !names.isEmpty();
-        boolean group = visible && creditTags.get(0).getType() == TagType.GROUP;
-        author.setText(names);
-        TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(author,
-            group ? R.drawable.ic_credit_group : 0, 0, 0, 0);
+        if (!TextUtils.equals(author.getText(), names)) author.setText(names);
+        if (group != (author.getCompoundDrawablesRelative()[0] != null)) {
+            TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(author,
+                group ? R.drawable.ic_credit_group : 0, 0, 0, 0);
+        }
         CharSequence description = !visible ? null : group
             ? author.getContext().getString(R.string.cover_group_credit, names) : names;
-        author.setContentDescription(description);
-        author.setTooltipText(description);
+        if (!TextUtils.equals(author.getContentDescription(), description)) {
+            author.setContentDescription(description);
+            author.setTooltipText(description);
+        }
         // Keep the language flag and neighboring cards aligned when credits are absent.
         author.setVisibility(visible && Global.showTitles() ? View.VISIBLE : View.INVISIBLE);
     }

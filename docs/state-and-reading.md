@@ -430,12 +430,15 @@ Titles reserve two lines below the cover, followed by a single credit line.
 Credits prefer nonblank artist names, falling back to group names with the
 Bootstrap Icons outline people glyph. Blank and duplicate names are omitted.
 Credits use the selected tag language and tag name display setting. Cards look
-up installed translations by site tag ID in the background and show the
-original name when a translation is missing. Visible cards refresh when the tag
-language, display setting, or installed packs change.
+up installed translations by site tag ID in the background. A card waits for
+that lookup before first displaying credits with site IDs. Each name without
+a translation uses the original. When credit metadata, the tag language, the
+display setting, or installed packs change, the same card keeps its current
+credit visible until the new label is ready.
 Missing credits hide the text and glyph while preserving the row height and
 language-flag alignment. Group credits retain a localized group label for
-accessibility and tooltips; recycled cards clear all previous credit state.
+accessibility and tooltips. Rebinding to another gallery clears the previous
+credit immediately.
 The selected column count is an upper bound: cards require at least 116dp per
 column, including margins, so the two 48dp action targets do not overlap.
 Home and its result screens, Downloads, Reading history, Local favorites, and
