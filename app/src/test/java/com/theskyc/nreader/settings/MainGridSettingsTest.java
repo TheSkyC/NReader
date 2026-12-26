@@ -130,4 +130,27 @@ public class MainGridSettingsTest {
         assertEquals(3, settings.columns(400, 1));
         assertEquals(2, settings.columns(720, 1));
     }
+
+    @Test
+    public void localListsSeedAndKeepIndependentChoices() {
+        preferences.edit()
+            .putInt(application.getString(R.string.key_column_port_hist), 3)
+            .putInt(application.getString(R.string.key_column_land_stat), 3)
+            .commit();
+        MainGridSettings history = MainGridSettings.forHistory(application);
+        MainGridSettings favorites = MainGridSettings.forLocalFavorites(application);
+        MainGridSettings statuses = MainGridSettings.forStatuses(application);
+        assertEquals(3, history.columns(400, 1));
+        assertEquals(2, favorites.columns(400, 1));
+        assertEquals(2, statuses.columns(400, 1));
+        assertEquals(3, statuses.columns(720, 1));
+        assertEquals(4, favorites.columns(720, 1));
+
+        favorites.cycle(400, 1);
+        statuses.cycle(720, 1);
+        assertEquals(3, MainGridSettings.forLocalFavorites(application).columns(400, 1));
+        assertEquals(4, MainGridSettings.forStatuses(application).columns(720, 1));
+        assertEquals(3, history.columns(400, 1));
+        assertEquals(2, new MainGridSettings(application).columns(400, 1));
+    }
 }

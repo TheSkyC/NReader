@@ -26,8 +26,10 @@ import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.PageSwitcher;
+import com.theskyc.nreader.components.widgets.GalleryListGrid;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -41,6 +43,7 @@ public class FavoriteActivity extends BaseActivity {
 
     private static final int ENTRY_PER_PAGE = 24;
     private FavoriteAdapter adapter = null;
+    private GalleryListGrid listGrid;
     private boolean sortByTitle = false;
     private PageSwitcher pageSwitcher;
     private InlineSearchBar searchBar;
@@ -130,13 +133,19 @@ public class FavoriteActivity extends BaseActivity {
     }
 
     @Override
+    protected int getPortraitColumnCount() {
+        return Global.getColPortFavorite();
+    }
+
+    @Override
     protected int getLandscapeColumnCount() {
         return Global.getColLandFavorite();
     }
 
     @Override
-    protected int getPortraitColumnCount() {
-        return Global.getColPortFavorite();
+    protected void changeLayout(boolean landscape) {
+        if (listGrid == null) listGrid = new GalleryListGrid(recycler, MainGridSettings.forLocalFavorites(this));
+        else listGrid.refresh();
     }
 
     public void onFavoritesLoading() {
@@ -203,6 +212,7 @@ public class FavoriteActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        listGrid.close();
         recycler.setAdapter(null);
         adapter.close();
         super.onDestroy();
@@ -211,6 +221,7 @@ public class FavoriteActivity extends BaseActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main, menu);
+        listGrid.bindMenu(menu.findItem(R.id.list_columns));
         menu.findItem(R.id.download_page).setVisible(true);
         menu.findItem(R.id.sort_by_name).setVisible(true);
         menu.findItem(R.id.by_popular).setVisible(false);
@@ -233,6 +244,9 @@ public class FavoriteActivity extends BaseActivity {
         if (item.getItemId() == R.id.open_browser) {
             i = new Intent(Intent.ACTION_VIEW, Uri.parse(Utility.getBaseUrl() + "favorites/"));
             startActivity(i);
+        } else if (item.getItemId() == R.id.list_columns) {
+            listGrid.cycle();
+            return true;
         } else if (item.getItemId() == R.id.download_page) {
             if (adapter != null) showDialogDownloadAll();
         } else if (item.getItemId() == R.id.sort_by_name) {

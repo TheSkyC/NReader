@@ -19,9 +19,11 @@ import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.components.activities.BaseActivity;
+import com.theskyc.nreader.components.widgets.GalleryListGrid;
 import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
@@ -39,6 +41,7 @@ public class HistoryActivity extends BaseActivity {
     }
 
     ListAdapter adapter;
+    private GalleryListGrid listGrid;
     private final ArrayDeque<SimpleGallery> pendingMetadata = new ArrayDeque<>();
     private final Set<Integer> requestedMetadata = new HashSet<>();
     private GalleryDetailRequests.Subscription metadataRequest;
@@ -82,6 +85,9 @@ public class HistoryActivity extends BaseActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
             finish();
+            return true;
+        } else if (item.getItemId() == R.id.list_columns) {
+            listGrid.cycle();
             return true;
         } else if (item.getItemId() == R.id.cancelAll) {
             if (adapter.getItemCount() == 0) return true;
@@ -197,6 +203,8 @@ public class HistoryActivity extends BaseActivity {
     protected void onDestroy() {
         if (metadataRequest != null) metadataRequest.cancelRequest();
         pendingMetadata.clear();
+        listGrid.close();
+        adapter.close();
         super.onDestroy();
     }
 
@@ -211,9 +219,17 @@ public class HistoryActivity extends BaseActivity {
     }
 
     @Override
+    protected void changeLayout(boolean landscape) {
+        if (listGrid == null) listGrid = new GalleryListGrid(recycler, MainGridSettings.forHistory(this));
+        else listGrid.refresh();
+    }
+
+    @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
+        getMenuInflater().inflate(R.menu.gallery_columns, menu);
         getMenuInflater().inflate(R.menu.history, menu);
+        listGrid.bindMenu(menu.findItem(R.id.list_columns));
         Utility.tintMenu(this, menu);
         return true;
     }

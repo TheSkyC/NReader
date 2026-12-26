@@ -2160,6 +2160,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
     private void columnMenu() {
         new MainGridSettings(requireContext());
         MainGridSettings.forDownloads(requireContext());
+        MainGridSettings.forHistory(requireContext());
+        MainGridSettings.forLocalFavorites(requireContext());
+        MainGridSettings.forStatuses(requireContext());
         addPreferencesFromResource(R.xml.settings_column);
     }
 

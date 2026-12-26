@@ -5,6 +5,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.widget.ImageView;
 
+import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -36,9 +37,9 @@ public final class GalleryListGrid implements View.OnLayoutChangeListener, Recyc
         refresh();
     }
 
-    public void bindMenu(MenuItem item) {
+    public void bindMenu(@Nullable MenuItem item) {
         menuItem = item;
-        menuItem.setVisible(true);
+        if (menuItem != null) menuItem.setVisible(true);
         refresh();
     }
 

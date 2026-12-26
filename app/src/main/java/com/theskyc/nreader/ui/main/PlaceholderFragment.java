@@ -3,6 +3,7 @@ package com.theskyc.nreader.ui.main;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -15,8 +16,9 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.StatusViewerActivity;
 import com.theskyc.nreader.adapters.StatusViewerAdapter;
-import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
+import com.theskyc.nreader.components.widgets.GalleryListGrid;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.MainGridSettings;
 
 /**
  * A placeholder fragment containing a simple view.
@@ -25,6 +27,7 @@ public class PlaceholderFragment extends Fragment {
 
     private StatusViewerAdapter adapter = null;
     private RecyclerView recycler;
+    private GalleryListGrid listGrid;
     private SwipeRefreshLayout refresher;
     private TextView emptyMessage;
     private final RecyclerView.AdapterDataObserver emptyObserver = new RecyclerView.AdapterDataObserver() {
@@ -48,23 +51,18 @@ public class PlaceholderFragment extends Fragment {
         return fragment;
     }
 
-    private void updateColumnCount(boolean landscape) {
-        recycler.setLayoutManager(new CustomGridLayoutManager(getContext(), getColumnCount(landscape)));
-        recycler.setAdapter(adapter);
+    public void bindColumnMenu(MenuItem item) {
+        if (listGrid != null) listGrid.bindMenu(item);
     }
 
-    private int getColumnCount(boolean landscape) {
-        return landscape ? Global.getColLandStatus() : Global.getColPortStatus();
+    public void cycleColumns() {
+        if (listGrid != null) listGrid.cycle();
     }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            updateColumnCount(true);
-        } else if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
-            updateColumnCount(false);
-        }
+        if (listGrid != null) listGrid.refresh();
     }
 
     @Override
@@ -75,7 +73,9 @@ public class PlaceholderFragment extends Fragment {
         recycler = root.findViewById(R.id.recycler);
         refresher = root.findViewById(R.id.refresher);
         emptyMessage = root.findViewById(R.id.empty_message);
+        listGrid = new GalleryListGrid(recycler, MainGridSettings.forStatuses(requireContext()));
         adapter = new StatusViewerAdapter(getActivity(), requireArguments().getString("STATUS_NAME"));
+        recycler.setAdapter(adapter);
         adapter.registerAdapterDataObserver(emptyObserver);
         updateEmptyMessage();
         if (getActivity() instanceof StatusViewerActivity) {
@@ -85,14 +85,17 @@ public class PlaceholderFragment extends Fragment {
             adapter.reloadGalleries();
             refresher.setRefreshing(false);
         });
-        updateColumnCount(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         Global.applyFastScroller(recycler);
         return root;
     }
 
     @Override
     public void onDestroyView() {
+        listGrid.close();
+        listGrid = null;
         adapter.unregisterAdapterDataObserver(emptyObserver);
+        recycler.setAdapter(null);
+        adapter.setGalleries(null);
         adapter = null;
         emptyMessage = null;
         recycler = null;

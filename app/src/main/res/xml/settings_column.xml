@@ -55,18 +55,20 @@
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
             android:defaultValue="2"
-            android:key="@string/key_column_port_favo"
-            android:max="4"
-            android:title="@string/use_column_port"
+            android:key="@string/key_favorite_grid_compact_columns"
+            android:max="3"
+            android:title="@string/list_compact_columns"
+            android:summary="@string/list_columns_summary"
             app:iconSpaceReserved="false"
-            app:min="1" />
+            app:min="2" />
         <com.theskyc.nreader.components.views.MaterialSliderPreference
             android:defaultValue="4"
-            android:key="@string/key_column_land_favo"
+            android:key="@string/key_favorite_grid_wide_columns"
             android:max="4"
-            android:title="@string/use_column_land"
+            android:title="@string/list_wide_columns"
+            android:summary="@string/list_columns_summary"
             app:iconSpaceReserved="false"
-            app:min="1" />
+            app:min="2" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/key_infinite_scroll_favo"
@@ -79,18 +81,20 @@
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
             android:defaultValue="2"
-            android:key="@string/key_column_port_hist"
-            android:max="4"
-            android:title="@string/use_column_port"
+            android:key="@string/key_history_grid_compact_columns"
+            android:max="3"
+            android:title="@string/list_compact_columns"
+            android:summary="@string/list_columns_summary"
             app:iconSpaceReserved="false"
-            app:min="1" />
+            app:min="2" />
         <com.theskyc.nreader.components.views.MaterialSliderPreference
             android:defaultValue="4"
-            android:key="@string/key_column_land_hist"
+            android:key="@string/key_history_grid_wide_columns"
             android:max="4"
-            android:title="@string/use_column_land"
+            android:title="@string/list_wide_columns"
+            android:summary="@string/list_columns_summary"
             app:iconSpaceReserved="false"
-            app:min="1" />
+            app:min="2" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -98,17 +102,19 @@
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
             android:defaultValue="2"
-            android:key="@string/key_column_port_stat"
-            android:max="4"
-            android:title="@string/use_column_port"
+            android:key="@string/key_status_grid_compact_columns"
+            android:max="3"
+            android:title="@string/list_compact_columns"
+            android:summary="@string/list_columns_summary"
             app:iconSpaceReserved="false"
-            app:min="1" />
+            app:min="2" />
         <com.theskyc.nreader.components.views.MaterialSliderPreference
             android:defaultValue="4"
-            android:key="@string/key_column_land_stat"
+            android:key="@string/key_status_grid_wide_columns"
             android:max="4"
-            android:title="@string/use_column_land"
+            android:title="@string/list_wide_columns"
+            android:summary="@string/list_columns_summary"
             app:iconSpaceReserved="false"
-            app:min="1" />
+            app:min="2" />
     </PreferenceCategory>
 </PreferenceScreen>

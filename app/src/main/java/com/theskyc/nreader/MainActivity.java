@@ -959,6 +959,10 @@ public class MainActivity extends BaseActivity
         onlineFavoriteManager.setVisible(AuthStore.hasOnlineIdentity(this));
     }
 
+    public boolean showsGalleryLanguageFlags() {
+        return modeType != ModeType.NORMAL || Global.getOnlyLanguage() == Language.ALL;
+    }
+
     private void refreshAccountHeader() {
         if (isFinishing() || isDestroyed() || navigationView == null) return;
         View header = navigationView.getHeaderView(0);
@@ -1654,7 +1658,6 @@ public class MainActivity extends BaseActivity
 
         menu.findItem(R.id.tag_manager).setVisible(canEditTagPreference());
         if (modeType == ModeType.TAG) {
-            menu.findItem(R.id.list_columns).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
             menu.findItem(R.id.by_popular).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
             menu.findItem(R.id.open_browser).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
             menu.findItem(R.id.add_bookmark).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);

@@ -43,6 +43,7 @@ import com.theskyc.nreader.async.downloader.DownloadObserver;
 import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.settings.AuthStore;
+import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LogUtility;
@@ -255,6 +256,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     }
 
     private void bindAuthor(GenericGallery gallery) {
+        item.findViewById(R.id.title).setVisibility(Global.showTitles() ? View.VISIBLE : View.INVISIBLE);
         TagList tags = gallery instanceof SimpleGallery ? ((SimpleGallery) gallery).getTags()
             : gallery != null && gallery.hasGalleryData() ? gallery.getGalleryData().getTags() : null;
         creditTags = namedCredits(tags, TagType.ARTIST);
@@ -324,8 +326,7 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         author.setContentDescription(description);
         author.setTooltipText(description);
         // Keep the language flag and neighboring cards aligned when credits are absent.
-        author.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
-        author.setAlpha(item.findViewById(R.id.title).getAlpha());
+        author.setVisibility(visible && Global.showTitles() ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void refresh() {

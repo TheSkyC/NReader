@@ -19,7 +19,6 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.GenericGallery;
-import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.files.LocalDownloadState;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.activities.BaseActivity;
@@ -30,7 +29,6 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagV2;
 import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
-import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
@@ -124,13 +122,6 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         if (ent == null) return;
         if (context instanceof HistoryActivity && !ent.hasCompleteHistoryMetadata())
             ((HistoryActivity) context).resolveMetadata(ent);
-        if (!Global.showTitles()) {
-            holder.title.setAlpha(0f);
-            holder.flag.setAlpha(0f);
-        } else {
-            holder.title.setAlpha(1f);
-            holder.flag.setAlpha(1f);
-        }
         if (context instanceof GalleryActivity) {
             ViewGroup.LayoutParams params = holder.layout.getLayoutParams();
             RecyclerView parent = attachedRecycler;
@@ -147,10 +138,8 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         loadGallery(holder, ent);
         holder.pages.setVisibility(View.GONE);
         holder.title.setText(ent.getTitle());
-        holder.flag.setVisibility(View.VISIBLE);
-        if (Global.getOnlyLanguage() == Language.ALL || context instanceof GalleryActivity || context instanceof HistoryActivity) {
-            LanguageFlag.bind(holder.flag, ent.getLanguage());
-        } else holder.flag.setVisibility(View.GONE);
+        boolean showFlag = !(context instanceof MainActivity) || ((MainActivity) context).showsGalleryLanguageFlags();
+        GenericAdapter.bindLanguage(holder.flag, ent.getLanguage(), showFlag);
         holder.title.setOnClickListener(v -> {
             Layout layout = holder.title.getLayout();
             if (layout.getEllipsisCount(layout.getLineCount() - 1) > 0)

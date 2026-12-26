@@ -421,15 +421,17 @@ language-flag alignment. Group credits retain a localized group label for
 accessibility and tooltips; recycled cards clear all previous credit state.
 The selected column count is an upper bound: cards require at least 116dp per
 column, including margins, so the two 48dp action targets do not overlap.
-Online and downloaded gallery lists offer two or three columns from the toolbar. Four columns
+Home and its result screens, Downloads, Reading history, Local favorites, and
+Custom statuses offer two or three columns from the toolbar. Four columns
 are available when the list's usable width is at least 600dp. Large font sizes
 increase the minimum column width; an unusually narrow window can temporarily
 fall back to one column to preserve action targets. Compact and wide window
 choices are stored separately and restored when the window grows again.
-Online and downloaded lists store their choices independently. The old
-portrait/landscape preferences seed each list's new choices once, without
-changing their keys or meaning. The main-list and download settings now edit
-these window choices; other screens retain their existing column settings.
+The Home, Downloads, History, Local favorites, and Custom statuses grids store
+their choices independently. The older portrait/landscape settings seed each
+grid's choices once. Settings edits the same compact and wide preferences that
+the toolbar uses. All custom status tabs share their grid preference, and each
+tab keeps its own scroll position.
 Downloaded lists keep search, sort order and download tasks when changing
 columns. Their column action is hidden during multi-selection, and temporary
 one-column fallback keeps the same card layout. Changing columns

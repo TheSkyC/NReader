@@ -14,7 +14,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.GenericGallery;
+import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
+import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.utility.LanguageFlag;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,6 +43,11 @@ public abstract class GenericAdapter<T extends GenericGallery> extends RecyclerV
         if (recycler.getLayoutManager() instanceof CustomGridLayoutManager) {
             ((CustomGridLayoutManager) recycler.getLayoutManager()).setMinimumColumnWidth(Math.round(116 * density));
         }
+    }
+
+    static void bindLanguage(ImageView flag, Language language, boolean showFlag) {
+        LanguageFlag.bind(flag, language);
+        flag.setVisibility(!showFlag ? View.GONE : Global.showTitles() ? View.VISIBLE : View.INVISIBLE);
     }
 
     @Override

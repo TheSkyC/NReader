@@ -17,14 +17,8 @@ import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.database.Queries;
-import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
-import com.theskyc.nreader.utility.LanguageFlag;
-import com.theskyc.nreader.utility.LogUtility;
-
-import org.json.JSONException;
-
-import java.io.IOException;
 
 public class StatusViewerAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder> {
     private final String statusName;
@@ -49,13 +43,19 @@ public class StatusViewerAdapter extends RecyclerView.Adapter<GenericAdapter.Vie
     }
 
     @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recycler) {
+        super.onAttachedToRecyclerView(recycler);
+        GenericAdapter.prepareGalleryGrid(recycler);
+    }
+
+    @Override
     public void onBindViewHolder(@NonNull GenericAdapter.ViewHolder holder, int position) {
         Gallery ent = positionToGallery(position);
         if (ent == null) return;
         ImageDownloadUtility.loadImage(context, ent.getThumbnail(), holder.imgView);
         holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
         holder.title.setText(ent.getTitle());
-        LanguageFlag.bind(holder.flag, ent.getLanguage());
+        GenericAdapter.bindLanguage(holder.flag, ent.getLanguage(), true);
         holder.stateBadge.bind(ent);
         holder.title.setOnClickListener(v -> {
             Layout layout = holder.title.getLayout();
@@ -65,12 +65,17 @@ public class StatusViewerAdapter extends RecyclerView.Adapter<GenericAdapter.Vie
             else holder.layout.performClick();
         });
         holder.layout.setOnClickListener(v -> {
-            //Global.setLoadedGallery(ent);
+            if (!GalleryOpenGate.tryAcquire(ent.getId())) return;
             Intent intent = new Intent(context, GalleryActivity.class);
-            LogUtility.d(ent + "");
             intent.putExtra(context.getPackageName() + ".GALLERY", ent);
-            context.startActivity(intent);
+            try {
+                context.startActivity(intent);
+            } catch (RuntimeException exception) {
+                GalleryOpenGate.release();
+                throw exception;
+            }
         });
+        GalleryActionSheet.bind(holder.layout, ent);
     }
 
     @Nullable

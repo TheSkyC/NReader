@@ -23,7 +23,6 @@ import com.theskyc.nreader.async.database.AsyncCursorQuery;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
-import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
@@ -91,7 +90,7 @@ public class FavoriteAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHol
         ImageDownloadUtility.loadImage(activity, ent.getThumbnail(), holder.imgView);
         holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
         holder.title.setText(ent.getTitle());
-        LanguageFlag.bind(holder.flag, ent.getLanguage());
+        GenericAdapter.bindLanguage(holder.flag, ent.getLanguage(), true);
         holder.title.setOnClickListener(v -> {
             Layout layout = holder.title.getLayout();
             if (layout.getEllipsisCount(layout.getLineCount() - 1) > 0)

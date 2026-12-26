@@ -47,6 +47,8 @@ public class StatusViewerActivity extends GeneralActivity {
     private SectionsPagerAdapter sectionsPagerAdapter;
     private List<String> displayedStatuses;
     private InlineSearchBar searchBar;
+    private MenuItem columnsItem;
+    private PlaceholderFragment columnFragment;
     private boolean restoreSearchExpanded;
     private final ExecutorService countLoader = Executors.newSingleThreadExecutor();
 
@@ -96,6 +98,7 @@ public class StatusViewerActivity extends GeneralActivity {
             public void onPageSelected(int position) {
                 PlaceholderFragment fragment = getPositionFragment(position);
                 if (fragment != null) fragment.reload(query, sortByTitle);
+                bindColumns(fragment);
             }
         });
 
@@ -129,6 +132,7 @@ public class StatusViewerActivity extends GeneralActivity {
         loadStatusCounts();
         PlaceholderFragment fragment = getActualFragment();
         if (fragment != null) fragment.reload(query, sortByTitle);
+        bindColumns(fragment);
         if (restoreSearchExpanded) {
             searchBar.show();
             restoreSearchExpanded = false;
@@ -175,6 +179,9 @@ public class StatusViewerActivity extends GeneralActivity {
         if (item.getItemId() == android.R.id.home) {
             getOnBackPressedDispatcher().onBackPressed();
             return true;
+        } else if (item.getItemId() == R.id.list_columns) {
+            if (columnFragment != null) columnFragment.cycleColumns();
+            return true;
         } else if (item.getItemId() == R.id.sort_by_name) {
             sortByTitle = !sortByTitle;
             PlaceholderFragment fragment = getActualFragment();
@@ -200,11 +207,22 @@ public class StatusViewerActivity extends GeneralActivity {
 
     public void syncFragment(PlaceholderFragment fragment) {
         fragment.reload(query, sortByTitle);
+        if (fragment == getActualFragment()) bindColumns(fragment);
+    }
+
+    private void bindColumns(@Nullable PlaceholderFragment fragment) {
+        if (columnFragment != null && columnFragment != fragment) columnFragment.bindColumnMenu(null);
+        columnFragment = fragment;
+        if (columnsItem != null) columnsItem.setVisible(fragment != null);
+        if (fragment != null) fragment.bindColumnMenu(columnsItem);
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.gallery_columns, menu);
         getMenuInflater().inflate(R.menu.status_viewer, menu);
+        columnsItem = menu.findItem(R.id.list_columns);
+        bindColumns(getActualFragment());
         MenuItem sortItem = menu.findItem(R.id.sort_by_name);
         sortItem.setTitle(sortByTitle ? R.string.sort_by_latest : R.string.sort_by_title);
         sortItem.setIcon(sortByTitle ? R.drawable.ic_sort_by_alpha : R.drawable.ic_access_time);

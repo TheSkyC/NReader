@@ -13,15 +13,31 @@ public final class MainGridSettings {
 
     public MainGridSettings(Context context) {
         this(context, R.string.key_main_grid_compact_columns, R.string.key_main_grid_wide_columns,
-            R.string.key_column_port_main, R.string.key_column_land_main);
+            R.string.key_column_port_main, R.string.key_column_land_main, 2);
     }
 
     public static MainGridSettings forDownloads(Context context) {
         return new MainGridSettings(context, R.string.key_download_grid_compact_columns,
-            R.string.key_download_grid_wide_columns, R.string.key_column_port_down, R.string.key_column_land_down);
+            R.string.key_download_grid_wide_columns, R.string.key_column_port_down, R.string.key_column_land_down, 2);
     }
 
-    private MainGridSettings(Context context, int compactKeyId, int wideKeyId, int portraitKeyId, int landscapeKeyId) {
+    public static MainGridSettings forHistory(Context context) {
+        return new MainGridSettings(context, R.string.key_history_grid_compact_columns,
+            R.string.key_history_grid_wide_columns, R.string.key_column_port_hist, R.string.key_column_land_hist, 4);
+    }
+
+    public static MainGridSettings forLocalFavorites(Context context) {
+        return new MainGridSettings(context, R.string.key_favorite_grid_compact_columns,
+            R.string.key_favorite_grid_wide_columns, R.string.key_column_port_favo, R.string.key_column_land_favo, 4);
+    }
+
+    public static MainGridSettings forStatuses(Context context) {
+        return new MainGridSettings(context, R.string.key_status_grid_compact_columns,
+            R.string.key_status_grid_wide_columns, R.string.key_column_port_stat, R.string.key_column_land_stat, 4);
+    }
+
+    private MainGridSettings(Context context, int compactKeyId, int wideKeyId, int portraitKeyId,
+                             int landscapeKeyId, int defaultWideColumns) {
         preferences = context.getSharedPreferences("Settings", Context.MODE_PRIVATE);
         compactKey = context.getString(compactKeyId);
         wideKey = context.getString(wideKeyId);
@@ -32,7 +48,7 @@ public final class MainGridSettings {
         }
         if (!preferences.contains(wideKey)) {
             editor.putInt(wideKey, clamp(preferences.getInt(
-                context.getString(landscapeKeyId), 2), 4));
+                context.getString(landscapeKeyId), defaultWideColumns), 4));
         }
         editor.apply();
     }
