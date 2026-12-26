@@ -36,6 +36,16 @@
                 android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
             <TextView
+                android:id="@+id/comment_api_key_hint"
+                style="@style/TextAppearance.Material3.BodyMedium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/comment_login_message"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/account_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

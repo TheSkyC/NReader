@@ -941,4 +941,9 @@
     <string name="comment_author_self">我</string>
     <string name="gallery_comments_loading">正在載入留言…</string>
     <string name="gallery_comments_offline">離線時無法載入留言。</string>
+    <string name="comment_switch_account">切換留言帳號，目前為 %1$s</string>
+    <string name="comment_sign_in_again">重新登入後寫留言</string>
+    <string name="comment_refresh">重新整理留言</string>
+    <string name="comment_delete_unknown">無法確認是否已刪除，請重新整理留言查看。</string>
+    <string name="comment_delete_failed">無法刪除這則留言。</string>
 </resources>

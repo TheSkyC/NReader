@@ -944,4 +944,9 @@
     <string name="comment_author_self">Ich</string>
     <string name="gallery_comments_loading">Kommentare werden geladen…</string>
     <string name="gallery_comments_offline">Kommentare sind offline nicht verfügbar.</string>
+    <string name="comment_switch_account">Kommentarkonto wechseln, derzeit %1$s</string>
+    <string name="comment_sign_in_again">Zum Kommentieren erneut anmelden</string>
+    <string name="comment_refresh">Kommentare aktualisieren</string>
+    <string name="comment_delete_unknown">Löschen konnte nicht bestätigt werden. Aktualisiere die Kommentare.</string>
+    <string name="comment_delete_failed">Kommentar konnte nicht gelöscht werden.</string>
 </resources>

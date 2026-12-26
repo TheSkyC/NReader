@@ -290,9 +290,12 @@ the attempt budget as if an unfinished reservation had been returned.
   its offset, and expanded comments by ID. A confirmed post is inserted and
   revealed using the comment returned by the service. Comment publishing uses a separately selected saved
   username/password account; browsing and online favorites keep their selected
-  account. API-key-only and guest users can read comments and choose or sign in
-  to a comment account. Failed or uncertain submissions retain the draft and are
-  not automatically retried. Removing an account prevents further writes with it.
+  account. The composer places the account avatar and its switcher at the start
+  of the editor. Guests, API-key-only users and expired accounts see the
+  applicable account action in the composer. Switching restores that account's
+  own draft. Progress, validation, and results use the floating feedback box.
+  Failed or uncertain submissions retain the draft and are not automatically
+  retried. Removing an account prevents further writes with it.
 
 - Site gallery IDs identify automatic positions. Unknown local IDs are excluded
   until a stable local identity model exists.

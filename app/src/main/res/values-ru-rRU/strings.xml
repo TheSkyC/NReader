@@ -950,4 +950,9 @@
     <string name="comment_author_self">Я</string>
     <string name="gallery_comments_loading">Загрузка комментариев…</string>
     <string name="gallery_comments_offline">Комментарии недоступны без подключения.</string>
+    <string name="comment_switch_account">Сменить аккаунт для комментариев, текущий: %1$s</string>
+    <string name="comment_sign_in_again">Войдите снова, чтобы оставить комментарий</string>
+    <string name="comment_refresh">Обновить комментарии</string>
+    <string name="comment_delete_unknown">Не удалось подтвердить удаление. Обновите комментарии, чтобы проверить.</string>
+    <string name="comment_delete_failed">Не удалось удалить комментарий.</string>
 </resources>

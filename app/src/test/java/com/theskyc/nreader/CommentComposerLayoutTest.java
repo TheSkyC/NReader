@@ -35,6 +35,8 @@ public class CommentComposerLayoutTest {
             View card = root.findViewById(R.id.comment_input_card);
             AppCompatEditText input = root.findViewById(R.id.comment_input);
             MaterialButton send = root.findViewById(R.id.comment_send);
+            View account = root.findViewById(R.id.comment_identity);
+            View field = (View) input.getParent();
             int width = Math.round(296 * density);
             input.setText("A comment");
             card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -52,7 +54,11 @@ public class CommentComposerLayoutTest {
             assertTrue(input.getLayout().getLineCount() == 3);
             assertTrue(input.getHeight() >= input.getLayout().getHeight()
                 + input.getCompoundPaddingTop() + input.getCompoundPaddingBottom());
-            assertTrue(input.getPaddingEnd() >= send.getWidth());
+            assertTrue(account.getWidth() >= Math.round(48 * density));
+            assertTrue(account.getHeight() >= Math.round(48 * density));
+            assertTrue(direction == View.LAYOUT_DIRECTION_LTR
+                ? account.getRight() <= field.getLeft() && field.getRight() <= send.getLeft()
+                : send.getRight() <= field.getLeft() && field.getRight() <= account.getLeft());
             assertTrue(send.getBottom() <= ((View) send.getParent()).getHeight());
         }
     }

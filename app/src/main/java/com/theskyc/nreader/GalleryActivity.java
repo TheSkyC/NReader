@@ -1058,7 +1058,8 @@ public class GalleryActivity extends BaseActivity {
             View input = findViewById(R.id.comment_input);
             if (input != null && input.hasFocus()) {
                 Rect bounds = new Rect();
-                if (!input.getGlobalVisibleRect(bounds) || !bounds.contains((int) event.getRawX(), (int) event.getRawY()))
+                View composer = findViewById(R.id.comment_input_card);
+                if (!composer.getGlobalVisibleRect(bounds) || !bounds.contains((int) event.getRawX(), (int) event.getRawY()))
                     hideCommentKeyboard();
             }
         }
@@ -1077,7 +1078,10 @@ public class GalleryActivity extends BaseActivity {
         displayedTab = index;
         ((GalleryTabSwipeLayout) findViewById(R.id.gallery_tab_content)).setCurrentPage(index);
         applyPendingDetailRefresh();
-        if (index == 2) loadInitialComments();
+        if (index == 2) {
+            loadInitialComments();
+            if (commentComposer != null && activityResumed) commentComposer.showUncertainFeedback();
+        }
         supportInvalidateOptionsMenu();
     }
 
@@ -1249,6 +1253,14 @@ public class GalleryActivity extends BaseActivity {
         ((LinearLayoutManager) commentsList.getLayoutManager()).scrollToPositionWithOffset(0, 0);
     }
 
+    void refreshComments() {
+        loadComments(1);
+    }
+
+    void reauthenticateCommentAccount(@Nullable String accountId) {
+        if (commentComposer != null) commentComposer.reauthenticate(accountId);
+    }
+
     private void removeDeletedComment(Comment comment) {
         confirmedPosts.remove(comment.getId());
         if (commentsAdapter != null) commentsAdapter.removeComment(comment.getId());
@@ -1335,7 +1347,10 @@ public class GalleryActivity extends BaseActivity {
         activityResumed = true;
         applyPendingDetailRefresh();
         GalleryOpenGate.release();
-        if (commentComposer != null) commentComposer.render();
+        if (commentComposer != null) {
+            commentComposer.render();
+            if (displayedTab == 2) commentComposer.showUncertainFeedback();
+        }
         updateColumnCount(false);
         supportInvalidateOptionsMenu();
         if (positionReady && detailReady) {

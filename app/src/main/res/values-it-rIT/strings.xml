@@ -944,4 +944,9 @@
     <string name="comment_author_self">Io</string>
     <string name="gallery_comments_loading">Caricamento dei commenti…</string>
     <string name="gallery_comments_offline">I commenti non sono disponibili offline.</string>
+    <string name="comment_switch_account">Cambia account per i commenti, account attuale: %1$s</string>
+    <string name="comment_sign_in_again">Accedi di nuovo per commentare</string>
+    <string name="comment_refresh">Aggiorna i commenti</string>
+    <string name="comment_delete_unknown">Impossibile confermare l’eliminazione. Aggiorna i commenti per verificare.</string>
+    <string name="comment_delete_failed">Impossibile eliminare il commento.</string>
 </resources>

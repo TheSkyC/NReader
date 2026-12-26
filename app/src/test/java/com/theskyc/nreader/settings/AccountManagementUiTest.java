@@ -2,6 +2,7 @@ package com.theskyc.nreader.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -15,9 +16,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.android.material.tabs.TabLayout;
 import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.AccountsActivity;
 import com.theskyc.nreader.ApiKeyActivity;
+import com.theskyc.nreader.FeedbackTestSupport;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -182,6 +185,7 @@ public class AccountManagementUiTest {
                      Robolectric.buildActivity(com.theskyc.nreader.GalleryActivity.class, intent).setup()) {
                 com.theskyc.nreader.GalleryActivity activity = controller.get();
                 EditText input = activity.findViewById(R.id.comment_input);
+                ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(2).select();
                 input.setText("First account draft");
                 activity.findViewById(R.id.comment_identity).performClick();
                 androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
@@ -204,13 +208,13 @@ public class AccountManagementUiTest {
                 org.robolectric.util.ReflectionHelpers.setField(composer, "operationAccount", "second");
                 controller.recreate();
                 activity = controller.get();
-                assertEquals(activity.getString(R.string.comment_unknown),
-                    ((TextView) activity.findViewById(R.id.comment_status)).getText().toString());
+                assertNotNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
+                    activity.getString(R.string.comment_unknown)));
                 controller.recreate();
                 activity = controller.get();
                 input = activity.findViewById(R.id.comment_input);
-                assertEquals(activity.getString(R.string.comment_unknown),
-                    ((TextView) activity.findViewById(R.id.comment_status)).getText().toString());
+                assertNotNull(FeedbackTestSupport.findText(activity.findViewById(android.R.id.content),
+                    activity.getString(R.string.comment_unknown)));
                 assertEquals("Second account draft", input.getText().toString());
                 repository.remove("second");
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -243,26 +247,43 @@ public class AccountManagementUiTest {
                      Robolectric.buildActivity(com.theskyc.nreader.GalleryActivity.class, intent).setup()) {
                 com.theskyc.nreader.GalleryActivity activity = controller.get();
                 assertEquals(View.GONE, activity.findViewById(R.id.comment_input).getVisibility());
-                activity.findViewById(R.id.comment_identity).performClick();
-                androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
-                    org.robolectric.shadows.ShadowDialog.getLatestDialog();
-                assertEquals(activity.getString(R.string.comment_login_guest_message),
-                    ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
-                dialog.dismiss();
+                View card = activity.findViewById(R.id.comment_input_card);
+                TextView entry = activity.findViewById(R.id.comment_entry_action);
+                assertEquals(activity.getString(R.string.comment_choose_account), entry.getText().toString());
+                assertEquals(View.GONE, activity.findViewById(R.id.comment_account_chevron).getVisibility());
+                assertTrue(card.performClick());
+                Intent guestLogin = Shadows.shadowOf(activity).getNextStartedActivityForResult().intent;
+                assertEquals(AccountLoginActivity.class.getName(), guestLogin.getComponent().getClassName());
                 String key = "comment-api-fixture";
                 repository.putAndSelect(new AccountVault.Account(ApiAuthInterceptor.fingerprint(key),
                     AccountVault.Type.API_KEY, "API account", null, key, null, null, 0, 0, false, 10),
                     repository.identityGeneration());
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                activity.findViewById(R.id.comment_identity).performClick();
-                dialog = (androidx.appcompat.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
-                assertEquals(activity.getString(R.string.comment_login_message),
-                    ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
-                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
-                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(card.performClick());
                 Intent login = Shadows.shadowOf(activity).getNextStartedActivityForResult().intent;
                 assertEquals(AccountLoginActivity.class.getName(), login.getComponent().getClassName());
                 assertTrue(login.getBooleanExtra(AccountLoginActivity.EXTRA_COMMENT_ACCOUNT, false));
+                try (ActivityController<AccountLoginActivity> loginController =
+                         Robolectric.buildActivity(AccountLoginActivity.class, login).setup()) {
+                    TextView hint = loginController.get().findViewById(R.id.comment_api_key_hint);
+                    assertEquals(View.VISIBLE, hint.getVisibility());
+                    assertEquals(activity.getString(R.string.comment_login_message), hint.getText().toString());
+                }
+                repository.putAccount(passwordAccount("expired-writer", false), repository.identityGeneration(), false);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(activity.getString(R.string.comment_select_title), entry.getText().toString());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.comment_account_chevron).getVisibility());
+                assertTrue(entry.performClick());
+                androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+                    org.robolectric.shadows.ShadowDialog.getLatestDialog();
+                dialog.getListView().performItemClick(dialog.getListView().getChildAt(0), 0, 0);
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.comment_input).getVisibility());
+                repository.reject("expired-writer", repository.identityGeneration());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(activity.getString(R.string.comment_sign_in_again), entry.getText().toString());
+                assertTrue(entry.performClick());
+                Intent renew = Shadows.shadowOf(activity).getNextStartedActivityForResult().intent;
+                assertEquals("expired-writer", renew.getStringExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID));
             }
         } finally {
             Global.client = previous;

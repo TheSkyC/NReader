@@ -950,4 +950,9 @@
     <string name="comment_author_self">Я</string>
     <string name="gallery_comments_loading">Завантаження коментарів…</string>
     <string name="gallery_comments_offline">Коментарі недоступні без підключення.</string>
+    <string name="comment_switch_account">Змінити обліковий запис для коментарів, поточний: %1$s</string>
+    <string name="comment_sign_in_again">Увійдіть знову, щоб залишити коментар</string>
+    <string name="comment_refresh">Оновити коментарі</string>
+    <string name="comment_delete_unknown">Не вдалося підтвердити видалення. Оновіть коментарі, щоб перевірити.</string>
+    <string name="comment_delete_failed">Не вдалося видалити коментар.</string>
 </resources>

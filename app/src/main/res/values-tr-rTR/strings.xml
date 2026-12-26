@@ -944,4 +944,9 @@
     <string name="comment_author_self">Ben</string>
     <string name="gallery_comments_loading">Yorumlar yükleniyor…</string>
     <string name="gallery_comments_offline">Yorumlar çevrimdışı kullanılamıyor.</string>
+    <string name="comment_switch_account">Yorum hesabını değiştir, geçerli hesap: %1$s</string>
+    <string name="comment_sign_in_again">Yorum yapmak için tekrar giriş yap</string>
+    <string name="comment_refresh">Yorumları yenile</string>
+    <string name="comment_delete_unknown">Silme doğrulanamadı. Kontrol etmek için yorumları yenileyin.</string>
+    <string name="comment_delete_failed">Yorum silinemedi.</string>
 </resources>

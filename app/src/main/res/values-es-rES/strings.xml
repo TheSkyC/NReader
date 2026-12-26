@@ -944,4 +944,9 @@
     <string name="comment_author_self">Yo</string>
     <string name="gallery_comments_loading">Cargando comentarios…</string>
     <string name="gallery_comments_offline">Los comentarios no están disponibles sin conexión.</string>
+    <string name="comment_switch_account">Cambiar cuenta de comentarios, cuenta actual: %1$s</string>
+    <string name="comment_sign_in_again">Vuelve a iniciar sesión para comentar</string>
+    <string name="comment_refresh">Actualizar comentarios</string>
+    <string name="comment_delete_unknown">No se pudo confirmar la eliminación. Actualiza los comentarios para comprobarlo.</string>
+    <string name="comment_delete_failed">No se pudo eliminar el comentario.</string>
 </resources>

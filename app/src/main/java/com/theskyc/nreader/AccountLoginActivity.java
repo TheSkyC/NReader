@@ -47,6 +47,7 @@ public final class AccountLoginActivity extends GeneralActivity {
     public static final String EXTRA_AUTO_REAUTH = "auto_reauthenticate";
     public static final String EXTRA_AUTO_REAUTH_GENERATION = "auto_reauthenticate_generation";
     public static final String EXTRA_COMMENT_ACCOUNT = "comment_account";
+    static final String EXTRA_COMMENT_API_KEY_HINT = "comment_api_key_hint";
     private static final String EDITED_CREDENTIALS = "edited_credentials";
     private static final String PENDING_PREFILL = "pending_prefill";
     private static final String AUTO_ATTEMPT_STARTED = "auto_attempt_started";
@@ -98,6 +99,12 @@ public final class AccountLoginActivity extends GeneralActivity {
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        if (getIntent().getBooleanExtra(EXTRA_COMMENT_ACCOUNT, false)) {
+            toolbar.setTitle(R.string.comment_login_title);
+            if (getIntent().getBooleanExtra(EXTRA_COMMENT_API_KEY_HINT, false)) {
+                findViewById(R.id.comment_api_key_hint).setVisibility(View.VISIBLE);
+            }
+        }
         username = findViewById(R.id.account_username);
         password = findViewById(R.id.account_password);
         rememberPassword = findViewById(R.id.account_remember_password);

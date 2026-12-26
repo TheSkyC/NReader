@@ -941,4 +941,9 @@
     <string name="comment_author_self">自分</string>
     <string name="gallery_comments_loading">コメントを読み込み中…</string>
     <string name="gallery_comments_offline">オフラインではコメントを表示できません。</string>
+    <string name="comment_switch_account">コメント用アカウントを切り替え、現在は %1$s</string>
+    <string name="comment_sign_in_again">コメントするには再ログイン</string>
+    <string name="comment_refresh">コメントを更新</string>
+    <string name="comment_delete_unknown">削除を確認できませんでした。コメントを更新して確認してください。</string>
+    <string name="comment_delete_failed">コメントを削除できませんでした。</string>
 </resources>

@@ -944,4 +944,9 @@
     <string name="comment_author_self">Eu</string>
     <string name="gallery_comments_loading">Carregando comentários…</string>
     <string name="gallery_comments_offline">Os comentários não estão disponíveis offline.</string>
+    <string name="comment_switch_account">Trocar conta de comentários, conta atual: %1$s</string>
+    <string name="comment_sign_in_again">Entre novamente para comentar</string>
+    <string name="comment_refresh">Atualizar comentários</string>
+    <string name="comment_delete_unknown">Não foi possível confirmar a exclusão. Atualize os comentários para verificar.</string>
+    <string name="comment_delete_failed">Não foi possível excluir o comentário.</string>
 </resources>

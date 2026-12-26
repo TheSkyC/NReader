@@ -944,4 +944,9 @@
     <string name="comment_author_self">Moi</string>
     <string name="gallery_comments_loading">Chargement des commentaires…</string>
     <string name="gallery_comments_offline">Les commentaires sont indisponibles hors ligne.</string>
+    <string name="comment_switch_account">Changer de compte de commentaire, compte actuel : %1$s</string>
+    <string name="comment_sign_in_again">Se reconnecter pour commenter</string>
+    <string name="comment_refresh">Actualiser les commentaires</string>
+    <string name="comment_delete_unknown">Suppression non confirmée. Actualisez les commentaires pour vérifier.</string>
+    <string name="comment_delete_failed">Impossible de supprimer le commentaire.</string>
 </resources>

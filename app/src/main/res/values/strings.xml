@@ -1092,4 +1092,9 @@
     <string name="comment_author_self">Me</string>
     <string name="gallery_comments_loading">Loading comments…</string>
     <string name="gallery_comments_offline">Comments are offline.</string>
+    <string name="comment_switch_account">Switch comment account, currently %1$s</string>
+    <string name="comment_sign_in_again">Sign in again to comment</string>
+    <string name="comment_refresh">Refresh comments</string>
+    <string name="comment_delete_unknown">Could not confirm deletion. Refresh comments to check.</string>
+    <string name="comment_delete_failed">Could not delete the comment.</string>
 </resources>
