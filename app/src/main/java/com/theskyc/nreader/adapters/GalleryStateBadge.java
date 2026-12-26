@@ -279,11 +279,11 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
 
     private static List<Tag> namedCredits(TagList tags, TagType type) {
         if (tags == null) return Collections.emptyList();
-        List<Tag> credits = new ArrayList<>();
+        Set<Tag> credits = new LinkedHashSet<>();
         for (Tag tag : tags.retrieveForType(type)) {
             if (tag != null && tag.getName() != null && !tag.getName().trim().isEmpty()) credits.add(tag);
         }
-        return credits;
+        return new ArrayList<>(credits);
     }
 
     private void loadCreditTranslations() {
