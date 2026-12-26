@@ -250,6 +250,8 @@
     <string name="next_page">下一頁</string>
     <string name="downloaded_manga">已下載的圖庫</string>
     <string name="downloads_title">下載</string>
+    <string name="downloads_empty">還沒有已下載的漫畫。</string>
+    <string name="downloads_load_failed">無法讀取下載資料夾。</string>
     <string name="download_gallery">下載圖庫</string>
     <string name="share_with">分享</string>
     <string name="link_copied_to_clipboard">連結已複製到剪貼簿</string>

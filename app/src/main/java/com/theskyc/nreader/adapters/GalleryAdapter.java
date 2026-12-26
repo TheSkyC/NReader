@@ -207,6 +207,9 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         } else if (gallery instanceof Gallery) {
             LanguageFlag.bind(language, ((Gallery) gallery).getLanguage());
             language.setVisibility(View.VISIBLE);
+        } else if (gallery.hasGalleryData()) {
+            LanguageFlag.bindTags(language, gallery.getGalleryData().getTags());
+            language.setVisibility(View.VISIBLE);
         } else language.setVisibility(View.GONE);
         initializeIdContainer(holder.master.findViewById(R.id.id_num));
         loadHeaderCover(holder);

@@ -25,6 +25,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.GalleryActivity;
 import com.theskyc.nreader.LocalActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.local.LocalGallery;
@@ -40,6 +41,7 @@ import com.theskyc.nreader.components.classes.MultichoiceAdapter;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.components.status.StatusManager;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
+import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
@@ -468,7 +470,7 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
     }
 
     private void bindGallery(@NonNull final ViewHolder holder, LocalGallery ent) {
-        if (holder.flag != null) holder.flag.setVisibility(View.GONE);
+        LanguageFlag.bindTags(holder.flag, ent.getGalleryData().getTags());
         ImageDownloadUtility.loadImage(context, ent.getPage(ent.getMin()), holder.imgView);
         holder.title.setText(ent.getTitle());
         holder.pages.setText(holder.itemView.getContext().getString(R.string.display_integer, ent.getPageCount()));
@@ -515,7 +517,8 @@ public class LocalAdapter extends MultichoiceAdapter<Object, LocalAdapter.ViewHo
         if (holder.stateBadge != null) {
             ImageDownloadUtility.loadImage(context, downloader.getThumbnail(), holder.imgView);
             holder.title.setText(downloader.getTitle());
-            if (holder.flag != null) holder.flag.setVisibility(View.GONE);
+            Gallery gallery = downloader.getGallery();
+            LanguageFlag.bindTags(holder.flag, gallery == null ? null : gallery.getTags());
             holder.stateBadge.bindDownload(downloader);
             return;
         }

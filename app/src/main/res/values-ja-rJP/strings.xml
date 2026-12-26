@@ -153,6 +153,8 @@
     <string name="next_page">次のページ</string>
     <string name="downloaded_manga">ダウンロードしたギャラリー一覧</string>
     <string name="downloads_title">ダウンロード</string>
+    <string name="downloads_empty">ダウンロードした作品はまだありません。</string>
+    <string name="downloads_load_failed">ダウンロードフォルダを読み込めませんでした。</string>
     <string name="download_gallery">ギャラリーをダウンロード</string>
     <string name="share_with">共有</string>
     <string name="link_copied_to_clipboard">リンクをクリップボードにコピーしました</string>

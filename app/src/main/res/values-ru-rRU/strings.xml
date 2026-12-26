@@ -153,6 +153,8 @@
     <string name="next_page">Следующая страница</string>
     <string name="downloaded_manga">Скачанные галереи</string>
     <string name="downloads_title">Загрузки</string>
+    <string name="downloads_empty">Загруженных комиксов пока нет.</string>
+    <string name="downloads_load_failed">Не удалось прочитать папку загрузок.</string>
     <string name="download_gallery">Скачать галерею</string>
     <string name="share_with">Поделиться с</string>
     <string name="link_copied_to_clipboard">Ссылка скопирована в буфер обмена</string>

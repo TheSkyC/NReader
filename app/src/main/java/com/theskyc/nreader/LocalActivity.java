@@ -11,9 +11,12 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.adapters.LocalAdapter;
 import com.theskyc.nreader.api.local.FakeInspector;
@@ -47,6 +50,14 @@ public class LocalActivity extends BaseActivity {
 
     private Menu optionMenu;
     private LocalAdapter adapter;
+    private FakeInspector scan;
+    private boolean folderReadFailed;
+    private final RecyclerView.AdapterDataObserver emptyObserver = new RecyclerView.AdapterDataObserver() {
+        @Override
+        public void onChanged() {
+            updateEmptyState();
+        }
+    };
     private final MultichoiceAdapter.MultichoiceListener listener = new MultichoiceAdapter.DefaultMultichoiceListener() {
 
         @Override
@@ -101,9 +112,9 @@ public class LocalActivity extends BaseActivity {
         findViewById(R.id.page_switcher).setVisibility(View.GONE);
         recycler = findViewById(R.id.recycler);
         refresher = findViewById(R.id.refresher);
-        refresher.setOnRefreshListener(() -> new FakeInspector(this, folder).execute(this));
+        refresher.setOnRefreshListener(this::scanDownloads);
         changeLayout(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
-        new FakeInspector(this, folder).execute(this);
+        scanDownloads();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -121,13 +132,59 @@ public class LocalActivity extends BaseActivity {
     }
 
     public void setAdapter(LocalAdapter adapter) {
+        if (this.adapter != null) {
+            this.adapter.unregisterAdapterDataObserver(emptyObserver);
+            this.adapter.removeObserver();
+        }
         this.adapter = adapter;
         this.adapter.addListener(listener);
+        adapter.registerAdapterDataObserver(emptyObserver);
+        recycler.setAdapter(adapter);
+        adapter.filterQuery(query);
+        listGrid.refresh();
+        setMenuVisibility(optionMenu);
+        updateEmptyState();
+    }
+
+    private void scanDownloads() {
+        folderReadFailed = false;
+        refresher.setRefreshing(true);
+        updateEmptyState();
+        scan = new FakeInspector(this, folder);
+        scan.execute(this);
+    }
+
+    public void setScannedAdapter(FakeInspector source, LocalAdapter result) {
         runOnUiThread(() -> {
-            recycler.setAdapter(adapter);
-            adapter.filterQuery(query);
-            listGrid.refresh();
+            if (source == scan && !isDestroyed()) setAdapter(result);
+            else result.removeObserver();
         });
+    }
+
+    public void onDownloadsScanned(FakeInspector source, boolean readFailed) {
+        if (source != scan || isDestroyed()) return;
+        folderReadFailed = readFailed;
+        refresher.setRefreshing(false);
+        updateEmptyState();
+    }
+
+    private void updateEmptyState() {
+        View state = findViewById(R.id.content_state);
+        boolean empty = adapter != null && adapter.getItemCount() == 0 && !refresher.isRefreshing();
+        state.setVisibility(empty ? View.VISIBLE : View.GONE);
+        if (!empty) return;
+
+        boolean filtered = !query.trim().isEmpty() || adapter.getDownloadFilter() != LocalAdapter.DownloadFilter.ALL
+            || adapter.isFavoriteOnly() || adapter.getReadingFilter() != 0 || adapter.isCustomStatusOnly();
+        TextView message = state.findViewById(R.id.content_state_message);
+        message.setText(folderReadFailed ? R.string.downloads_load_failed
+            : filtered ? R.string.no_entry_found : R.string.downloads_empty);
+        ImageView icon = state.findViewById(R.id.content_state_icon);
+        icon.setImageResource(folderReadFailed ? R.drawable.ic_refresh
+            : filtered ? R.drawable.ic_search : R.drawable.ic_folder);
+        View action = state.findViewById(R.id.content_state_action);
+        action.setVisibility(folderReadFailed ? View.VISIBLE : View.GONE);
+        action.setOnClickListener(view -> scanDownloads());
     }
 
     public void setIdGalleryPosition(int idGalleryPosition) {
@@ -179,7 +236,11 @@ public class LocalActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         if (listGrid != null) listGrid.close();
-        if (adapter != null) adapter.removeObserver();
+        scan = null;
+        if (adapter != null) {
+            adapter.unregisterAdapterDataObserver(emptyObserver);
+            adapter.removeObserver();
+        }
         super.onDestroy();
     }
 
@@ -315,7 +376,7 @@ public class LocalActivity extends BaseActivity {
         builder.setTitle(R.string.choose_directory).setIcon(R.drawable.ic_folder);
         builder.setItems(labels, (dialog, which) -> {
             folder = new File(folders.get(which), Global.MAINFOLDER_NAME);
-            new FakeInspector(this, folder).execute(this);
+            scanDownloads();
         }).setNegativeButton(R.string.cancel, null).show();
     }
 

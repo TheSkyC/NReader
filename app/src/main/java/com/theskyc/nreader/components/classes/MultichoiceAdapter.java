@@ -3,15 +3,12 @@ package com.theskyc.nreader.components.classes;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
-import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -109,7 +106,8 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
     public final MultichoiceViewHolder<T> onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         T innerLayout = onCreateMultichoiceViewHolder(parent, viewType);
         ViewGroup master = getMaster(innerLayout);
-        ConstraintLayout multiLayout = (ConstraintLayout) LayoutInflater.from(parent.getContext()).inflate(R.layout.multichoice_adapter, master, true);
+        View multiLayout = LayoutInflater.from(parent.getContext()).inflate(R.layout.multichoice_adapter, master, false);
+        master.addView(multiLayout);
         return new MultichoiceViewHolder<>(multiLayout, innerLayout);
     }
 
@@ -117,7 +115,6 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
     public final void onBindViewHolder(@NonNull MultichoiceViewHolder<T> holder, final int position) {
         boolean isSelected = map.containsKey(getItemId(position));
         View master = getMaster(holder.innerHolder);
-        updateLayoutParams(master, holder.censor, isSelected);
         if (master != null) {
             master.setOnClickListener(v -> {
                 if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) return;
@@ -137,10 +134,7 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
                 return true;
             });
         }
-        holder.censor.setVisibility(isSelected ? View.VISIBLE : View.GONE);
-        holder.checkmark.setVisibility(isSelected ? View.VISIBLE : View.GONE);
-        holder.censor.setClickable(false);
-        holder.censor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        holder.selectionOverlay.setVisibility(isSelected ? View.VISIBLE : View.GONE);
         onBindMultichoiceViewHolder(holder.innerHolder, position);
         applySelectionMode(holder);
     }
@@ -162,24 +156,6 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
     @Override public void onViewDetachedFromWindow(@NonNull MultichoiceViewHolder<T> holder) {
         attached.remove(holder);
         super.onViewDetachedFromWindow(holder);
-    }
-
-    private void updateLayoutParams(View master, View multichoiceHolder, boolean isSelected) {
-        if (master == null) return;
-        int margin = isSelected ? 8 : 0;
-        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) master.getLayoutParams();
-        params.setMargins(margin, margin, margin, margin);
-        master.setLayoutParams(params);
-
-        if (isSelected && multichoiceHolder != null) {
-            master.post(() -> {
-                ViewGroup.LayoutParams multiParam = multichoiceHolder.getLayoutParams();
-                multiParam.width = master.getWidth();
-                multiParam.height = master.getHeight();
-                LogUtility.d("Multiparam: " + multiParam.width + ", " + multiParam.height);
-                multichoiceHolder.setLayoutParams(multiParam);
-            });
-        }
     }
 
     private void toggleSelection(int position) {
@@ -253,14 +229,12 @@ public abstract class MultichoiceAdapter<D, T extends RecyclerView.ViewHolder> e
 
     public static class MultichoiceViewHolder<T extends RecyclerView.ViewHolder> extends RecyclerView.ViewHolder {
         final T innerHolder;
-        final View censor;
-        final ImageView checkmark;
+        final View selectionOverlay;
 
-        public MultichoiceViewHolder(@NonNull ConstraintLayout multichoiceHolder, T holder) {
+        public MultichoiceViewHolder(@NonNull View multichoiceHolder, T holder) {
             super(holder.itemView);
             this.innerHolder = holder;
-            this.censor = multichoiceHolder.findViewById(R.id.censor);
-            this.checkmark = multichoiceHolder.findViewById(R.id.checkmark);
+            selectionOverlay = multichoiceHolder;
         }
     }
 

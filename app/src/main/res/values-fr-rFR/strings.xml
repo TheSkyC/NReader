@@ -153,6 +153,8 @@
     <string name="next_page">Page suivante</string>
     <string name="downloaded_manga">Galeries téléchargées</string>
     <string name="downloads_title">Téléchargements</string>
+    <string name="downloads_empty">Aucune BD téléchargée pour le moment.</string>
+    <string name="downloads_load_failed">Impossible de lire le dossier des téléchargements.</string>
     <string name="download_gallery">Télécharger la galerie</string>
     <string name="share_with">Partager avec</string>
     <string name="link_copied_to_clipboard">Lien copié dans le presse-papiers</string>

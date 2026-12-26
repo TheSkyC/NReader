@@ -13,6 +13,7 @@ public class FakeInspector extends ThreadAsyncTask<LocalActivity, LocalActivity,
     private final ArrayList<String> invalidPaths;
     private LocalAdapter localAdapter;
     private final File folder;
+    private boolean readFailed;
 
     public FakeInspector(LocalActivity activity, File folder) {
         super(activity);
@@ -25,14 +26,13 @@ public class FakeInspector extends ThreadAsyncTask<LocalActivity, LocalActivity,
     @Override
     protected LocalActivity doInBackground(LocalActivity activity) {
         localAdapter = new LocalAdapter(activity, new ArrayList<>());
-        activity.setAdapter(localAdapter);
+        activity.setScannedAdapter(this, localAdapter);
         if (!this.folder.exists()) return activity;
-        publishProgress(activity);
-        File parent = this.folder;
-        //noinspection ResultOfMethodCallIgnored
-        parent.mkdirs();
-        File[] files = parent.listFiles();
-        if (files == null) return activity;
+        File[] files = folder.listFiles();
+        if (files == null) {
+            readFailed = true;
+            return activity;
+        }
         for (File f : files) if (f.isDirectory()) createGallery(f);
         for (String x : invalidPaths) LogUtility.d("Invalid path: " + x);
         localAdapter.addGalleries(galleries);
@@ -41,13 +41,8 @@ public class FakeInspector extends ThreadAsyncTask<LocalActivity, LocalActivity,
     }
 
     @Override
-    protected void onProgressUpdate(LocalActivity values) {
-        values.getRefresher().setRefreshing(true);
-    }
-
-    @Override
     protected void onPostExecute(LocalActivity activity) {
-        activity.getRefresher().setRefreshing(false);
+        activity.onDownloadsScanned(this, readFailed);
     }
 
     private void createGallery(final File file) {

@@ -310,6 +310,12 @@ the arrow takes the same action as system Back. It closes inline search, exits
 selection, or returns to the previous screen when the list is in its normal
 state.
 
+Downloads keeps the shared gallery card margins when switching between normal
+and selection modes. The selection overlay follows the card bounds. Downloaded
+galleries and active tasks display the language available in their metadata.
+The downloads list distinguishes an empty folder, an empty search or filter,
+and a folder it could not read.
+
 ## Database and backups
 
 History stores author, group, and language metadata with each entry. When an

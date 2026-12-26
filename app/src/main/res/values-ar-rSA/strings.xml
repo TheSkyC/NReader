@@ -153,6 +153,8 @@
     <string name="next_page">الصفحة التالية</string>
     <string name="downloaded_manga">المعارض المُنزّلة</string>
     <string name="downloads_title">التنزيلات</string>
+    <string name="downloads_empty">لا توجد أعمال مصوّرة مُنزّلة بعد.</string>
+    <string name="downloads_load_failed">تعذّرت قراءة مجلد التنزيلات.</string>
     <string name="download_gallery">نزِّل العمل</string>
     <string name="share_with">شاركه مع</string>
     <string name="link_copied_to_clipboard">تم نسخ الرابط إلى الحافظة</string>

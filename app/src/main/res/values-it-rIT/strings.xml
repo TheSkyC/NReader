@@ -153,6 +153,8 @@
     <string name="next_page">Pagina successiva</string>
     <string name="downloaded_manga">Gallerie scaricate</string>
     <string name="downloads_title">Download</string>
+    <string name="downloads_empty">Nessun fumetto scaricato.</string>
+    <string name="downloads_load_failed">Impossibile leggere la cartella dei download.</string>
     <string name="download_gallery">Scarica galleria</string>
     <string name="share_with">Condividi con…</string>
     <string name="link_copied_to_clipboard">Link copiato negli appunti</string>

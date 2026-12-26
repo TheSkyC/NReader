@@ -4,13 +4,20 @@ package com.theskyc.nreader.utility;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.widget.ImageViewCompat;
 
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.components.TagList;
 import com.theskyc.nreader.api.enums.Language;
 
 public final class LanguageFlag {
     private LanguageFlag() {
+    }
+
+    public static void bindTags(@NonNull ImageView view, @Nullable TagList tags) {
+        bind(view, tags == null ? Language.UNKNOWN : Gallery.loadLanguage(tags));
     }
 
     public static void bind(@NonNull ImageView view, @NonNull Language language) {
