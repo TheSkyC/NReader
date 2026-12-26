@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
@@ -387,13 +388,15 @@ public class GalleryOpeningTest {
                 TabLayout tabs = activity.findViewById(R.id.gallery_tabs);
                 tabs.getTabAt(2).select();
                 assertTrue(requested.await(5, TimeUnit.SECONDS));
+                TextView message = activity.findViewById(R.id.comments_message);
+                String emptyMessage = activity.getString(R.string.gallery_comments_empty);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "commentsLoaded"))
-                    && System.nanoTime() < deadline) {
+                while (!emptyMessage.contentEquals(message.getText()) && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
                 }
-                assertTrue(ReflectionHelpers.getField(activity, "commentsLoaded"));
+                assertEquals(emptyMessage, message.getText().toString());
+                assertEquals(View.VISIBLE, message.getVisibility());
             }
         } finally {
             Global.client = previous;
