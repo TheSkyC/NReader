@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.ContentValues;
+import android.os.Parcel;
 
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
@@ -34,7 +36,14 @@ public class HistoryMetadataTest {
             SimpleGallery complete = SimpleGallery.fromV2ListItem(context, new JSONObject(base
                 + ",\"num_pages\":31,\"tags\":[{\"id\":7,\"name\":\"Artist, Name\",\"type\":\"artist\"},"
                 + "{\"id\":" + SpecialTagIds.LANGUAGE_CHINESE + ",\"name\":\"chinese\",\"type\":\"language\"}]}"));
-            Queries.HistoryTable.addGallery(complete);
+            Parcel parcel = Parcel.obtain();
+            try {
+                complete.writeToParcel(parcel, 0);
+                parcel.setDataPosition(0);
+                Queries.HistoryTable.addGallery(SimpleGallery.CREATOR.createFromParcel(parcel));
+            } finally {
+                parcel.recycle();
+            }
             Queries.HistoryTable.addGallery(SimpleGallery.fromV2ListItem(context, new JSONObject(base + "}")));
             SimpleGallery restored = Queries.HistoryTable.getHistory().get(0);
             assertEquals(Language.CHINESE, restored.getLanguage());
@@ -58,11 +67,16 @@ public class HistoryMetadataTest {
                 + "\"pages\":[{\"path\":\"galleries/1/1.png\",\"width\":1,\"height\":1}],\"tags\":[]}";
             SimpleGallery confirmed = new Gallery(context, detail, null, false).toSimpleGallery();
             Queries.HistoryTable.addGallery(shell);
+            ContentValues legacy = new ContentValues();
+            legacy.put(Queries.HistoryTable.TAGS, "[{\"type\":\"history_complete\"}]");
+            legacy.put(Queries.HistoryTable.PAGE_COUNT, 1);
+            helper.getWritableDatabase().update(Queries.HistoryTable.TABLE_NAME, legacy, null, null);
             long generation = Queries.HistoryTable.generation();
             SimpleGallery oldRow = Queries.HistoryTable.getHistory().get(0);
-            assertFalse(oldRow.hasCompleteHistoryMetadata());
+            assertTrue(oldRow.needsHistoryMetadata());
             assertTrue(Queries.HistoryTable.updateMetadata(confirmed, generation, oldRow.getHistoryOpenedAt()));
             assertTrue(Queries.HistoryTable.getHistory().get(0).hasCompleteHistoryMetadata());
+            assertFalse(Queries.HistoryTable.getHistory().get(0).needsHistoryMetadata());
             assertEquals(1, Queries.HistoryTable.getHistory().get(0).getPageCount());
             Queries.HistoryTable.emptyHistory();
             Queries.HistoryTable.addGallery(shell);

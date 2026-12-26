@@ -53,7 +53,9 @@ public class SimpleGallery extends GenericGallery {
     private Language language = Language.UNKNOWN;
     private TagList tags;
     private static final String HISTORY_COMPLETE = "history_complete";
+    private static final String HISTORY_METADATA_VERSION = "metadata_version";
     private boolean historyMetadataComplete;
+    private boolean historyMetadataVerified;
     private long historyOpenedAt;
     private final List<Integer> tagIds = new ArrayList<>();
 
@@ -89,6 +91,7 @@ public class SimpleGallery extends GenericGallery {
                     JSONObject value = array.getJSONObject(i);
                     if (HISTORY_COMPLETE.equals(value.getString("type"))) {
                         historyMetadataComplete = true;
+                        historyMetadataVerified |= value.optInt(HISTORY_METADATA_VERSION) == 1;
                         continue;
                     }
                     TagType type = TagType.typeByName(value.getString("type"));
@@ -99,6 +102,7 @@ public class SimpleGallery extends GenericGallery {
             } catch (JSONException e) {
                 tags = null;
                 historyMetadataComplete = false;
+                historyMetadataVerified = false;
                 LogUtility.w("Invalid history tag metadata", e);
             }
         }
@@ -108,11 +112,16 @@ public class SimpleGallery extends GenericGallery {
         if (tags == null && !historyMetadataComplete) return null;
         JSONArray array = new JSONArray();
         try {
-            if (historyMetadataComplete) array.put(new JSONObject().put("type", HISTORY_COMPLETE));
+            if (historyMetadataComplete) {
+                JSONObject completion = new JSONObject().put("type", HISTORY_COMPLETE);
+                if (historyMetadataVerified) completion.put(HISTORY_METADATA_VERSION, 1);
+                array.put(completion);
+            }
             if (tags != null) {
                 for (Tag tag : tags.getAllTagsList()) {
                     TagType type = tag.getType();
-                    if (type != TagType.ARTIST && type != TagType.GROUP && type != TagType.LANGUAGE) continue;
+                    if (!TagType.ARTIST.equals(type) && !TagType.GROUP.equals(type)
+                        && !TagType.LANGUAGE.equals(type)) continue;
                     JSONObject value = new JSONObject();
                     value.put("id", tag.getId());
                     value.put("type", type.getSingle());
@@ -134,18 +143,17 @@ public class SimpleGallery extends GenericGallery {
         if (source.tags == null) return;
         TagList merged = new TagList();
         for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP, TagType.LANGUAGE}) {
-            boolean hasCurrent = tags != null && tags.getAllTagsList().stream().anyMatch(tag -> tag.getType() == type);
-            boolean hasIncoming = source.tags.getAllTagsList().stream().anyMatch(tag -> tag.getType() == type);
+            boolean hasCurrent = tags != null && !tags.retrieveForType(type).isEmpty();
+            boolean hasIncoming = !source.tags.retrieveForType(type).isEmpty();
             TagList selected = hasIncoming && (source.historyMetadataComplete || !hasCurrent) ? source.tags : tags;
             if (selected != null) {
-                for (Tag tag : selected.getAllTagsList()) {
-                    if (tag.getType() == type) merged.addTag(tag);
-                }
+                merged.addTags(selected.retrieveForType(type));
             }
         }
         tags = merged;
         language = Gallery.loadLanguage(merged);
         historyMetadataComplete |= source.historyMetadataComplete;
+        historyMetadataVerified |= source.historyMetadataVerified;
     }
 
     public boolean hasCompleteHistoryMetadata() {
@@ -153,7 +161,15 @@ public class SimpleGallery extends GenericGallery {
     }
 
     public boolean needsHistoryMetadata() {
-        return !historyMetadataComplete || pageCount <= 0;
+        if (!historyMetadataComplete || pageCount <= 0) return true;
+        if (historyMetadataVerified) return false;
+        return language == Language.UNKNOWN || tags == null
+            || (!hasNamedCredit(TagType.ARTIST) && !hasNamedCredit(TagType.GROUP));
+    }
+
+    private boolean hasNamedCredit(TagType type) {
+        return tags.retrieveForType(type).stream()
+            .anyMatch(tag -> tag.getName() != null && !tag.getName().trim().isEmpty());
     }
 
     public long getHistoryOpenedAt() {
@@ -177,6 +193,7 @@ public class SimpleGallery extends GenericGallery {
         this(title, data.getId(), data.getMediaId(), thumbnail, Gallery.loadLanguage(data.getTags()), data.getTags());
         pageCount = Math.max(0, data.getPageCount());
         historyMetadataComplete = data.hasTagMetadata();
+        historyMetadataVerified = historyMetadataComplete;
         if (tags != null) for (Tag tag : tags.getAllTagsList()) tagIds.add(tag.getId());
     }
 
