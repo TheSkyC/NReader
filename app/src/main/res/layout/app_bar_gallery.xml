@@ -126,33 +126,34 @@
                         android:paddingHorizontal="4dp"
                         android:paddingVertical="2dp">
 
-                        <LinearLayout
+                        <FrameLayout
                             android:id="@+id/comment_identity"
-                            android:layout_width="wrap_content"
+                            android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:gravity="center"
-                            android:minWidth="48dp"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="4dp">
+                            android:background="?attr/selectableItemBackgroundBorderless">
 
                             <ImageView
                                 android:id="@+id/comment_account_avatar"
                                 android:layout_width="32dp"
                                 android:layout_height="32dp"
+                                android:layout_gravity="center"
                                 android:background="@drawable/bg_comment_avatar"
                                 android:importantForAccessibility="no"
                                 android:src="@drawable/ic_person" />
 
                             <androidx.appcompat.widget.AppCompatImageView
                                 android:id="@+id/comment_account_chevron"
-                                android:layout_width="12dp"
-                                android:layout_height="12dp"
-                                android:layout_marginStart="4dp"
+                                android:layout_width="14dp"
+                                android:layout_height="14dp"
+                                android:layout_gravity="bottom|end"
+                                android:layout_marginEnd="4dp"
+                                android:layout_marginBottom="4dp"
+                                android:background="@drawable/bg_comment_avatar"
+                                android:backgroundTint="?attr/colorSurfaceContainerLow"
                                 android:importantForAccessibility="no"
                                 app:srcCompat="@drawable/ic_comment_chevron_down"
                                 app:tint="?attr/colorOnSurfaceVariant" />
-                        </LinearLayout>
+                        </FrameLayout>
 
                         <FrameLayout
                             android:layout_width="0dp"

@@ -18,6 +18,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -60,6 +61,39 @@ public class CommentComposerLayoutTest {
                 ? account.getRight() <= field.getLeft() && field.getRight() <= send.getLeft()
                 : send.getRight() <= field.getLeft() && field.getRight() <= account.getLeft());
             assertTrue(send.getBottom() <= ((View) send.getParent()).getHeight());
+        }
+    }
+
+    @Test
+    public void accountChevronOverlapsTheLowerTrailingEdgeWithoutTakingEditorWidth() {
+        CommentActivity activity = Robolectric.buildActivity(CommentActivity.class).get();
+        activity.setTheme(R.style.AppTheme_Material3);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.round(296 * density), View.MeasureSpec.EXACTLY);
+        int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        for (int direction : new int[]{View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
+            View root = LayoutInflater.from(activity).inflate(R.layout.app_bar_gallery, null, false);
+            root.setLayoutDirection(direction);
+            View card = root.findViewById(R.id.comment_input_card);
+            View account = root.findViewById(R.id.comment_identity);
+            View avatar = account.findViewById(R.id.comment_account_avatar);
+            View chevron = account.findViewById(R.id.comment_account_chevron);
+            View input = root.findViewById(R.id.comment_input);
+            card.measure(widthSpec, heightSpec);
+            card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
+            assertEquals(Math.round(48 * density), account.getWidth());
+            assertTrue(chevron.getTop() < avatar.getBottom() && chevron.getBottom() > avatar.getBottom());
+            assertTrue(direction == View.LAYOUT_DIRECTION_LTR
+                ? chevron.getLeft() < avatar.getRight() && chevron.getRight() > avatar.getRight()
+                : chevron.getRight() > avatar.getLeft() && chevron.getLeft() < avatar.getLeft());
+
+            int inputWidth = input.getWidth();
+            int avatarLeft = avatar.getLeft();
+            chevron.setVisibility(View.GONE);
+            card.measure(widthSpec, heightSpec);
+            card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
+            assertEquals(inputWidth, input.getWidth());
+            assertEquals(avatarLeft, avatar.getLeft());
         }
     }
 
