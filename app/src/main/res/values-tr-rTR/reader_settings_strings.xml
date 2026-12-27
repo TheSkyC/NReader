@@ -2,6 +2,15 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">Okuma ayarları</string>
+    <string name="reader_section_reading">Okuma</string>
+    <string name="reader_section_display">Sayfa görünümü</string>
+    <string name="reader_section_image">Görsel</string>
+    <string name="reader_section_controls">Denetimler</string>
+    <string name="reader_setting_value">%1$s: %2$s</string>
+    <string name="reader_setting_expand">%1$s. Seçenekleri göster</string>
+    <string name="reader_setting_collapse">%1$s. Seçenekleri gizle</string>
+    <string name="reader_preset_summary">Ön ayar uygulamak filtreyi, görüntü ayarlarını, kırpmayı ve arka planı değiştirir.</string>
+    <string name="reader_adjustments_reset">Görüntü ayarlarını sıfırla</string>
     <string name="reader_continuous_vertical">Sürekli dikey kaydırma</string>
     <string name="reader_continuous_summary">Sürekli okuma konumunuzu hatırlar. Yakınlaştırmak için iki parmağınızı kullanın veya çift dokunun.</string>
     <string name="reader_background_title">Arka plan</string>
@@ -62,13 +71,4 @@
     <string name="reader_tap_action_controls">Denetimleri göster veya gizle</string>
     <string name="reader_tap_action_none">Eylem yok</string>
     <string name="reader_bookmark_delete_page">%1$d. sayfanın yer imini sil</string>
-    <string name="reader_section_reading">Okuma</string>
-    <string name="reader_section_display">Sayfa görünümü</string>
-    <string name="reader_section_image">Görsel</string>
-    <string name="reader_section_controls">Denetimler</string>
-    <string name="reader_setting_value">%1$s: %2$s</string>
-    <string name="reader_setting_expand">%1$s. Seçenekleri göster</string>
-    <string name="reader_setting_collapse">%1$s. Seçenekleri gizle</string>
-    <string name="reader_preset_summary">Ön ayar uygulamak filtreyi, görüntü ayarlarını, kırpmayı ve arka planı değiştirir.</string>
-    <string name="reader_adjustments_reset">Görüntü ayarlarını sıfırla</string>
 </resources>
