@@ -85,7 +85,7 @@
     <string name="comment_choose_after_sign_in">請選擇要使用的留言帳號。</string>
     <string name="comment_add_account">登入其他帳號</string>
     <string name="comment_expired">%1$s · 需要重新登入</string>
-    <string name="comment_length_error">請輸入 10 至 1000 個字元。</string>
+    <string name="comment_length_error">請輸入 %1$d 至 %2$d 個字元。</string>
     <string name="comment_preparing">正在準備驗證…</string>
     <string name="comment_verify_title">驗證留言</string>
     <string name="comment_posting">正在發表留言…</string>
@@ -250,7 +250,7 @@
     <string name="next_page">下一頁</string>
     <string name="downloaded_manga">已下載的圖庫</string>
     <string name="downloads_title">下載</string>
-    <string name="downloads_empty">還沒有已下載的漫畫。</string>
+    <string name="downloads_empty">目前沒有已下載的圖庫。</string>
     <string name="downloads_load_failed">無法讀取下載資料夾。</string>
     <string name="download_gallery">下載圖庫</string>
     <string name="share_with">分享</string>
@@ -659,7 +659,7 @@
     <string name="list_wide_columns">寬視窗欄數</string>
     <string name="list_columns_summary">依可用寬度和文字大小調整；僅寬視窗支援 4 欄。</string>
     <string name="cover_group_credit">社團：%1$s</string>
-    <string name="cover_search_artist">依作者搜尋</string>
+    <string name="cover_search_artist">依繪師搜尋</string>
     <string name="cover_search_group">依社團搜尋</string>
     <string name="restore_snapshot_checking">正在檢查還原快照…</string>
     <string name="online_blacklist_update_error">無法更新線上封鎖清單，請重試。</string>
@@ -917,7 +917,7 @@
     <string name="search_manage_suggestions_title">管理推薦標籤</string>
     <string name="search_suggestions_per_category">每類推薦標籤數</string>
     <string name="search_suggestions_turn_off">關閉標籤推薦</string>
-    <string name="search_suggestions_turn_off_message">關閉後，進階搜尋將隱藏推薦標籤。若要重新顯示，請前往「%1$s → %2$s → %3$s」，將數量設為大於 0 的值。</string>
+    <string name="search_suggestions_turn_off_message">關閉後，進階搜尋將隱藏所有推薦標籤，包括自訂推薦。若要重新顯示，請前往「%1$s → %2$s → %3$s」，選擇大於零的數量。</string>
     <string name="search_suggestions_turn_off_confirm">關閉</string>
     <string name="search_no_candidates">此分類沒有推薦標籤</string>
     <string name="search_editor_rules">自動套用的規則</string>
@@ -938,12 +938,13 @@
     <string name="search_editor_label_value">%1$s · %2$s</string>
     <string name="search_history_tags_more">%1$s · 另有 %2$d 項</string>
     <string name="search_history_pages">%1$s–%2$s 頁</string>
+    <string name="search_history_upload_between">上傳後經過的時間：%1$s 至 %2$s</string>
     <string name="search_history_upload">上傳時間 %1$s</string>
     <string name="search_history_clear">清除搜尋記錄</string>
     <string name="comment_author_self">我</string>
     <string name="gallery_comments_loading">正在載入留言…</string>
-    <string name="gallery_comments_offline">離線時無法載入留言。</string>
-    <string name="comment_switch_account">切換留言帳號，目前為 %1$s</string>
+    <string name="gallery_comments_offline">連上網路即可載入留言。</string>
+    <string name="comment_switch_account">切換留言使用的帳號。目前的帳號：%1$s</string>
     <string name="comment_sign_in_again">重新登入後寫留言</string>
     <string name="comment_refresh">重新整理留言</string>
     <string name="comment_delete_unknown">無法確認是否已刪除，請重新整理留言查看。</string>
@@ -956,20 +957,21 @@
     <string name="viewer_unavailable">圖片無法使用</string>
     <string name="viewer_save_image">儲存圖片</string>
     <string name="viewer_share_image">分享圖片</string>
-    <string name="viewer_save_preview">儲存預覽</string>
-    <string name="viewer_share_preview">分享預覽</string>
+    <string name="viewer_save_preview">儲存預覽圖</string>
+    <string name="viewer_share_preview">分享預覽圖</string>
     <string name="viewer_saved">已儲存圖片</string>
     <string name="viewer_export_failed">無法匯出圖片。</string>
     <string name="viewer_zoom_in">放大</string>
     <string name="viewer_zoom_out">縮小</string>
     <string name="viewer_reset_zoom">重設縮放</string>
     <string name="viewer_view_avatar">查看頭像</string>
-    <string name="search_add_recommendation">新增推薦標籤</string>
+    <string name="search_add_recommendation">新增自訂推薦標籤</string>
     <string name="search_custom_recommendations">自訂推薦標籤</string>
     <string name="search_no_custom_recommendations">目前沒有自訂推薦標籤</string>
     <string name="search_remove_recommendation">移除推薦標籤</string>
     <string name="search_restore_add_recommendation">還原並新增</string>
+    <string name="search_restore_add_recommendation_message">這個標籤已從推薦清單中隱藏。要重新顯示並加入自訂推薦嗎？</string>
     <string name="search_recommendation_added">已新增推薦標籤</string>
-    <string name="search_recommendation_duplicate">此標籤已在自訂推薦清單中</string>
+    <string name="search_recommendation_duplicate">這個標籤已在自訂推薦清單中。</string>
     <string name="search_recommendation_removed">已移除推薦標籤</string>
 </resources>

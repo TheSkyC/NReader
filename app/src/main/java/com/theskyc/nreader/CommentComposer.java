@@ -6,7 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.text.format.DateUtils;
+import android.text.BidiFormatter;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -43,6 +43,7 @@ import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.AuthStore;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -60,6 +61,8 @@ final class CommentComposer {
     private static final String BROWSING_KNOWN = "browsing_known";
     private static final String BROWSING_ACCOUNT = "browsing_account";
     private static final String FEEDBACK_KEY = "comment-composer";
+    private static final int MIN_COMMENT_LENGTH = 10;
+    private static final int MAX_COMMENT_LENGTH = 1000;
     private final GalleryActivity activity;
     private final int galleryId;
     private final Consumer<Comment> published;
@@ -247,8 +250,9 @@ final class CommentComposer {
             .anyMatch(saved -> saved.type == AccountVault.Type.PASSWORD);
         loadAvatar(avatar, account);
         chevron.setVisibility(canChoose ? View.VISIBLE : View.GONE);
+        BidiFormatter bidi = BidiFormatter.getInstance(identity.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
         identity.setContentDescription(account == null ? activity.getString(R.string.comment_select_title)
-            : activity.getString(R.string.comment_switch_account, account.username));
+            : activity.getString(R.string.comment_switch_account, bidi.unicodeWrap(account.username)));
         identity.setImportantForAccessibility(canChoose ? View.IMPORTANT_FOR_ACCESSIBILITY_YES
             : View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         identity.setClickable(canChoose && !busy);
@@ -487,8 +491,8 @@ final class CommentComposer {
         if (!usable(account) || repository == null || busy) { render(); return; }
         String text = input.getText().toString();
         int length = text.codePointCount(0, text.length());
-        if (text.trim().isEmpty() || length < 10 || length > 1000) {
-            showStatus(R.string.comment_length_error);
+        if (text.trim().isEmpty() || length < MIN_COMMENT_LENGTH || length > MAX_COMMENT_LENGTH) {
+            showStatus(R.string.comment_length_error, MIN_COMMENT_LENGTH, MAX_COMMENT_LENGTH);
             return;
         }
         String accountId = account.id;
@@ -607,9 +611,8 @@ final class CommentComposer {
         verification = null;
         mutation = null;
         if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
-            String time = DateUtils.formatDateTime(activity,
-                System.currentTimeMillis() + retryAfterMillis,
-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(activity,
+                System.currentTimeMillis() + retryAfterMillis);
             FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(R.string.api_rate_limited_until, time),
                 FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL, FEEDBACK_KEY, 8000, false, null, null));
         } else {
@@ -618,7 +621,7 @@ final class CommentComposer {
         render();
     }
 
-    private void showStatus(int message) {
+    private void showStatus(int message, Object... arguments) {
         boolean progress = message == R.string.comment_preparing || message == R.string.comment_posting
             || message == R.string.comment_deleting;
         boolean success = message == R.string.comment_posted || message == R.string.comment_deleted;
@@ -636,7 +639,8 @@ final class CommentComposer {
         FeedbackMessage.Category category = progress ? FeedbackMessage.Category.NEUTRAL
             : success ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.WARNING;
         long duration = progress ? 120000 : success ? 3000 : 8000;
-        FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(message), category,
+        String text = arguments.length == 0 ? activity.getString(message) : activity.getString(message, arguments);
+        FeedbackCenter.show(activity, new FeedbackMessage(text, category,
             FeedbackMessage.Priority.NORMAL, FEEDBACK_KEY, duration, false, actionLabel, action));
     }
 }

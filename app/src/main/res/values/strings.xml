@@ -140,7 +140,7 @@
     <string name="comment_choose_after_sign_in">Choose the account you want to comment with.</string>
     <string name="comment_add_account">Sign in to another account</string>
     <string name="comment_expired">%1$s · Sign in again</string>
-    <string name="comment_length_error">Enter 10 to 1000 characters.</string>
+    <string name="comment_length_error">Enter %1$d to %2$d characters.</string>
     <string name="comment_preparing">Preparing verification…</string>
     <string name="comment_verify_title">Verify your comment</string>
     <string name="comment_posting">Posting comment…</string>
@@ -399,7 +399,7 @@
     <string name="next_page">Next page</string>
     <string name="downloaded_manga">Downloaded galleries</string>
     <string name="downloads_title">Downloads</string>
-    <string name="downloads_empty">No downloaded galleries yet.</string>
+    <string name="downloads_empty">No galleries downloaded yet.</string>
     <string name="downloads_load_failed">Could not read the download folder.</string>
     <string name="download_gallery">Download gallery</string>
     <string name="share_with">Share with</string>
@@ -1067,7 +1067,7 @@
     <string name="search_manage_suggestions_title">Manage suggested tags</string>
     <string name="search_suggestions_per_category">Suggestions per category</string>
     <string name="search_suggestions_turn_off">Turn off suggestions</string>
-    <string name="search_suggestions_turn_off_message">This hides suggested tags from advanced search. To show them again, go to %1$s → %2$s → %3$s and choose a number above 0.</string>
+    <string name="search_suggestions_turn_off_message">This hides suggested tags in advanced search, including your custom suggestions. To show them again, go to %1$s → %2$s → %3$s and choose a nonzero count.</string>
     <string name="search_suggestions_turn_off_confirm">Turn off</string>
     <string name="search_no_candidates">No suggestions in this category</string>
     <string name="search_editor_rules">Automatically applied rules</string>
@@ -1089,12 +1089,13 @@
     <string name="search_history_tags_more">%1$s · +%2$d more</string>
     <string name="search_history_more_count" translatable="false">+%1$d</string>
     <string name="search_history_pages">Pages %1$s–%2$s</string>
+    <string name="search_history_upload_between">Time since upload: %1$s to %2$s</string>
     <string name="search_history_upload">Uploaded %1$s</string>
     <string name="search_history_clear">Clear search history</string>
     <string name="comment_author_self">Me</string>
     <string name="gallery_comments_loading">Loading comments…</string>
-    <string name="gallery_comments_offline">Comments are offline.</string>
-    <string name="comment_switch_account">Switch comment account, currently %1$s</string>
+    <string name="gallery_comments_offline">Connect to the internet to load comments.</string>
+    <string name="comment_switch_account">Switch account for comments. Current account: %1$s</string>
     <string name="comment_sign_in_again">Sign in again to comment</string>
     <string name="comment_refresh">Refresh comments</string>
     <string name="comment_delete_unknown">Could not confirm deletion. Refresh comments to check.</string>
@@ -1107,20 +1108,21 @@
     <string name="viewer_unavailable">Image unavailable</string>
     <string name="viewer_save_image">Save image</string>
     <string name="viewer_share_image">Share image</string>
-    <string name="viewer_save_preview">Save preview</string>
-    <string name="viewer_share_preview">Share preview</string>
+    <string name="viewer_save_preview">Save preview image</string>
+    <string name="viewer_share_preview">Share preview image</string>
     <string name="viewer_saved">Image saved</string>
     <string name="viewer_export_failed">Could not export the image.</string>
     <string name="viewer_zoom_in">Zoom in</string>
     <string name="viewer_zoom_out">Zoom out</string>
     <string name="viewer_reset_zoom">Reset zoom</string>
     <string name="viewer_view_avatar">View avatar</string>
-    <string name="search_add_recommendation">Add suggested tag</string>
+    <string name="search_add_recommendation">Add a custom suggestion</string>
     <string name="search_custom_recommendations">Custom suggestions</string>
     <string name="search_no_custom_recommendations">No custom suggestions</string>
     <string name="search_remove_recommendation">Remove suggestion</string>
     <string name="search_restore_add_recommendation">Restore and add</string>
+    <string name="search_restore_add_recommendation_message">This tag is hidden from suggestions. Show it again and add it to your custom suggestions?</string>
     <string name="search_recommendation_added">Suggestion added</string>
-    <string name="search_recommendation_duplicate">This suggestion is already on your list</string>
+    <string name="search_recommendation_duplicate">This tag is already in your custom suggestions.</string>
     <string name="search_recommendation_removed">Suggestion removed</string>
 </resources>

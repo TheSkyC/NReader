@@ -30,6 +30,7 @@ import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.IOException;
@@ -375,10 +376,7 @@ public final class AccountLoginActivity extends GeneralActivity {
         AuthSessionStore.cancelAttempt(attempt);
         showIdle();
         if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
-            String time = android.text.format.DateUtils.formatDateTime(this,
-                System.currentTimeMillis() + retryAfterMillis,
-                android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + retryAfterMillis);
             status.setText(getString(R.string.api_rate_limited_until, time));
         } else {
             status.setText(R.string.api_rate_limited);

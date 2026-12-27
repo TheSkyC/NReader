@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.format.DateUtils;
 import android.view.View;
 
 import com.theskyc.nreader.R;
@@ -28,6 +27,7 @@ import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.DownloadPreferences;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.List;
@@ -207,8 +207,7 @@ final class GalleryCardActions {
 
     private static String rateLimitMessage(Context context, long retryAfterMillis) {
         if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
-            String time = DateUtils.formatDateTime(context, System.currentTimeMillis() + retryAfterMillis,
-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(context, System.currentTimeMillis() + retryAfterMillis);
             return context.getString(R.string.api_rate_limited_until, time);
         }
         return context.getString(R.string.api_rate_limited);
@@ -406,8 +405,7 @@ final class GalleryCardActions {
         long now = System.currentTimeMillis();
         if (wait <= 0 || wait >= Long.MAX_VALUE - now)
             return context.getString(R.string.download_waiting_retry);
-        String time = DateUtils.formatDateTime(context, now + wait,
-            DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+        String time = LocalizedDateTime.formatDeadline(context, now + wait);
         return context.getString(R.string.download_waiting_retry_until, time);
     }
 

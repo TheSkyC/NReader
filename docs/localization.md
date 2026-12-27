@@ -4,7 +4,7 @@ NReader uses Android resources for English defaults and the twelve existing
 translations under `app/src/main/res/values-*/`. Locale-specific terminology
 should read naturally rather than follow English word order.
 
-See the [December 2026 audit](localization-audit.md) for reviewed changes,
+See the [localization audit](localization-audit.md) for reviewed changes,
 coverage measurements, and validation limits.
 
 ## Resource contracts
@@ -86,6 +86,8 @@ coverage measurements, and validation limits.
   language. Notification channel names and descriptions update with the app
   locale while keeping their existing channel IDs.
 - Retry messages with a deadline receive a formatted calendar date and time.
+  Format the deadline in the interface locale, respecting the device clock
+  format. Cache summaries also use the interface locale for relative times.
   Use wording that works with both parts of an absolute timestamp.
 - The first-run tag preview shows original English tags and example translations.
   Its caption identifies the example language, including Simplified Chinese in
@@ -118,8 +120,9 @@ coverage measurements, and validation limits.
   its associated explicit criterion when present. Undo restores both, while
   restoring a hidden suggestion from the management dialog restores visibility.
   The disable confirmation uses the actual localized settings labels in
-  navigation order. Counts for automatically applied rules describe those
-  rules separately from the criteria selected in the editor.
+  navigation order and explains that custom suggestions are hidden as well.
+  Counts for automatically applied rules describe those rules separately from
+  the criteria selected in the editor.
 - Use the saved-search terminology for saving, editing, duplicating, and
   deleting a search. The shared management screen contains bookmarks and saved
   searches. The history menu edits or copies the query text.
@@ -134,6 +137,13 @@ coverage measurements, and validation limits.
   validation rejects solid black and solid white, not grayscale images.
 - Time-unit choices use standalone unit names. Displayed durations continue to
   use the locale-aware formatter rather than concatenating these menu labels.
+- Search history uses a localized sentence for upload-age ranges. Each bound is
+  an independently formatted duration because the bounds can use different units.
+- Comment length feedback formats the minimum and maximum from the same values
+  used to validate the comment. Keep both arguments in every translation.
+- Custom suggestions are tags the user adds to advanced search suggestions.
+  The restore confirmation explains that the previously hidden tag will be
+  shown again and added to the user's suggestions.
 - Download range fields accept both ASCII digits and the interface locale's
   digits, as do page-jump and saved-search page fields. Input regression checks
   exercise editable text replacement so that the key listener's filtering is

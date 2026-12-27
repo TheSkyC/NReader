@@ -15,7 +15,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.format.DateUtils;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.view.Menu;
@@ -87,6 +86,7 @@ import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.TagLanguage;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 import com.theskyc.nreader.utility.network.NetworkUtil;
@@ -563,9 +563,8 @@ public class GalleryActivity extends BaseActivity {
                     if (!sourceChanged && error instanceof com.theskyc.nreader.api.ApiRateLimitException) {
                         long wait = ((com.theskyc.nreader.api.ApiRateLimitException) error).getRetryAfterMillis();
                         if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-                            String time = android.text.format.DateUtils.formatDateTime(GalleryActivity.this,
-                                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                            String time = LocalizedDateTime.formatDeadline(GalleryActivity.this,
+                                System.currentTimeMillis() + wait);
                             detailFailureMessage = getString(R.string.api_rate_limited_until, time);
                         } else detailFailureMessage = getString(R.string.api_rate_limited);
                     }
@@ -1213,9 +1212,7 @@ public class GalleryActivity extends BaseActivity {
         if (rateLimit == null) return getText(R.string.gallery_comments_failed);
         long wait = rateLimit.getRetryAfterMillis();
         if (wait <= 0 || wait > 7L * 24 * 60 * 60 * 1000) return getText(R.string.api_rate_limited);
-        String time = android.text.format.DateUtils.formatDateTime(this,
-            System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+        String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + wait);
         return getString(R.string.api_rate_limited_until, time);
     }
 
@@ -1507,8 +1504,7 @@ public class GalleryActivity extends BaseActivity {
 
     private void finishOnlineFavoriteRateLimit(long retryAfterMillis) {
         if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000) {
-            String time = DateUtils.formatDateTime(this, System.currentTimeMillis() + retryAfterMillis,
-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + retryAfterMillis);
             finishOnlineFavoriteRequest(R.string.api_rate_limited_until, time);
         } else finishOnlineFavoriteRequest(R.string.api_rate_limited, null);
     }

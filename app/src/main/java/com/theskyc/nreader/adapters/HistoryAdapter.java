@@ -164,7 +164,7 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         } else if (upper == null) {
             label = R.string.search_range_from_time;
         } else if (!lower.equals(upper)) {
-            age = lower + "–" + upper;
+            return context.getString(R.string.search_history_upload_between, lower, upper);
         }
         return context.getString(R.string.search_selected_filter, context.getString(label), age);
     }

@@ -15,8 +15,8 @@
     <string name="reader_status_overlap_named">%1$s y %2$s se solapan</string>
     <string name="reader_status_resolve_overlap">Separar</string>
     <string name="reader_status_overlap_no_space">Mueve un elemento a otra parte de la página</string>
-    <string name="reader_status_sample_dark">Cambiar a la vista previa oscura</string>
-    <string name="reader_status_sample_light">Cambiar a la vista previa clara</string>
+    <string name="reader_status_sample_dark">Usar fondo oscuro en la vista previa</string>
+    <string name="reader_status_sample_light">Usar fondo claro en la vista previa</string>
     <string name="reader_status_layout_presets">Disposiciones predefinidas</string>
     <string name="reader_status_layout_default">Disposición predeterminada</string>
     <string name="reader_status_layout_top">Agrupar arriba</string>

@@ -22,6 +22,7 @@ import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -159,9 +160,7 @@ public class CommentActivity extends BaseActivity {
             if (rateLimit != null) {
                 long wait = rateLimit.getRetryAfterMillis();
                 if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-                    String time = android.text.format.DateUtils.formatDateTime(this,
-                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + wait);
                     message = getString(R.string.api_rate_limited_until, time);
                 } else message = getString(R.string.api_rate_limited);
             }

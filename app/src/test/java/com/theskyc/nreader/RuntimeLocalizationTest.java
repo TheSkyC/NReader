@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
@@ -23,6 +24,7 @@ import com.theskyc.nreader.async.database.export.Exporter;
 import com.theskyc.nreader.components.views.MaterialSliderPreference;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.TagLanguage;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,12 +36,47 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class RuntimeLocalizationTest {
+    @Test
+    public void datesUseTheInterfaceLanguageWithAnEnglishProcessLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.US);
+            Application application = RuntimeEnvironment.getApplication();
+            Configuration configuration = new Configuration(application.getResources().getConfiguration());
+            configuration.setLocale(Locale.FRANCE);
+            Context french = application.createConfigurationContext(configuration);
+            long now = Instant.parse("2026-12-15T12:00:00Z").toEpochMilli();
+
+            assertTrue(LocalizedDateTime.formatDeadline(french, now).contains("déc."));
+            long fiveMinutesAgo = now - 5 * DateUtils.MINUTE_IN_MILLIS;
+            assertEquals("il y a 5 minutes", LocalizedDateTime.formatRelative(french, fiveMinutesAgo, now));
+            assertEquals("dans 5 minutes",
+                LocalizedDateTime.formatRelative(french, now + 5 * DateUtils.MINUTE_IN_MILLIS, now));
+            assertTrue(LocalizedDateTime.formatRelative(french, now - DateUtils.WEEK_IN_MILLIS, now)
+                .contains("déc."));
+        } finally {
+            Locale.setDefault(original);
+        }
+    }
+
+    @Test
+    public void commentLengthLimitsUseLocalizedDigits() {
+        Application application = RuntimeEnvironment.getApplication();
+        Configuration configuration = new Configuration(application.getResources().getConfiguration());
+        configuration.setLocale(Locale.forLanguageTag("ar-SA"));
+        Context arabic = application.createConfigurationContext(configuration);
+        String message = arabic.getString(R.string.comment_length_error, 10, 1000);
+
+        assertTrue(message, message.contains("١٠") && message.contains("١٠٠٠"));
+    }
+
     @Test
     public void tagLanguageNamesUseTheInterfaceLocaleAndKeepScriptCodes() {
         Locale original = Locale.getDefault();

@@ -23,6 +23,7 @@ import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.Objects;
@@ -181,9 +182,7 @@ public class RandomActivity extends GeneralActivity {
         if (error instanceof com.theskyc.nreader.api.ApiRateLimitException) {
             long wait = ((com.theskyc.nreader.api.ApiRateLimitException) error).getRetryAfterMillis();
             if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-                String time = android.text.format.DateUtils.formatDateTime(this,
-                    System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                        | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + wait);
                 message = getString(R.string.api_rate_limited_until, time);
             } else message = getString(R.string.api_rate_limited);
         }

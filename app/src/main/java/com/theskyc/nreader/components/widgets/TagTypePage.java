@@ -28,6 +28,7 @@ import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 
 import java.util.Objects;
 
@@ -211,9 +212,7 @@ public class TagTypePage extends Fragment {
     private String rateLimitMessage(@NonNull com.theskyc.nreader.api.ApiRateLimitException rateLimit) {
         long wait = rateLimit.getRetryAfterMillis();
         if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-            String time = android.text.format.DateUtils.formatDateTime(requireContext(),
-                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(requireContext(), System.currentTimeMillis() + wait);
             return getString(R.string.api_rate_limited_until, time);
         }
         return getString(R.string.api_rate_limited);

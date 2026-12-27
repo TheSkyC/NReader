@@ -72,6 +72,7 @@ import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.SearchRecommendations;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.ui.TagLabel;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 import com.google.android.material.chip.Chip;
@@ -700,9 +701,7 @@ public class SearchActivity extends GeneralActivity {
         if (rateLimit == null) return getString(R.string.online_blacklist_load_error);
         long wait = rateLimit.getRetryAfterMillis();
         if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-            String time = android.text.format.DateUtils.formatDateTime(this,
-                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + wait);
             return getString(R.string.api_rate_limited_until, time);
         }
         return getString(R.string.api_rate_limited);
@@ -1408,8 +1407,8 @@ public class SearchActivity extends GeneralActivity {
         loadHiddenCandidates(getPreferences(MODE_PRIVATE));
         if (tag.getId() > 0 && hiddenCandidates.contains(candidateKey(tag))) {
             new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.search_restore_add_recommendation)
-                .setMessage(tag.getName())
+                .setTitle(tag.getName())
+                .setMessage(R.string.search_restore_add_recommendation_message)
                 .setPositiveButton(R.string.search_restore_add_recommendation,
                     (dialog, which) -> saveRecommendation(tag, true))
                 .setNegativeButton(R.string.cancel, null)

@@ -15,8 +15,8 @@
     <string name="reader_status_overlap_named">%1$s与%2$s重叠</string>
     <string name="reader_status_resolve_overlap">自动错开</string>
     <string name="reader_status_overlap_no_space">请将其中一项移到页面的其他位置</string>
-    <string name="reader_status_sample_dark">切换到深色预览</string>
-    <string name="reader_status_sample_light">切换到浅色预览</string>
+    <string name="reader_status_sample_dark">使用深色预览背景</string>
+    <string name="reader_status_sample_light">使用浅色预览背景</string>
     <string name="reader_status_layout_presets">布局预设</string>
     <string name="reader_status_layout_default">默认布局</string>
     <string name="reader_status_layout_top">集中在顶部</string>

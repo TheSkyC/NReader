@@ -1,5 +1,38 @@
 # Localization audit
 
+## December 27, 2026
+
+The starting catalog had 1,339 translatable resource keys in English and in
+each of the twelve translations. This pass reviewed resource coverage across
+all locales and compared the recent reader, search, download, comment, and
+image-viewer wording with its callers. Two new keys are translated in every
+catalog, for 1,341 keys per locale. The pass also revised 160 existing entries
+across the thirteen catalogs.
+
+- Search history now distinguishes a gallery's page count from a range of page
+  numbers. The upload-age range has its own translated pattern, so it can
+  combine independently formatted durations, including different units.
+- Adding a hidden tag to custom suggestions explains that the action both makes
+  the tag visible again and adds it to the user's list. The option to turn off
+  suggestions explains that it also hides custom suggestions and lists the
+  actual settings labels for turning them back on.
+- Comment validation and feedback share the numeric limits. The message formats
+  the limits in the interface language. The account switch accessibility label
+  wraps the username for mixed text directions. Offline comments tell the user
+  how to load the thread.
+- Retry deadlines and relative cache timestamps use the interface locale. Retry
+  deadlines still follow the device's clock format. Old cache timestamps use
+  a localized calendar date.
+- Download empty states, cover credits, preview exports, and reader preview
+  background controls use wording consistent with their destinations or actions.
+
+The catalog check, 37 Python localization-checker tests, AAPT2 compilation of
+the 33 changed resource files, compilation of the shared date formatter against
+Android SDK 36, and the Git whitespace check passed. This was a lightweight
+validation pass. Full app builds, Android lint, and the added Robolectric
+regressions were not run. Visual fit, large text, and right-to-left reading
+order remain unverified on a device.
+
 ## December 24, 2026
 
 The review compared the current interface with `1.0.0-beta.9` and checked

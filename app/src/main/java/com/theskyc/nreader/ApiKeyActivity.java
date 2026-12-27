@@ -29,6 +29,7 @@ import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
@@ -345,9 +346,7 @@ public class ApiKeyActivity extends GeneralActivity {
             long now = System.currentTimeMillis();
             long retryAt = retryAfterMillis > Long.MAX_VALUE - now
                 ? Long.MAX_VALUE : now + retryAfterMillis;
-            String time = android.text.format.DateUtils.formatDateTime(this,
-                retryAt, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(this, retryAt);
             return getString(R.string.api_rate_limited_until, time);
         }
         return getString(R.string.api_rate_limited);

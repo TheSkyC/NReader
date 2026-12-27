@@ -106,6 +106,7 @@ import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 import com.theskyc.nreader.utility.network.NetworkUtil;
@@ -778,9 +779,7 @@ public class MainActivity extends BaseActivity
         if (rateLimit == null) return getString(R.string.online_blacklist_load_error);
         long wait = rateLimit.getRetryAfterMillis();
         if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-            String time = android.text.format.DateUtils.formatDateTime(this,
-                System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                    | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+            String time = LocalizedDateTime.formatDeadline(this, System.currentTimeMillis() + wait);
             return getString(R.string.api_rate_limited_until, time);
         }
         return getString(R.string.api_rate_limited);
@@ -2148,9 +2147,8 @@ public class MainActivity extends BaseActivity
             if (e instanceof com.theskyc.nreader.api.ApiRateLimitException) {
                 long wait = ((com.theskyc.nreader.api.ApiRateLimitException) e).getRetryAfterMillis();
                 if (wait > 0 && wait <= 7L * 24 * 60 * 60 * 1000) {
-                    String time = android.text.format.DateUtils.formatDateTime(MainActivity.this,
-                        System.currentTimeMillis() + wait, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    String time = LocalizedDateTime.formatDeadline(MainActivity.this,
+                        System.currentTimeMillis() + wait);
                     failureMessage = getString(R.string.api_rate_limited_until, time);
                 } else failureMessage = getString(R.string.api_rate_limited);
             }

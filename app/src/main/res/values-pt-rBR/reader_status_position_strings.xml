@@ -15,8 +15,8 @@
     <string name="reader_status_overlap_named">%1$s e %2$s estão sobrepostos</string>
     <string name="reader_status_resolve_overlap">Separar</string>
     <string name="reader_status_overlap_no_space">Mova um dos itens para outra parte da página</string>
-    <string name="reader_status_sample_dark">Alternar para a prévia escura</string>
-    <string name="reader_status_sample_light">Alternar para a prévia clara</string>
+    <string name="reader_status_sample_dark">Usar fundo escuro na prévia</string>
+    <string name="reader_status_sample_light">Usar fundo claro na prévia</string>
     <string name="reader_status_layout_presets">Layouts predefinidos</string>
     <string name="reader_status_layout_default">Layout padrão</string>
     <string name="reader_status_layout_top">Agrupar no topo</string>

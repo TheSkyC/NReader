@@ -81,6 +81,7 @@ import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.settings.TagDisplayMode;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.Utility;
@@ -1549,7 +1550,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         } else if (timestamp <= now && now - timestamp < DateUtils.MINUTE_IN_MILLIS) {
             time = getString(R.string.cache_clear_just_now);
         } else {
-            time = DateUtils.getRelativeTimeSpanString(timestamp, now, DateUtils.MINUTE_IN_MILLIS).toString();
+            time = LocalizedDateTime.formatRelative(requireContext(), timestamp, now);
         }
         return getString(summaryResource, time);
     }
@@ -1604,8 +1605,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 }
                 String lastAccessed = result.lastAccessedAt <= 0
                     ? getString(R.string.gallery_detail_never_accessed)
-                    : DateUtils.getRelativeTimeSpanString(result.lastAccessedAt,
-                        System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
+                    : LocalizedDateTime.formatRelative(activity,
+                        result.lastAccessedAt, System.currentTimeMillis());
                 usage.setSummary(getString(R.string.summary_gallery_detail_usage,
                     result.entries, Formatter.formatFileSize(activity, result.bytes), lastAccessed));
                 clear.setEnabled(result.entries > 0);
@@ -1737,8 +1738,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 }
                 String lastSynced = result.lastSyncedAt <= 0
                     ? getString(R.string.search_page_never_synced)
-                    : DateUtils.getRelativeTimeSpanString(result.lastSyncedAt,
-                        System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
+                    : LocalizedDateTime.formatRelative(activity, result.lastSyncedAt, System.currentTimeMillis());
                 usage.setSummary(getString(R.string.summary_search_page_usage,
                     result.pageCount, Formatter.formatFileSize(activity, result.bytes), lastSynced));
                 clear.setEnabled(result.pageCount > 0);
@@ -1916,8 +1916,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 }
                 String lastSynced = result.lastSyncedAt <= 0
                     ? getString(R.string.online_favorite_page_never_synced)
-                    : DateUtils.getRelativeTimeSpanString(result.lastSyncedAt,
-                        System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString();
+                    : LocalizedDateTime.formatRelative(activity, result.lastSyncedAt, System.currentTimeMillis());
                 usage.setSummary(getString(R.string.summary_online_favorite_page_usage,
                     result.pageCount, Formatter.formatFileSize(activity, result.bytes), lastSynced));
                 clear.setEnabled(result.pageCount > 0);

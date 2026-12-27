@@ -6,7 +6,6 @@ import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
-import android.text.format.DateUtils;
 import android.view.View;
 
 import androidx.annotation.Nullable;
@@ -30,6 +29,7 @@ import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagV2;
 import com.theskyc.nreader.ui.TagLabel;
+import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.concurrent.ExecutorService;
@@ -315,8 +315,8 @@ public final class TagActionMenu {
                     if (superseded) confirmation.detail(R.string.context_account_changed);
                     else if (retryAfterMillis > 0 && retryAfterMillis <= 7L * 24 * 60 * 60 * 1000)
                         confirmation.detail(anchor.getResources().getString(R.string.api_rate_limited_until,
-                            DateUtils.formatDateTime(anchor.getContext(), System.currentTimeMillis() + retryAfterMillis,
-                                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME)));
+                            LocalizedDateTime.formatDeadline(anchor.getContext(),
+                                System.currentTimeMillis() + retryAfterMillis)));
                     else confirmation.detail(retryAfterMillis >= 0 ? R.string.api_rate_limited
                         : R.string.online_blacklist_update_error);
                 });
