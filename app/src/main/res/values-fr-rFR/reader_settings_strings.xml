@@ -2,6 +2,15 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">Réglages de lecture</string>
+    <string name="reader_section_reading">Lecture</string>
+    <string name="reader_section_display">Affichage des pages</string>
+    <string name="reader_section_image">Image</string>
+    <string name="reader_section_controls">Commandes</string>
+    <string name="reader_setting_value">%1$s : %2$s</string>
+    <string name="reader_setting_expand">%1$s. Afficher les options</string>
+    <string name="reader_setting_collapse">%1$s. Masquer les options</string>
+    <string name="reader_preset_summary">Un préréglage modifie le filtre, les réglages, le recadrage et le fond.</string>
+    <string name="reader_adjustments_reset">Réinitialiser les réglages de l’image</string>
     <string name="reader_continuous_vertical">Défilement vertical continu</string>
     <string name="reader_continuous_summary">La lecture continue mémorise votre position. Pincez ou appuyez deux fois pour zoomer.</string>
     <string name="reader_background_title">Arrière-plan</string>
@@ -62,13 +71,4 @@
     <string name="reader_tap_action_controls">Afficher ou masquer les commandes</string>
     <string name="reader_tap_action_none">Aucune action</string>
     <string name="reader_bookmark_delete_page">Supprimer le signet de la page %1$d</string>
-    <string name="reader_section_reading">Lecture</string>
-    <string name="reader_section_display">Affichage des pages</string>
-    <string name="reader_section_image">Image</string>
-    <string name="reader_section_controls">Commandes</string>
-    <string name="reader_setting_value">%1$s : %2$s</string>
-    <string name="reader_setting_expand">%1$s. Afficher les options</string>
-    <string name="reader_setting_collapse">%1$s. Masquer les options</string>
-    <string name="reader_preset_summary">Un préréglage modifie le filtre, les réglages, le recadrage et le fond.</string>
-    <string name="reader_adjustments_reset">Réinitialiser les réglages de l’image</string>
 </resources>
