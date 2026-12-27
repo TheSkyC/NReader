@@ -8,6 +8,10 @@
     <string name="cover_online_favorite_add">Añadir a favoritos en línea</string>
     <string name="cover_online_favorite_remove">Quitar de favoritos en línea</string>
     <string name="cover_online_favorite_unknown">Estado de favorito en línea desconocido</string>
+    <string name="cover_local_favorite_selected">En favoritos locales</string>
+    <string name="cover_local_favorite_unselected">No está en favoritos locales</string>
+    <string name="cover_online_favorite_selected">En favoritos en línea</string>
+    <string name="cover_online_favorite_unselected">No está en favoritos en línea</string>
     <string name="cover_online_favorite_added">Añadido a favoritos en línea</string>
     <string name="cover_online_favorite_removed">Eliminado de favoritos en línea</string>
     <string name="cover_undo">Deshacer</string>
@@ -19,8 +23,4 @@
     <string name="cover_archive_transferring">Descargando el ZIP</string>
     <string name="cover_archive_validating">Comprobando el ZIP</string>
     <string name="cover_archive_publishing">Guardando páginas</string>
-    <string name="cover_local_favorite_selected">En favoritos locales</string>
-    <string name="cover_local_favorite_unselected">No está en favoritos locales</string>
-    <string name="cover_online_favorite_selected">En favoritos en línea</string>
-    <string name="cover_online_favorite_unselected">No está en favoritos en línea</string>
 </resources>
