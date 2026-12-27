@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">Favori durumu önbelleği sınırı</string>
     <string name="summary_online_favorite_state_limit">Bu hesap için sınır: %1$s. Uzun süredir kullanılmayan durumlar önce kaldırılır.</string>
     <string name="online_favorite_state_limit_default">512 durum</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 durum</item>
-        <item>2.048 durum</item>
-        <item>5.120 durum</item>
-        <item>10.240 durum</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">Önbelleğe alınan favori durumları</string>
     <string name="summary_online_favorite_state_usage">Bellekte: %1$d durum\nBu hesap için kaydedilen: %2$d durum (JSON verisi: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Favori durumu önbelleği kullanımını görmek için giriş yapın.</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">Mevcut hesap için kaydedilmiş favori listesi sayfaları kaldırılsın mı? Favori durumları ve diğer hesaplar korunur.</string>
     <string name="online_favorite_pages_cleared">Favori sayfaları temizlendi</string>
     <string name="online_favorite_pages_clear_failed">Favori sayfaları temizlenemedi</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 sayfa</item><item>35 sayfa</item><item>50 sayfa</item><item>100 sayfa</item>
-    </string-array>
     <string name="settings_search_page_cache">Gezinti sayfası önbelleği</string>
     <string name="title_search_page_quota">Gezinti sayfası önbellek kotası</string>
     <string name="summary_search_page_quota">Veri sınırı: %1$s. Veritabanı daha büyük olabilir; eski sayfalar önce kaldırılır.</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">Yenilenirken %1$s tarihli kaydedilmiş gezinti sonuçları gösteriliyor</string>
     <string name="search_page_cache_showing_stale">Yenilenirken %1$s tarihli eski gezinti sonuçları gösteriliyor</string>
     <string name="search_page_cache_refresh_failed">Gezinti sonuçları yenilenemedi. Kaydedilmiş sonuçlar gösteriliyor.</string>
-    <string name="clear_managed_caches">Yönetilen önbellekleri temizle</string>
-    <string name="message_clear_managed_caches">Bu cihazda önbelleğe alınan görseller, favori listesi sayfaları, gezinme sayfaları, galeri ayrıntıları ve okuyucu anlık görüntüleri temizlensin mi? Kullanımdaki okuyucu anlık görüntüleri atlanabilir. İndirmeler, hesap verileri, favori durumları, geri yükleme anlık görüntüleri, okuma ilerlemesi ve yer imleri korunur.</string>
-    <string name="title_managed_cache_clear_result">Önbellek temizleme sonucu</string>
-    <string name="managed_cache_clear_result">Görseller: %1$s\nFavori sayfaları: %2$s\nGezinme sayfaları: %3$s\nOkuyucu anlık görüntüleri: %4$s\nGaleri ayrıntıları: %5$s</string>
-    <string name="managed_cache_clear_cleared">Temizlendi</string>
-    <string name="managed_cache_clear_failed">Temizlenemedi</string>
-    <string name="managed_cache_clear_skipped">Okuyucu kullanımda, atlandı</string>
     <string name="settings_gallery_detail_cache">Galeri ayrıntıları önbelleği</string>
     <string name="title_gallery_detail_limit">Ayrıntı kayıt sınırı</string>
     <string name="summary_gallery_detail_limit">Hesaplar ve kaynaklar için ortak sınır: %1$s. En uzun süredir görüntülenmeyen ayrıntılar önce kaldırılır.</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">Tüm hesap ve kaynakların galeri ayrıntıları önbelleği temizlensin mi? İndirilenler, okuma ilerlemesi, yer imleri ve favoriler korunur.</string>
     <string name="gallery_details_cleared">Galeri ayrıntıları temizlendi</string>
     <string name="gallery_details_clear_failed">Galeri ayrıntıları temizlenemedi</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 kayıt</item><item>500 kayıt</item><item>1.000 kayıt</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 kayıt</item>
+        <item>500 kayıt</item>
+        <item>1.000 kayıt</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 durum</item>
+        <item>2.048 durum</item>
+        <item>5.120 durum</item>
+        <item>10.240 durum</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 sayfa</item>
+        <item>35 sayfa</item>
+        <item>50 sayfa</item>
+        <item>100 sayfa</item>
+    </string-array>
+    <string name="clear_managed_caches">Yönetilen önbellekleri temizle</string>
+    <string name="message_clear_managed_caches">Bu cihazda önbelleğe alınan görseller, favori listesi sayfaları, gezinme sayfaları, galeri ayrıntıları ve okuyucu anlık görüntüleri temizlensin mi? Kullanımdaki okuyucu anlık görüntüleri atlanabilir. İndirmeler, hesap verileri, favori durumları, geri yükleme anlık görüntüleri, okuma ilerlemesi ve yer imleri korunur.</string>
+    <string name="title_managed_cache_clear_result">Önbellek temizleme sonucu</string>
+    <string name="managed_cache_clear_result">Görseller: %1$s\nFavori sayfaları: %2$s\nGezinme sayfaları: %3$s\nOkuyucu anlık görüntüleri: %4$s\nGaleri ayrıntıları: %5$s</string>
+    <string name="managed_cache_clear_cleared">Temizlendi</string>
+    <string name="managed_cache_clear_failed">Temizlenemedi</string>
+    <string name="managed_cache_clear_skipped">Okuyucu kullanımda, atlandı</string>
     <string name="settings_cache_management">Önbellek yönetimi</string>
     <string name="summary_cache_management">Sınırları belirleyin, kullanımı inceleyin ve kayıtlı içerikleri kategoriye göre yönetin.</string>
     <string name="settings_image_cache">Görsel önbelleği</string>
