@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">Limit für Online-Favoritenstatus</string>
     <string name="summary_online_favorite_state_limit">Limit für dieses Konto: %1$s. Am längsten nicht verwendete Status werden zuerst entfernt.</string>
     <string name="online_favorite_state_limit_default">512 Statuseinträge</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 Status</item>
-        <item>2.048 Status</item>
-        <item>5.120 Status</item>
-        <item>10.240 Status</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">Gespeicherte Favoritenstatus</string>
     <string name="summary_online_favorite_state_usage">Statuseinträge im Speicher: %1$d\nFür dieses Konto gespeichert: %2$d (JSON-Daten: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Melde dich an, um die Nutzung des Favoritenstatus-Caches zu sehen.</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">Gespeicherte Favoritenseiten des aktuellen Kontos entfernen? Favoritenstatus und andere Konten bleiben erhalten.</string>
     <string name="online_favorite_pages_cleared">Favoritenseiten gelöscht</string>
     <string name="online_favorite_pages_clear_failed">Favoritenseiten konnten nicht gelöscht werden</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 Seiten</item><item>35 Seiten</item><item>50 Seiten</item><item>100 Seiten</item>
-    </string-array>
     <string name="settings_search_page_cache">Übersichtsseiten-Cache</string>
     <string name="title_search_page_quota">Kontingent für Übersichtsseiten-Cache</string>
     <string name="summary_search_page_quota">Datenlimit: %1$s. Die Datenbank kann größer sein; ältere Seiten werden zuerst entfernt.</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">Gespeicherte Listenergebnisse von %1$s werden während der Aktualisierung angezeigt</string>
     <string name="search_page_cache_showing_stale">Ältere gespeicherte Listenergebnisse von %1$s werden während der Aktualisierung angezeigt</string>
     <string name="search_page_cache_refresh_failed">Listenergebnisse konnten nicht aktualisiert werden. Gespeicherte Ergebnisse werden angezeigt.</string>
-    <string name="clear_managed_caches">Verwaltete Caches leeren</string>
-    <string name="message_clear_managed_caches">Zwischengespeicherte Bilder, Favoritenlisten, Übersichtsseiten, Galeriedetails und Leseschnappschüsse auf diesem Gerät löschen? Leseschnappschüsse, die gerade verwendet werden, können übersprungen werden. Downloads, Kontodaten, Favoritenstatus, Wiederherstellungsschnappschüsse, Lesefortschritt und Lesezeichen bleiben erhalten.</string>
-    <string name="title_managed_cache_clear_result">Ergebnis der Cache-Bereinigung</string>
-    <string name="managed_cache_clear_result">Bilder: %1$s\nFavoritenseiten: %2$s\nÜbersichtsseiten: %3$s\nLeseschnappschüsse: %4$s\nGaleriedetails: %5$s</string>
-    <string name="managed_cache_clear_cleared">Geleert</string>
-    <string name="managed_cache_clear_failed">Konnte nicht geleert werden</string>
-    <string name="managed_cache_clear_skipped">Übersprungen, Reader ist aktiv</string>
     <string name="settings_gallery_detail_cache">Cache für Galeriedetails</string>
     <string name="title_gallery_detail_limit">Limit für Detaildatensätze</string>
     <string name="summary_gallery_detail_limit">Limit für alle Konten und Quellen: %1$s. Am längsten nicht angesehene Details werden zuerst entfernt.</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">Den Cache für Galeriedetails aller Konten und Quellen leeren? Downloads, Lesefortschritt, Lesezeichen und Favoriten bleiben erhalten.</string>
     <string name="gallery_details_cleared">Galeriedetails gelöscht</string>
     <string name="gallery_details_clear_failed">Galeriedetails konnten nicht gelöscht werden</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 Datensätze</item><item>500 Datensätze</item><item>1.000 Datensätze</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 Datensätze</item>
+        <item>500 Datensätze</item>
+        <item>1.000 Datensätze</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 Status</item>
+        <item>2.048 Status</item>
+        <item>5.120 Status</item>
+        <item>10.240 Status</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 Seiten</item>
+        <item>35 Seiten</item>
+        <item>50 Seiten</item>
+        <item>100 Seiten</item>
+    </string-array>
+    <string name="clear_managed_caches">Verwaltete Caches leeren</string>
+    <string name="message_clear_managed_caches">Zwischengespeicherte Bilder, Favoritenlisten, Übersichtsseiten, Galeriedetails und Leseschnappschüsse auf diesem Gerät löschen? Leseschnappschüsse, die gerade verwendet werden, können übersprungen werden. Downloads, Kontodaten, Favoritenstatus, Wiederherstellungsschnappschüsse, Lesefortschritt und Lesezeichen bleiben erhalten.</string>
+    <string name="title_managed_cache_clear_result">Ergebnis der Cache-Bereinigung</string>
+    <string name="managed_cache_clear_result">Bilder: %1$s\nFavoritenseiten: %2$s\nÜbersichtsseiten: %3$s\nLeseschnappschüsse: %4$s\nGaleriedetails: %5$s</string>
+    <string name="managed_cache_clear_cleared">Geleert</string>
+    <string name="managed_cache_clear_failed">Konnte nicht geleert werden</string>
+    <string name="managed_cache_clear_skipped">Übersprungen, Reader ist aktiv</string>
     <string name="settings_cache_management">Cache-Verwaltung</string>
     <string name="summary_cache_management">Limits festlegen, Nutzung prüfen und gespeicherte Inhalte nach Kategorie verwalten.</string>
     <string name="settings_image_cache">Bild-Cache</string>
