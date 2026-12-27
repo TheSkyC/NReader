@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">Limite des états de favoris en ligne</string>
     <string name="summary_online_favorite_state_limit">Limite pour ce compte : %1$s. Les états les moins récemment utilisés sont supprimés en premier.</string>
     <string name="online_favorite_state_limit_default">512 états</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 états</item>
-        <item>2 048 états</item>
-        <item>5 120 états</item>
-        <item>10 240 états</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">États de favoris en cache</string>
     <string name="summary_online_favorite_state_usage">États en mémoire : %1$d\nEnregistrés pour ce compte : %2$d (données JSON : %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Connectez-vous pour consulter l’utilisation du cache des favoris.</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">Supprimer les pages de favoris enregistrées pour le compte actuel ? Les états de favoris et les autres comptes sont conservés.</string>
     <string name="online_favorite_pages_cleared">Pages de favoris effacées</string>
     <string name="online_favorite_pages_clear_failed">Impossible d’effacer les pages de favoris</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 pages</item><item>35 pages</item><item>50 pages</item><item>100 pages</item>
-    </string-array>
     <string name="settings_search_page_cache">Cache des pages de navigation</string>
     <string name="title_search_page_quota">Limite du cache des pages de navigation</string>
     <string name="summary_search_page_quota">Limite des données : %1$s. La base peut occuper plus d’espace ; les pages anciennes sont supprimées en premier.</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">Affichage des résultats de navigation enregistrés du %1$s pendant l’actualisation</string>
     <string name="search_page_cache_showing_stale">Affichage d’anciens résultats de navigation enregistrés du %1$s pendant l’actualisation</string>
     <string name="search_page_cache_refresh_failed">Impossible d’actualiser les résultats. Les résultats enregistrés sont affichés.</string>
-    <string name="clear_managed_caches">Effacer les caches gérés</string>
-    <string name="message_clear_managed_caches">Effacer les images, les pages des listes de favoris, les pages de navigation, les détails des galeries et les instantanés du lecteur mis en cache sur cet appareil ? Les instantanés du lecteur en cours d’utilisation peuvent être ignorés. Les téléchargements, les données du compte, le statut des favoris, les instantanés de restauration, la progression de lecture et les signets sont conservés.</string>
-    <string name="title_managed_cache_clear_result">Résultat du nettoyage du cache</string>
-    <string name="managed_cache_clear_result">Images : %1$s\nPages de favoris : %2$s\nPages de navigation : %3$s\nInstantanés du lecteur : %4$s\nDétails des galeries : %5$s</string>
-    <string name="managed_cache_clear_cleared">Effacé</string>
-    <string name="managed_cache_clear_failed">Échec de l’effacement</string>
-    <string name="managed_cache_clear_skipped">Ignoré : lecteur en cours d’utilisation</string>
     <string name="settings_gallery_detail_cache">Cache des détails de galerie</string>
     <string name="title_gallery_detail_limit">Limite des détails</string>
     <string name="summary_gallery_detail_limit">Limite partagée entre comptes et sources : %1$s. Les détails consultés le moins récemment sont supprimés en premier.</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">Effacer les détails de galerie en cache pour tous les comptes et toutes les sources ? Les téléchargements, la progression de lecture, les signets et les favoris seront conservés.</string>
     <string name="gallery_details_cleared">Détails de galerie effacés</string>
     <string name="gallery_details_clear_failed">Impossible d’effacer les détails de galerie</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 entrées</item><item>500 entrées</item><item>1 000 entrées</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 entrées</item>
+        <item>500 entrées</item>
+        <item>1 000 entrées</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 états</item>
+        <item>2 048 états</item>
+        <item>5 120 états</item>
+        <item>10 240 états</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 pages</item>
+        <item>35 pages</item>
+        <item>50 pages</item>
+        <item>100 pages</item>
+    </string-array>
+    <string name="clear_managed_caches">Effacer les caches gérés</string>
+    <string name="message_clear_managed_caches">Effacer les images, les pages des listes de favoris, les pages de navigation, les détails des galeries et les instantanés du lecteur mis en cache sur cet appareil ? Les instantanés du lecteur en cours d’utilisation peuvent être ignorés. Les téléchargements, les données du compte, le statut des favoris, les instantanés de restauration, la progression de lecture et les signets sont conservés.</string>
+    <string name="title_managed_cache_clear_result">Résultat du nettoyage du cache</string>
+    <string name="managed_cache_clear_result">Images : %1$s\nPages de favoris : %2$s\nPages de navigation : %3$s\nInstantanés du lecteur : %4$s\nDétails des galeries : %5$s</string>
+    <string name="managed_cache_clear_cleared">Effacé</string>
+    <string name="managed_cache_clear_failed">Échec de l’effacement</string>
+    <string name="managed_cache_clear_skipped">Ignoré : lecteur en cours d’utilisation</string>
     <string name="settings_cache_management">Gestion du cache</string>
     <string name="summary_cache_management">Définissez les limites, consultez l’utilisation et gérez les contenus enregistrés par catégorie.</string>
     <string name="settings_image_cache">Cache des images</string>
