@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">お気に入り登録状態のキャッシュ上限</string>
     <string name="summary_online_favorite_state_limit">このアカウントの上限は %1$s です。最後に使われた日時が古い記録から削除します。</string>
     <string name="online_favorite_state_limit_default">512 件</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 件</item>
-        <item>2,048 件</item>
-        <item>5,120 件</item>
-        <item>10,240 件</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">お気に入り状態のキャッシュ</string>
     <string name="summary_online_favorite_state_usage">メモリ: %1$d 件\nこのアカウントの保存済み: %2$d 件（JSON データ: %3$s）</string>
     <string name="online_favorite_state_usage_no_account">ログインするとお気に入り状態キャッシュの使用量を確認できます。</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">現在のアカウントに保存されたお気に入り一覧ページを削除しますか？お気に入り状態と他のアカウントのデータは保持されます。</string>
     <string name="online_favorite_pages_cleared">お気に入りページを削除しました</string>
     <string name="online_favorite_pages_clear_failed">お気に入りページを削除できませんでした</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 ページ</item><item>35 ページ</item><item>50 ページ</item><item>100 ページ</item>
-    </string-array>
     <string name="settings_search_page_cache">閲覧ページのキャッシュ</string>
     <string name="title_search_page_quota">閲覧ページキャッシュの容量</string>
     <string name="summary_search_page_quota">データ上限: %1$s。データベースはさらに容量を使う場合があります。古いページから削除します。</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">更新中: %1$s の保存済み閲覧結果を表示しています</string>
     <string name="search_page_cache_showing_stale">更新中: %1$s の古い閲覧結果を表示しています</string>
     <string name="search_page_cache_refresh_failed">閲覧結果を更新できませんでした。保存済みの結果を表示しています。</string>
-    <string name="clear_managed_caches">管理対象のキャッシュを消去</string>
-    <string name="message_clear_managed_caches">この端末の画像、お気に入り一覧、閲覧ページ、作品詳細、リーダーのスナップショットのキャッシュを消去しますか？使用中のリーダーのスナップショットは消去を見送る場合があります。ダウンロード済み作品、アカウントデータ、お気に入りの登録状態、復元用スナップショット、読書位置、ブックマークは保持されます。</string>
-    <string name="title_managed_cache_clear_result">キャッシュ消去結果</string>
-    <string name="managed_cache_clear_result">画像: %1$s\nお気に入りページ: %2$s\n閲覧ページ: %3$s\nリーダースナップショット: %4$s\n作品の詳細: %5$s</string>
-    <string name="managed_cache_clear_cleared">消去済み</string>
-    <string name="managed_cache_clear_failed">消去できませんでした</string>
-    <string name="managed_cache_clear_skipped">リーダー使用中のためスキップ</string>
     <string name="settings_gallery_detail_cache">作品詳細のキャッシュ</string>
     <string name="title_gallery_detail_limit">詳細データの上限</string>
     <string name="summary_gallery_detail_limit">全アカウント・ソース共通の上限: %1$s。最後の閲覧が古い詳細から削除します。</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">すべてのアカウントとソースの作品詳細キャッシュを消去しますか？ダウンロード、読書位置、ブックマーク、お気に入りは保持されます。</string>
     <string name="gallery_details_cleared">作品詳細のキャッシュを消去しました</string>
     <string name="gallery_details_clear_failed">作品詳細のキャッシュを消去できませんでした</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 件</item><item>500 件</item><item>1,000 件</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 件</item>
+        <item>500 件</item>
+        <item>1,000 件</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 件</item>
+        <item>2,048 件</item>
+        <item>5,120 件</item>
+        <item>10,240 件</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 ページ</item>
+        <item>35 ページ</item>
+        <item>50 ページ</item>
+        <item>100 ページ</item>
+    </string-array>
+    <string name="clear_managed_caches">管理対象のキャッシュを消去</string>
+    <string name="message_clear_managed_caches">この端末の画像、お気に入り一覧、閲覧ページ、作品詳細、リーダーのスナップショットのキャッシュを消去しますか？使用中のリーダーのスナップショットは消去を見送る場合があります。ダウンロード済み作品、アカウントデータ、お気に入りの登録状態、復元用スナップショット、読書位置、ブックマークは保持されます。</string>
+    <string name="title_managed_cache_clear_result">キャッシュ消去結果</string>
+    <string name="managed_cache_clear_result">画像: %1$s\nお気に入りページ: %2$s\n閲覧ページ: %3$s\nリーダースナップショット: %4$s\n作品の詳細: %5$s</string>
+    <string name="managed_cache_clear_cleared">消去済み</string>
+    <string name="managed_cache_clear_failed">消去できませんでした</string>
+    <string name="managed_cache_clear_skipped">リーダー使用中のためスキップ</string>
     <string name="settings_cache_management">キャッシュ管理</string>
     <string name="summary_cache_management">容量上限や使用量を確認し、種類ごとに保存データを管理します。</string>
     <string name="settings_image_cache">画像キャッシュ</string>
