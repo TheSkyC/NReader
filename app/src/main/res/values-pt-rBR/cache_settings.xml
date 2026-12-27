@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">Limite do cache de status dos favoritos</string>
     <string name="summary_online_favorite_state_limit">Limite desta conta: %1$s. Os status que estão há mais tempo sem uso são removidos primeiro.</string>
     <string name="online_favorite_state_limit_default">512 estados</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 estados</item>
-        <item>2.048 estados</item>
-        <item>5.120 estados</item>
-        <item>10.240 estados</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">Status de favoritos em cache</string>
     <string name="summary_online_favorite_state_usage">Estados na memória: %1$d\nSalvos para esta conta: %2$d (dados JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Entre para ver o uso do cache de status dos favoritos.</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">Limpar o cache da lista de favoritos da conta atual? Os status dos favoritos e as outras contas serão mantidos.</string>
     <string name="online_favorite_pages_cleared">Páginas de favoritos removidas do cache</string>
     <string name="online_favorite_pages_clear_failed">Não foi possível remover as páginas de favoritos do cache</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 páginas</item><item>35 páginas</item><item>50 páginas</item><item>100 páginas</item>
-    </string-array>
     <string name="settings_search_page_cache">Cache de páginas de navegação</string>
     <string name="title_search_page_quota">Limite do cache de páginas de navegação</string>
     <string name="summary_search_page_quota">Limite de dados: %1$s. O banco pode ocupar mais espaço; páginas antigas são removidas primeiro.</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">Exibindo resultados de navegação salvos de %1$s enquanto atualiza</string>
     <string name="search_page_cache_showing_stale">Exibindo resultados de navegação antigos salvos de %1$s enquanto atualiza</string>
     <string name="search_page_cache_refresh_failed">Não foi possível atualizar os resultados. Exibindo os resultados salvos.</string>
-    <string name="clear_managed_caches">Limpar caches gerenciados</string>
-    <string name="message_clear_managed_caches">Limpar o cache de imagens, páginas das listas de favoritos, páginas de navegação, detalhes das galerias e cópias temporárias do leitor neste dispositivo? As cópias temporárias do leitor em uso podem ser ignoradas. Os downloads, os dados da conta, o status dos favoritos, as cópias de restauração, o progresso de leitura e os marcadores serão mantidos.</string>
-    <string name="title_managed_cache_clear_result">Resultado da limpeza de cache</string>
-    <string name="managed_cache_clear_result">Imagens: %1$s\nPáginas de favoritos: %2$s\nPáginas de navegação: %3$s\nCópias temporárias do leitor: %4$s\nDetalhes das galerias: %5$s</string>
-    <string name="managed_cache_clear_cleared">Limpo</string>
-    <string name="managed_cache_clear_failed">Não foi possível limpar</string>
-    <string name="managed_cache_clear_skipped">Ignorado: leitor em uso</string>
     <string name="settings_gallery_detail_cache">Cache de detalhes das galerias</string>
     <string name="title_gallery_detail_limit">Limite de detalhes</string>
     <string name="summary_gallery_detail_limit">Limite compartilhado entre contas e fontes: %1$s. Detalhes consultados há mais tempo são removidos primeiro.</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">Limpar o cache de detalhes das galerias de todas as contas e fontes? Os downloads, o progresso de leitura, os marcadores e os favoritos serão mantidos.</string>
     <string name="gallery_details_cleared">Detalhes das galerias limpos</string>
     <string name="gallery_details_clear_failed">Não foi possível limpar os detalhes das galerias</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 registros</item><item>500 registros</item><item>1.000 registros</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 registros</item>
+        <item>500 registros</item>
+        <item>1.000 registros</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 estados</item>
+        <item>2.048 estados</item>
+        <item>5.120 estados</item>
+        <item>10.240 estados</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 páginas</item>
+        <item>35 páginas</item>
+        <item>50 páginas</item>
+        <item>100 páginas</item>
+    </string-array>
+    <string name="clear_managed_caches">Limpar caches gerenciados</string>
+    <string name="message_clear_managed_caches">Limpar o cache de imagens, páginas das listas de favoritos, páginas de navegação, detalhes das galerias e cópias temporárias do leitor neste dispositivo? As cópias temporárias do leitor em uso podem ser ignoradas. Os downloads, os dados da conta, o status dos favoritos, as cópias de restauração, o progresso de leitura e os marcadores serão mantidos.</string>
+    <string name="title_managed_cache_clear_result">Resultado da limpeza de cache</string>
+    <string name="managed_cache_clear_result">Imagens: %1$s\nPáginas de favoritos: %2$s\nPáginas de navegação: %3$s\nCópias temporárias do leitor: %4$s\nDetalhes das galerias: %5$s</string>
+    <string name="managed_cache_clear_cleared">Limpo</string>
+    <string name="managed_cache_clear_failed">Não foi possível limpar</string>
+    <string name="managed_cache_clear_skipped">Ignorado: leitor em uso</string>
     <string name="settings_cache_management">Gerenciamento de cache</string>
     <string name="summary_cache_management">Defina limites, consulte o uso e gerencie o conteúdo salvo por categoria.</string>
     <string name="settings_image_cache">Cache de imagens</string>
