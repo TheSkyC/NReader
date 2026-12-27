@@ -70,9 +70,7 @@ public class MainActivityRequestTest {
                 long lastMinute = (requestWindowEnd + 60000) / 60000 * 60000;
                 boolean retryTimeMatches = false;
                 for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += 60000) {
-                    String time = android.text.format.DateUtils.formatDateTime(activity, retryTime,
-                        android.text.format.DateUtils.FORMAT_SHOW_DATE
-                            | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+                    String time = com.theskyc.nreader.utility.LocalizedDateTime.formatDeadline(activity, retryTime);
                     if (activity.getString(R.string.api_rate_limited_until, time)
                         .contentEquals(message.getText())) {
                         retryTimeMatches = true;

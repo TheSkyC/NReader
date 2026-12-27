@@ -5,7 +5,6 @@ import android.app.Application;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Looper;
-import android.text.format.DateUtils;
 import android.util.JsonReader;
 import android.view.View;
 import android.widget.TextView;
@@ -164,9 +163,10 @@ public class GalleryTabsTest {
                 constructor.setAccessible(true);
                 CommentsFetcher.Callback callback = (CommentsFetcher.Callback) constructor.newInstance(activity, 2, 0L);
                 long retryAfterMillis = TimeUnit.MINUTES.toMillis(1);
-                long retryAtMillis = System.currentTimeMillis() + retryAfterMillis;
+                long windowStart = System.currentTimeMillis();
                 callback.onResult(new ArrayList<>(), 0, false, new ApiRateLimitException(retryAfterMillis, true));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
+                long windowEnd = System.currentTimeMillis();
                 assertEquals(2, adapter.getItemCount());
                 assertEquals(1, adapter.commentIdAt(0));
                 assertEquals(View.GONE, activity.findViewById(R.id.comments_retry).getVisibility());
@@ -175,10 +175,19 @@ public class GalleryTabsTest {
                 list.measure(width, height);
                 list.layout(0, 0, 400, 700);
                 TextView message = list.findViewById(R.id.comments_more_status);
-                String retryTime = DateUtils.formatDateTime(activity, retryAtMillis,
-                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME);
                 assertEquals(View.VISIBLE, message.getVisibility());
-                assertEquals(activity.getString(R.string.api_rate_limited_until, retryTime), message.getText().toString());
+                long minuteMillis = TimeUnit.MINUTES.toMillis(1);
+                long firstMinute = (windowStart + retryAfterMillis) / minuteMillis * minuteMillis;
+                long lastMinute = (windowEnd + retryAfterMillis) / minuteMillis * minuteMillis;
+                boolean retryTimeMatches = false;
+                for (long retryTime = firstMinute; retryTime <= lastMinute; retryTime += minuteMillis) {
+                    String time = com.theskyc.nreader.utility.LocalizedDateTime.formatDeadline(activity, retryTime);
+                    if (activity.getString(R.string.api_rate_limited_until, time).contentEquals(message.getText())) {
+                        retryTimeMatches = true;
+                        break;
+                    }
+                }
+                assertTrue("Retry time should reflect the comment rate limit", retryTimeMatches);
                 assertEquals(activity.getString(R.string.retry),
                     ((TextView) list.findViewById(R.id.comments_more)).getText().toString());
 

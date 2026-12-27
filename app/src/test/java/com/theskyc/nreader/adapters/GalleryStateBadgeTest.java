@@ -455,8 +455,7 @@ public class GalleryStateBadgeTest {
             GalleryDownloaderV2.Status.NOT_STARTED);
         org.robolectric.util.ReflectionHelpers.setField(downloader, "retryAt", deadline);
 
-        String expectedTime = android.text.format.DateUtils.formatDateTime(activity, deadline,
-            android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_TIME);
+        String expectedTime = com.theskyc.nreader.utility.LocalizedDateTime.formatDeadline(activity, deadline);
         assertEquals(activity.getString(R.string.download_waiting_retry_until, expectedTime),
             GalleryCardActions.retryDetail(activity, downloader));
     }
