@@ -8,6 +8,10 @@
     <string name="cover_online_favorite_add">オンラインのお気に入りに追加</string>
     <string name="cover_online_favorite_remove">オンラインのお気に入りから削除</string>
     <string name="cover_online_favorite_unknown">オンラインのお気に入り状態は不明です</string>
+    <string name="cover_local_favorite_selected">ローカルのお気に入りに登録済み</string>
+    <string name="cover_local_favorite_unselected">ローカルのお気に入りに未登録</string>
+    <string name="cover_online_favorite_selected">オンラインのお気に入りに登録済み</string>
+    <string name="cover_online_favorite_unselected">オンラインのお気に入りに未登録</string>
     <string name="cover_online_favorite_added">オンラインのお気に入りに追加しました</string>
     <string name="cover_online_favorite_removed">オンラインのお気に入りから削除しました</string>
     <string name="cover_undo">元に戻す</string>
@@ -19,8 +23,4 @@
     <string name="cover_archive_transferring">ZIP をダウンロード中</string>
     <string name="cover_archive_validating">ZIP を検証中</string>
     <string name="cover_archive_publishing">ページを保存中</string>
-    <string name="cover_local_favorite_selected">ローカルのお気に入りに登録済み</string>
-    <string name="cover_local_favorite_unselected">ローカルのお気に入りに未登録</string>
-    <string name="cover_online_favorite_selected">オンラインのお気に入りに登録済み</string>
-    <string name="cover_online_favorite_unselected">オンラインのお気に入りに未登録</string>
 </resources>
