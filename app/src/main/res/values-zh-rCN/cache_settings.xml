@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">在线收藏状态缓存上限</string>
     <string name="summary_online_favorite_state_limit">当前账号上限：%1$s。较久未使用的状态优先淘汰。</string>
     <string name="online_favorite_state_limit_default">512 条状态</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 条状态</item>
-        <item>2,048 条状态</item>
-        <item>5,120 条状态</item>
-        <item>10,240 条状态</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">已缓存的收藏状态</string>
     <string name="summary_online_favorite_state_usage">内存：%1$d 条\n当前账号已保存：%2$d 条（JSON 数据：%3$s）</string>
     <string name="online_favorite_state_usage_no_account">登录后可查看收藏状态缓存占用。</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">删除当前账号保存的收藏列表页？收藏状态记录和其他账号的数据会保留。</string>
     <string name="online_favorite_pages_cleared">已清除收藏列表页</string>
     <string name="online_favorite_pages_clear_failed">无法清除收藏列表页</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 页</item><item>35 页</item><item>50 页</item><item>100 页</item>
-    </string-array>
     <string name="settings_search_page_cache">浏览列表页面缓存</string>
     <string name="title_search_page_quota">浏览列表页面缓存容量</string>
     <string name="summary_search_page_quota">数据上限：%1$s。数据库可能占用更多空间，优先清除较旧页面。</string>
@@ -82,15 +73,7 @@
     <string name="search_page_cache_showing">正在刷新，暂时显示 %1$s 的已缓存浏览结果</string>
     <string name="search_page_cache_showing_stale">正在刷新，暂时显示 %1$s 的较旧浏览结果</string>
     <string name="search_page_cache_refresh_failed">无法刷新浏览结果，正在显示已保存的结果。</string>
-    <string name="clear_managed_caches">清除各类缓存</string>
-    <string name="message_clear_managed_caches">清除此设备的图片、收藏列表页、浏览结果页、画廊详情和阅读器快照缓存？正在使用的阅读器快照可能会跳过。已下载内容、账号数据、收藏状态、恢复快照、阅读进度和书签会保留。</string>
-    <string name="title_managed_cache_clear_result">缓存清理结果</string>
-    <string name="managed_cache_clear_result">图片：%1$s\n收藏列表页：%2$s\n浏览列表页：%3$s\n阅读器快照：%4$s\n画廊详情：%5$s</string>
-    <string name="managed_cache_clear_cleared">已清除</string>
-    <string name="managed_cache_clear_failed">清除失败</string>
-    <string name="managed_cache_clear_skipped">阅读器正在使用，已跳过</string>
     <string name="settings_gallery_detail_cache">画廊详情缓存</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 条</item><item>500 条</item><item>1,000 条</item></string-array>
     <string name="title_gallery_detail_limit">详情缓存条目上限</string>
     <string name="summary_gallery_detail_limit">所有账号和来源共用上限：%1$s，优先清除较久未查看的详情。</string>
     <string name="title_gallery_detail_quota">详情缓存容量</string>
@@ -109,6 +92,30 @@
     <string name="message_clear_gallery_details">清除所有账号和来源的画廊详情缓存？下载、阅读进度、书签和收藏会保留。</string>
     <string name="gallery_details_cleared">画廊详情缓存已清除</string>
     <string name="gallery_details_clear_failed">无法清除画廊详情缓存</string>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 条</item>
+        <item>500 条</item>
+        <item>1,000 条</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 条状态</item>
+        <item>2,048 条状态</item>
+        <item>5,120 条状态</item>
+        <item>10,240 条状态</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 页</item>
+        <item>35 页</item>
+        <item>50 页</item>
+        <item>100 页</item>
+    </string-array>
+    <string name="clear_managed_caches">清除各类缓存</string>
+    <string name="message_clear_managed_caches">清除此设备的图片、收藏列表页、浏览结果页、画廊详情和阅读器快照缓存？正在使用的阅读器快照可能会跳过。已下载内容、账号数据、收藏状态、恢复快照、阅读进度和书签会保留。</string>
+    <string name="title_managed_cache_clear_result">缓存清理结果</string>
+    <string name="managed_cache_clear_result">图片：%1$s\n收藏列表页：%2$s\n浏览列表页：%3$s\n阅读器快照：%4$s\n画廊详情：%5$s</string>
+    <string name="managed_cache_clear_cleared">已清除</string>
+    <string name="managed_cache_clear_failed">清除失败</string>
+    <string name="managed_cache_clear_skipped">阅读器正在使用，已跳过</string>
     <string name="settings_cache_management">缓存管理</string>
     <string name="summary_cache_management">按类别设置配额、查看使用量并管理已缓存内容。</string>
     <string name="settings_image_cache">图片缓存</string>
