@@ -83,6 +83,7 @@ public class AdvancedSearchAccountTagsTest {
     private static final int MANUAL_ID = 58001;
     private static final int AUTOMATIC_ID = 58002;
     private final List<String> queries = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> paths = Collections.synchronizedList(new ArrayList<>());
     private Application app;
     private DatabaseHelper database;
     private OkHttpClient previousClient;
@@ -113,8 +114,11 @@ public class AdvancedSearchAccountTagsTest {
             new Tag("automatic selection", 1, AUTOMATIC_ID, TagType.TAG, TagStatus.DEFAULT)));
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
             HttpUrl url = chain.request().url();
-            if (!url.encodedPath().endsWith("/search")) throw new IOException("Unexpected endpoint");
-            queries.add(url.queryParameter("query"));
+            if (!url.encodedPath().endsWith("/search") && !url.encodedPath().endsWith("/galleries"))
+                throw new IOException("Unexpected endpoint");
+            paths.add(url.encodedPath());
+            String query = url.queryParameter("query");
+            queries.add(query == null ? "" : query);
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("fixture")
                 .body(ResponseBody.create("{\"num_pages\":1,\"result\":[{\"id\":71,\"media_id\":\"21\",\"tag_ids\":[58001]}]}", null))
@@ -505,6 +509,25 @@ public class AdvancedSearchAccountTagsTest {
         }
     }
 
+    @Test public void emptySearchButtonLoadsAllGalleries() throws Exception {
+        settings.edit().putBoolean(setting, false).commit();
+        Global.updateSortType(app, SortType.RECENT_ALL_TIME);
+        Intent intent;
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            await(() -> activity.findViewById(R.id.search_submit).isEnabled());
+            assertTrue(activity.findViewById(R.id.search_submit).performClick());
+            intent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(intent);
+        }
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+            InspectorV3 inspector = awaitSearch(controller.get());
+            assertEquals(ApiRequestType.BYSEARCH, inspector.getRequestType());
+            assertEquals(Collections.singletonList("/api/v2/galleries"), paths);
+            assertEquals(200, inspector.getResponseCode());
+        }
+    }
+
     @Test public void emptyPortableSearchDoesNotBecomeAHomeBookmark() throws Exception {
         Intent intent = submitEmptySearch();
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
@@ -514,7 +537,7 @@ public class AdvancedSearchAccountTagsTest {
             Queries.BookmarkTable.addBookmark(inspector);
             InspectorV3 reopened = Queries.BookmarkTable.getBookmarks().get(0).createInspector(app, inspector.getResponse());
             assertEquals(ApiRequestType.BYSEARCH, reopened.getRequestType());
-            assertEquals("", HttpUrl.get(reopened.getUrl()).queryParameter("query"));
+            assertTrue(HttpUrl.get(reopened.getUrl()).encodedPath().endsWith("/galleries"));
         }
     }
 
@@ -539,6 +562,7 @@ public class AdvancedSearchAccountTagsTest {
             assertEquals(ApiRequestType.BYSEARCH, inspector.getRequestType());
             assertEquals(2, queries.size());
             assertEquals("", queries.get(1));
+            assertTrue(paths.get(1).endsWith("/galleries"));
         }
     }
 

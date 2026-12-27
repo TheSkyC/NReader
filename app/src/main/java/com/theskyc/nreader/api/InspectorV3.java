@@ -553,8 +553,12 @@ public class InspectorV3 extends Thread implements Parcelable {
         } catch (UnsupportedEncodingException ignore) {
             query = this.query;
         }
+        boolean emptySearch = requestType == ApiRequestType.BYSEARCH && query != null && query.isEmpty()
+            && tags.isEmpty() && (ranges == null || ranges.isDefault());
+        // Keep the search identity for bookmarks and account-rule fallback while using the browse endpoint.
         StringBuilder builder = new StringBuilder(Utility.getBaseUrl()).append("api/v2/");
-        if (requestType == ApiRequestType.BYALL) {
+        if (requestType == ApiRequestType.BYALL
+            || (emptySearch && (sortType == null || sortType == SortType.RECENT_ALL_TIME))) {
             builder.append("galleries?page=").append(page);
         } else if (requestType == ApiRequestType.RANDOM) {
             builder.append("galleries/random");
@@ -567,7 +571,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (query != null && !query.isEmpty())
                 builder.append("&q=").append(query);
         } else if (requestType == ApiRequestType.BYSEARCH || requestType == ApiRequestType.BYTAG) {
-            builder.append("search?query=").append(query);
+            builder.append("search?query=").append(emptySearch ? "-nclientv3" : query);
             Set<String> emittedTerms = new HashSet<>();
             for (Tag tt : tags) {
                 if (!isSiteQueryTag(tt)) continue;

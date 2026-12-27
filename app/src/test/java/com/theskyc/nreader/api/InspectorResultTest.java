@@ -4,6 +4,7 @@ import android.app.Application;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.GenericGallery;
+import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
 import com.theskyc.nreader.api.enums.SortType;
@@ -53,6 +54,43 @@ public class InspectorResultTest {
         assertFalse(InspectorV3.isCacheableListRequest(ApiRequestType.RANDOM));
         assertFalse(InspectorV3.isCacheableListRequest(ApiRequestType.RANDOM_FAVORITE));
         assertFalse(InspectorV3.isCacheableListRequest(null));
+    }
+
+    @Test public void emptySubmittedSearchUsesBrowseAndPreservesItsSearchIdentity() {
+        InspectorV3 inspector = InspectorV3.submittedSearchInspector(RuntimeEnvironment.getApplication(), "",
+            Collections.emptyList(), SortType.RECENT_ALL_TIME, new Ranges(), null, false, null);
+        assertEquals(ApiRequestType.BYSEARCH, inspector.getRequestType());
+        assertEquals("/api/v2/galleries", HttpUrl.get(inspector.getUrl()).encodedPath());
+        assertEquals("1", HttpUrl.get(inspector.getUrl()).queryParameter("page"));
+
+        inspector.setPage(2);
+        assertEquals("2", HttpUrl.get(inspector.getUrl()).queryParameter("page"));
+        inspector.setSortType(SortType.POPULAR_WEEKLY);
+        HttpUrl popular = HttpUrl.get(inspector.getUrl());
+        assertEquals("/api/v2/search", popular.encodedPath());
+        assertEquals("-nclientv3", popular.queryParameter("query"));
+        assertEquals("popular-week", popular.queryParameter("sort"));
+        assertEquals("", inspector.getSearchQuery());
+
+        inspector.setSortType(SortType.RECENT_ALL_TIME);
+        assertEquals("/api/v2/galleries", HttpUrl.get(inspector.getUrl()).encodedPath());
+    }
+
+    @Test public void submittedSearchRetainsTagAndRangeFilters() {
+        Tag avoided = new Tag("excluded", 0, 123, TagType.TAG, TagStatus.AVOIDED);
+        InspectorV3 filtered = InspectorV3.submittedSearchInspector(RuntimeEnvironment.getApplication(), "",
+            Collections.singletonList(avoided), SortType.RECENT_ALL_TIME, new Ranges(), null, false, null);
+        HttpUrl tagUrl = HttpUrl.get(filtered.getUrl());
+        assertEquals("/api/v2/search", tagUrl.encodedPath());
+        assertTrue(tagUrl.queryParameter("query").contains("-tag:\"excluded\""));
+
+        Ranges ranges = new Ranges();
+        ranges.setFromPage(20);
+        InspectorV3 ranged = InspectorV3.submittedSearchInspector(RuntimeEnvironment.getApplication(), "",
+            Collections.emptyList(), SortType.RECENT_ALL_TIME, ranges, null, false, null);
+        HttpUrl rangeUrl = HttpUrl.get(ranged.getUrl());
+        assertEquals("/api/v2/search", rangeUrl.encodedPath());
+        assertTrue(rangeUrl.queryParameter("query").contains("pages:"));
     }
 
     @Test public void exactMatchingLeavesCustomTermsToTheSite() throws Exception {
