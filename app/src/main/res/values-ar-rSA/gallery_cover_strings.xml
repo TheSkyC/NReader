@@ -8,6 +8,10 @@
     <string name="cover_online_favorite_add">إضافة إلى المفضلة عبر الإنترنت</string>
     <string name="cover_online_favorite_remove">إزالة من المفضلة عبر الإنترنت</string>
     <string name="cover_online_favorite_unknown">حالة المفضلة عبر الإنترنت غير معروفة</string>
+    <string name="cover_local_favorite_selected">في المفضلة المحلية</string>
+    <string name="cover_local_favorite_unselected">ليس في المفضلة المحلية</string>
+    <string name="cover_online_favorite_selected">في المفضلة عبر الإنترنت</string>
+    <string name="cover_online_favorite_unselected">ليس في المفضلة عبر الإنترنت</string>
     <string name="cover_online_favorite_added">تمت الإضافة إلى المفضلة عبر الإنترنت</string>
     <string name="cover_online_favorite_removed">تمت الإزالة من المفضلة عبر الإنترنت</string>
     <string name="cover_undo">تراجع</string>
@@ -19,8 +23,4 @@
     <string name="cover_archive_transferring">جارٍ تنزيل ملف ZIP</string>
     <string name="cover_archive_validating">جارٍ فحص ملف ZIP</string>
     <string name="cover_archive_publishing">جارٍ حفظ الصفحات</string>
-    <string name="cover_local_favorite_selected">في المفضلة المحلية</string>
-    <string name="cover_local_favorite_unselected">ليس في المفضلة المحلية</string>
-    <string name="cover_online_favorite_selected">في المفضلة عبر الإنترنت</string>
-    <string name="cover_online_favorite_unselected">ليس في المفضلة عبر الإنترنت</string>
 </resources>
