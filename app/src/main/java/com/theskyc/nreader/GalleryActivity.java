@@ -375,23 +375,7 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void loadGallery(GenericGallery gall, int zoom) {
-        if (gall instanceof Gallery) {
-            SimpleGallery summary = ((Gallery) gall).toSimpleGallery();
-            if (historyOpenedAt > 0) Queries.HistoryTable.updateMetadata(summary, historyGeneration, historyOpenedAt);
-            long generation = Queries.HistoryTable.generation();
-            long identity = AuthStore.identityGeneration();
-            long mirror = Global.getMirrorGeneration();
-            String source = Utility.getBaseUrl();
-            tagLabelLoader.execute(() -> {
-                try {
-                    Queries.FavoriteTable.backfillFromDetail(summary, () -> !Thread.currentThread().isInterrupted()
-                        && !isDestroyed() && generation == Queries.HistoryTable.generation()
-                        && isCurrentDetailSource(identity, source, mirror));
-                } catch (RuntimeException error) {
-                    LogUtility.w("Unable to save favorite detail metadata", error);
-                }
-            });
-        }
+        saveDetailMetadata(gall);
         ImageView retainedCover = currentDetailCover();
         this.gallery = gall;
         detailReady = gall instanceof Gallery || gall.isLocal();
@@ -419,6 +403,26 @@ public class GalleryActivity extends BaseActivity {
             intent.putExtra(getPackageName() + ".PAGE", zoom);
             startActivity(intent);
             initialReaderLaunched = true;
+        }
+    }
+
+    private void saveDetailMetadata(GenericGallery gall) {
+        if (gall instanceof Gallery) {
+            SimpleGallery summary = ((Gallery) gall).toSimpleGallery();
+            if (historyOpenedAt > 0) Queries.HistoryTable.updateMetadata(summary, historyGeneration, historyOpenedAt);
+            long generation = Queries.HistoryTable.generation();
+            long identity = AuthStore.identityGeneration();
+            long mirror = Global.getMirrorGeneration();
+            String source = Utility.getBaseUrl();
+            tagLabelLoader.execute(() -> {
+                try {
+                    Queries.FavoriteTable.backfillFromDetail(summary, () -> !Thread.currentThread().isInterrupted()
+                        && !isDestroyed() && generation == Queries.HistoryTable.generation()
+                        && isCurrentDetailSource(identity, source, mirror));
+                } catch (RuntimeException error) {
+                    LogUtility.w("Unable to save favorite detail metadata", error);
+                }
+            });
         }
     }
 
@@ -679,13 +683,16 @@ public class GalleryActivity extends BaseActivity {
             supportInvalidateOptionsMenu();
             return;
         }
-        Parcelable detailsState = detailsList.getLayoutManager().onSaveInstanceState();
-        Parcelable pagesState = recycler.getLayoutManager().onSaveInstanceState();
         Gallery refreshed = pendingDetailRefresh;
         pendingDetailRefresh = null;
-        loadGallery(refreshed, 0);
-        detailsList.getLayoutManager().onRestoreInstanceState(detailsState);
-        recycler.getLayoutManager().onRestoreInstanceState(pagesState);
+        if (gallery instanceof Gallery && ((Gallery) gallery).isRelatedLoaded() && !refreshed.isRelatedLoaded())
+            refreshed.setRelated(((Gallery) gallery).getRelated());
+        saveDetailMetadata(refreshed);
+        gallery = refreshed;
+        adapter.updateGallery(refreshed);
+        detailsAdapter.updateGallery(refreshed);
+        loadTagLabels();
+        applyTitle();
         applyLoadedPosition();
         detailLoadingState(false);
         supportInvalidateOptionsMenu();

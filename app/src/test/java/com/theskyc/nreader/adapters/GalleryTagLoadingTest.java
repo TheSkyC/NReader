@@ -63,6 +63,16 @@ public class GalleryTagLoadingTest {
         assertEquals(View.VISIBLE, holder.itemView.findViewById(R.id.tag_master).getVisibility());
         assertEquals("眼镜", label(holder).getText().toString());
 
+        Gallery refreshed = new Gallery(application,
+            "{\"id\":117,\"media_id\":1,\"num_pages\":1,"
+                + "\"title\":{\"pretty\":\"Updated\"},\"pages\":[]}", null, false);
+        refreshed.getGalleryData().getTags().addTag(new Tag("glasses", 0, 12, TagType.TAG, TagStatus.DEFAULT));
+        adapter.updateGallery(refreshed);
+        adapter.beginTagDisplayNames();
+        bind(adapter, holder);
+        assertEquals(View.VISIBLE, holder.itemView.findViewById(R.id.tag_master).getVisibility());
+        assertEquals("眼镜", label(holder).getText().toString());
+
         adapter.setTagDisplayNames(Collections.emptyMap());
         bind(adapter, holder);
         assertEquals("glasses", label(holder).getText().toString());

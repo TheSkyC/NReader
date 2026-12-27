@@ -11,6 +11,8 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.bumptech.glide.request.Request;
 import com.theskyc.nreader.GalleryActivity;
@@ -37,6 +39,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -280,9 +283,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             for (SimpleGallery gallery : snapshot) if (matchesLoadedFilters(gallery)) result.add(gallery);
             context.runOnUiThread(() -> {
                 if (generation != filterGeneration.get()) return;
-                mDataset.clear();
-                mDataset.addAll(result);
-                notifyDataSetChanged();
+                updateVisibleDataset(result);
             });
         });
     }
@@ -301,6 +302,11 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
     }
 
     public void addGalleries(List<GenericGallery> galleries) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            List<GenericGallery> snapshot = new ArrayList<>(galleries);
+            context.runOnUiThread(() -> addGalleries(snapshot));
+            return;
+        }
         filterGeneration.incrementAndGet();
         int c = mDataset.size();
         for (GenericGallery g : galleries) {
@@ -317,6 +323,11 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
     }
 
     public void replaceLastGalleries(int previousCount, List<GenericGallery> galleries) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            List<GenericGallery> snapshot = new ArrayList<>(galleries);
+            context.runOnUiThread(() -> replaceLastGalleries(previousCount, snapshot));
+            return;
+        }
         ArrayList<GenericGallery> combined = replaceLastItems(allDataset, previousCount, galleries);
         restartDataset(combined);
     }
@@ -331,25 +342,83 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
     }
 
     public void restartDataset(List<GenericGallery> galleries) {
-        filterGeneration.incrementAndGet();
-        /*int c=mDataset.size();
-        if(c>0) {
-            mDataset.clear();
-            context.runOnUiThread(() -> notifyItemRangeRemoved(0, c));
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            List<GenericGallery> snapshot = new ArrayList<>(galleries);
+            context.runOnUiThread(() -> restartDataset(snapshot));
+            return;
         }
-        mDataset.addAll(galleries);
-        context.runOnUiThread(()->notifyItemRangeInserted(0,galleries.size()));*/
-        mDataset.clear();
+        filterGeneration.incrementAndGet();
         allDataset.clear();
         for (GenericGallery g : galleries)
             if (g instanceof SimpleGallery)
                 allDataset.add((SimpleGallery) g);
+        if (allDataset.isEmpty()) {
+            updateVisibleDataset(java.util.Collections.emptyList());
+            return;
+        }
         if (loadedDownloadedOnly || loadedFavoriteOnly || loadedReadingFilter != 0 || loadedCustomStatusOnly) {
             applyLoadedFilters();
             return;
         }
-        mDataset.addAll(allDataset);
-        context.runOnUiThread(this::notifyDataSetChanged);
+        updateVisibleDataset(new ArrayList<>(allDataset));
+    }
+
+    private void updateVisibleDataset(List<SimpleGallery> updated) {
+        List<SimpleGallery> previous = new ArrayList<>(mDataset);
+        LinearLayoutManager layout = attachedRecycler != null
+            && attachedRecycler.getLayoutManager() instanceof LinearLayoutManager
+            ? (LinearLayoutManager) attachedRecycler.getLayoutManager() : null;
+        int position = layout == null ? RecyclerView.NO_POSITION : layout.findFirstVisibleItemPosition();
+        View anchor = layout == null ? null : layout.findViewByPosition(position);
+        int id = position >= 0 && position < previous.size() ? previous.get(position).getId() : -1;
+        boolean horizontal = layout != null && layout.getOrientation() == RecyclerView.HORIZONTAL;
+        RecyclerView.LayoutParams margins = anchor == null ? null : (RecyclerView.LayoutParams) anchor.getLayoutParams();
+        int offset = anchor == null ? 0 : horizontal
+            ? layout.getDecoratedLeft(anchor) - margins.leftMargin - attachedRecycler.getPaddingLeft()
+            : layout.getDecoratedTop(anchor) - margins.topMargin - attachedRecycler.getPaddingTop();
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override public int getOldListSize() { return previous.size(); }
+            @Override public int getNewListSize() { return updated.size(); }
+            @Override public boolean areItemsTheSame(int oldPosition, int newPosition) {
+                return previous.get(oldPosition).getId() == updated.get(newPosition).getId();
+            }
+            @Override public boolean areContentsTheSame(int oldPosition, int newPosition) {
+                return sameGallery(previous.get(oldPosition), updated.get(newPosition));
+            }
+        });
+        mDataset.clear();
+        mDataset.addAll(updated);
+        diff.dispatchUpdatesTo(this);
+        if (layout != null && id > 0) {
+            int restored = positionOfGallery(updated, id);
+            if (restored != RecyclerView.NO_POSITION && restored != position)
+                layout.scrollToPositionWithOffset(restored, offset);
+            else if (restored == RecyclerView.NO_POSITION && !updated.isEmpty())
+                layout.scrollToPositionWithOffset(0, 0);
+        }
+    }
+
+    static int positionOfGallery(List<SimpleGallery> galleries, int id) {
+        for (int index = 0; index < galleries.size(); index++)
+            if (galleries.get(index).getId() == id) return index;
+        return RecyclerView.NO_POSITION;
+    }
+
+    static boolean sameGallery(SimpleGallery left, SimpleGallery right) {
+        if (left == right) return true;
+        if (left.getId() != right.getId() || left.getMediaId() != right.getMediaId()
+            || left.getPageCount() != right.getPageCount() || left.getLanguage() != right.getLanguage()
+            || !Objects.equals(left.getTitle(), right.getTitle())
+            || !Objects.equals(left.getThumbnail(), right.getThumbnail())
+            || !left.getTagIds().equals(right.getTagIds())) return false;
+        if (left.getTags() == null || right.getTags() == null) return left.getTags() == right.getTags();
+        List<com.theskyc.nreader.api.components.Tag> oldTags = left.getTags().getAllTagsList();
+        List<com.theskyc.nreader.api.components.Tag> newTags = right.getTags().getAllTagsList();
+        if (oldTags.size() != newTags.size()) return false;
+        for (int index = 0; index < oldTags.size(); index++) {
+            if (!oldTags.get(index).toString().equals(newTags.get(index).toString())) return false;
+        }
+        return true;
     }
 
 

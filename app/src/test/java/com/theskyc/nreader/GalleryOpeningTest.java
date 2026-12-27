@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -803,6 +804,7 @@ public class GalleryOpeningTest {
                 assertEquals("Updated", ((Gallery) ReflectionHelpers.getField(activity, "gallery")).getTitle());
                 assertEquals(null, ReflectionHelpers.getField(activity, "pendingDetailRefresh"));
                 Object newAdapter = ReflectionHelpers.getField(activity, "detailsAdapter");
+                assertSame(oldAdapter, newAdapter);
                 boolean[] refreshedExpansion = ReflectionHelpers.getField(newAdapter, "expandedTags");
                 assertTrue(refreshedExpansion[0]);
             } finally {

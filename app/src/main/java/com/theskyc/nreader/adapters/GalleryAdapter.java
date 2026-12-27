@@ -70,7 +70,7 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     };
     private final SparseIntArray angles = new SparseIntArray();
     private final GalleryActivity context;
-    private final GenericGallery gallery;
+    private GenericGallery gallery;
     private GalleryFolder directory = null;
     private Policy policy;
     private int colCount;
@@ -112,6 +112,20 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
 
     public void setInitialCover(@Nullable ImageView initialCover) {
         this.initialCover = initialCover;
+    }
+
+    public void updateGallery(@NonNull GenericGallery updated) {
+        int oldCount = getItemCount();
+        gallery = updated;
+        if (details) {
+            notifyItemRangeChanged(0, getItemCount());
+        } else {
+            int newCount = getItemCount();
+            int shared = Math.min(oldCount, newCount);
+            if (shared > 0) notifyItemRangeChanged(0, shared);
+            if (newCount > oldCount) notifyItemRangeInserted(oldCount, newCount - oldCount);
+            else if (oldCount > newCount) notifyItemRangeRemoved(newCount, oldCount - newCount);
+        }
     }
 
     public void beginTagDisplayNames() {
@@ -311,11 +325,16 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
             holder.master.setVisibility(View.GONE);
             return;
         } else holder.master.setVisibility(View.VISIBLE);
-        recyclerView.setLayoutManager(new CustomGridLayoutManager(context, 1, RecyclerView.HORIZONTAL, false));
+        if (recyclerView.getLayoutManager() == null)
+            recyclerView.setLayoutManager(new CustomGridLayoutManager(context, 1, RecyclerView.HORIZONTAL, false));
         if (gallery.isRelatedLoaded()) {
-            ListAdapter adapter = new ListAdapter(context);
-            adapter.addGalleries(new ArrayList<>(gallery.getRelated()));
-            recyclerView.setAdapter(adapter);
+            if (recyclerView.getAdapter() instanceof ListAdapter) {
+                ((ListAdapter) recyclerView.getAdapter()).restartDataset(new ArrayList<>(gallery.getRelated()));
+            } else {
+                ListAdapter adapter = new ListAdapter(context);
+                adapter.addGalleries(new ArrayList<>(gallery.getRelated()));
+                recyclerView.setAdapter(adapter);
+            }
         }
     }
 

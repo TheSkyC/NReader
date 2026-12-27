@@ -261,7 +261,6 @@ public class MainActivity extends BaseActivity
                 showContentState(R.string.no_entry_found, R.drawable.ic_search, null);
             else
                 runOnUiThread(MainActivity.this::hideContentState);
-            runOnUiThread(() -> recycler.smoothScrollToPosition(0));
         }
     };
     final Runnable changeLanguageRunnable = () -> {
@@ -898,6 +897,9 @@ public class MainActivity extends BaseActivity
 
     private void initializeRecyclerView() {
         adapter = new ListAdapter(this);
+        if (recycler.getItemAnimator() instanceof androidx.recyclerview.widget.SimpleItemAnimator)
+            ((androidx.recyclerview.widget.SimpleItemAnimator) recycler.getItemAnimator())
+                .setSupportsChangeAnimations(false);
         recycler.setAdapter(adapter);
         //recycler.setItemViewCacheSize(24);
         recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
