@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="settings_reader">Reader</string>
     <string name="settings_reader_summary">Umblättern, Richtung, Zoom und Vorladen</string>
@@ -25,6 +24,8 @@
     <string name="settings_appearance">Darstellung und Sprache</string>
     <string name="settings_appearance_summary">Design und App-Sprache</string>
     <string name="settings_privacy">Datenschutz und Sicherheit</string>
+    <string name="secure_window_title">Bildschirminhalte schützen</string>
+    <string name="secure_window_summary">Blockiert Screenshots und Bildschirmaufnahmen und blendet die Vorschau in der App-Übersicht aus.</string>
     <string name="settings_privacy_summary">Bildschirmschutz, Kontocache, App-Entsperrung und Tarnung</string>
     <string name="settings_data_maintenance">Daten und Wartung</string>
     <string name="settings_data_summary">Sicherungen, Cache und Kompatibilität</string>
@@ -39,6 +40,4 @@
     <string name="settings_clear_web_cookies">Web-Cookies löschen</string>
     <string name="settings_clear_web_cookies_summary">Löscht Cookies des integrierten Browsers. Eine erneute Website-Verifizierung kann erforderlich sein.</string>
     <string name="settings_account_tags_unavailable">Melde dich an oder füge einen API-Schlüssel hinzu, um die Tag-Einstellungen deines Kontos zu nutzen.</string>
-    <string name="secure_window_title">Bildschirminhalte schützen</string>
-    <string name="secure_window_summary">Blockiert Screenshots und Bildschirmaufnahmen und blendet die Vorschau in der App-Übersicht aus.</string>
 </resources>
