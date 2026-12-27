@@ -8,6 +8,10 @@
     <string name="cover_online_favorite_add">Добавить в онлайн-избранное</string>
     <string name="cover_online_favorite_remove">Удалить из онлайн-избранного</string>
     <string name="cover_online_favorite_unknown">Статус онлайн-избранного неизвестен</string>
+    <string name="cover_local_favorite_selected">В локальном избранном</string>
+    <string name="cover_local_favorite_unselected">Нет в локальном избранном</string>
+    <string name="cover_online_favorite_selected">В онлайн-избранном</string>
+    <string name="cover_online_favorite_unselected">Нет в онлайн-избранном</string>
     <string name="cover_online_favorite_added">Добавлено в онлайн-избранное</string>
     <string name="cover_online_favorite_removed">Удалено из онлайн-избранного</string>
     <string name="cover_undo">Отменить</string>
@@ -19,8 +23,4 @@
     <string name="cover_archive_transferring">Загрузка ZIP-архива</string>
     <string name="cover_archive_validating">Проверка ZIP-архива</string>
     <string name="cover_archive_publishing">Сохранение страниц</string>
-    <string name="cover_local_favorite_selected">В локальном избранном</string>
-    <string name="cover_local_favorite_unselected">Нет в локальном избранном</string>
-    <string name="cover_online_favorite_selected">В онлайн-избранном</string>
-    <string name="cover_online_favorite_unselected">Нет в онлайн-избранном</string>
 </resources>
