@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">線上收藏狀態快取上限</string>
     <string name="summary_online_favorite_state_limit">目前帳號上限：%1$s。較久未使用的狀態會優先淘汰。</string>
     <string name="online_favorite_state_limit_default">512 筆狀態</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 筆狀態</item>
-        <item>2,048 筆狀態</item>
-        <item>5,120 筆狀態</item>
-        <item>10,240 筆狀態</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">已快取的收藏狀態</string>
     <string name="summary_online_favorite_state_usage">記憶體：%1$d 筆\n目前帳號已儲存：%2$d 筆（JSON 資料：%3$s）</string>
     <string name="online_favorite_state_usage_no_account">登入後即可查看收藏狀態快取用量。</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">刪除目前帳號儲存的收藏清單頁？收藏狀態記錄和其他帳號的資料會保留。</string>
     <string name="online_favorite_pages_cleared">已清除收藏清單頁</string>
     <string name="online_favorite_pages_clear_failed">無法清除收藏清單頁</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 頁</item><item>35 頁</item><item>50 頁</item><item>100 頁</item>
-    </string-array>
     <string name="settings_search_page_cache">瀏覽清單頁面快取</string>
     <string name="title_search_page_quota">瀏覽清單頁面快取容量</string>
     <string name="summary_search_page_quota">資料上限：%1$s。資料庫可能佔用更多空間，優先清除較舊頁面。</string>
@@ -82,15 +73,7 @@
     <string name="search_page_cache_showing">正在重新整理，暫時顯示 %1$s 快取的瀏覽結果</string>
     <string name="search_page_cache_showing_stale">正在重新整理，暫時顯示 %1$s 快取的較舊瀏覽結果</string>
     <string name="search_page_cache_refresh_failed">無法重新整理瀏覽結果，目前顯示已儲存的結果。</string>
-    <string name="clear_managed_caches">清除各類快取</string>
-    <string name="message_clear_managed_caches">清除此裝置的圖片、收藏清單頁、瀏覽結果頁、圖庫詳細資料和閱讀器快照快取？正在使用的閱讀器快照可能會略過。已下載內容、帳號資料、收藏狀態、還原快照、閱讀進度與書籤會保留。</string>
-    <string name="title_managed_cache_clear_result">快取清理結果</string>
-    <string name="managed_cache_clear_result">圖片：%1$s\n收藏清單頁：%2$s\n瀏覽清單頁：%3$s\n閱讀器快照：%4$s\n圖庫詳細資料：%5$s</string>
-    <string name="managed_cache_clear_cleared">已清除</string>
-    <string name="managed_cache_clear_failed">清除失敗</string>
-    <string name="managed_cache_clear_skipped">閱讀器正在使用，已略過</string>
     <string name="settings_gallery_detail_cache">圖庫詳細資料快取</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 筆</item><item>500 筆</item><item>1,000 筆</item></string-array>
     <string name="title_gallery_detail_limit">詳情快取項目上限</string>
     <string name="summary_gallery_detail_limit">所有帳號和來源共用上限：%1$s，優先清除較久未瀏覽的詳情。</string>
     <string name="title_gallery_detail_quota">詳情快取容量</string>
@@ -109,6 +92,30 @@
     <string name="message_clear_gallery_details">清除所有帳號和來源的圖庫詳細資料快取？下載、閱讀進度、書籤和收藏會保留。</string>
     <string name="gallery_details_cleared">已清除圖庫詳細資料快取</string>
     <string name="gallery_details_clear_failed">無法清除圖庫詳細資料快取</string>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 筆</item>
+        <item>500 筆</item>
+        <item>1,000 筆</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 筆狀態</item>
+        <item>2,048 筆狀態</item>
+        <item>5,120 筆狀態</item>
+        <item>10,240 筆狀態</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 頁</item>
+        <item>35 頁</item>
+        <item>50 頁</item>
+        <item>100 頁</item>
+    </string-array>
+    <string name="clear_managed_caches">清除各類快取</string>
+    <string name="message_clear_managed_caches">清除此裝置的圖片、收藏清單頁、瀏覽結果頁、圖庫詳細資料和閱讀器快照快取？正在使用的閱讀器快照可能會略過。已下載內容、帳號資料、收藏狀態、還原快照、閱讀進度與書籤會保留。</string>
+    <string name="title_managed_cache_clear_result">快取清理結果</string>
+    <string name="managed_cache_clear_result">圖片：%1$s\n收藏清單頁：%2$s\n瀏覽清單頁：%3$s\n閱讀器快照：%4$s\n圖庫詳細資料：%5$s</string>
+    <string name="managed_cache_clear_cleared">已清除</string>
+    <string name="managed_cache_clear_failed">清除失敗</string>
+    <string name="managed_cache_clear_skipped">閱讀器正在使用，已略過</string>
     <string name="settings_cache_management">快取管理</string>
     <string name="summary_cache_management">依類別設定容量、查看使用量並管理已快取內容。</string>
     <string name="settings_image_cache">圖片快取</string>
