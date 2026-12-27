@@ -8,6 +8,10 @@
     <string name="cover_online_favorite_add">Çevrimiçi favorilere ekle</string>
     <string name="cover_online_favorite_remove">Çevrimiçi favorilerden kaldır</string>
     <string name="cover_online_favorite_unknown">Çevrimiçi favori durumu bilinmiyor</string>
+    <string name="cover_local_favorite_selected">Yerel favorilerde</string>
+    <string name="cover_local_favorite_unselected">Yerel favorilerde değil</string>
+    <string name="cover_online_favorite_selected">Çevrimiçi favorilerde</string>
+    <string name="cover_online_favorite_unselected">Çevrimiçi favorilerde değil</string>
     <string name="cover_online_favorite_added">Çevrimiçi favorilere eklendi</string>
     <string name="cover_online_favorite_removed">Çevrimiçi favorilerden kaldırıldı</string>
     <string name="cover_undo">Geri al</string>
@@ -19,8 +23,4 @@
     <string name="cover_archive_transferring">ZIP indiriliyor</string>
     <string name="cover_archive_validating">ZIP doğrulanıyor</string>
     <string name="cover_archive_publishing">Sayfalar kaydediliyor</string>
-    <string name="cover_local_favorite_selected">Yerel favorilerde</string>
-    <string name="cover_local_favorite_unselected">Yerel favorilerde değil</string>
-    <string name="cover_online_favorite_selected">Çevrimiçi favorilerde</string>
-    <string name="cover_online_favorite_unselected">Çevrimiçi favorilerde değil</string>
 </resources>
