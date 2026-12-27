@@ -81,6 +81,26 @@ public class HistoryClearTest {
     }
 
     @Test
+    public void emptyStateTracksInsertedAndRemovedHistoryRows() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        app.deleteDatabase("Entries.db");
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            Global.initFromShared(app);
+            SimpleGallery gallery = SimpleGallery.fromV2ListItem(app, new JSONObject(
+                "{\"id\":123,\"media_id\":\"456\",\"english_title\":\"Fixture\",\"thumbnail\":\"thumb.jpg\"}"));
+            try (ActivityController<HistoryActivity> controller = Robolectric.buildActivity(HistoryActivity.class).setup()) {
+                HistoryActivity activity = controller.get();
+                await(() -> activity.findViewById(R.id.history_empty).getVisibility() == View.VISIBLE);
+                activity.adapter.restartDataset(java.util.Collections.singletonList(gallery));
+                assertEquals(View.GONE, activity.findViewById(R.id.history_empty).getVisibility());
+                activity.adapter.restartDataset(java.util.Collections.emptyList());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.history_empty).getVisibility());
+            }
+        }
+    }
+
+    @Test
     public void partialDownloadSuppliesOfflineCreditsButNotAnInferredTotal() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         app.deleteDatabase("Entries.db");

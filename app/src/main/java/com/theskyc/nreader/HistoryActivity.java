@@ -88,6 +88,16 @@ public class HistoryActivity extends BaseActivity {
             public void onChanged() {
                 updateEmptyState();
             }
+
+            @Override
+            public void onItemRangeInserted(int positionStart, int itemCount) {
+                updateEmptyState();
+            }
+
+            @Override
+            public void onItemRangeRemoved(int positionStart, int itemCount) {
+                updateEmptyState();
+            }
         });
         updateEmptyState();
         changeLayout(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
