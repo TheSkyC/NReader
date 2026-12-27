@@ -24,12 +24,6 @@
     <string name="title_online_favorite_state_limit">Ліміт кешу станів обраного</string>
     <string name="summary_online_favorite_state_limit">Ліміт для цього облікового запису: %1$s. Спочатку видаляються стани, до яких давно не зверталися.</string>
     <string name="online_favorite_state_limit_default">512 станів</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>512 станів</item>
-        <item>2 048 станів</item>
-        <item>5 120 станів</item>
-        <item>10 240 станів</item>
-    </string-array>
     <string name="title_online_favorite_state_usage">Стани обраного в кеші</string>
     <string name="summary_online_favorite_state_usage">Записів у пам’яті: %1$d\nЗбережено для цього облікового запису: %2$d (дані JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">Увійдіть, щоб переглянути використання кешу обраного.</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">Видалити збережені сторінки обраного поточного облікового запису? Стани обраного та інші облікові записи залишаться.</string>
     <string name="online_favorite_pages_cleared">Сторінки обраного очищено</string>
     <string name="online_favorite_pages_clear_failed">Не вдалося очистити сторінки обраного</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>20 сторінок</item><item>35 сторінок</item><item>50 сторінок</item><item>100 сторінок</item>
-    </string-array>
     <string name="settings_search_page_cache">Кеш сторінок перегляду</string>
     <string name="title_search_page_quota">Ліміт кешу сторінок перегляду</string>
     <string name="summary_search_page_quota">Ліміт даних: %1$s. База може займати більше місця; старі сторінки видаляються першими.</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">Під час оновлення показано збережені результати перегляду від %1$s</string>
     <string name="search_page_cache_showing_stale">Під час оновлення показано старі збережені результати перегляду від %1$s</string>
     <string name="search_page_cache_refresh_failed">Не вдалося оновити результати перегляду. Показано збережені результати.</string>
-    <string name="clear_managed_caches">Очистити керований кеш</string>
-    <string name="message_clear_managed_caches">Очистити кеш зображень, сторінок списків обраного, сторінок перегляду, відомостей про галереї та знімків сторінок на цьому пристрої? Знімки, відкриті на екрані читання, можуть бути пропущені. Завантаження, дані облікового запису, стани обраного, знімки для відновлення, прогрес читання й закладки буде збережено.</string>
-    <string name="title_managed_cache_clear_result">Результат очищення кешу</string>
-    <string name="managed_cache_clear_result">Зображення: %1$s\nСторінки обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки сторінок: %4$s\nВідомості про галереї: %5$s</string>
-    <string name="managed_cache_clear_cleared">Очищено</string>
-    <string name="managed_cache_clear_failed">Не вдалося очистити</string>
-    <string name="managed_cache_clear_skipped">Пропущено, поки відкрито екран читання</string>
     <string name="settings_gallery_detail_cache">Кеш відомостей про галереї</string>
     <string name="title_gallery_detail_limit">Обмеження записів відомостей</string>
     <string name="summary_gallery_detail_limit">Спільний ліміт для облікових записів і джерел: %1$s. Спочатку видаляються давно не переглянуті відомості.</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">Очистити кеш відомостей про галереї для всіх облікових записів і джерел? Завантаження, прогрес читання, закладки та обране буде збережено.</string>
     <string name="gallery_details_cleared">Відомості про галереї очищено</string>
     <string name="gallery_details_clear_failed">Не вдалося очистити відомості про галереї</string>
-    <string-array name="gallery_detail_limit_entries"><item>250 записів</item><item>500 записів</item><item>1 000 записів</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>250 записів</item>
+        <item>500 записів</item>
+        <item>1 000 записів</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>512 станів</item>
+        <item>2 048 станів</item>
+        <item>5 120 станів</item>
+        <item>10 240 станів</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>20 сторінок</item>
+        <item>35 сторінок</item>
+        <item>50 сторінок</item>
+        <item>100 сторінок</item>
+    </string-array>
+    <string name="clear_managed_caches">Очистити керований кеш</string>
+    <string name="message_clear_managed_caches">Очистити кеш зображень, сторінок списків обраного, сторінок перегляду, відомостей про галереї та знімків сторінок на цьому пристрої? Знімки, відкриті на екрані читання, можуть бути пропущені. Завантаження, дані облікового запису, стани обраного, знімки для відновлення, прогрес читання й закладки буде збережено.</string>
+    <string name="title_managed_cache_clear_result">Результат очищення кешу</string>
+    <string name="managed_cache_clear_result">Зображення: %1$s\nСторінки обраного: %2$s\nСторінки перегляду: %3$s\nЗнімки сторінок: %4$s\nВідомості про галереї: %5$s</string>
+    <string name="managed_cache_clear_cleared">Очищено</string>
+    <string name="managed_cache_clear_failed">Не вдалося очистити</string>
+    <string name="managed_cache_clear_skipped">Пропущено, поки відкрито екран читання</string>
     <string name="settings_cache_management">Керування кешем</string>
     <string name="summary_cache_management">Налаштовуйте ліміти, переглядайте використання та керуйте збереженим вмістом за категоріями.</string>
     <string name="settings_image_cache">Кеш зображень</string>
