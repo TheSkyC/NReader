@@ -1,5 +1,21 @@
 # NReader changes
 
+## 1.0.0-beta.11 — 2026-12-27
+
+- Preview gallery covers, page images, and avatars in a zoomable viewer. Save
+  or share the original image when the source permits it.
+- Make gallery cover credits searchable and translate them when available. Keep
+  gallery lists and their scroll positions stable during refreshes.
+- Unify gallery cards and column controls across browsing, favorites, history,
+  and downloads. Preserve gallery credits and page totals for offline use, and
+  repair missing history details from available local data.
+- Save and replay advanced search history with its filters. Manage custom
+  recommended tags without changing the current search draft.
+- Refresh comment rows and the composer, with clearer actions and feedback.
+  Preserve list position on refresh and reveal newly posted comments.
+- Refine reader settings, navigation, search, and translations across supported
+  languages. Format retry and cache times for the selected interface language.
+
 ## 1.0.0-beta.10 — 2026-12-24
 
 - Arrange the reader's time, battery, and page progress in a live preview with
