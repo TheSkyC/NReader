@@ -21,6 +21,9 @@
     <string name="image_cache_size_unavailable">حجم ذاكرة الصور غير متاح</string>
     <string name="image_cache_cleared">تم مسح ذاكرة الصور المؤقتة</string>
     <string name="image_cache_clear_failed">تعذر مسح ذاكرة الصور المؤقتة</string>
+    <string name="title_online_favorite_state_limit">حد ذاكرة حالة المفضلة المؤقتة</string>
+    <string name="summary_online_favorite_state_limit">الحد الأقصى للحالات المؤكدة لهذا الحساب هو %1$s. تُزال الحالات الأقل استخدامًا مؤخرًا أولاً.</string>
+    <string name="online_favorite_state_limit_default">٥١٢ حالة</string>
     <string name="title_online_favorite_state_usage">حالات المفضلة المخزنة</string>
     <string name="summary_online_favorite_state_usage">الحالات في الذاكرة: %1$d\nالمحفوظة لهذا الحساب: %2$d (بيانات JSON: %3$s)</string>
     <string name="online_favorite_state_usage_no_account">سجّل الدخول لعرض استخدام ذاكرة حالات المفضلة.</string>
@@ -28,15 +31,6 @@
     <string name="online_favorite_cache_showing">عرض المفضلة المحفوظة من %1$s أثناء التحديث</string>
     <string name="online_favorite_cache_showing_stale">عرض صفحة المفضلة الأقدم المحفوظة في %1$s أثناء التحديث</string>
     <string name="online_favorite_cache_refresh_failed">تعذر تحديث المفضلة. يتم عرض النتائج المحفوظة.</string>
-    <string name="title_online_favorite_state_limit">حد ذاكرة حالة المفضلة المؤقتة</string>
-    <string name="summary_online_favorite_state_limit">الحد الأقصى للحالات المؤكدة لهذا الحساب هو %1$s. تُزال الحالات الأقل استخدامًا مؤخرًا أولاً.</string>
-    <string name="online_favorite_state_limit_default">٥١٢ حالة</string>
-    <string-array name="online_favorite_state_limit_entries">
-        <item>٥١٢ حالة</item>
-        <item>٢٬٠٤٨ حالة</item>
-        <item>٥٬١٢٠ حالة</item>
-        <item>١٠٬٢٤٠ حالة</item>
-    </string-array>
     <string name="title_online_favorite_page_limit">صفحات قائمة المفضلة لكل حساب</string>
     <string name="summary_online_favorite_page_limit">الحد الأقصى للصفحات المحفوظة لكل حساب هو %1$s. تُحذف الصفحات الأقل استخدامًا مؤخرًا أولاً.</string>
     <string name="online_favorite_page_limit_default">٥٠ صفحة</string>
@@ -58,9 +52,6 @@
     <string name="message_clear_online_favorite_pages">هل تريد إزالة صفحات قائمة المفضلة المحفوظة للحساب الحالي؟ ستبقى حالات المفضلة والحسابات الأخرى.</string>
     <string name="online_favorite_pages_cleared">تم مسح صفحات المفضلة</string>
     <string name="online_favorite_pages_clear_failed">تعذر مسح صفحات المفضلة</string>
-    <string-array name="online_favorite_page_limit_entries">
-        <item>٢٠ صفحة</item><item>٣٥ صفحة</item><item>٥٠ صفحة</item><item>١٠٠ صفحة</item>
-    </string-array>
     <string name="settings_search_page_cache">ذاكرة صفحات التصفح</string>
     <string name="title_search_page_quota">حد ذاكرة صفحات التصفح</string>
     <string name="summary_search_page_quota">حد البيانات: %1$s. قد تكون قاعدة البيانات أكبر؛ تُحذف الصفحات الأقدم أولاً.</string>
@@ -82,13 +73,6 @@
     <string name="search_page_cache_showing">عرض نتائج التصفح المخزنة من %1$s أثناء التحديث</string>
     <string name="search_page_cache_showing_stale">تُعرض نتائج تصفّح أقدم مخزنة بتاريخ %1$s أثناء التحديث.</string>
     <string name="search_page_cache_refresh_failed">تعذر تحديث نتائج التصفح. يتم عرض النتائج المحفوظة.</string>
-    <string name="clear_managed_caches">مسح ذاكرات التخزين المُدارة</string>
-    <string name="message_clear_managed_caches">هل تريد مسح ذاكرة التخزين المؤقت للصور وصفحات قوائم المفضلة وصفحات التصفح وتفاصيل المعارض ولقطات القارئ على هذا الجهاز؟ قد يتم تخطي لقطات القارئ قيد الاستخدام. ستبقى التنزيلات وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدّم القراءة والإشارات المرجعية محفوظة.</string>
-    <string name="title_managed_cache_clear_result">نتيجة مسح ذاكرة التخزين</string>
-    <string name="managed_cache_clear_result">الصور: %1$s\nصفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات القارئ: %4$s\nتفاصيل المعارض: %5$s</string>
-    <string name="managed_cache_clear_cleared">تم المسح</string>
-    <string name="managed_cache_clear_failed">تعذر المسح</string>
-    <string name="managed_cache_clear_skipped">تم التخطي: القارئ نشط</string>
     <string name="settings_gallery_detail_cache">ذاكرة التخزين المؤقت لتفاصيل المعارض</string>
     <string name="title_gallery_detail_limit">حد سجلات التفاصيل</string>
     <string name="summary_gallery_detail_limit">الحد المشترك للحسابات والمصادر: %1$s. تُحذف التفاصيل الأقدم مشاهدةً أولاً.</string>
@@ -108,7 +92,30 @@
     <string name="message_clear_gallery_details">هل تريد مسح تفاصيل المعارض المخزنة مؤقتًا لجميع الحسابات والمصادر؟ ستبقى التنزيلات وتقدم القراءة والإشارات المرجعية والمفضلة محفوظة.</string>
     <string name="gallery_details_cleared">تم مسح تفاصيل المعارض</string>
     <string name="gallery_details_clear_failed">تعذر مسح تفاصيل المعارض</string>
-    <string-array name="gallery_detail_limit_entries"><item>٢٥٠ سجلًا</item><item>٥٠٠ سجل</item><item>١٬٠٠٠ سجل</item></string-array>
+    <string-array name="gallery_detail_limit_entries">
+        <item>٢٥٠ سجلًا</item>
+        <item>٥٠٠ سجل</item>
+        <item>١٬٠٠٠ سجل</item>
+    </string-array>
+    <string-array name="online_favorite_state_limit_entries">
+        <item>٥١٢ حالة</item>
+        <item>٢٬٠٤٨ حالة</item>
+        <item>٥٬١٢٠ حالة</item>
+        <item>١٠٬٢٤٠ حالة</item>
+    </string-array>
+    <string-array name="online_favorite_page_limit_entries">
+        <item>٢٠ صفحة</item>
+        <item>٣٥ صفحة</item>
+        <item>٥٠ صفحة</item>
+        <item>١٠٠ صفحة</item>
+    </string-array>
+    <string name="clear_managed_caches">مسح ذاكرات التخزين المُدارة</string>
+    <string name="message_clear_managed_caches">هل تريد مسح ذاكرة التخزين المؤقت للصور وصفحات قوائم المفضلة وصفحات التصفح وتفاصيل المعارض ولقطات القارئ على هذا الجهاز؟ قد يتم تخطي لقطات القارئ قيد الاستخدام. ستبقى التنزيلات وبيانات الحساب وحالات المفضلة ولقطات الاستعادة وتقدّم القراءة والإشارات المرجعية محفوظة.</string>
+    <string name="title_managed_cache_clear_result">نتيجة مسح ذاكرة التخزين</string>
+    <string name="managed_cache_clear_result">الصور: %1$s\nصفحات المفضلة: %2$s\nصفحات التصفح: %3$s\nلقطات القارئ: %4$s\nتفاصيل المعارض: %5$s</string>
+    <string name="managed_cache_clear_cleared">تم المسح</string>
+    <string name="managed_cache_clear_failed">تعذر المسح</string>
+    <string name="managed_cache_clear_skipped">تم التخطي: القارئ نشط</string>
     <string name="settings_cache_management">إدارة ذاكرة التخزين المؤقت</string>
     <string name="summary_cache_management">اضبط الحدود وراجع الاستخدام وأدر المحتوى المحفوظ حسب الفئة.</string>
     <string name="settings_image_cache">ذاكرة الصور المؤقتة</string>
