@@ -2,6 +2,15 @@
 <!-- Modified for NReader by TheSkyC (2026); see NOTICE. -->
 <resources>
     <string name="reader_settings_title">Налаштування читання</string>
+    <string name="reader_section_reading">Читання</string>
+    <string name="reader_section_display">Відображення сторінки</string>
+    <string name="reader_section_image">Зображення</string>
+    <string name="reader_section_controls">Керування</string>
+    <string name="reader_setting_value">%1$s: %2$s</string>
+    <string name="reader_setting_expand">%1$s. Показати параметри</string>
+    <string name="reader_setting_collapse">%1$s. Приховати параметри</string>
+    <string name="reader_preset_summary">Застосування набору змінює фільтр, налаштування зображення, обрізання та тло.</string>
+    <string name="reader_adjustments_reset">Скинути налаштування зображення</string>
     <string name="reader_continuous_vertical">Безперервне вертикальне прокручування</string>
     <string name="reader_continuous_summary">Безперервне читання зберігає позицію. Для масштабування використовуйте два пальці або подвійний дотик.</string>
     <string name="reader_background_title">Фон</string>
@@ -62,13 +71,4 @@
     <string name="reader_tap_action_controls">Показувати або приховувати елементи керування</string>
     <string name="reader_tap_action_none">Без дії</string>
     <string name="reader_bookmark_delete_page">Видалити закладку сторінки %1$d</string>
-    <string name="reader_section_reading">Читання</string>
-    <string name="reader_section_display">Відображення сторінки</string>
-    <string name="reader_section_image">Зображення</string>
-    <string name="reader_section_controls">Керування</string>
-    <string name="reader_setting_value">%1$s: %2$s</string>
-    <string name="reader_setting_expand">%1$s. Показати параметри</string>
-    <string name="reader_setting_collapse">%1$s. Приховати параметри</string>
-    <string name="reader_preset_summary">Застосування набору змінює фільтр, налаштування зображення, обрізання та тло.</string>
-    <string name="reader_adjustments_reset">Скинути налаштування зображення</string>
 </resources>
