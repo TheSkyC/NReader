@@ -977,4 +977,6 @@
     <string name="search_recommendation_added">Vorschlag hinzugefügt</string>
     <string name="search_recommendation_duplicate">Dieses Tag ist bereits in deinen eigenen Vorschlägen.</string>
     <string name="search_recommendation_removed">Vorschlag entfernt</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
