@@ -104,6 +104,7 @@ import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
 import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
+import com.theskyc.nreader.components.reader.ReaderTapZones;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.ZoomFragment;
 import com.theskyc.nreader.components.views.DoublePageFragment;
@@ -172,7 +173,6 @@ public class ZoomActivity extends GeneralActivity {
     private static final String PENDING_CONTINUOUS_SAVE = "pendingContinuousSave";
     private static final String PENDING_CONTINUOUS_SOURCE = "pendingContinuousSource";
     private static final String PENDING_SOURCE_IS_FILE = "pendingContinuousSourceIsFile";
-    private static final float PAGE_TAP_EDGE = .2f;
     private static final String AUTO_SCROLL_SPEED_KEY = "reader_auto_scroll_speed";
     private static final String AUTO_SCROLL_SPEED_PIXELS_KEY = "reader_auto_scroll_speed_pixels";
     private static final String READER_CONTROLS_HIDDEN_STATE = "readerControlsHidden";
@@ -198,9 +198,9 @@ public class ZoomActivity extends GeneralActivity {
     private static final int READER_ORIENTATION_SYSTEM = 0;
     private static final int READER_ORIENTATION_PORTRAIT = 1;
     private static final int READER_ORIENTATION_LANDSCAPE = 2;
-    private static final int READER_TAP_CONTROLS = 0;
-    private static final int READER_TAP_EDGE = 1;
-    private static final int READER_TAP_NONE = 2;
+    private static final int READER_TAP_CONTROLS = ReaderTapZones.READER_TAP_CONTROLS;
+    private static final int READER_TAP_EDGE = ReaderTapZones.READER_TAP_EDGE;
+    private static final int READER_TAP_NONE = ReaderTapZones.READER_TAP_NONE;
     private static final int READER_BACKGROUND_AUTO = 0;
     private static final int READER_BACKGROUND_BLACK = 1;
     private static final int READER_BACKGROUND_GRAY = 2;
@@ -775,14 +775,19 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private void handleReaderPageTap(float horizontalPosition) {
-        int action = effectiveReaderTapAction();
-        boolean atEdge = horizontalPosition < PAGE_TAP_EDGE || horizontalPosition > 1f - PAGE_TAP_EDGE;
-        if (autoScrolling) {
-            toggleReaderControls();
-        } else if (action == READER_TAP_EDGE && atEdge) {
-            changeClosePage(horizontalPosition > 1f - PAGE_TAP_EDGE);
-        } else if (action != READER_TAP_NONE || isHidden && !atEdge) {
-            toggleReaderControls();
+        switch (ReaderTapZones.actionAt(effectiveReaderTapAction(), isHidden, autoScrolling,
+            !continuousMode && Global.useRtl(), horizontalPosition)) {
+            case PREVIOUS:
+                changeLogicalPage(false);
+                break;
+            case CONTROLS:
+                toggleReaderControls();
+                break;
+            case NEXT:
+                changeLogicalPage(true);
+                break;
+            case NONE:
+                break;
         }
     }
 
