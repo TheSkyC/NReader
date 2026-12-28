@@ -172,8 +172,8 @@ release builds default to the signed catalog and Simplified Chinese translation
 feeds. `nreaderTagCatalogManifestUrl` overrides the catalog URL; an empty value
 uses the legacy upstream feed. `nreaderTagTranslationManifestUrl` overrides the
 translation URL; an empty value disables online translation downloads. Other
-build types default to an empty translation URL. Unsigned v1 feeds require
-`nreaderEnableUnsignedTagFeeds=true`; local translation packs remain available
-without an online feed. See [catalog distribution](tag-distribution.md),
+build types default to an empty translation URL. The app rejects unsigned
+manifests; local translation packs remain available without an online feed.
+See [catalog distribution](tag-distribution.md),
 [translation distribution](tag-translation-distribution.md), and
 [signed feeds](tag-feed-signatures.md).

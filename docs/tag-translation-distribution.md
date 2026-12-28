@@ -27,16 +27,15 @@ Each descriptor has exactly these fields:
 | `sizeBytes` | Integer from 1 through 16 MiB |
 | `sha256` | 64 lowercase hex digits |
 
-The exact payload is the sibling file `translation-<sha256>.json`. There are
-no URLs in the manifest. The payload's locale and revision must match the
+The exact payload is the sibling file `<locale>.json`. There are no URLs in
+the manifest. The payload's locale and revision must match the
 descriptor. The byte count and digest cover the uncompressed JSON file as
 written. For network use, the manifest and payload must come from the same
 configured HTTPS origin without redirects or account credentials.
 The v1 manifest does not advertise a pack schema version. Current tooling and
 the current client require pack version 2; older clients reject it during import
-and retain their installed pack. The current feed is publicly hosted for beta
-use, but this unsigned manifest is not a stable compatibility or rollout
-mechanism: it does not authenticate the publisher or prevent first-install replay.
+and retain their installed pack. The public manifest is wrapped in the signed
+v2 envelope described in the [signature contract](tag-feed-signatures.md).
 
 Android verifies the staged file's length and digest before starting a pack
 import. The importer compares the payload's locale and revision with the
@@ -57,11 +56,10 @@ cannot silently hand off the request to another origin or account context.
 
 ## Enabling the Settings action
 
-Debug and release builds default to the signed v2 `zh-Hans` feed published by
+Debug and release builds default to the signed `zh-Hans` feed published by
 the release workflow. Other build types default to an empty URL. Set the Gradle
 property `nreaderTagTranslationManifestUrl` to override the URL or set it to an empty
-value to disable the feed. An unsigned v1 manifest
-also requires `nreaderEnableUnsignedTagFeeds=true`. When configured, users can
+value to disable the feed. Unsigned manifests are rejected. When configured, users can
 choose **Settings → Tag language packs → Browse online** to fetch the locale list.
 Only new languages and revisions newer than the installed pack appear. The
 app shows the download size before installing the selected pack. Requests
@@ -78,46 +76,23 @@ If an unpublished development release contains a version 1 pack or aliases that
 collide under Unicode 16, verification or staging its replacement fails. Preserve
 that release directory. Correct and review the affected source
 as described in the contribution workflow, then stage the corrected packs in a
-new development directory. Do not replace immutable payloads or reuse a locale
-revision for different bytes. The public beta feed needs an explicit
-compatibility and migration policy before using this recovery path.
+new development directory. Do not reuse a locale revision for different bytes.
 
-Start with a validated candidate from the
-[local contribution workflow](tag-translation-contributions.md), or a pack
-built by the authoring tool:
+For routine changes, use the merged-table publication path in
+[tag feed maintenance](tag-feed-maintenance.md). For manual recovery or
+inspection, prepare a validated candidate:
 
 ```powershell
 python -m scripts.build_tag_translation_release .gradle/zh-Hans-candidate.json `
   --catalog data/tags.json --output .gradle/translation-feed
 ```
 
-Use one publisher at a time and retain `manifest.json` and its referenced
-payloads in the release directory. Use the exact bytes produced by the pack
-builder or review tool. The tool validates the input pack against the
-catalog, reuses an exact repeat, and rejects an older revision or a
-revision reused for different bytes. It verifies the bytes, locale, revision,
-and catalog IDs of each pack still referenced by the new manifest. Before
-replacing a locale, it also verifies the old pack's bytes and identity without
-requiring its IDs to exist in the new catalog. This allows a replacement to
-remove obsolete IDs while preserving the old pack for clients with the old
-manifest. Restore missing or damaged old packs before retrying; an identical
-candidate can restore its own missing payload. It stages the new immutable file
-first, then atomically updates `manifest.json`.
-Retrying after an interrupted manifest write can reuse the staged file.
-
-When a catalog change requires corrections in multiple locales, pass all
-affected candidates in one invocation, before the options:
-
-```powershell
-python -m scripts.build_tag_translation_release .gradle/ja-candidate.json .gradle/de-candidate.json `
-  --catalog data/tags.json --output .gradle/translation-feed
-```
-
-Each locale must appear at most once. The tool validates all candidates and
-retained packs, stages the immutable payloads, then replaces the manifest once.
-If staging or the manifest update fails, the previous manifest remains in use;
-already staged files can be reused on retry. The publisher must still verify
-the staged feed and upload all payloads before switching the hosted manifest.
+Run one publisher at a time. The tool validates each input against the catalog,
+rejects an older revision or reuse of a revision for different bytes, verifies
+all retained packs, writes the fixed locale payloads, and replaces the local
+manifest after staging succeeds. It can accept multiple locale candidates in a
+single invocation. The automatic workflow verifies catalog and translations
+together and signs the public manifests.
 
 The producer and Android feed tests share a small synthetic release fixture.
 The producer regenerates its exact manifest and candidate bytes from a
@@ -125,17 +100,12 @@ proposal; Android verifies the payload digest, installs it, and finds the
 canonical tag through its localized alias.
 
 Release preparation is a packaging and integrity check. It accepts any
-normalized pack, including one made directly by the pack builder. For a
-reviewed candidate, pass `--review` as described in the contribution workflow
-to check the candidate and current local base against its report. This does not
-verify reviewer identity or approval. A publisher must apply the chosen review
-and authorization process before hosting the generated files.
+normalized pack, including one made directly by the pack builder. The repository
+workflow is the publication authority; a local pack build alone does not publish.
 
-Before hosting a release, verify that every referenced payload is available
-and matches its descriptor, then replace the hosted manifest. Keep older
-payload files available for clients that already read the old manifest. To
-correct a translation, publish a corrected pack at a higher revision for
-that locale. The release tool does not drop a locale from the feed.
+The repository feed retains only the current payload for each locale. To correct
+a translation, publish a corrected pack at a higher revision for that locale.
+The release tool does not drop a locale from the feed.
 
 The checked-in translation feed is hosted at:
 
@@ -143,8 +113,7 @@ The checked-in translation feed is hosted at:
 https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json
 ```
 
-The initial `zh-Hans` pack is maintained by TheSkyC and targets catalog
-revision 43. Revision 2 curates the inherited translations without changing any
+The `zh-Hans` pack is maintained by TheSkyC. Revision 2 curates the inherited translations without changing any
 canonical tag ID, type, or query text. Unmatched catalog tags intentionally fall
 back to canonical English names; source attribution and reproduction details are
 recorded in [the zh-Hans source note](tag-translation-zh-Hans.md).
@@ -172,14 +141,13 @@ To support devices still using a specific older catalog, verify the staged
 translation feed against that snapshot as well as the target catalog with
 `scripts.verify_tag_feed --catalog <snapshot> --translation-feed <directory>`.
 A successful check covers that snapshot's IDs, not all older or customized
-devices. Retain old immutable payloads for clients that read earlier manifests.
+devices.
 
-This tool writes local release files. The digest binds bytes to the manifest
-and does not establish approval, publisher identity, or freshness on a first
-install. The checked-in feed is an unsigned public beta; it is not an
-authenticated production feed. Review source permissions and attribution before
-incorporating contributions, and revisit publisher authentication and
-freshness before describing the feed as production-ready.
+This tool writes local release files. The digest binds bytes to the signed
+manifest, while the signature authenticates the publisher. It does not prevent
+first-install replay. Review source permissions and attribution before
+incorporating contributions; see the signature contract for key and replay
+limitations.
 
 ## Verifying a staged copy
 

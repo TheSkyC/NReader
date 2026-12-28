@@ -422,9 +422,8 @@ legacy protocol has no digest that binds the revision to the payload.
 
 Debug and release builds default to the signed NReader catalog manifest. A
 build can set the Gradle property `nreaderTagCatalogManifestUrl` to override
-that source; an explicit empty value selects the legacy upstream feed.
-Because manifest v1 is unsigned, a build that configures a v1 NReader manifest
-must also set `nreaderEnableUnsignedTagFeeds=true`. See
+that source; an explicit empty value selects the legacy upstream feed. The
+client rejects unsigned NReader manifests. See
 [catalog distribution](tag-distribution.md) for independent revisions,
 integrity checks, and publishing procedure.
 

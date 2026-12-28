@@ -38,8 +38,8 @@ When a format shape or field meaning must change:
 2. Define the accepted fields, limits, canonical encoding, and rejection rules
    in the format document and both host and Android parsers.
 3. Update builders, release verifiers, deterministic fixtures, and malformed
-   input tests together. Keep immutable payload names bound to their exact
-   bytes.
+   input tests together. Keep each descriptor's size and digest bound to the
+   exact bytes at its fixed payload path.
 4. If the Android storage shape changes, bump the database version and add an
    ordered migration. Recheck revisions and source identity inside the same
    transaction that replaces rows.

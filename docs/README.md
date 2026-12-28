@@ -17,6 +17,8 @@ The documents below cover development and the contracts behind specific features
 
 - [Tag directory and rules](tags.md) — behavior, storage, imports, and backups.
 - [Contributing tag translations](tag-translation-contributions.md)
+- [Tag feed maintenance](tag-feed-maintenance.md) — review, validate, and publish
+  the catalog and locale tables through GitHub Actions.
 - [Simplified Chinese translation pack](tag-translation-zh-Hans.md) — sources,
   attribution, curation, and reproduction.
 - [Catalog distribution](tag-distribution.md) and
