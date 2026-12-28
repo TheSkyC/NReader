@@ -61,8 +61,9 @@ def prepare_release(catalog: Path, revision: int, output: Path) -> Path:
         raise ValueError("A catalog revision cannot be lowered or reused for different bytes")
     previous_data = None
     if previous is not None and previous["sha256"] != digest:
-        previous_data = read_verified_payload(
-            output / payload_name(), previous["sizeBytes"], previous["sha256"])
+        previous_payload = output / payload_name()
+        check_feed_filename(previous_payload, names)
+        previous_data = read_verified_payload(previous_payload, previous["sizeBytes"], previous["sha256"])
         for tag_id, tag in parse_catalog(previous_data).items():
             if tag_id not in tags or tag.category != tags[tag_id].category:
                 raise ValueError(f"Catalog identity must be retained for tag ID {tag_id}")
