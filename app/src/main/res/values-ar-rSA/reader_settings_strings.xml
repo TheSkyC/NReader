@@ -71,4 +71,14 @@
     <string name="reader_tap_action_controls">إظهار أو إخفاء عناصر التحكم</string>
     <string name="reader_tap_action_none">لا إجراء</string>
     <string name="reader_bookmark_delete_page">حذف إشارة الصفحة %1$d</string>
+    <string name="reader_show_tap_zones">Show tap zones</string>
+    <string name="reader_tap_zone_preview_title">Tap zone preview</string>
+    <string name="reader_close_tap_zone_preview">Close preview</string>
+    <string name="reader_tap_zone_show_controls">Show controls</string>
+    <string name="reader_tap_zone_inactive_edges">Tapping either edge has no effect.</string>
+    <string name="reader_tap_zone_boundary">Swipe back to a page to see its tap zones.</string>
+    <string name="reader_tap_zone_end">On the last page, Next page opens the end-of-gallery options.</string>
+    <string name="reader_tap_zone_positions">Left: %1$s. Center: %2$s. Right: %3$s.</string>
+    <string name="reader_tap_zone_each_page">On each visible page: %1$s</string>
+    <string name="reader_tap_zone_continue_hint">Tap the page to continue</string>
 </resources>
