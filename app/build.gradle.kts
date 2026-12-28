@@ -22,7 +22,7 @@ val tagUnicodeIcu = configurations.create("tagUnicodeIcu") {
     isCanBeResolved = true
     isTransitive = false
 }
-dependencies.add(tagUnicodeIcu.name, "com.ibm.icu:icu4j:77.1")
+dependencies.add(tagUnicodeIcu.name, "com.ibm.icu:icu4j:79.1")
 
 val prepareTagUnicodeIcu = tasks.register<PrepareTagUnicodeIcu>("prepareTagUnicodeIcu") {
     sourceFiles.from(tagUnicodeIcu)
