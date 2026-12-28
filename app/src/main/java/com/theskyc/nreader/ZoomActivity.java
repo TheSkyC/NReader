@@ -485,6 +485,11 @@ public class ZoomActivity extends GeneralActivity {
         //Adding listeners
         mViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
+            public void onPageScrollStateChanged(int state) {
+                if (state == ViewPager2.SCROLL_STATE_DRAGGING) dismissTapZonePreviewForNavigation();
+            }
+
+            @Override
             public void onPageSelected(int newPage) {
                 if (continuousMode || switchingReaderMode) return;
                 if (currentPagedBoundary() != null) {
@@ -611,7 +616,7 @@ public class ZoomActivity extends GeneralActivity {
             LinearLayoutManager layout = new LinearLayoutManager(this);
             continuousReader.setLayoutManager(layout);
             ContinuousPageAdapter adapter = new ContinuousPageAdapter(gallery, directory, (ignored, horizontalPosition) -> {
-                if (!autoScrolling) handleReaderPageTap(horizontalPosition);
+                if (!autoScrolling) handleReaderPageTap(null, horizontalPosition);
             }, continuousRotations,
                 readerFilterMode, readerAutoCrop, readerBrightness, readerContrast, readerSaturation);
             adapter.setTilesActive(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
@@ -629,6 +634,7 @@ public class ZoomActivity extends GeneralActivity {
             continuousReader.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
                 public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                    if (newState == RecyclerView.SCROLL_STATE_DRAGGING) dismissTapZonePreviewForNavigation();
                     if (readerStatusOverlay == null) return;
                     if (newState == RecyclerView.SCROLL_STATE_IDLE)
                         readerStatusOverlay.onInteractionEnded();
@@ -783,15 +789,7 @@ public class ZoomActivity extends GeneralActivity {
 
     public void onReaderPageTap(ZoomFragment source, float horizontalPosition) {
         if (!isCurrentPagedFragment(source)) return;
-        if (doublePageMode && !continuousMode) {
-            SpreadReaderNavigation spread = (SpreadReaderNavigation) readerNavigation;
-            spread.selectPage(source.getPageIndex());
-            actualPage = readerNavigation.currentPage();
-            setPageText(actualPage + 1);
-            pageSlider.setValue(actualPage);
-            invalidateOptionsMenu();
-        }
-        handleReaderPageTap(horizontalPosition);
+        handleReaderPageTap(source, horizontalPosition);
     }
 
     private boolean isCurrentPagedFragment(@NonNull ZoomFragment source) {
@@ -810,9 +808,25 @@ public class ZoomActivity extends GeneralActivity {
         }
     }
 
-    private void handleReaderPageTap(float horizontalPosition) {
-        switch (ReaderTapZones.actionAt(effectiveReaderTapAction(), isHidden, autoScrolling,
-            !continuousMode && Global.useRtl(), horizontalPosition)) {
+    private void handleReaderPageTap(@Nullable ZoomFragment source, float horizontalPosition) {
+        ReaderTapZones.Action action = ReaderTapZones.actionAt(effectiveReaderTapAction(),
+            isHidden || tapZonePreview != null, autoScrolling, !continuousMode && Global.useRtl(), horizontalPosition);
+        if (tapZonePreview != null) {
+            if (action != ReaderTapZones.Action.PREVIOUS && action != ReaderTapZones.Action.NEXT) {
+                closeTapZonePreview();
+                return;
+            }
+            dismissTapZonePreviewForNavigation();
+        }
+        if (source != null && doublePageMode) {
+            SpreadReaderNavigation spread = (SpreadReaderNavigation) readerNavigation;
+            spread.selectPage(source.getPageIndex());
+            actualPage = readerNavigation.currentPage();
+            setPageText(actualPage + 1);
+            pageSlider.setValue(actualPage);
+            invalidateOptionsMenu();
+        }
+        switch (action) {
             case PREVIOUS:
                 changeLogicalPage(false);
                 break;
@@ -1611,6 +1625,13 @@ public class ZoomActivity extends GeneralActivity {
         if (!preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false)) {
             preferences.edit().putBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, true).apply();
         }
+    }
+
+    private void dismissTapZonePreviewForNavigation() {
+        if (tapZonePreview == null) return;
+        tapZoneSettingsScroll = null;
+        setReaderControlsHidden(true);
+        closeTapZonePreview();
     }
 
     private void closeTapZonePreview() {
@@ -2791,7 +2812,7 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     public void showPageActions(View anchor, int page) {
-        if (gallery == null || page < 0 || page >= gallery.getPageCount()) return;
+        if (tapZonePreview != null || gallery == null || page < 0 || page >= gallery.getPageCount()) return;
         stopAutoScroll();
         File localSource = directory == null ? null : directory.getPage(page + 1);
         if (directory != null) {

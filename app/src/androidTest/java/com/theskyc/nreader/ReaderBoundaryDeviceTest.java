@@ -141,8 +141,6 @@ public class ReaderBoundaryDeviceTest {
         savePreviewScreenshot("portrait");
 
         ViewPager2 pager = activity.findViewById(R.id.container);
-        swipe(pager, false, true);
-        assertPage(2);
         onMain(() -> {
             activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
             return true;
@@ -228,8 +226,6 @@ public class ReaderBoundaryDeviceTest {
             activity.getString(R.string.reader_tap_action_none), activity.getString(R.string.reader_tap_zone_show_controls),
             activity.getString(R.string.reader_tap_action_none)));
         savePreviewScreenshot("continuous");
-        swipe(reader, true, false);
-        assertEquals(offset, (int) onMain(reader::computeVerticalScrollOffset));
         closePreviewWithAccessibility();
         try {
             await(() -> !previewIsShowing());
@@ -285,7 +281,7 @@ public class ReaderBoundaryDeviceTest {
         assertTrue(previewIsShowing());
         assertPage(2);
 
-        tap(edge, blank, 0);
+        tap(page.centerX(), blank, 0);
         await(() -> !previewIsShowing());
         assertTrue(onMain(activity::hasWindowFocus));
         assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
@@ -296,6 +292,59 @@ public class ReaderBoundaryDeviceTest {
         awaitPagedImage(1);
         await(() -> onMain(activity::hasWindowFocus));
         assertFalse(previewIsShowing());
+    }
+
+    @Test
+    public void manualPreviewEdgeTapTurnsOnePageInReadingDirection() {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, true, 2);
+        awaitPagedImage(2);
+        openTapZonePreview();
+        awaitPreviewDescription(edgeActions(true));
+        await(() -> onMain(activity::hasWindowFocus));
+        Rect page = onMain(() -> pageBounds(2));
+        tap(page.left + .1f * page.width(), page.top + .32f * page.height(), 0);
+        awaitPagedImage(3);
+        await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
+        assertPage(3);
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
+    }
+
+    @Test
+    public void automaticPreviewPassesTheWholeSwipeToThePager() {
+        preferences.edit().remove(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY).putInt(TAP_KEY, 1).commit();
+        launch(false, false, false, 2);
+        awaitPagedImage(2);
+        awaitPreviewDescription(edgeActions(false));
+        swipe(activity.findViewById(R.id.container), false, false, .32f);
+        awaitPagedImage(3);
+        await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
+        assertPage(3);
+    }
+
+    @Test
+    public void manualPreviewPassesTheSwipeToContinuousReading() throws Exception {
+        writePage(2, 1200);
+        preferences.edit().putInt(TAP_KEY, 2).commit();
+        launch(true, true, false, 2);
+        ContinuousReaderView reader = activity.findViewById(R.id.continuous_reader);
+        await(() -> pageReady(reader, 1));
+        openTapZonePreview();
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_positions,
+            activity.getString(R.string.reader_tap_action_none), activity.getString(R.string.reader_tap_zone_show_controls),
+            activity.getString(R.string.reader_tap_action_none)));
+        await(() -> onMain(activity::hasWindowFocus));
+        int[] scrolledPixels = {0};
+        instrumentation.runOnMainSync(() -> reader.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                scrolledPixels[0] += dy;
+            }
+        }));
+        swipe(reader, true, false, .86f);
+        await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
+        assertTrue(onMain(() -> scrolledPixels[0] > 0));
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
     }
 
     @Test
@@ -669,6 +718,10 @@ public class ReaderBoundaryDeviceTest {
     }
 
     private void swipe(View viewport, boolean vertical, boolean positive) {
+        swipe(viewport, vertical, positive, .5f);
+    }
+
+    private void swipe(View viewport, boolean vertical, boolean positive, float crossAxisPosition) {
         Rect bounds = onMain(() -> {
             Rect rect = new Rect();
             assertTrue(viewport.getGlobalVisibleRect(rect));
@@ -676,11 +729,13 @@ public class ReaderBoundaryDeviceTest {
         });
         float distance = (vertical ? bounds.height() : bounds.width()) * 0.8f;
         float start = (vertical ? bounds.centerY() : bounds.centerX()) + (positive ? -distance : distance) / 2f;
+        float crossAxis = vertical ? bounds.left + bounds.width() * crossAxisPosition
+            : bounds.top + bounds.height() * crossAxisPosition;
         long down = SystemClock.uptimeMillis();
         for (int step = 0; step <= 20; step++) {
             float value = start + step * (positive ? distance : -distance) / 20f;
             int action = step == 0 ? MotionEvent.ACTION_DOWN : step == 20 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
-            sendTouch(down, action, vertical ? bounds.centerX() : value, vertical ? value : bounds.centerY());
+            sendTouch(down, action, vertical ? crossAxis : value, vertical ? value : crossAxis);
             SystemClock.sleep(16);
         }
     }

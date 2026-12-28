@@ -16,7 +16,6 @@ import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -95,7 +94,6 @@ public final class ReaderTapZonePreview extends FrameLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final GestureDetector pageTapDetector;
     private final ViewTreeObserver.OnPreDrawListener redraw = this::updateChart;
     private final int[] location = new int[2];
     private final Rect visible = new Rect();
@@ -123,18 +121,6 @@ public final class ReaderTapZonePreview extends FrameLayout {
         hintPaint.setShader(new LinearGradient(0f, 0f, 0f, 1f,
             new int[]{Color.TRANSPARENT, 0x1c000000, 0x65000000, 0x6a000000},
             new float[]{0f, .27f, HINT_SCRIM_TEXT_POSITION, 1f}, Shader.TileMode.CLAMP));
-        pageTapDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
-            @Override
-            public boolean onDown(@NonNull MotionEvent event) {
-                return true;
-            }
-
-            @Override
-            public boolean onSingleTapConfirmed(@NonNull MotionEvent event) {
-                if (isPageBackground(event.getX(), event.getY())) performClick();
-                return true;
-            }
-        });
     }
 
     @Override
@@ -194,11 +180,12 @@ public final class ReaderTapZonePreview extends FrameLayout {
         animate().alpha(0f).setDuration(120).withEndAction(onClosed).start();
     }
 
-    @SuppressLint("ClickableViewAccessibility") // The gesture detector calls performClick for confirmed taps.
+    @SuppressLint("ClickableViewAccessibility") // Labels consume taps without acting; the close action remains accessible.
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
-        pageTapDetector.onTouchEvent(event);
-        return true;
+        // Let the reader own the whole gesture from ACTION_DOWN. The preview only owns its chrome.
+        return closing || event.getActionMasked() != MotionEvent.ACTION_DOWN
+            || !isPageBackground(event.getX(), event.getY());
     }
 
     @Override
@@ -234,6 +221,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
     }
 
     private boolean updateChart() {
+        if (closing) return true;
         List<Zone> nextZones = collectZones();
         boolean boundary = nextZones.isEmpty() && atBoundary.getAsBoolean();
         updateCloseHint(nextZones.isEmpty());

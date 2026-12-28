@@ -311,10 +311,13 @@ the attempt budget as if an unfinished reservation had been returned.
   changes the paged swipe axis. The diagram has no visible heading or persistent
   close button.
   The first preview has a brief instruction at the bottom; when there is no
-  page to tap, a text action remains available. A single tap away from the
-  zone labels, system Back, or the accessibility close action dismisses it.
-  Automatic previews return to the reader; a manual preview returns to the
-  same settings position. Preview touches never reach the reader.
+  page to tap, a text action remains available. On the comic, a swipe can turn
+  pages or scroll normally, and a single tap in an active page-turn zone
+  performs the indicated action. Either continues reading and dismisses the
+  preview without reopening settings. Single taps on the comic outside the
+  page-turn zones and preview labels only dismiss it, as do system Back and
+  the accessibility close action. Closing a manual preview without navigating
+  returns to the same settings position.
 - A gallery detail screen preloads the first comments page when network policy
   permits. The comments tab shares that request and its result. The list area
   shows initial loading, empty, unavailable, offline, and error states. Page
