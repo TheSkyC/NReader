@@ -350,6 +350,42 @@ public class AccountAuthenticationIntegrationTest {
         assertNull(AuthStore.activeIdentity(application));
     }
 
+    @Test public void profileLoadsForSameIdentityAreCoalesced() throws Exception {
+        Global.initFromShared(application);
+        Login.initLogin(application);
+        Login.updateUser(null);
+        assertTrue(repository.putAndSelect(session("profile", "access", "refresh"), repository.identityGeneration()));
+        java.util.concurrent.CountDownLatch reached = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            requests.incrementAndGet();
+            reached.countDown();
+            try {
+                if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new java.io.IOException("timeout");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException(exception);
+            }
+            return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK")
+                .body(ResponseBody.create("{\"id\":5,\"username\":\"Profile\"}", null)).build();
+        }).build();
+        java.util.concurrent.CountDownLatch callbacks = new java.util.concurrent.CountDownLatch(2);
+        try {
+            com.theskyc.nreader.loginapi.User.createUser(application, user -> callbacks.countDown());
+            assertTrue(reached.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            com.theskyc.nreader.loginapi.User.createUser(application, user -> callbacks.countDown());
+            release.countDown();
+            assertTrue(callbacks.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(1, requests.get());
+            assertEquals("Profile", Login.getUser().getUsername());
+        } finally {
+            release.countDown();
+            Login.updateUser(null);
+        }
+    }
+
     @Test public void refreshResponseAfterSwitchAwayAndBackIsDiscarded() throws Exception {
         assertTrue(repository.putAndSelect(session("first", "old-access", "old-refresh"), repository.identityGeneration()));
         assertTrue(repository.putAndSelect(session("second", "other-access", "other-refresh"), repository.identityGeneration()));

@@ -14,6 +14,9 @@ import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -22,6 +25,18 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 public class User {
+    private static final class ProfileLoad {
+        final String identity;
+        final long generation;
+        final List<CreateUser> callbacks = new ArrayList<>();
+
+        ProfileLoad(String identity, long generation) {
+            this.identity = identity;
+            this.generation = generation;
+        }
+    }
+
+    private static ProfileLoad activeProfileLoad;
     private final String username;
     private final int id;
     @androidx.annotation.Nullable private final String avatarUrl;
@@ -75,39 +90,77 @@ public class User {
         if (generation < 0) return;
         String identity = AuthStore.activeIdentity(appContext);
         if (identity == null || generation != AuthStore.identityGeneration()) return;
-        Global.getClient(appContext)
-            .newCall(new Request.Builder().url(Utility.getAuthenticatedApiBaseUrl(appContext) + "user")
-                .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(identity,
-                    () -> generation == AuthStore.identityGeneration())).build())
-            .enqueue(new Callback() {
-                @Override
-                public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    LogUtility.w("Unable to load account profile: " + e.getClass().getSimpleName());
-                }
+        final ProfileLoad load;
+        synchronized (User.class) {
+            if (activeProfileLoad != null && activeProfileLoad.generation == generation
+                && activeProfileLoad.identity.equals(identity)) {
+                if (createUser != null) activeProfileLoad.callbacks.add(createUser);
+                return;
+            }
+            load = new ProfileLoad(identity, generation);
+            if (createUser != null) load.callbacks.add(createUser);
+            activeProfileLoad = load;
+        }
 
-                @Override
-                public void onResponse(@NonNull Call call, @NonNull Response response) {
-                    try (Response received = response) {
-                        if (!received.isSuccessful() || received.body() == null) return;
-                        User user = readResponse(received.body());
-                        com.theskyc.nreader.settings.AccountRepository repository =
-                            com.theskyc.nreader.settings.AccountRuntime.repository();
-                        if (repository != null) {
-                            synchronized (repository) {
-                                if (generation != AuthStore.identityGeneration()
-                                    || !repository.updateProfile(identity, repository.identityGeneration(),
-                                        user.id, user.username, user.avatarUrl)) return;
-                            }
-                            AuthStore.notifyAccountProfileChanged();
-                        }
-                        if (Login.updateUserIfCurrent(appContext, identity, generation, user)) {
-                            if (createUser != null) createUser.onCreateUser(user);
-                        }
-                    } catch (IOException | RuntimeException exception) {
-                        LogUtility.w("Unable to read account profile: " + exception.getClass().getSimpleName());
+        try {
+            Global.getClient(appContext)
+                .newCall(new Request.Builder().url(Utility.getAuthenticatedApiBaseUrl(appContext) + "user")
+                    .tag(ApiAuthInterceptor.ExpectedIdentity.class, new ApiAuthInterceptor.ExpectedIdentity(identity,
+                        () -> generation == AuthStore.identityGeneration())).build())
+                .enqueue(new Callback() {
+                    @Override
+                    public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                        finishProfileLoad(load);
+                        LogUtility.w("Unable to load account profile: " + e.getClass().getSimpleName());
                     }
-                }
-            });
+
+                    @Override
+                    public void onResponse(@NonNull Call call, @NonNull Response response) {
+                        User user = null;
+                        boolean updatedLogin = false;
+                        try (Response received = response) {
+                            if (!received.isSuccessful() || received.body() == null) return;
+                            user = readResponse(received.body());
+                            com.theskyc.nreader.settings.AccountRepository repository =
+                                com.theskyc.nreader.settings.AccountRuntime.repository();
+                            if (repository != null) {
+                                synchronized (repository) {
+                                    if (generation != AuthStore.identityGeneration()
+                                        || !repository.updateProfile(identity, repository.identityGeneration(),
+                                            user.id, user.username, user.avatarUrl)) return;
+                                }
+                                AuthStore.notifyAccountProfileChanged();
+                            }
+                            updatedLogin = Login.updateUserIfCurrent(appContext, identity, generation, user);
+                        } catch (IOException | RuntimeException exception) {
+                            LogUtility.w("Unable to read account profile: " + exception.getClass().getSimpleName());
+                        } finally {
+                            List<CreateUser> callbacks = finishProfileLoad(load);
+                            if (updatedLogin && user != null) {
+                                for (CreateUser callback : callbacks) {
+                                    try {
+                                        callback.onCreateUser(user);
+                                    } catch (RuntimeException exception) {
+                                        LogUtility.w("Account profile callback failed: "
+                                            + exception.getClass().getSimpleName());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+        } catch (RuntimeException exception) {
+            finishProfileLoad(load);
+            throw exception;
+        }
+    }
+
+    private static List<CreateUser> finishProfileLoad(@NonNull ProfileLoad load) {
+        synchronized (User.class) {
+            if (activeProfileLoad != load) return Collections.emptyList();
+            activeProfileLoad = null;
+            return new ArrayList<>(load.callbacks);
+        }
     }
 
     public static User readResponse(@NonNull ResponseBody body) throws IOException {
