@@ -977,4 +977,6 @@
     <string name="search_recommendation_added">Sugerencia añadida</string>
     <string name="search_recommendation_duplicate">Esta etiqueta ya está en tus sugerencias personalizadas.</string>
     <string name="search_recommendation_removed">Sugerencia eliminada</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
