@@ -13,7 +13,9 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.Menu;
@@ -206,7 +208,8 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
-            .putBoolean("reader_continuous_vertical", true).commit();
+            .putBoolean("reader_continuous_vertical", true)
+            .putBoolean("instant_page_turn", true).commit();
         Global.initFromShared(application);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
@@ -304,7 +307,9 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
-            .putBoolean("reader_continuous_vertical", true).commit();
+            .putBoolean("reader_continuous_vertical", true)
+            .putBoolean("instant_page_turn", true)
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true).commit();
         Global.initFromShared(application);
         Global.setButtonChangePage(application, true);
         FeedbackCenter.onProcessBackground();
@@ -326,8 +331,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
                 assertNull(FeedbackTestSupport.findText(content, "Reader feedback probe"));
                 assertEquals(children, ((android.view.ViewGroup) content).getChildCount());
                 assertEquals(controlsHidden, (boolean) ReflectionHelpers.getField(activity, "isHidden"));
-                ReflectionHelpers.callInstanceMethod(activity, "handleReaderPageTap",
-                    ReflectionHelpers.ClassParameter.from(float.class, 0.95f));
+                tapContinuousPage(activity, 1, 0.95f);
                 assertEquals(2, navigation.currentPage());
                 assertEquals(controlsHidden, (boolean) ReflectionHelpers.getField(activity, "isHidden"));
             }
@@ -341,7 +345,9 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
-            .putBoolean("reader_continuous_vertical", true).commit();
+            .putBoolean("reader_continuous_vertical", true)
+            .putBoolean("instant_page_turn", true)
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true).commit();
         Global.initFromShared(application);
         Global.setButtonChangePage(application, true);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
@@ -350,16 +356,13 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
                 ZoomActivity activity = controller.get();
                 ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
                 navigation.goToPage(1, false);
-                ReflectionHelpers.callInstanceMethod(activity, "handleReaderPageTap",
-                    ReflectionHelpers.ClassParameter.from(float.class, 0.95f));
+                tapContinuousPage(activity, 1, 0.95f);
                 assertEquals(2, navigation.currentPage());
-                ReflectionHelpers.callInstanceMethod(activity, "handleReaderPageTap",
-                    ReflectionHelpers.ClassParameter.from(float.class, 0.05f));
+                tapContinuousPage(activity, 2, 0.05f);
                 assertEquals(1, navigation.currentPage());
                 Global.setButtonChangePage(application, false);
                 boolean wasHidden = ReflectionHelpers.getField(activity, "isHidden");
-                ReflectionHelpers.callInstanceMethod(activity, "handleReaderPageTap",
-                    ReflectionHelpers.ClassParameter.from(float.class, 0.95f));
+                tapContinuousPage(activity, 1, 0.95f);
                 assertEquals(1, navigation.currentPage());
                 assertEquals(!wasHidden, (boolean) ReflectionHelpers.getField(activity, "isHidden"));
             }
@@ -372,6 +375,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
             .putBoolean("reader_continuous_vertical", true)
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true)
             .putInt("reader_tap_action", 2).commit();
         Global.initFromShared(application);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
@@ -382,12 +386,33 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
                 ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
                 navigation.goToPage(1, false);
                 boolean wasHidden = ReflectionHelpers.getField(activity, "isHidden");
-                ReflectionHelpers.callInstanceMethod(activity, "handleReaderPageTap",
-                    ReflectionHelpers.ClassParameter.from(float.class, 0.95f));
+                tapContinuousPage(activity, 1, 0.95f);
                 assertEquals(1, navigation.currentPage());
                 assertEquals(wasHidden, (boolean) ReflectionHelpers.getField(activity, "isHidden"));
             }
         }
+    }
+
+    private void tapContinuousPage(ZoomActivity activity, int position, float horizontalFraction) {
+        layoutActivity(activity);
+        RecyclerView reader = activity.findViewById(R.id.continuous_reader);
+        RecyclerView.ViewHolder holder = reader.findViewHolderForAdapterPosition(position);
+        assertNotNull(holder);
+        View page = holder.itemView;
+        float x = page.getWidth() * horizontalFraction;
+        float y = page.getHeight() / 2f;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, x, y, 0);
+        try {
+            assertTrue(page.dispatchTouchEvent(down));
+            assertTrue(page.dispatchTouchEvent(up));
+        } finally {
+            down.recycle();
+            up.recycle();
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(ViewConfiguration.getDoubleTapTimeout() + 50L,
+            TimeUnit.MILLISECONDS);
     }
 
     @Test

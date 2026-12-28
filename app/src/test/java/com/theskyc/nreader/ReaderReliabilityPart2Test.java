@@ -244,6 +244,8 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
     public void restoredPageKeepsTapActionsAndZoomDoesNotDisableSwiping() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true).commit();
         Global.initFromShared(application);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();

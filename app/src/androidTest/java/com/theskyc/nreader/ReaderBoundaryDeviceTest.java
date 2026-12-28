@@ -294,6 +294,10 @@ public class ReaderBoundaryDeviceTest {
         assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
         assertPage(2);
 
+        tap(page.centerX(), blank, 0);
+        await(() -> onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
+        assertPage(2);
+
         closeReader();
         launch(false, false, false, 1);
         awaitPagedImage(1);
