@@ -1,6 +1,7 @@
 // NReader modifications by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader.components.reader;
 
+import android.animation.ValueAnimator;
 import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
@@ -10,6 +11,7 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
@@ -18,10 +20,12 @@ import com.theskyc.nreader.components.classes.ReadingPosition;
 import java.util.function.IntConsumer;
 
 public final class ContinuousReaderNavigation implements ReaderNavigation {
+    private static final int MAX_SMOOTH_PAGE_DISTANCE = 3;
     private final RecyclerView recycler;
     private final LinearLayoutManager layout;
     private final IntConsumer onPageChanged;
     private int page;
+    private int scrollTarget = RecyclerView.NO_POSITION;
     @Nullable private ReadingPosition pendingPosition;
     private int lastAppliedHeight = -1;
     private int lastObservedTop = Integer.MIN_VALUE;
@@ -39,6 +43,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         public boolean onInterceptTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 touchActive = true;
+                stopPageScroll();
                 cancelImageResize();
                 if (interruptLayoutPending) anchorVisiblePage();
             }
@@ -53,6 +58,12 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     private final RecyclerView.OnScrollListener scrollListener = new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView view, int state) {
+                if (state == RecyclerView.SCROLL_STATE_IDLE) {
+                    int target = scrollTarget;
+                    scrollTarget = RecyclerView.NO_POSITION;
+                    if (target != RecyclerView.NO_POSITION && isPageVisible(target)) selectVisiblePage(target);
+                }
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) scrollTarget = RecyclerView.NO_POSITION;
                 if (state != RecyclerView.SCROLL_STATE_IDLE) cancelImageResize();
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING || state == RecyclerView.SCROLL_STATE_SETTLING)
                     interruptRestore();
@@ -85,6 +96,10 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         return page;
     }
 
+    public int pageForStep() {
+        return scrollTarget == RecyclerView.NO_POSITION ? page : scrollTarget;
+    }
+
     @Override
     public int pageCount() {
         RecyclerView.Adapter<?> adapter = recycler.getAdapter();
@@ -95,7 +110,49 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     public void goToPage(int requestedPage, boolean smooth) {
         int count = pageCount();
         if (count == 0) return;
-        goToPosition(new ReadingPosition(Math.max(0, Math.min(requestedPage, count - 1)) + 1, 0f));
+        int target = Math.max(0, Math.min(requestedPage, count - 1));
+        if (smooth && canSmoothScrollTo(target)) {
+            stopPageScroll();
+            cancelImageResize();
+            if (interruptLayoutPending || (pendingPosition != null && recycler.isLayoutRequested())) anchorVisiblePage();
+            cancelPendingPosition();
+            if (recycler instanceof ContinuousReaderView) ((ContinuousReaderView) recycler).resetBoundary();
+            LinearSmoothScroller scroller = new LinearSmoothScroller(recycler.getContext()) {
+                @Override
+                protected int getVerticalSnapPreference() {
+                    return SNAP_TO_START;
+                }
+
+                @Override
+                protected void onStop() {
+                    super.onStop();
+                    // An aligned target can finish before the recycler enters the settling state.
+                    if (recycler.getScrollState() == RecyclerView.SCROLL_STATE_IDLE)
+                        scrollTarget = RecyclerView.NO_POSITION;
+                }
+            };
+            scrollTarget = target;
+            scroller.setTargetPosition(target);
+            layout.startSmoothScroll(scroller);
+            return;
+        }
+        goToPosition(new ReadingPosition(target + 1, 0f));
+    }
+
+    private boolean canSmoothScrollTo(int target) {
+        int first = layout.findFirstVisibleItemPosition();
+        if (first == RecyclerView.NO_POSITION || Math.abs(target - pageForStep()) > MAX_SMOOTH_PAGE_DISTANCE
+            || !ValueAnimator.areAnimatorsEnabled() || (pendingPosition != null && pageView(page) == null)) return false;
+        View item = pageView(target);
+        int direction = item == null ? Integer.compare(target, first)
+            : Integer.compare(layout.getDecoratedTop(item), recycler.getPaddingTop());
+        return direction != 0 && recycler.canScrollVertically(direction);
+    }
+
+    private void stopPageScroll() {
+        if (scrollTarget == RecyclerView.NO_POSITION) return;
+        scrollTarget = RecyclerView.NO_POSITION;
+        recycler.stopScroll();
     }
 
     public void goToPosition(@NonNull ReadingPosition position) {
@@ -104,6 +161,8 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         int count = pageCount();
         if (count == 0) return;
         ReadingPosition target = position.clamp(count);
+        scrollTarget = RecyclerView.NO_POSITION;
+        recycler.stopScroll();
         finishInterruptLayout();
         page = target.page - 1;
         cancelPendingPosition();
@@ -171,6 +230,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     }
 
     public void dispose() {
+        stopPageScroll();
         cancelImageResize();
         cancelPendingPosition();
         finishInterruptLayout();
@@ -277,8 +337,12 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         int last = pageCount() - 1;
         if (layout.findLastVisibleItemPosition() == last && !recycler.canScrollVertically(1)
             && (recycler.canScrollVertically(-1) || page == last)) visible = last;
-        if (visible == page) return;
-        page = visible;
+        selectVisiblePage(visible);
+    }
+
+    private void selectVisiblePage(int selectedPage) {
+        if (selectedPage == page) return;
+        page = selectedPage;
         onPageChanged.accept(page);
     }
 

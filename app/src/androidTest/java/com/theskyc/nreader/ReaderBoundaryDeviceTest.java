@@ -67,7 +67,9 @@ public class ReaderBoundaryDeviceTest {
     private Context context;
     private SharedPreferences preferences;
     private String rtlKey;
+    private String instantPageTurnKey;
     private boolean previousRtl;
+    private Boolean previousInstantPageTurn;
     private int previousDirection;
     private Boolean previousTapZonePreviewSeen;
     private File folder;
@@ -81,6 +83,9 @@ public class ReaderBoundaryDeviceTest {
         new DatabaseHelper(context).getWritableDatabase();
         preferences = context.getSharedPreferences("Settings", 0);
         rtlKey = context.getString(R.string.preference_key_use_rtl);
+        instantPageTurnKey = context.getString(R.string.preference_key_instant_page_turn);
+        if (preferences.contains(instantPageTurnKey))
+            previousInstantPageTurn = preferences.getBoolean(instantPageTurnKey, false);
         previousRtl = preferences.getBoolean(rtlKey, false);
         previousDirection = preferences.getInt(DIRECTION_KEY, ViewPager2.ORIENTATION_HORIZONTAL);
         if (preferences.contains(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY)) {
@@ -110,6 +115,8 @@ public class ReaderBoundaryDeviceTest {
                 .putInt(DIRECTION_KEY, previousDirection).remove(MODE_KEY).remove(SPREAD_KEY).remove(TAP_KEY);
             if (previousTapZonePreviewSeen == null) editor.remove(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY);
             else editor.putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, previousTapZonePreviewSeen);
+            if (previousInstantPageTurn == null) editor.remove(instantPageTurnKey);
+            else editor.putBoolean(instantPageTurnKey, previousInstantPageTurn);
             editor.commit();
             Global.initFromShared(context);
         }
@@ -569,6 +576,117 @@ public class ReaderBoundaryDeviceTest {
         } finally {
             screenshot.recycle();
         }
+    }
+
+    @Test
+    public void continuousTapZonesAnimateBothDirectionsAndHonorInstantPageTurning() throws Exception {
+        writePage(1, 900);
+        writePage(2, 900);
+        writePage(3, 100);
+        preferences.edit().putInt(TAP_KEY, 1).putBoolean(instantPageTurnKey, false).commit();
+        launch(true, true, false, 1);
+        ContinuousReaderView reader = activity.findViewById(R.id.continuous_reader);
+        await(() -> pageReady(reader, 0) && continuousPageAtTop(reader, 0));
+        await(() -> onMain(activity::hasWindowFocus));
+
+        int[] movingFrames = {0};
+        instrumentation.runOnMainSync(() -> reader.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                if (dy != 0 && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_SETTLING) movingFrames[0]++;
+            }
+        }));
+        Rect bounds = onMain(() -> visibleBounds(reader));
+        float previous = bounds.left + .1f * bounds.width();
+        float next = bounds.left + .9f * bounds.width();
+
+        tap(next, bounds.centerY(), 0);
+        awaitContinuousPageAtTop(reader, 1);
+        assertPage(2);
+        int forwardFrames = onMain(() -> movingFrames[0]);
+        assertTrue(forwardFrames > 1);
+
+        tap(previous, bounds.centerY(), 0);
+        awaitContinuousPageAtTop(reader, 0);
+        assertPage(1);
+        int animatedFrames = onMain(() -> movingFrames[0]);
+        assertTrue(animatedFrames - forwardFrames > 1);
+
+        preferences.edit().putBoolean(instantPageTurnKey, true).commit();
+        assertTrue(onMain(() -> activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PAGE_DOWN))));
+        assertPage(2);
+        awaitContinuousPageAtTop(reader, 1);
+        assertEquals(animatedFrames, (int) onMain(() -> movingFrames[0]));
+
+        preferences.edit().putBoolean(instantPageTurnKey, false).commit();
+        assertTrue(onMain(() -> activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PAGE_DOWN))));
+        await(() -> pageReady(reader, 2) && onMain(() ->
+            reader.getScrollState() == RecyclerView.SCROLL_STATE_IDLE && !reader.canScrollVertically(1)));
+        assertPage(3);
+        assertTrue(onMain(() -> movingFrames[0] - animatedFrames > 1));
+    }
+
+    private void awaitContinuousPageAtTop(ContinuousReaderView reader, int page) {
+        try {
+            await(() -> continuousPageAtTop(reader, page));
+        } catch (AssertionError error) {
+            throw new AssertionError(onMain(() -> {
+                RecyclerView.LayoutManager layout = reader.getLayoutManager();
+                View target = layout.findViewByPosition(page);
+                return "Page " + (page + 1) + " did not reach the top. Selected page: "
+                    + ((TextView) activity.findViewById(R.id.pages)).getText() + ", target top: "
+                    + (target == null ? "offscreen" : layout.getDecoratedTop(target)) + ", viewport top: "
+                    + reader.getPaddingTop() + ", scroll state: " + reader.getScrollState();
+            }), error);
+        }
+    }
+
+    @Test
+    public void continuousPageTurnsUseThePendingTargetAndStopOnTouch() throws Exception {
+        for (int page = 1; page <= 3; page++) writePage(page, 900);
+        preferences.edit().putBoolean(instantPageTurnKey, false).commit();
+        launch(true, true, false, 1);
+        ContinuousReaderView reader = activity.findViewById(R.id.continuous_reader);
+        await(() -> pageReady(reader, 0) && continuousPageAtTop(reader, 0));
+        await(() -> onMain(activity::hasWindowFocus));
+        instrumentation.runOnMainSync(() -> {
+            activity.changeClosePage(true);
+            activity.changeClosePage(true);
+        });
+        awaitContinuousPageAtTop(reader, 2);
+        assertPage(3);
+
+        boolean[] interrupted = {false};
+        instrumentation.runOnMainSync(() -> reader.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
+                if (dy >= 0 || recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_SETTLING) return;
+                reader.removeOnScrollListener(this);
+                // Dispatch outside the scroll callback, as a new touch would arrive.
+                reader.post(() -> {
+                    long time = SystemClock.uptimeMillis();
+                    for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL}) {
+                        MotionEvent event = MotionEvent.obtain(time, time, action,
+                            reader.getWidth() / 2f, reader.getHeight() / 2f, 0);
+                        reader.dispatchTouchEvent(event);
+                        event.recycle();
+                    }
+                    interrupted[0] = true;
+                });
+            }
+        }));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_PAGE_UP);
+        await(() -> onMain(() -> interrupted[0] && reader.getScrollState() == RecyclerView.SCROLL_STATE_IDLE));
+        assertFalse(continuousPageAtTop(reader, 1));
+        assertFalse(continuousPageAtTop(reader, 2));
+    }
+
+    private boolean continuousPageAtTop(ContinuousReaderView reader, int page) {
+        return onMain(() -> {
+            View item = reader.getLayoutManager().findViewByPosition(page);
+            return reader.getScrollState() == RecyclerView.SCROLL_STATE_IDLE && item != null
+                && reader.getLayoutManager().getDecoratedTop(item) == reader.getPaddingTop();
+        });
     }
 
     @Test

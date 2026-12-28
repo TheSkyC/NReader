@@ -1061,6 +1061,8 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onDestroy() {
         stopAutoScroll();
+        if (readerNavigation instanceof ContinuousReaderNavigation)
+            ((ContinuousReaderNavigation) readerNavigation).dispose();
         if (prefetchQueue != null) prefetchQueue.cancelAll();
         long prefetchedBytes = prefetchByteBudget.consumedBytes();
         long cancelledPrefetchRequests = prefetchQueue == null ? 0 : prefetchQueue.cancelledCount();
@@ -1142,6 +1144,18 @@ public class ZoomActivity extends GeneralActivity {
             location[1] + target.getHeight()).contains(x, y);
     }
 
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (continuousMode && tapZonePreview == null
+            && (keyCode == KeyEvent.KEYCODE_PAGE_UP || keyCode == KeyEvent.KEYCODE_PAGE_DOWN)) {
+            // RecyclerView handles these keys as viewport scrolls before Activity.onKeyDown.
+            if (event.getAction() == KeyEvent.ACTION_DOWN) return handleExternalReaderKey(keyCode, event);
+            if (event.getAction() == KeyEvent.ACTION_UP) return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
@@ -1234,7 +1248,8 @@ public class ZoomActivity extends GeneralActivity {
 
     private void changeLogicalPage(boolean next) {
         stopAutoScroll();
-        int current = readerNavigation.currentPage();
+        int current = continuousMode ? ((ContinuousReaderNavigation) readerNavigation).pageForStep()
+            : readerNavigation.currentPage();
         ReaderBoundary boundary = currentPagedBoundary();
         if (boundary != null) {
             if ((boundary == ReaderBoundary.START) == next) changePage(current);
@@ -1243,7 +1258,8 @@ public class ZoomActivity extends GeneralActivity {
         }
         if (next && current < readerNavigation.pageCount() - 1) changePage(current + 1);
         if (!next && current > 0) changePage(current - 1);
-        if (next && current >= readerNavigation.pageCount() - 1) showCompletionDialog();
+        if (next && current >= readerNavigation.pageCount() - 1
+            && readerNavigation.currentPage() == current) showCompletionDialog();
     }
 
     private void showCompletionDialog() {

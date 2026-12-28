@@ -297,6 +297,11 @@ the attempt budget as if an unfinished reservation had been returned.
   the drag springs back to the content. Fling and automatic scrolling stop at
   the content edges. The last page uses its measured height, and the boundary
   reveal never affects saved page offsets.
+- Continuous reading scrolls to the target page when using tap zones, navigation
+  keys, or a nearby page selection. Instant page turning and the system setting
+  to disable animations both skip the scroll animation. Distant jumps and
+  position restoration go directly to their destination. Touching the comic
+  during a page turn stops the scroll at its current position.
 - New reader sessions open with their controls hidden. Recreation keeps the
   current visibility. A center tap can reveal hidden controls in every mode.
   Continuous auto-scroll starts with the controls hidden. Single taps toggle
