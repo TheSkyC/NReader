@@ -285,6 +285,39 @@ public class ReaderBoundaryDeviceTest {
         assertFalse(previewIsShowing());
     }
 
+    @Test
+    public void directionChangePreviewsSwappedEdgesButNotASwipeAxisChange() {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, true, 2);
+        openReaderSettings();
+        selectDirection(activity.getResources().getStringArray(R.array.scroll_type)[ViewPager2.ORIENTATION_VERTICAL]);
+        await(() -> onMain(activity::isVerticalPageTurn));
+        await(() -> activeNode(R.id.reader_direction_toggle, true) != null);
+        assertFalse(previewIsShowing());
+
+        selectDirection(activity.getString(R.string.reader_continuous_vertical));
+        awaitPreviewDescription(edgeActions(false));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
+        assertPage(2);
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
+
+        openReaderSettings();
+        selectDirection(activity.getResources().getStringArray(R.array.scroll_type)[ViewPager2.ORIENTATION_HORIZONTAL]);
+        awaitPreviewDescription(edgeActions(true));
+        assertPage(2);
+    }
+
+    @Test
+    public void leavingContinuousReadingPreviewsTheNewSpreadPartitions() {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(true, false, false, 2, 1);
+        openReaderSettings();
+        selectDirection(activity.getResources().getStringArray(R.array.scroll_type)[ViewPager2.ORIENTATION_HORIZONTAL]);
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_each_page, edgeActions(false)));
+        assertPage(2);
+    }
+
     private String edgeActions(boolean rtl) {
         return activity.getString(R.string.reader_tap_zone_positions,
             activity.getString(rtl ? R.string.next_page : R.string.prev_page),
@@ -296,15 +329,38 @@ public class ReaderBoundaryDeviceTest {
         return onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null);
     }
 
-    private void openTapZonePreview() {
+    private void selectDirection(String label) {
+        await(() -> {
+            AccessibilityNodeInfo row = activeNode(R.id.reader_direction_toggle, true);
+            return row != null && row.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        });
+        await(() -> {
+            AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
+            if (root == null) return false;
+            for (AccessibilityNodeInfo option : root.findAccessibilityNodeInfosByText(label)) {
+                if (label.contentEquals(option.getText() == null ? "" : option.getText())
+                    && option.isVisibleToUser() && option.isClickable()) {
+                    return option.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                }
+            }
+            return false;
+        });
+    }
+
+    private void openReaderSettings() {
         var automation = instrumentation.getUiAutomation();
         AccessibilityServiceInfo info = automation.getServiceInfo();
         info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         automation.setServiceInfo(info);
         onMain(() -> {
-            activity.toggleReaderControls();
-            return activity.findViewById(R.id.reader_settings).performClick();
+            View settings = activity.findViewById(R.id.reader_settings);
+            if (!settings.isShown()) activity.toggleReaderControls();
+            return settings.performClick();
         });
+    }
+
+    private void openTapZonePreview() {
+        openReaderSettings();
         await(() -> {
             AccessibilityNodeInfo entry = settingsEntry();
             if (entry != null) return entry.performAction(AccessibilityNodeInfo.ACTION_CLICK);

@@ -15,11 +15,19 @@ import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 
+import java.util.function.IntConsumer;
+
 public final class ReaderChoiceDialog {
     private ReaderChoiceDialog() { }
 
     @NonNull
     public static AlertDialog show(@NonNull Context context, @StringRes int title, @NonNull RadioGroup source) {
+        return show(context, title, source, source::check);
+    }
+
+    @NonNull
+    public static AlertDialog show(@NonNull Context context, @StringRes int title, @NonNull RadioGroup source,
+                                   @NonNull IntConsumer onSelection) {
         ScrollView scrollView = new ScrollView(context);
         RadioGroup choices = new RadioGroup(context);
         choices.setOrientation(RadioGroup.VERTICAL);
@@ -43,8 +51,8 @@ public final class ReaderChoiceDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             option.setChecked(original.getId() == source.getCheckedRadioButtonId());
             option.setOnClickListener(view -> {
-                source.check(original.getId());
                 dialog.dismiss();
+                onSelection.accept(original.getId());
             });
         }
         dialog.show();
