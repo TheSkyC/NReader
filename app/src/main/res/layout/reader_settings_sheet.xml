@@ -2,6 +2,7 @@
 <androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/reader_settings_scroll"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:fillViewport="false">
@@ -802,6 +803,13 @@
                 android:minHeight="56dp"
                 android:text="@string/reader_tap_action_none" />
         </RadioGroup>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reader_show_tap_zones"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/reader_show_tap_zones" />
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/reader_volume_turn"
             android:layout_width="match_parent"

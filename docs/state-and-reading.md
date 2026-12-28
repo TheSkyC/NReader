@@ -300,6 +300,11 @@ the attempt budget as if an unfinished reservation had been returned.
   Continuous auto-scroll starts with the controls hidden. Single taps toggle
   them while it runs. Manual movement, zoom, or explicit navigation stops it.
   The standard speed uses the previous fast speed of 220 pixels per second.
+- Show tap zones in the reader's Controls settings opens a preview on the current
+  page. It shows how single taps work with controls hidden and uses the current
+  layout and reading direction. Opening a reader or changing its mode does not
+  display a preview. Closing it returns to the same settings position. Touches in
+  the preview do not reach the reader.
 - A gallery detail screen preloads the first comments page when network policy
   permits. The comments tab shares that request and its result. The list area
   shows initial loading, empty, unavailable, offline, and error states. Page

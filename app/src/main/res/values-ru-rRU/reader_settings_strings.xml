@@ -71,4 +71,13 @@
     <string name="reader_setting_collapse">%1$s. Скрыть параметры</string>
     <string name="reader_preset_summary">Применение набора меняет фильтр, настройки изображения, обрезку и фон.</string>
     <string name="reader_adjustments_reset">Сбросить настройки изображения</string>
+    <string name="reader_show_tap_zones">Показать зоны касания</string>
+    <string name="reader_tap_zone_preview_title">Зоны касания</string>
+    <string name="reader_close_tap_zone_preview">Закрыть предпросмотр</string>
+    <string name="reader_tap_zone_show_controls">Показать элементы управления</string>
+    <string name="reader_tap_zone_inactive_edges">Нажатия по краям ничего не делают.</string>
+    <string name="reader_tap_zone_boundary">Смахните назад к странице, чтобы увидеть её зоны касания.</string>
+    <string name="reader_tap_zone_end">На последней странице «Следующая страница» открывает меню завершения галереи.</string>
+    <string name="reader_tap_zone_positions">Слева: %1$s. В центре: %2$s. Справа: %3$s.</string>
+    <string name="reader_tap_zone_each_page">На каждой видимой странице: %1$s</string>
 </resources>

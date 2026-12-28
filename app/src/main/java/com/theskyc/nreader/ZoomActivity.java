@@ -44,6 +44,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
@@ -53,9 +54,11 @@ import androidx.core.content.FileProvider;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -104,6 +107,8 @@ import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
 import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
+import com.theskyc.nreader.components.reader.ReaderBoundaryView;
+import com.theskyc.nreader.components.reader.ReaderTapZonePreview;
 import com.theskyc.nreader.components.reader.ReaderTapZones;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
 import com.theskyc.nreader.components.views.ZoomFragment;
@@ -126,6 +131,7 @@ import com.google.android.material.slider.Slider;
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -135,7 +141,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 public class ZoomActivity extends GeneralActivity {
+    private static final String TAP_ZONE_PREVIEW_SCROLL = "tapZonePreviewScroll";
+
     private PageActions pageActions;
+    private ReaderTapZonePreview tapZonePreview;
+    private int tapZoneSettingsScroll;
+    private int contentAccessibility;
+    private int contentFocusability;
+    private final OnBackPressedCallback tapZoneBack = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            closeTapZonePreview();
+        }
+    };
 
     @Override
     protected boolean supportsFeedback() {
@@ -362,6 +380,7 @@ public class ZoomActivity extends GeneralActivity {
             finish();
             return;
         }
+        getOnBackPressedDispatcher().addCallback(this, tapZoneBack);
         continuousRotations.restore(savedInstanceState, gallery.getPageCount());
         int requestedPage = savedInstanceState == null
             ? getIntent().getIntExtra(getPackageName() + ".PAGE", 1)
@@ -538,6 +557,12 @@ public class ZoomActivity extends GeneralActivity {
             prefetchQueue = createPrefetchQueue();
             makeNearRequests(actualPage);
             updateReaderPrefetch(actualPage, actualPage);
+        }
+        if (savedInstanceState != null && savedInstanceState.containsKey(TAP_ZONE_PREVIEW_SCROLL)) {
+            int scroll = savedInstanceState.getInt(TAP_ZONE_PREVIEW_SCROLL);
+            mViewPager.post(() -> {
+                if (!isFinishing() && !isDestroyed()) showTapZonePreview(scroll);
+            });
         }
     }
 
@@ -989,6 +1014,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         continuousRotations.save(state);
+        if (tapZonePreview != null) state.putInt(TAP_ZONE_PREVIEW_SCROLL, tapZoneSettingsScroll);
         state.putBoolean(READER_CONTROLS_HIDDEN_STATE, isHidden);
         state.putInt(PENDING_CONTINUOUS_SAVE, pendingContinuousSave);
         if (pendingContinuousSource != null) state.putString(PENDING_CONTINUOUS_SOURCE, pendingContinuousSource.toString());
@@ -1036,7 +1062,7 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (readerStatusOverlay != null) readerStatusOverlay.setModalVisible(!hasFocus);
+        if (readerStatusOverlay != null) readerStatusOverlay.setModalVisible(!hasFocus || tapZonePreview != null);
     }
 
     private void setPageText(int page) {
@@ -1089,6 +1115,7 @@ public class ZoomActivity extends GeneralActivity {
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (tapZonePreview != null) return super.onKeyUp(keyCode, event);
         if (isExternalReaderKey(keyCode)) return true;
         if (Global.volumeOverride()) {
             switch (keyCode) {
@@ -1105,6 +1132,7 @@ public class ZoomActivity extends GeneralActivity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (tapZonePreview != null) return super.onKeyDown(keyCode, event);
         if (handleExternalReaderKey(keyCode, event)) return true;
         if (Global.volumeOverride()) {
             switch (keyCode) {
@@ -1212,7 +1240,21 @@ public class ZoomActivity extends GeneralActivity {
         }
         if (continuousMode) continuousZoomViewport.resetZoom();
         else applyReaderScaleMode();
+        if (tapZonePreview != null && !continuousMode) alignTapPreviewPage();
         if (position != null) ((ContinuousReaderNavigation) readerNavigation).goToPosition(position);
+    }
+
+    private void alignTapPreviewPage() {
+        int item = mViewPager.getCurrentItem();
+        OneShotPreDrawListener.add(mViewPager, () -> {
+            if (tapZonePreview != null && mViewPager.getChildAt(0) instanceof RecyclerView) {
+                RecyclerView pages = (RecyclerView) mViewPager.getChildAt(0);
+                if (pages.getLayoutManager() instanceof LinearLayoutManager) {
+                    // The RTL anchor must be applied against the resized viewport.
+                    ((LinearLayoutManager) pages.getLayoutManager()).scrollToPositionWithOffset(item, 0);
+                }
+            }
+        });
     }
 
     private void changePage(int newPage) {
@@ -1294,6 +1336,10 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private void showReaderSettings() {
+        showReaderSettings(null);
+    }
+
+    private void showReaderSettings(@Nullable Integer restoreScroll) {
         stopAutoScroll();
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         dialog.setContentView(R.layout.reader_settings_sheet);
@@ -1468,8 +1514,94 @@ public class ZoomActivity extends GeneralActivity {
             dialog.dismiss();
             showReaderStatusSettings();
         });
+        NestedScrollView scroll = Objects.requireNonNull(dialog.findViewById(R.id.reader_settings_scroll));
+        View tapZones = Objects.requireNonNull(dialog.findViewById(R.id.reader_show_tap_zones));
+        tapZones.setOnClickListener(ignored -> {
+            int position = scroll.getScrollY();
+            dialog.dismiss();
+            showTapZonePreview(position);
+        });
         configureReaderSettingsSheet(dialog, getWindow().getDecorView());
         dialog.show();
+        if (restoreScroll != null) {
+            OneShotPreDrawListener.add(scroll, () -> {
+                tapZones.requestFocus();
+                scroll.scrollTo(0, restoreScroll);
+                tapZones.requestRectangleOnScreen(new Rect(0, 0, tapZones.getWidth(), tapZones.getHeight()), true);
+            });
+        }
+    }
+
+    private void showTapZonePreview(int scroll) {
+        if (tapZonePreview != null) return;
+        ViewGroup window = findViewById(R.id.reader_window);
+        ViewGroup content = findViewById(R.id.reader_content);
+        tapZoneSettingsScroll = scroll;
+        contentAccessibility = content.getImportantForAccessibility();
+        contentFocusability = content.getDescendantFocusability();
+        content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        content.clearFocus();
+        content.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        tapZonePreview = (ReaderTapZonePreview) getLayoutInflater().inflate(R.layout.reader_tap_zone_preview, window, false);
+        window.addView(tapZonePreview);
+        readerStatusOverlay.setModalVisible(true);
+        renderReaderControls(false);
+        tapZoneBack.setEnabled(true);
+        tapZonePreview.show(ReaderTapZones.regions(effectiveReaderTapAction(), true, false,
+            !continuousMode && Global.useRtl()), this::readerTapTargets, this::isTapZoneBoundary, this::closeTapZonePreview);
+    }
+
+    private void closeTapZonePreview() {
+        if (tapZonePreview == null) return;
+        tapZonePreview.close(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            ViewGroup window = findViewById(R.id.reader_window);
+            window.removeView(tapZonePreview);
+            tapZonePreview = null;
+            tapZoneBack.setEnabled(false);
+            ViewGroup content = findViewById(R.id.reader_content);
+            content.setImportantForAccessibility(contentAccessibility);
+            content.setDescendantFocusability(contentFocusability);
+            renderReaderControls(false);
+            showReaderSettings(tapZoneSettingsScroll);
+        });
+    }
+
+    private List<ReaderTapZonePreview.Target> readerTapTargets() {
+        List<ReaderTapZonePreview.Target> result = new ArrayList<>();
+        if (continuousMode) {
+            boolean lastPage = readerNavigation.currentPage() == readerNavigation.pageCount() - 1;
+            for (int index = 0; index < continuousReader.getChildCount(); index++) {
+                View child = continuousReader.getChildAt(index);
+                if (!(child instanceof ReaderBoundaryView)) {
+                    result.add(new ReaderTapZonePreview.Target(child, continuousReader, lastPage));
+                }
+            }
+        } else if (currentPagedBoundary() == null) {
+            int page = readerNavigation.currentPage();
+            if (doublePageMode) {
+                int count = gallery.getPageCount();
+                int spread = SpreadReaderNavigation.spreadForPage(page, count);
+                addTapTarget(result, SpreadReaderNavigation.firstPageForSpread(spread, count));
+                addTapTarget(result, SpreadReaderNavigation.secondPageForSpread(spread, count));
+            } else addTapTarget(result, page);
+        }
+        return result;
+    }
+
+    private void addTapTarget(List<ReaderTapZonePreview.Target> result, int page) {
+        ZoomFragment fragment = page < 0 ? null : getActualFragment(page);
+        View target = fragment == null ? null : fragment.getTapTarget();
+        if (target != null && target.isShown()) {
+            result.add(new ReaderTapZonePreview.Target(target, target, page == gallery.getPageCount() - 1));
+        }
+    }
+
+    private boolean isTapZoneBoundary() {
+        if (!continuousMode) return currentPagedBoundary() != null;
+        View center = continuousReader.findChildViewUnder(continuousReader.getWidth() / 2f,
+            continuousReader.getHeight() / 2f);
+        return center instanceof ReaderBoundaryView;
     }
 
     static void configureReaderSettingsSheet(@NonNull BottomSheetDialog dialog, @NonNull View readerWindow) {
@@ -2867,15 +2999,16 @@ public class ZoomActivity extends GeneralActivity {
         View toolbarContainer = findViewById(R.id.reader_toolbar_container);
         View controls = findViewById(R.id.master_layout);
         if (!animate) {
-            int visibility = isHidden ? View.GONE : View.VISIBLE;
-            float alpha = isHidden ? 0f : 1f;
+            boolean showControls = !isHidden && tapZonePreview == null;
+            int visibility = showControls ? View.VISIBLE : View.GONE;
+            float alpha = showControls ? 1f : 0f;
             controls.setVisibility(visibility);
             toolbarContainer.setVisibility(visibility);
             view.setVisibility(visibility);
             controls.setAlpha(alpha);
             toolbarContainer.setAlpha(alpha);
             view.setAlpha(alpha);
-            readerStatusOverlay.setControlsVisible(!isHidden);
+            readerStatusOverlay.setControlsVisible(showControls);
             return;
         }
         if (!isHidden && readerStatusOverlay != null) readerStatusOverlay.setControlsVisible(true);

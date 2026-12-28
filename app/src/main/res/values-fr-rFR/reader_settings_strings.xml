@@ -71,4 +71,13 @@
     <string name="reader_setting_collapse">%1$s. Masquer les options</string>
     <string name="reader_preset_summary">Un préréglage modifie le filtre, les réglages, le recadrage et le fond.</string>
     <string name="reader_adjustments_reset">Réinitialiser les réglages de l’image</string>
+    <string name="reader_show_tap_zones">Voir les zones tactiles</string>
+    <string name="reader_tap_zone_preview_title">Aperçu des zones tactiles</string>
+    <string name="reader_close_tap_zone_preview">Fermer l’aperçu</string>
+    <string name="reader_tap_zone_show_controls">Afficher les commandes</string>
+    <string name="reader_tap_zone_inactive_edges">Toucher un bord est sans effet.</string>
+    <string name="reader_tap_zone_boundary">Revenez à une page en balayant l’écran pour voir ses zones tactiles.</string>
+    <string name="reader_tap_zone_end">Sur la dernière page, « Page suivante » ouvre les options de fin de galerie.</string>
+    <string name="reader_tap_zone_positions">Gauche : %1$s. Centre : %2$s. Droite : %3$s.</string>
+    <string name="reader_tap_zone_each_page">Sur chaque page visible : %1$s</string>
 </resources>

@@ -36,5 +36,7 @@ public final class ReaderWindowInsets {
                 displayCutout == null ? Insets.NONE : displayCutout.getWaterfallInsets(),
                 displayCutout == null ? Collections.emptyList() : displayCutout.getBoundingRects());
         }
+        ReaderTapZonePreview tapPreview = root.findViewById(R.id.reader_tap_zone_preview);
+        if (tapPreview != null) tapPreview.setSafeInsets(safe);
     }
 }

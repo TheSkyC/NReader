@@ -71,4 +71,13 @@
     <string name="reader_setting_collapse">%1$s. Nascondi opzioni</string>
     <string name="reader_preset_summary">Un preset modifica filtro, regolazioni, ritaglio e sfondo.</string>
     <string name="reader_adjustments_reset">Reimposta regolazioni immagine</string>
+    <string name="reader_show_tap_zones">Mostra aree di tocco</string>
+    <string name="reader_tap_zone_preview_title">Anteprima delle aree di tocco</string>
+    <string name="reader_close_tap_zone_preview">Chiudi anteprima</string>
+    <string name="reader_tap_zone_show_controls">Mostra controlli</string>
+    <string name="reader_tap_zone_inactive_edges">Toccare i bordi non ha effetto.</string>
+    <string name="reader_tap_zone_boundary">Scorri indietro fino a una pagina per vedere le sue aree di tocco.</string>
+    <string name="reader_tap_zone_end">Nell’ultima pagina, «Pagina successiva» apre le opzioni di fine galleria.</string>
+    <string name="reader_tap_zone_positions">Sinistra: %1$s. Centro: %2$s. Destra: %3$s.</string>
+    <string name="reader_tap_zone_each_page">Su ogni pagina visibile: %1$s</string>
 </resources>

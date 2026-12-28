@@ -71,4 +71,13 @@
     <string name="reader_setting_collapse">%1$s. Ocultar opciones</string>
     <string name="reader_preset_summary">Al aplicar un preajuste, cambian el filtro, los ajustes de imagen, el recorte y el fondo.</string>
     <string name="reader_adjustments_reset">Restablecer ajustes de imagen</string>
+    <string name="reader_show_tap_zones">Ver zonas táctiles</string>
+    <string name="reader_tap_zone_preview_title">Vista previa de las zonas táctiles</string>
+    <string name="reader_close_tap_zone_preview">Cerrar vista previa</string>
+    <string name="reader_tap_zone_show_controls">Mostrar controles</string>
+    <string name="reader_tap_zone_inactive_edges">Tocar los bordes no tiene efecto.</string>
+    <string name="reader_tap_zone_boundary">Desliza para volver a una página y ver sus zonas táctiles.</string>
+    <string name="reader_tap_zone_end">En la última página, «Siguiente página» abre las opciones de fin de galería.</string>
+    <string name="reader_tap_zone_positions">Izquierda: %1$s. Centro: %2$s. Derecha: %3$s.</string>
+    <string name="reader_tap_zone_each_page">En cada página visible: %1$s</string>
 </resources>

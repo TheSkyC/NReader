@@ -71,4 +71,13 @@
     <string name="reader_setting_collapse">%1$s。オプションを非表示</string>
     <string name="reader_preset_summary">プリセットを適用すると、フィルター、画像調整、余白の切り取り、背景が変更されます。</string>
     <string name="reader_adjustments_reset">画像調整をリセット</string>
+    <string name="reader_show_tap_zones">タップ範囲を表示</string>
+    <string name="reader_tap_zone_preview_title">タップ範囲のプレビュー</string>
+    <string name="reader_close_tap_zone_preview">プレビューを閉じる</string>
+    <string name="reader_tap_zone_show_controls">操作ボタンを表示</string>
+    <string name="reader_tap_zone_inactive_edges">左右の端をタップしても何も起きません。</string>
+    <string name="reader_tap_zone_boundary">本文に戻るとタップ範囲を確認できます。</string>
+    <string name="reader_tap_zone_end">最終ページで「次のページ」をタップすると、作品の終了メニューが開きます。</string>
+    <string name="reader_tap_zone_positions">左：%1$s。中央：%2$s。右：%3$s。</string>
+    <string name="reader_tap_zone_each_page">表示中の各ページ：%1$s</string>
 </resources>

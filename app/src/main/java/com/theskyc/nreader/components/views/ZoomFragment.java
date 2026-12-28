@@ -334,6 +334,11 @@ public class ZoomFragment extends Fragment {
         loadImage(Priority.NORMAL, true);
     }
 
+    @Nullable
+    public View getTapTarget() {
+        return photoView;
+    }
+
     public int getPageIndex() {
         return pageIndex;
     }
