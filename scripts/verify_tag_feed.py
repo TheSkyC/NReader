@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import json
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
@@ -16,6 +17,17 @@ def require_filename(directory: Path, names: dict[str, set[str]], name: str) -> 
     if name not in names.get(name.casefold(), ()):
         raise ValueError(f"Missing file with exact name: {directory / name}")
     return directory / name
+
+
+def manifest_data(data: bytes, kind: str, require_signed: bool, public_key) -> bytes:
+    try:
+        envelope = json.loads(data)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        envelope = None
+    is_signed = isinstance(envelope, dict) and envelope.get("schemaVersion") == 2
+    if require_signed or is_signed:
+        return sign_tag_feed.verify_manifest(public_key, kind, data)
+    return data
 
 
 def main(argv=None):
@@ -35,10 +47,9 @@ def main(argv=None):
             names = feed_filename_index(args.catalog_feed)
             pointer = require_filename(args.catalog_feed, names, "manifest.json")
             data = read_bounded(pointer, sign_tag_feed.ENVELOPE_LIMIT if args.signed else catalog_release.MAX_MANIFEST_BYTES)
-            if args.signed:
-                public_key = serialization.load_der_public_key(
-                    base64.b64decode(publish_signed_tag_feeds.PUBLIC_KEY))
-                data = sign_tag_feed.verify_manifest(public_key, "catalog", data)
+            public_key = serialization.load_der_public_key(
+                base64.b64decode(publish_signed_tag_feeds.PUBLIC_KEY))
+            data = manifest_data(data, "catalog", args.signed, public_key)
             manifest = catalog_release.parse_manifest(data)
             require_filename(args.catalog_feed, names, catalog_release.payload_name())
             tags = catalog_release.read_payload(args.catalog_feed, manifest, names)
@@ -51,10 +62,9 @@ def main(argv=None):
             pointer = require_filename(args.translation_feed, names, "manifest.json")
             data = read_bounded(pointer, sign_tag_feed.ENVELOPE_LIMIT if args.signed
                                 else translation_release.MAX_MANIFEST_BYTES)
-            if args.signed:
-                public_key = serialization.load_der_public_key(
-                    base64.b64decode(publish_signed_tag_feeds.PUBLIC_KEY))
-                data = sign_tag_feed.verify_manifest(public_key, "translation", data)
+            public_key = serialization.load_der_public_key(
+                base64.b64decode(publish_signed_tag_feeds.PUBLIC_KEY))
+            data = manifest_data(data, "translation", args.signed, public_key)
             packs = translation_release.parse_manifest(data)
             for locale, descriptor in sorted(packs.items()):
                 try:
