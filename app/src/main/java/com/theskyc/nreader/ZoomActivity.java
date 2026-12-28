@@ -768,7 +768,7 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     public void onDeferredReaderPageResumed(@NonNull ZoomFragment source) {
-        if (readerNavigation != null && isCurrentPagedFragment(source)
+        if (!switchingReaderMode && readerNavigation != null && isCurrentPagedFragment(source)
             && getActualFragment(source.getPageIndex()) == source) {
             source.loadImage(Priority.IMMEDIATE);
         }
@@ -2343,6 +2343,7 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     public void onReaderPageCacheOriginChanged(int page) {
+        if (switchingReaderMode) return;
         updateVisibleWait();
         readerHandler.removeCallbacks(visibleWaitRefresh);
         readerHandler.post(visibleWaitRefresh);
@@ -2752,7 +2753,8 @@ public class ZoomActivity extends GeneralActivity {
             return fragment instanceof DoublePageFragment
                 ? ((DoublePageFragment) fragment).pageFragment(position) : null;
         }
-        return (ZoomFragment) getSupportFragmentManager().findFragmentByTag("f" + position);
+        Fragment fragment = getSupportFragmentManager().findFragmentByTag("f" + position);
+        return fragment instanceof ZoomFragment ? (ZoomFragment) fragment : null;
     }
 
     private void sendImage(boolean withText) {
