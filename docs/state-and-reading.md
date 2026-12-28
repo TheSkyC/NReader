@@ -290,6 +290,8 @@ the attempt budget as if an unfinished reservation had been returned.
   past the first or last page or spread shows the corresponding message, and
   swiping back returns to the adjacent content. Boundary screens do not count
   toward page numbers, previews, bookmarks, or saved reading positions.
+  The selected content loads when its fragment becomes active, even if the
+  pager created the view after selecting its position.
 - Continuous reading displays shorter boundary rows before and after the
   gallery. Automatic scrolling stops at the last image row. The space inside
   the boundary rows is excluded from saved page offsets.

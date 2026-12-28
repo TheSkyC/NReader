@@ -215,6 +215,15 @@ public class ZoomFragment extends Fragment {
         return rootView;
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!loadOnCreate && pageLoadState == ReaderPageLoadState.LOADING
+            && target != null && target.getRequest() == null && getActivity() instanceof ZoomActivity) {
+            ((ZoomActivity) getActivity()).onDeferredReaderPageResumed(this);
+        }
+    }
+
     private void createTarget() {
         target = new ImageViewTarget<Drawable>(photoView) {
 

@@ -767,6 +767,13 @@ public class ZoomActivity extends GeneralActivity {
             || page == SpreadReaderNavigation.secondPageForSpread(spread, gallery.getPageCount());
     }
 
+    public void onDeferredReaderPageResumed(@NonNull ZoomFragment source) {
+        if (readerNavigation != null && isCurrentPagedFragment(source)
+            && getActualFragment(source.getPageIndex()) == source) {
+            source.loadImage(Priority.IMMEDIATE);
+        }
+    }
+
     private void handleReaderPageTap(float horizontalPosition) {
         int action = effectiveReaderTapAction();
         boolean atEdge = horizontalPosition < PAGE_TAP_EDGE || horizontalPosition > 1f - PAGE_TAP_EDGE;
