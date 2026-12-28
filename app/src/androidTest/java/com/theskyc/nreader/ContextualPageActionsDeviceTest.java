@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.SystemClock;
@@ -54,12 +55,18 @@ public class ContextualPageActionsDeviceTest {
     private File exports;
     private File previousExportFolder;
     private boolean previousMask;
+    private Boolean previousTapZonePreviewSeen;
 
     @Before public void setUp() throws Exception {
         instrumentation = InstrumentationRegistry.getInstrumentation();
         context = instrumentation.getTargetContext();
         assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
         new DatabaseHelper(context).getWritableDatabase();
+        SharedPreferences preferences = context.getSharedPreferences("Settings", 0);
+        if (preferences.contains(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY)) {
+            previousTapZonePreviewSeen = preferences.getBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, false);
+        }
+        preferences.edit().putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true).commit();
         Global.initFromShared(context);
         previousMask = DebugImageMask.isEnabled(context);
         DebugImageMask.setEnabled(context, false);
@@ -85,8 +92,11 @@ public class ContextualPageActionsDeviceTest {
         DebugImageMask.setEnabled(context, previousMask);
         Global.SCREENFOLDER = previousExportFolder;
         Queries.ReaderBookmarkTable.deleteForGallery(GALLERY_ID);
-        context.getSharedPreferences("Settings", 0).edit()
-            .remove("reader_mode_" + GALLERY_ID).remove("reader_spread_mode_" + GALLERY_ID).commit();
+        SharedPreferences.Editor editor = context.getSharedPreferences("Settings", 0).edit()
+            .remove("reader_mode_" + GALLERY_ID).remove("reader_spread_mode_" + GALLERY_ID);
+        if (previousTapZonePreviewSeen == null) editor.remove(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY);
+        else editor.putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, previousTapZonePreviewSeen);
+        editor.commit();
         if (folder != null) Global.recursiveDelete(folder);
         if (exports != null) Global.recursiveDelete(exports);
     }

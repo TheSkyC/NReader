@@ -14,6 +14,7 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
@@ -67,6 +68,7 @@ public class ReaderBoundaryDeviceTest {
     private String rtlKey;
     private boolean previousRtl;
     private int previousDirection;
+    private Boolean previousTapZonePreviewSeen;
     private File folder;
     private ZoomActivity activity;
 
@@ -80,6 +82,10 @@ public class ReaderBoundaryDeviceTest {
         rtlKey = context.getString(R.string.preference_key_use_rtl);
         previousRtl = preferences.getBoolean(rtlKey, false);
         previousDirection = preferences.getInt(DIRECTION_KEY, ViewPager2.ORIENTATION_HORIZONTAL);
+        if (preferences.contains(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY)) {
+            previousTapZonePreviewSeen = preferences.getBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, false);
+        }
+        preferences.edit().putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true).commit();
         folder = Files.createTempDirectory(context.getCacheDir().toPath(), "reader-boundary-").toFile();
         Files.write(new File(folder, "." + GALLERY_ID).toPath(), new byte[0]);
         for (int page = 1; page <= 3; page++) writePage(page, 380);
@@ -99,8 +105,11 @@ public class ReaderBoundaryDeviceTest {
     public void tearDown() {
         closeReader();
         if (preferences != null) {
-            preferences.edit().putBoolean(rtlKey, previousRtl).putInt(DIRECTION_KEY, previousDirection)
-                .remove(MODE_KEY).remove(SPREAD_KEY).remove(TAP_KEY).commit();
+            SharedPreferences.Editor editor = preferences.edit().putBoolean(rtlKey, previousRtl)
+                .putInt(DIRECTION_KEY, previousDirection).remove(MODE_KEY).remove(SPREAD_KEY).remove(TAP_KEY);
+            if (previousTapZonePreviewSeen == null) editor.remove(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY);
+            else editor.putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, previousTapZonePreviewSeen);
+            editor.commit();
             Global.initFromShared(context);
         }
         if (folder != null) Global.recursiveDelete(folder);
@@ -244,6 +253,47 @@ public class ReaderBoundaryDeviceTest {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         await(() -> settingsEntry() != null);
         assertPage(2);
+    }
+
+    @Test
+    public void firstReaderPreviewClosesOnAComicTapWithoutChangingPageAndOnlyShowsOnce() {
+        preferences.edit().remove(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY).putInt(TAP_KEY, 1).commit();
+        launch(false, false, false, 2);
+        awaitPreviewDescription(edgeActions(false));
+        awaitPagedImage(2);
+        Rect page = onMain(() -> pageBounds(2));
+        Rect title = onMain(() -> visibleBounds(activity.findViewById(R.id.reader_tap_zone_preview_title)));
+        tap(title.centerX(), title.centerY(), 0);
+        SystemClock.sleep(ViewConfiguration.getDoubleTapTimeout() + 50L);
+        assertTrue(previewIsShowing());
+        float edge = page.left + .9f * page.width();
+        float blank = page.top + .32f * page.height();
+        tap(edge, blank, 700);
+        assertTrue(previewIsShowing());
+        assertPage(2);
+
+        tap(edge, blank, 0);
+        await(() -> !previewIsShowing());
+        assertTrue(onMain(activity::hasWindowFocus));
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
+        assertPage(2);
+
+        closeReader();
+        launch(false, false, false, 1);
+        awaitPagedImage(1);
+        await(() -> onMain(activity::hasWindowFocus));
+        assertFalse(previewIsShowing());
+    }
+
+    private String edgeActions(boolean rtl) {
+        return activity.getString(R.string.reader_tap_zone_positions,
+            activity.getString(rtl ? R.string.next_page : R.string.prev_page),
+            activity.getString(R.string.reader_tap_zone_show_controls),
+            activity.getString(rtl ? R.string.prev_page : R.string.next_page));
+    }
+
+    private boolean previewIsShowing() {
+        return onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null);
     }
 
     private void openTapZonePreview() {
@@ -431,6 +481,20 @@ public class ReaderBoundaryDeviceTest {
         return visibleBounds(fragment instanceof ZoomFragment ? ((ZoomFragment) fragment).getTapTarget() : null);
     }
 
+    private void tap(float x, float y, long holdMillis) {
+        long down = SystemClock.uptimeMillis();
+        sendTouch(down, MotionEvent.ACTION_DOWN, x, y);
+        if (holdMillis > 0) SystemClock.sleep(holdMillis);
+        sendTouch(down, MotionEvent.ACTION_UP, x, y);
+    }
+
+    private void sendTouch(long down, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        instrumentation.sendPointerSync(event);
+        event.recycle();
+    }
+
     private void swipe(View viewport, boolean vertical, boolean positive) {
         Rect bounds = onMain(() -> {
             Rect rect = new Rect();
@@ -443,11 +507,7 @@ public class ReaderBoundaryDeviceTest {
         for (int step = 0; step <= 20; step++) {
             float value = start + step * (positive ? distance : -distance) / 20f;
             int action = step == 0 ? MotionEvent.ACTION_DOWN : step == 20 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE;
-            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
-                vertical ? bounds.centerX() : value, vertical ? value : bounds.centerY(), 0);
-            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-            instrumentation.sendPointerSync(event);
-            event.recycle();
+            sendTouch(down, action, vertical ? bounds.centerX() : value, vertical ? value : bounds.centerY());
             SystemClock.sleep(16);
         }
     }

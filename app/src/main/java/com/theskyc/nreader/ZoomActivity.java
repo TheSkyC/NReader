@@ -35,6 +35,7 @@ import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.widget.ScrollView;
 import android.widget.RadioGroup;
@@ -141,11 +142,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 public class ZoomActivity extends GeneralActivity {
+    static final String TAP_ZONE_PREVIEW_SEEN_KEY = "reader_tap_zone_preview_seen";
     private static final String TAP_ZONE_PREVIEW_SCROLL = "tapZonePreviewScroll";
+    private static final String READING_TAP_ZONE_PREVIEW = "readingTapZonePreview";
 
     private PageActions pageActions;
     private ReaderTapZonePreview tapZonePreview;
-    private int tapZoneSettingsScroll;
+    @Nullable private ViewTreeObserver.OnPreDrawListener pendingTapZonePreview;
+    @Nullable private Integer tapZoneSettingsScroll;
     private int contentAccessibility;
     private int contentFocusability;
     private final OnBackPressedCallback tapZoneBack = new OnBackPressedCallback(false) {
@@ -558,11 +562,15 @@ public class ZoomActivity extends GeneralActivity {
             makeNearRequests(actualPage);
             updateReaderPrefetch(actualPage, actualPage);
         }
-        if (savedInstanceState != null && savedInstanceState.containsKey(TAP_ZONE_PREVIEW_SCROLL)) {
-            int scroll = savedInstanceState.getInt(TAP_ZONE_PREVIEW_SCROLL);
+        if (savedInstanceState != null && (savedInstanceState.containsKey(TAP_ZONE_PREVIEW_SCROLL)
+            || savedInstanceState.getBoolean(READING_TAP_ZONE_PREVIEW))) {
+            Integer scroll = savedInstanceState.containsKey(TAP_ZONE_PREVIEW_SCROLL)
+                ? savedInstanceState.getInt(TAP_ZONE_PREVIEW_SCROLL) : null;
             mViewPager.post(() -> {
                 if (!isFinishing() && !isDestroyed()) showTapZonePreview(scroll);
             });
+        } else if (!preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false)) {
+            showReadingTapZonePreviewWhenReady();
         }
     }
 
@@ -1014,7 +1022,10 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         continuousRotations.save(state);
-        if (tapZonePreview != null) state.putInt(TAP_ZONE_PREVIEW_SCROLL, tapZoneSettingsScroll);
+        if (tapZonePreview != null) {
+            if (tapZoneSettingsScroll == null) state.putBoolean(READING_TAP_ZONE_PREVIEW, true);
+            else state.putInt(TAP_ZONE_PREVIEW_SCROLL, tapZoneSettingsScroll);
+        }
         state.putBoolean(READER_CONTROLS_HIDDEN_STATE, isHidden);
         state.putInt(PENDING_CONTINUOUS_SAVE, pendingContinuousSave);
         if (pendingContinuousSource != null) state.putString(PENDING_CONTINUOUS_SOURCE, pendingContinuousSource.toString());
@@ -1063,6 +1074,7 @@ public class ZoomActivity extends GeneralActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (readerStatusOverlay != null) readerStatusOverlay.setModalVisible(!hasFocus || tapZonePreview != null);
+        if (hasFocus && pendingTapZonePreview != null) findViewById(R.id.reader_window).invalidate();
     }
 
     private void setPageText(int page) {
@@ -1077,7 +1089,7 @@ public class ZoomActivity extends GeneralActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (readerStatusOverlay != null && isReaderViewportTouch(event)) {
+        if (tapZonePreview == null && readerStatusOverlay != null && isReaderViewportTouch(event)) {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN
                 || event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
                 readerStatusOverlay.onInteractionStarted();
@@ -1532,7 +1544,31 @@ public class ZoomActivity extends GeneralActivity {
         }
     }
 
-    private void showTapZonePreview(int scroll) {
+    private void showReadingTapZonePreviewWhenReady() {
+        View window = findViewById(R.id.reader_window);
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        if (pendingTapZonePreview != null) {
+            window.getViewTreeObserver().removeOnPreDrawListener(pendingTapZonePreview);
+        }
+        pendingTapZonePreview = new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                boolean skip = isFinishing() || tapZonePreview != null || !isHidden
+                    || preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false);
+                if (!skip && (!readerResumed || !hasWindowFocus()
+                    || readerTapTargets().stream().noneMatch(ReaderTapZonePreview.Target::isVisible))) return true;
+                window.getViewTreeObserver().removeOnPreDrawListener(this);
+                pendingTapZonePreview = null;
+                if (skip) return true;
+                showTapZonePreview(null);
+                return false;
+            }
+        };
+        window.getViewTreeObserver().addOnPreDrawListener(pendingTapZonePreview);
+        window.invalidate();
+    }
+
+    private void showTapZonePreview(@Nullable Integer scroll) {
         if (tapZonePreview != null) return;
         ViewGroup window = findViewById(R.id.reader_window);
         ViewGroup content = findViewById(R.id.reader_content);
@@ -1549,6 +1585,10 @@ public class ZoomActivity extends GeneralActivity {
         tapZoneBack.setEnabled(true);
         tapZonePreview.show(ReaderTapZones.regions(effectiveReaderTapAction(), true, false,
             !continuousMode && Global.useRtl()), this::readerTapTargets, this::isTapZoneBoundary, this::closeTapZonePreview);
+        SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        if (!preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false)) {
+            preferences.edit().putBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, true).apply();
+        }
     }
 
     private void closeTapZonePreview() {
@@ -1563,7 +1603,8 @@ public class ZoomActivity extends GeneralActivity {
             content.setImportantForAccessibility(contentAccessibility);
             content.setDescendantFocusability(contentFocusability);
             renderReaderControls(false);
-            showReaderSettings(tapZoneSettingsScroll);
+            readerStatusOverlay.setModalVisible(!hasWindowFocus());
+            if (tapZoneSettingsScroll != null) showReaderSettings(tapZoneSettingsScroll);
         });
     }
 

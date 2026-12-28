@@ -13,6 +13,8 @@ import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
@@ -49,6 +51,10 @@ public final class ReaderTapZonePreview extends FrameLayout {
             this.coordinateView = coordinateView;
             this.lastPage = lastPage;
         }
+
+        public boolean isVisible() {
+            return hitView.isShown() && coordinateView.getWidth() > 0 && hitView.getLocalVisibleRect(new Rect());
+        }
     }
 
     private static final class Zone {
@@ -83,6 +89,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final GestureDetector pageTapDetector;
     private final ViewTreeObserver.OnPreDrawListener redraw = this::updateChart;
     private final int[] location = new int[2];
     private final Rect visible = new Rect();
@@ -106,6 +113,18 @@ public final class ReaderTapZonePreview extends FrameLayout {
     public ReaderTapZonePreview(@NonNull Context context, AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
+        pageTapDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(@NonNull MotionEvent event) {
+                return true;
+            }
+
+            @Override
+            public boolean onSingleTapConfirmed(@NonNull MotionEvent event) {
+                if (isPageBackground(event.getX(), event.getY())) performClick();
+                return true;
+            }
+        });
     }
 
     @Override
@@ -139,6 +158,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
         hiddenEdges = regions.get(0).action == ReaderTapZones.Action.NONE;
         View close = findViewById(R.id.reader_close_tap_zone_preview);
         close.setOnClickListener(view -> onClose.run());
+        setOnClickListener(view -> onClose.run());
         setVisibility(VISIBLE);
         close.requestFocus();
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
@@ -163,7 +183,35 @@ public final class ReaderTapZonePreview extends FrameLayout {
     }
 
     @Override
+    public boolean onTouchEvent(@NonNull MotionEvent event) {
+        pageTapDetector.onTouchEvent(event);
+        return true;
+    }
+
+    @Override
+    public boolean performClick() {
+        return !closing && super.performClick();
+    }
+
+    private boolean isPageBackground(float x, float y) {
+        if (contains(title, x, y) || contains(footer, x, y)) return false;
+        for (Label label : labels) {
+            if (x >= label.x && x < label.x + label.width && y >= label.y
+                && y < label.y + label.text.getHeight() + dp(10)) return false;
+        }
+        for (Zone zone : zones) {
+            if (zone.bounds.contains(x, y)) return true;
+        }
+        return false;
+    }
+
+    private static boolean contains(View view, float x, float y) {
+        return x >= view.getLeft() && x < view.getRight() && y >= view.getTop() && y < view.getBottom();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        closing = true;
         getViewTreeObserver().removeOnPreDrawListener(redraw);
         animate().cancel();
         super.onDetachedFromWindow();
