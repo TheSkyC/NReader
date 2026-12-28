@@ -989,4 +989,6 @@
     <string name="search_recommendation_added">تمت إضافة الاقتراح</string>
     <string name="search_recommendation_duplicate">هذا الوسم موجود بالفعل في اقتراحاتك المخصصة.</string>
     <string name="search_recommendation_removed">تمت إزالة الاقتراح</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
