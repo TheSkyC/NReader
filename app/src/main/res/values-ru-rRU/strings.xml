@@ -983,4 +983,6 @@
     <string name="viewer_view_cover">Посмотреть обложку</string>
     <string name="viewer_zoom_in">Увеличить</string>
     <string name="viewer_zoom_out">Уменьшить</string>
+    <string name="reader_boundary_start">Начало галереи</string>
+    <string name="reader_boundary_end">Конец галереи</string>
 </resources>

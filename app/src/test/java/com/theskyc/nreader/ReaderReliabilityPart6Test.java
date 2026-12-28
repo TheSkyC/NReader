@@ -130,7 +130,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
             try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(ZoomActivity.class, readerIntent(application, folder)).setup()) {
                 ZoomActivity activity = controller.get();
                 ViewPager2 pager = activity.findViewById(R.id.container);
-                pager.setCurrentItem(1, false);
+                pager.setCurrentItem(2, false);
                 activity.findViewById(R.id.reader_page_preview).performClick();
                 BottomSheetDialog dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
                 RecyclerView grid = dialog.findViewById(R.id.reader_page_grid);
@@ -147,7 +147,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 assertEquals(activity.getString(R.string.reader_preview_current_page, 2),
                     current.itemView.getContentDescription());
                 third.itemView.performClick();
-                assertEquals(2, pager.getCurrentItem());
+                assertEquals(3, pager.getCurrentItem());
                 assertFalse(dialog.isShowing());
             }
         }
@@ -181,7 +181,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
             database.getWritableDatabase();
             try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(ZoomActivity.class, readerIntent(application, folder)).setup()) {
                 ZoomActivity activity = controller.get();
-                ((ViewPager2) activity.findViewById(R.id.container)).setCurrentItem(1, false);
+                ((ViewPager2) activity.findViewById(R.id.container)).setCurrentItem(2, false);
                 activity.findViewById(R.id.reader_settings).performClick();
                 BottomSheetDialog dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
                 dialog.findViewById(R.id.reader_continuous).performClick();
@@ -192,7 +192,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 navigation.goToPage(2, false);
                 assertEquals(2, navigation.currentPage());
                 dialog.findViewById(R.id.reader_vertical).performClick();
-                assertEquals(2, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
+                assertEquals(3, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
                 assertEquals(View.GONE, activity.findViewById(R.id.continuous_reader).getVisibility());
                 dialog.findViewById(R.id.reader_continuous).performClick();
                 dialog.dismiss();
@@ -208,7 +208,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
                 dialog.findViewById(R.id.reader_horizontal).performClick();
                 dialog.dismiss();
-                assertEquals(1, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
+                assertEquals(2, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
                 ReflectionHelpers.callInstanceMethod(activity, "setContinuousMode",
                     ReflectionHelpers.ClassParameter.from(boolean.class, true));
                 ReflectionHelpers.callInstanceMethod(activity, "changeScrollTypeDialog");
@@ -219,7 +219,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                     Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
                 }
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.container).getVisibility());
-                assertEquals(1, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
+                assertEquals(2, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
             }
         }
     }

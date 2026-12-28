@@ -292,13 +292,13 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
             try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(ZoomActivity.class, readerIntent(application, folder)).setup()) {
                 ZoomActivity activity = controller.get();
                 ViewPager2 pager = activity.findViewById(R.id.container);
-                pager.setCurrentItem(1, false);
+                pager.setCurrentItem(2, false);
                 activity.findViewById(R.id.reader_settings).performClick();
                 BottomSheetDialog dialog = (BottomSheetDialog) ShadowDialog.getLatestDialog();
                 assertNotNull(dialog);
                 dialog.findViewById(R.id.reader_vertical).performClick();
                 assertEquals(ViewPager2.ORIENTATION_VERTICAL, pager.getOrientation());
-                assertEquals(1, pager.getCurrentItem());
+                assertEquals(2, pager.getCurrentItem());
                 dialog.findViewById(R.id.reader_orientation_portrait).performClick();
                 assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.getRequestedOrientation());
                 assertEquals(1, application.getSharedPreferences("Settings", 0)

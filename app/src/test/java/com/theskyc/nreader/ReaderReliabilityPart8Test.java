@@ -153,11 +153,11 @@ public class ReaderReliabilityPart8Test extends ReaderReliabilitySupport {
                 assertEquals(2, saved.page);
                 assertEquals(0.4f, saved.offset, 0.001f);
                 controller.resume();
-                ((ViewPager2) controller.get().findViewById(R.id.container)).setCurrentItem(2, false);
+                ((ViewPager2) controller.get().findViewById(R.id.container)).setCurrentItem(3, false);
                 saved = loadProgress(82127);
                 assertEquals(3, saved.page);
                 assertEquals(0f, saved.offset, 0f);
-                ((ViewPager2) controller.get().findViewById(R.id.container)).setCurrentItem(1, false);
+                ((ViewPager2) controller.get().findViewById(R.id.container)).setCurrentItem(2, false);
                 saved = loadProgress(82127);
                 assertEquals(2, saved.page);
                 assertEquals(0f, saved.offset, 0f);

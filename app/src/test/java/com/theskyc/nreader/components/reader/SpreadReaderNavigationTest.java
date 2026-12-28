@@ -28,7 +28,7 @@ public class SpreadReaderNavigationTest {
         pager.setAdapter(new FragmentStateAdapter(activity) {
             @NonNull
             @Override public Fragment createFragment(int position) { return new Fragment(); }
-            @Override public int getItemCount() { return 2; }
+            @Override public int getItemCount() { return 4; }
         });
         SpreadReaderNavigation navigation = new SpreadReaderNavigation(pager, 3);
         assertEquals(2, navigation.spreadCount());
@@ -37,14 +37,17 @@ public class SpreadReaderNavigationTest {
         assertEquals(1, SpreadReaderNavigation.firstPageForSpread(1, 3));
         assertEquals(2, SpreadReaderNavigation.secondPageForSpread(1, 3));
         navigation.goToPage(2, false);
-        assertEquals(1, pager.getCurrentItem());
+        assertEquals(2, pager.getCurrentItem());
         assertEquals(2, navigation.currentPage());
         assertEquals(3, navigation.pageCount());
+        pager.setCurrentItem(3, false);
+        assertEquals(2, navigation.currentPage());
         navigation.goToPage(1, false);
-        assertEquals(1, pager.getCurrentItem());
+        assertEquals(2, pager.getCurrentItem());
         assertEquals(1, navigation.currentPage());
         navigation.goToPage(0, false);
-        assertEquals(0, pager.getCurrentItem());
+        assertEquals(1, pager.getCurrentItem());
+        pager.setCurrentItem(0, false);
         navigation.selectPage(0);
         assertEquals(0, navigation.currentPage());
     }

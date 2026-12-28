@@ -286,6 +286,10 @@ the attempt budget as if an unfinished reservation had been returned.
   independent.
 - In the paged reader, touching an image during an animated zoom holds its
   current scale and position. Dragging and pinching continue from that point.
+- Paged reading has a boundary screen on either side of the gallery. Swiping
+  past the first or last page or spread shows the corresponding message, and
+  swiping back returns to the adjacent content. Boundary screens do not count
+  toward page numbers, previews, bookmarks, or saved reading positions.
 - New reader sessions open with their controls hidden. Recreation keeps the
   current visibility. A center tap can reveal hidden controls in every mode.
   Continuous auto-scroll starts with the controls hidden. Single taps toggle

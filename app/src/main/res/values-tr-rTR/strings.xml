@@ -977,4 +977,6 @@
     <string name="viewer_view_cover">Kapağı görüntüle</string>
     <string name="viewer_zoom_in">Yakınlaştır</string>
     <string name="viewer_zoom_out">Uzaklaştır</string>
+    <string name="reader_boundary_start">Galeri başlangıcı</string>
+    <string name="reader_boundary_end">Galeri sonu</string>
 </resources>

@@ -18,8 +18,9 @@ public final class SpreadReaderNavigation implements ReaderNavigation {
     @Override
     public int currentPage() {
         if (logicalPageCount == 0) return 0;
-        int first = firstPageForSpread(pager.getCurrentItem(), logicalPageCount);
-        int second = secondPageForSpread(pager.getCurrentItem(), logicalPageCount);
+        int spread = currentSpread();
+        int first = firstPageForSpread(spread, logicalPageCount);
+        int second = secondPageForSpread(spread, logicalPageCount);
         if (selectedPage != first && selectedPage != second) selectedPage = first;
         return Math.min(logicalPageCount - 1, selectedPage);
     }
@@ -34,17 +35,23 @@ public final class SpreadReaderNavigation implements ReaderNavigation {
         if (logicalPageCount == 0) return;
         int clamped = Math.max(0, Math.min(page, logicalPageCount - 1));
         selectedPage = clamped;
-        pager.setCurrentItem(spreadForPage(clamped, logicalPageCount), smooth);
+        int spread = spreadForPage(clamped, logicalPageCount);
+        pager.setCurrentItem(ReaderBoundary.adapterPosition(spread), smooth);
     }
 
     public void selectPage(int page) {
-        int first = firstPageForSpread(pager.getCurrentItem(), logicalPageCount);
-        int second = secondPageForSpread(pager.getCurrentItem(), logicalPageCount);
+        int spread = currentSpread();
+        int first = firstPageForSpread(spread, logicalPageCount);
+        int second = secondPageForSpread(spread, logicalPageCount);
         if (page == first || page == second) selectedPage = page;
     }
 
     public int spreadCount() {
         return spreadCount(logicalPageCount);
+    }
+
+    private int currentSpread() {
+        return ReaderBoundary.contentPosition(pager.getCurrentItem(), spreadCount());
     }
 
     public static int spreadCount(int pageCount) {

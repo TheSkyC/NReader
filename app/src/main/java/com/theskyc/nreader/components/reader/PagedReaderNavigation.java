@@ -14,19 +14,20 @@ public final class PagedReaderNavigation implements ReaderNavigation {
 
     @Override
     public int currentPage() {
-        return pager.getCurrentItem();
+        return ReaderBoundary.contentPosition(pager.getCurrentItem(), pageCount());
     }
 
     @Override
     public int pageCount() {
         RecyclerView.Adapter<?> adapter = pager.getAdapter();
-        return adapter == null ? 0 : adapter.getItemCount();
+        return adapter == null ? 0 : Math.max(0, adapter.getItemCount() - 2);
     }
 
     @Override
     public void goToPage(int page, boolean smooth) {
         int count = pageCount();
         if (count == 0) return;
-        pager.setCurrentItem(Math.max(0, Math.min(page, count - 1)), smooth);
+        int target = Math.max(0, Math.min(page, count - 1));
+        pager.setCurrentItem(ReaderBoundary.adapterPosition(target), smooth);
     }
 }

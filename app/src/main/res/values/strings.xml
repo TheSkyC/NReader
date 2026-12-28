@@ -1125,4 +1125,6 @@
     <string name="search_recommendation_added">Suggestion added</string>
     <string name="search_recommendation_duplicate">This tag is already in your custom suggestions.</string>
     <string name="search_recommendation_removed">Suggestion removed</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>

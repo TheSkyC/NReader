@@ -83,6 +83,8 @@ import com.theskyc.nreader.components.reader.PagedReaderNavigation;
 import com.theskyc.nreader.components.reader.PageActions;
 import com.theskyc.nreader.components.reader.PageActionTarget;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
+import com.theskyc.nreader.components.reader.ReaderBoundary;
+import com.theskyc.nreader.components.reader.ReaderBoundaryFragment;
 import com.theskyc.nreader.components.reader.ContinuousPageAdapter;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousZoomViewport;
@@ -460,6 +462,13 @@ public class ZoomActivity extends GeneralActivity {
             @Override
             public void onPageSelected(int newPage) {
                 if (continuousMode || switchingReaderMode) return;
+                if (currentPagedBoundary() != null) {
+                    visibleWaitTracker.cancel();
+                    visibleWaitTarget = -1;
+                    updateReaderCacheStatusMenu();
+                    invalidateOptionsMenu();
+                    return;
+                }
                 int oldPage = actualPage;
                 actualPage = readerNavigation.currentPage();
                 beginVisibleWait();
@@ -539,6 +548,13 @@ public class ZoomActivity extends GeneralActivity {
     private ReaderNavigation createPagedNavigation() {
         return doublePageMode ? new SpreadReaderNavigation(mViewPager, gallery.getPageCount())
             : new PagedReaderNavigation(mViewPager);
+    }
+
+    @Nullable
+    private ReaderBoundary currentPagedBoundary() {
+        if (continuousMode || mViewPager == null || !(mViewPager.getAdapter() instanceof ReaderPagerAdapter)) return null;
+        ReaderPagerAdapter adapter = (ReaderPagerAdapter) mViewPager.getAdapter();
+        return ReaderBoundary.atPosition(mViewPager.getCurrentItem(), adapter.contentCount());
     }
 
     private void setContinuousMode(boolean enabled) {
@@ -743,7 +759,7 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private boolean isCurrentPagedFragment(@NonNull ZoomFragment source) {
-        if (continuousMode) return false;
+        if (continuousMode || currentPagedBoundary() != null) return false;
         if (!doublePageMode) return source == getActualFragment();
         int spread = SpreadReaderNavigation.spreadForPage(readerNavigation.currentPage(), gallery.getPageCount());
         int page = source.getPageIndex();
@@ -769,7 +785,7 @@ public class ZoomActivity extends GeneralActivity {
         return true;
     }
 
-    private void toggleReaderControls() {
+    public void toggleReaderControls() {
         setReaderControlsHidden(!isHidden);
     }
 
@@ -1150,6 +1166,12 @@ public class ZoomActivity extends GeneralActivity {
     private void changeLogicalPage(boolean next) {
         stopAutoScroll();
         int current = readerNavigation.currentPage();
+        ReaderBoundary boundary = currentPagedBoundary();
+        if (boundary != null) {
+            if ((boundary == ReaderBoundary.START) == next) changePage(current);
+            else if (boundary == ReaderBoundary.END) showCompletionDialog();
+            return;
+        }
         if (next && current < readerNavigation.pageCount() - 1) changePage(current + 1);
         if (!next && current > 0) changePage(current - 1);
         if (next && current >= readerNavigation.pageCount() - 1) showCompletionDialog();
@@ -2019,14 +2041,22 @@ public class ZoomActivity extends GeneralActivity {
             : value == SPREAD_MODE_AUTO ? R.id.reader_spread_auto : R.id.reader_spread_single;
     }
 
-    private void applyReaderBackground() {
+    public int readerBackgroundColor() {
         int color = getReaderBackground() == READER_BACKGROUND_BLACK ? android.R.color.black
             : getReaderBackground() == READER_BACKGROUND_GRAY ? R.color.theme_reader_gray_background
             : getReaderBackground() == READER_BACKGROUND_WHITE ? android.R.color.white
             : R.color.theme_reader_background;
-        int resolved = getColor(color);
+        return getColor(color);
+    }
+
+    private void applyReaderBackground() {
+        int resolved = readerBackgroundColor();
         mViewPager.setBackgroundColor(resolved);
         continuousReader.setBackgroundColor(resolved);
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof ReaderBoundaryFragment)
+                ((ReaderBoundaryFragment) fragment).applyReaderBackground(resolved);
+        }
     }
 
     private void applyReaderScaleMode() {
@@ -2251,6 +2281,7 @@ public class ZoomActivity extends GeneralActivity {
 
     private void beginVisibleWait() {
         if (!readerResumed || switchingReaderMode || readerNavigation == null || gallery == null) return;
+        if (currentPagedBoundary() != null) return;
         int target = currentWaitTarget();
         if (target < 0 || target >= gallery.getPageCount()) return;
         int mode = currentWaitMode();
@@ -2351,7 +2382,7 @@ public class ZoomActivity extends GeneralActivity {
             return holder != null && adapter instanceof ContinuousPageAdapter
                 ? ((ContinuousPageAdapter) adapter).cacheOrigin(holder) : null;
         }
-        ZoomFragment fragment = getActualFragment(page);
+        ZoomFragment fragment = getActualFragment();
         return fragment == null ? null : fragment.getCacheOrigin();
     }
 
@@ -2556,7 +2587,7 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private ZoomFragment getActualFragment() {
-        return getActualFragment(readerNavigation.currentPage());
+        return currentPagedBoundary() == null ? getActualFragment(readerNavigation.currentPage()) : null;
     }
 
     public void showPageActions(View anchor, int page) {
@@ -2878,14 +2909,53 @@ public class ZoomActivity extends GeneralActivity {
         decor.setSystemUiVisibility((isHidden ? hideFlags : showFlags) | appearance);
     }
 
-    public class DoublePagePagerAdapter extends FragmentStateAdapter {
-        public DoublePagePagerAdapter(ZoomActivity activity) {
+    private abstract class ReaderPagerAdapter extends FragmentStateAdapter {
+        private static final long START_ID = Long.MAX_VALUE - 1;
+        private static final long END_ID = Long.MAX_VALUE;
+
+        ReaderPagerAdapter(ZoomActivity activity) {
             super(activity.getSupportFragmentManager(), activity.getLifecycle());
         }
 
         @NonNull
         @Override
-        public Fragment createFragment(int position) {
+        public final Fragment createFragment(int position) {
+            ReaderBoundary boundary = ReaderBoundary.atPosition(position, contentCount());
+            return boundary == null ? createContentFragment(position - 1) : ReaderBoundaryFragment.newInstance(boundary);
+        }
+
+        @Override
+        public final int getItemCount() {
+            return ReaderBoundary.itemCount(contentCount());
+        }
+
+        @Override
+        public final long getItemId(int position) {
+            ReaderBoundary boundary = ReaderBoundary.atPosition(position, contentCount());
+            if (boundary == ReaderBoundary.START) return START_ID;
+            if (boundary == ReaderBoundary.END) return END_ID;
+            return position - 1L;
+        }
+
+        @Override
+        public final boolean containsItem(long itemId) {
+            int count = contentCount();
+            return count > 0 && (itemId == START_ID || itemId == END_ID || itemId >= 0 && itemId < count);
+        }
+
+        abstract int contentCount();
+
+        @NonNull abstract Fragment createContentFragment(int position);
+    }
+
+    public class DoublePagePagerAdapter extends ReaderPagerAdapter {
+        public DoublePagePagerAdapter(ZoomActivity activity) {
+            super(activity);
+        }
+
+        @NonNull
+        @Override
+        Fragment createContentFragment(int position) {
             int firstPage = SpreadReaderNavigation.firstPageForSpread(position, gallery.getPageCount());
             int secondPage = SpreadReaderNavigation.secondPageForSpread(position, gallery.getPageCount());
             return DoublePageFragment.newDeferredInstance(gallery, firstPage, secondPage, directory,
@@ -2894,27 +2964,26 @@ public class ZoomActivity extends GeneralActivity {
         }
 
         @Override
-        public int getItemCount() {
+        int contentCount() {
             return SpreadReaderNavigation.spreadCount(gallery.getPageCount());
         }
     }
 
-    public class SectionsPagerAdapter extends FragmentStateAdapter {
+    public class SectionsPagerAdapter extends ReaderPagerAdapter {
         public SectionsPagerAdapter(ZoomActivity activity) {
-            super(activity.getSupportFragmentManager(), activity.getLifecycle());
-
+            super(activity);
         }
 
         @NonNull
         @Override
-        public Fragment createFragment(int position) {
+        Fragment createContentFragment(int position) {
             return ZoomFragment.newDeferredInstance(gallery, position, directory, readerScaleMode,
                 readerFilterMode, readerAutoCrop, readerBrightness, readerContrast, readerSaturation,
                 readerZoomScale);
         }
 
         @Override
-        public int getItemCount() {
+        int contentCount() {
             return gallery.getPageCount();
         }
     }

@@ -974,4 +974,6 @@
     <string name="search_recommendation_added">已新增推薦標籤</string>
     <string name="search_recommendation_duplicate">這個標籤已在自訂推薦清單中。</string>
     <string name="search_recommendation_removed">已移除推薦標籤</string>
+    <string name="reader_boundary_start">已到開頭</string>
+    <string name="reader_boundary_end">已到結尾</string>
 </resources>

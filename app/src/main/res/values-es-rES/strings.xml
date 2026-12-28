@@ -977,4 +977,6 @@
     <string name="viewer_view_cover">Ver portada</string>
     <string name="viewer_zoom_in">Ampliar</string>
     <string name="viewer_zoom_out">Reducir</string>
+    <string name="reader_boundary_start">Inicio de la galería</string>
+    <string name="reader_boundary_end">Fin de la galería</string>
 </resources>

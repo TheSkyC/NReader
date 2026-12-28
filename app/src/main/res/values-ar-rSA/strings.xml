@@ -989,4 +989,6 @@
     <string name="viewer_view_cover">عرض الغلاف</string>
     <string name="viewer_zoom_in">تكبير</string>
     <string name="viewer_zoom_out">تصغير</string>
+    <string name="reader_boundary_start">بداية المعرض</string>
+    <string name="reader_boundary_end">نهاية المعرض</string>
 </resources>

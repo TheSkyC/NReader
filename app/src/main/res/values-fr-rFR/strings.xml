@@ -977,4 +977,6 @@
     <string name="viewer_view_cover">Afficher la couverture</string>
     <string name="viewer_zoom_in">Zoom avant</string>
     <string name="viewer_zoom_out">Zoom arrière</string>
+    <string name="reader_boundary_start">Début de la galerie</string>
+    <string name="reader_boundary_end">Fin de la galerie</string>
 </resources>

@@ -974,4 +974,6 @@
     <string name="viewer_view_cover">表紙を表示</string>
     <string name="viewer_zoom_in">拡大</string>
     <string name="viewer_zoom_out">縮小</string>
+    <string name="reader_boundary_start">ギャラリーの先頭</string>
+    <string name="reader_boundary_end">ギャラリーの末尾</string>
 </resources>

@@ -121,10 +121,10 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
                 ((EditText) dialog.findViewById(R.id.edit_page)).setText("2");
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 ViewPager2 pager = activity.findViewById(R.id.container);
-                for (int task = 0; task < 100 && pager.getCurrentItem() != 1; task++) {
+                for (int task = 0; task < 100 && pager.getCurrentItem() != 2; task++) {
                     Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
                 }
-                assertEquals(1, pager.getCurrentItem());
+                assertEquals(2, pager.getCurrentItem());
             }
         }
     }
@@ -192,7 +192,7 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.reader_page_preview).getVisibility());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.reader_settings).getVisibility());
                 ViewPager2 pager = activity.findViewById(R.id.container);
-                pager.setCurrentItem(1, false);
+                pager.setCurrentItem(2, false);
                 List<Integer> selected = new ArrayList<>();
                 pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
                     @Override public void onPageSelected(int position) { selected.add(position); }
@@ -203,8 +203,8 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(ViewPager2.ORIENTATION_VERTICAL, pager.getOrientation());
-                assertEquals(1, pager.getCurrentItem());
-                assertFalse(selected.contains(2));
+                assertEquals(2, pager.getCurrentItem());
+                assertFalse(selected.contains(3));
                 assertEquals(ViewPager2.ORIENTATION_VERTICAL,
                     application.getSharedPreferences("Settings", 0).getInt("zoomScrollType", -1));
             }
@@ -349,7 +349,7 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
                 ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
                 assertTrue(navigation instanceof SpreadReaderNavigation);
                 assertEquals(0, navigation.currentPage());
-                assertEquals(2, ((ViewPager2) activity.findViewById(R.id.container)).getAdapter().getItemCount());
+                assertEquals(4, ((ViewPager2) activity.findViewById(R.id.container)).getAdapter().getItemCount());
                 ReflectionHelpers.callInstanceMethod(activity, "setDoublePageMode",
                     ReflectionHelpers.ClassParameter.from(boolean.class, false));
                 navigation = ReflectionHelpers.getField(activity, "readerNavigation");
