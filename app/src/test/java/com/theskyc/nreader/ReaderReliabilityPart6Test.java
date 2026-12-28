@@ -212,6 +212,8 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 assertEquals(2, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
                 ReflectionHelpers.callInstanceMethod(activity, "setContinuousMode",
                     ReflectionHelpers.ClassParameter.from(boolean.class, true));
+                navigation = ReflectionHelpers.getField(activity, "readerNavigation");
+                assertEquals(1, navigation.currentPage());
                 ReflectionHelpers.callInstanceMethod(activity, "changeScrollTypeDialog");
                 AlertDialog direction = (AlertDialog) ShadowDialog.getLatestDialog();
                 direction.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -220,7 +222,8 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                     Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
                 }
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.container).getVisibility());
-                assertEquals(2, ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
+                assertEquals("Returning from the direction dialog preserves the page", 2,
+                    ((ViewPager2) activity.findViewById(R.id.container)).getCurrentItem());
             }
         }
     }

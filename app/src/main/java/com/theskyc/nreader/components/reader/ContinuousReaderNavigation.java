@@ -165,11 +165,9 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         recycler.stopScroll();
         finishInterruptLayout();
         page = target.page - 1;
-        cancelPendingPosition();
-        pendingPosition = target;
         lastAppliedHeight = -1;
         lastObservedTop = Integer.MIN_VALUE;
-        recycler.getViewTreeObserver().addOnGlobalLayoutListener(restoreListener);
+        setPendingPosition(target);
         layout.scrollToPositionWithOffset(page, 0);
         onPageChanged.accept(page);
     }
@@ -366,9 +364,19 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         return status != null && status.getVisibility() == View.GONE && image != null && image.getDrawable() != null;
     }
 
+    private void setPendingPosition(@Nullable ReadingPosition position) {
+        boolean wasPending = pendingPosition != null;
+        pendingPosition = position;
+        boolean isPending = position != null;
+        if (wasPending == isPending) return;
+        if (recycler instanceof ContinuousReaderView)
+            ((ContinuousReaderView) recycler).setRestoringPosition(isPending);
+        ViewTreeObserver observer = recycler.getViewTreeObserver();
+        if (isPending) observer.addOnGlobalLayoutListener(restoreListener);
+        else if (observer.isAlive()) observer.removeOnGlobalLayoutListener(restoreListener);
+    }
+
     private void cancelPendingPosition() {
-        pendingPosition = null;
-        if (recycler.getViewTreeObserver().isAlive())
-            recycler.getViewTreeObserver().removeOnGlobalLayoutListener(restoreListener);
+        setPendingPosition(null);
     }
 }

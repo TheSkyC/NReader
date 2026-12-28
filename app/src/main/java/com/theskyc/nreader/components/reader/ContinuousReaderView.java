@@ -31,6 +31,8 @@ public class ContinuousReaderView extends RecyclerView {
     private int boundaryHeight;
     @Nullable private ReaderBoundaryView boundaryView;
     @Nullable private ReaderBoundary shownBoundary;
+    private boolean layingOut;
+    private boolean restoringPosition;
 
     public ContinuousReaderView(@NonNull Context context, @Nullable AttributeSet attributes) {
         super(context, attributes);
@@ -43,6 +45,14 @@ public class ContinuousReaderView extends RecyclerView {
     @NonNull
     public LinearLayoutManager createLayoutManager() {
         return new LinearLayoutManager(getContext()) {
+            @Override
+            public boolean onRequestChildFocus(@NonNull RecyclerView parent, @NonNull State state,
+                                               @NonNull View child, @Nullable View focused) {
+                // Recovering focus during layout or after a dialog must preserve the reader's anchor.
+                return (restoringPosition && (layingOut || parent.getFocusedChild() == null))
+                    || super.onRequestChildFocus(parent, state, child, focused);
+            }
+
             @Override
             public int scrollVerticallyBy(int dy, @NonNull Recycler recycler, @NonNull State state) {
                 if (!scrollingByTouch || dy == 0 || getItemCount() == 0)
@@ -65,6 +75,20 @@ public class ContinuousReaderView extends RecyclerView {
                 return consumed + offset - oldOffset;
             }
         };
+    }
+
+    void setRestoringPosition(boolean restoringPosition) {
+        this.restoringPosition = restoringPosition;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        layingOut = true;
+        try {
+            super.onLayout(changed, left, top, right, bottom);
+        } finally {
+            layingOut = false;
+        }
     }
 
     @Nullable

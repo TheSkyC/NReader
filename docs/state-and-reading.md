@@ -302,6 +302,9 @@ the attempt budget as if an unfinished reservation had been returned.
   to disable animations both skip the scroll animation. Distant jumps and
   position restoration go directly to their destination. Touching the comic
   during a page turn stops the scroll at its current position.
+- Continuous position restoration keeps the requested page and offset available
+  for saving while the image loads. Automatic focus recovery during layout or
+  after a dialog preserves this position.
 - New reader sessions open with their controls hidden. Recreation keeps the
   current visibility. A center tap can reveal hidden controls in every mode.
   Continuous auto-scroll starts with the controls hidden. Single taps toggle
