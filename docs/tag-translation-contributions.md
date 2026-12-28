@@ -37,14 +37,14 @@ Both channels are public. Leave out account details, personal data, and logs.
 ## Review and publication
 
 Review the pull request for tag identity, terminology, and reuse permissions.
-Review the pull request for tag identity, terminology, and reuse permissions.
 After merge, **Publish Signed Tag Feeds** builds every locale table against the
 current feed, increments a locale revision only when its resulting pack changes,
 validates the catalog and all packs, signs changed manifests, and commits the
 fixed-name payloads and signed manifests. A table-only one-line correction and
 a new locale use the same path. An unchanged run creates no feed commit. Check
 the workflow result before considering the change published; failed validation
-does not update the feed. See the [signed feed publishing procedure](tag-feed-signatures.md).
+does not update the feed. See [tag feed maintenance](tag-feed-maintenance.md)
+for the publishing and recovery procedure.
 
 Keep approved display-name changes in the locale table so they survive future
 builds. Deleting a row restores the source base name, or the canonical name if

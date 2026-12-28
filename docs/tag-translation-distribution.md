@@ -66,54 +66,18 @@ app shows the download size before installing the selected pack. Requests
 are started only from this action and can be cancelled. Import from a file
 and removal of installed packs continue to work offline.
 
-## Preparing a release locally
+The public signed feed is at
+`https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json`.
 
-Use CPython 3.14 with Unicode 16.0 data to validate or stage translation packs.
-The verifier has the same requirement when checking a translation feed; a
-catalog-only verification does not require it.
+## Publication and attribution
 
-If an unpublished development release contains a version 1 pack or aliases that
-collide under Unicode 16, verification or staging its replacement fails. Preserve
-that release directory. Correct and review the affected source
-as described in the contribution workflow, then stage the corrected packs in a
-new development directory. Do not reuse a locale revision for different bytes.
+Use [tag feed maintenance](tag-feed-maintenance.md) for routine publication,
+local staging, and verification. Keep only the current payload for each locale;
+correct a translation by publishing a higher revision. The release tool does
+not drop a locale from the feed. A locally built pack is not published until
+the repository workflow succeeds.
 
-For routine changes, use the merged-table publication path in
-[tag feed maintenance](tag-feed-maintenance.md). For manual recovery or
-inspection, prepare a validated candidate:
-
-```powershell
-python -m scripts.build_tag_translation_release .gradle/zh-Hans-candidate.json `
-  --catalog data/tags.json --output .gradle/translation-feed
-```
-
-Run one publisher at a time. The tool validates each input against the catalog,
-rejects an older revision or reuse of a revision for different bytes, verifies
-all retained packs, writes the fixed locale payloads, and replaces the local
-manifest after staging succeeds. It can accept multiple locale candidates in a
-single invocation. The automatic workflow verifies catalog and translations
-together and signs the public manifests.
-
-The producer and Android feed tests share a small synthetic release fixture.
-The producer regenerates its exact manifest and candidate bytes from a
-proposal; Android verifies the payload digest, installs it, and finds the
-canonical tag through its localized alias.
-
-Release preparation is a packaging and integrity check. It accepts any
-normalized pack, including one made directly by the pack builder. The repository
-workflow is the publication authority; a local pack build alone does not publish.
-
-The repository feed retains only the current payload for each locale. To correct
-a translation, publish a corrected pack at a higher revision for that locale.
-The release tool does not drop a locale from the feed.
-
-The checked-in translation feed is hosted at:
-
-```text
-https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json
-```
-
-The `zh-Hans` pack is maintained by TheSkyC. Revision 2 curates the inherited translations without changing any
+The `zh-Hans` pack is maintained by TheSkyC. Its curation does not change any
 canonical tag ID, type, or query text. Unmatched catalog tags intentionally fall
 back to canonical English names; source attribution and reproduction details are
 recorded in [the zh-Hans source note](tag-translation-zh-Hans.md).
@@ -142,26 +106,3 @@ translation feed against that snapshot as well as the target catalog with
 `scripts.verify_tag_feed --catalog <snapshot> --translation-feed <directory>`.
 A successful check covers that snapshot's IDs, not all older or customized
 devices.
-
-This tool writes local release files. The digest binds bytes to the signed
-manifest, while the signature authenticates the publisher. It does not prevent
-first-install replay. Review source permissions and attribution before
-incorporating contributions; see the signature contract for key and replay
-limitations.
-
-## Verifying a staged copy
-
-Before switching the hosted pointer, check a local copy containing the new
-`manifest.json` and all payloads it references against the target catalog:
-
-```powershell
-python -m scripts.verify_tag_feed --catalog data/tags.json --translation-feed .gradle/staged-translations
-```
-
-If the target catalog is itself staged as a feed, use
-`--catalog-feed .gradle/staged-catalog` in place of `--catalog data/tags.json`.
-The verifier checks exact filename casing, manifest format and limits, payload
-size and digest, locale, revision, pack format, and canonical ID coverage for
-every entry. It lists the validated locales and revisions on success, exits
-nonzero on failure, and writes no files. It does not exercise installation in
-Android or verify approval, freshness, or the hosted HTTP responses.

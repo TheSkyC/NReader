@@ -15,17 +15,28 @@ The documents below cover development and the contracts behind specific features
 
 ## Tags and translations
 
-- [Tag directory and rules](tags.md) — behavior, storage, imports, and backups.
-- [Contributing tag translations](tag-translation-contributions.md)
-- [Tag feed maintenance](tag-feed-maintenance.md) — review, validate, and publish
-  the catalog and locale tables through GitHub Actions.
+Choose the page for the task you want to do:
+
+- **Use tags and language packs:** [Tag directory and rules](tags.md) explains
+  tag behavior, storage, imports, and backups.
+- **Contribute a translation:** [Contributing tag translations](tag-translation-contributions.md)
+  covers the community table and maintainer review.
+- **Maintain or publish the feeds:** [Tag feed maintenance](tag-feed-maintenance.md)
+  is the operational guide for review, validation, publication, and recovery.
+
+### Technical references
+
+These pages describe specific contracts and provenance; they are references,
+not alternate publishing procedures.
+
+- [Catalog distribution](tag-distribution.md) and
+  [translation distribution](tag-translation-distribution.md) — wire formats
+  and client behavior.
+- [Signed feed manifests](tag-feed-signatures.md) — signature and key policy.
+- [Tag format versioning](tag-format-versioning.md) — schema and revision
+  compatibility.
 - [Simplified Chinese translation pack](tag-translation-zh-Hans.md) — sources,
   attribution, curation, and reproduction.
-- [Catalog distribution](tag-distribution.md) and
-  [translation distribution](tag-translation-distribution.md) — feed formats and
-  release procedures.
-- [Signed feeds](tag-feed-signatures.md) and
-  [format versioning](tag-format-versioning.md) — verification and compatibility.
 
 ## Device validation
 

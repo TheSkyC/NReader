@@ -65,32 +65,10 @@ The app build accepts the manifest URL through Gradle property
 An explicit property can override or disable the feed. The client rejects
 unsigned or invalid manifests and never falls back to an unsigned source.
 
-The checked-in **Publish Signed Tag Feeds** workflow validates and publishes
-the catalog and translation feeds together. The catalog manifest URL is:
+Use [tag feed maintenance](tag-feed-maintenance.md) for the workflow and
+recovery procedure; a merged data change is not published until that workflow
+succeeds.
 
-```text
-https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest.json
-```
-
-The workflow builds fixed-name payloads and moves signed manifest pointers in
-the same commit. Translation table changes also trigger publication. An
-unchanged run exits without creating a new commit.
-
-The update workflow summary reports the collection revision and its pull
-request action. After that PR is merged to `main`, the signed-feed workflow
-reports catalog verification, signing, and publication outcomes, including the
-published commit when one was created. A failed stage fails its workflow run;
-configure GitHub Actions notifications for the repository to receive failure
-alerts. A successful PR merge alone does not mean the client feed was published.
-
-## Preparing a release
-
-The automatic review and publication path is documented in
-[tag feed maintenance](tag-feed-maintenance.md). The catalog builder can also
-prepare a local feed for recovery or inspection with
-`python -m scripts.build_tag_catalog --catalog data/tags.json --revision N
---output PATH`. It verifies the payload and writes `catalog.json` before the
-manifest. Do not publish a feed as part of the bundled data PR.
 Both catalog and translation release tools reject existing manifest or payload
 filenames whose casing conflicts with the required name. Correct the filenames
 before retrying, including when staging on a case-insensitive filesystem.
@@ -106,25 +84,6 @@ device, including retained uninstalled packages. After an installation error it
 checks the temporary user for packages that were nevertheless installed and
 attempts to remove them. A forcibly terminated driver cannot run its cleanup;
 check the temporary user and packages manually if the driver is interrupted.
-
-To check a local copy of the staged feed before switching the hosted pointer:
-
-```powershell
-python -m scripts.verify_tag_feed --catalog-feed .gradle/staged-catalog
-```
-
-Give the command a directory containing the intended `manifest.json` and its
-current payload. It checks exact filename casing, manifest format and limits,
-payload size and digest, and the catalog rows. On success it prints the revision
-and row count. Use
-`--translation-feed PATH` to also check every referenced translation pack
-against that exact catalog. The command exits nonzero on failure and never
-modifies the copy. It does not exercise installation in Android, test how a
-host serves the files, or establish publisher authorization or revision freshness.
-
-Android CI runs the release tooling tests and stages and verifies the checked-in
-catalog in a temporary directory on pushes to `main` and pull requests. This
-check does not use feed credentials or publish files.
 
 Retain the current manifest and its payload in the publisher's input
 directory between releases. The tool checks the prior payload against that
