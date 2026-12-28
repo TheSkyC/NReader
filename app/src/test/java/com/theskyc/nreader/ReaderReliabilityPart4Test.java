@@ -45,6 +45,7 @@ import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
+import com.theskyc.nreader.components.reader.ContinuousReaderView;
 import com.theskyc.nreader.components.reader.ReaderPageRotations;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
@@ -148,8 +149,8 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                 ZoomActivity.class, readerIntent(application, folder)).setup().visible()) {
                 ZoomActivity activity = controller.get();
                 layoutActivity(activity);
-                RecyclerView list = activity.findViewById(R.id.continuous_reader);
-                RecyclerView.ViewHolder first = list.findViewHolderForAdapterPosition(0);
+                ContinuousReaderView list = activity.findViewById(R.id.continuous_reader);
+                RecyclerView.ViewHolder first = list.getPageAdapter().findPageHolder(0);
                 assertNotNull(first);
                 assertEquals(activity.getString(R.string.bookmark_page_format, 1), first.itemView.getContentDescription());
                 android.view.accessibility.AccessibilityNodeInfo info = first.itemView.createAccessibilityNodeInfo();

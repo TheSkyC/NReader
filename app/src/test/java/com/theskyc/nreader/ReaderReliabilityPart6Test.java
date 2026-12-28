@@ -45,6 +45,7 @@ import com.theskyc.nreader.async.database.ReaderPrefetchStatsStore;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.reader.ReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
+import com.theskyc.nreader.components.reader.ContinuousReaderView;
 import com.theskyc.nreader.components.reader.ReaderPageRotations;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
@@ -277,8 +278,8 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
             try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(ZoomActivity.class, readerIntent(application, folder)).setup()) {
                 ZoomActivity activity = controller.get();
                 layoutActivity(activity);
-                RecyclerView list = activity.findViewById(R.id.continuous_reader);
-                RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(0);
+                ContinuousReaderView list = activity.findViewById(R.id.continuous_reader);
+                RecyclerView.ViewHolder holder = list.getPageAdapter().findPageHolder(0);
                 assertNotNull(holder);
                 holder.itemView.findViewById(R.id.continuous_page_status).setVisibility(View.GONE);
                 android.widget.ImageView image = holder.itemView.findViewById(R.id.continuous_page_image);
@@ -298,7 +299,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 assertEquals(270, rotations.angle(0));
                 layoutActivity(activity);
                 list = activity.findViewById(R.id.continuous_reader);
-                holder = list.findViewHolderForAdapterPosition(0);
+                holder = list.getPageAdapter().findPageHolder(0);
                 assertNotNull(holder);
                 holder.itemView.findViewById(R.id.continuous_page_status).setVisibility(View.GONE);
                 image = holder.itemView.findViewById(R.id.continuous_page_image);
@@ -346,8 +347,8 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
                 navigation.goToPage(1, false);
                 layoutActivity(activity);
-                RecyclerView list = activity.findViewById(R.id.continuous_reader);
-                RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(1);
+                ContinuousReaderView list = activity.findViewById(R.id.continuous_reader);
+                RecyclerView.ViewHolder holder = list.getPageAdapter().findPageHolder(1);
                 assertNotNull(holder);
                 holder.itemView.findViewById(R.id.continuous_page_status).setVisibility(View.VISIBLE);
                 assertNull(ReflectionHelpers.callInstanceMethod(activity, "continuousPageSource",
@@ -381,7 +382,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
 
                 navigation.goToPage(1, false);
                 layoutActivity(activity);
-                holder = list.findViewHolderForAdapterPosition(1);
+                holder = list.getPageAdapter().findPageHolder(1);
                 assertNotNull(holder);
                 holder.itemView.findViewById(R.id.continuous_page_status).setVisibility(View.GONE);
                 image = holder.itemView.findViewById(R.id.continuous_page_image);

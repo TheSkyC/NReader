@@ -290,6 +290,9 @@ the attempt budget as if an unfinished reservation had been returned.
   past the first or last page or spread shows the corresponding message, and
   swiping back returns to the adjacent content. Boundary screens do not count
   toward page numbers, previews, bookmarks, or saved reading positions.
+- Continuous reading displays shorter boundary rows before and after the
+  gallery. Automatic scrolling stops at the last image row. The space inside
+  the boundary rows is excluded from saved page offsets.
 - New reader sessions open with their controls hidden. Recreation keeps the
   current visibility. A center tap can reveal hidden controls in every mode.
   Continuous auto-scroll starts with the controls hidden. Single taps toggle

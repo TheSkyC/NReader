@@ -247,9 +247,18 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     public void setOnPageLongPress(@Nullable BiConsumer<View, Integer> listener) { onPageLongPress = listener; }
 
     public void retryPage(int page) {
-        if (recycler == null) return;
-        RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(page);
-        if (holder instanceof Holder && holder.getBindingAdapter() == this) retry((Holder) holder, page);
+        RecyclerView.ViewHolder holder = findPageHolder(page);
+        if (holder instanceof Holder) retry((Holder) holder, page);
+    }
+
+    @Nullable
+    public RecyclerView.ViewHolder findPageHolder(int page) {
+        if (recycler == null || page < 0 || page >= getItemCount()) return null;
+        for (int index = 0; index < recycler.getChildCount(); index++) {
+            RecyclerView.ViewHolder holder = recycler.getChildViewHolder(recycler.getChildAt(index));
+            if (holder.getBindingAdapter() == this && holder.getBindingAdapterPosition() == page) return holder;
+        }
+        return null;
     }
 
     public void setImageTransition(@Nullable BiConsumer<View, Runnable> transition,
@@ -569,8 +578,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
     }
 
     void updateViewportHeight(int height) {
-        if (recycler == null || getItemCount() == 0) return;
-        RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(getItemCount() - 1);
+        RecyclerView.ViewHolder holder = findPageHolder(getItemCount() - 1);
         if (holder != null && holder.itemView.getMinimumHeight() != height) {
             holder.itemView.setMinimumHeight(height);
             holder.itemView.requestLayout();

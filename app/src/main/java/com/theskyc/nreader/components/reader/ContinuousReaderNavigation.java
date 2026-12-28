@@ -88,7 +88,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     @Override
     public int pageCount() {
         RecyclerView.Adapter<?> adapter = recycler.getAdapter();
-        return adapter == null ? 0 : adapter.getItemCount();
+        return adapter == null ? 0 : adapter.getItemCount() - (hasBoundaries() ? 2 : 0);
     }
 
     @Override
@@ -110,26 +110,76 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         lastAppliedHeight = -1;
         lastObservedTop = Integer.MIN_VALUE;
         recycler.getViewTreeObserver().addOnGlobalLayoutListener(restoreListener);
-        layout.scrollToPositionWithOffset(page, 0);
+        layout.scrollToPositionWithOffset(adapterPosition(page), 0);
         onPageChanged.accept(page);
     }
 
     @Nullable
     public ReadingPosition currentPosition() {
         if (pendingPosition != null) return pendingPosition;
-        View item = layout.findViewByPosition(page);
+        View item = pageView(page);
         if (!isLoaded(item)) return null;
-        float offset = Math.max(0, recycler.getPaddingTop() - item.getTop()) / (float) item.getHeight();
-        return new ReadingPosition(page + 1, offset);
+        int offset = contentOffset(item, recycler.getPaddingTop() - item.getTop());
+        return new ReadingPosition(page + 1, offset / (float) item.getHeight());
     }
 
     public boolean isPositionRestored() {
         if (pendingPosition == null) return true;
-        View item = layout.findViewByPosition(page);
+        View item = pageView(page);
         if (!isLoaded(item) || recycler.isLayoutRequested()) return false;
-        int desiredTop = recycler.getPaddingTop() - Math.round(item.getHeight() * pendingPosition.offset);
+        int desiredTop = recycler.getPaddingTop() - contentOffset(item, Math.round(item.getHeight() * pendingPosition.offset));
         return item.getTop() == desiredTop
             || lastAppliedHeight == item.getHeight() && lastObservedTop == item.getTop();
+    }
+
+    @Nullable
+    public View firstVisiblePageView() {
+        int first = layout.findFirstVisibleItemPosition();
+        if (first == RecyclerView.NO_POSITION) return null;
+        return pageView(logicalPage(first));
+    }
+
+    public boolean isPageVisible(int logicalPage) {
+        int position = adapterPosition(logicalPage);
+        int first = layout.findFirstVisibleItemPosition();
+        return first != RecyclerView.NO_POSITION && first <= position && position <= layout.findLastVisibleItemPosition();
+    }
+
+    public int forwardContentScrollRemaining() {
+        if (!recycler.canScrollVertically(1) || pageCount() == 0) return 0;
+        int last = adapterPosition(pageCount() - 1);
+        View item = layout.findViewByPosition(last);
+        if (item != null) return Math.max(0, layout.getDecoratedBottom(item) - viewportBottom());
+        return layout.findFirstVisibleItemPosition() > last ? 0 : Integer.MAX_VALUE;
+    }
+
+    private int viewportBottom() {
+        return recycler.getHeight() - recycler.getPaddingBottom();
+    }
+
+    private int contentOffset(@NonNull View item, int offset) {
+        if (hasBoundaries() && page == pageCount() - 1) {
+            int viewportHeight = viewportBottom() - recycler.getPaddingTop();
+            offset = Math.min(offset, item.getHeight() - viewportHeight);
+        }
+        return Math.max(0, offset);
+    }
+
+    private int adapterPosition(int logicalPage) {
+        return hasBoundaries() ? ReaderBoundary.adapterPosition(logicalPage) : logicalPage;
+    }
+
+    private int logicalPage(int adapterPosition) {
+        return hasBoundaries() ? ReaderBoundary.contentPosition(adapterPosition, pageCount()) : adapterPosition;
+    }
+
+    private boolean hasBoundaries() {
+        return recycler instanceof ContinuousReaderView && ((ContinuousReaderView) recycler).hasBoundaryItems();
+    }
+
+    @Nullable
+    private View pageView(int logicalPage) {
+        return layout.findViewByPosition(adapterPosition(logicalPage));
     }
 
     public void dispose() {
@@ -229,28 +279,30 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
 
     private boolean isPendingUnloadedPageTouch(@NonNull MotionEvent event) {
         if (pendingPosition == null) return false;
-        View item = layout.findViewByPosition(page);
+        View item = pageView(page);
         return item != null && !isLoaded(item) && recycler.findChildViewUnder(event.getX(), event.getY()) == item;
     }
 
     private void updateVisiblePage() {
         int visible = layout.findFirstVisibleItemPosition();
-        if (visible != RecyclerView.NO_POSITION && visible != page) {
-            page = visible;
-            onPageChanged.accept(page);
-        }
+        if (visible == RecyclerView.NO_POSITION) return;
+        int logicalPage = logicalPage(visible);
+        if (logicalPage == page) return;
+        page = logicalPage;
+        onPageChanged.accept(page);
     }
 
     private void applyPendingPosition() {
         if (pendingPosition == null) return;
-        View item = layout.findViewByPosition(page);
+        View item = pageView(page);
         if (!isLoaded(item)) return;
-        int desiredTop = recycler.getPaddingTop() - Math.round(item.getHeight() * pendingPosition.offset);
+        int offset = contentOffset(item, Math.round(item.getHeight() * pendingPosition.offset));
+        int desiredTop = recycler.getPaddingTop() - offset;
         if (lastAppliedHeight == item.getHeight() && lastObservedTop == item.getTop()) return;
         lastAppliedHeight = item.getHeight();
         lastObservedTop = item.getTop();
         if (lastObservedTop == desiredTop) return;
-        layout.scrollToPositionWithOffset(page, -Math.round(lastAppliedHeight * pendingPosition.offset));
+        layout.scrollToPositionWithOffset(adapterPosition(page), -offset);
     }
 
     private boolean isLoaded(@Nullable View item) {

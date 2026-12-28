@@ -145,8 +145,8 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
     }
 
     private void cancelPendingPageTaps() {
-        Adapter<?> adapter = getAdapter();
-        if (adapter instanceof ContinuousPageAdapter) ((ContinuousPageAdapter) adapter).cancelPendingPageTaps();
+        ContinuousPageAdapter adapter = getPageAdapter();
+        if (adapter != null) adapter.cancelPendingPageTaps();
     }
 
     public void setOnManualGestureListener(@Nullable Runnable listener) {
@@ -331,6 +331,7 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
     }
 
     private void applyContentState(@NonNull View child) {
+        if (child instanceof ReaderBoundaryView) return;
         ViewGroup.LayoutParams params = child.getLayoutParams();
         if (params == null) return;
         int targetWidth = contentWidth > 0 ? contentWidth : ViewGroup.LayoutParams.MATCH_PARENT;

@@ -87,6 +87,7 @@ import com.theskyc.nreader.components.reader.ReaderBoundary;
 import com.theskyc.nreader.components.reader.ReaderBoundaryFragment;
 import com.theskyc.nreader.components.reader.ContinuousPageAdapter;
 import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
+import com.theskyc.nreader.components.reader.ContinuousReaderView;
 import com.theskyc.nreader.components.reader.ContinuousZoomViewport;
 import com.theskyc.nreader.components.reader.ReaderChoiceDialog;
 import com.theskyc.nreader.components.reader.ReaderPageExport;
@@ -222,7 +223,7 @@ public class ZoomActivity extends GeneralActivity {
     private boolean initializingPager = true;
     private boolean isHidden = true;
     private ViewPager2 mViewPager;
-    private RecyclerView continuousReader;
+    private ContinuousReaderView continuousReader;
     private ContinuousZoomViewport continuousZoomViewport;
     private boolean continuousMode;
     private boolean doublePageMode;
@@ -318,11 +319,10 @@ public class ZoomActivity extends GeneralActivity {
             float pixels = AUTO_SCROLL_SPEEDS[autoScrollSpeedIndex] * elapsed / 1000f + autoScrollRemainder;
             int distance = (int) pixels;
             autoScrollRemainder = pixels - distance;
-            int before = continuousReader.computeVerticalScrollOffset();
-            if (distance > 0) continuousReader.scrollBy(0, distance);
-            int after = continuousReader.computeVerticalScrollOffset();
-            if ((after == before && !continuousReader.canScrollVertically(1))
-                || !continuousReader.canScrollVertically(1)) {
+            ContinuousReaderNavigation navigation = (ContinuousReaderNavigation) readerNavigation;
+            int remaining = navigation.forwardContentScrollRemaining();
+            if (distance > 0 && remaining > 0) continuousReader.scrollBy(0, Math.min(distance, remaining));
+            if (navigation.forwardContentScrollRemaining() == 0) {
                 stopAutoScroll();
                 return;
             }
@@ -588,7 +588,7 @@ public class ZoomActivity extends GeneralActivity {
                 beginVisibleWait();
                 updateVisibleWait();
             });
-            continuousReader.setAdapter(adapter);
+            continuousReader.setPages(adapter, this::toggleReaderControls);
             readerNavigation = new ContinuousReaderNavigation(continuousReader, layout, page, this::onContinuousPageChanged);
             continuousReader.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
@@ -896,9 +896,8 @@ public class ZoomActivity extends GeneralActivity {
         if (previousPolicy != Global.DataUsageType.NONE || currentPolicy == Global.DataUsageType.NONE
             || Global.getDownloadPolicy() == Global.DataUsageType.NONE || readerNavigation == null) return;
         if (continuousMode) {
-            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-            if (adapter instanceof ContinuousPageAdapter)
-                ((ContinuousPageAdapter) adapter).retryAttachedCacheOnlyRequests();
+            ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+            if (adapter != null) adapter.retryAttachedCacheOnlyRequests();
         } else {
             int[] range = visiblePageRange(readerNavigation.currentPage());
             for (int page = range[0]; page <= range[1]; page++) {
@@ -945,8 +944,8 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private void setContinuousTilesActive(boolean active) {
-        RecyclerView.Adapter<?> adapter = continuousReader == null ? null : continuousReader.getAdapter();
-        if (adapter instanceof ContinuousPageAdapter) ((ContinuousPageAdapter) adapter).setTilesActive(active);
+        ContinuousPageAdapter adapter = continuousReader == null ? null : continuousReader.getPageAdapter();
+        if (adapter != null) adapter.setTilesActive(active);
     }
 
     @Override
@@ -2052,7 +2051,7 @@ public class ZoomActivity extends GeneralActivity {
     private void applyReaderBackground() {
         int resolved = readerBackgroundColor();
         mViewPager.setBackgroundColor(resolved);
-        continuousReader.setBackgroundColor(resolved);
+        continuousReader.applyReaderBackground(resolved);
         for (Fragment fragment : getSupportFragmentManager().getFragments()) {
             if (fragment instanceof ReaderBoundaryFragment)
                 ((ReaderBoundaryFragment) fragment).applyReaderBackground(resolved);
@@ -2068,9 +2067,8 @@ public class ZoomActivity extends GeneralActivity {
 
     private void applyReaderFilterMode() {
         if (continuousMode) {
-            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-            if (adapter instanceof ContinuousPageAdapter)
-                ((ContinuousPageAdapter) adapter).setFilterMode(readerFilterMode);
+            ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+            if (adapter != null) adapter.setFilterMode(readerFilterMode);
             return;
         }
         for (Fragment fragment : getSupportFragmentManager().getFragments()) {
@@ -2084,9 +2082,8 @@ public class ZoomActivity extends GeneralActivity {
 
     private void applyReaderAutoCrop() {
         if (continuousMode) {
-            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-            if (adapter instanceof ContinuousPageAdapter)
-                ((ContinuousPageAdapter) adapter).setAutoCrop(readerAutoCrop);
+            ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+            if (adapter != null) adapter.setAutoCrop(readerAutoCrop);
             return;
         }
         for (Fragment fragment : getSupportFragmentManager().getFragments()) {
@@ -2100,11 +2097,8 @@ public class ZoomActivity extends GeneralActivity {
 
     private void applyReaderAdjustments() {
         if (continuousMode) {
-            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-            if (adapter instanceof ContinuousPageAdapter) {
-                ((ContinuousPageAdapter) adapter).setAdjustments(
-                    readerBrightness, readerContrast, readerSaturation);
-            }
+            ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+            if (adapter != null) adapter.setAdjustments(readerBrightness, readerContrast, readerSaturation);
             return;
         }
         for (Fragment fragment : getSupportFragmentManager().getFragments()) {
@@ -2124,18 +2118,15 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private AutoScrollPageState autoScrollPageState() {
-        RecyclerView.LayoutManager manager = continuousReader.getLayoutManager();
-        if (!(manager instanceof LinearLayoutManager)) return AutoScrollPageState.ERROR;
-        LinearLayoutManager layout = (LinearLayoutManager) manager;
-        int first = layout.findFirstVisibleItemPosition();
-        View page = first == RecyclerView.NO_POSITION ? null : layout.findViewByPosition(first);
+        if (!(readerNavigation instanceof ContinuousReaderNavigation)) return AutoScrollPageState.ERROR;
+        ContinuousReaderNavigation navigation = (ContinuousReaderNavigation) readerNavigation;
+        View page = navigation.firstVisiblePageView();
         if (page == null) return AutoScrollPageState.WAITING;
         View status = page.findViewById(R.id.continuous_page_status);
         android.widget.ImageView image = page.findViewById(R.id.continuous_page_image);
         if (status == null || image == null) return AutoScrollPageState.ERROR;
         if (status.getVisibility() == View.GONE && image.getDrawable() != null) {
-            return readerNavigation instanceof ContinuousReaderNavigation
-                && !((ContinuousReaderNavigation) readerNavigation).isPositionRestored()
+            return !navigation.isPositionRestored()
                 ? AutoScrollPageState.WAITING : AutoScrollPageState.READY;
         }
         View error = page.findViewById(R.id.continuous_page_error);
@@ -2146,8 +2137,8 @@ public class ZoomActivity extends GeneralActivity {
     private void startAutoScroll() {
         if (!continuousMode || autoScrolling) return;
         AutoScrollPageState state = autoScrollPageState();
-        if (state == AutoScrollPageState.ERROR
-            || state == AutoScrollPageState.READY && !continuousReader.canScrollVertically(1)) return;
+        if (state == AutoScrollPageState.ERROR || state == AutoScrollPageState.READY
+            && ((ContinuousReaderNavigation) readerNavigation).forwardContentScrollRemaining() == 0) return;
         autoScrolling = true;
         autoScrollLastFrame = 0;
         autoScrollRemainder = 0f;
@@ -2208,6 +2199,12 @@ public class ZoomActivity extends GeneralActivity {
         // Inflate the menu; this adds items to the action bar if it is present.
         getMenuInflater().inflate(R.menu.menu_zoom, menu);
         Utility.tintMenu(this, menu);
+        if (currentPagedBoundary() != null) {
+            menu.findItem(R.id.save_page).setVisible(false);
+            menu.findItem(R.id.share).setVisible(false);
+            menu.findItem(R.id.rotate).setVisible(false);
+            menu.findItem(R.id.bookmark).setVisible(false);
+        }
         updateBookmarkMenu(menu.findItem(R.id.bookmark));
         updateSavedPositionMenu(menu.findItem(R.id.jump_saved_position));
         updateReaderCacheStatusMenu(menu.findItem(R.id.reader_cache_status));
@@ -2312,21 +2309,14 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private boolean isContinuousPageVisible(int page) {
-        RecyclerView.LayoutManager manager = continuousReader.getLayoutManager();
-        if (!(manager instanceof LinearLayoutManager)) return false;
-        LinearLayoutManager layout = (LinearLayoutManager) manager;
-        int first = layout.findFirstVisibleItemPosition();
-        int last = layout.findLastVisibleItemPosition();
-        return first != RecyclerView.NO_POSITION && page >= first && page <= last
-            && continuousReader.findViewHolderForAdapterPosition(page) != null;
+        return ((ContinuousReaderNavigation) readerNavigation).isPageVisible(page);
     }
 
     private ReaderPageLoadState currentVisiblePageState(int page, int mode) {
         if (mode == 2) {
-            RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);
-            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-            return holder != null && adapter instanceof ContinuousPageAdapter
-                ? ((ContinuousPageAdapter) adapter).pageLoadState(holder) : ReaderPageLoadState.LOADING;
+            ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+            RecyclerView.ViewHolder holder = adapter == null ? null : adapter.findPageHolder(page);
+            return holder == null ? ReaderPageLoadState.LOADING : adapter.pageLoadState(holder);
         }
         ReaderPageLoadState first = pagedLoadState(page);
         if (mode != 1) return first;
@@ -2377,10 +2367,9 @@ public class ZoomActivity extends GeneralActivity {
         int page = readerNavigation.currentPage();
         if (page < 0 || page >= gallery.getPageCount()) return null;
         if (continuousMode) {
-            RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);
-            RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-            return holder != null && adapter instanceof ContinuousPageAdapter
-                ? ((ContinuousPageAdapter) adapter).cacheOrigin(holder) : null;
+            ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+            RecyclerView.ViewHolder holder = adapter == null ? null : adapter.findPageHolder(page);
+            return holder == null ? null : adapter.cacheOrigin(holder);
         }
         ZoomFragment fragment = getActualFragment();
         return fragment == null ? null : fragment.getCacheOrigin();
@@ -2471,11 +2460,10 @@ public class ZoomActivity extends GeneralActivity {
         } else if (id == R.id.rotate) {
             if (continuousMode) {
                 int page = readerNavigation.currentPage();
-                RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);
-                RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
+                ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+                RecyclerView.ViewHolder holder = adapter == null ? null : adapter.findPageHolder(page);
                 ReadingPosition position = currentPosition();
-                if (holder == null || position == null || !(adapter instanceof ContinuousPageAdapter)
-                    || !((ContinuousPageAdapter) adapter).rotate(holder)) showPageUnavailable();
+                if (holder == null || position == null || !adapter.rotate(holder)) showPageUnavailable();
                 else ((ContinuousReaderNavigation) readerNavigation).goToPosition(position);
             } else {
                 ZoomFragment fragment = getActualFragment();
@@ -2595,8 +2583,8 @@ public class ZoomActivity extends GeneralActivity {
         stopAutoScroll();
         File localSource = directory == null ? null : directory.getPage(page + 1);
         if (directory != null) {
-            if (continuousMode && continuousReader.getAdapter() instanceof ContinuousPageAdapter)
-                localSource = ((ContinuousPageAdapter) continuousReader.getAdapter()).localPageSource(page);
+            ContinuousPageAdapter adapter = continuousMode ? continuousReader.getPageAdapter() : null;
+            if (adapter != null) localSource = adapter.localPageSource(page);
             else {
                 ZoomFragment fragment = getActualFragment(page);
                 if (fragment != null) localSource = fragment.getLocalPageSource();
@@ -2610,10 +2598,9 @@ public class ZoomActivity extends GeneralActivity {
                 @Override public boolean rotate(int selected) {
                     if (state(selected) != ReaderPageLoadState.READY) return false;
                     if (continuousMode) {
-                        RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(selected - 1);
-                        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-                        return holder != null && adapter instanceof ContinuousPageAdapter
-                            && ((ContinuousPageAdapter) adapter).rotate(holder);
+                        ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+                        RecyclerView.ViewHolder holder = adapter == null ? null : adapter.findPageHolder(selected - 1);
+                        return holder != null && adapter.rotate(holder);
                     }
                     ZoomFragment fragment = getActualFragment(selected - 1);
                     if (fragment == null) return false;
@@ -2622,8 +2609,8 @@ public class ZoomActivity extends GeneralActivity {
                 }
                 @Override public void retry(int selected) {
                     if (continuousMode) {
-                        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-                        if (adapter instanceof ContinuousPageAdapter) ((ContinuousPageAdapter) adapter).retryPage(selected - 1);
+                        ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+                        if (adapter != null) adapter.retryPage(selected - 1);
                     } else {
                         ZoomFragment fragment = getActualFragment(selected - 1);
                         if (fragment != null) fragment.retryPage();
@@ -2792,10 +2779,10 @@ public class ZoomActivity extends GeneralActivity {
 
     @Nullable
     private Object continuousPageSource(int page) {
-        RecyclerView.ViewHolder holder = continuousReader.findViewHolderForAdapterPosition(page);
-        RecyclerView.Adapter<?> adapter = continuousReader.getAdapter();
-        if (holder == null || !(adapter instanceof ContinuousPageAdapter) || DebugImageMask.isEnabled(this)) return null;
-        return ((ContinuousPageAdapter) adapter).loadedSource(holder);
+        ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
+        RecyclerView.ViewHolder holder = adapter == null ? null : adapter.findPageHolder(page);
+        if (holder == null || DebugImageMask.isEnabled(this)) return null;
+        return adapter.loadedSource(holder);
     }
 
     private void exportContinuousPage(int page, @NonNull Object source, boolean share, boolean withText) {

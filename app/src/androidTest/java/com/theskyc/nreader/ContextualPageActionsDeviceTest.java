@@ -135,9 +135,9 @@ public class ContextualPageActionsDeviceTest {
     @Test public void continuousDragCancelsLongPressAndAStationaryPressTargetsItsRow() throws Exception {
         launch(true, false, 1);
         RecyclerView recycler = field(activity, "continuousReader");
-        await(() -> onMain(() -> recycler.findViewHolderForAdapterPosition(0) != null));
+        await(() -> onMain(() -> recycler.findViewHolderForAdapterPosition(1) != null));
         AtomicReference<View> row = new AtomicReference<>();
-        instrumentation.runOnMainSync(() -> row.set(recycler.findViewHolderForAdapterPosition(0).itemView));
+        instrumentation.runOnMainSync(() -> row.set(recycler.findViewHolderForAdapterPosition(1).itemView));
         Rect bounds = bounds(row.get());
         long down = SystemClock.uptimeMillis();
         pointer(down, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY());
