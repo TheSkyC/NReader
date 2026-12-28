@@ -1,16 +1,21 @@
 package com.theskyc.nreader;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.annotation.StringRes;
@@ -18,6 +23,8 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.theskyc.nreader.api.local.LocalGallery;
@@ -52,6 +59,7 @@ public class ReaderBoundaryDeviceTest {
     private static final String DIRECTION_KEY = "zoomScrollType";
     private static final String MODE_KEY = "reader_mode_" + GALLERY_ID;
     private static final String SPREAD_KEY = "reader_spread_mode_" + GALLERY_ID;
+    private static final String TAP_KEY = "reader_tap_action_" + GALLERY_ID;
 
     private Instrumentation instrumentation;
     private Context context;
@@ -92,7 +100,7 @@ public class ReaderBoundaryDeviceTest {
         closeReader();
         if (preferences != null) {
             preferences.edit().putBoolean(rtlKey, previousRtl).putInt(DIRECTION_KEY, previousDirection)
-                .remove(MODE_KEY).remove(SPREAD_KEY).commit();
+                .remove(MODE_KEY).remove(SPREAD_KEY).remove(TAP_KEY).commit();
             Global.initFromShared(context);
         }
         if (folder != null) Global.recursiveDelete(folder);
@@ -108,6 +116,187 @@ public class ReaderBoundaryDeviceTest {
     @Test
     public void verticalSwipesRevealBoundaries() {
         verifyPagedBoundaries(true, false);
+    }
+
+    @Test
+    public void tapPreviewUsesReadingDirectionAndReturnsToTheSameSetting() throws Exception {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, true, 2);
+        awaitPagedImage(2);
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null));
+        openTapZonePreview();
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_positions,
+            activity.getString(R.string.next_page), activity.getString(R.string.reader_tap_zone_show_controls),
+            activity.getString(R.string.prev_page)));
+        savePreviewScreenshot("portrait");
+
+        ViewPager2 pager = activity.findViewById(R.id.container);
+        swipe(pager, false, true);
+        assertPage(2);
+        onMain(() -> {
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            return true;
+        });
+        await(() -> onMain(() -> activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE));
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_show_controls));
+        try {
+            await(() -> onMain(() -> {
+                Rect viewport = visibleBounds(pager);
+                Rect page = pageBounds(2);
+                return viewport.width() > 0 && page.width() >= viewport.width() * .85f
+                    && Math.abs(page.centerX() - viewport.centerX()) < viewport.width() * .1f;
+            }));
+        } catch (AssertionError error) {
+            throw new AssertionError("Rotated page " + onMain(() -> pageBounds(2))
+                + " should fill viewport " + onMain(() -> visibleBounds(pager)), error);
+        } finally {
+            savePreviewScreenshot("landscape");
+        }
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        try {
+            await(() -> settingsEntry() != null);
+        } finally {
+            savePreviewScreenshot("restored-settings");
+        }
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null));
+        assertPage(2);
+        assertTrue(settingsEntry().performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_show_controls));
+        onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).performClick());
+        await(() -> settingsEntry() != null);
+        assertPage(2);
+        onMain(() -> {
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            return true;
+        });
+        await(() -> onMain(() -> activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT));
+    }
+
+    @Test
+    public void tapPreviewExplainsTheWorkBoundary() {
+        launch(false, false, false, 1);
+        awaitPagedImage(1);
+        ViewPager2 pager = activity.findViewById(R.id.container);
+        swipe(pager, false, true);
+        await(() -> onMain(() -> pagerIdleAt(pager, 0)));
+        openTapZonePreview();
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_boundary));
+        onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).performClick());
+        await(() -> settingsEntry() != null);
+        assertPage(1);
+    }
+
+    @Test
+    public void tapPreviewDescribesBothPagesInASpread() throws Exception {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, false, 2, 1);
+        openTapZonePreview();
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_each_page,
+            activity.getString(R.string.reader_tap_zone_positions, activity.getString(R.string.prev_page),
+                activity.getString(R.string.reader_tap_zone_show_controls), activity.getString(R.string.next_page))));
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_end));
+        savePreviewScreenshot("spread");
+        assertPage(2);
+    }
+
+    @Test
+    public void tapPreviewShowsHowToRevealControlsWithTappingDisabledInContinuousMode() throws Exception {
+        preferences.edit().putInt(TAP_KEY, 2).commit();
+        launch(true, true, false, 2);
+        ContinuousReaderView reader = activity.findViewById(R.id.continuous_reader);
+        await(() -> pageReady(reader, 1));
+        int offset = onMain(() -> {
+            reader.scrollBy(0, reader.getHeight() / 12);
+            return reader.computeVerticalScrollOffset();
+        });
+        openTapZonePreview();
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_positions,
+            activity.getString(R.string.reader_tap_action_none), activity.getString(R.string.reader_tap_zone_show_controls),
+            activity.getString(R.string.reader_tap_action_none)));
+        savePreviewScreenshot("continuous");
+        swipe(reader, true, false);
+        assertEquals(offset, (int) onMain(reader::computeVerticalScrollOffset));
+        assertTrue(onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).performClick()));
+        try {
+            await(() -> onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) == null));
+            await(() -> settingsEntry() != null);
+        } finally {
+            savePreviewScreenshot("continuous-settings");
+        }
+        assertEquals(offset, (int) onMain(reader::computeVerticalScrollOffset));
+        assertPage(2);
+    }
+
+    @Test
+    public void tapPreviewAndSettingsSurviveActivityRecreation() {
+        launch(false, false, false, 2);
+        openTapZonePreview();
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_show_controls));
+        ZoomActivity old = activity;
+        instrumentation.runOnMainSync(old::recreate);
+        await(() -> {
+            activity = onMain(() -> ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .stream().filter(candidate -> candidate instanceof ZoomActivity && candidate != old)
+                .map(candidate -> (ZoomActivity) candidate).findFirst().orElse(null));
+            return activity != null;
+        });
+        awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_show_controls));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        await(() -> settingsEntry() != null);
+        assertPage(2);
+    }
+
+    private void openTapZonePreview() {
+        var automation = instrumentation.getUiAutomation();
+        AccessibilityServiceInfo info = automation.getServiceInfo();
+        info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(info);
+        onMain(() -> {
+            activity.toggleReaderControls();
+            return activity.findViewById(R.id.reader_settings).performClick();
+        });
+        await(() -> {
+            AccessibilityNodeInfo entry = settingsEntry();
+            if (entry != null) return entry.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            AccessibilityNodeInfo scroll = activeNode(R.id.reader_settings_scroll, false);
+            if (scroll != null) scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            return false;
+        });
+    }
+
+    private AccessibilityNodeInfo settingsEntry() {
+        return activeNode(R.id.reader_show_tap_zones, true);
+    }
+
+    private AccessibilityNodeInfo activeNode(int id, boolean visible) {
+        AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
+        if (root == null) return null;
+        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByViewId(context.getResources().getResourceName(id))) {
+            if (!visible || node.isVisibleToUser()) return node;
+        }
+        return null;
+    }
+
+    private void awaitPreviewDescription(String text) {
+        await(() -> onMain(() -> {
+            View title = activity.findViewById(R.id.reader_tap_zone_preview_title);
+            CharSequence description = title == null ? null : title.getContentDescription();
+            return description != null && description.toString().contains(text);
+        }));
+    }
+
+    private void savePreviewScreenshot(String orientation) throws Exception {
+        if (!"true".equals(InstrumentationRegistry.getArguments().getString("captureTapZonePreview"))) return;
+        instrumentation.waitForIdleSync();
+        SystemClock.sleep(600);
+        Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
+        if (screenshot == null) return;
+        try (FileOutputStream output = new FileOutputStream(new File(context.getCacheDir(),
+            "tap-zone-preview-" + orientation + ".png"))) {
+            screenshot.compress(Bitmap.CompressFormat.PNG, 100, output);
+        } finally {
+            screenshot.recycle();
+        }
     }
 
     @Test
@@ -182,7 +371,11 @@ public class ReaderBoundaryDeviceTest {
     }
 
     private void launch(boolean continuous, boolean vertical, boolean rtl, int page) {
-        preferences.edit().putBoolean(MODE_KEY, continuous).putInt(SPREAD_KEY, 0)
+        launch(continuous, vertical, rtl, page, 0);
+    }
+
+    private void launch(boolean continuous, boolean vertical, boolean rtl, int page, int spread) {
+        preferences.edit().putBoolean(MODE_KEY, continuous).putInt(SPREAD_KEY, spread)
             .putBoolean(rtlKey, rtl).putInt(DIRECTION_KEY, vertical ? 1 : 0).commit();
         Global.initFromShared(context);
         Intent intent = new Intent(context, ZoomActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -225,6 +418,17 @@ public class ReaderBoundaryDeviceTest {
             }
         }
         return false;
+    }
+
+    private Rect visibleBounds(View view) {
+        Rect bounds = new Rect();
+        if (view != null) view.getGlobalVisibleRect(bounds);
+        return bounds;
+    }
+
+    private Rect pageBounds(int page) {
+        Fragment fragment = activity.getSupportFragmentManager().findFragmentByTag("f" + (page - 1));
+        return visibleBounds(fragment instanceof ZoomFragment ? ((ZoomFragment) fragment).getTapTarget() : null);
     }
 
     private void swipe(View viewport, boolean vertical, boolean positive) {
