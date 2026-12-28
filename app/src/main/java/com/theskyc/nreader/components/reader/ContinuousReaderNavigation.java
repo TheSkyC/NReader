@@ -88,7 +88,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     @Override
     public int pageCount() {
         RecyclerView.Adapter<?> adapter = recycler.getAdapter();
-        return adapter == null ? 0 : adapter.getItemCount() - (hasBoundaries() ? 2 : 0);
+        return adapter == null ? 0 : adapter.getItemCount();
     }
 
     @Override
@@ -99,6 +99,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     }
 
     public void goToPosition(@NonNull ReadingPosition position) {
+        if (recycler instanceof ContinuousReaderView) ((ContinuousReaderView) recycler).resetBoundary();
         cancelImageResize();
         int count = pageCount();
         if (count == 0) return;
@@ -110,7 +111,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         lastAppliedHeight = -1;
         lastObservedTop = Integer.MIN_VALUE;
         recycler.getViewTreeObserver().addOnGlobalLayoutListener(restoreListener);
-        layout.scrollToPositionWithOffset(adapterPosition(page), 0);
+        layout.scrollToPositionWithOffset(page, 0);
         onPageChanged.accept(page);
     }
 
@@ -136,18 +137,17 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     public View firstVisiblePageView() {
         int first = layout.findFirstVisibleItemPosition();
         if (first == RecyclerView.NO_POSITION) return null;
-        return pageView(logicalPage(first));
+        return pageView(first);
     }
 
     public boolean isPageVisible(int logicalPage) {
-        int position = adapterPosition(logicalPage);
         int first = layout.findFirstVisibleItemPosition();
-        return first != RecyclerView.NO_POSITION && first <= position && position <= layout.findLastVisibleItemPosition();
+        return first != RecyclerView.NO_POSITION && first <= logicalPage && logicalPage <= layout.findLastVisibleItemPosition();
     }
 
     public int forwardContentScrollRemaining() {
         if (!recycler.canScrollVertically(1) || pageCount() == 0) return 0;
-        int last = adapterPosition(pageCount() - 1);
+        int last = pageCount() - 1;
         View item = layout.findViewByPosition(last);
         if (item != null) return Math.max(0, layout.getDecoratedBottom(item) - viewportBottom());
         return layout.findFirstVisibleItemPosition() > last ? 0 : Integer.MAX_VALUE;
@@ -158,28 +158,16 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     }
 
     private int contentOffset(@NonNull View item, int offset) {
-        if (hasBoundaries() && page == pageCount() - 1) {
+        if (page == pageCount() - 1) {
             int viewportHeight = viewportBottom() - recycler.getPaddingTop();
             offset = Math.min(offset, item.getHeight() - viewportHeight);
         }
         return Math.max(0, offset);
     }
 
-    private int adapterPosition(int logicalPage) {
-        return hasBoundaries() ? ReaderBoundary.adapterPosition(logicalPage) : logicalPage;
-    }
-
-    private int logicalPage(int adapterPosition) {
-        return hasBoundaries() ? ReaderBoundary.contentPosition(adapterPosition, pageCount()) : adapterPosition;
-    }
-
-    private boolean hasBoundaries() {
-        return recycler instanceof ContinuousReaderView && ((ContinuousReaderView) recycler).hasBoundaryItems();
-    }
-
     @Nullable
     private View pageView(int logicalPage) {
-        return layout.findViewByPosition(adapterPosition(logicalPage));
+        return layout.findViewByPosition(logicalPage);
     }
 
     public void dispose() {
@@ -286,9 +274,11 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
     private void updateVisiblePage() {
         int visible = layout.findFirstVisibleItemPosition();
         if (visible == RecyclerView.NO_POSITION) return;
-        int logicalPage = logicalPage(visible);
-        if (logicalPage == page) return;
-        page = logicalPage;
+        int last = pageCount() - 1;
+        if (layout.findLastVisibleItemPosition() == last && !recycler.canScrollVertically(1)
+            && (recycler.canScrollVertically(-1) || page == last)) visible = last;
+        if (visible == page) return;
+        page = visible;
         onPageChanged.accept(page);
     }
 
@@ -302,7 +292,7 @@ public final class ContinuousReaderNavigation implements ReaderNavigation {
         lastAppliedHeight = item.getHeight();
         lastObservedTop = item.getTop();
         if (lastObservedTop == desiredTop) return;
-        layout.scrollToPositionWithOffset(adapterPosition(page), -offset);
+        layout.scrollToPositionWithOffset(page, -offset);
     }
 
     private boolean isLoaded(@Nullable View item) {

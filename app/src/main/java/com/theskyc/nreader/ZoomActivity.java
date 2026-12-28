@@ -108,7 +108,6 @@ import com.theskyc.nreader.components.reader.ReaderPrefetchQueue;
 import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderVisibleWaitTracker;
-import com.theskyc.nreader.components.reader.ReaderBoundaryView;
 import com.theskyc.nreader.components.reader.ReaderTapZonePreview;
 import com.theskyc.nreader.components.reader.ReaderTapZones;
 import com.theskyc.nreader.components.reader.SpreadReaderNavigation;
@@ -613,12 +612,13 @@ public class ZoomActivity extends GeneralActivity {
         continuousZoomViewport.resetZoom();
         if (enabled) {
             mViewPager.setAdapter(null);
-            LinearLayoutManager layout = new LinearLayoutManager(this);
+            LinearLayoutManager layout = continuousReader.createLayoutManager();
             continuousReader.setLayoutManager(layout);
             ContinuousPageAdapter adapter = new ContinuousPageAdapter(gallery, directory, (ignored, horizontalPosition) -> {
                 if (!autoScrolling) handleReaderPageTap(null, horizontalPosition);
             }, continuousRotations,
                 readerFilterMode, readerAutoCrop, readerBrightness, readerContrast, readerSaturation);
+            continuousZoomViewport.setOnEmptySpaceTapListener(horizontalPosition -> handleReaderPageTap(null, horizontalPosition));
             adapter.setTilesActive(getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED));
             adapter.setOnPageDoubleTapListener((ignored, x, y) -> continuousZoomViewport.toggleDoubleTapZoom(x, y));
             adapter.setOnAccessibilityToggleControls(this::toggleReaderControls);
@@ -629,7 +629,7 @@ public class ZoomActivity extends GeneralActivity {
                 beginVisibleWait();
                 updateVisibleWait();
             });
-            continuousReader.setPages(adapter, this::toggleReaderControls);
+            continuousReader.setAdapter(adapter);
             readerNavigation = new ContinuousReaderNavigation(continuousReader, layout, page, this::onContinuousPageChanged);
             continuousReader.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
@@ -1657,9 +1657,7 @@ public class ZoomActivity extends GeneralActivity {
             boolean lastPage = readerNavigation.currentPage() == readerNavigation.pageCount() - 1;
             for (int index = 0; index < continuousReader.getChildCount(); index++) {
                 View child = continuousReader.getChildAt(index);
-                if (!(child instanceof ReaderBoundaryView)) {
-                    result.add(new ReaderTapZonePreview.Target(child, continuousReader, lastPage));
-                }
+                result.add(new ReaderTapZonePreview.Target(child, continuousReader, lastPage));
             }
         } else if (currentPagedBoundary() == null) {
             int page = readerNavigation.currentPage();
@@ -1682,10 +1680,7 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private boolean isTapZoneBoundary() {
-        if (!continuousMode) return currentPagedBoundary() != null;
-        View center = continuousReader.findChildViewUnder(continuousReader.getWidth() / 2f,
-            continuousReader.getHeight() / 2f);
-        return center instanceof ReaderBoundaryView;
+        return !continuousMode && currentPagedBoundary() != null;
     }
 
     static void configureReaderSettingsSheet(@NonNull BottomSheetDialog dialog, @NonNull View readerWindow,

@@ -735,7 +735,7 @@ public class ContinuousPageAdapterTest {
     }
 
     @Test
-    public void shortFinalPageCanStaySelectedAndTracksViewportChanges() throws Exception {
+    public void shortFinalPageStaysSelectedAtItsImageHeight() throws Exception {
         File folder = temporaryFolder.newFolder();
         assertTrue(new File(folder, "1.png").createNewFile());
         assertTrue(new File(folder, "2.png").createNewFile());
@@ -759,20 +759,18 @@ public class ContinuousPageAdapterTest {
         measureRecycler(recycler, 600);
         recycler.getViewTreeObserver().dispatchOnGlobalLayout();
         measureRecycler(recycler, 600);
-        assertEquals(600, last.itemView.getHeight());
-        assertEquals(0, last.itemView.getTop());
+        assertEquals(240, last.itemView.getHeight());
         MotionEvent tap = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 300, 100, 0);
         recycler.dispatchTouchEvent(tap);
         tap.recycle();
         measureRecycler(recycler, 600);
         assertEquals(1, navigation.currentPage());
-        assertEquals(1, layout.findFirstVisibleItemPosition());
 
         measureRecycler(recycler, 900);
         recycler.requestLayout();
         measureRecycler(recycler, 900);
-        assertEquals(900, last.itemView.getMinimumHeight());
-        assertEquals(900, last.itemView.getHeight());
+        assertEquals(240, last.itemView.getHeight());
+        assertEquals(1, navigation.currentPage());
         navigation.dispose();
         recycler.setAdapter(null);
     }

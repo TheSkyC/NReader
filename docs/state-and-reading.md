@@ -292,9 +292,11 @@ the attempt budget as if an unfinished reservation had been returned.
   toward page numbers, previews, bookmarks, or saved reading positions.
   The selected content loads when its fragment becomes active, even if the
   pager created the view after selecting its position.
-- Continuous reading displays shorter boundary rows before and after the
-  gallery. Automatic scrolling stops at the last image row. The space inside
-  the boundary rows is excluded from saved page offsets.
+- Continuous reading reveals a compact boundary message while the reader drags
+  past the first or last image. Dragging back hides the message, and releasing
+  the drag springs back to the content. Fling and automatic scrolling stop at
+  the content edges. The last page uses its measured height, and the boundary
+  reveal never affects saved page offsets.
 - New reader sessions open with their controls hidden. Recreation keeps the
   current visibility. A center tap can reveal hidden controls in every mode.
   Continuous auto-scroll starts with the controls hidden. Single taps toggle

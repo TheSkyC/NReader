@@ -22,6 +22,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.R;
 
+import java.util.function.Consumer;
+
 /** Viewport for resizing the continuous page list around a selected image point. */
 public final class ContinuousZoomViewport extends ContinuousReaderView {
     private static final float MAX_SCALE = 3f;
@@ -43,21 +45,24 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
     private float contentOffset;
     @Nullable private Runnable onManualGesture;
     @Nullable private Runnable onAutoScrollTap;
+    @Nullable private Consumer<Float> onEmptySpaceTap;
+    private boolean emptySpaceTouch;
     private boolean manualGestureStarted;
     private final int touchSlop;
     private final ScaleGestureDetector scaleDetector;
-    private final GestureDetector autoScrollTapDetector;
+    private final GestureDetector viewportTapDetector;
 
     public ContinuousZoomViewport(@NonNull Context context, @Nullable AttributeSet attributes) {
         super(context, attributes);
         setClipChildren(true);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        autoScrollTapDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+        viewportTapDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(@NonNull MotionEvent event) { return true; }
 
             @Override public boolean onSingleTapConfirmed(@NonNull MotionEvent event) {
-                if (onAutoScrollTap == null) return false;
-                onAutoScrollTap.run();
+                if (onAutoScrollTap != null) onAutoScrollTap.run();
+                else if (onEmptySpaceTap != null && getWidth() > 0) onEmptySpaceTap.accept(event.getX() / getWidth());
+                else return false;
                 return true;
             }
         });
@@ -84,6 +89,7 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
             downX = event.getX();
             downY = event.getY();
             downOffset = contentOffset;
+            emptySpaceTouch = onEmptySpaceTap != null && findChildViewUnder(downX, downY) == null;
             endScale();
         } else if (action == MotionEvent.ACTION_POINTER_DOWN && event.getPointerCount() == 2) {
             cancelZoomAnimation();
@@ -113,15 +119,15 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
             if (horizontalPan) panTo(downOffset + dx);
         }
         scaleDetector.onTouchEvent(event);
-        boolean handlesAutoScrollTap = onAutoScrollTap != null;
-        if (handlesAutoScrollTap) autoScrollTapDetector.onTouchEvent(event);
+        boolean handlesViewportTap = onAutoScrollTap != null || emptySpaceTouch;
+        if (handlesViewportTap) viewportTapDetector.onTouchEvent(event);
         boolean handled = super.dispatchTouchEvent(event);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             pinchActive = false;
             horizontalPan = false;
             if (zoomAnimator == null) endScale();
         }
-        return handled || handlesAutoScrollTap;
+        return handled || handlesViewportTap;
     }
 
     @Override
@@ -157,10 +163,14 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
         if (onAutoScrollTap != null && listener == null) {
             long now = SystemClock.uptimeMillis();
             MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
-            autoScrollTapDetector.onTouchEvent(cancel);
+            viewportTapDetector.onTouchEvent(cancel);
             cancel.recycle();
         }
         onAutoScrollTap = listener;
+    }
+
+    public void setOnEmptySpaceTapListener(@Nullable Consumer<Float> listener) {
+        onEmptySpaceTap = listener;
     }
 
     private void notifyManualGesture() {
@@ -331,7 +341,6 @@ public final class ContinuousZoomViewport extends ContinuousReaderView {
     }
 
     private void applyContentState(@NonNull View child) {
-        if (child instanceof ReaderBoundaryView) return;
         ViewGroup.LayoutParams params = child.getLayoutParams();
         if (params == null) return;
         int targetWidth = contentWidth > 0 ? contentWidth : ViewGroup.LayoutParams.MATCH_PARENT;

@@ -32,14 +32,18 @@ public final class ReaderBoundaryView extends FrameLayout {
         icon = findViewById(R.id.reader_boundary_icon);
     }
 
-    void bind(@NonNull ReaderBoundary boundary, @ColorInt int background, @NonNull Runnable toggleControls) {
+    void bind(@NonNull ReaderBoundary boundary, @ColorInt int background) {
         label.setText(boundary.label);
         icon.setImageResource(boundary == ReaderBoundary.START ? R.drawable.ic_reader_section_book : R.drawable.ic_check);
         setContentDescription(label.getText());
+        applyReaderBackground(background);
+    }
+
+    void bind(@NonNull ReaderBoundary boundary, @ColorInt int background, @NonNull Runnable toggleControls) {
+        bind(boundary, background);
         setOnClickListener(ignored -> toggleControls.run());
         ViewCompat.replaceAccessibilityAction(this, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
             getContext().getString(R.string.reader_tap_action_controls), null);
-        applyReaderBackground(background);
     }
 
     void applyReaderBackground(@ColorInt int background) {

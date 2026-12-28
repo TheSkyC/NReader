@@ -183,7 +183,6 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             params.bottomMargin = position == getItemCount() - 1 ? 0 : pageGapPx(holder.itemView.getContext());
             holder.itemView.setLayoutParams(params);
         }
-        holder.itemView.setMinimumHeight(position == getItemCount() - 1 ? viewportHeight() : 0);
         holder.tapPosition = 0.5f;
         holder.itemView.setContentDescription(holder.itemView.getContext().getString(R.string.bookmark_page_format, position + 1));
         holder.itemView.setOnClickListener(view -> {
@@ -570,19 +569,6 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
         };
         holder.tileRetry = retry;
         mainHandler.postDelayed(retry, TILE_RETRY_DELAY_MS);
-    }
-
-    private int viewportHeight() {
-        return recycler == null ? 0
-            : Math.max(0, recycler.getHeight() - recycler.getPaddingTop() - recycler.getPaddingBottom());
-    }
-
-    void updateViewportHeight(int height) {
-        RecyclerView.ViewHolder holder = findPageHolder(getItemCount() - 1);
-        if (holder != null && holder.itemView.getMinimumHeight() != height) {
-            holder.itemView.setMinimumHeight(height);
-            holder.itemView.requestLayout();
-        }
     }
 
     private void retry(@NonNull Holder holder, int page) {

@@ -572,37 +572,77 @@ public class ReaderBoundaryDeviceTest {
     }
 
     @Test
-    public void manualContinuousScrollRevealsBoundariesAndKeepsContentProgress() throws Exception {
+    public void continuousBoundariesFollowTheDragAndSpringBack() throws Exception {
         writePage(3, 1200);
         launch(true, true, false, 1);
         ContinuousReaderView first = activity.findViewById(R.id.continuous_reader);
         await(() -> pageReady(first, 0));
-        assertFalse(onMain(() -> boundaryVisible(first, R.string.reader_boundary_start)));
-        swipe(first, true, true);
-        await(() -> onMain(() -> boundaryVisible(first, R.string.reader_boundary_start)));
+        Field offsetField = ContinuousReaderView.class.getDeclaredField("boundaryOffset");
+        offsetField.setAccessible(true);
+        assertEquals(0, boundaryOffset(first, offsetField));
+        Rect firstBounds = onMain(() -> visibleBounds(first));
+        float firstX = firstBounds.centerX();
+        float firstY = firstBounds.centerY();
+        float distance = firstBounds.height() * .4f;
+        long down = SystemClock.uptimeMillis();
+        sendTouch(down, MotionEvent.ACTION_DOWN, firstX, firstY);
+        sendTouch(down, MotionEvent.ACTION_MOVE, firstX, firstY + distance / 2);
+        sendTouch(down, MotionEvent.ACTION_MOVE, firstX, firstY + distance);
+        int startHeight = -boundaryOffset(first, offsetField);
+        assertTrue(startHeight > 0);
+        sendTouch(down, MotionEvent.ACTION_MOVE, firstX, firstY + distance - startHeight / 2f);
+        int halfHeight = -boundaryOffset(first, offsetField);
+        assertTrue(halfHeight > 0 && halfHeight < startHeight);
+        sendTouch(down, MotionEvent.ACTION_MOVE, firstX, firstY);
+        assertEquals(0, boundaryOffset(first, offsetField));
+        sendTouch(down, MotionEvent.ACTION_UP, firstX, firstY);
         assertPage(1);
         closeReader();
 
         launch(true, true, false, 3);
         ContinuousReaderView last = activity.findViewById(R.id.continuous_reader);
         await(() -> pageReady(last, 2));
-        assertFalse(onMain(() -> boundaryVisible(last, R.string.reader_boundary_end)));
+        assertEquals(0, boundaryOffset(last, offsetField));
         Field field = ZoomActivity.class.getDeclaredField("readerNavigation");
         field.setAccessible(true);
         ContinuousReaderNavigation navigation = (ContinuousReaderNavigation) field.get(activity);
-        ReadingPosition atEnd = onMain(() -> {
+        assertTrue(onMain(() -> {
             int remaining = navigation.forwardContentScrollRemaining();
             assertTrue(remaining > last.getHeight());
-            last.scrollBy(0, remaining);
-            assertEquals(0, navigation.forwardContentScrollRemaining());
-            assertFalse(boundaryVisible(last, R.string.reader_boundary_end));
-            return navigation.currentPosition();
-        });
-        swipe(last, true, false);
-        await(() -> onMain(() -> boundaryVisible(last, R.string.reader_boundary_end)));
+            last.scrollBy(0, remaining - 120);
+            assertEquals(0, getBoundaryOffset(last, offsetField));
+            return last.fling(0, 2000);
+        }));
+        await(() -> onMain(() -> last.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+            && navigation.forwardContentScrollRemaining() == 0));
+        assertEquals(0, boundaryOffset(last, offsetField));
+        ReadingPosition atEnd = onMain(navigation::currentPosition);
+
+        Rect lastBounds = onMain(() -> visibleBounds(last));
+        float lastX = lastBounds.centerX();
+        float lastY = lastBounds.centerY();
+        down = SystemClock.uptimeMillis();
+        sendTouch(down, MotionEvent.ACTION_DOWN, lastX, lastY);
+        sendTouch(down, MotionEvent.ACTION_MOVE, lastX, lastY - distance / 2);
+        sendTouch(down, MotionEvent.ACTION_MOVE, lastX, lastY - distance);
+        assertEquals(startHeight, boundaryOffset(last, offsetField));
+        sendTouch(down, MotionEvent.ACTION_UP, lastX, lastY - distance);
+        await(() -> boundaryOffset(last, offsetField) == 0);
         assertPage(3);
         assertEquals(3, navigation.pageCount());
         assertEquals(atEnd.offset, onMain(navigation::currentPosition).offset, 0.001f);
+    }
+
+    private int boundaryOffset(ContinuousReaderView reader, Field field) {
+        return onMain(() -> getBoundaryOffset(reader, field));
+    }
+
+    private int getBoundaryOffset(ContinuousReaderView reader, Field field) {
+        try {
+            return field.getInt(reader);
+        } catch (IllegalAccessException exception) {
+            throw new AssertionError(exception);
+        }
     }
 
     private void verifyPagedBoundaries(boolean vertical, boolean rtl) {
