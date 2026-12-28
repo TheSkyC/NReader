@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -34,27 +35,40 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
         self.write_catalog(1)
         self.write_translation(1)
 
+    def stage_if_published(self):
+        pointer = self.catalog / "manifest.json"
+        if pointer.exists() and json.loads(pointer.read_bytes()).get("schemaVersion") == 2:
+            publisher.stage_public_feeds(self.catalog, self.translations)
+
     def write_catalog(self, revision):
+        self.stage_if_published()
+        payload = b"x"
         manifest = {"schemaVersion": 1, "source": "nreader-catalog", "kind": "catalog",
-                    "revision": revision, "sizeBytes": 1, "sha256": "a" * 64}
+                    "revision": revision, "sizeBytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
         (self.catalog / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (self.catalog / "catalog.json").write_bytes(payload)
 
     def write_translation(self, revision):
+        self.stage_if_published()
+        payload = b"y"
         manifest = {"schemaVersion": 1, "source": "nreader-translations", "kind": "translations",
                     "packs": [{"locale": "zh-Hans", "revision": revision,
-                               "sizeBytes": 1, "sha256": "b" * 64}]}
+                               "sizeBytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}]}
         (self.translations / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (self.translations / "zh-Hans.json").write_bytes(payload)
 
     def run_publisher(self):
+        self.stage_if_published()
         return publisher.publish(self.catalog, self.translations, self.pem)
 
     def test_signs_and_keeps_existing_signatures_when_unchanged(self):
         self.assertEqual(2, self.run_publisher())
-        pointers = [self.catalog / "manifest-v2.json", self.translations / "manifest-v2.json"]
+        pointers = [self.catalog / "manifest.json", self.translations / "manifest.json"]
         original = [path.read_bytes() for path in pointers]
         for path, kind in zip(pointers, ("catalog", "translation")):
-            self.assertEqual((path.parent / "manifest.json").read_bytes(),
-                             sign_tag_feed.verify_manifest(self.key.public_key(), kind, path.read_bytes()))
+            self.assertEqual(2, json.loads(path.read_bytes())["schemaVersion"])
+            unsigned = sign_tag_feed.verify_manifest(self.key.public_key(), kind, path.read_bytes())
+            self.assertEqual(1, json.loads(unsigned)["schemaVersion"])
         self.assertEqual(0, self.run_publisher())
         self.assertEqual(original, [path.read_bytes() for path in pointers])
         self.write_translation(2)
@@ -63,6 +77,7 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
 
     def test_rejects_wrong_key_and_rollback_without_writing_either_pointer(self):
         self.assertEqual(2, self.run_publisher())
+        publisher.stage_public_feeds(self.catalog, self.translations)
         pointers = [self.catalog / "manifest-v2.json", self.translations / "manifest-v2.json"]
         with patch.object(publisher, "PUBLIC_KEY", base64.b64encode(b"wrong").decode()):
             with self.assertRaises(ValueError):
@@ -70,6 +85,7 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
         self.write_catalog(2)
         self.write_translation(2)
         self.assertEqual(2, self.run_publisher())
+        publisher.stage_public_feeds(self.catalog, self.translations)
         original = [path.read_bytes() for path in pointers]
         self.write_catalog(3)
         self.write_translation(1)
@@ -84,6 +100,7 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
 
     def test_invalid_existing_signature_or_reused_revision_does_not_publish(self):
         self.assertEqual(2, self.run_publisher())
+        publisher.stage_public_feeds(self.catalog, self.translations)
         catalog_pointer = self.catalog / "manifest-v2.json"
         translation_pointer = self.translations / "manifest-v2.json"
         old_catalog = catalog_pointer.read_bytes()

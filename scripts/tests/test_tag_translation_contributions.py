@@ -1,7 +1,12 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
-from scripts.build_tag_translation_contributions import build_candidate, read_translations
+from scripts.build_tag_translation_contributions import build_candidate, read_current_pack, read_translations
 from scripts.build_tag_translation_pack import parse_pack
+from scripts.build_tag_translation_release import payload_name
 from scripts.tag_catalog import TagInfo
 
 
@@ -67,3 +72,37 @@ class TagTranslationContributionsTest(unittest.TestCase):
         pack = parse_pack(build_candidate(self.catalog, translations, "fr"), set(self.catalog))
         self.assertEqual(pack["revision"], 1)
         self.assertEqual(pack["entries"], [{"id": 1, "name": "Manga", "aliases": []}])
+
+    def test_unchanged_base_keeps_revision_and_correction_increments_it(self):
+        base = {"locale": "zh-Hans", "revision": 3,
+                "entries": [{"id": 1, "name": "Old name", "aliases": ["Alias"]}]}
+        unchanged = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base), set(self.catalog))
+        corrected = parse_pack(build_candidate(self.catalog, {1: "New name"}, "zh-Hans", base=base), set(self.catalog))
+        self.assertEqual(3, unchanged["revision"])
+        self.assertEqual(4, corrected["revision"])
+
+    def test_current_pack_uses_fixed_locale_path_and_checks_manifest_digest(self):
+        pack_bytes = build_candidate(self.catalog, {1: "Manga"}, "fr")
+        manifest = {
+            "schemaVersion": 1,
+            "source": "nreader-translations",
+            "kind": "translations",
+            "packs": [{
+                "locale": "fr",
+                "revision": 1,
+                "sizeBytes": len(pack_bytes),
+                "sha256": hashlib.sha256(pack_bytes).hexdigest(),
+            }],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            payload = directory / payload_name("fr")
+            payload.write_bytes(pack_bytes)
+            current = read_current_pack(directory, "fr")
+            self.assertEqual("fr", current["locale"])
+            self.assertEqual(1, current["revision"])
+
+            payload.write_bytes(b" " + pack_bytes[1:])
+            with self.assertRaisesRegex(ValueError, "digest"):
+                read_current_pack(directory, "fr")

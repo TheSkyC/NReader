@@ -24,10 +24,6 @@ final class SignedTagManifest {
 
     private SignedTagManifest() {}
 
-    static boolean isSigned(okhttp3.HttpUrl url) {
-        return url.encodedPath().endsWith("/manifest-v2.json");
-    }
-
     static PublicKey publicKey() throws IOException {
         try {
             return KeyFactory.getInstance("EC").generatePublic(

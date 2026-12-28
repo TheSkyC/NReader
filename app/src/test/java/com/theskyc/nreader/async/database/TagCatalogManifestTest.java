@@ -58,7 +58,7 @@ public class TagCatalogManifestTest {
     @Test public void manifestCannotRedirectClientToAnotherOrigin() throws Exception {
         TagCatalogManifest manifest = readManifest(SNAPSHOT, 7);
         HttpUrl url = TagCatalogManifest.manifestUrl("https://catalog.example:8443/feed/manifest.json");
-        assertEquals("https://catalog.example:8443/feed/catalog-" + digest(SNAPSHOT) + ".json",
+        assertEquals("https://catalog.example:8443/feed/catalog.json",
             manifest.payloadUrl(url).toString());
         for (String bad : new String[]{
             "http://catalog.example/manifest.json", "https://me:secret@catalog.example/manifest.json",

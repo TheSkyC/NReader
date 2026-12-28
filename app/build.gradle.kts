@@ -75,22 +75,13 @@ require(proxyTestEndpoint.isEmpty() || proxyTestStatus in 200..299) {
 val proxyTestEndpointConfig = proxyTestEndpoint.replace("\\", "\\\\").replace("\"", "\\\"")
 val configuredTagCatalogManifestUrl = providers.gradleProperty("nreaderTagCatalogManifestUrl").orNull
 val tagCatalogManifestUrl = configuredTagCatalogManifestUrl
-    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json"
+    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest.json"
 val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: tagCatalogManifestUrl
 val configuredTagTranslationManifestUrl = providers.gradleProperty("nreaderTagTranslationManifestUrl").orNull
 val tagTranslationManifestUrl = configuredTagTranslationManifestUrl
-    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json"
+    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json"
 val debugTagTranslationManifestUrl = configuredTagTranslationManifestUrl
-    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json"
-val allowUnsignedTagFeeds = when (providers.gradleProperty("nreaderEnableUnsignedTagFeeds").orNull?.lowercase()) {
-    null, "", "false" -> false
-    "true" -> true
-    else -> error("nreaderEnableUnsignedTagFeeds must be true or false")
-}
-require(allowUnsignedTagFeeds || listOf(tagCatalogManifestUrl, tagTranslationManifestUrl)
-    .all { it.isEmpty() || it.endsWith("/manifest-v2.json") }) {
-    "Unsigned tag manifest URLs require nreaderEnableUnsignedTagFeeds=true"
-}
+    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json"
 // Avoid the observed Windows Java 21 C2 crash in Robolectric test workers.
 val useConservativeWindowsTestJit = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
     && JavaVersion.current().majorVersion == "21"

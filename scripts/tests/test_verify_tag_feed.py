@@ -1,14 +1,20 @@
 import hashlib
 import io
 import json
+import os
 import shutil
 import tempfile
 import unittest
+import base64
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import build_tag_catalog, build_tag_translation_pack, build_tag_translation_release, verify_tag_feed
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+from scripts import (build_tag_catalog, build_tag_translation_pack, build_tag_translation_release,
+                     publish_signed_tag_feeds, sign_tag_feed, verify_tag_feed)
 from scripts.build_tag_translation_pack import encode_pack
 from scripts.tag_catalog import MIN_ROWS, TYPE_IDS
 
@@ -67,6 +73,29 @@ class VerifyTagFeedTest(unittest.TestCase):
         ], stdout.getvalue().splitlines())
         self.assertEqual(before, self.capture_files(stage))
 
+    def test_signed_public_feeds_verify_and_reject_invalid_signature(self):
+        build_tag_catalog.prepare_release(self.catalog, 7, self.catalog_feed)
+        self.publish_translation("ja", 3)
+        key = ec.generate_private_key(ec.SECP256R1())
+        public_der = key.public_key().public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        private_pem = key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        with patch.object(publish_signed_tag_feeds, "PUBLIC_KEY", base64.b64encode(public_der).decode()):
+            publish_signed_tag_feeds.publish(self.catalog_feed, self.translation_feed, private_pem)
+            with redirect_stdout(io.StringIO()) as stdout:
+                verify_tag_feed.main([
+                    "--signed", "--catalog-feed", str(self.catalog_feed),
+                    "--translation-feed", str(self.translation_feed),
+                ])
+            self.assertIn("Catalog revision 7", stdout.getvalue())
+
+            pointer = self.catalog_feed / "manifest.json"
+            envelope = json.loads(pointer.read_bytes())
+            envelope["signature"] = base64.b64encode(b"x" * 64).decode()
+            pointer.write_text(json.dumps(envelope), encoding="utf-8")
+            self.failed_verification("Invalid manifest signature", "--signed", "--catalog-feed", str(self.catalog_feed))
+
     def test_unsupported_unicode_runtime_rejects_translation_but_not_catalog_verification(self):
         build_tag_catalog.prepare_release(self.catalog, 7, self.catalog_feed)
         self.publish_translation("ja", 3)
@@ -89,7 +118,7 @@ class VerifyTagFeedTest(unittest.TestCase):
                   '[{"id":1,"name":"name","aliases":["\u1c89","\u1c8a"]}]}\n').encode("utf-8")
         digest = hashlib.sha256(legacy).hexdigest()
         self.translation_feed.mkdir()
-        (self.translation_feed / f"translation-{digest}.json").write_bytes(legacy)
+        (self.translation_feed / "ja.json").write_bytes(legacy)
         manifest = {"schemaVersion": 1, "source": "nreader-translations", "kind": "translations",
                     "packs": [{"locale": "ja", "revision": 1, "sizeBytes": len(legacy), "sha256": digest}]}
         (self.translation_feed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -113,11 +142,11 @@ class VerifyTagFeedTest(unittest.TestCase):
         pointer = self.translation_feed / "manifest.json"
         manifest = json.loads(pointer.read_bytes())
         descriptor = manifest["packs"][0]
-        old_payload = self.translation_feed / build_tag_translation_release.payload_name(descriptor["sha256"])
+        old_payload = self.translation_feed / build_tag_translation_release.payload_name(descriptor["locale"])
         legacy = old_payload.read_bytes().replace(b'"schemaVersion":2', b'"schemaVersion":1')
         digest = hashlib.sha256(legacy).hexdigest()
         descriptor.update(sizeBytes=len(legacy), sha256=digest)
-        (self.translation_feed / build_tag_translation_release.payload_name(digest)).write_bytes(legacy)
+        old_payload.write_bytes(legacy)
         pointer.write_text(json.dumps(manifest), encoding="utf-8")
         candidate = self.root / "candidate.json"
         candidate.write_bytes(encode_pack([{"id": 1, "name": "new"}], "ja", 2, {1}))
@@ -159,10 +188,10 @@ class VerifyTagFeedTest(unittest.TestCase):
 
     def test_catalog_rejects_missing_truncated_or_corrupt_payload(self):
         build_tag_catalog.prepare_release(self.catalog, 7, self.catalog_feed)
-        payload = next(self.catalog_feed.glob("catalog-*.json"))
+        payload = self.catalog_feed / "catalog.json"
         args = ("--catalog-feed", str(self.catalog_feed))
         payload.unlink()
-        self.failed_verification("catalog-.*[.]json", *args)
+        self.failed_verification("catalog[.]json", *args)
         self.assertFalse(payload.exists())
 
         for damaged in (self.catalog_data[:-1], self.catalog_data.replace(b"Canonical", b"Different", 1)):
@@ -181,7 +210,7 @@ class VerifyTagFeedTest(unittest.TestCase):
         digest = hashlib.sha256(payload).hexdigest()
         descriptor = manifest["packs"][0]
         descriptor.update(sizeBytes=len(payload), sha256=digest)
-        (self.translation_feed / build_tag_translation_release.payload_name(digest)).write_bytes(payload)
+        (self.translation_feed / "ja.json").write_bytes(payload)
         pointer.write_text(json.dumps(manifest), encoding="utf-8")
         before = self.capture_files(self.root)
 
@@ -195,9 +224,9 @@ class VerifyTagFeedTest(unittest.TestCase):
         args = ("--catalog-feed", str(self.catalog_feed), "--translation-feed", str(self.translation_feed))
         paths = (
             self.catalog_feed / "manifest.json",
-            next(self.catalog_feed.glob("catalog-*.json")),
+            self.catalog_feed / "catalog.json",
             self.translation_feed / "manifest.json",
-            next(self.translation_feed.glob("translation-*.json")),
+            self.translation_feed / "ja.json",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -217,9 +246,9 @@ class VerifyTagFeedTest(unittest.TestCase):
         candidate = self.root / "pack.json"
         paths = (
             catalog_pointer,
-            next(self.catalog_feed.glob("catalog-*.json")),
+            self.catalog_feed / "catalog.json",
             translation_pointer,
-            next(self.translation_feed.glob("translation-*.json")),
+            self.translation_feed / "ja.json",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -238,6 +267,8 @@ class VerifyTagFeedTest(unittest.TestCase):
                 intermediate.rename(path)
 
     def test_publishers_reject_wrong_case_new_payload_before_switching_manifest(self):
+        if os.name == "nt":
+            self.skipTest("Windows cannot retain two filenames that differ only by case")
         build_tag_catalog.prepare_release(self.catalog, 7, self.catalog_feed)
         self.publish_translation("ja", 3)
         catalog_pointer = self.catalog_feed / "manifest.json"
@@ -245,18 +276,18 @@ class VerifyTagFeedTest(unittest.TestCase):
         catalog_before = catalog_pointer.read_bytes()
         translation_before = translation_pointer.read_bytes()
 
-        updated_catalog = self.catalog_data + b"\n"
+        updated_catalog = self.catalog_data
         self.catalog.write_bytes(updated_catalog)
-        catalog_name = build_tag_catalog.payload_name(hashlib.sha256(updated_catalog).hexdigest())
+        catalog_name = build_tag_catalog.payload_name()
         (self.catalog_feed / catalog_name.upper()).write_bytes(updated_catalog)
         with self.assertRaisesRegex(ValueError, "Conflicting filename casing"):
             build_tag_catalog.prepare_release(self.catalog, 8, self.catalog_feed)
         self.assertEqual(catalog_before, catalog_pointer.read_bytes())
 
         candidate = self.root / "new-pack.json"
-        data = encode_pack([{"id": 1, "name": "New translation"}], "ja", 4, {1})
+        data = (self.translation_feed / "ja.json").read_bytes()
         candidate.write_bytes(data)
-        translation_name = build_tag_translation_release.payload_name(hashlib.sha256(data).hexdigest())
+        translation_name = build_tag_translation_release.payload_name("ja")
         (self.translation_feed / translation_name.upper()).write_bytes(data)
         with self.assertRaisesRegex(ValueError, "Conflicting filename casing"):
             build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
@@ -269,9 +300,9 @@ class VerifyTagFeedTest(unittest.TestCase):
         translation_pointer = self.translation_feed / "manifest.json"
         catalog_before = catalog_pointer.read_bytes()
         translation_before = translation_pointer.read_bytes()
-        for feed, pattern in ((self.catalog_feed, "catalog-*.json"),
-                              (self.translation_feed, "translation-*.json")):
-            path = next(feed.glob(pattern))
+        for feed, name in ((self.catalog_feed, "catalog.json"),
+                           (self.translation_feed, "ja.json")):
+            path = feed / name
             intermediate = path.with_suffix(".renaming")
             path.rename(intermediate)
             intermediate.rename(path.with_name(path.name.upper()))
@@ -306,7 +337,7 @@ class VerifyTagFeedTest(unittest.TestCase):
         malformed = b"[]"
         digest = hashlib.sha256(malformed).hexdigest()
         self.catalog_feed.mkdir()
-        (self.catalog_feed / f"catalog-{digest}.json").write_bytes(malformed)
+        (self.catalog_feed / "catalog.json").write_bytes(malformed)
         manifest = dict(build_tag_catalog.IDENTITY, revision=1, sizeBytes=len(malformed), sha256=digest)
         (self.catalog_feed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         self.failed_verification("Catalog row count outside limits", "--catalog-feed", str(self.catalog_feed))

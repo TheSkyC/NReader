@@ -68,10 +68,7 @@ jobs:
 
       - name: Assemble release APKs and bundle
         run: >-
-          ./gradlew
-          -PnreaderTagCatalogManifestUrl=https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest-v2.json
-          -PnreaderTagTranslationManifestUrl=https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest-v2.json
-          assembleRelease bundleMinApi28Release
+          ./gradlew assembleRelease bundleMinApi28Release
 
       - name: Name release bundle
         env:

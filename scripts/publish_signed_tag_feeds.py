@@ -2,13 +2,14 @@
 
 import argparse
 import base64
+import json
 import os
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
 
 from scripts import build_tag_catalog, build_tag_translation_release, sign_tag_feed
-from scripts.tag_catalog import atomic_write
+from scripts.tag_catalog import atomic_write, read_bounded, read_verified_payload
 
 PUBLIC_KEY = (
     "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8H2GwUYavL11UtqDdVk7iYNTP"
@@ -21,10 +22,12 @@ def prepare(directory, kind, key, public_key):
     parser = (build_tag_catalog.parse_manifest if kind == "catalog"
               else build_tag_translation_release.parse_manifest)
     current = parser(manifest)
-    pointer = directory / "manifest-v2.json"
-    if pointer.exists():
+    pointer = directory / "manifest.json"
+    previous_pointer = directory / "manifest-v2.json"
+    unchanged = False
+    if previous_pointer.exists():
         previous_bytes = sign_tag_feed.verify_manifest(
-            public_key, kind, sign_tag_feed._read(pointer, sign_tag_feed.ENVELOPE_LIMIT))
+            public_key, kind, sign_tag_feed._read(previous_pointer, sign_tag_feed.ENVELOPE_LIMIT))
         previous = parser(previous_bytes)
         if kind == "catalog":
             if (current["revision"] < previous["revision"] or
@@ -37,11 +40,47 @@ def prepare(directory, kind, key, public_key):
                         (new["revision"] == old["revision"] and new != old)):
                     raise ValueError("Translation revision cannot be removed, lowered, or reused")
         if manifest == previous_bytes:
-            return pointer, None
-    envelope = sign_tag_feed.sign_manifest(key, kind, manifest)
+            envelope = sign_tag_feed._read(previous_pointer, sign_tag_feed.ENVELOPE_LIMIT)
+            unchanged = True
+        else:
+            envelope = sign_tag_feed.sign_manifest(key, kind, manifest)
+    else:
+        envelope = sign_tag_feed.sign_manifest(key, kind, manifest)
     if sign_tag_feed.verify_manifest(public_key, kind, envelope) != manifest:
         raise ValueError("Signed manifest mismatch")
-    return pointer, envelope
+    return pointer, envelope, not unchanged
+
+
+def stage(directory, kind, public_key):
+    pointer = directory / "manifest.json"
+    envelope = read_bounded(pointer, sign_tag_feed.ENVELOPE_LIMIT)
+    try:
+        decoded = sign_tag_feed.verify_manifest(public_key, kind, envelope)
+    except ValueError:
+        previous_pointer = directory / "manifest-v2.json"
+        envelope = read_bounded(previous_pointer, sign_tag_feed.ENVELOPE_LIMIT)
+        decoded = sign_tag_feed.verify_manifest(public_key, kind, envelope)
+
+    parser = (build_tag_catalog.parse_manifest if kind == "catalog"
+              else build_tag_translation_release.parse_manifest)
+    manifest = parser(decoded)
+    if kind == "catalog":
+        descriptor = manifest
+        target = directory / build_tag_catalog.payload_name()
+        source = target if target.exists() else directory / f"catalog-{descriptor['sha256']}.json"
+        payload = read_verified_payload(source, descriptor["sizeBytes"], descriptor["sha256"])
+        if source != target:
+            atomic_write(target, payload)
+    else:
+        for locale, descriptor in manifest.items():
+            target = directory / build_tag_translation_release.payload_name(locale)
+            source = target if target.exists() else directory / f"translation-{descriptor['sha256']}.json"
+            payload = read_verified_payload(source, descriptor["sizeBytes"], descriptor["sha256"])
+            if source != target:
+                atomic_write(target, payload)
+
+    atomic_write(directory / "manifest-v2.json", envelope)
+    atomic_write(pointer, decoded)
 
 
 def publish(catalog, translations, private_key_pem):
@@ -53,18 +92,36 @@ def publish(catalog, translations, private_key_pem):
     public_key = key.public_key()
     outputs = [prepare(catalog, "catalog", key, public_key),
                prepare(translations, "translation", key, public_key)]
-    for path, envelope in outputs:
-        if envelope is not None:
-            atomic_write(path, envelope)
-    return sum(envelope is not None for _, envelope in outputs)
+    for path, envelope, _ in outputs:
+        atomic_write(path, envelope)
+    for directory in (catalog, translations):
+        for stale in directory.glob("catalog-*.json"):
+            stale.unlink()
+        for stale in directory.glob("translation-*.json"):
+            stale.unlink()
+        previous = directory / "manifest-v2.json"
+        if previous.exists():
+            previous.unlink()
+    return sum(changed for _, _, changed in outputs)
+
+
+def stage_public_feeds(catalog, translations):
+    public_key = serialization.load_der_public_key(base64.b64decode(PUBLIC_KEY))
+    stage(catalog, "catalog", public_key)
+    stage(translations, "translation", public_key)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog-feed", type=Path, required=True)
     parser.add_argument("--translation-feed", type=Path, required=True)
+    parser.add_argument("--stage", action="store_true", help="Prepare published signed feeds for rebuilding")
     args = parser.parse_args()
     try:
+        if args.stage:
+            stage_public_feeds(args.catalog_feed, args.translation_feed)
+            print("Signed tag feeds staged")
+            return
         secret = os.environ.pop("NREADER_FEED_SIGNING_KEY", "").encode("utf-8")
         if not secret:
             raise ValueError("Missing NREADER_FEED_SIGNING_KEY")

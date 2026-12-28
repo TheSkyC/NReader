@@ -59,7 +59,7 @@ public class TagTranslationManifestTest {
         assertEquals(2, packs.size());
         assertEquals(7, packs.get("zh-Hant").revision);
         HttpUrl pointer = TagTranslationManifest.manifestUrl("https://feed.example:8443/tags/manifest.json");
-        assertEquals("https://feed.example:8443/tags/translation-" + digest(PACK) + ".json",
+        assertEquals("https://feed.example:8443/tags/ja.json",
             packs.get("ja").payloadUrl(pointer).toString());
         assertThrows(IOException.class, () -> TagTranslationManifest.manifestUrl("http://feed.example/manifest.json"));
         assertThrows(IOException.class, () -> TagTranslationManifest.manifestUrl("https://feed.example/manifest.json?key=x"));

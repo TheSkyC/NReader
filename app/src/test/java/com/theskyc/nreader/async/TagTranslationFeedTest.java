@@ -29,6 +29,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -62,11 +67,15 @@ public class TagTranslationFeedTest {
     @Rule public TemporaryFolder files = new TemporaryFolder();
     private DatabaseHelper helper;
     private SQLiteDatabase database;
+    private KeyPair manifestSigner;
 
-    @Before public void openDatabase() {
+    @Before public void openDatabase() throws Exception {
         helper = new DatabaseHelper(RuntimeEnvironment.getApplication());
         database = helper.getWritableDatabase();
         database.execSQL("INSERT INTO Tags (idTag, name, type, count) VALUES (8378, 'canonical', 3, 100)");
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(new ECGenParameterSpec("secp256r1"));
+        manifestSigner = generator.generateKeyPair();
     }
 
     @After public void closeDatabase() {
@@ -96,7 +105,7 @@ public class TagTranslationFeedTest {
 
         assertTrue(feed.install(database, pack));
         assertFalse(feed.install(database, pack));
-        assertEquals(List.of(POINTER, "https://feed.example:8443/tags/translation-" + digest + ".json"), requests);
+        assertEquals(List.of(POINTER, "https://feed.example:8443/tags/ja.json"), requests);
         assertEquals(1, TagTranslationCatalog.installedRevision(database, "ja"));
         assertEmptyStagingDirectory();
     }
@@ -104,7 +113,7 @@ public class TagTranslationFeedTest {
     @Test public void signedManifestIsVerifiedBeforeListingOrDownloading() throws Exception {
         String envelope = SignedTagManifestTest.fixture("translation");
         List<String> requests = new ArrayList<>();
-        String url = "https://feed.example:8443/tags/manifest-v2.json";
+        String url = "https://feed.example:8443/tags/manifest.json";
         TagTranslationFeed valid = new TagTranslationFeed(files.getRoot(), url,
             new OkHttpClient.Builder().addInterceptor(chain -> {
                 requests.add(chain.request().url().toString());
@@ -127,7 +136,7 @@ public class TagTranslationFeedTest {
     @Test public void installsReviewedReleaseFixtureAndSearchesAliasUsingCanonicalIdentity() throws Exception {
         String manifest = releaseFixture("manifest.json");
         String data = releaseFixture("pack.json");
-        String expectedPayloadName = "translation-" + sha256(data) + ".json";
+        String expectedPayloadName = "ja.json";
         TagV2.initMinCount(RuntimeEnvironment.getApplication());
         TagTranslationFeed feed = feed(chain -> {
             String name = chain.request().url().pathSegments().get(1);
@@ -153,8 +162,8 @@ public class TagTranslationFeedTest {
             new OkHttpClient.Builder().addInterceptor(chain -> {
                 String name = chain.request().url().pathSegments().get(1);
                 String value = "manifest.json".equals(name) ? manifest(digest, 1, PACK) : PACK;
-                return response(chain, 200, body(value));
-            }).build());
+                return response(chain, 200, body("manifest.json".equals(name) ? signManifest(value) : value));
+            }).build(), manifestSigner.getPublic());
 
         assertTrue(feed.install(database, feed.readManifest().getPacks().get("ja")));
         assertTrue(new File(cacheRoot, "tag-translation-feed").isDirectory());
@@ -249,7 +258,31 @@ public class TagTranslationFeedTest {
     }
 
     private TagTranslationFeed feed(Interceptor server) throws IOException {
-        return new TagTranslationFeed(files.getRoot(), POINTER, new OkHttpClient.Builder().addInterceptor(server).build());
+        Interceptor signedServer = chain -> {
+            Response response = server.intercept(chain);
+            if (!chain.request().url().encodedPath().endsWith("/manifest.json")) return response;
+            String manifest = response.body().string();
+            return response.newBuilder().body(body(signManifest(manifest))).build();
+        };
+        return new TagTranslationFeed(files.getRoot(), POINTER,
+            new OkHttpClient.Builder().addInterceptor(signedServer).build(), manifestSigner.getPublic());
+    }
+
+    private String signManifest(String manifest) throws IOException {
+        try {
+            Signature signer = Signature.getInstance("SHA256withECDSA");
+            signer.initSign(manifestSigner.getPrivate());
+            signer.update("NReader tag translation manifest v2\n".getBytes(StandardCharsets.UTF_8));
+            signer.update(bytes(manifest));
+            byte[] signature = signer.sign();
+            String envelope = "{\"schemaVersion\":2,\"manifest\":\"" + Base64.getEncoder().encodeToString(bytes(manifest))
+                + "\",\"signature\":\"" + Base64.getEncoder().encodeToString(signature) + "\"}";
+            SignedTagManifest.verify(bytes(envelope), "translation", TagTranslationManifest.MAX_BYTES,
+                manifestSigner.getPublic());
+            return envelope;
+        } catch (java.security.GeneralSecurityException error) {
+            throw new IOException("Could not sign test manifest", error);
+        }
     }
 
     private static String releaseFixture(String name) throws IOException {

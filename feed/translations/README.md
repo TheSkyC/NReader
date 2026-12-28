@@ -1,7 +1,7 @@
 # Tag translation feed
 
-This directory contains translation feed manifests and immutable payloads.
-`manifest-v2.json` is signed; `manifest.json` is the unsigned v1 manifest.
+This directory contains signed `manifest.json` and the current `<locale>.json`
+payload for each published language.
 The Android client does not include the attribution files
 when downloading a payload. Keep this notice and the applicable license with a
 copy of the translation when sharing it separately.
@@ -28,18 +28,14 @@ tags use their canonical names. See the
 [source and reproduction note](../../docs/tag-translation-zh-Hans.md) for
 coverage, changes, and the payload digest.
 
-Revisions 1 and 2 remain available as immutable payloads for clients that read
-an earlier manifest.
-
 The license above applies to the derived translation content. NReader's source
 code and other components have their own licenses; see the repository's
 [LICENSE](../../LICENSE) and [NOTICE](../../NOTICE).
 
-The v1 manifest provides a digest for detecting byte mismatches, but does not
-authenticate a publisher or protect a first-time installation from replay. See
-the [distribution contract](../../docs/tag-translation-distribution.md) and
-[signed feed contract](../../docs/tag-feed-signatures.md) for the respective
-formats and limitations.
+The signed manifest authenticates the publisher; its payload digest detects
+byte mismatches. First-install replay remains possible. See the
+[distribution contract](../../docs/tag-translation-distribution.md) and
+[signed feed contract](../../docs/tag-feed-signatures.md) for details.
 
 ## Contribute translations
 

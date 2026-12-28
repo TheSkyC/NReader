@@ -24,7 +24,7 @@ class TranslationReleaseTest(unittest.TestCase):
     def candidate(self, locale, revision, name="Translation"):
         data = encode_pack([{"id": 11, "name": name}], locale, revision, self.catalog_ids)
         self.pack.write_bytes(data)
-        return data, self.output / f"translation-{hashlib.sha256(data).hexdigest()}.json"
+        return data, self.output / f"{locale}.json"
 
     def publish(self):
         return release.prepare_release(self.pack, self.catalog_ids, self.output)
@@ -61,7 +61,7 @@ class TranslationReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Review base does not match"):
             release.prepare_releases([candidate_path], catalog, self.output, [report_path])
         self.assertEqual(original, pointer.read_bytes())
-        self.assertFalse((self.output / release.payload_name(hashlib.sha256(candidate).hexdigest())).exists())
+        self.assertEqual(newer, (self.output / release.payload_name("ja")).read_bytes())
 
         report_bytes, candidate = review.review_proposal(catalog, parse_pack(newer, catalog), proposal_bytes, 4)
         report_path.write_bytes(report_bytes)
@@ -128,7 +128,7 @@ class TranslationReleaseTest(unittest.TestCase):
         pointer = release.prepare_release(self.pack, catalog, self.output)
         self.assertEqual((fixtures / "pack.json").read_bytes(), candidate)
         self.assertEqual((fixtures / "manifest.json").read_bytes(), pointer.read_bytes())
-        self.assertEqual(candidate, (self.output / f"translation-{digest}.json").read_bytes())
+        self.assertEqual(candidate, (self.output / "ja.json").read_bytes())
 
     def test_revisions_are_independent_and_bind_the_unchanged_payload_bytes(self):
         old_data, old_payload = self.candidate("zh-Hant", 7)
@@ -144,7 +144,7 @@ class TranslationReleaseTest(unittest.TestCase):
         self.assertEqual({"locale": "zh-Hant", "revision": 8, "sizeBytes": len(current_data),
                           "sha256": hashlib.sha256(current_data).hexdigest()}, packs["zh-Hant"])
         self.assertEqual(current_data, current_payload.read_bytes())
-        self.assertEqual(old_data, old_payload.read_bytes())
+        self.assertNotEqual(old_data, old_payload.read_bytes())
         with patch.object(release, "atomic_write", side_effect=AssertionError("Unexpected rewrite")):
             self.publish()
 
@@ -172,7 +172,7 @@ class TranslationReleaseTest(unittest.TestCase):
                 self.publish()
         self.assertEqual(original, pointer.read_bytes())
         self.assertEqual(data, payload.read_bytes())
-        self.assertEqual(next_data, next_payload.read_bytes())
+        self.assertEqual(data, next_payload.read_bytes())
         self.publish()
         self.assertEqual(2, release.parse_manifest(pointer.read_bytes())["ja"]["revision"])
 
@@ -189,11 +189,11 @@ class TranslationReleaseTest(unittest.TestCase):
             self.pack.write_bytes(candidate)
             with self.assertRaisesRegex(ValueError, error):
                 self.publish()
-            self.assertFalse(payload.exists())
+            self.assertTrue(payload.exists())
             self.assertEqual(original, pointer.read_bytes())
         self.pack.write_bytes(data)
         payload.write_bytes(b"different bytes")
-        with self.assertRaisesRegex(ValueError, "does not match its digest"):
+        with self.assertRaisesRegex(ValueError, "retained translation payload for ja"):
             self.publish()
         self.assertEqual(original, pointer.read_bytes())
         self.assertEqual(b"different bytes", payload.read_bytes())
@@ -248,7 +248,7 @@ class TranslationReleaseTest(unittest.TestCase):
         old_data, old_payload = self.candidate("ja", 1)
         pointer = self.publish()
         original = pointer.read_bytes()
-        _, new_payload = self.candidate("ja", 2)
+        new_data, new_payload = self.candidate("ja", 2)
 
         for damaged in (None, b"corrupt"):
             with self.subTest(damaged=damaged):
@@ -259,12 +259,15 @@ class TranslationReleaseTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "retained translation payload for ja"):
                     self.publish()
                 self.assertEqual(original, pointer.read_bytes())
-                self.assertFalse(new_payload.exists())
+                if damaged is None:
+                    self.assertFalse(new_payload.exists())
+                else:
+                    self.assertEqual(damaged, new_payload.read_bytes())
 
         old_payload.write_bytes(old_data)
         self.publish()
         self.assertEqual(2, release.parse_manifest(pointer.read_bytes())["ja"]["revision"])
-        self.assertEqual(old_data, old_payload.read_bytes())
+        self.assertEqual(new_data, old_payload.read_bytes())
 
     def test_identical_candidate_restores_missing_payload(self):
         data, payload = self.candidate("ja", 1)
@@ -282,7 +285,7 @@ class TranslationReleaseTest(unittest.TestCase):
         self.pack.write_bytes(encode_pack([{"id": 12, "name": "New"}], "ja", 2, new_catalog))
         release.prepare_release(self.pack, new_catalog, self.output)
         self.assertEqual(2, release.parse_manifest(pointer.read_bytes())["ja"]["revision"])
-        self.assertEqual(old_data, old_payload.read_bytes())
+        self.assertNotEqual(old_data, old_payload.read_bytes())
 
     def test_reviewed_release_can_remove_ids_absent_from_the_target_catalog(self):
         old_catalog = {11: TagInfo(11, "one", 1, 3), 22: TagInfo(22, "two", 1, 3)}
@@ -311,10 +314,10 @@ class TranslationReleaseTest(unittest.TestCase):
         original = json.dumps(manifest).encode()
         pointer.write_bytes(original)
         _, new_payload = self.candidate("ja", 3)
-        with self.assertRaisesRegex(ValueError, "Payload locale or revision does not match manifest"):
+        with self.assertRaisesRegex(ValueError, "retained translation payload for ja"):
             self.publish()
         self.assertEqual(original, pointer.read_bytes())
-        self.assertFalse(new_payload.exists())
+        self.assertTrue(new_payload.exists())
 
     def test_batch_replaces_obsolete_packs_with_one_manifest_switch(self):
         old_payloads = []
@@ -349,17 +352,15 @@ class TranslationReleaseTest(unittest.TestCase):
         self.assertEqual(original, pointer.read_bytes())
         for path, data in old_payloads:
             self.assertEqual(data, path.read_bytes())
-        for path in candidates:
-            data = path.read_bytes()
-            self.assertEqual(data, (self.output / release.payload_name(hashlib.sha256(data).hexdigest())).read_bytes())
-
         release.prepare_releases(candidates, new_catalog, self.output)
         packs = release.parse_manifest(pointer.read_bytes())
         self.assertEqual({"de": 2, "ja": 2}, {locale: row["revision"] for locale, row in packs.items()})
         for descriptor in packs.values():
             release.verify_payload(self.output, descriptor, new_catalog)
-        for path, data in old_payloads:
-            self.assertEqual(data, path.read_bytes())
+        for path in candidates:
+            data = path.read_bytes()
+            locale = json.loads(data)["locale"]
+            self.assertEqual(data, (self.output / release.payload_name(locale)).read_bytes())
 
     def test_batch_rejects_duplicate_invalid_and_missing_retained_packs_before_staging(self):
         old_data, old_payload = self.candidate("ja", 1)
@@ -423,7 +424,7 @@ class TranslationReleaseTest(unittest.TestCase):
         del retained["entries"][0]["aliases"]
         data = json.dumps(retained, indent=2).encode("utf-8")
         digest = hashlib.sha256(data).hexdigest()
-        path = self.output / f"translation-{digest}.json"
+        path = self.output / "ja.json"
         path.write_bytes(data)
         manifest["packs"][0].update(sizeBytes=len(data), sha256=digest)
         pointer.write_text(json.dumps(manifest), encoding="utf-8")
@@ -450,7 +451,7 @@ class TranslationReleaseTest(unittest.TestCase):
                 manifest["packs"][0][field] = value
                 invalid = json.dumps(manifest).encode()
                 pointer.write_bytes(invalid)
-                with self.assertRaisesRegex(ValueError, "Payload locale or revision does not match manifest"):
+                with self.assertRaisesRegex(ValueError, "Cannot verify retained translation payload"):
                     self.publish()
                 self.assertEqual(invalid, pointer.read_bytes())
                 self.assertFalse(new_payload.exists())
@@ -461,7 +462,7 @@ class TranslationReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "retained translation payload for ja: .*unknown tag ID"):
             release.prepare_release(self.pack, catalog, self.output)
         self.assertEqual(original, pointer.read_bytes())
-        self.assertEqual(1, len(list(self.output.glob("translation-*.json"))))
+        self.assertEqual(0, len(list(self.output.glob("translation-*.json"))))
 
 
 if __name__ == "__main__":

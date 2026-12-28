@@ -297,26 +297,27 @@ public class ScrapeTagsTest {
 
     @Test public void signedCatalogRejectsTamperingBeforePayloadAndIgnoresUnsignedCheckCache() throws Exception {
         installState("nreader-catalog");
-        checks(true).edit().putInt("checked_revision", 10).putLong("checked_at", System.currentTimeMillis()).commit();
+        context.getSharedPreferences("PublishedTagCatalogChecks", Context.MODE_PRIVATE).edit()
+            .putInt("checked_revision", 10).putLong("checked_at", System.currentTimeMillis()).commit();
         String envelope = SignedTagManifestTest.fixture("catalog");
         List<String> requests = new ArrayList<>();
-        String url = "https://catalog.example/manifest-v2.json";
+        String url = "https://catalog.example/manifest.json";
         ScrapeTags bad = worker(url, 0, path -> {
             requests.add(path);
             return envelope.replace("\"schemaVersion\":2", "\"schemaVersion\":3");
         });
         assertEquals(Result.retry(), bad.refresh(database));
-        assertEquals(List.of("manifest-v2.json"), requests);
+        assertEquals(List.of("manifest.json"), requests);
         assertPreservedData();
 
         requests.clear();
         ScrapeTags valid = worker(url, 0, path -> {
             requests.add(path);
-            return "manifest-v2.json".equals(path) ? envelope : "invalid payload";
+            return "manifest.json".equals(path) ? envelope : "invalid payload";
         });
         assertEquals(Result.retry(), valid.refresh(database));
         assertEquals(2, requests.size());
-        assertTrue(requests.get(1).startsWith("catalog-"));
+        assertEquals("catalog.json", requests.get(1));
         assertPreservedData();
     }
 
@@ -325,7 +326,7 @@ public class ScrapeTagsTest {
     }
 
     private SharedPreferences checks(boolean published) {
-        return context.getSharedPreferences(published ? "PublishedTagCatalogChecks" : "TagCatalogChecks", Context.MODE_PRIVATE);
+        return context.getSharedPreferences(published ? "SignedTagCatalogChecks" : "TagCatalogChecks", Context.MODE_PRIVATE);
     }
 
     private void assertPreservedData() {

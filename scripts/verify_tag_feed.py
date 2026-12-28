@@ -1,10 +1,14 @@
 """Verify local staged tag feed files without modifying them."""
 
 import argparse
+import base64
 from pathlib import Path
+
+from cryptography.hazmat.primitives import serialization
 
 from scripts import build_tag_catalog as catalog_release
 from scripts import build_tag_translation_release as translation_release
+from scripts import publish_signed_tag_feeds, sign_tag_feed
 from scripts.tag_catalog import MAX_BYTES, feed_filename_index, parse_catalog, read_bounded
 
 
@@ -20,6 +24,7 @@ def main(argv=None):
     catalog.add_argument("--catalog-feed", type=Path, help="Staged catalog feed directory")
     catalog.add_argument("--catalog", type=Path, help="Canonical catalog snapshot for translation verification")
     parser.add_argument("--translation-feed", type=Path, help="Staged translation feed directory")
+    parser.add_argument("--signed", action="store_true", help="Require and verify signed public manifests")
     args = parser.parse_args(argv)
     if args.catalog is not None and args.translation_feed is None:
         parser.error("--catalog requires --translation-feed")
@@ -29,8 +34,13 @@ def main(argv=None):
         if args.catalog_feed is not None:
             names = feed_filename_index(args.catalog_feed)
             pointer = require_filename(args.catalog_feed, names, "manifest.json")
-            manifest = catalog_release.parse_manifest(read_bounded(pointer, catalog_release.MAX_MANIFEST_BYTES))
-            require_filename(args.catalog_feed, names, catalog_release.payload_name(manifest["sha256"]))
+            data = read_bounded(pointer, sign_tag_feed.ENVELOPE_LIMIT if args.signed else catalog_release.MAX_MANIFEST_BYTES)
+            if args.signed:
+                public_key = serialization.load_der_public_key(
+                    base64.b64decode(publish_signed_tag_feeds.PUBLIC_KEY))
+                data = sign_tag_feed.verify_manifest(public_key, "catalog", data)
+            manifest = catalog_release.parse_manifest(data)
+            require_filename(args.catalog_feed, names, catalog_release.payload_name())
             tags = catalog_release.read_payload(args.catalog_feed, manifest, names)
             verified.append(f"Catalog revision {manifest['revision']}: {len(tags)} tags")
         else:
@@ -39,10 +49,16 @@ def main(argv=None):
         if args.translation_feed is not None:
             names = feed_filename_index(args.translation_feed)
             pointer = require_filename(args.translation_feed, names, "manifest.json")
-            packs = translation_release.parse_manifest(read_bounded(pointer, translation_release.MAX_MANIFEST_BYTES))
+            data = read_bounded(pointer, sign_tag_feed.ENVELOPE_LIMIT if args.signed
+                                else translation_release.MAX_MANIFEST_BYTES)
+            if args.signed:
+                public_key = serialization.load_der_public_key(
+                    base64.b64decode(publish_signed_tag_feeds.PUBLIC_KEY))
+                data = sign_tag_feed.verify_manifest(public_key, "translation", data)
+            packs = translation_release.parse_manifest(data)
             for locale, descriptor in sorted(packs.items()):
                 try:
-                    require_filename(args.translation_feed, names, translation_release.payload_name(descriptor["sha256"]))
+                    require_filename(args.translation_feed, names, translation_release.payload_name(locale))
                     translation_release.verify_payload(args.translation_feed, descriptor, tags, names)
                 except (OSError, ValueError) as error:
                     raise ValueError(f"Cannot verify translation payload for {locale}: {error}") from error

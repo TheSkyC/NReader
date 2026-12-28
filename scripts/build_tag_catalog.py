@@ -32,13 +32,13 @@ def parse_manifest(data: bytes) -> dict:
     return manifest
 
 
-def payload_name(digest: str) -> str:
-    return f"catalog-{digest}.json"
+def payload_name() -> str:
+    return "catalog.json"
 
 
 def read_payload(directory: Path, manifest: dict, names=None) -> dict:
     digest = manifest["sha256"]
-    payload = directory / payload_name(digest)
+    payload = directory / payload_name()
     check_feed_filename(payload, names)
     data = read_verified_payload(payload, manifest["sizeBytes"], digest)
     return parse_catalog(data)
@@ -59,21 +59,31 @@ def prepare_release(catalog: Path, revision: int, output: Path) -> Path:
     if previous is not None and (revision < previous["revision"]
                                   or (revision == previous["revision"] and manifest != previous)):
         raise ValueError("A catalog revision cannot be lowered or reused for different bytes")
+    previous_data = None
     if previous is not None and previous["sha256"] != digest:
-        for tag_id, tag in read_payload(output, previous, names).items():
+        previous_data = read_verified_payload(
+            output / payload_name(), previous["sizeBytes"], previous["sha256"])
+        for tag_id, tag in parse_catalog(previous_data).items():
             if tag_id not in tags or tag.category != tags[tag_id].category:
                 raise ValueError(f"Catalog identity must be retained for tag ID {tag_id}")
 
     output.mkdir(parents=True, exist_ok=True)
-    payload = output / payload_name(digest)
+    payload = output / payload_name()
     check_feed_filename(payload, names)
     if payload.exists():
         if read_bounded(payload, MAX_BYTES) != data:
-            raise ValueError("Existing immutable file does not match its digest")
+            atomic_write(payload, data)
     else:
         atomic_write(payload, data)
     if previous != manifest:
-        atomic_write(pointer, (json.dumps(manifest, separators=(",", ":")) + "\n").encode("utf-8"))
+        try:
+            atomic_write(pointer, (json.dumps(manifest, separators=(",", ":")) + "\n").encode("utf-8"))
+        except OSError:
+            if previous_data is not None:
+                atomic_write(payload, previous_data)
+            raise
+    for stale in output.glob("catalog-*.json"):
+        stale.unlink()
     return pointer
 
 

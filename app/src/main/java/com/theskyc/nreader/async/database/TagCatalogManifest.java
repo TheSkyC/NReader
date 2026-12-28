@@ -37,7 +37,7 @@ public final class TagCatalogManifest {
     }
 
     public HttpUrl payloadUrl(HttpUrl manifestUrl) throws IOException {
-        return manifestUrl(manifestUrl.toString()).resolve("catalog-" + sha256 + ".json");
+        return manifestUrl(manifestUrl.toString()).resolve("catalog.json");
     }
 
     public static TagCatalogManifest parse(byte[] bytes) throws IOException {

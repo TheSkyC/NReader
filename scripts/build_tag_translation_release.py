@@ -60,13 +60,13 @@ def parse_release_pack(data: bytes, catalog_ids) -> dict:
     return normalized
 
 
-def payload_name(digest: str) -> str:
-    return f"translation-{digest}.json"
+def payload_name(locale: str) -> str:
+    return f"{validate_locale(locale)}.json"
 
 
 def verify_payload(directory: Path, descriptor: dict, catalog_ids, names=None) -> dict:
     digest = descriptor["sha256"]
-    payload = directory / payload_name(digest)
+    payload = directory / payload_name(descriptor["locale"])
     check_feed_filename(payload, names)
     data = read_verified_payload(payload, descriptor["sizeBytes"], digest)
     pack = parse_pack(data, catalog_ids)
@@ -170,20 +170,33 @@ def prepare_releases(pack_paths, catalog_ids, output: Path, review_paths=None) -
                 raise ValueError(f"Review base does not match the current release for {locale}")
 
     output.mkdir(parents=True, exist_ok=True)
-    for pack_path, descriptor in candidates.values():
-        data = read_verified_payload(pack_path, descriptor["sizeBytes"], descriptor["sha256"])
-        payload = output / payload_name(descriptor["sha256"])
-        check_feed_filename(payload, names)
-        if payload.exists():
-            if read_bounded(payload, MAX_BYTES) != data:
-                raise ValueError("Existing immutable file does not match its digest")
-        else:
-            atomic_write(payload, data)
+    original_payloads = {}
+    for locale in candidates:
+        payload = output / payload_name(locale)
+        original_payloads[locale] = read_bounded(payload, MAX_BYTES) if payload.exists() else None
+    try:
+        for pack_path, descriptor in candidates.values():
+            data = read_verified_payload(pack_path, descriptor["sizeBytes"], descriptor["sha256"])
+            payload = output / payload_name(descriptor["locale"])
+            check_feed_filename(payload, names)
+            if not payload.exists() or read_bounded(payload, MAX_BYTES) != data:
+                atomic_write(payload, data)
 
-    if any(packs.get(locale) != descriptor for locale, (_, descriptor) in candidates.items()):
-        packs.update({locale: descriptor for locale, (_, descriptor) in candidates.items()})
-        manifest = {**IDENTITY, "packs": [packs[key] for key in sorted(packs)]}
-        atomic_write(pointer, (json.dumps(manifest, separators=(",", ":")) + "\n").encode("utf-8"))
+        if any(packs.get(locale) != descriptor for locale, (_, descriptor) in candidates.items()):
+            packs.update({locale: descriptor for locale, (_, descriptor) in candidates.items()})
+            manifest = {**IDENTITY, "packs": [packs[key] for key in sorted(packs)]}
+            atomic_write(pointer, (json.dumps(manifest, separators=(",", ":")) + "\n").encode("utf-8"))
+    except OSError:
+        for locale, data in original_payloads.items():
+            payload = output / payload_name(locale)
+            if data is None:
+                if payload.exists():
+                    payload.unlink()
+            else:
+                atomic_write(payload, data)
+        raise
+    for stale in output.glob("translation-*.json"):
+        stale.unlink()
     return pointer
 
 

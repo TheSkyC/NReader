@@ -124,7 +124,7 @@ public final class TagTranslationManifest {
         }
 
         public HttpUrl payloadUrl(HttpUrl manifestUrl) throws IOException {
-            return manifestUrl(manifestUrl.toString()).resolve("translation-" + sha256 + ".json");
+            return manifestUrl(manifestUrl.toString()).resolve(locale + ".json");
         }
 
         /** The staged file must be app-private and unchanged during verification and import. */

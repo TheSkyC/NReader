@@ -32,7 +32,7 @@ class CatalogReleaseTest(unittest.TestCase):
             first = pointer.read_bytes()
             manifest = release.parse_manifest(first)
             digest = hashlib.sha256(self.snapshot).hexdigest()
-            payload = output / f"catalog-{digest}.json"
+            payload = output / "catalog.json"
             self.assertEqual(self.snapshot, payload.read_bytes())
             self.assertEqual(digest, manifest["sha256"])
             self.assertEqual(len(self.snapshot), manifest["sizeBytes"])
@@ -47,7 +47,7 @@ class CatalogReleaseTest(unittest.TestCase):
                 release.prepare_release(source, 7, output)
             release.prepare_release(source, 8, output)
             self.assertEqual(8, release.parse_manifest(pointer.read_bytes())["revision"])
-            self.assertEqual(self.snapshot, payload.read_bytes())
+            self.assertEqual(self.snapshot + b"\n", payload.read_bytes())
 
     def test_interrupted_pointer_write_keeps_previous_release(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -68,7 +68,7 @@ class CatalogReleaseTest(unittest.TestCase):
             with patch.object(release, "atomic_write", side_effect=fail_pointer), self.assertRaises(OSError):
                 release.prepare_release(source, 2, output)
             self.assertEqual(first, pointer.read_bytes())
-            self.assertEqual(2, len(list(output.glob("catalog-*.json"))))
+            self.assertEqual(1, len(list(output.glob("catalog*.json"))))
             release.prepare_release(source, 2, output)
             self.assertEqual(2, release.parse_manifest(pointer.read_bytes())["revision"])
 
@@ -83,7 +83,7 @@ class CatalogReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.parse_manifest(duplicate_revision.encode())
 
-    def test_manifest_stays_unchanged_on_bad_catalog_or_corrupt_immutable_payload(self):
+    def test_manifest_stays_unchanged_on_bad_catalog_and_repairs_corrupt_staging_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             source = path / "tags.json"
@@ -95,10 +95,10 @@ class CatalogReleaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.prepare_release(source, 2, output)
             source.write_bytes(self.snapshot)
-            next(output.glob("catalog-*.json")).write_bytes(b"bad file")
-            with self.assertRaises(ValueError):
-                release.prepare_release(source, 2, output)
-            self.assertEqual(first, pointer.read_bytes())
+            (output / "catalog.json").write_bytes(b"bad file")
+            repaired = release.prepare_release(source, 2, output)
+            self.assertEqual(2, release.parse_manifest(repaired.read_bytes())["revision"])
+            self.assertEqual(self.snapshot, (output / "catalog.json").read_bytes())
 
     def test_release_preserves_existing_identities(self):
         with tempfile.TemporaryDirectory() as directory:

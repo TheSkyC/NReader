@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.security.PublicKey;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -26,29 +27,34 @@ public final class TagTranslationFeed {
     private final Supplier<File> cacheDirectory;
     private final HttpUrl manifestUrl;
     private final TagFeedDownload download;
+    private final PublicKey manifestKey;
     private volatile boolean cancelled;
 
     public TagTranslationFeed(Context context, String manifestUrl) throws IOException {
-        this(context::getCacheDir, manifestUrl, null);
+        this(context::getCacheDir, manifestUrl, null, SignedTagManifest.publicKey());
     }
 
     TagTranslationFeed(File cacheDirectory, String manifestUrl, Call.Factory client) throws IOException {
-        this(() -> cacheDirectory, manifestUrl, client);
+        this(() -> cacheDirectory, manifestUrl, client, SignedTagManifest.publicKey());
     }
 
-    private TagTranslationFeed(Supplier<File> cacheDirectory, String manifestUrl, Call.Factory client) throws IOException {
+    TagTranslationFeed(File cacheDirectory, String manifestUrl, Call.Factory client, PublicKey manifestKey) throws IOException {
+        this(() -> cacheDirectory, manifestUrl, client, manifestKey);
+    }
+
+    private TagTranslationFeed(Supplier<File> cacheDirectory, String manifestUrl, Call.Factory client,
+                               PublicKey manifestKey) throws IOException {
         this.cacheDirectory = cacheDirectory;
         this.manifestUrl = TagTranslationManifest.manifestUrl(manifestUrl);
+        this.manifestKey = manifestKey;
         this.download = client == null ? new TagFeedDownload(() -> cancelled) : new TagFeedDownload(client, () -> cancelled);
     }
 
     public synchronized TagTranslationManifest readManifest() throws IOException {
         ByteArrayOutputStream staged = new ByteArrayOutputStream();
-        boolean signed = SignedTagManifest.isSigned(manifestUrl);
-        download.copy(manifestUrl, staged, signed ? SignedTagManifest.MAX_BYTES : TagTranslationManifest.MAX_BYTES, true);
+        download.copy(manifestUrl, staged, SignedTagManifest.MAX_BYTES, true);
         byte[] bytes = staged.toByteArray();
-        if (signed) bytes = SignedTagManifest.verify(bytes, "translation", TagTranslationManifest.MAX_BYTES,
-            SignedTagManifest.publicKey());
+        bytes = SignedTagManifest.verify(bytes, "translation", TagTranslationManifest.MAX_BYTES, manifestKey);
         return TagTranslationManifest.parse(bytes);
     }
 

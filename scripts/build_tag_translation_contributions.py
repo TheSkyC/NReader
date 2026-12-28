@@ -6,8 +6,11 @@ import io
 from collections import defaultdict
 from pathlib import Path
 
+from scripts import build_tag_translation_release
 from scripts.build_tag_translation_pack import encode_pack, parse_pack, validate_locale, validate_text
-from scripts.tag_catalog import MAX_BYTES, TAG_TYPES, atomic_write, parse_catalog, read_bounded
+from scripts.tag_catalog import (
+    MAX_BYTES, TAG_TYPES, atomic_write, parse_catalog, read_bounded, read_verified_payload,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,26 +65,44 @@ def build_candidate(catalog, translations, locale, revision=None, base=None):
             raise ValueError("Base pack locale does not match the table")
         entries = {entry["id"]: entry for entry in base["entries"] if entry["id"] in catalog}
         base_revision = base["revision"]
-    if revision is None:
-        revision = base_revision + 1
-    if revision <= base_revision:
+    if revision is not None and revision <= base_revision:
         raise ValueError(f"Revision must be higher than base revision {base_revision}")
     for tag_id, name in translations.items():
         aliases = entries.get(tag_id, {}).get("aliases", [])
         entries[tag_id] = {"id": tag_id, "name": name, "aliases": aliases}
+    if revision is None:
+        original_entries = {
+            entry["id"]: entry for entry in (base["entries"] if base is not None else [])
+            if entry["id"] in catalog
+        }
+        revision = 1 if base is None else base_revision + (entries != original_entries)
     return encode_pack(list(entries.values()), locale, revision, set(catalog))
+
+
+def read_current_pack(directory, locale):
+    manifest_path = directory / "manifest.json"
+    if not manifest_path.is_file():
+        return None
+    packs = build_tag_translation_release.parse_manifest(
+        read_bounded(manifest_path, build_tag_translation_release.MAX_MANIFEST_BYTES))
+    descriptor = packs.get(locale)
+    if descriptor is None:
+        return None
+    payload_path = directory / build_tag_translation_release.payload_name(locale)
+    data = read_verified_payload(payload_path, descriptor["sizeBytes"], descriptor["sha256"])
+    return parse_pack(data, None)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("table", nargs="?", type=Path, help="Locale CSV to validate or build")
     parser.add_argument("--catalog", type=Path, default=ROOT / "data" / "tags.json")
-    parser.add_argument("--revision", type=int, help="Next revision for the locale")
+    parser.add_argument("--revision", type=int, help="Explicit next revision for the locale")
+    parser.add_argument("--current-feed", type=Path, help="Staged current translation feed")
     parser.add_argument("--output", type=Path, help="Candidate pack path")
     args = parser.parse_args(argv)
-    if ((args.revision is not None) != (args.output is not None)
-            or (args.output is not None and args.table is None)):
-        parser.error("Building a pack requires a table, --revision, and --output")
+    if (args.revision is not None and args.output is None) or (args.output is not None and args.table is None):
+        parser.error("Building a pack requires a table and --output; --revision is optional")
 
     try:
         catalog = parse_catalog(read_bounded(args.catalog, MAX_BYTES))
@@ -93,12 +114,17 @@ def main(argv=None):
                 if table.suffix != ".csv":
                     raise ValueError("Expected a locale CSV file")
                 locale = validate_locale(table.stem)
-                base = None
+                base = read_current_pack(args.current_feed, locale) if args.current_feed else None
+                if base is None and locale in BASE_PACKS:
+                    base_path = BASE_PACKS[locale]
+                    base = parse_pack(read_bounded(base_path, MAX_BYTES), None)
                 inputs = [table, args.catalog]
                 if locale in BASE_PACKS:
                     base_path = BASE_PACKS[locale]
-                    base = parse_pack(read_bounded(base_path, MAX_BYTES), None)
                     inputs.append(base_path)
+                if args.current_feed:
+                    inputs.append(args.current_feed / "manifest.json")
+                    inputs.append(args.current_feed / build_tag_translation_release.payload_name(locale))
                 if args.output and args.output.resolve() in {path.resolve() for path in inputs}:
                     raise ValueError("Output must be separate from the input files")
                 translations = read_translations(read_bounded(table, MAX_BYTES), catalog)
