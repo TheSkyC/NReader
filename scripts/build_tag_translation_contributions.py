@@ -57,25 +57,30 @@ def read_translations(data, catalog):
     return translations
 
 
-def build_candidate(catalog, translations, locale, revision=None, base=None):
-    entries = {}
+def build_candidate(catalog, translations, locale, revision=None, base=None, current=None):
+    base_entries = {}
     base_revision = 0
     if base is not None:
         if base["locale"] != locale:
             raise ValueError("Base pack locale does not match the table")
-        entries = {entry["id"]: entry for entry in base["entries"] if entry["id"] in catalog}
+        base_entries = {entry["id"]: entry for entry in base["entries"] if entry["id"] in catalog}
         base_revision = base["revision"]
-    if revision is not None and revision <= base_revision:
-        raise ValueError(f"Revision must be higher than base revision {base_revision}")
+    entries = dict(base_entries)
     for tag_id, name in translations.items():
         aliases = entries.get(tag_id, {}).get("aliases", [])
         entries[tag_id] = {"id": tag_id, "name": name, "aliases": aliases}
-    if revision is None:
-        original_entries = {
-            entry["id"]: entry for entry in (base["entries"] if base is not None else [])
-            if entry["id"] in catalog
-        }
-        revision = 1 if base is None else base_revision + (entries != original_entries)
+
+    if current is not None and current["locale"] != locale:
+        raise ValueError("Current pack locale does not match the table")
+    if revision is not None:
+        prior_revision = current["revision"] if current is not None else base_revision
+        if revision <= prior_revision:
+            raise ValueError(f"Revision must be higher than base revision {prior_revision}")
+    elif current is not None:
+        current_entries = {entry["id"]: entry for entry in current["entries"]}
+        revision = current["revision"] + (entries != current_entries)
+    else:
+        revision = 1 if base is None else base_revision + (entries != base_entries)
     return encode_pack(list(entries.values()), locale, revision, set(catalog))
 
 
@@ -114,8 +119,9 @@ def main(argv=None):
                 if table.suffix != ".csv":
                     raise ValueError("Expected a locale CSV file")
                 locale = validate_locale(table.stem)
-                base = read_current_pack(args.current_feed, locale) if args.current_feed else None
-                if base is None and locale in BASE_PACKS:
+                current = read_current_pack(args.current_feed, locale) if args.current_feed else None
+                base = None
+                if locale in BASE_PACKS:
                     base_path = BASE_PACKS[locale]
                     base = parse_pack(read_bounded(base_path, MAX_BYTES), None)
                 inputs = [table, args.catalog]
@@ -128,7 +134,7 @@ def main(argv=None):
                 if args.output and args.output.resolve() in {path.resolve() for path in inputs}:
                     raise ValueError("Output must be separate from the input files")
                 translations = read_translations(read_bounded(table, MAX_BYTES), catalog)
-                candidate = build_candidate(catalog, translations, locale, args.revision, base)
+                candidate = build_candidate(catalog, translations, locale, args.revision, base, current)
                 if args.output:
                     args.output.parent.mkdir(parents=True, exist_ok=True)
                     atomic_write(args.output, candidate)

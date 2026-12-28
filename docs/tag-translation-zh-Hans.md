@@ -59,9 +59,9 @@ text changes.
 | Pack size | `1,874,650` bytes |
 | SHA-256 | `26e1672781f481fc135dad920766441b7efd53c75295088991c403d3cb9df40f` |
 
-Revision 1 remains published for clients that still read the earlier manifest.
-The pack was generated locally, verified against the catalog feed, and signed
-before publication under `feed/translations/`.
+This is the historical revision 2 artifact. The public feed keeps only the
+current locale pack, now revision 3. The table above records revision 2's
+catalog coverage, size, and digest for provenance.
 
 ## Reproduction
 

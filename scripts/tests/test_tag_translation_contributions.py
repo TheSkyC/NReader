@@ -81,6 +81,21 @@ class TagTranslationContributionsTest(unittest.TestCase):
         self.assertEqual(3, unchanged["revision"])
         self.assertEqual(4, corrected["revision"])
 
+    def test_removing_table_override_restores_source_base_and_advances_current_revision(self):
+        base = {"locale": "zh-Hans", "revision": 3,
+                "entries": [{"id": 1, "name": "Source name", "aliases": ["Alias"]}]}
+        current = parse_pack(build_candidate(self.catalog, {1: "Community name"}, "zh-Hans", base=base),
+                             set(self.catalog))
+        restored = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base, current=current),
+                              set(self.catalog))
+        unchanged = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base, current=restored),
+                               set(self.catalog))
+
+        self.assertEqual(4, current["revision"])
+        self.assertEqual(5, restored["revision"])
+        self.assertEqual([{"id": 1, "name": "Source name", "aliases": ["Alias"]}], restored["entries"])
+        self.assertEqual(restored, unchanged)
+
     def test_current_pack_uses_fixed_locale_path_and_checks_manifest_digest(self):
         pack_bytes = build_candidate(self.catalog, {1: "Manga"}, "fr")
         manifest = {
