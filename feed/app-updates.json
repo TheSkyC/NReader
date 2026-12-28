@@ -3,29 +3,29 @@
   "stable": null,
   "beta": {
     "schemaVersion": 1,
-    "versionName": "1.0.0-beta.10",
-    "versionCode": 1000210,
+    "versionName": "1.0.0-beta.11",
+    "versionCode": 1000211,
     "channel": "beta",
-    "notes": "\n- Arrange the reader's time, battery, and page progress in a live preview with\n  drag handles, corner shortcuts, top and bottom presets, and fine adjustments.\n  Preview on a light or dark sample page with display cutouts and system insets\n  marked. Alignment guides help space items evenly, and overlapping items get a\n  quick fix. Save all position changes together or discard the draft.\n- Open reader settings at a consistent height, scroll the options, and swipe\n  down to close.\n- Fill the reader's battery icon in proportion to the current charge and keep\n  the fill visible when showing the charging indicator. Center the icon on a\n  square background in icon-only mode.\n- Long-press a page in gallery previews or in single-page, spread, and\n  continuous readers to add or edit its bookmark, save its original image,\n  or share the image. The same actions are available through accessibility\n  long clicks.\n- Add contextual actions for galleries, comments, and downloads. Open the\n  reader directly, add or remove favorites, inspect local files, and copy\n  comments or delete your own. Keep downloaded-card selection available,\n  and expand long gallery titles in place.\n- Separate explicit filters, automatic rules, and tag suggestions in advanced\n  search. Switch between history and filters, manage suggestions by category,\n  and submit a query with the hardware Enter key.\n- Add tag, search-history, and saved-search menus. Browse tags while keeping\n  saved rules intact, resolve filter conflicts for a single query, and confirm\n  online block removal.\n- Complete advanced search and contextual action translations across supported\n  languages, and show each tag name once in bilingual action menus.\n- Refresh the reviewed API baseline to `2.0.0+31a48cf` while retaining the\n  previously reviewed request limits, because upstream no longer publishes\n  rate-limit descriptions.",
-    "publishedAt": "2026-12-24T14:59:13.924555Z",
+    "notes": "\n- Preview gallery covers, page images, and avatars in a zoomable viewer. Save\n  or share the original image when the source permits it.\n- Make gallery cover credits searchable and translate them when available. Keep\n  gallery lists and their scroll positions stable during refreshes.\n- Unify gallery cards and column controls across browsing, favorites, history,\n  and downloads. Preserve gallery credits and page totals for offline use, and\n  repair missing history details from available local data.\n- Save and replay advanced search history with its filters. Manage custom\n  recommended tags without changing the current search draft.\n- Refresh comment rows and the composer, with clearer actions and feedback.\n  Preserve list position on refresh and reveal newly posted comments.\n- Refine reader settings, navigation, search, and translations across supported\n  languages. Format retry and cache times for the selected interface language.",
+    "publishedAt": "2026-12-27T11:47:04.724932Z",
     "assets": [
       {
         "id": "minApi26",
         "flavor": "minApi26",
         "packageName": "com.theskyc.nreader",
         "minSdk": 26,
-        "sizeBytes": 13172574,
-        "sha256": "f4fea5450ec8cbe26e476376442be2b584440c30e47e0a9bed96d71267e1eee1",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.10/NReader-1.0.0-beta.10-minApi26-release.apk"
+        "sizeBytes": 13263336,
+        "sha256": "b94b9b8856008dbf2c2aa7cade2762dfdc8cda7d64d796346acd0f3a355160b8",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.11/NReader-1.0.0-beta.11-minApi26-release.apk"
       },
       {
         "id": "minApi28",
         "flavor": "minApi28",
         "packageName": "com.theskyc.nreader",
         "minSdk": 28,
-        "sizeBytes": 23706377,
-        "sha256": "4bf0650cf575bf27146e85974ae6af47f5f5b328e67610c71802516045da201e",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.10/NReader-1.0.0-beta.10-minApi28-release.apk"
+        "sizeBytes": 23840323,
+        "sha256": "b8fba891268e99dc81b4cd2415482f730e137a74de6169028328b70a4fe341e4",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.11/NReader-1.0.0-beta.11-minApi28-release.apk"
       }
     ]
   }
