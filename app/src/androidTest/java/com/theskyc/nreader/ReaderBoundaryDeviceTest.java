@@ -47,6 +47,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -192,7 +193,7 @@ public class ReaderBoundaryDeviceTest {
         openTapZonePreview();
         awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_boundary));
         View close = activity.findViewById(R.id.reader_close_tap_zone_preview);
-        await(() -> onMain(close::isShown));
+        await(() -> onMain(() -> activity.hasWindowFocus() && close.isShown() && !visibleBounds(close).isEmpty()));
         Rect button = onMain(() -> visibleBounds(close));
         tap(button.centerX(), button.centerY(), 0);
         await(() -> settingsEntry() != null);
@@ -298,36 +299,106 @@ public class ReaderBoundaryDeviceTest {
     }
 
     @Test
-    public void directionChangePreviewsSwappedEdgesButNotASwipeAxisChange() {
+    public void pagedAndContinuousSwitchesPreviewOnlyAfterClosingSettings() {
         preferences.edit().putInt(TAP_KEY, 1).commit();
-        launch(false, false, true, 2);
+        launch(false, false, false, 2);
         openReaderSettings();
-        selectDirection(activity.getResources().getStringArray(R.array.scroll_type)[ViewPager2.ORIENTATION_VERTICAL]);
-        await(() -> onMain(activity::isVerticalPageTurn));
-        await(() -> activeNode(R.id.reader_direction_toggle, true) != null);
-        assertFalse(previewIsShowing());
-
         selectDirection(activity.getString(R.string.reader_continuous_vertical));
+        dismissSettingsWithBack();
         awaitPreviewDescription(edgeActions(false));
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-        await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
-        assertPage(2);
-        assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
+        closeAutomaticPreview(2);
 
         openReaderSettings();
-        selectDirection(activity.getResources().getStringArray(R.array.scroll_type)[ViewPager2.ORIENTATION_HORIZONTAL]);
+        selectDirection(pagedDirection(ViewPager2.ORIENTATION_HORIZONTAL));
+        dismissSettingsWithBack();
+        awaitPreviewDescription(edgeActions(false));
+        closeAutomaticPreview(2);
+    }
+
+    @Test
+    public void modeChangePreviewUsesTheFinalReadingDirection() {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(true, false, true, 2);
+        openReaderSettings();
+        selectDirection(pagedDirection(ViewPager2.ORIENTATION_VERTICAL));
+        dismissSettingsWithBack();
         awaitPreviewDescription(edgeActions(true));
-        assertPage(2);
+        closeAutomaticPreview(2);
     }
 
     @Test
     public void leavingContinuousReadingPreviewsTheNewSpreadPartitions() {
         preferences.edit().putInt(TAP_KEY, 1).commit();
-        launch(true, false, false, 2, 1);
+        launch(true, false, false, 2);
         openReaderSettings();
-        selectDirection(activity.getResources().getStringArray(R.array.scroll_type)[ViewPager2.ORIENTATION_HORIZONTAL]);
+        selectReaderSettingOption(R.id.reader_spread_mode_toggle, activity.getString(R.string.reader_spread_double));
+        awaitDirectionInSettings(pagedDirection(ViewPager2.ORIENTATION_HORIZONTAL));
+        dismissSettingsWithBack();
         awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_each_page, edgeActions(false)));
         assertPage(2);
+    }
+
+    @Test
+    public void swipeAxisChangeAndSwitchingBackDoNotPreviewAfterClosingSettings() throws TimeoutException {
+        launch(false, false, false, 2);
+        openReaderSettings();
+        selectDirection(pagedDirection(ViewPager2.ORIENTATION_VERTICAL));
+        await(() -> onMain(activity::isVerticalPageTurn));
+        dismissSettingsWithBack();
+        awaitReaderWithoutPreview();
+
+        openReaderSettings();
+        selectDirection(activity.getString(R.string.reader_continuous_vertical));
+        selectDirection(pagedDirection(ViewPager2.ORIENTATION_VERTICAL));
+        dismissSettingsWithBack();
+        awaitReaderWithoutPreview();
+        assertPage(2);
+    }
+
+    @Test
+    public void manuallyPreviewingTheNewModeDoesNotPreviewAgainOnExit() throws TimeoutException {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, false, 2);
+        openReaderSettings();
+        selectDirection(activity.getString(R.string.reader_continuous_vertical));
+        clickVisibleReaderSettingsRow(R.id.reader_show_tap_zones);
+        awaitPreviewDescription(edgeActions(false));
+        closePreviewWithAccessibility();
+        await(() -> settingsEntry() != null);
+        dismissSettingsWithBack();
+        awaitReaderWithoutPreview();
+        assertPage(2);
+    }
+
+    @Test
+    public void modeChangePreviewWaitsForReaderStatusSettingsToClose() {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, false, 2);
+        openReaderSettings();
+        selectDirection(activity.getString(R.string.reader_continuous_vertical));
+        clickVisibleReaderSettingsRow(R.id.reader_status_toggle);
+        await(() -> activeNode(R.id.reader_status_enabled, true) != null);
+        assertFalse(previewIsShowing());
+        dismissSettingsWithBack();
+        awaitPreviewDescription(edgeActions(false));
+        closeAutomaticPreview(2);
+    }
+
+    private void closeAutomaticPreview(int page) {
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_settings).isShown()));
+        assertPage(page);
+    }
+
+    private void dismissSettingsWithBack() {
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+    }
+
+    private void awaitReaderWithoutPreview() throws TimeoutException {
+        await(() -> onMain(activity::hasWindowFocus));
+        instrumentation.getUiAutomation().waitForIdle(300, 3000);
+        assertFalse(previewIsShowing());
     }
 
     private String edgeActions(boolean rtl) {
@@ -352,9 +423,28 @@ public class ReaderBoundaryDeviceTest {
         });
     }
 
+    private String pagedDirection(int orientation) {
+        return activity.getResources().getStringArray(R.array.scroll_type)[orientation];
+    }
+
     private void selectDirection(String label) {
+        selectReaderSettingOption(R.id.reader_direction_toggle, label);
+        awaitDirectionInSettings(label);
+    }
+
+    private void awaitDirectionInSettings(String label) {
+        String description = activity.getString(R.string.reader_setting_value,
+            activity.getString(R.string.change_scroll_type), label);
         await(() -> {
             AccessibilityNodeInfo row = activeNode(R.id.reader_direction_toggle, true);
+            return row != null && description.equals(row.getContentDescription());
+        });
+        assertFalse(previewIsShowing());
+    }
+
+    private void selectReaderSettingOption(int rowId, String label) {
+        await(() -> {
+            AccessibilityNodeInfo row = activeNode(rowId, true);
             return row != null && row.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         });
         await(() -> {
@@ -384,8 +474,12 @@ public class ReaderBoundaryDeviceTest {
 
     private void openTapZonePreview() {
         openReaderSettings();
+        clickVisibleReaderSettingsRow(R.id.reader_show_tap_zones);
+    }
+
+    private void clickVisibleReaderSettingsRow(int rowId) {
         await(() -> {
-            AccessibilityNodeInfo entry = settingsEntry();
+            AccessibilityNodeInfo entry = activeNode(rowId, true);
             if (entry != null) return entry.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             AccessibilityNodeInfo scroll = activeNode(R.id.reader_settings_scroll, false);
             if (scroll != null) scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);

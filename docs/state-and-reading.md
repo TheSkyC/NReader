@@ -303,16 +303,18 @@ the attempt budget as if an unfinished reservation had been returned.
 - The first reader session shows the tap-zone preview once per app settings
   profile, after a page is laid out. Show tap zones in the reader's Controls
   settings opens it again on demand. It shows how single taps work with controls
-  hidden and uses the current layout and reading direction. Explicitly switching
-  to or from continuous reading shows it again only if the edge actions swap
-  or the current page switches between a two-page spread and a single viewport.
-  Changing only the paged swipe axis does not reopen it. The diagram has no
-  visible heading or persistent close button. The first preview has a brief
-  instruction at the bottom; when there is no page to tap, a text action
-  remains available. A single tap away from the zone labels, system Back, or
-  the accessibility close action dismisses it. Automatic previews return to
-  the reader; a manual preview returns to the same settings position. Preview
-  touches never reach the reader.
+  hidden and uses the current layout and reading direction. Switching between
+  paged and continuous reading shows it again once after leaving settings and
+  returning to reading. The settings stay open while choosing a mode. No
+  automatic preview appears if the reader switches back before leaving, has
+  already previewed the selected mode during that settings visit, or only
+  changes the paged swipe axis. The diagram has no visible heading or persistent
+  close button.
+  The first preview has a brief instruction at the bottom; when there is no
+  page to tap, a text action remains available. A single tap away from the
+  zone labels, system Back, or the accessibility close action dismisses it.
+  Automatic previews return to the reader; a manual preview returns to the
+  same settings position. Preview touches never reach the reader.
 - A gallery detail screen preloads the first comments page when network policy
   permits. The comments tab shares that request and its result. The list area
   shows initial loading, empty, unavailable, offline, and error states. Page

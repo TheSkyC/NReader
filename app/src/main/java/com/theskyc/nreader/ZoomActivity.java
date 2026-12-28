@@ -1298,16 +1298,17 @@ public class ZoomActivity extends GeneralActivity {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this);
         int scrollType = mViewPager.getOrientation();
         tmpScrollType = mViewPager.getOrientation();
+        boolean wasContinuous = continuousMode;
         builder.setTitle(R.string.change_scroll_type);
         builder.setSingleChoiceItems(R.array.scroll_type, scrollType, (dialog, which) -> tmpScrollType = which);
         builder.setPositiveButton(R.string.ok, (dialog, which) -> {
             if (continuousMode || tmpScrollType != scrollType) {
-                boolean wasContinuous = continuousMode;
                 setReaderOrientation(tmpScrollType);
-                maybePreviewDirectionChange(wasContinuous, null);
             }
         }).setNegativeButton(R.string.cancel, null);
-        builder.show();
+        AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(ignored -> previewTapZonesAfterModeChange(wasContinuous));
+        dialog.show();
     }
 
     private void setReaderOrientation(@ViewPager2.Orientation int orientation) {
@@ -1359,6 +1360,8 @@ public class ZoomActivity extends GeneralActivity {
 
     private void showReaderSettings(@Nullable Integer restoreScroll) {
         stopAutoScroll();
+        boolean wasContinuous = continuousMode;
+        boolean[] openingManualPreview = {false};
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         dialog.setContentView(R.layout.reader_settings_sheet);
         boolean[] updatingPresetControls = {false};
@@ -1517,11 +1520,7 @@ public class ZoomActivity extends GeneralActivity {
             saturation.setValue(100f);
         });
         bindReaderSettingChoice(dialog, R.id.reader_direction_toggle, R.id.reader_direction_selected, direction,
-            R.string.change_scroll_type, id -> {
-                boolean wasContinuous = continuousMode;
-                direction.check(id);
-                maybePreviewDirectionChange(wasContinuous, dialog);
-            });
+            R.string.change_scroll_type);
         bindReaderSettingChoice(dialog, R.id.reader_spread_mode_toggle, R.id.reader_spread_mode_selected, spread, R.string.reader_spread_title);
         bindReaderSettingChoice(dialog, R.id.reader_orientation_toggle, R.id.reader_orientation_selected, orientation, R.string.reader_orientation_title);
         bindReaderSettingChoice(dialog, R.id.reader_scale_toggle, R.id.reader_scale_selected, scale, R.string.reader_scale_title);
@@ -1541,10 +1540,13 @@ public class ZoomActivity extends GeneralActivity {
         View tapZones = Objects.requireNonNull(dialog.findViewById(R.id.reader_show_tap_zones));
         tapZones.setOnClickListener(ignored -> {
             int position = scroll.getScrollY();
+            openingManualPreview[0] = true;
             dialog.dismiss();
             showTapZonePreview(position, false);
         });
-        configureReaderSettingsSheet(dialog, getWindow().getDecorView());
+        configureReaderSettingsSheet(dialog, getWindow().getDecorView(), () -> {
+            if (!openingManualPreview[0]) previewTapZonesAfterModeChange(wasContinuous);
+        });
         dialog.show();
         if (restoreScroll != null) {
             OneShotPreDrawListener.add(scroll, () -> {
@@ -1555,16 +1557,10 @@ public class ZoomActivity extends GeneralActivity {
         }
     }
 
-    private void maybePreviewDirectionChange(boolean wasContinuous, @Nullable BottomSheetDialog settings) {
-        if (wasContinuous == continuousMode) return;
-        boolean edgesSwap = Global.useRtl() && effectiveReaderTapAction() == READER_TAP_EDGE;
-        int count = gallery.getPageCount();
-        boolean hasSpread = doublePageMode && SpreadReaderNavigation.secondPageForSpread(
-            SpreadReaderNavigation.spreadForPage(readerNavigation.currentPage(), count), count) >= 0;
-        if (!edgesSwap && !hasSpread) return;
-        if (settings != null) settings.dismiss();
-        setReaderControlsHidden(true);
-        showReadingTapZonePreviewWhenReady(false);
+    private void previewTapZonesAfterModeChange(boolean wasContinuous) {
+        if (wasContinuous != continuousMode && !isFinishing() && !isDestroyed()) {
+            showReadingTapZonePreviewWhenReady(false);
+        }
     }
 
     private void showReadingTapZonePreviewWhenReady(boolean firstEntry) {
@@ -1576,13 +1572,14 @@ public class ZoomActivity extends GeneralActivity {
         pendingTapZonePreview = new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
-                boolean skip = isFinishing() || tapZonePreview != null || !isHidden
-                    || (firstEntry && preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false));
+                boolean skip = isFinishing() || isDestroyed() || tapZonePreview != null
+                    || (firstEntry && (!isHidden || preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false)));
                 if (!skip && (!readerResumed || !hasWindowFocus()
                     || readerTapTargets().stream().noneMatch(ReaderTapZonePreview.Target::isVisible))) return true;
                 window.getViewTreeObserver().removeOnPreDrawListener(this);
                 pendingTapZonePreview = null;
                 if (skip) return true;
+                if (!firstEntry) setReaderControlsHidden(true);
                 showTapZonePreview(null, firstEntry);
                 return false;
             }
@@ -1670,7 +1667,8 @@ public class ZoomActivity extends GeneralActivity {
         return center instanceof ReaderBoundaryView;
     }
 
-    static void configureReaderSettingsSheet(@NonNull BottomSheetDialog dialog, @NonNull View readerWindow) {
+    static void configureReaderSettingsSheet(@NonNull BottomSheetDialog dialog, @NonNull View readerWindow,
+                                             @Nullable Runnable onDismiss) {
         BottomSheetBehavior<?> behavior = dialog.getBehavior();
         behavior.setFitToContents(true);
         behavior.setSkipCollapsed(true);
@@ -1684,7 +1682,10 @@ public class ZoomActivity extends GeneralActivity {
             }
         };
         readerWindow.addOnLayoutChangeListener(resize);
-        dialog.setOnDismissListener(ignored -> readerWindow.removeOnLayoutChangeListener(resize));
+        dialog.setOnDismissListener(ignored -> {
+            readerWindow.removeOnLayoutChangeListener(resize);
+            if (onDismiss != null) onDismiss.run();
+        });
     }
 
     private static boolean updateReaderSettingsSheetHeight(View readerWindow, BottomSheetBehavior<?> behavior) {
@@ -1882,11 +1883,6 @@ public class ZoomActivity extends GeneralActivity {
 
     private void bindReaderSettingChoice(@NonNull BottomSheetDialog dialog, int rowId, int valueId,
                                          @NonNull RadioGroup group, int titleId) {
-        bindReaderSettingChoice(dialog, rowId, valueId, group, titleId, group::check);
-    }
-
-    private void bindReaderSettingChoice(@NonNull BottomSheetDialog dialog, int rowId, int valueId,
-                                         @NonNull RadioGroup group, int titleId, @NonNull IntConsumer onSelection) {
         View row = Objects.requireNonNull(dialog.findViewById(rowId));
         TextView value = Objects.requireNonNull(dialog.findViewById(valueId));
         Runnable update = () -> {
@@ -1902,7 +1898,7 @@ public class ZoomActivity extends GeneralActivity {
             });
         }
         row.setOnClickListener(view ->
-            ReaderChoiceDialog.show(this, titleId, group, onSelection));
+            ReaderChoiceDialog.show(this, titleId, group, group::check));
         update.run();
     }
 

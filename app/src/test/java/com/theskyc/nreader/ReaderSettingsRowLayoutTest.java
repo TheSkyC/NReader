@@ -43,7 +43,7 @@ public class ReaderSettingsRowLayoutTest {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         dialog.setContentView(R.layout.reader_settings_sheet);
 
-        ZoomActivity.configureReaderSettingsSheet(dialog, readerWindow);
+        ZoomActivity.configureReaderSettingsSheet(dialog, readerWindow, null);
 
         BottomSheetBehavior<?> behavior = dialog.getBehavior();
         assertEquals(BottomSheetBehavior.STATE_EXPANDED, behavior.getState());
