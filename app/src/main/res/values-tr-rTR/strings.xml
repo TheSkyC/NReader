@@ -977,4 +977,6 @@
     <string name="search_recommendation_added">Öneri eklendi</string>
     <string name="search_recommendation_duplicate">Bu etiket zaten özel önerilerinizde yer alıyor.</string>
     <string name="search_recommendation_removed">Öneri kaldırıldı</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
