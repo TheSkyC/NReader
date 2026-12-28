@@ -974,4 +974,6 @@
     <string name="search_recommendation_added">已添加推荐标签</string>
     <string name="search_recommendation_duplicate">此标签已在自定义推荐列表中。</string>
     <string name="search_recommendation_removed">已移除推荐标签</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
