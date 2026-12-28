@@ -32,7 +32,8 @@ MIN_REQUEST_INTERVAL = 4.2
 REQUEST_DEADLINE = 30
 MAX_RETRY_DELAY = 60
 TRANSACTION = ".tag-catalog-transaction.json"
-TRANSACTION_FILES = ("tagsPretty.json", "tags.json", "tagsVersion")
+TRANSACTION_FILES = ("tags.json", "tagsVersion")
+LEGACY_TRANSACTION_FILES = ("tagsPretty.json", *TRANSACTION_FILES)
 COUNT_CHANGE_PERCENT = 10
 MIN_RETAINED_PERCENT = 90
 MIN_IDS_FOR_PERCENT_COVERAGE = 10
@@ -269,7 +270,8 @@ def recover_snapshot(directory: Path) -> None:
     stage_name = state["directory"]
     previous = state["previous"]
     if (not isinstance(stage_name, str) or not re.fullmatch(r"\.tag-catalog-[A-Za-z0-9_-]+", stage_name)
-            or not isinstance(previous, dict) or set(previous) != set(TRANSACTION_FILES)
+            or not isinstance(previous, dict) or set(previous) not in
+            (set(TRANSACTION_FILES), set(LEGACY_TRANSACTION_FILES))
             or any(type(existed) is not bool for existed in previous.values())):
         raise ValueError("Invalid interrupted catalog transaction")
     staging = directory / stage_name
@@ -283,7 +285,7 @@ def recover_snapshot(directory: Path) -> None:
         if not backup.is_file():
             raise ValueError("Catalog transaction recovery files are incomplete")
         backups[name] = read_bounded(backup, MAX_BYTES * 4)
-    for name in TRANSACTION_FILES:
+    for name in previous:
         if name in backups:
             atomic_write(directory / name, backups[name])
         else:
@@ -351,12 +353,10 @@ def update_snapshot(directory: Path, get_page: Callable[[str], dict], report_pat
     compact = json.dumps(rows, separators=(",", ":")).encode("utf-8")
     if len(rows) > MAX_ROWS or len(compact) > MAX_BYTES:
         raise ValueError("Merged catalog exceeds its row or byte limit")
-    pretty = json.dumps(rows, indent=4).encode("utf-8")
     new_ids = len(updated.keys() - previous.keys())
     renamed = sum(previous[tag_id].title != updated[tag_id].title for tag_id in previous)
     changed_counts = sum(previous[tag_id].amount != updated[tag_id].amount for tag_id in previous)
     write_snapshot(directory, {
-        "tagsPretty.json": pretty,
         "tags.json": compact,
         "tagsVersion": f"{next_version}\n".encode("ascii"),
     })

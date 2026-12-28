@@ -263,12 +263,13 @@ class CatalogCollectorTest(unittest.TestCase):
                 self.assertTrue(collector.update_snapshot(path, None, report_path))
             self.assertEqual(b"44\n", version.read_bytes())
             self.assertEqual(111, parse_catalog(data.read_bytes())[1].amount)
+            self.assertFalse((path / "tagsPretty.json").exists())
             self.assertIn("revision 44", report_path.read_text(encoding="utf-8"))
 
     def test_snapshot_recovery_rolls_back_interrupted_multi_file_commit(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
-            old = {"tagsPretty.json": b"old pretty", "tags.json": b"old catalog",
+            old = {"tags.json": b"old catalog",
                    "tagsVersion": b"43\n"}
             for name, content in old.items():
                 (path / name).write_bytes(content)
@@ -277,7 +278,6 @@ class CatalogCollectorTest(unittest.TestCase):
             for name, content in old.items():
                 (staging / (name + ".previous")).write_bytes(content)
                 (staging / (name + ".next")).write_bytes(b"new " + content)
-            (path / "tagsPretty.json").write_bytes(b"new pretty")
             (path / collector.TRANSACTION).write_text(json.dumps(
                 {"directory": staging.name, "previous": {name: True for name in old}}))
             collector.recover_snapshot(path)
@@ -285,17 +285,38 @@ class CatalogCollectorTest(unittest.TestCase):
             self.assertFalse((path / collector.TRANSACTION).exists())
             self.assertFalse(staging.exists())
 
-    def test_snapshot_recovery_preserves_targets_when_later_backup_is_missing(self):
+    def test_snapshot_recovery_restores_legacy_pretty_file_transaction(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             old = {"tagsPretty.json": b"old pretty", "tags.json": b"old catalog",
                    "tagsVersion": b"43\n"}
-            interrupted = {**old, "tagsPretty.json": b"new pretty"}
+            for name, content in old.items():
+                (path / name).write_bytes(b"new " + content)
+            staging = path / ".tag-catalog-interrupted"
+            staging.mkdir()
+            for name, content in old.items():
+                (staging / (name + ".previous")).write_bytes(content)
+            journal = path / collector.TRANSACTION
+            journal.write_text(json.dumps(
+                {"directory": staging.name, "previous": {name: True for name in old}}))
+
+            collector.recover_snapshot(path)
+
+            self.assertEqual(old, {name: (path / name).read_bytes() for name in old})
+            self.assertFalse(journal.exists())
+            self.assertFalse(staging.exists())
+
+    def test_snapshot_recovery_preserves_targets_when_later_backup_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            old = {"tags.json": b"old catalog",
+                   "tagsVersion": b"43\n"}
+            interrupted = {**old, "tags.json": b"new catalog"}
             for name, content in interrupted.items():
                 (path / name).write_bytes(content)
             staging = path / ".tag-catalog-interrupted"
             staging.mkdir()
-            for name in ("tagsPretty.json", "tags.json"):
+            for name in ("tags.json",):
                 (staging / (name + ".previous")).write_bytes(old[name])
             journal = path / collector.TRANSACTION
             journal.write_text(json.dumps(
@@ -315,7 +336,7 @@ class CatalogCollectorTest(unittest.TestCase):
     def test_snapshot_write_failure_restores_every_previous_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
-            old = {"tagsPretty.json": b"old pretty", "tags.json": b"old catalog",
+            old = {"tags.json": b"old catalog",
                    "tagsVersion": b"43\n"}
             for name, content in old.items():
                 (path / name).write_bytes(content)
@@ -332,7 +353,7 @@ class CatalogCollectorTest(unittest.TestCase):
             with patch.object(collector, "atomic_write", side_effect=fail_once):
                 with self.assertRaisesRegex(OSError, "disk failure"):
                     collector.write_snapshot(path, {
-                        "tagsPretty.json": b"new pretty", "tags.json": b"new catalog",
+                        "tags.json": b"new catalog",
                         "tagsVersion": b"44\n",
                     })
             self.assertEqual(old, {name: (path / name).read_bytes() for name in old})
@@ -341,7 +362,7 @@ class CatalogCollectorTest(unittest.TestCase):
     def test_snapshot_rejects_oversized_staged_file_before_creating_transaction(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
-            old = {"tagsPretty.json": b"old pretty", "tags.json": b"old catalog", "tagsVersion": b"43\n"}
+            old = {"tags.json": b"old catalog", "tagsVersion": b"43\n"}
             for name, content in old.items():
                 (path / name).write_bytes(content)
             for oversized in old:
