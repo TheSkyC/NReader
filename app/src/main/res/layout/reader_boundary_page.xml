@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.theskyc.nreader.components.reader.ReaderBoundaryView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:focusable="true"
+    android:importantForAccessibility="yes"
+    android:paddingHorizontal="24dp"
+    android:paddingVertical="16dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@id/reader_boundary_icon"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_reader_boundary_icon"
+            android:importantForAccessibility="no"
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            tools:src="@drawable/ic_reader_section_book" />
+
+        <TextView
+            android:id="@id/reader_boundary_label"
+            style="@style/TextAppearance.Material3.HeadlineSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            tools:text="@string/reader_boundary_end" />
+    </LinearLayout>
+</com.theskyc.nreader.components.reader.ReaderBoundaryView>

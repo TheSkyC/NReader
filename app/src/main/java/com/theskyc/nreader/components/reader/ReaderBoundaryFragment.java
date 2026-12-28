@@ -4,7 +4,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -31,9 +30,7 @@ public final class ReaderBoundaryFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         ZoomActivity activity = (ZoomActivity) requireActivity();
-        ReaderBoundaryView view = (ReaderBoundaryView) inflater.inflate(R.layout.reader_boundary, container, false);
-        view.setLayoutParams(new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ReaderBoundaryView view = (ReaderBoundaryView) inflater.inflate(R.layout.reader_boundary_page, container, false);
         ReaderBoundary boundary = requireArguments().getBoolean(ARG_END) ? ReaderBoundary.END : ReaderBoundary.START;
         view.bind(boundary, activity.readerBackgroundColor(), activity::toggleReaderControls);
         return view;

@@ -7,37 +7,35 @@
     android:importantForAccessibility="yes"
     android:minHeight="96dp"
     android:paddingHorizontal="24dp"
-    android:paddingVertical="20dp">
+    android:paddingVertical="16dp">
 
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:baselineAligned="false"
-        android:gravity="center_vertical"
+        android:gravity="center"
+        android:importantForAccessibility="noHideDescendants"
         android:orientation="horizontal">
 
-        <View
-            android:id="@+id/reader_boundary_leading_rule"
-            android:layout_width="24dp"
-            android:layout_height="1dp"
-            android:importantForAccessibility="no" />
+        <ImageView
+            android:id="@+id/reader_boundary_icon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_reader_boundary_icon"
+            android:importantForAccessibility="no"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            tools:src="@drawable/ic_reader_section_book" />
 
         <TextView
             android:id="@+id/reader_boundary_label"
             style="@style/TextAppearance.Material3.LabelLarge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="12dp"
-            android:layout_weight="1"
+            android:layout_marginStart="12dp"
             android:gravity="center"
             android:importantForAccessibility="no"
             tools:text="@string/reader_boundary_end" />
-
-        <View
-            android:id="@+id/reader_boundary_trailing_rule"
-            android:layout_width="24dp"
-            android:layout_height="1dp"
-            android:importantForAccessibility="no" />
     </LinearLayout>
 </com.theskyc.nreader.components.reader.ReaderBoundaryView>

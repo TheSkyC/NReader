@@ -1,10 +1,11 @@
 package com.theskyc.nreader.components.reader;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.util.AttributeSet;
-import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
@@ -18,8 +19,7 @@ import com.theskyc.nreader.R;
 
 public final class ReaderBoundaryView extends FrameLayout {
     private TextView label;
-    private View leadingRule;
-    private View trailingRule;
+    private ImageView icon;
 
     public ReaderBoundaryView(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -29,12 +29,12 @@ public final class ReaderBoundaryView extends FrameLayout {
     protected void onFinishInflate() {
         super.onFinishInflate();
         label = findViewById(R.id.reader_boundary_label);
-        leadingRule = findViewById(R.id.reader_boundary_leading_rule);
-        trailingRule = findViewById(R.id.reader_boundary_trailing_rule);
+        icon = findViewById(R.id.reader_boundary_icon);
     }
 
     void bind(@NonNull ReaderBoundary boundary, @ColorInt int background, @NonNull Runnable toggleControls) {
         label.setText(boundary.label);
+        icon.setImageResource(boundary == ReaderBoundary.START ? R.drawable.ic_reader_section_book : R.drawable.ic_check);
         setContentDescription(label.getText());
         setOnClickListener(ignored -> toggleControls.run());
         ViewCompat.replaceAccessibilityAction(this, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
@@ -45,9 +45,8 @@ public final class ReaderBoundaryView extends FrameLayout {
     void applyReaderBackground(@ColorInt int background) {
         int foreground = ColorUtils.calculateContrast(Color.WHITE, background)
             > ColorUtils.calculateContrast(Color.BLACK, background) ? Color.WHITE : Color.BLACK;
-        int rule = ColorUtils.setAlphaComponent(foreground, 60);
         label.setTextColor(foreground);
-        leadingRule.setBackgroundColor(rule);
-        trailingRule.setBackgroundColor(rule);
+        icon.setImageTintList(ColorStateList.valueOf(ColorUtils.setAlphaComponent(foreground, 204)));
+        icon.setBackgroundTintList(ColorStateList.valueOf(ColorUtils.setAlphaComponent(foreground, 20)));
     }
 }
