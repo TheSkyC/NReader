@@ -132,7 +132,7 @@ public class ReaderBoundaryDeviceTest {
         preferences.edit().putInt(TAP_KEY, 1).commit();
         launch(false, false, true, 2);
         awaitPagedImage(2);
-        assertFalse(onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null));
+        assertFalse(previewIsShowing());
         openTapZonePreview();
         awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_positions,
             activity.getString(R.string.next_page), activity.getString(R.string.reader_tap_zone_show_controls),
@@ -167,11 +167,12 @@ public class ReaderBoundaryDeviceTest {
         } finally {
             savePreviewScreenshot("restored-settings");
         }
-        assertFalse(onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null));
+        assertFalse(previewIsShowing());
         assertPage(2);
         assertTrue(settingsEntry().performAction(AccessibilityNodeInfo.ACTION_CLICK));
         awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_show_controls));
-        onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).performClick());
+        assertFalse(onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).isShown()));
+        closePreviewWithAccessibility();
         await(() -> settingsEntry() != null);
         assertPage(2);
         onMain(() -> {
@@ -190,7 +191,10 @@ public class ReaderBoundaryDeviceTest {
         await(() -> onMain(() -> pagerIdleAt(pager, 0)));
         openTapZonePreview();
         awaitPreviewDescription(activity.getString(R.string.reader_tap_zone_boundary));
-        onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).performClick());
+        View close = activity.findViewById(R.id.reader_close_tap_zone_preview);
+        await(() -> onMain(close::isShown));
+        Rect button = onMain(() -> visibleBounds(close));
+        tap(button.centerX(), button.centerY(), 0);
         await(() -> settingsEntry() != null);
         assertPage(1);
     }
@@ -225,9 +229,9 @@ public class ReaderBoundaryDeviceTest {
         savePreviewScreenshot("continuous");
         swipe(reader, true, false);
         assertEquals(offset, (int) onMain(reader::computeVerticalScrollOffset));
-        assertTrue(onMain(() -> activity.findViewById(R.id.reader_close_tap_zone_preview).performClick()));
+        closePreviewWithAccessibility();
         try {
-            await(() -> onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) == null));
+            await(() -> !previewIsShowing());
             await(() -> settingsEntry() != null);
         } finally {
             savePreviewScreenshot("continuous-settings");
@@ -262,8 +266,16 @@ public class ReaderBoundaryDeviceTest {
         awaitPreviewDescription(edgeActions(false));
         awaitPagedImage(2);
         Rect page = onMain(() -> pageBounds(2));
-        Rect title = onMain(() -> visibleBounds(activity.findViewById(R.id.reader_tap_zone_preview_title)));
-        tap(title.centerX(), title.centerY(), 0);
+        float labelY = onMain(() -> {
+            View preview = activity.findViewById(R.id.reader_tap_zone_preview);
+            TextView hint = activity.findViewById(R.id.reader_close_tap_zone_preview);
+            assertTrue(hint.isShown());
+            assertEquals(activity.getString(R.string.reader_tap_zone_continue_hint), hint.getText().toString());
+            Rect bounds = visibleBounds(preview);
+            View footer = preview.findViewById(R.id.reader_tap_zone_preview_footer);
+            return bounds.top + (preview.getPaddingTop() + footer.getTop()) / 2f;
+        });
+        tap(page.centerX(), labelY, 0);
         SystemClock.sleep(ViewConfiguration.getDoubleTapTimeout() + 50L);
         assertTrue(previewIsShowing());
         float edge = page.left + .9f * page.width();
@@ -326,7 +338,18 @@ public class ReaderBoundaryDeviceTest {
     }
 
     private boolean previewIsShowing() {
-        return onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview_title) != null);
+        return onMain(() -> activity.findViewById(R.id.reader_tap_zone_preview) != null);
+    }
+
+    private void closePreviewWithAccessibility() {
+        await(() -> {
+            AccessibilityNodeInfo preview = activeNode(R.id.reader_tap_zone_preview, true);
+            if (preview == null) return false;
+            String label = activity.getString(R.string.reader_close_tap_zone_preview);
+            boolean hasCloseAction = preview.getActionList().stream().anyMatch(action ->
+                action.getId() == AccessibilityNodeInfo.ACTION_CLICK && label.equals(action.getLabel()));
+            return hasCloseAction && preview.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        });
     }
 
     private void selectDirection(String label) {
@@ -385,8 +408,8 @@ public class ReaderBoundaryDeviceTest {
 
     private void awaitPreviewDescription(String text) {
         await(() -> onMain(() -> {
-            View title = activity.findViewById(R.id.reader_tap_zone_preview_title);
-            CharSequence description = title == null ? null : title.getContentDescription();
+            View preview = activity.findViewById(R.id.reader_tap_zone_preview);
+            CharSequence description = preview == null ? null : preview.getContentDescription();
             return description != null && description.toString().contains(text);
         }));
     }

@@ -1,12 +1,15 @@
 package com.theskyc.nreader.components.reader;
 
 import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -25,6 +28,7 @@ import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.R;
@@ -40,6 +44,7 @@ import java.util.function.Supplier;
 public final class ReaderTapZonePreview extends FrameLayout {
     private static final int DIVIDER = 0x99ffffff;
     private static final int DIVIDER_SHADOW = 0x88000000;
+    private static final float HINT_SCRIM_TEXT_POSITION = .72f;
 
     public static final class Target {
         private final View hitView;
@@ -88,6 +93,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final GestureDetector pageTapDetector;
     private final ViewTreeObserver.OnPreDrawListener redraw = this::updateChart;
@@ -95,8 +101,8 @@ public final class ReaderTapZonePreview extends FrameLayout {
     private final Rect visible = new Rect();
     private final Rect chartSpace = new Rect();
     private final RectF labelBounds = new RectF();
-    private TextView title;
     private TextView caption;
+    private TextView close;
     private View footer;
     private Supplier<List<Target>> targets;
     private BooleanSupplier atBoundary;
@@ -104,6 +110,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
     private List<Zone> zones = new ArrayList<>();
     private List<Label> labels = new ArrayList<>();
     private boolean hiddenEdges;
+    private boolean showIntroHint;
     private boolean closing;
     private boolean boundaryVisible;
     private boolean chartReady;
@@ -113,6 +120,9 @@ public final class ReaderTapZonePreview extends FrameLayout {
     public ReaderTapZonePreview(@NonNull Context context, AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
+        hintPaint.setShader(new LinearGradient(0f, 0f, 0f, 1f,
+            new int[]{Color.TRANSPARENT, 0x1c000000, 0x65000000, 0x6a000000},
+            new float[]{0f, .27f, HINT_SCRIM_TEXT_POSITION, 1f}, Shader.TileMode.CLAMP));
         pageTapDetector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(@NonNull MotionEvent event) {
@@ -130,8 +140,9 @@ public final class ReaderTapZonePreview extends FrameLayout {
     @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
-        title = findViewById(R.id.reader_tap_zone_preview_title);
         caption = findViewById(R.id.reader_tap_zone_preview_caption);
+        close = findViewById(R.id.reader_close_tap_zone_preview);
+        close.setShadowLayer(dp(2), 0f, dp(1), 0x99000000);
         footer = findViewById(R.id.reader_tap_zone_preview_footer);
         labelBackground = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface);
         int onSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
@@ -139,10 +150,9 @@ public final class ReaderTapZonePreview extends FrameLayout {
         zoneFill = ColorUtils.setAlphaComponent(primary, 48);
         labelPaint.set(caption.getPaint());
         labelPaint.setColor(onSurface);
-        title.setBackground(surface(labelBackground));
-        footer.setBackground(surface(labelBackground));
-        ViewCompat.setAccessibilityHeading(title, true);
-        ViewCompat.setAccessibilityPaneTitle(title, title.getText());
+        caption.setBackground(surface(labelBackground));
+        ViewCompat.setAccessibilityPaneTitle(this, getContext().getText(R.string.reader_tap_zone_preview_title));
+        ViewCompat.setScreenReaderFocusable(this, true);
         setSafeInsets(Insets.NONE);
     }
 
@@ -151,16 +161,18 @@ public final class ReaderTapZonePreview extends FrameLayout {
     }
 
     public void show(@NonNull List<ReaderTapZones.Region> regions, @NonNull Supplier<List<Target>> targets,
-                     @NonNull BooleanSupplier atBoundary, @NonNull Runnable onClose) {
+                     @NonNull BooleanSupplier atBoundary, boolean showIntroHint, @NonNull Runnable onClose) {
         this.regions = regions;
         this.targets = targets;
         this.atBoundary = atBoundary;
+        this.showIntroHint = showIntroHint;
         hiddenEdges = regions.get(0).action == ReaderTapZones.Action.NONE;
-        View close = findViewById(R.id.reader_close_tap_zone_preview);
-        close.setOnClickListener(view -> onClose.run());
+        close.setOnClickListener(view -> performClick());
         setOnClickListener(view -> onClose.run());
+        ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_CLICK,
+            getContext().getText(R.string.reader_close_tap_zone_preview), (view, arguments) -> performClick());
         setVisibility(VISIBLE);
-        close.requestFocus();
+        requestFocus();
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
         if (insets != null) setSafeInsets(insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars()
             | WindowInsetsCompat.Type.displayCutout()));
@@ -182,6 +194,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
         animate().alpha(0f).setDuration(120).withEndAction(onClosed).start();
     }
 
+    @SuppressLint("ClickableViewAccessibility") // The gesture detector calls performClick for confirmed taps.
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         pageTapDetector.onTouchEvent(event);
@@ -194,7 +207,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
     }
 
     private boolean isPageBackground(float x, float y) {
-        if (contains(title, x, y) || contains(footer, x, y)) return false;
+        if (contains(caption, x, y) || contains(close, x, y)) return false;
         for (Label label : labels) {
             if (x >= label.x && x < label.x + label.width && y >= label.y
                 && y < label.y + label.text.getHeight() + dp(10)) return false;
@@ -205,8 +218,11 @@ public final class ReaderTapZonePreview extends FrameLayout {
         return false;
     }
 
-    private static boolean contains(View view, float x, float y) {
-        return x >= view.getLeft() && x < view.getRight() && y >= view.getTop() && y < view.getBottom();
+    private boolean contains(View view, float x, float y) {
+        if (view.getVisibility() != VISIBLE) return false;
+        visible.set(0, 0, view.getWidth(), view.getHeight());
+        offsetDescendantRectToMyCoords(view, visible);
+        return visible.contains((int) x, (int) y);
     }
 
     @Override
@@ -220,9 +236,10 @@ public final class ReaderTapZonePreview extends FrameLayout {
     private boolean updateChart() {
         List<Zone> nextZones = collectZones();
         boolean boundary = nextZones.isEmpty() && atBoundary.getAsBoolean();
+        updateCloseHint(nextZones.isEmpty());
         int start = getPaddingLeft();
         int end = getWidth() - getPaddingRight();
-        int top = title.getBottom();
+        int top = getPaddingTop();
         int bottom = footer.getTop();
         if (chartReady && boundary == boundaryVisible && chartSpace.left == start && chartSpace.top == top
             && chartSpace.right == end && chartSpace.bottom == bottom
@@ -274,6 +291,15 @@ public final class ReaderTapZonePreview extends FrameLayout {
         return true;
     }
 
+    private void updateCloseHint(boolean noPage) {
+        int visibility = showIntroHint || noPage ? VISIBLE : GONE;
+        if (close.getVisibility() != visibility) close.setVisibility(visibility);
+        if (visibility != VISIBLE) return;
+        CharSequence text = getContext().getText(noPage ? R.string.reader_close_tap_zone_preview
+            : R.string.reader_tap_zone_continue_hint);
+        if (!TextUtils.equals(close.getText(), text)) close.setText(text);
+    }
+
     private boolean sameZones(List<Zone> nextZones) {
         if (zones.size() != nextZones.size()) return false;
         for (int index = 0; index < zones.size(); index++) {
@@ -297,8 +323,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
             if (multiplePages) description = context.getString(R.string.reader_tap_zone_each_page, description);
             if (hasEndOptions) description += " " + context.getString(R.string.reader_tap_zone_end);
         }
-        CharSequence announcement = TextUtils.concat(title.getText(), "\n", description);
-        if (!TextUtils.equals(title.getContentDescription(), announcement)) title.setContentDescription(announcement);
+        if (!TextUtils.equals(getContentDescription(), description)) setContentDescription(description);
     }
 
     private List<Zone> collectZones() {
@@ -336,7 +361,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
         StaticLayout layout = StaticLayout.Builder.obtain(text, 0, text.length(), labelPaint, width)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build();
         float height = layout.getHeight() + dp(10);
-        float top = Math.max(bounds.top, title.getBottom() + dp(6));
+        float top = Math.max(bounds.top, getPaddingTop() + dp(6));
         float bottom = Math.min(bounds.bottom, footer.getTop() - dp(6));
         if (layout.getLineCount() > 2 || height > bottom - top) return null;
         float labelWidth = width + padding * 2;
@@ -373,6 +398,7 @@ public final class ReaderTapZonePreview extends FrameLayout {
             canvas.drawLine(bounds.left, bounds.top, bounds.left, bounds.bottom, paint);
             canvas.drawLine(bounds.right, bounds.top, bounds.right, bounds.bottom, paint);
         }
+        drawHintScrim(canvas);
         for (Label label : labels) {
             float middle = label.x + label.width / 2f;
             paint.setColor(DIVIDER);
@@ -385,6 +411,18 @@ public final class ReaderTapZonePreview extends FrameLayout {
             label.text.draw(canvas);
             canvas.restore();
         }
+    }
+
+    private void drawHintScrim(Canvas canvas) {
+        if (close.getVisibility() != VISIBLE || close.getHeight() == 0) return;
+        int hintTop = footer.getTop() + close.getTop();
+        float fadeTop = Math.max(0, hintTop - dp(36));
+        float fadeHeight = (hintTop + close.getHeight() / 2f - fadeTop) / HINT_SCRIM_TEXT_POSITION;
+        canvas.save();
+        canvas.translate(0f, fadeTop);
+        canvas.scale(1f, fadeHeight);
+        canvas.drawRect(0f, 0f, getWidth(), (getHeight() - fadeTop) / fadeHeight, hintPaint);
+        canvas.restore();
     }
 
     private GradientDrawable surface(int color) {

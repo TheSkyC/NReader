@@ -145,11 +145,13 @@ public class ZoomActivity extends GeneralActivity {
     static final String TAP_ZONE_PREVIEW_SEEN_KEY = "reader_tap_zone_preview_seen";
     private static final String TAP_ZONE_PREVIEW_SCROLL = "tapZonePreviewScroll";
     private static final String READING_TAP_ZONE_PREVIEW = "readingTapZonePreview";
+    private static final String TAP_ZONE_PREVIEW_INTRO = "tapZonePreviewIntro";
 
     private PageActions pageActions;
     private ReaderTapZonePreview tapZonePreview;
     @Nullable private ViewTreeObserver.OnPreDrawListener pendingTapZonePreview;
     @Nullable private Integer tapZoneSettingsScroll;
+    private boolean tapZoneIntro;
     private int contentAccessibility;
     private int contentFocusability;
     private final OnBackPressedCallback tapZoneBack = new OnBackPressedCallback(false) {
@@ -567,7 +569,8 @@ public class ZoomActivity extends GeneralActivity {
             Integer scroll = savedInstanceState.containsKey(TAP_ZONE_PREVIEW_SCROLL)
                 ? savedInstanceState.getInt(TAP_ZONE_PREVIEW_SCROLL) : null;
             mViewPager.post(() -> {
-                if (!isFinishing() && !isDestroyed()) showTapZonePreview(scroll);
+                if (!isFinishing() && !isDestroyed())
+                    showTapZonePreview(scroll, savedInstanceState.getBoolean(TAP_ZONE_PREVIEW_INTRO));
             });
         } else if (!preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false)) {
             showReadingTapZonePreviewWhenReady(true);
@@ -1025,6 +1028,7 @@ public class ZoomActivity extends GeneralActivity {
         if (tapZonePreview != null) {
             if (tapZoneSettingsScroll == null) state.putBoolean(READING_TAP_ZONE_PREVIEW, true);
             else state.putInt(TAP_ZONE_PREVIEW_SCROLL, tapZoneSettingsScroll);
+            state.putBoolean(TAP_ZONE_PREVIEW_INTRO, tapZoneIntro);
         }
         state.putBoolean(READER_CONTROLS_HIDDEN_STATE, isHidden);
         state.putInt(PENDING_CONTINUOUS_SAVE, pendingContinuousSave);
@@ -1538,7 +1542,7 @@ public class ZoomActivity extends GeneralActivity {
         tapZones.setOnClickListener(ignored -> {
             int position = scroll.getScrollY();
             dialog.dismiss();
-            showTapZonePreview(position);
+            showTapZonePreview(position, false);
         });
         configureReaderSettingsSheet(dialog, getWindow().getDecorView());
         dialog.show();
@@ -1579,7 +1583,7 @@ public class ZoomActivity extends GeneralActivity {
                 window.getViewTreeObserver().removeOnPreDrawListener(this);
                 pendingTapZonePreview = null;
                 if (skip) return true;
-                showTapZonePreview(null);
+                showTapZonePreview(null, firstEntry);
                 return false;
             }
         };
@@ -1587,11 +1591,12 @@ public class ZoomActivity extends GeneralActivity {
         window.invalidate();
     }
 
-    private void showTapZonePreview(@Nullable Integer scroll) {
+    private void showTapZonePreview(@Nullable Integer scroll, boolean showIntroHint) {
         if (tapZonePreview != null) return;
         ViewGroup window = findViewById(R.id.reader_window);
         ViewGroup content = findViewById(R.id.reader_content);
         tapZoneSettingsScroll = scroll;
+        tapZoneIntro = showIntroHint;
         contentAccessibility = content.getImportantForAccessibility();
         contentFocusability = content.getDescendantFocusability();
         content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -1603,7 +1608,8 @@ public class ZoomActivity extends GeneralActivity {
         renderReaderControls(false);
         tapZoneBack.setEnabled(true);
         tapZonePreview.show(ReaderTapZones.regions(effectiveReaderTapAction(), true, false,
-            !continuousMode && Global.useRtl()), this::readerTapTargets, this::isTapZoneBoundary, this::closeTapZonePreview);
+            !continuousMode && Global.useRtl()), this::readerTapTargets, this::isTapZoneBoundary, showIntroHint,
+            this::closeTapZonePreview);
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
         if (!preferences.getBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, false)) {
             preferences.edit().putBoolean(TAP_ZONE_PREVIEW_SEEN_KEY, true).apply();

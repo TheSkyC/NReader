@@ -80,4 +80,5 @@
     <string name="reader_tap_zone_end">في الصفحة الأخيرة، يؤدي الانتقال إلى الصفحة التالية إلى فتح خيارات نهاية المعرض.</string>
     <string name="reader_tap_zone_positions">اليسار: %1$s. الوسط: %2$s. اليمين: %3$s.</string>
     <string name="reader_tap_zone_each_page">في كل صفحة ظاهرة: %1$s</string>
+    <string name="reader_tap_zone_continue_hint">اضغط على الصفحة للمتابعة</string>
 </resources>

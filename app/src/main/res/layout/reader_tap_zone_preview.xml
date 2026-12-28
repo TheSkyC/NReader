@@ -5,21 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clickable="true"
-    android:focusable="false"
-    android:importantForAccessibility="no"
+    android:focusable="true"
+    android:importantForAccessibility="yes"
     android:visibility="gone">
-
-    <TextView
-        android:id="@+id/reader_tap_zone_preview_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
-        android:gravity="center"
-        android:paddingHorizontal="18dp"
-        android:paddingVertical="10dp"
-        android:text="@string/reader_tap_zone_preview_title"
-        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-        android:textColor="?attr/colorOnSurface" />
 
     <LinearLayout
         android:id="@+id/reader_tap_zone_preview_footer"
@@ -27,19 +15,18 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:gravity="center_horizontal"
+        android:importantForAccessibility="noHideDescendants"
         android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="2dp">
+        android:paddingHorizontal="12dp">
 
         <TextView
             android:id="@+id/reader_tap_zone_preview_caption"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:importantForAccessibility="no"
             android:maxWidth="440dp"
-            android:paddingHorizontal="4dp"
-            android:paddingTop="8dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:visibility="gone" />
@@ -49,7 +36,10 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:focusable="false"
             android:minHeight="48dp"
-            android:text="@string/reader_close_tap_zone_preview" />
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+            android:textColor="@android:color/white"
+            android:visibility="gone" />
     </LinearLayout>
 </com.theskyc.nreader.components.reader.ReaderTapZonePreview>

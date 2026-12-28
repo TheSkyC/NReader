@@ -80,4 +80,5 @@
     <string name="reader_tap_zone_end">在最后一页点按「下一页」会打开结束选项。</string>
     <string name="reader_tap_zone_positions">左侧：%1$s。中央：%2$s。右侧：%3$s。</string>
     <string name="reader_tap_zone_each_page">每个可见页面的触控区：%1$s</string>
+    <string name="reader_tap_zone_continue_hint">轻点画面继续</string>
 </resources>

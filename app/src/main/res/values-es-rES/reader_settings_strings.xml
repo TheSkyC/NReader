@@ -80,4 +80,5 @@
     <string name="reader_tap_zone_end">En la última página, «Siguiente página» abre las opciones de fin de galería.</string>
     <string name="reader_tap_zone_positions">Izquierda: %1$s. Centro: %2$s. Derecha: %3$s.</string>
     <string name="reader_tap_zone_each_page">En cada página visible: %1$s</string>
+    <string name="reader_tap_zone_continue_hint">Toca la página para continuar</string>
 </resources>
