@@ -9,10 +9,12 @@ on:
       - data/tags.json
       - data/tagsVersion
       - feed/translations/**
+      - translations/tags/**
       - scripts/build_tag_catalog.py
       - scripts/tag_catalog.py
       - scripts/build_tag_translation_release.py
       - scripts/build_tag_translation_pack.py
+      - scripts/build_tag_translation_contributions.py
       - scripts/verify_tag_feed.py
       - scripts/sign_tag_feed.py
       - scripts/publish_signed_tag_feeds.py

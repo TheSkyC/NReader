@@ -7,15 +7,12 @@ from collections import defaultdict
 from pathlib import Path
 
 from scripts.build_tag_translation_pack import encode_pack, parse_pack, validate_locale, validate_text
-from scripts.tag_catalog import MAX_BYTES, TAG_TYPES, atomic_write, parse_catalog, read_bounded, read_verified_payload
+from scripts.tag_catalog import MAX_BYTES, TAG_TYPES, atomic_write, parse_catalog, read_bounded
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "translations" / "tags"
-FEED = ROOT / "feed" / "translations"
-BASE_PACKS = {
-    "zh-Hans": ("db521f98cc883d56a144127beb7277fcf7979bde8480e6c0e2032a9e95e490d1", 1_926_767),
-}
+BASE_PACKS = {"zh-Hans": TABLES / "zh-Hans.base.json"}
 
 
 def read_translations(data, catalog):
@@ -99,9 +96,8 @@ def main(argv=None):
                 base = None
                 inputs = [table, args.catalog]
                 if locale in BASE_PACKS:
-                    digest, size = BASE_PACKS[locale]
-                    base_path = FEED / f"translation-{digest}.json"
-                    base = parse_pack(read_verified_payload(base_path, size, digest), None)
+                    base_path = BASE_PACKS[locale]
+                    base = parse_pack(read_bounded(base_path, MAX_BYTES), None)
                     inputs.append(base_path)
                 if args.output and args.output.resolve() in {path.resolve() for path in inputs}:
                     raise ValueError("Output must be separate from the input files")
