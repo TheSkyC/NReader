@@ -974,4 +974,6 @@
     <string name="search_recommendation_added">おすすめに追加しました</string>
     <string name="search_recommendation_duplicate">このタグはすでにカスタムおすすめタグに追加されています。</string>
     <string name="search_recommendation_removed">おすすめから削除しました</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
