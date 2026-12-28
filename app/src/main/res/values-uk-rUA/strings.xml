@@ -983,4 +983,6 @@
     <string name="search_recommendation_added">Рекомендацію додано</string>
     <string name="search_recommendation_duplicate">Цей тег уже є у ваших власних рекомендаціях.</string>
     <string name="search_recommendation_removed">Рекомендацію вилучено</string>
+    <string name="reader_boundary_start">Start of gallery</string>
+    <string name="reader_boundary_end">End of gallery</string>
 </resources>
