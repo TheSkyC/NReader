@@ -38,7 +38,6 @@ import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.components.GlideX;
-import com.theskyc.nreader.components.reader.ReaderCacheOrigin;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
 import com.theskyc.nreader.components.reader.ReaderScaleMode;
@@ -81,7 +80,6 @@ public class ZoomFragment extends Fragment {
     private float initialScale;
     private boolean completedDownload = false;
     private boolean cacheOnlyRequest;
-    @Nullable private ReaderCacheOrigin cacheOrigin;
     private ReaderPageLoadState pageLoadState = ReaderPageLoadState.LOADING;
     private ImageViewTarget<Drawable> target = null;
     private boolean loadOnCreate = true;
@@ -236,8 +234,7 @@ public class ZoomFragment extends Fragment {
             public void onLoadStarted(@Nullable Drawable placeholder) {
                 super.onLoadStarted(placeholder);
                 pageLoadState = ReaderPageLoadState.LOADING;
-                cacheOrigin = null;
-                notifyCacheOriginChanged();
+                notifyPageLoadChanged();
                 loadingView.setVisibility(View.VISIBLE);
                 errorView.setVisibility(View.GONE);
             }
@@ -245,13 +242,11 @@ public class ZoomFragment extends Fragment {
             @Override
             public void onLoadFailed(@Nullable Drawable errorDrawable) {
                 super.onLoadFailed(errorDrawable);
-                cacheOrigin = null;
-                notifyCacheOriginChanged();
                 loadingView.setVisibility(View.GONE);
                 ReaderLoadErrorMessage.apply(errorMessage, pageFile == null && url != null);
                 errorView.setVisibility(View.VISIBLE);
                 pageLoadState = ReaderPageLoadState.FAILED;
-                notifyCacheOriginChanged();
+                notifyPageLoadChanged();
             }
 
             @Override
@@ -264,15 +259,14 @@ public class ZoomFragment extends Fragment {
                 if (resource instanceof Animatable)
                     ((Animatable) resource).start();
                 pageLoadState = ReaderPageLoadState.READY;
-                notifyCacheOriginChanged();
+                notifyPageLoadChanged();
             }
 
             @Override
             public void onLoadCleared(@Nullable Drawable placeholder) {
                 super.onLoadCleared(placeholder);
                 pageLoadState = ReaderPageLoadState.LOADING;
-                cacheOrigin = null;
-                notifyCacheOriginChanged();
+                notifyPageLoadChanged();
                 loadingView.setVisibility(View.GONE);
                 errorView.setVisibility(View.GONE);
             }
@@ -346,19 +340,14 @@ public class ZoomFragment extends Fragment {
     @Nullable
     public PageFile getLocalPageSource() { return pageFile; }
 
-    @Nullable
-    public ReaderCacheOrigin getCacheOrigin() {
-        return cacheOrigin;
-    }
-
     @NonNull
     public ReaderPageLoadState getPageLoadState() {
         return pageLoadState;
     }
 
-    private void notifyCacheOriginChanged() {
+    private void notifyPageLoadChanged() {
         if (getActivity() instanceof ZoomActivity)
-            ((ZoomActivity) getActivity()).onReaderPageCacheOriginChanged(pageIndex);
+            ((ZoomActivity) getActivity()).onReaderPageLoadChanged();
     }
 
     public void loadImage() {
@@ -441,8 +430,6 @@ public class ZoomFragment extends Fragment {
             .addListener(new RequestListener<>() {
                 @Override
                 public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
-                    cacheOrigin = null;
-                    notifyCacheOriginChanged();
                     return false;
                 }
 
@@ -450,8 +437,6 @@ public class ZoomFragment extends Fragment {
                 public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model, Target<Drawable> target, @NonNull DataSource dataSource, boolean isFirstResource) {
                     completedDownload = true;
                     cacheOnlyRequest = false;
-                    cacheOrigin = ReaderCacheOrigin.from(dataSource);
-                    notifyCacheOriginChanged();
                     return false;
                 }
             })
@@ -515,7 +500,6 @@ public class ZoomFragment extends Fragment {
         }
         completedDownload = false;
         cacheOnlyRequest = false;
-        cacheOrigin = null;
         pageLoadState = ReaderPageLoadState.LOADING;
         target = null;
         photoView = null;

@@ -130,10 +130,10 @@ public class ReaderReliabilityPart3Test extends ReaderReliabilitySupport {
                 ReaderVisibleWaitTracker tracker = ReflectionHelpers.getField(activity, "visibleWaitTracker");
                 long initial = ReflectionHelpers.getField(activity, "visibleWaitSamples");
                 tracker.begin(android.os.SystemClock.elapsedRealtime(), false, false);
-                activity.onReaderPageCacheOriginChanged(1);
+                activity.onReaderPageLoadChanged();
                 assertEquals(initial, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
                 ReflectionHelpers.setField(second, "pageLoadState", ReaderPageLoadState.READY);
-                activity.onReaderPageCacheOriginChanged(2);
+                activity.onReaderPageLoadChanged();
                 assertEquals(initial + 1, (long) ReflectionHelpers.getField(activity, "visibleWaitSamples"));
             }
         }

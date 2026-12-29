@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">No page waits have been recorded yet.</string>
     <string name="summary_reader_wait_metrics_unavailable">Page wait statistics are unavailable.</string>
     <string name="summary_reader_wait_metrics">Average wait (seconds): %1$s · Completed page views: %2$s. Pages already loaded count as zero seconds. Failed or interrupted loads are excluded.</string>
-    <string name="reader_cache_status_title">Image cache source</string>
-    <string name="reader_cache_status_memory">This page image was served from memory cache.</string>
-    <string name="reader_cache_status_disk">This page image was loaded from the image cache on this device.</string>
     <string-array name="reader_prefetch_entries">
         <item>Off</item>
         <item>2 pages</item>

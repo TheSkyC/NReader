@@ -22,9 +22,6 @@
     <string name="summary_reader_prefetch_metrics_empty">Aún no hay datos de precarga ni solicitudes canceladas registrados.</string>
     <string name="summary_reader_prefetch_metrics_unavailable">La actividad de precarga no está disponible.</string>
     <string name="summary_reader_prefetch_metrics">Datos recibidos: %1$s. Solicitudes activas canceladas: %2$s.</string>
-    <string name="reader_cache_status_title">Origen de caché de imagen</string>
-    <string name="reader_cache_status_memory">Esta imagen se cargó desde la caché de memoria.</string>
-    <string name="reader_cache_status_disk">La imagen de esta página se ha cargado desde la caché de imágenes del dispositivo.</string>
     <string name="title_reader_wait_metrics">Espera al mostrar una página</string>
     <string name="summary_reader_wait_metrics_checking">Cargando las estadísticas de espera…</string>
     <string name="summary_reader_wait_metrics_empty">Aún no se ha registrado el tiempo de espera de ninguna página que haya terminado de cargar.</string>

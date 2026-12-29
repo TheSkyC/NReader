@@ -26,7 +26,4 @@
     <string name="summary_reader_wait_metrics_empty">尚無頁面等待時間紀錄。</string>
     <string name="summary_reader_wait_metrics_unavailable">頁面等待時間統計暫時無法使用。</string>
     <string name="summary_reader_wait_metrics">已完成 %2$s 次頁面顯示，平均等待 %1$s 秒。已載入的頁面以 0 秒計算，載入失敗或中斷的頁面不計入。</string>
-    <string name="reader_cache_status_title">圖片快取來源</string>
-    <string name="reader_cache_status_memory">此頁圖片來自記憶體快取。</string>
-    <string name="reader_cache_status_disk">這一頁的圖片來自裝置上的磁碟快取。</string>
 </resources>

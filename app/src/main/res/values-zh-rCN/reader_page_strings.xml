@@ -26,7 +26,4 @@
     <string name="summary_reader_wait_metrics_empty">暂无页面显示耗时记录。</string>
     <string name="summary_reader_wait_metrics_unavailable">页面耗时统计暂不可用。</string>
     <string name="summary_reader_wait_metrics">已完成 %2$s 次页面显示，平均等待 %1$s 秒。已加载的页面按 0 秒计算，加载失败或中断的页面不计入。</string>
-    <string name="reader_cache_status_title">图片缓存来源</string>
-    <string name="reader_cache_status_memory">此页面图片来自内存缓存。</string>
-    <string name="reader_cache_status_disk">本页图片来自设备上的磁盘缓存。</string>
 </resources>
