@@ -237,8 +237,8 @@ public class ReaderStatusOverlayViewTest {
         assertEquals(View.VISIBLE, battery.getVisibility());
         assertEquals(View.VISIBLE, progress.getVisibility());
         assertTrue(time.getX() + time.getWidth() < battery.getX());
-        assertTrue(progress.getX() + progress.getWidth() <= 1080 - 18 - dp(activity, 10));
-        assertTrue(progress.getY() + progress.getHeight() <= 1920 - 28 - dp(activity, 10));
+        assertEquals((24 + 1080 - 18) / 2f, progress.getX() + progress.getWidth() / 2f, 0.5f);
+        assertEquals(1920 - 28 - dp(activity, 10), progress.getY() + progress.getHeight(), 0.01f);
         assertFalse(view.hasOverlappingItems());
     }
 

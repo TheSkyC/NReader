@@ -526,7 +526,7 @@ public final class ReaderStatusOverlayView extends FrameLayout {
                 safeRight, safeBottom);
         }
         placeItem(ReaderStatusSettings.ITEM_PROGRESS,
-            safeRight - progressItem.getMeasuredWidth(),
+            safeLeft + (availableWidth - progressItem.getWidth()) / 2,
             safeBottom - progressItem.getMeasuredHeight(), safeLeft, safeTop, safeRight, safeBottom);
     }
 

@@ -6,6 +6,7 @@
   volume up goes to the previous page and volume down goes to the next page
   in every reading mode.
 - Remove the image-cache indicator from the reader toolbar.
+- Center page progress along the bottom of the reader by default.
 
 ## 1.0.0-beta.11 — 2026-12-27
 
