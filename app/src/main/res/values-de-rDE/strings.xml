@@ -378,8 +378,9 @@
     <string name="bulk_undo_unavailable">Keine Sammelbearbeitung zum Rückgängigmachen vorhanden.</string>
     <string name="filter_translated_all">Mit und ohne Übersetzung</string>
     <string name="filter_translated_only">Nur übersetzte Tags</string>
-    <string name="next_page_volume_up">Lauter-Taste blättert zur nächsten Seite</string>
-    <string name="next_page_volume_down">Leiser-Taste blättert zur nächsten Seite</string>
+    <string name="reader_volume_reverse">Reverse page turns</string>
+    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
+    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
     <string name="change_title_type">Titeltyp ändern</string>
     <string name="title_type_summary">Standardtiteltyp für Galerien auswählen</string>
     <string name="search_settings">Sucheinstellungen</string>
