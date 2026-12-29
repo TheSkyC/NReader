@@ -378,8 +378,9 @@
     <string name="bulk_undo_unavailable">لا يوجد تعديل جماعي للتراجع عنه.</string>
     <string name="filter_translated_all">الوسوم المترجمة وغير المترجمة</string>
     <string name="filter_translated_only">الوسوم المترجمة فقط</string>
-    <string name="next_page_volume_up">اِذهب للصفحة التالية بِزِر زيادة الصوت</string>
-    <string name="next_page_volume_down">اِذهب للصفحة التالية بِزِر نقصان الصوت</string>
+    <string name="reader_volume_reverse">Reverse page turns</string>
+    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
+    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
     <string name="change_title_type">غيِّر نَسَق العنوان</string>
     <string name="title_type_summary">اِختر نَسَقًا لعنوان الأعمال لجعله اعتياديًا</string>
     <string name="search_settings">إعدادات البحث</string>
