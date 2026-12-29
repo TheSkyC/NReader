@@ -378,8 +378,9 @@
     <string name="bulk_undo_unavailable">Non c’è alcuna modifica in blocco da annullare.</string>
     <string name="filter_translated_all">Con o senza traduzione</string>
     <string name="filter_translated_only">Solo tag tradotti</string>
-    <string name="next_page_volume_up">Vai alla pagina successiva con pulsante volume su</string>
-    <string name="next_page_volume_down">Vai alla pagina successiva con pulsante volume giù</string>
+    <string name="reader_volume_reverse">Reverse page turns</string>
+    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
+    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
     <string name="change_title_type">Cambia tipo titolo</string>
     <string name="title_type_summary">Seleziona il tipo predefinito di titolo da usare</string>
     <string name="search_settings">Impostazioni di ricerca</string>
