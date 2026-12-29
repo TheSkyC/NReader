@@ -212,8 +212,8 @@
     <string name="reader_status_position_corners">Posição rápida</string>
     <string name="reader_status_position_horizontal_value">Posição horizontal: %1$d%%</string>
     <string name="reader_status_position_vertical_value">Posição vertical: %1$d%%</string>
-    <string name="setting_on_ignore_tags">Ao selecionar uma tag em uma galeria, as demais condições de tags serão ignoradas, exceto o idioma.</string>
-    <string name="setting_off_ignore_tags">Ao selecionar uma tag em uma galeria, as demais condições de tags também serão aplicadas.</string>
+    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">Aplica as preferências de tags da conta às pesquisas. As preferências locais têm prioridade.</string>
     <string name="setting_off_use_account_tag">Ignora as preferências de tags da conta nas pesquisas.</string>
     <string name="change_theme">Mudar tema</string>
