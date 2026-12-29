@@ -212,8 +212,8 @@
     <string name="reader_status_position_corners">快速定位</string>
     <string name="reader_status_position_horizontal_value">水平位置：%1$d%%</string>
     <string name="reader_status_position_vertical_value">垂直位置：%1$d%%</string>
-    <string name="setting_on_ignore_tags">從圖庫選擇標籤時，不套用其他標籤條件（語言除外）</string>
-    <string name="setting_off_ignore_tags">從圖庫選擇標籤時，同時套用其他標籤條件</string>
+    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">搜尋時使用帳號的標籤偏好（本機偏好優先）</string>
     <string name="setting_off_use_account_tag">搜尋時忽略帳號的標籤偏好</string>
     <string name="change_theme">更改主題</string>
