@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">Время ожидания полностью загруженных страниц ещё не записано.</string>
     <string name="summary_reader_wait_metrics_unavailable">Статистика ожидания недоступна.</string>
     <string name="summary_reader_wait_metrics">Среднее время ожидания в секундах: %1$s · Завершённых просмотров: %2$s. Для уже загруженных страниц время ожидания равно нулю. Прерванные и неудачные загрузки не учитываются.</string>
-    <string name="reader_cache_status_title">Источник кэша изображений</string>
-    <string name="reader_cache_status_memory">Изображение страницы загружено из кэша в памяти.</string>
-    <string name="reader_cache_status_disk">Изображение страницы загружено из кэша на устройстве.</string>
     <string-array name="reader_prefetch_entries">
         <item>Выкл.</item>
         <item>2 страницы</item>
