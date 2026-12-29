@@ -378,8 +378,9 @@
     <string name="bulk_undo_unavailable">元に戻せる一括編集はありません。</string>
     <string name="filter_translated_all">翻訳の有無を問わない</string>
     <string name="filter_translated_only">翻訳済みのタグのみ</string>
-    <string name="next_page_volume_up">音量アップボタンで次のページへ</string>
-    <string name="next_page_volume_down">音量ダウンボタンで次のページへ</string>
+    <string name="reader_volume_reverse">Reverse page turns</string>
+    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
+    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
     <string name="change_title_type">タイトルタイプを変更</string>
     <string name="title_type_summary">ギャラリーのデフォルトのタイトルタイプを選択</string>
     <string name="search_settings">検索の設定</string>
