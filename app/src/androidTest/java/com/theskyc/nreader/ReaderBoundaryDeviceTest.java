@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -38,6 +39,7 @@ import com.theskyc.nreader.components.reader.ContinuousReaderNavigation;
 import com.theskyc.nreader.components.reader.ContinuousReaderView;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.views.ZoomFragment;
+import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
@@ -625,6 +627,66 @@ public class ReaderBoundaryDeviceTest {
         } finally {
             screenshot.recycle();
         }
+    }
+
+    @Test
+    public void zoomedEdgeTapPansBeforeTurningInBothReadingDirections() {
+        verifyZoomedEdgeTap(false, false);
+        closeReader();
+        verifyZoomedEdgeTap(false, true);
+    }
+
+    @Test
+    public void zoomedEdgeTapPansVerticallyBeforeTurning() {
+        verifyZoomedEdgeTap(true, true);
+    }
+
+    private void verifyZoomedEdgeTap(boolean vertical, boolean rtl) {
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, vertical, rtl, 2);
+        ViewPager2 pager = activity.findViewById(R.id.container);
+        awaitPagedImage(2);
+        await(() -> onMain(() -> activity.hasWindowFocus() && pagerIdleAt(pager, 2)));
+        PhotoView photo = onMain(() -> activity.getSupportFragmentManager().findFragmentByTag("f1")
+            .requireView().findViewById(R.id.image));
+        boolean towardStart = !vertical && rtl;
+        instrumentation.runOnMainSync(() -> {
+            photo.setScale(1f, false);
+            RectF fitted = photo.getDisplayRect();
+            float viewport = vertical ? photo.getHeight() : photo.getWidth();
+            float fittedSize = vertical ? fitted.height() : fitted.width();
+            photo.setScale(1.25f * viewport / fittedSize, towardStart ? photo.getWidth() : 0f, 0f, false);
+            assertTrue(distanceToImageEdge(photo, vertical, towardStart) > 1f);
+        });
+        tapPhotoEdge(photo, rtl);
+        await(() -> onMain(() -> distanceToImageEdge(photo, vertical, towardStart) <= 0.5f));
+        assertPage(2);
+        tapPhotoEdge(photo, rtl);
+        await(() -> onMain(() -> pagerIdleAt(pager, 3)));
+        assertPage(3);
+    }
+
+    private void tapPhotoEdge(PhotoView photo, boolean left) {
+        instrumentation.runOnMainSync(() -> {
+            float x = photo.getWidth() * (left ? .15f : .85f);
+            float y = photo.getHeight() / 2f;
+            long time = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
+            MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);
+            try {
+                photo.dispatchTouchEvent(down);
+                photo.dispatchTouchEvent(up);
+            } finally {
+                down.recycle();
+                up.recycle();
+            }
+        });
+    }
+
+    private float distanceToImageEdge(PhotoView photo, boolean vertical, boolean towardStart) {
+        RectF bounds = photo.getDisplayRect();
+        if (vertical) return bounds.bottom - photo.getHeight();
+        return towardStart ? -bounds.left : bounds.right - photo.getWidth();
     }
 
     @Test

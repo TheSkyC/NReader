@@ -806,8 +806,9 @@ public class ZoomActivity extends GeneralActivity {
     }
 
     private void handleReaderPageTap(@Nullable ZoomFragment source, float horizontalPosition) {
+        boolean rtl = !continuousMode && Global.useRtl();
         ReaderTapZones.Action action = ReaderTapZones.actionAt(effectiveReaderTapAction(),
-            isHidden || tapZonePreview != null, autoScrolling, !continuousMode && Global.useRtl(), horizontalPosition);
+            isHidden || tapZonePreview != null, autoScrolling, rtl, horizontalPosition);
         if (tapZonePreview != null) {
             if (action != ReaderTapZones.Action.PREVIOUS && action != ReaderTapZones.Action.NEXT) {
                 closeTapZonePreview();
@@ -825,13 +826,16 @@ public class ZoomActivity extends GeneralActivity {
         }
         switch (action) {
             case PREVIOUS:
-                changeLogicalPage(false);
+            case NEXT:
+                boolean next = action == ReaderTapZones.Action.NEXT;
+                boolean vertical = isVerticalPageTurn();
+                boolean towardEnd = !vertical && rtl ? !next : next;
+                if (source == null || doublePageMode || !source.panByViewport(vertical, towardEnd)) {
+                    changeLogicalPage(next);
+                }
                 break;
             case CONTROLS:
                 toggleReaderControls();
-                break;
-            case NEXT:
-                changeLogicalPage(true);
                 break;
             case NONE:
                 break;

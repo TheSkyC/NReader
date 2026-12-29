@@ -471,6 +471,11 @@ public class ZoomFragment extends Fragment {
         if (photoView != null) photoView.setParentInterceptVertical(vertical);
     }
 
+    public boolean panByViewport(boolean vertical, boolean towardEnd) {
+        return pageLoadState == ReaderPageLoadState.READY && photoView != null
+            && photoView.panByViewport(vertical, towardEnd);
+    }
+
     public void cancelRequest() {
         retryGeneration++;
         retryPending = false;

@@ -70,6 +70,36 @@ public class PhotoViewEdgeHandoffTest {
     }
 
     @Test
+    public void viewportPanKeepsOverlapAndConsumesTheStepThatReachesAnEdge() {
+        PhotoView photo = createPhoto(new TrackingParent(RuntimeEnvironment.getApplication()), 600, 400);
+        photo.setScale(2f, 0f, 0f, false);
+        RectF before = new RectF(photo.getDisplayRect());
+
+        assertFalse(photo.panByViewport(false, false));
+        assertTrue(photo.panByViewport(false, true));
+        assertEquals(before.left - 270f, photo.getDisplayRect().left, 0.5f);
+        assertEquals(before.top, photo.getDisplayRect().top, 0.5f);
+        assertTrue(photo.panByViewport(false, true));
+        assertEquals(300f, photo.getDisplayRect().right, 0.5f);
+        assertFalse(photo.panByViewport(false, true));
+        assertEquals(2f, photo.getScale(), 0f);
+        assertTrue(photo.panByViewport(false, false));
+    }
+
+    @Test
+    public void viewportPanUsesOnlyTheRequestedAxis() {
+        PhotoView photo = createPhoto(new TrackingParent(RuntimeEnvironment.getApplication()), 100, 1000);
+        photo.setScale(2f, 0f, 0f, false);
+        assertFalse(photo.panByViewport(false, true));
+        assertTrue(photo.panByViewport(true, true));
+        assertEquals(-450f, photo.getDisplayRect().top, 0.5f);
+        assertTrue(photo.panByViewport(true, true));
+        assertEquals(500f, photo.getDisplayRect().bottom, 0.5f);
+        assertFalse(photo.panByViewport(true, true));
+        assertTrue(photo.panByViewport(true, false));
+    }
+
+    @Test
     public void touchingBeforeTheNextZoomFrameKeepsTheCurrentScaleAndAllowsDragging() {
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).create()) {
             TrackingParent parent = new TrackingParent(controller.get());

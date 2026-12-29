@@ -7,6 +7,8 @@
   in every reading mode.
 - Remove the image-cache indicator from the reader toolbar.
 - Center page progress along the bottom of the reader by default.
+- In single-page reading, tap a page-turn zone to move across a zoomed image.
+  Tap again at the image edge to turn the page.
 
 ## 1.0.0-beta.11 — 2026-12-27
 

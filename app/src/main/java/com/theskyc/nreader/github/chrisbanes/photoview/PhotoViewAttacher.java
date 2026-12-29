@@ -47,6 +47,8 @@ public class PhotoViewAttacher implements View.OnTouchListener,
     private static final float DEFAULT_MID_SCALE = 1.75f;
     private static final float DEFAULT_MIN_SCALE = 1.0f;
     private static final int DEFAULT_ZOOM_DURATION = 200;
+    private static final float VIEWPORT_PAN_FRACTION = 0.9f;
+    private static final float VIEWPORT_EDGE_TOLERANCE_PX = 0.5f;
 
     private static final int HORIZONTAL_EDGE_NONE = -1;
     private static final int HORIZONTAL_EDGE_LEFT = 0;
@@ -290,6 +292,26 @@ public class PhotoViewAttacher implements View.OnTouchListener,
     public RectF getDisplayRect() {
         checkMatrixBounds();
         return getDisplayRect(getDrawMatrix());
+    }
+
+    boolean panByViewport(boolean vertical, boolean towardEnd) {
+        int viewport = vertical ? getImageViewHeight(mImageView) : getImageViewWidth(mImageView);
+        if (viewport <= 0) return false;
+        RectF bounds = getDisplayRect();
+        if (bounds == null) return false;
+
+        float start = vertical ? bounds.top : bounds.left;
+        float end = vertical ? bounds.bottom : bounds.right;
+        float remaining = towardEnd ? end - viewport : -start;
+        if (remaining <= VIEWPORT_EDGE_TOLERANCE_PX) return false;
+
+        cancelFling();
+        cancelZoomAnimation();
+        float distance = Math.min(viewport * VIEWPORT_PAN_FRACTION, remaining);
+        float translation = towardEnd ? -distance : distance;
+        mSuppMatrix.postTranslate(vertical ? 0f : translation, vertical ? translation : 0f);
+        checkAndDisplayMatrix();
+        return true;
     }
 
     public boolean setDisplayMatrix(Matrix finalMatrix) {

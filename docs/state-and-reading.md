@@ -286,6 +286,14 @@ the attempt budget as if an unfinished reservation had been returned.
   independent.
 - In the paged reader, touching an image during an animated zoom holds its
   current scale and position. Dragging and pinching continue from that point.
+- In single-page paged reading, a tap on a previous or next zone moves the
+  visible area across the current image when more of it lies in that direction.
+  Each step keeps a strip of the previous view visible, then stops at the
+  image edge. Another tap in that direction turns the page. Horizontal steps
+  follow the reading direction. Vertical steps move up for the previous zone
+  and down for the next zone. This also applies when the initial scale leaves
+  part of the image outside the viewport. The center tap still controls the
+  reader UI, and buttons and keys turn pages directly.
 - Paged reading has a boundary screen on either side of the gallery. Swiping
   past the first or last page or spread shows the corresponding message, and
   swiping back returns to the adjacent content. Boundary screens do not count

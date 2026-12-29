@@ -287,6 +287,43 @@ public class ReaderReliabilityPart2Test extends ReaderReliabilitySupport {
     }
 
     @Test
+    public void edgeTapPansUntilTheEdgeAndThenTurnsThePage() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true)
+            .putBoolean("change_page_buttons", true)
+            .putBoolean("instant_page_turn", true).commit();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                ZoomActivity activity = controller.get();
+                LocalGallery gallery = new LocalGallery(folder, true);
+                ZoomFragment first = ZoomFragment.newInstance(gallery, 0, gallery.getGalleryFolder());
+                activity.getSupportFragmentManager().beginTransaction()
+                    .add(android.R.id.content, first, "f0").commitNow();
+                PhotoView photo = preparePhoto(first);
+                ReflectionHelpers.setField(first, "pageLoadState", ReaderPageLoadState.READY);
+                OnViewTapListener tap = ReflectionHelpers.getField(photo.getAttacher(), "mViewTapListener");
+                ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
+                photo.setScale(2f, 0f, 0f, false);
+                float right = photo.getDisplayRect().right;
+
+                tap.onViewTap(photo, 150f, 250f);
+                assertFalse(ReflectionHelpers.getField(activity, "isHidden"));
+                assertEquals(right, photo.getDisplayRect().right, 0.5f);
+                tap.onViewTap(photo, 299f, 250f);
+                assertEquals(0, navigation.currentPage());
+                assertEquals(300f, photo.getDisplayRect().right, 0.5f);
+                tap.onViewTap(photo, 299f, 250f);
+                assertEquals(1, navigation.currentPage());
+            }
+        }
+    }
+
+    @Test
     public void pagedScaleModeRecalculatesALoadedImage() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();

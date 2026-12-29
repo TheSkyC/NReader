@@ -155,6 +155,14 @@ public class PhotoView extends AppCompatImageView {
         return attacher.getDisplayRect();
     }
 
+    /**
+     * Moves toward the right or bottom when {@code towardEnd} is true.
+     * Returns whether the image moved, including a final step to its edge.
+     */
+    public boolean panByViewport(boolean vertical, boolean towardEnd) {
+        return attacher.panByViewport(vertical, towardEnd);
+    }
+
     public void getDisplayMatrix(Matrix matrix) {
         attacher.getDisplayMatrix(matrix);
     }
