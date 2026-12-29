@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">Ainda não há tempos de espera registrados para páginas que terminaram de carregar.</string>
     <string name="summary_reader_wait_metrics_unavailable">As estatísticas de espera não estão disponíveis.</string>
     <string name="summary_reader_wait_metrics">Espera média em segundos: %1$s · Visualizações concluídas: %2$s. Páginas já carregadas contam como zero segundos. Carregamentos com falha ou interrompidos ficam de fora.</string>
-    <string name="reader_cache_status_title">Origem do cache de imagem</string>
-    <string name="reader_cache_status_memory">Esta página foi carregada do cache de memória.</string>
-    <string name="reader_cache_status_disk">A imagem desta página foi carregada do cache de imagens do dispositivo.</string>
     <string-array name="reader_prefetch_entries">
         <item>Desativado</item>
         <item>2 páginas</item>
