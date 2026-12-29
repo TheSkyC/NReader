@@ -378,8 +378,9 @@
     <string name="bulk_undo_unavailable">Немає групових змін, які можна скасувати.</string>
     <string name="filter_translated_all">З перекладом і без перекладу</string>
     <string name="filter_translated_only">Лише перекладені теги</string>
-    <string name="next_page_volume_up">Перейти на наступну сторінку кнопкою підвищення гучності</string>
-    <string name="next_page_volume_down">Перейти на наступну сторінку кнопкою зменшення гучності</string>
+    <string name="reader_volume_reverse">Reverse page turns</string>
+    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
+    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
     <string name="change_title_type">Змінити тип назви</string>
     <string name="title_type_summary">Оберіть тип назви за замовчуванням</string>
     <string name="search_settings">Параметри пошуку</string>
