@@ -977,4 +977,20 @@
     <string name="search_recommendation_removed">おすすめから削除しました</string>
     <string name="reader_boundary_start">Start of gallery</string>
     <string name="reader_boundary_end">End of gallery</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear query</string>
+    <string name="settings_search_examples">Try page turning, cache, or volume keys</string>
+    <string name="settings_search_empty">No matching settings</string>
+    <string name="settings_search_related">Other related settings</string>
+    <string name="settings_search_unavailable">This setting is currently unavailable</string>
+    <string name="settings_search_recent">Recently opened</string>
+    <string name="settings_search_clear_recent">Clear recent settings</string>
+    <string name="settings_search_remove_recent">Remove from recent settings</string>
+    <string name="settings_search_pinned">Pinned settings</string>
+    <string name="settings_search_pin">Pin to search</string>
+    <string name="settings_search_unpin">Unpin from search</string>
+    <string name="settings_search_pin_limit">You can pin up to five settings</string>
+    <string name="settings_search_actions">Setting actions</string>
+    <string name="settings_search_change_failed">Couldn’t change this setting</string>
+    <string name="settings_search_suggestion">Search for “%1$s”</string>
 </resources>
