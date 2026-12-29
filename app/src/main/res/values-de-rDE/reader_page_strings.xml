@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">Bisher wurde keine Ladezeit für eine vollständig geladene Seite erfasst.</string>
     <string name="summary_reader_wait_metrics_unavailable">Die Statistik zu den Ladezeiten ist nicht verfügbar.</string>
     <string name="summary_reader_wait_metrics">Durchschnittliche Wartezeit in Sekunden: %1$s · Abgeschlossene Seitenaufrufe: %2$s. Bereits geladene Seiten zählen mit null Sekunden. Fehlgeschlagene oder abgebrochene Ladevorgänge werden nicht berücksichtigt.</string>
-    <string name="reader_cache_status_title">Bild-Cache-Quelle</string>
-    <string name="reader_cache_status_memory">Dieses Seitenbild stammt aus dem Arbeitsspeicher-Cache.</string>
-    <string name="reader_cache_status_disk">Das Bild dieser Seite wurde aus dem Bildcache auf dem Gerät geladen.</string>
     <string-array name="reader_prefetch_entries">
         <item>Aus</item>
         <item>2 Seiten</item>
