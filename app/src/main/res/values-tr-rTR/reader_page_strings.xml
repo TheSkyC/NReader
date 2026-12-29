@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">Yüklemesi tamamlanan sayfalar için henüz bekleme süresi kaydedilmedi.</string>
     <string name="summary_reader_wait_metrics_unavailable">Sayfa bekleme istatistikleri kullanılamıyor.</string>
     <string name="summary_reader_wait_metrics">Ortalama bekleme (saniye): %1$s · Tamamlanan görüntüleme: %2$s. Önceden yüklenmiş sayfalar sıfır saniye olarak sayılır. Başarısız veya kesintiye uğrayan yüklemeler hesaba katılmaz.</string>
-    <string name="reader_cache_status_title">Görsel önbelleği kaynağı</string>
-    <string name="reader_cache_status_memory">Bu sayfa görseli bellek önbelleğinden yüklendi.</string>
-    <string name="reader_cache_status_disk">Bu sayfanın görseli cihazdaki görsel önbelleğinden yüklendi.</string>
     <string-array name="reader_prefetch_entries">
         <item>Kapalı</item>
         <item>2 sayfa</item>
