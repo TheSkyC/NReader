@@ -30,53 +30,59 @@ final class SettingsSearchTerms {
     static final class Reading {
         final String text;
         final String[] variants;
-        final boolean pinyin;
 
-        Reading(String text, String[] variants, boolean pinyin) {
+        Reading(String text, String[] variants) {
             this.text = SettingsSearchIndex.normalize(text);
             this.variants = variants;
-            this.pinyin = pinyin;
         }
     }
 
-    static final SettingsSearchTerms EMPTY = new SettingsSearchTerms(List.of(), List.of());
+    static final SettingsSearchTerms EMPTY = new SettingsSearchTerms(List.of(), List.of(), null);
     final List<Reading> readings;
     private final List<Resources> alternateResources;
+    private final SettingsSearchPinyin pinyin;
 
-    private SettingsSearchTerms(List<Reading> readings, List<Resources> alternateResources) {
+    private SettingsSearchTerms(List<Reading> readings, List<Resources> alternateResources, SettingsSearchPinyin pinyin) {
         this.readings = readings;
         this.alternateResources = alternateResources;
+        this.pinyin = pinyin;
     }
 
     static SettingsSearchTerms load(Context context) {
         Resources resources = context.getResources();
         Locale language = resources.getConfiguration().getLocales().get(0);
         List<Reading> readings = new ArrayList<>();
-        if ("zh".equals(language.getLanguage()) || "ja".equals(language.getLanguage())) {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                resources.openRawResource(R.raw.settings_search_readings), StandardCharsets.UTF_8))) {
-                for (String line; (line = reader.readLine()) != null;) {
-                    if (line.isEmpty() || line.startsWith("#")) continue;
-                    String[] fields = line.split("\t", -1);
-                    if (fields.length != 3) throw new IOException("Malformed settings reading");
-                    if (!fields[0].equals(language.getLanguage())) continue;
-                    boolean pinyin = "zh".equals(fields[0]);
-                    String[] variants = fields[2].split(pinyin ? " " : "\\|");
-                    readings.add(new Reading(fields[1], variants, pinyin));
+        List<Reading> overrides = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+            resources.openRawResource(R.raw.settings_search_readings), StandardCharsets.UTF_8))) {
+            for (String line; (line = reader.readLine()) != null;) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] fields = line.split("\t", -1);
+                if (fields.length != 3) throw new IOException("Malformed settings reading");
+                if ("zh".equals(fields[0])) {
+                    String[] syllables = fields[2].split(" ");
+                    if (syllables.length != fields[1].codePointCount(0, fields[1].length())) {
+                        throw new IOException("Invalid settings phrase length");
+                    }
+                    overrides.add(new Reading(fields[1], syllables));
+                } else if (fields[0].equals(language.getLanguage())) {
+                    readings.add(new Reading(fields[1], fields[2].split("\\|")));
                 }
-            } catch (IOException error) {
-                throw new IllegalStateException("Unable to read settings pronunciation data", error);
             }
+        } catch (IOException error) {
+            throw new IllegalStateException("Unable to read settings pronunciation data", error);
         }
         List<Resources> alternates = new ArrayList<>();
-        if ("zh".equals(language.getLanguage())) {
-            for (Locale locale : List.of(Locale.SIMPLIFIED_CHINESE, Locale.TRADITIONAL_CHINESE)) {
-                Configuration configuration = new Configuration(resources.getConfiguration());
-                configuration.setLocale(locale);
-                alternates.add(context.createConfigurationContext(configuration).getResources());
-            }
+        for (Locale locale : List.of(Locale.SIMPLIFIED_CHINESE, Locale.TRADITIONAL_CHINESE)) {
+            Configuration configuration = new Configuration(resources.getConfiguration());
+            configuration.setLocale(locale);
+            alternates.add(context.createConfigurationContext(configuration).getResources());
         }
-        return new SettingsSearchTerms(readings, alternates);
+        return new SettingsSearchTerms(readings, alternates, new SettingsSearchPinyin(resources, overrides));
+    }
+
+    List<SettingsSearchPinyin.Run> pinyinRuns(String text) {
+        return pinyin == null ? List.of() : pinyin.runs(text);
     }
 
     List<String> alternateTitles(SettingsSearchCatalog.Entry entry) {

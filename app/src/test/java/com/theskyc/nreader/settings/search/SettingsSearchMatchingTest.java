@@ -27,7 +27,7 @@ public class SettingsSearchMatchingTest {
     @Test
     public void chineseQueriesMatchTextOrderedGapsSyllablesInitialsAndCategoryPaths() {
         SettingsSearchIndex search = index(Locale.SIMPLIFIED_CHINESE);
-        for (String query : List.of("音量键", "音键页", "ylj", "yinliangj", "yin liang jian", "yīnliàngjiàn")) {
+        for (String query : List.of("音量键", "音键页", "ylj", "yinliangj", "yin liang jian", "yīnliàngjiàn", "yinlj")) {
             assertFalse(query, top(search, query, R.string.volume_change_setting).titleRanges.isEmpty());
         }
         assertEquals(List.of("音量键"), marked(top(search, "ylj", R.string.volume_change_setting)));
@@ -38,7 +38,24 @@ public class SettingsSearchMatchingTest {
         top(search, "缓存 上限", R.string.title_image_cache_quota);
         top(search, "網路代理", R.string.proxy_title);
         top(search, "proxy", R.string.proxy_title);
-        assertTrue(search.search("mm", entry -> true).isEmpty());
+        assertTrue(search.search("qzxqzx", entry -> true).isEmpty());
+    }
+
+    @Test
+    public void pinyinCoversUnlistedTitlesAndMatchesShortInitialsAndSpokenPaths() {
+        SettingsSearchIndex search = index(Locale.SIMPLIFIED_CHINESE);
+        for (String query : List.of("wjjwz", "wenjianjiaweizhi", "wj jia wz")) {
+            assertEquals(List.of("文件夹位置"), marked(top(search, query, R.string.folder_location)));
+        }
+        assertEquals(List.of("文件夹位"), marked(top(search, "wenjianjiaw", R.string.folder_location)));
+        assertFalse(marked(top(search, "yl", R.string.volume_change_setting)).isEmpty());
+        assertEquals(List.of("网络代理"), marked(top(search, "wldl", R.string.proxy_title)));
+        assertFalse(top(search, "zp lsts", R.string.history_size).pathRanges.isEmpty());
+
+        SettingsSearchIndex english = index(Locale.ENGLISH);
+        SettingsSearchIndex.Match proxy = top(english, "wldail", R.string.proxy_title);
+        assertEquals("Network proxy", proxy.entry.title);
+        assertTrue(proxy.titleRanges.isEmpty());
     }
 
     @Test

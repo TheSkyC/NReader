@@ -105,6 +105,9 @@ public final class SettingsSearchIndex {
         final List<String> aliases;
         final List<String> alternateTitles;
         final List<Pronunciation> pronunciations = new ArrayList<>();
+        final List<SettingsSearchPinyin.Run> titlePinyin;
+        final List<SettingsSearchPinyin.Run> pathPinyin;
+        final List<SettingsSearchPinyin.Run> alternatePinyin = new ArrayList<>();
 
         Document(SettingsSearchCatalog.Entry entry, BreakIterator boundaries, SettingsSearchTerms terms) {
             this.entry = entry;
@@ -114,6 +117,10 @@ public final class SettingsSearchIndex {
             aliases = new ArrayList<>();
             for (String alias : SettingsSearchTerms.aliases(entry.titleResource)) aliases.add(normalize(alias));
             alternateTitles = terms.alternateTitles(entry);
+            titlePinyin = terms.pinyinRuns(title.value);
+            pathPinyin = terms.pinyinRuns(path.value);
+            for (String alternate : alternateTitles) alternatePinyin.addAll(terms.pinyinRuns(alternate));
+            for (String alias : aliases) alternatePinyin.addAll(terms.pinyinRuns(alias));
             for (SettingsSearchTerms.Reading reading : terms.readings) {
                 for (int start = title.value.indexOf(reading.text); start >= 0;
                      start = title.value.indexOf(reading.text, start + reading.text.length())) {
@@ -127,57 +134,20 @@ public final class SettingsSearchIndex {
         final SettingsSearchTerms.Reading reading;
         final Text title;
         final int start;
-        final String initials;
 
         Pronunciation(SettingsSearchTerms.Reading reading, Text title, int start) {
             this.reading = reading;
             this.title = title;
             this.start = start;
-            StringBuilder letters = new StringBuilder();
-            if (reading.pinyin) {
-                for (String syllable : reading.variants) letters.append(syllable.charAt(0));
-            }
-            initials = letters.toString();
         }
 
         @Nullable WordHit match(String query, String romanized) {
-            if (!reading.pinyin) {
-                for (String variant : reading.variants) {
-                    if (variant.equals(query) || variant.equals(romanized)) {
-                        return new WordHit(16, start, List.of(title.range(start, reading.text.length())));
-                    }
-                }
-                return null;
-            }
-            if (romanized.length() < 2 || !PINYIN.matcher(romanized).matches()) return null;
-            WordHit best = null;
-            for (int first = 0; first < reading.variants.length; first++) {
-                int consumed = 0;
-                for (int last = first; last < reading.variants.length; last++) {
-                    String syllable = reading.variants[last];
-                    String remaining = romanized.substring(consumed);
-                    if (syllable.equals(remaining) || syllable.startsWith(remaining)) {
-                        int rank = syllable.equals(remaining) ? 16 : 34;
-                        if (rank == 16 || romanized.length() >= 3) {
-                            best = better(best, pinyinHit(rank, first, last - first + 1));
-                        }
-                        break;
-                    }
-                    if (!remaining.startsWith(syllable)) break;
-                    consumed += syllable.length();
+            for (String variant : reading.variants) {
+                if (variant.equals(query) || variant.equals(romanized)) {
+                    return new WordHit(16, start, List.of(title.range(start, reading.text.length())));
                 }
             }
-            int initialStart = initials.indexOf(romanized);
-            if (romanized.length() >= 3 && initialStart >= 0) {
-                best = better(best, pinyinHit(36, initialStart, romanized.length()));
-            }
-            return best;
-        }
-
-        private WordHit pinyinHit(int rank, int first, int length) {
-            int offset = reading.text.offsetByCodePoints(0, first);
-            int end = reading.text.offsetByCodePoints(offset, length);
-            return new WordHit(rank, start + offset, List.of(title.range(start + offset, end - offset)));
+            return null;
         }
     }
 
@@ -232,7 +202,7 @@ public final class SettingsSearchIndex {
             List<String> variants = new ArrayList<>(document.aliases);
             variants.add(document.title.value);
             for (Pronunciation pronunciation : document.pronunciations) {
-                if (!pronunciation.reading.pinyin) Collections.addAll(variants, pronunciation.reading.variants);
+                Collections.addAll(variants, pronunciation.reading.variants);
             }
             for (String variant : variants) {
                 if (!SPELLING_WORD.matcher(variant).matches() || !oneEdit(query, variant)) continue;
@@ -312,6 +282,23 @@ public final class SettingsSearchIndex {
         for (Pronunciation pronunciation : document.pronunciations) {
             best = better(best, pronunciation.match(query, romanized));
         }
+        if (romanized.length() >= 2 && PINYIN.matcher(romanized).matches()) {
+            best = better(best, pinyinHit(document.titlePinyin, document.title, romanized, 0));
+            best = better(best, pinyinHit(document.alternatePinyin, null, romanized, 3));
+        }
+        return best;
+    }
+
+    @Nullable
+    private static WordHit pinyinHit(List<SettingsSearchPinyin.Run> runs, @Nullable Text displayed,
+                                    String query, int penalty) {
+        WordHit best = null;
+        for (SettingsSearchPinyin.Run run : runs) {
+            SettingsSearchPinyin.Hit hit = run.match(query);
+            if (hit == null) continue;
+            List<Range> ranges = displayed == null ? List.of() : List.of(displayed.range(hit.start, hit.end - hit.start));
+            best = better(best, new WordHit(hit.rank + penalty, hit.start, ranges));
+        }
         return best;
     }
 
@@ -336,9 +323,18 @@ public final class SettingsSearchIndex {
                 position += title.position;
             } else {
                 int pathPosition = document.path.value.indexOf(word);
-                if (pathPosition < 0) return null;
-                pathRanges.add(document.path.range(pathPosition, word.length()));
-                position += pathPosition;
+                if (pathPosition >= 0) {
+                    pathRanges.add(document.path.range(pathPosition, word.length()));
+                    position += pathPosition;
+                } else {
+                    String reading = romanizedWords[index];
+                    WordHit path = PINYIN.matcher(reading).matches()
+                        ? pinyinHit(document.pathPinyin, document.path, reading, 0) : null;
+                    if (path == null) return null;
+                    pathRanges.addAll(path.ranges);
+                    position += path.position;
+                    rank = Math.max(rank, path.rank);
+                }
             }
         }
         if (pathRanges.size() == words.length) return null;
@@ -398,7 +394,7 @@ public final class SettingsSearchIndex {
 
     private static String romanize(String query) {
         String decomposed = Normalizer.normalize(query, Normalizer.Form.NFD)
-            .replace("u\u0308", "v").replace("u:", "v").replace(" ", "");
+            .replace("u\u0308", "v").replace("u:", "v").replace(" ", "").replace("'", "").replace("’", "");
         return MARKS.matcher(decomposed).replaceAll("");
     }
 }

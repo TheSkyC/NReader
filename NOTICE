@@ -38,6 +38,10 @@ NReader includes ICU4J 77.1 and a reduced set of its Unicode data files.
 The ICU license and third-party notices are in third_party/icu/LICENSE and
 are distributed with the application as LICENSE-ICU.txt.
 
+The Settings search Mandarin reading table is derived from the Unihan Database
+16.0.0 (Copyright © 2024 Unicode, Inc.) under the Unicode License V3.
+The Unicode license is included in the distributed LICENSE-ICU.txt.
+
 NReader includes PdfBox-Android, based on Apache PDFBox, distributed under
 the Apache License 2.0. See LICENSE for the full license text.
 
