@@ -1,6 +1,6 @@
 package com.theskyc.nreader.components.views;
 
-import android.content.res.Resources;
+import android.content.Context;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -142,10 +142,10 @@ public final class SettingsSearchView {
     }
 
     private void loadIndex() {
-        Resources resources = root.getResources();
+        Context context = root.getContext();
         loadTask = INDEX_EXECUTOR.submit(() -> {
             try {
-                SettingsSearchIndex loaded = new SettingsSearchIndex(SettingsSearchCatalog.load(resources));
+                SettingsSearchIndex loaded = SettingsSearchIndex.load(context);
                 root.post(() -> {
                     index = loaded;
                     loadTask = null;

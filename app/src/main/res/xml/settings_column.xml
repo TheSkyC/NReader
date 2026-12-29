@@ -4,6 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory
+        android:key="category_main_column_count"
         android:title="@string/main_column_count"
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
@@ -30,6 +31,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_download_column_count"
         android:title="@string/download_column_count"
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
@@ -51,6 +53,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_favorite_column_count"
         android:title="@string/favorite_column_count"
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
@@ -77,6 +80,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_history_column_count"
         android:title="@string/history_column_count"
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference
@@ -98,6 +102,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_status_column_count"
         android:title="@string/status_column_count"
         app:iconSpaceReserved="false">
         <com.theskyc.nreader.components.views.MaterialSliderPreference

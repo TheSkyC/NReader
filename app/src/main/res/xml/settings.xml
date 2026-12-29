@@ -10,6 +10,7 @@
         android:title="@string/settings_reader"
         android:summary="@string/settings_reader_summary">
         <PreferenceCategory
+            android:key="category_settings_turning"
             android:title="@string/settings_turning"
             app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
@@ -37,6 +38,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_zoom"
             android:title="@string/settings_zoom"
             app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
@@ -56,6 +58,7 @@
                 app:seekBarIncrement="10" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_reading_experience"
             android:title="@string/settings_reading_experience"
             app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
@@ -115,6 +118,7 @@
         android:title="@string/settings_galleries"
         android:summary="@string/settings_galleries_summary">
         <PreferenceCategory
+            android:key="category_settings_gallery_display"
             android:title="@string/settings_gallery_display"
             app:iconSpaceReserved="false">
             <ListPreference
@@ -140,6 +144,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_list_layout"
             android:title="@string/settings_list_layout"
             app:iconSpaceReserved="false">
             <Preference
@@ -148,6 +153,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_history_status"
             android:title="@string/settings_history_status"
             app:iconSpaceReserved="false">
             <com.theskyc.nreader.components.views.MaterialSliderPreference
@@ -171,6 +177,7 @@
         android:title="@string/settings_search"
         android:summary="@string/settings_search_summary">
         <PreferenceCategory
+            android:key="category_search_settings"
             android:title="@string/search_settings"
             app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
@@ -200,6 +207,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_content_filter"
             android:title="@string/settings_content_filter"
             app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
@@ -219,6 +227,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_tag_display"
             android:title="@string/settings_tag_display"
             app:iconSpaceReserved="false">
             <Preference
@@ -241,6 +250,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_tag_data"
             android:title="@string/settings_tag_data"
             app:iconSpaceReserved="false">
             <Preference
@@ -263,6 +273,7 @@
         android:title="@string/settings_downloads"
         android:summary="@string/settings_downloads_summary">
         <PreferenceCategory
+            android:key="category_settings_download_behavior"
             android:title="@string/settings_download_behavior"
             app:iconSpaceReserved="false">
             <SwitchPreferenceCompat
@@ -288,6 +299,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_network_images"
             android:title="@string/settings_network_images"
             app:iconSpaceReserved="false">
             <Preference
@@ -309,6 +321,7 @@
                 app:isPreferenceVisible="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_notifications"
             android:title="@string/settings_notifications"
             app:iconSpaceReserved="false">
             <Preference
@@ -428,6 +441,7 @@
         android:title="@string/settings_data_maintenance"
         android:summary="@string/settings_data_summary">
         <PreferenceCategory
+            android:key="category_settings_backup"
             android:title="@string/settings_backup"
             app:iconSpaceReserved="false">
             <Preference
@@ -444,6 +458,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_storage_maintenance"
             android:title="@string/settings_storage_maintenance"
             app:iconSpaceReserved="false">
             <Preference
@@ -610,6 +625,7 @@
             </PreferenceScreen>
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_web_data"
             android:title="@string/settings_web_data"
             app:iconSpaceReserved="false">
             <Preference
@@ -619,6 +635,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_compatibility"
             android:title="@string/settings_compatibility"
             app:iconSpaceReserved="false">
             <Preference
@@ -659,6 +676,7 @@
                 app:iconSpaceReserved="false" />
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_support"
             android:title="@string/settings_support"
             app:iconSpaceReserved="false">
             <Preference
@@ -672,6 +690,7 @@
                 app:iconSpaceReserved="false"/>
         </PreferenceCategory>
         <PreferenceCategory
+            android:key="category_settings_about"
             android:title="@string/settings_about"
             app:iconSpaceReserved="false">
             <Preference

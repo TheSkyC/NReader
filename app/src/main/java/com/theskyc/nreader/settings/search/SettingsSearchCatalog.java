@@ -113,7 +113,7 @@ public final class SettingsSearchCatalog {
                 boolean visible = parent.visible && parser.getAttributeBooleanValue(APP, "isPreferenceVisible", true);
                 int icon = parent.icon;
                 if (screen && icon == 0) icon = parser.getAttributeResourceValue(ANDROID, "icon", 0);
-                if (!category && !key.isEmpty() && !title.isEmpty()) {
+                if (!key.isEmpty() && !title.isEmpty()) {
                     int titleResource = parser.getAttributeResourceValue(ANDROID, "title", 0);
                     String summary = text(resources, parser, "summary");
                     result.add(new Entry(source, key, screen ? key : parent.screenKey, screen, visible, icon,

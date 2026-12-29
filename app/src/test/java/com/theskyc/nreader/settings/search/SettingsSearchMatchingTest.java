@@ -1,0 +1,82 @@
+package com.theskyc.nreader.settings.search;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.res.Configuration;
+
+import com.theskyc.nreader.R;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+public class SettingsSearchMatchingTest {
+    @Test
+    public void chineseQueriesMatchTextOrderedGapsSyllablesInitialsAndCategoryPaths() {
+        SettingsSearchIndex search = index(Locale.SIMPLIFIED_CHINESE);
+        for (String query : List.of("音量键", "音键页", "ylj", "yinliangj", "yin liang jian", "yīnliàngjiàn")) {
+            assertFalse(query, top(search, query, R.string.volume_change_setting).titleRanges.isEmpty());
+        }
+        assertEquals(List.of("音量键"), marked(top(search, "ylj", R.string.volume_change_setting)));
+        assertEquals(List.of("音", "键", "页"), marked(top(search, "音键页", R.string.volume_change_setting)));
+        assertEquals("category_settings_turning", search.search("翻页", entry -> true).get(0).entry.key);
+        top(search, "阅读 常亮", R.string.disable_lock_title);
+        top(search, "fydh", R.string.instant_page_turn);
+        top(search, "缓存 上限", R.string.title_image_cache_quota);
+        top(search, "網路代理", R.string.proxy_title);
+        top(search, "proxy", R.string.proxy_title);
+        assertTrue(search.search("mm", entry -> true).isEmpty());
+    }
+
+    @Test
+    public void displayLocaleWinsAndJapaneseSupportsKanaAndMixedReadingQueries() {
+        SettingsSearchIndex traditional = index(Locale.TRADITIONAL_CHINESE);
+        SettingsSearchIndex.Match proxy = top(traditional, "网络代理", R.string.proxy_title);
+        assertEquals("網路代理", proxy.entry.title);
+        top(traditional, "圖片快取", R.string.settings_image_cache);
+
+        SettingsSearchIndex japanese = index(Locale.JAPAN);
+        for (String query : List.of("ぷろきし", "ﾌﾟﾛｷｼ", "purokishi")) {
+            assertFalse(query, top(japanese, query, R.string.proxy_title).titleRanges.isEmpty());
+        }
+        top(japanese, "画像 キャッシュ", R.string.title_image_cache_quota);
+        top(japanese, "がぞう kyasshu", R.string.title_image_cache_quota);
+    }
+
+    private static List<String> marked(SettingsSearchIndex.Match match) {
+        List<String> parts = new ArrayList<>();
+        for (SettingsSearchIndex.Range range : match.titleRanges) {
+            parts.add(match.entry.title.substring(range.start, range.end));
+        }
+        return parts;
+    }
+
+    private static SettingsSearchIndex.Match top(SettingsSearchIndex search, String query, int titleResource) {
+        List<SettingsSearchIndex.Match> matches = search.search(query, entry -> entry.initiallyVisible);
+        for (int position = 0; position < Math.min(3, matches.size()); position++) {
+            if (matches.get(position).entry.titleResource == titleResource) return matches.get(position);
+        }
+        fail("Expected target in the first three results for " + query);
+        throw new AssertionError();
+    }
+
+    private static SettingsSearchIndex index(Locale locale) {
+        Context context = RuntimeEnvironment.getApplication();
+        Configuration configuration = new Configuration(context.getResources().getConfiguration());
+        configuration.setLocale(locale);
+        return SettingsSearchIndex.load(context.createConfigurationContext(configuration));
+    }
+}
