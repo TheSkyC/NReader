@@ -212,8 +212,8 @@
     <string name="reader_status_position_corners">位置のプリセット</string>
     <string name="reader_status_position_horizontal_value">横位置: %1$d%%</string>
     <string name="reader_status_position_vertical_value">縦位置: %1$d%%</string>
-    <string name="setting_on_ignore_tags">作品ページでタグを選ぶと、言語以外のタグ条件は適用されません。</string>
-    <string name="setting_off_ignore_tags">ギャラリーメニューからタグを選択すると、他のタグが照会されます</string>
+    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">検索にアカウントのタグ設定を適用します。端末側の設定が優先されます。</string>
     <string name="setting_off_use_account_tag">アカウントのタグ設定を検索に適用しません。</string>
     <string name="change_theme">テーマを変更</string>
