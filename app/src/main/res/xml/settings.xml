@@ -258,7 +258,7 @@
 
     <PreferenceScreen
         android:key="settings_screen_downloads"
-        android:icon="@drawable/ic_settings_downloads"
+        android:icon="@drawable/ic_download_outline"
         android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_downloads"
         android:summary="@string/settings_downloads_summary">

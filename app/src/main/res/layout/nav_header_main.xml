@@ -54,6 +54,6 @@
         android:layout_height="24dp"
         android:layout_marginStart="8dp"
         android:contentDescription="@null"
-        app:srcCompat="@drawable/ic_keyboard_arrow_right"
+        app:srcCompat="@drawable/ic_nav_chevron_end"
         app:tint="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

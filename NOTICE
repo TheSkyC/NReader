@@ -80,6 +80,9 @@ Third-party icons: Feather
 https://github.com/feathericons/feather
 Icons: book-open, image, sliders, and smartphone, converted to Android
 VectorDrawable resources for reader controls and settings.
+Icons: shuffle, heart, star, hash, filter, bookmark, clock, settings,
+and chevron-right, converted to Android VectorDrawable resources for the
+navigation drawer.
 
 The MIT License (MIT)
 
