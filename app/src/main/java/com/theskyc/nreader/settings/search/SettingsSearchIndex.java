@@ -23,6 +23,7 @@ public final class SettingsSearchIndex {
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern PINYIN = Pattern.compile("[a-z]+");
     private static final Pattern SPELLING_WORD = Pattern.compile("[a-z]{5,32}");
+    private static final int CROSS_RANK = 38;
 
     public static final class Range {
         public final int start;
@@ -249,7 +250,8 @@ public final class SettingsSearchIndex {
     private static Match match(Document document, String query, String romanized, String[] words, String[] romanizedWords) {
         WordHit direct = titleHit(document, query, romanized);
         Match multi = words.length > 1 ? matchWords(document, words, romanizedWords) : null;
-        WordHit cross = words.length == 1 ? cross(document, query) : null;
+        WordHit cross = words.length == 1 && (direct == null || direct.rank >= CROSS_RANK)
+            ? cross(document, query) : null;
         WordHit best = better(direct, cross);
         if (multi != null && (best == null || multi.rank < best.rank)) return multi;
         if (best != null) {
@@ -353,24 +355,53 @@ public final class SettingsSearchIndex {
 
     @Nullable
     private static WordHit cross(String candidate, int[] letters, @Nullable Text title) {
-        WordHit best = null;
-        for (int first = candidate.indexOf(letters[0]); first >= 0; first = candidate.indexOf(letters[0], first + 1)) {
-            List<Range> ranges = new ArrayList<>();
-            int position = first;
-            int matched = 0;
-            for (int letter : letters) {
-                int next = candidate.indexOf(letter, position);
-                if (next < 0 || candidate.codePointCount(position, next) > 2) break;
-                int length = Character.charCount(letter);
-                if (title != null) ranges.add(title.range(next, length));
-                position = next + length;
-                matched++;
-            }
-            if (matched == letters.length) {
-                best = better(best, new WordHit(38, position - first, ranges));
+        if (candidate.length() < letters.length || candidate.indexOf(letters[0]) < 0
+            || candidate.indexOf(letters[letters.length - 1]) < 0) return null;
+        int[] points = candidate.codePoints().toArray();
+        if (points.length < letters.length) return null;
+        int[][] ends = new int[letters.length][points.length];
+        int last = letters.length - 1;
+        for (int position = last; position < points.length; position++) {
+            if (points[position] == letters[last]) ends[last][position] = position + 1;
+        }
+        // Each cell is the earliest exclusive end of a complete suffix from this position.
+        for (int letter = last - 1; letter >= 0; letter--) {
+            for (int position = letter; position < points.length - (last - letter); position++) {
+                if (points[position] != letters[letter]) continue;
+                for (int next = position + 1; next < points.length && next <= position + 3; next++) {
+                    int end = ends[letter + 1][next];
+                    if (end > 0 && (ends[letter][position] == 0 || end < ends[letter][position])) {
+                        ends[letter][position] = end;
+                    }
+                }
             }
         }
-        return best;
+        int first = -1;
+        int shortest = Integer.MAX_VALUE;
+        for (int position = 0; position < points.length; position++) {
+            int end = ends[0][position];
+            if (end > 0 && end - position < shortest) {
+                first = position;
+                shortest = end - position;
+            }
+        }
+        if (first < 0) return null;
+        if (title == null) return new WordHit(CROSS_RANK, shortest, List.of());
+
+        List<Range> ranges = new ArrayList<>(letters.length);
+        int position = first;
+        int end = ends[0][first];
+        int offset = candidate.offsetByCodePoints(0, first);
+        for (int letter = 0; letter < letters.length; letter++) {
+            ranges.add(title.range(offset, Character.charCount(points[position])));
+            if (letter < last) {
+                int next = position + 1;
+                while (ends[letter + 1][next] != end) next++;
+                offset = candidate.offsetByCodePoints(offset, next - position);
+                position = next;
+            }
+        }
+        return new WordHit(CROSS_RANK, shortest, ranges);
     }
 
     @Nullable

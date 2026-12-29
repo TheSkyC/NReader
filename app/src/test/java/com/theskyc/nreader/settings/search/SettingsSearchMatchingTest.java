@@ -73,6 +73,18 @@ public class SettingsSearchMatchingTest {
         top(japanese, "がぞう kyasshu", R.string.title_image_cache_quota);
     }
 
+    @Test
+    public void orderedGapsFindTheShortestValidMatchAcrossRepeatedCharacters() {
+        SettingsSearchCatalog.Entry entry = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "repeated", null, false, true, 0, 0, "甲乙一乙二三丙", "", "");
+        SettingsSearchIndex search = new SettingsSearchIndex(List.of(entry));
+
+        SettingsSearchIndex.Match match = search.search("甲乙丙", ignored -> true).get(0);
+        assertEquals(List.of("甲", "乙", "丙"), marked(match));
+        assertEquals(3, match.titleRanges.get(1).start);
+        assertTrue(search.search("甲丙乙", ignored -> true).isEmpty());
+    }
+
     private static List<String> marked(SettingsSearchIndex.Match match) {
         List<String> parts = new ArrayList<>();
         for (SettingsSearchIndex.Range range : match.titleRanges) {
