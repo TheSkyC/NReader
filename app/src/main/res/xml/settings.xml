@@ -627,7 +627,6 @@
     <PreferenceScreen
         android:key="settings_screen_about"
         android:title="@string/settings_about"
-        android:summary="@string/settings_about_summary"
         app:iconSpaceReserved="false">
         <PreferenceCategory
             android:key="@string/preference_key_update_settings"

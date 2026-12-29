@@ -542,6 +542,8 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         }
 
         {
+            Preference about = Objects.requireNonNull(findPreference("settings_screen_about"));
+            about.setSummary(getString(R.string.settings_about_summary, BuildConfig.VERSION_NAME));
             Preference keyVersion = Objects.requireNonNull(findPreference(getString(R.string.preference_key_version)));
             keyVersion.setTitle(getString(R.string.app_version_format, BuildConfig.VERSION_NAME));
         }

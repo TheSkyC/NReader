@@ -579,7 +579,7 @@ sheet selects all pages if the saved ZIP preference is temporarily unavailable.
 Server-side permission is checked when the ZIP task runs. An account-related
 failure offers an explicit switch to a page download.
 
-The Downloads and network screen in Settings controls whether a normal download
+The Downloads screen in Settings controls whether a normal download
 action opens the sheet and which full-gallery method it selects by default.
 The sheet opens by default.
 The sheet's “Don't show again” checkbox applies when the user confirms a valid

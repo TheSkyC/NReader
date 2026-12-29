@@ -385,6 +385,9 @@ public class SettingsNavigationTest {
             for (String[] section : sections) {
                 PreferenceScreen screen = root.get().fragment.findPreference(section[0]);
                 assertNotNull(screen);
+                if (section[0].equals("settings_screen_about")) {
+                    assertEquals("NReader · v" + BuildConfig.VERSION_NAME, screen.getSummary());
+                }
                 screen.performClick();
                 Intent intent = Shadows.shadowOf(root.get()).getNextStartedActivity();
                 assertNotNull(intent);
@@ -398,6 +401,10 @@ public class SettingsNavigationTest {
                     assertEquals(screen.getTitle(), child.get().getSupportActionBar().getTitle());
                     if (section[0].equals("settings_screen_reader")) {
                         assertFalse(((SwitchPreferenceCompat) preference).isChecked());
+                    }
+                    if (section[0].equals("settings_screen_about")) {
+                        assertEquals(application.getString(R.string.app_version_format, BuildConfig.VERSION_NAME),
+                            preference.getTitle());
                     }
                     if (section[0].equals("settings_screen_data")) {
                         Preference favoriteCacheUsage = child.get().fragment.findPreference(
