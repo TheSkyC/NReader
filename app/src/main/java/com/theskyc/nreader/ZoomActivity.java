@@ -1642,10 +1642,9 @@ public class ZoomActivity extends GeneralActivity {
     private List<ReaderTapZonePreview.Target> readerTapTargets() {
         List<ReaderTapZonePreview.Target> result = new ArrayList<>();
         if (continuousMode) {
-            boolean lastPage = readerNavigation.currentPage() == readerNavigation.pageCount() - 1;
-            for (int index = 0; index < continuousReader.getChildCount(); index++) {
-                View child = continuousReader.getChildAt(index);
-                result.add(new ReaderTapZonePreview.Target(child, continuousReader, lastPage));
+            if (continuousReader.getChildCount() > 0) {
+                boolean lastPage = readerNavigation.currentPage() == readerNavigation.pageCount() - 1;
+                result.add(new ReaderTapZonePreview.Target(continuousReader, continuousReader, lastPage));
             }
         } else if (currentPagedBoundary() == null) {
             int page = readerNavigation.currentPage();

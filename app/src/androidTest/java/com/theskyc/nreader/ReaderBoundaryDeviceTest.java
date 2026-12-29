@@ -8,6 +8,8 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.InputDevice;
@@ -332,6 +334,48 @@ public class ReaderBoundaryDeviceTest {
         awaitPagedImage(3);
         await(() -> !previewIsShowing() && onMain(activity::hasWindowFocus));
         assertPage(3);
+    }
+
+    @Test
+    public void continuousTapPreviewCoversTheGapBetweenPages() throws Exception {
+        writePage(1, 100);
+        writePage(2, 900);
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(true, true, false, 1);
+        ContinuousReaderView reader = activity.findViewById(R.id.continuous_reader);
+        await(() -> pageReady(reader, 0) && pageReady(reader, 1) && continuousPageAtTop(reader, 0));
+        openTapZonePreview();
+        awaitPreviewDescription(edgeActions(false));
+        await(() -> onMain(activity::hasWindowFocus));
+
+        Rect gap = onMain(() -> {
+            View first = reader.getLayoutManager().findViewByPosition(0);
+            View second = reader.getLayoutManager().findViewByPosition(1);
+            Rect viewport = visibleBounds(reader);
+            return new Rect(viewport.left, visibleBounds(first).bottom, viewport.right, visibleBounds(second).top);
+        });
+        assertFalse(gap.isEmpty());
+        int nextX = gap.left + Math.round(gap.width() * .9f);
+        assertTrue("The next-page tint must extend through the gap", onMain(() -> {
+            View preview = activity.findViewById(R.id.reader_tap_zone_preview);
+            int[] location = new int[2];
+            preview.getLocationOnScreen(location);
+            Bitmap chart = Bitmap.createBitmap(preview.getWidth(), preview.getHeight(), Bitmap.Config.ARGB_8888);
+            try {
+                preview.draw(new Canvas(chart));
+                int y = gap.centerY() - location[1];
+                int edge = chart.getPixel(nextX - location[0], y);
+                int center = chart.getPixel(gap.centerX() - location[0], y);
+                return Color.alpha(edge) > Color.alpha(center);
+            } finally {
+                chart.recycle();
+            }
+        }));
+
+        tap(nextX, gap.centerY(), 0);
+        awaitContinuousPageAtTop(reader, 1);
+        await(() -> !previewIsShowing());
+        assertPage(2);
     }
 
     @Test

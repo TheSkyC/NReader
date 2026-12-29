@@ -321,7 +321,8 @@ the attempt budget as if an unfinished reservation had been returned.
   automatic preview appears if the reader switches back before leaving, has
   already previewed the selected mode during that settings visit, or only
   changes the paged swipe axis. The diagram has no visible heading or persistent
-  close button.
+  close button. In continuous reading, it covers the viewport, including the
+  gaps between pages.
   The first preview has a brief instruction at the bottom; when there is no
   page to tap, a text action remains available. On the comic, a swipe can turn
   pages or scroll normally, and a single tap in an active page-turn zone
