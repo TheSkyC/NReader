@@ -420,6 +420,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true)
             .putBoolean("instant_page_turn", true).commit();
         Global.initFromShared(application);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
@@ -453,6 +454,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true)
             .putBoolean(application.getString(R.string.preference_key_use_rtl), true)
             .putBoolean("instant_page_turn", true).commit();
         Global.initFromShared(application);
@@ -487,6 +489,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         String rtlKey = application.getString(R.string.preference_key_use_rtl);
         android.content.SharedPreferences preferences = application.getSharedPreferences("Settings", 0);
         preferences.edit().clear().putBoolean(rtlKey, true).putBoolean("volumeSide", false)
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true)
             .putBoolean("instant_page_turn", true).commit();
         Global.initFromShared(application);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
@@ -515,6 +518,7 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true)
             .putBoolean(application.getString(R.string.preference_key_use_rtl), true)
             .putBoolean("instant_page_turn", true).commit();
         Global.initFromShared(application);
