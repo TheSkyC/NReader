@@ -212,8 +212,8 @@
     <string name="reader_status_position_corners">Быстрое размещение</string>
     <string name="reader_status_position_horizontal_value">По горизонтали: %1$d%%</string>
     <string name="reader_status_position_vertical_value">По вертикали: %1$d%%</string>
-    <string name="setting_on_ignore_tags">При выборе тега из галереи остальные условия по тегам игнорируются, кроме языка.</string>
-    <string name="setting_off_ignore_tags">При выборе тега из галереи применяются и остальные условия по тегам.</string>
+    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">Применять настройки тегов аккаунта при поиске. Локальные настройки имеют приоритет.</string>
     <string name="setting_off_use_account_tag">Игнорировать настройки тегов аккаунта при поиске.</string>
     <string name="change_theme">Сменить тему</string>
