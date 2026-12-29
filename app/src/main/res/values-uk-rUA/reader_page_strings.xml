@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">Час очікування для повністю завантажених сторінок ще не зафіксовано.</string>
     <string name="summary_reader_wait_metrics_unavailable">Статистика очікування недоступна.</string>
     <string name="summary_reader_wait_metrics">Середній час очікування в секундах: %1$s · Завершених переглядів: %2$s. Для вже завантажених сторінок час очікування дорівнює нулю. Перервані й невдалі завантаження не враховуються.</string>
-    <string name="reader_cache_status_title">Джерело кешу зображення</string>
-    <string name="reader_cache_status_memory">Зображення сторінки завантажено з кешу в пам’яті.</string>
-    <string name="reader_cache_status_disk">Зображення сторінки завантажено з кешу на пристрої.</string>
     <string-array name="reader_prefetch_entries">
         <item>Вимкнено</item>
         <item>2 сторінки</item>
