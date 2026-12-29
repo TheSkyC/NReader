@@ -992,4 +992,20 @@
     <string name="viewer_zoom_out">تصغير</string>
     <string name="reader_boundary_start">بداية المعرض</string>
     <string name="reader_boundary_end">نهاية المعرض</string>
+    <string name="settings_search_hint">البحث في الإعدادات</string>
+    <string name="settings_search_clear">مسح البحث</string>
+    <string name="settings_search_examples">جرّب تقليب الصفحات أو ذاكرة التخزين المؤقت أو أزرار الصوت</string>
+    <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>
+    <string name="settings_search_related">إعدادات أخرى ذات صلة</string>
+    <string name="settings_search_unavailable">هذا الإعداد غير متاح حاليًا</string>
+    <string name="settings_search_recent">فُتحت مؤخرًا</string>
+    <string name="settings_search_clear_recent">مسح الإعدادات الأخيرة</string>
+    <string name="settings_search_remove_recent">إزالة من الإعدادات الأخيرة</string>
+    <string name="settings_search_pinned">الإعدادات المثبّتة</string>
+    <string name="settings_search_pin">تثبيت في البحث</string>
+    <string name="settings_search_unpin">إلغاء التثبيت من البحث</string>
+    <string name="settings_search_pin_limit">يمكنك تثبيت خمسة إعدادات كحد أقصى</string>
+    <string name="settings_search_actions">إجراءات الإعداد</string>
+    <string name="settings_search_change_failed">تعذّر تغيير هذا الإعداد</string>
+    <string name="settings_search_suggestion">البحث عن «%1$s»</string>
 </resources>

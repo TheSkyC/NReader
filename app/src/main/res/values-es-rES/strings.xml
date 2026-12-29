@@ -980,4 +980,20 @@
     <string name="viewer_zoom_out">Reducir</string>
     <string name="reader_boundary_start">Inicio de la galería</string>
     <string name="reader_boundary_end">Fin de la galería</string>
+    <string name="settings_search_hint">Buscar ajustes</string>
+    <string name="settings_search_clear">Borrar consulta</string>
+    <string name="settings_search_examples">Prueba con pasar página, caché o botones de volumen</string>
+    <string name="settings_search_empty">No hay ajustes que coincidan</string>
+    <string name="settings_search_related">Otros ajustes relacionados</string>
+    <string name="settings_search_unavailable">Este ajuste no está disponible en este momento</string>
+    <string name="settings_search_recent">Abiertos recientemente</string>
+    <string name="settings_search_clear_recent">Borrar ajustes recientes</string>
+    <string name="settings_search_remove_recent">Quitar de los ajustes recientes</string>
+    <string name="settings_search_pinned">Ajustes fijados</string>
+    <string name="settings_search_pin">Fijar en la búsqueda</string>
+    <string name="settings_search_unpin">Desfijar de la búsqueda</string>
+    <string name="settings_search_pin_limit">Puedes fijar hasta cinco ajustes</string>
+    <string name="settings_search_actions">Acciones del ajuste</string>
+    <string name="settings_search_change_failed">No se pudo cambiar este ajuste</string>
+    <string name="settings_search_suggestion">Buscar «%1$s»</string>
 </resources>

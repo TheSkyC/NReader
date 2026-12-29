@@ -983,4 +983,14 @@
     <string name="settings_search_empty">没有找到相关设置</string>
     <string name="settings_search_related">其他相关设置</string>
     <string name="settings_search_unavailable">此设置当前不可用</string>
+    <string name="settings_search_recent">最近打开</string>
+    <string name="settings_search_clear_recent">清除最近设置</string>
+    <string name="settings_search_remove_recent">从最近设置移除</string>
+    <string name="settings_search_pinned">已固定的设置</string>
+    <string name="settings_search_pin">固定到搜索页</string>
+    <string name="settings_search_unpin">取消固定</string>
+    <string name="settings_search_pin_limit">最多固定五项设置</string>
+    <string name="settings_search_actions">设置操作</string>
+    <string name="settings_search_change_failed">无法更改此设置</string>
+    <string name="settings_search_suggestion">搜索「%1$s」</string>
 </resources>

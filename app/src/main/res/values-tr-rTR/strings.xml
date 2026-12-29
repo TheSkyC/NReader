@@ -980,4 +980,20 @@
     <string name="viewer_zoom_out">Uzaklaştır</string>
     <string name="reader_boundary_start">Galeri başlangıcı</string>
     <string name="reader_boundary_end">Galeri sonu</string>
+    <string name="settings_search_hint">Ayarlarda ara</string>
+    <string name="settings_search_clear">Aramayı temizle</string>
+    <string name="settings_search_examples">Sayfa çevirme, önbellek veya ses tuşlarını deneyin</string>
+    <string name="settings_search_empty">Eşleşen ayar bulunamadı</string>
+    <string name="settings_search_related">İlgili diğer ayarlar</string>
+    <string name="settings_search_unavailable">Bu ayar şu anda kullanılamıyor</string>
+    <string name="settings_search_recent">Son açılanlar</string>
+    <string name="settings_search_clear_recent">Son açılan ayarları temizle</string>
+    <string name="settings_search_remove_recent">Son açılan ayarlardan kaldır</string>
+    <string name="settings_search_pinned">Sabitlenen ayarlar</string>
+    <string name="settings_search_pin">Aramaya sabitle</string>
+    <string name="settings_search_unpin">Aramadan kaldır</string>
+    <string name="settings_search_pin_limit">En fazla beş ayar sabitleyebilirsiniz</string>
+    <string name="settings_search_actions">Ayar işlemleri</string>
+    <string name="settings_search_change_failed">Bu ayar değiştirilemedi</string>
+    <string name="settings_search_suggestion">“%1$s” için ara</string>
 </resources>

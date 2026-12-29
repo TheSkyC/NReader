@@ -10,8 +10,10 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -20,6 +22,7 @@ public final class SettingsSearchIndex {
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern PINYIN = Pattern.compile("[a-z]+");
+    private static final Pattern SPELLING_WORD = Pattern.compile("[a-z]{5,32}");
 
     public static final class Range {
         public final int start;
@@ -28,6 +31,16 @@ public final class SettingsSearchIndex {
         Range(int start, int end) {
             this.start = start;
             this.end = end;
+        }
+
+        @Override public boolean equals(Object other) {
+            if (!(other instanceof Range)) return false;
+            Range range = (Range) other;
+            return start == range.start && end == range.end;
+        }
+
+        @Override public int hashCode() {
+            return 31 * start + end;
         }
     }
 
@@ -127,7 +140,7 @@ public final class SettingsSearchIndex {
             initials = letters.toString();
         }
 
-        @Nullable WordHit match(String query, String romanized, boolean single) {
+        @Nullable WordHit match(String query, String romanized) {
             if (!reading.pinyin) {
                 for (String variant : reading.variants) {
                     if (variant.equals(query) || variant.equals(romanized)) {
@@ -136,7 +149,7 @@ public final class SettingsSearchIndex {
                 }
                 return null;
             }
-            if (romanized.length() < (single ? 3 : 2) || !PINYIN.matcher(romanized).matches()) return null;
+            if (romanized.length() < 2 || !PINYIN.matcher(romanized).matches()) return null;
             WordHit best = null;
             for (int first = 0; first < reading.variants.length; first++) {
                 int consumed = 0;
@@ -145,7 +158,9 @@ public final class SettingsSearchIndex {
                     String remaining = romanized.substring(consumed);
                     if (syllable.equals(remaining) || syllable.startsWith(remaining)) {
                         int rank = syllable.equals(remaining) ? 16 : 34;
-                        best = better(best, pinyinHit(rank, first, last - first + 1));
+                        if (rank == 16 || romanized.length() >= 3) {
+                            best = better(best, pinyinHit(rank, first, last - first + 1));
+                        }
                         break;
                     }
                     if (!remaining.startsWith(syllable)) break;
@@ -179,6 +194,7 @@ public final class SettingsSearchIndex {
     }
 
     private final List<Document> documents = new ArrayList<>();
+    private final Map<String, SettingsSearchCatalog.Entry> byId = new HashMap<>();
 
     public SettingsSearchIndex(List<SettingsSearchCatalog.Entry> entries) {
         this(entries, SettingsSearchTerms.EMPTY);
@@ -186,11 +202,59 @@ public final class SettingsSearchIndex {
 
     private SettingsSearchIndex(List<SettingsSearchCatalog.Entry> entries, SettingsSearchTerms terms) {
         BreakIterator boundaries = BreakIterator.getCharacterInstance(Locale.ROOT);
-        for (SettingsSearchCatalog.Entry entry : entries) documents.add(new Document(entry, boundaries, terms));
+        for (SettingsSearchCatalog.Entry entry : entries) {
+            documents.add(new Document(entry, boundaries, terms));
+            byId.put(entry.id(), entry);
+        }
     }
 
     public static SettingsSearchIndex load(Context context) {
         return new SettingsSearchIndex(SettingsSearchCatalog.load(context.getResources()), SettingsSearchTerms.load(context));
+    }
+
+    @Nullable public Match lookup(String id, Predicate<SettingsSearchCatalog.Entry> visible) {
+        SettingsSearchCatalog.Entry entry = byId.get(id);
+        return entry != null && visible.test(entry) ? new Match(entry, 0, 0, List.of(), List.of()) : null;
+    }
+
+    public static boolean isBlankQuery(String input) {
+        return normalize(input).trim().isEmpty();
+    }
+
+    @Nullable
+    public String suggest(String input, Predicate<SettingsSearchCatalog.Entry> visible) {
+        String query = normalize(input).trim();
+        if (!SPELLING_WORD.matcher(query).matches()) return null;
+        String candidate = null;
+        SettingsSearchCatalog.Entry destination = null;
+        for (Document document : documents) {
+            if (!visible.test(document.entry)) continue;
+            List<String> variants = new ArrayList<>(document.aliases);
+            variants.add(document.title.value);
+            for (Pronunciation pronunciation : document.pronunciations) {
+                if (!pronunciation.reading.pinyin) Collections.addAll(variants, pronunciation.reading.variants);
+            }
+            for (String variant : variants) {
+                if (!SPELLING_WORD.matcher(variant).matches() || !oneEdit(query, variant)) continue;
+                if (candidate != null && (!candidate.equals(variant) || destination != document.entry)) return null;
+                candidate = variant;
+                destination = document.entry;
+            }
+        }
+        return candidate;
+    }
+
+    private static boolean oneEdit(String query, String candidate) {
+        if (query.equals(candidate) || Math.abs(query.length() - candidate.length()) > 1) return false;
+        String shorter = query.length() <= candidate.length() ? query : candidate;
+        String longer = shorter == query ? candidate : query;
+        int offset = 0;
+        while (offset < shorter.length() && shorter.charAt(offset) == longer.charAt(offset)) offset++;
+        if (shorter.length() < longer.length()) return shorter.regionMatches(offset, longer, offset + 1, shorter.length() - offset);
+        if (shorter.regionMatches(offset + 1, longer, offset + 1, shorter.length() - offset - 1)) return true;
+        return offset + 1 < shorter.length() && shorter.charAt(offset) == longer.charAt(offset + 1)
+            && shorter.charAt(offset + 1) == longer.charAt(offset)
+            && shorter.regionMatches(offset + 2, longer, offset + 2, shorter.length() - offset - 2);
     }
 
     public List<Match> search(String input, Predicate<SettingsSearchCatalog.Entry> visible) {
@@ -213,7 +277,7 @@ public final class SettingsSearchIndex {
 
     @Nullable
     private static Match match(Document document, String query, String romanized, String[] words, String[] romanizedWords) {
-        WordHit direct = titleHit(document, query, romanized, true);
+        WordHit direct = titleHit(document, query, romanized);
         Match multi = words.length > 1 ? matchWords(document, words, romanizedWords) : null;
         WordHit cross = words.length == 1 ? cross(document, query) : null;
         WordHit best = better(direct, cross);
@@ -229,7 +293,7 @@ public final class SettingsSearchIndex {
     }
 
     @Nullable
-    private static WordHit titleHit(Document document, String query, String romanized, boolean single) {
+    private static WordHit titleHit(Document document, String query, String romanized) {
         WordHit best = null;
         int position = document.title.value.indexOf(query);
         if (position >= 0) {
@@ -246,7 +310,7 @@ public final class SettingsSearchIndex {
         }
         if (position < 0 && document.aliases.contains(query)) best = better(best, new WordHit(15, 0, List.of()));
         for (Pronunciation pronunciation : document.pronunciations) {
-            best = better(best, pronunciation.match(query, romanized, single));
+            best = better(best, pronunciation.match(query, romanized));
         }
         return best;
     }
@@ -265,7 +329,7 @@ public final class SettingsSearchIndex {
         int rank = 18;
         for (int index = 0; index < words.length; index++) {
             String word = words[index];
-            WordHit title = titleHit(document, word, romanizedWords[index], false);
+            WordHit title = titleHit(document, word, romanizedWords[index]);
             if (title != null) {
                 titleRanges.addAll(title.ranges);
                 rank = Math.max(rank, title.rank >= 30 ? title.rank : 18);

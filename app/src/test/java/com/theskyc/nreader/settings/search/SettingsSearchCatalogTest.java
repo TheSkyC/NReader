@@ -86,6 +86,19 @@ public class SettingsSearchCatalogTest {
         assertTrue(index.search("a".repeat(SettingsSearchIndex.MAX_QUERY_LENGTH + 1), entry -> true).isEmpty());
     }
 
+    @Test
+    public void spellingSuggestionRequiresOneVisibleDestination() {
+        SettingsSearchCatalog.Entry proxy = entry("proxy", "Proxy", "");
+        SettingsSearchCatalog.Entry ambiguity = entry("other_proxy", "Proxy", "");
+        SettingsSearchIndex index = new SettingsSearchIndex(List.of(proxy, ambiguity));
+
+        assertEquals("proxy", index.suggest("porxy", entry -> entry == proxy));
+        assertEquals("proxy", index.suggest("proxyy", entry -> entry == proxy));
+        assertNull(index.suggest("proxy", entry -> true));
+        assertNull(index.suggest("porxy", entry -> true));
+        assertNull(index.suggest("px", entry -> true));
+    }
+
     private static SettingsSearchCatalog.Entry byTitle(List<SettingsSearchCatalog.Entry> entries, int resource) {
         return entries.stream().filter(entry -> entry.titleResource == resource).findFirst().orElseThrow();
     }

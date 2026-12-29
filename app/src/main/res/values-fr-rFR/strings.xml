@@ -980,4 +980,20 @@
     <string name="viewer_zoom_out">Zoom arrière</string>
     <string name="reader_boundary_start">Début de la galerie</string>
     <string name="reader_boundary_end">Fin de la galerie</string>
+    <string name="settings_search_hint">Rechercher dans les paramètres</string>
+    <string name="settings_search_clear">Effacer la recherche</string>
+    <string name="settings_search_examples">Essayez changement de page, cache ou boutons de volume</string>
+    <string name="settings_search_empty">Aucun paramètre correspondant</string>
+    <string name="settings_search_related">Autres paramètres associés</string>
+    <string name="settings_search_unavailable">Ce paramètre est actuellement indisponible</string>
+    <string name="settings_search_recent">Ouverts récemment</string>
+    <string name="settings_search_clear_recent">Effacer les paramètres récents</string>
+    <string name="settings_search_remove_recent">Retirer des paramètres récents</string>
+    <string name="settings_search_pinned">Paramètres épinglés</string>
+    <string name="settings_search_pin">Épingler à la recherche</string>
+    <string name="settings_search_unpin">Désépingler de la recherche</string>
+    <string name="settings_search_pin_limit">Vous pouvez épingler jusqu’à cinq paramètres</string>
+    <string name="settings_search_actions">Actions du paramètre</string>
+    <string name="settings_search_change_failed">Impossible de modifier ce paramètre</string>
+    <string name="settings_search_suggestion">Rechercher « %1$s »</string>
 </resources>

@@ -986,4 +986,20 @@
     <string name="viewer_zoom_out">Зменшити</string>
     <string name="reader_boundary_start">Початок галереї</string>
     <string name="reader_boundary_end">Кінець галереї</string>
+    <string name="settings_search_hint">Пошук у налаштуваннях</string>
+    <string name="settings_search_clear">Очистити запит</string>
+    <string name="settings_search_examples">Спробуйте «гортання», «кеш» або «кнопки гучності»</string>
+    <string name="settings_search_empty">Відповідних налаштувань не знайдено</string>
+    <string name="settings_search_related">Інші пов’язані налаштування</string>
+    <string name="settings_search_unavailable">Це налаштування зараз недоступне</string>
+    <string name="settings_search_recent">Нещодавно відкриті</string>
+    <string name="settings_search_clear_recent">Очистити нещодавні налаштування</string>
+    <string name="settings_search_remove_recent">Вилучити з нещодавніх налаштувань</string>
+    <string name="settings_search_pinned">Закріплені налаштування</string>
+    <string name="settings_search_pin">Закріпити в пошуку</string>
+    <string name="settings_search_unpin">Відкріпити з пошуку</string>
+    <string name="settings_search_pin_limit">Можна закріпити до п’яти налаштувань</string>
+    <string name="settings_search_actions">Дії з налаштуванням</string>
+    <string name="settings_search_change_failed">Не вдалося змінити це налаштування</string>
+    <string name="settings_search_suggestion">Шукати «%1$s»</string>
 </resources>

@@ -983,4 +983,14 @@
     <string name="settings_search_empty">該当する設定がありません</string>
     <string name="settings_search_related">その他の関連設定</string>
     <string name="settings_search_unavailable">この設定は現在利用できません</string>
+    <string name="settings_search_recent">最近開いた設定</string>
+    <string name="settings_search_clear_recent">最近開いた設定を消去</string>
+    <string name="settings_search_remove_recent">最近開いた設定から削除</string>
+    <string name="settings_search_pinned">ピン留めした設定</string>
+    <string name="settings_search_pin">検索画面にピン留め</string>
+    <string name="settings_search_unpin">ピン留めを解除</string>
+    <string name="settings_search_pin_limit">設定は5件までピン留めできます</string>
+    <string name="settings_search_actions">設定の操作</string>
+    <string name="settings_search_change_failed">この設定を変更できませんでした</string>
+    <string name="settings_search_suggestion">「%1$s」を検索</string>
 </resources>

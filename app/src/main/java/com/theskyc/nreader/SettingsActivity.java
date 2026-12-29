@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Rect;
@@ -30,10 +31,12 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.preference.ListPreference;
+import androidx.preference.Preference;
 import androidx.preference.PreferenceDialogFragmentCompat;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.dialog.InsetDialogOnTouchListener;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -66,6 +69,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -76,13 +80,15 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-public class SettingsActivity extends GeneralActivity implements PreferenceFragmentCompat.OnPreferenceStartScreenCallback {
+public class SettingsActivity extends GeneralActivity implements PreferenceFragmentCompat.OnPreferenceStartScreenCallback,
+        SettingsSearchView.Host {
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Settings_Black;
     }
 
     private static final String SETTINGS_SCREEN = "settings_screen";
     private static final String SETTINGS_TARGET = "settings_target";
+    private static final String SEARCH_DESTINATION = "settings_search_destination";
     private static final String OPEN_SEARCH = "open_settings_search";
     private static final String SEARCH_STATE = "settings_search_state";
     static final String EXTRA_CHECK_TAG_CATALOG = "check_tag_catalog";
@@ -153,6 +159,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         int typeIndex = getIntent().getIntExtra(getPackageName() + ".TYPE", Type.MAIN.ordinal());
         settingsType = typeIndex >= 0 && typeIndex < Type.values().length ? Type.values()[typeIndex] : Type.MAIN;
         fragment.setType(settingsType);
+        boolean unavailableDestination = false;
         if (settingsType == Type.MAIN) {
             mainSettingsRoot = fragment.getPreferenceScreen();
             String screenKey = getIntent().getStringExtra(SETTINGS_SCREEN);
@@ -161,6 +168,16 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 if (screen == null && fragment.getPreferenceScreen() != null
                     && screenKey.equals(fragment.getPreferenceScreen().getKey())) {
                     screen = fragment.getPreferenceScreen();
+                }
+                if (getIntent().getBooleanExtra(SEARCH_DESTINATION, false) && !isVisiblePreference(screen)) {
+                    unavailableDestination = true;
+                    for (Preference parent = screen; parent != null; parent = parent.getParent()) {
+                        if (parent instanceof PreferenceScreen && isVisiblePreference(parent)) {
+                            screen = (PreferenceScreen) parent;
+                            break;
+                        }
+                    }
+                    if (!isVisiblePreference(screen)) screen = null;
                 }
                 if (screen != null) {
                     fragment.setPreferenceScreen(screen);
@@ -181,7 +198,9 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         }
         if (savedInstanceState == null) {
             String target = getIntent().getStringExtra(SETTINGS_TARGET);
-            if (target != null) {
+            if (unavailableDestination) {
+                showUnavailableSearchTarget();
+            } else if (target != null) {
                 Preference preference = fragment.findPreference(target);
                 if (isVisiblePreference(preference)) {
                     fragment.revealSearchPreference(Objects.requireNonNull(preference));
@@ -658,6 +677,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     @Override
     protected void onResume() {
         super.onResume();
+        fragment.updateStoragePreferenceVisibility(mainSettingsRoot);
         if (settingsSearch != null) settingsSearch.refresh();
     }
 
@@ -950,8 +970,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         }
         if (settingsSearch == null) {
             ViewStub stub = findViewById(R.id.settings_search_stub);
-            settingsSearch = new SettingsSearchView(stub.inflate(), this::closeSettingsSearch,
-                this::isSearchResultVisible, this::openSearchResult);
+            settingsSearch = new SettingsSearchView(stub.inflate(), this::closeSettingsSearch, this);
         }
         findViewById(R.id.toolbar).setVisibility(View.GONE);
         findViewById(R.id.settings_content).setVisibility(View.GONE);
@@ -970,7 +989,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         findViewById(R.id.settings_content).setVisibility(View.VISIBLE);
     }
 
-    private boolean isSearchResultVisible(SettingsSearchCatalog.Entry entry) {
+    @Override
+    public boolean isSearchResultVisible(SettingsSearchCatalog.Entry entry) {
         if (mainSettingsRoot == null) return false;
         if (entry.source != SettingsSearchCatalog.Source.MAIN) {
             int link = entry.source == SettingsSearchCatalog.Source.COLUMN
@@ -988,21 +1008,96 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         return true;
     }
 
-    private void openSearchResult(SettingsSearchCatalog.Entry entry) {
-        if (settingsSearch == null) return;
+    @Override
+    public boolean openSearchResult(SettingsSearchCatalog.Entry entry) {
+        if (settingsSearch == null) return false;
         if (!isSearchResultVisible(entry)) {
             settingsSearch.refresh();
             showUnavailableSearchTarget();
-            return;
+            return false;
         }
         settingsSearch.hideKeyboard();
-        Intent intent = new Intent(this, SettingsActivity.class);
-        if (entry.screenKey != null) intent.putExtra(SETTINGS_SCREEN, entry.screenKey);
-        if (!entry.opensScreen) intent.putExtra(SETTINGS_TARGET, entry.key);
-        Type destination = entry.source == SettingsSearchCatalog.Source.COLUMN ? Type.COLUMN
-            : entry.source == SettingsSearchCatalog.Source.DATA ? Type.DATA : Type.MAIN;
+        Intent intent = new Intent(this, SettingsActivity.class).putExtra(SEARCH_DESTINATION, true);
+        Type destination;
+        if (entry.source == SettingsSearchCatalog.Source.COLUMN || entry.key.equals(getString(R.string.preference_key_col_screen))) {
+            destination = Type.COLUMN;
+        } else if (entry.source == SettingsSearchCatalog.Source.DATA || entry.key.equals(getString(R.string.preference_key_data_screen))) {
+            destination = Type.DATA;
+        } else {
+            destination = Type.MAIN;
+            if (entry.screenKey != null) intent.putExtra(SETTINGS_SCREEN, entry.screenKey);
+        }
+        boolean linkedPage = destination != Type.MAIN && entry.source == SettingsSearchCatalog.Source.MAIN;
+        if (!entry.opensScreen && !linkedPage) intent.putExtra(SETTINGS_TARGET, entry.key);
         intent.putExtra(getPackageName() + ".TYPE", destination.ordinal());
         settingsScreenLauncher.launch(intent);
+        return true;
+    }
+
+    @Nullable
+    private SwitchPreferenceCompat searchSwitch(SettingsSearchCatalog.Entry entry) {
+        if (entry.source != SettingsSearchCatalog.Source.MAIN || mainSettingsRoot == null) return null;
+        if (entry.titleResource != R.string.volume_change_setting && entry.titleResource != R.string.disable_lock_title) {
+            return null;
+        }
+        Preference preference = mainSettingsRoot.findPreference(entry.key);
+        return preference instanceof SwitchPreferenceCompat && isVisiblePreference(preference)
+            && preference.isEnabled() && preference.isSelectable() ? (SwitchPreferenceCompat) preference : null;
+    }
+
+    @Nullable @Override
+    public Boolean searchSwitchChecked(SettingsSearchCatalog.Entry entry) {
+        SwitchPreferenceCompat preference = searchSwitch(entry);
+        return preference == null ? null : readSearchSwitch(preference);
+    }
+
+    @Override
+    public boolean toggleSearchSwitch(SettingsSearchCatalog.Entry entry) {
+        SwitchPreferenceCompat preference = searchSwitch(entry);
+        if (preference == null) return false;
+        boolean previous = readSearchSwitch(preference);
+        if (preference.isChecked() != previous) preference.setChecked(previous);
+        preference.performClick();
+        return readSearchSwitch(preference) != previous;
+    }
+
+    private boolean readSearchSwitch(SwitchPreferenceCompat preference) {
+        SharedPreferences preferences = preference.getSharedPreferences();
+        if (preferences == null) return preference.isChecked();
+        try {
+            return preferences.getBoolean(preference.getKey(), preference.isChecked());
+        } catch (ClassCastException invalid) {
+            return preference.isChecked();
+        }
+    }
+
+    @Nullable @Override
+    public CharSequence searchResultValue(SettingsSearchCatalog.Entry entry) {
+        if (entry.source != SettingsSearchCatalog.Source.MAIN || mainSettingsRoot == null) return null;
+        if (entry.titleResource == R.string.default_zoom) {
+            Preference preference = mainSettingsRoot.findPreference(entry.key);
+            SharedPreferences preferences = preference == null ? null : preference.getSharedPreferences();
+            if (preferences == null) return null;
+            try {
+                int value = preferences.getInt(entry.key, 100);
+                return NumberFormat.getPercentInstance(getResources().getConfiguration().getLocales().get(0))
+                    .format(Math.max(100, Math.min(400, value)) / 100.0);
+            } catch (ClassCastException invalid) {
+                return null;
+            }
+        }
+        if (entry.titleResource == R.string.title_image_cache_quota) {
+            ListPreference preference = mainSettingsRoot.findPreference(entry.key);
+            SharedPreferences preferences = preference == null ? null : preference.getSharedPreferences();
+            if (preferences == null) return null;
+            try {
+                int position = preference.findIndexOfValue(preferences.getString(entry.key, preference.getValue()));
+                return position < 0 ? getText(R.string.image_cache_default_quota) : preference.getEntries()[position];
+            } catch (ClassCastException invalid) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private void showUnavailableSearchTarget() {

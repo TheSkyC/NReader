@@ -396,6 +396,12 @@ public class Global {
         volumeOverride = enabled;
     }
 
+    public static void setReaderKeepScreenOn(Context context, boolean enabled) {
+        context.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(context.getString(R.string.preference_key_disable_lock), enabled).apply();
+        lockScreen = enabled;
+    }
+
     public static boolean hideMultitask() {
         return hideMultitask;
     }

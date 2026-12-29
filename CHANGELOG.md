@@ -5,6 +5,9 @@
 - Use 作品 consistently for galleries in Simplified and Traditional Chinese.
 - Shorten settings titles, clarify their descriptions, and show the installed
   version below About.
+- Search settings from any settings page. Results show their category and
+  location, support Chinese and Japanese readings, and let you change common
+  reader switches, reopen recent settings, or pin them for later.
 
 - Change what each volume button does in the reader settings. By default,
   volume up goes to the previous page and volume down goes to the next page

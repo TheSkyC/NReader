@@ -405,6 +405,16 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             Global.setDefaultButtonChangePage(requireContext(), (Boolean) value);
             return true;
         });
+        Preference volume = Objects.requireNonNull(findPreference(getString(R.string.preference_key_override_volume)));
+        volume.setOnPreferenceChangeListener((preference, value) -> {
+            Global.setVolumeOverride(requireContext(), (Boolean) value);
+            return true;
+        });
+        Preference keepScreenOn = Objects.requireNonNull(findPreference(getString(R.string.preference_key_disable_lock)));
+        keepScreenOn.setOnPreferenceChangeListener((preference, value) -> {
+            Global.setReaderKeepScreenOn(requireContext(), (Boolean) value);
+            return true;
+        });
 
         Preference notifications = Objects.requireNonNull(findPreference(getString(R.string.preference_key_notification_permission)));
         notifications.setOnPreferenceClickListener(preference -> {
@@ -487,7 +497,7 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         }
         {
             Preference fetchMetadata = Objects.requireNonNull(findPreference(getString(R.string.preference_key_fetch_metadata)));
-            fetchMetadata.setVisible(Global.hasStoragePermission(act));
+            updateStoragePreferenceVisibility(getPreferenceScreen());
             fetchMetadata.setOnPreferenceClickListener(preference -> {
                 new Thread(new MetadataFetcher(act)).start();
                 return true;
@@ -944,6 +954,12 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+    }
+
+    public void updateStoragePreferenceVisibility(@Nullable PreferenceScreen root) {
+        if (root == null) return;
+        Preference fetchMetadata = root.findPreference(getString(R.string.preference_key_fetch_metadata));
+        if (fetchMetadata != null) fetchMetadata.setVisible(Global.hasStoragePermission(requireContext()));
     }
 
     private void configureProxyPreference() {

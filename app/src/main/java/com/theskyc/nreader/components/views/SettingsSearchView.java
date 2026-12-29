@@ -6,12 +6,15 @@ import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.KeyEvent;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -19,15 +22,15 @@ import com.theskyc.nreader.R;
 import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
+import com.theskyc.nreader.settings.search.SettingsSearchHistory;
 import com.theskyc.nreader.settings.search.SettingsSearchIndex;
 import com.theskyc.nreader.utility.LogUtility;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 public final class SettingsSearchView {
     private static final ExecutorService INDEX_EXECUTOR = Executors.newSingleThreadExecutor();
@@ -35,28 +38,41 @@ public final class SettingsSearchView {
     private static final String ANCHOR = "anchor";
     private static final String POSITION = "position";
     private static final String OFFSET = "offset";
+    private static final int PIN = 1;
+    private static final int REMOVE_RECENT = 2;
+
+    public interface Host {
+        boolean isSearchResultVisible(SettingsSearchCatalog.Entry entry);
+        boolean openSearchResult(SettingsSearchCatalog.Entry entry);
+        @Nullable Boolean searchSwitchChecked(SettingsSearchCatalog.Entry entry);
+        @Nullable CharSequence searchResultValue(SettingsSearchCatalog.Entry entry);
+        boolean toggleSearchSwitch(SettingsSearchCatalog.Entry entry);
+    }
 
     private final View root;
     private final InlineSearchBar searchBar;
     private final TextView message;
+    private final TextView suggestion;
     private final LinearLayoutManager layout;
     private final SettingsSearchAdapter adapter;
-    private final Predicate<SettingsSearchCatalog.Entry> visible;
+    private final Host host;
     @Nullable private SettingsSearchIndex index;
+    @Nullable private SettingsSearchHistory history;
     @Nullable private Future<?> loadTask;
     @Nullable private Bundle pendingAnchor;
     private boolean open;
     private boolean loadFailed;
 
-    public SettingsSearchView(View root, Runnable close, Predicate<SettingsSearchCatalog.Entry> visible,
-                              Consumer<SettingsSearchCatalog.Entry> openResult) {
+    public SettingsSearchView(View root, Runnable close, Host host) {
         this.root = root;
-        this.visible = visible;
+        this.host = host;
         searchBar = root.findViewById(R.id.settings_search_bar);
         message = root.findViewById(R.id.settings_search_message);
+        suggestion = root.findViewById(R.id.settings_search_suggestion);
         RecyclerView results = root.findViewById(R.id.settings_search_results);
         layout = new LinearLayoutManager(root.getContext());
-        adapter = new SettingsSearchAdapter(openResult);
+        adapter = new SettingsSearchAdapter(this::openResult, this::toggle, this::showActions,
+            host::searchSwitchChecked, host::searchResultValue, this::clearRecent);
         results.setLayoutManager(layout);
         results.setAdapter(adapter);
         results.setItemAnimator(null);
@@ -70,12 +86,15 @@ public final class SettingsSearchView {
             searchBar.show();
             return true;
         });
-        searchBar.getEditText().setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        searchBar.getEditText().setInputType(InputType.TYPE_CLASS_TEXT);
         searchBar.getEditText().setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         searchBar.getEditText().setFilters(new InputFilter[]{new InputFilter.LengthFilter(SettingsSearchIndex.MAX_QUERY_LENGTH)});
         searchBar.getEditText().setSaveEnabled(false);
         searchBar.getEditText().setOnEditorActionListener((view, actionId, event) -> {
-            if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
+            if (actionId != EditorInfo.IME_ACTION_SEARCH
+                && (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ENTER || event.getAction() != KeyEvent.ACTION_DOWN)) {
+                return false;
+            }
             hideKeyboard();
             return true;
         });
@@ -138,6 +157,7 @@ public final class SettingsSearchView {
     }
 
     public void destroy() {
+        open = false;
         if (loadTask != null) loadTask.cancel(true);
     }
 
@@ -146,8 +166,10 @@ public final class SettingsSearchView {
         loadTask = INDEX_EXECUTOR.submit(() -> {
             try {
                 SettingsSearchIndex loaded = SettingsSearchIndex.load(context);
+                SettingsSearchHistory loadedHistory = new SettingsSearchHistory(context);
                 root.post(() -> {
                     index = loaded;
+                    history = loadedHistory;
                     loadTask = null;
                     if (open) render(true);
                 });
@@ -164,13 +186,7 @@ public final class SettingsSearchView {
 
     private void render(boolean restore) {
         String query = searchBar.getQuery().toString();
-        List<SettingsSearchIndex.Match> matches = index == null ? List.of() : index.search(query, visible);
-        int text = loadFailed ? R.string.settings_search_unavailable
-            : query.trim().isEmpty() ? R.string.settings_search_examples
-            : index != null && matches.isEmpty() ? R.string.settings_search_empty : 0;
-        message.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
-        if (text != 0) message.setText(text);
-        adapter.show(matches, () -> {
+        Runnable shown = () -> {
             if (index == null || !open) return;
             if (restore && pendingAnchor != null && adapter.getItemCount() > 0) {
                 int position = adapter.positionOf(pendingAnchor.getString(ANCHOR));
@@ -180,6 +196,90 @@ public final class SettingsSearchView {
                 layout.scrollToPositionWithOffset(0, 0);
             }
             pendingAnchor = null;
+        };
+        suggestion.setVisibility(View.GONE);
+        if (SettingsSearchIndex.isBlankQuery(query) && index != null && history != null) {
+            history.prune(id -> index.lookup(id, host::isSearchResultVisible) != null);
+            List<String> pinnedIds = history.pinned();
+            List<String> recentIds = history.recent();
+            boolean hasRecent = !recentIds.isEmpty();
+            recentIds.removeAll(pinnedIds);
+            List<SettingsSearchIndex.Match> pinned = historyResults(pinnedIds);
+            List<SettingsSearchIndex.Match> recent = historyResults(recentIds);
+            showMessage(pinned.isEmpty() && recent.isEmpty() ? R.string.settings_search_examples : 0);
+            adapter.showHistory(pinned, recent, hasRecent, shown);
+        } else {
+            List<SettingsSearchIndex.Match> matches =
+                index == null ? List.of() : index.search(query, host::isSearchResultVisible);
+            showMessage(loadFailed ? R.string.settings_search_unavailable
+                : index != null && matches.isEmpty() ? R.string.settings_search_empty : 0);
+            if (index != null && matches.isEmpty()) {
+                String correction = index.suggest(query, host::isSearchResultVisible);
+                if (correction != null) {
+                    suggestion.setText(root.getResources().getString(R.string.settings_search_suggestion, correction));
+                    suggestion.setVisibility(View.VISIBLE);
+                    suggestion.setOnClickListener(view -> searchBar.setQuery(correction));
+                }
+            }
+            adapter.show(matches, shown);
+        }
+    }
+
+    private List<SettingsSearchIndex.Match> historyResults(List<String> ids) {
+        List<SettingsSearchIndex.Match> results = new ArrayList<>();
+        if (index == null) return results;
+        for (String id : ids) {
+            SettingsSearchIndex.Match match = index.lookup(id, host::isSearchResultVisible);
+            if (match != null) results.add(match);
+        }
+        return results;
+    }
+
+    private void showMessage(int text) {
+        message.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
+        if (text != 0) message.setText(text);
+    }
+
+    private void openResult(SettingsSearchCatalog.Entry entry) {
+        if (host.openSearchResult(entry) && history != null) history.record(entry.id());
+    }
+
+    private void toggle(SettingsSearchCatalog.Entry entry) {
+        if (host.toggleSearchSwitch(entry)) {
+            if (history != null) history.record(entry.id());
+        } else {
+            Toast.makeText(root.getContext(), R.string.settings_search_change_failed, Toast.LENGTH_SHORT).show();
+        }
+        refresh();
+    }
+
+    private boolean showActions(View anchor, SettingsSearchCatalog.Entry entry) {
+        if (history == null || !host.isSearchResultVisible(entry)) return false;
+        String id = entry.id();
+        PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
+        boolean pinned = history.pinned().contains(id);
+        popup.getMenu().add(0, PIN, 0, pinned ? R.string.settings_search_unpin : R.string.settings_search_pin);
+        if (history.recent().contains(id)) popup.getMenu().add(0, REMOVE_RECENT, 1, R.string.settings_search_remove_recent);
+        popup.setOnMenuItemClickListener(item -> {
+            if (history == null) return false;
+            if (item.getItemId() == REMOVE_RECENT) {
+                history.removeRecent(id);
+            } else if (pinned) {
+                history.unpin(id);
+            } else if (!history.pin(id)) {
+                Toast.makeText(root.getContext(), R.string.settings_search_pin_limit, Toast.LENGTH_SHORT).show();
+            }
+            refresh();
+            return true;
         });
+        popup.show();
+        return true;
+    }
+
+    private void clearRecent() {
+        if (history != null) {
+            history.clearRecent();
+            refresh();
+        }
     }
 }

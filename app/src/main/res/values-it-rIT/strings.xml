@@ -980,4 +980,20 @@
     <string name="viewer_zoom_out">Riduci</string>
     <string name="reader_boundary_start">Inizio della galleria</string>
     <string name="reader_boundary_end">Fine della galleria</string>
+    <string name="settings_search_hint">Cerca nelle impostazioni</string>
+    <string name="settings_search_clear">Cancella la ricerca</string>
+    <string name="settings_search_examples">Prova con cambio pagina, cache o tasti del volume</string>
+    <string name="settings_search_empty">Nessuna impostazione corrispondente</string>
+    <string name="settings_search_related">Altre impostazioni correlate</string>
+    <string name="settings_search_unavailable">Questa impostazione non è al momento disponibile</string>
+    <string name="settings_search_recent">Aperte di recente</string>
+    <string name="settings_search_clear_recent">Cancella le impostazioni recenti</string>
+    <string name="settings_search_remove_recent">Rimuovi dalle impostazioni recenti</string>
+    <string name="settings_search_pinned">Impostazioni fissate</string>
+    <string name="settings_search_pin">Fissa nella ricerca</string>
+    <string name="settings_search_unpin">Sblocca dalla ricerca</string>
+    <string name="settings_search_pin_limit">Puoi fissare fino a cinque impostazioni</string>
+    <string name="settings_search_actions">Azioni per l’impostazione</string>
+    <string name="settings_search_change_failed">Impossibile modificare questa impostazione</string>
+    <string name="settings_search_suggestion">Cerca «%1$s»</string>
 </resources>

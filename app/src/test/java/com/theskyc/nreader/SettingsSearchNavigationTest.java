@@ -2,14 +2,17 @@ package com.theskyc.nreader;
 
 import android.app.Application;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Looper;
 import android.view.View;
 
 import androidx.appcompat.widget.Toolbar;
+import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -24,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -51,7 +55,7 @@ public class SettingsSearchNavigationTest {
             results.layout(0, 0, 440, 640);
             RecyclerView.ViewHolder result = results.findViewHolderForAdapterPosition(0);
             assertNotNull(result);
-            assertTrue(result.itemView.performClick());
+            assertTrue(result.itemView.findViewById(R.id.settings_result_action).performClick());
             Intent destination = Shadows.shadowOf(activity).getNextStartedActivity();
             assertNotNull(destination);
             assertEquals("settings_screen_image_cache", destination.getStringExtra("settings_screen"));
@@ -64,6 +68,40 @@ public class SettingsSearchNavigationTest {
             controller.get().getOnBackPressedDispatcher().onBackPressed();
             assertEquals(View.VISIBLE, controller.get().findViewById(R.id.toolbar).getVisibility());
             assertEquals("settings_screen_reader", controller.get().fragment.getPreferenceScreen().getKey());
+        }
+    }
+
+    @Test
+    public void quickSwitchUsesTheSamePreferenceAndReaderStateAsTheSettingsRow() {
+        Application application = RuntimeEnvironment.getApplication();
+        SharedPreferences preferences = application.getSharedPreferences("Settings", 0);
+        String key = application.getString(R.string.preference_key_disable_lock);
+        preferences.edit().remove(key).apply();
+        Global.initFromShared(application);
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            SettingsSearchCatalog.Entry keepAwake = SettingsSearchCatalog.load(activity.getResources()).stream()
+                .filter(entry -> key.equals(entry.key)).findFirst().orElseThrow();
+            assertEquals(Boolean.FALSE, activity.searchSwitchChecked(keepAwake));
+            assertTrue(activity.toggleSearchSwitch(keepAwake));
+            assertTrue(preferences.getBoolean(key, false));
+            assertTrue(Global.isLockScreen());
+
+            SwitchPreferenceCompat original = activity.fragment.findPreference(key);
+            assertNotNull(original);
+            original.performClick();
+            assertEquals(Boolean.FALSE, activity.searchSwitchChecked(keepAwake));
+            assertFalse(preferences.getBoolean(key, true));
+            assertFalse(Global.isLockScreen());
+
+            original.setOnPreferenceChangeListener((preference, value) -> false);
+            assertFalse(activity.toggleSearchSwitch(keepAwake));
+            assertEquals(Boolean.FALSE, activity.searchSwitchChecked(keepAwake));
+            assertFalse(Global.isLockScreen());
+        } finally {
+            preferences.edit().remove(key).apply();
+            Global.initFromShared(application);
         }
     }
 
