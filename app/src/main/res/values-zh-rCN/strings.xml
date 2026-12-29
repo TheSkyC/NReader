@@ -3,7 +3,7 @@
 <resources>
     <string name="bookmark_home">首页</string>
     <string name="onboarding_welcome_title">欢迎使用 NReader</string>
-    <string name="onboarding_welcome_copy">发现并收藏画廊，随时接着读。</string>
+    <string name="onboarding_welcome_copy">发现并收藏作品，随时接着读。</string>
     <string name="onboarding_appearance_title">选择主题</string>
     <string name="onboarding_appearance_copy">稍后可在设置中更改主题。</string>
     <string name="onboarding_tags_title">标签翻译</string>
@@ -33,9 +33,9 @@
     <string name="feedback_category_error">错误</string>
     <string name="comment_show_more">展开</string>
     <string name="comment_show_less">收起</string>
-    <string name="random_gallery_loading">正在加载随机画廊…</string>
-    <string name="random_gallery_load_failed">无法加载画廊。点按随机按钮重试。</string>
-    <string name="random_gallery_retry">无法加载另一个画廊。</string>
+    <string name="random_gallery_loading">正在加载随机作品…</string>
+    <string name="random_gallery_load_failed">无法加载作品。点按随机按钮重试。</string>
+    <string name="random_gallery_retry">无法加载另一部作品。</string>
     <string name="search_keyword_hint">搜索关键词</string>
     <string name="search_show_filters">高级筛选</string>
     <string name="search_hide_filters">关闭高级筛选</string>
@@ -177,8 +177,8 @@
     <string name="infinite_scroll">无限滚动</string>
     <string name="ignore_tags">忽略其他标签</string>
     <string name="use_account_tag">使用账号标签偏好</string>
-    <string name="title_activity_gallery">画廊</string>
-    <string name="gallery_loading_details">正在加载画廊详情</string>
+    <string name="title_activity_gallery">作品</string>
+    <string name="gallery_loading_details">正在加载作品详情</string>
     <string name="title_activity_zoom">图片缩放</string>
     <string name="title_activity_tag_filter">标签筛选</string>
     <string name="title_activity_api_key">API 密钥</string>
@@ -190,10 +190,10 @@
     <string name="languages">语言</string>
     <string name="categories">类别</string>
     <string name="unknown">未知</string>
-    <string name="channel1_name">画廊下载</string>
+    <string name="channel1_name">作品下载</string>
     <string name="channel2_name">PDF 导出</string>
     <string name="channel3_name">ZIP 导出</string>
-    <string name="channel1_description">显示画廊下载进度和结果。</string>
+    <string name="channel1_description">显示作品下载进度和结果。</string>
     <string name="channel2_description">显示 PDF 导出进度和结果。</string>
     <string name="channel3_description">显示 ZIP 导出进度和结果。</string>
     <string name="channel2_title">正在创建 PDF</string>
@@ -250,9 +250,9 @@
     <string name="next_page">下一页</string>
     <string name="downloaded_manga">已下载</string>
     <string name="downloads_title">下载</string>
-    <string name="downloads_empty">还没有下载任何画廊。</string>
+    <string name="downloads_empty">还没有下载任何作品。</string>
     <string name="downloads_load_failed">无法读取下载目录。</string>
-    <string name="download_gallery">下载画廊</string>
+    <string name="download_gallery">下载作品</string>
     <string name="share_with">分享</string>
     <string name="link_copied_to_clipboard">链接已复制到剪贴板</string>
     <string name="open_in_browser">在浏览器中打开</string>
@@ -265,16 +265,16 @@
     <string name="tag_preference">标签偏好</string>
     <string name="manage_tags">管理标签</string>
     <string name="applied_filters">已应用的筛选条件</string>
-    <string name="show_related">查看相关画廊</string>
-    <string name="random_manga">随机画廊</string>
+    <string name="show_related">查看相关作品</string>
+    <string name="random_manga">随机作品</string>
     <string name="save_page">保存图片</string>
     <string name="upload_date_format" formatted="true">上传时间：%1$s %2$s</string>
     <string name="favorite_manga">本地收藏</string>
     <string name="favorites_empty">还没有本地收藏。</string>
     <string name="favorites_load_failed">无法加载本地收藏。</string>
-    <string name="setting_on_remove_ignored">不显示带有已忽略标签的画廊</string>
-    <string name="setting_off_remove_ignored">模糊显示带有已忽略标签的画廊</string>
-    <string name="remove_ignored_galleries">隐藏已忽略的画廊</string>
+    <string name="setting_on_remove_ignored">不显示带有已忽略标签的作品</string>
+    <string name="setting_off_remove_ignored">模糊显示带有已忽略标签的作品</string>
+    <string name="remove_ignored_galleries">隐藏已忽略的作品</string>
     <string name="clear_tag_preferences">清除标签偏好</string>
     <string name="recent_tags">最近使用的标签</string>
     <string name="no_recent_tags">还没有最近使用的标签。</string>
@@ -303,8 +303,8 @@
     <string name="new_version_found">发现新版本</string>
     <string name="update_version_format" formatted="true">要从 %1$s 版更新到 %2$s 版吗？\n\n更新日志：\n%3$s</string>
     <string name="clear_this_list">要清空此列表吗？</string>
-    <string name="set_minimum_count">每个标签的最少画廊数</string>
-    <string name="set_minimum_count_format" formatted="true">每个标签的最少画廊数（%1$d）</string>
+    <string name="set_minimum_count">每个标签的最低作品数量</string>
+    <string name="set_minimum_count_format" formatted="true">每个标签的最低作品数量（%1$d）</string>
     <string name="sort_by_title">按标题排序</string>
     <string name="sort_by_popular">按热度排序</string>
     <string name="filter_by_status">按规则状态筛选</string>
@@ -336,7 +336,7 @@
     <string name="next_page_volume_up">＋下一页，－上一页</string>
     <string name="next_page_volume_down">＋上一页，－下一页</string>
     <string name="change_title_type">更改标题类型</string>
-    <string name="title_type_summary">为画廊选择默认标题类型</string>
+    <string name="title_type_summary">为作品选择默认标题类型</string>
     <string name="search_settings">搜索设置</string>
     <string name="global_settings">全局设置</string>
     <string name="images_settings">图片设置</string>
@@ -419,7 +419,7 @@
     <string name="setting_off_use_rtl">图片从左向右排列</string>
     <string name="volume_change_setting">使用音量键翻页</string>
     <string name="popular_tag_count">高级搜索中每个分类最多显示的推荐标签数。设为 0 可隐藏推荐标签。</string>
-    <string name="show_gallery_titles">显示画廊标题</string>
+    <string name="show_gallery_titles">显示作品标题</string>
     <string name="use_column_port">竖屏列数</string>
     <string name="use_column_land">横屏列数</string>
     <string name="change_language">更改语言</string>
@@ -435,8 +435,8 @@
     <string name="no">否</string>
     <string name="yes">是</string>
     <string name="disable_lock_title">阅读时保持屏幕常亮</string>
-    <string name="download_all_galleries_in_this_page">下载此页所有画廊</string>
-    <string name="download_all_galleries">下载所有画廊</string>
+    <string name="download_all_galleries_in_this_page">下载此页所有作品</string>
+    <string name="download_all_galleries">下载所有作品</string>
     <string name="favorite_column_count">收藏列表列数</string>
     <string name="download_column_count">下载列表列数</string>
     <string name="history_column_count">历史列表列数</string>
@@ -473,7 +473,7 @@
     <string name="toggle_favorite">切换本地收藏状态</string>
     <string name="resume">继续</string>
     <string name="title_copied_to_clipboard">标题已复制到剪贴板</string>
-    <string name="setting_zoom_one_column">在画廊的单列阅读模式下启用图片缩放</string>
+    <string name="setting_zoom_one_column">在单列阅读模式下启用图片缩放</string>
     <string name="zoom_one_column">启用缩放</string>
     <string name="insert_pin">输入 PIN 码</string>
     <string name="confirm_pin">确认 PIN 码</string>
@@ -496,7 +496,7 @@
     <string name="maximum_notification_count">最大通知数</string>
     <string name="notification_permission_title">通知</string>
     <string name="notification_permission_summary">管理下载和导出通知</string>
-    <string name="notification_permission_explanation">允许通知后，可以查看下载和导出的进度及结果。通知可能包含画廊标题。</string>
+    <string name="notification_permission_explanation">允许通知后，可以查看下载和导出的进度及结果。通知可能包含作品标题。</string>
     <string name="notification_permission_denied">通知不可用，可在系统设置中开启。</string>
     <string name="notification_open_settings">打开设置</string>
     <string name="copy_settings_to_clipboard">复制设置到剪贴板</string>
@@ -536,7 +536,7 @@
     <string name="status_choose_color">选择颜色</string>
     <string name="status_delete_action">删除状态：%1$s</string>
     <string name="status_delete_title">删除状态？</string>
-    <string name="status_delete_message">删除“%1$s”？所有关联的画廊也会移除此状态。</string>
+    <string name="status_delete_message">删除“%1$s”？所有关联的作品也会移除此状态。</string>
     <string name="status_color_hue">色相</string>
     <string name="status_color_saturation">饱和度</string>
     <string name="status_color_brightness">明度</string>
@@ -552,8 +552,8 @@
     <string name="status_column_count">状态列表列数</string>
     <string name="status_viewer">按状态浏览</string>
     <string name="status_viewer_no_statuses">暂无状态。可在设置中添加。</string>
-    <string name="status_viewer_empty">暂无标记为此状态的画廊。</string>
-    <string name="status_viewer_no_matches">没有符合搜索条件的画廊。</string>
+    <string name="status_viewer_empty">暂无标记为此状态的作品。</string>
+    <string name="status_viewer_no_matches">没有符合搜索条件的作品。</string>
     <string name="title_hide_multitasking">在多任务界面中隐藏该应用的内容预览</string>
     <string name="title">标题</string>
     <string name="download_date">下载日期</string>
@@ -574,7 +574,7 @@
     <string name="disguise_app_in_drawer">伪装成计算器</string>
     <string name="summary_disguise_app">在启动器中将 NReader 显示为计算器（实验性）。</string>
     <string name="app_name_fake_calculator">计算器</string>
-    <string name="delete_galleries">删除画廊</string>
+    <string name="delete_galleries">删除作品</string>
     <string name="delete">删除</string>
     <string name="pause_selected_downloads">暂停所选下载</string>
     <string name="start_selected_downloads">开始所选下载</string>
@@ -589,7 +589,7 @@
     <string name="title_offscreen_limit">保留的相邻页数</string>
     <string name="sort_popoular_month">月榜</string>
     <string name="random">随机</string>
-    <string name="summary_fetch_metadata">为缺少元数据的下载补全标签等画廊详情。</string>
+    <string name="summary_fetch_metadata">为缺少元数据的下载补全标签等作品详情。</string>
     <string name="title_fetch_metadata">补全下载元数据</string>
     <string name="title_change_page_buttons">点按图片翻页</string>
     <string name="export_finished">导出完成</string>
@@ -598,9 +598,9 @@
     <string name="clear_cookies">清除 Cookie</string>
     <string name="fetching_cloudflare_token">正在准备网站验证…</string>
     <string name="exact_title_match_title">严格匹配搜索标签</string>
-    <string name="exact_title_match_summary">仅显示包含全部指定标签、且不含任何排除标签的画廊。</string>
+    <string name="exact_title_match_summary">仅显示包含全部指定标签、且不含任何排除标签的作品。</string>
     <string name="hide">隐藏</string>
-    <string name="shuffle_contentDescription">随机画廊</string>
+    <string name="shuffle_contentDescription">随机作品</string>
     <string name="copy_logs">导出日志</string>
     <string name="copy_logs_summary">导出日志用于问题排查。日志可能包含个人信息，分享前请检查。</string>
     <string name="copy_logs_fail">导出日志时出错</string>
@@ -636,14 +636,14 @@
     <string name="download_error_rate_limit">请求过于频繁，请稍后手动重试。</string>
     <string name="download_error_storage">无法写入页面，请检查剩余空间和存储权限后重试。</string>
     <string name="download_error_archive_conflict">下载目录中已有文件，请更换目录或移除冲突文件后重试。</string>
-    <string name="download_error_not_found">请求的画廊或页面已无法访问。</string>
-    <string name="download_error_invalid_data">服务器返回了不支持或无效的画廊数据。</string>
+    <string name="download_error_not_found">请求的作品或页面已无法访问。</string>
+    <string name="download_error_invalid_data">服务器返回了不支持或无效的作品数据。</string>
     <string name="download_repair">检查并修复页面</string>
     <string name="download_repair_start">修复页面</string>
     <string name="download_repair_pages">缺失页面（%1$d）：%2$s\n损坏页面（%3$d）：%4$s</string>
-    <string name="download_repair_unavailable">无法确认画廊标识、保存目录、元数据或来源，暂时无法修复页面。</string>
+    <string name="download_repair_unavailable">无法确认作品标识、保存目录、元数据或来源，暂时无法修复页面。</string>
     <string name="download_error_network">已达到重试次数上限，下载已停止。请检查网络后重试。</string>
-    <string name="download_conflicting_task">此画廊已有任务正在排队或停止中。请先在下载列表中完成或停止原任务，再选择其他页码范围。</string>
+    <string name="download_conflicting_task">此作品已有任务正在排队或停止中。请先在下载列表中完成或停止原任务，再选择其他页码范围。</string>
     <string name="download_queue_full">下载队列已满，请先完成或停止已有任务后再添加。</string>
     <string name="state_local_favorite">本地收藏</string>
     <string name="state_custom_status">状态：%1$s</string>

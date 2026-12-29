@@ -6,9 +6,9 @@
     <string name="settings_turning">翻页</string>
     <string name="settings_zoom">图片与缩放</string>
     <string name="settings_reading_experience">阅读体验</string>
-    <string name="settings_galleries">画廊与列表</string>
+    <string name="settings_galleries">作品与列表</string>
     <string name="settings_galleries_summary">标题、布局、收藏和历史</string>
-    <string name="settings_gallery_display">画廊显示</string>
+    <string name="settings_gallery_display">作品显示</string>
     <string name="settings_list_layout">列表布局与滚动</string>
     <string name="settings_history_status">阅读历史与状态</string>
     <string name="settings_search">搜索、标签与过滤</string>

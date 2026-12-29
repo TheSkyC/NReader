@@ -55,9 +55,11 @@ coverage measurements, and validation limits.
 - State the requested operation and its consequences in confirmations. Keep
   labels brief and errors actionable; do not blame the user or promise success
   before verification or server-side eligibility checks finish.
-- For Simplified Chinese, use 账号, 本地收藏, 在线收藏, 屏蔽列表, 画廊, 画师,
+- Use 作品 in both Chinese locales for a gallery as a whole. Refer to an
+  individual image or reader page as 图片/圖片 or 页面/頁面 as appropriate.
+- For Simplified Chinese, use 账号, 本地收藏, 在线收藏, 屏蔽列表, 画师,
   社团 and 图片 consistently. For Traditional Chinese, use 帳號, 本機收藏,
-  線上收藏, 封鎖清單, 圖庫, 繪師, 社團, 圖片 and 剪貼簿 consistently.
+  線上收藏, 封鎖清單, 繪師, 社團, 圖片 and 剪貼簿 consistently.
 - Keep API, PIN, PDF, ZIP, GitHub and NReader casing. Translate surrounding prose,
   including accessibility descriptions, errors and permission explanations.
 - Display language names in the current interface language, including when the

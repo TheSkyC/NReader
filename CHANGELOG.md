@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use 作品 consistently for galleries in Simplified and Traditional Chinese.
+
 - Change what each volume button does in the reader settings. By default,
   volume up goes to the previous page and volume down goes to the next page
   in every reading mode.

@@ -32,7 +32,7 @@
     <string name="reader_spread_double">雙頁</string>
     <string name="reader_spread_auto">自動</string>
     <string name="reader_spread_summary">自動模式在橫向使用雙頁，直向使用單頁。</string>
-    <string name="reader_end_title">圖庫末尾</string>
+    <string name="reader_end_title">已讀到最後一頁</string>
     <string name="reader_end_message">你已到達最後一頁。</string>
     <string name="reader_end_restart">從頭再讀</string>
     <string name="reader_end_close">返回</string>
@@ -51,7 +51,7 @@
     <string name="reader_adjustment_value">%1$d</string>
     <string name="reader_bookmarks">頁面書籤</string>
     <string name="reader_bookmarks_empty">尚無頁面書籤。</string>
-    <string name="reader_bookmarks_unavailable">此圖庫無法使用頁面書籤。</string>
+    <string name="reader_bookmarks_unavailable">此作品無法使用頁面書籤。</string>
     <string name="reader_bookmark_add">新增書籤</string>
     <string name="reader_bookmark_title_hint">書籤標題</string>
     <string name="reader_bookmark_note_hint">備註（選填）</string>

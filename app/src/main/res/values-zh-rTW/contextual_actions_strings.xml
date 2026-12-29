@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="context_gallery_actions">更多圖庫操作</string>
+    <string name="context_gallery_actions">更多作品操作</string>
     <string name="context_read">閱讀</string>
     <string name="context_local_favorites">管理本機收藏</string>
     <string name="context_online_favorites">重新查詢線上收藏狀態</string>

@@ -3,7 +3,7 @@
 <resources>
     <string name="bookmark_home">首頁</string>
     <string name="onboarding_welcome_title">歡迎使用 NReader</string>
-    <string name="onboarding_welcome_copy">探索並收藏圖庫，隨時接著讀。</string>
+    <string name="onboarding_welcome_copy">探索並收藏作品，隨時接著讀。</string>
     <string name="onboarding_appearance_title">選擇主題</string>
     <string name="onboarding_appearance_copy">稍後可在設定中變更主題。</string>
     <string name="onboarding_tags_title">標籤翻譯</string>
@@ -33,9 +33,9 @@
     <string name="feedback_category_error">錯誤</string>
     <string name="comment_show_more">展開</string>
     <string name="comment_show_less">收合</string>
-    <string name="random_gallery_loading">正在載入隨機圖庫…</string>
-    <string name="random_gallery_load_failed">無法載入圖庫。點按隨機按鈕重試。</string>
-    <string name="random_gallery_retry">無法載入另一個圖庫。</string>
+    <string name="random_gallery_loading">正在載入隨機作品…</string>
+    <string name="random_gallery_load_failed">無法載入作品。點按隨機按鈕重試。</string>
+    <string name="random_gallery_retry">無法載入另一部作品。</string>
     <string name="search_keyword_hint">搜尋關鍵字</string>
     <string name="search_show_filters">進階篩選</string>
     <string name="search_hide_filters">關閉進階篩選</string>
@@ -177,8 +177,8 @@
     <string name="infinite_scroll">無限滾動</string>
     <string name="ignore_tags">忽略其他標籤</string>
     <string name="use_account_tag">使用帳號標籤偏好</string>
-    <string name="title_activity_gallery">圖庫</string>
-    <string name="gallery_loading_details">正在載入圖庫詳細資料</string>
+    <string name="title_activity_gallery">作品</string>
+    <string name="gallery_loading_details">正在載入作品詳細資料</string>
     <string name="title_activity_zoom">圖片縮放</string>
     <string name="title_activity_tag_filter">標籤篩選</string>
     <string name="title_activity_api_key">API 金鑰</string>
@@ -190,10 +190,10 @@
     <string name="languages">語言</string>
     <string name="categories">類別</string>
     <string name="unknown">未知</string>
-    <string name="channel1_name">圖庫下載</string>
+    <string name="channel1_name">作品下載</string>
     <string name="channel2_name">PDF 匯出</string>
     <string name="channel3_name">ZIP 匯出</string>
-    <string name="channel1_description">顯示圖庫下載進度與結果。</string>
+    <string name="channel1_description">顯示作品下載進度與結果。</string>
     <string name="channel2_description">顯示 PDF 匯出進度與結果。</string>
     <string name="channel3_description">顯示 ZIP 匯出進度與結果。</string>
     <string name="channel2_title">正在建立 PDF</string>
@@ -248,11 +248,11 @@
     <string name="change_page">跳頁：</string>
     <string name="prev_page">上一頁</string>
     <string name="next_page">下一頁</string>
-    <string name="downloaded_manga">已下載的圖庫</string>
+    <string name="downloaded_manga">已下載的作品</string>
     <string name="downloads_title">下載</string>
-    <string name="downloads_empty">目前沒有已下載的圖庫。</string>
+    <string name="downloads_empty">目前沒有已下載的作品。</string>
     <string name="downloads_load_failed">無法讀取下載資料夾。</string>
-    <string name="download_gallery">下載圖庫</string>
+    <string name="download_gallery">下載作品</string>
     <string name="share_with">分享</string>
     <string name="link_copied_to_clipboard">連結已複製到剪貼簿</string>
     <string name="open_in_browser">在瀏覽器中開啟</string>
@@ -265,16 +265,16 @@
     <string name="tag_preference">標籤偏好</string>
     <string name="manage_tags">管理標籤</string>
     <string name="applied_filters">已套用的篩選條件</string>
-    <string name="show_related">查看相關圖庫</string>
-    <string name="random_manga">隨機圖庫</string>
+    <string name="show_related">查看相關作品</string>
+    <string name="random_manga">隨機作品</string>
     <string name="save_page">儲存圖片</string>
     <string name="upload_date_format" formatted="true">上傳於 %1$s %2$s</string>
     <string name="favorite_manga">本機收藏</string>
     <string name="favorites_empty">還沒有本機收藏。</string>
     <string name="favorites_load_failed">無法載入本機收藏。</string>
-    <string name="setting_on_remove_ignored">不顯示帶有已忽略標籤的圖庫</string>
-    <string name="setting_off_remove_ignored">模糊化帶有已忽略標籤的圖庫</string>
-    <string name="remove_ignored_galleries">隱藏已忽略的圖庫</string>
+    <string name="setting_on_remove_ignored">不顯示帶有已忽略標籤的作品</string>
+    <string name="setting_off_remove_ignored">模糊化帶有已忽略標籤的作品</string>
+    <string name="remove_ignored_galleries">隱藏已忽略的作品</string>
     <string name="clear_tag_preferences">清除標籤偏好</string>
     <string name="recent_tags">最近使用的標籤</string>
     <string name="no_recent_tags">目前沒有最近使用的標籤。</string>
@@ -303,8 +303,8 @@
     <string name="new_version_found">發現新版本</string>
     <string name="update_version_format" formatted="true">從 V %1$s 更新至 V %2$s？\n\n更新日誌：\n%3$s</string>
     <string name="clear_this_list">要清空此清單嗎？</string>
-    <string name="set_minimum_count">每個標籤的最少圖庫數</string>
-    <string name="set_minimum_count_format" formatted="true">每個標籤的最少圖庫數（%1$d）</string>
+    <string name="set_minimum_count">每個標籤的最低作品數量</string>
+    <string name="set_minimum_count_format" formatted="true">每個標籤的最低作品數量（%1$d）</string>
     <string name="sort_by_title">按標題排列</string>
     <string name="sort_by_popular">按熱度排列</string>
     <string name="filter_by_status">按規則狀態篩選</string>
@@ -336,7 +336,7 @@
     <string name="next_page_volume_up">＋下一頁，－上一頁</string>
     <string name="next_page_volume_down">＋上一頁，－下一頁</string>
     <string name="change_title_type">更改標題類型</string>
-    <string name="title_type_summary">為圖庫選擇預設標題類型</string>
+    <string name="title_type_summary">為作品選擇預設標題類型</string>
     <string name="search_settings">搜尋設定</string>
     <string name="global_settings">全域設定</string>
     <string name="images_settings">圖片設定</string>
@@ -419,7 +419,7 @@
     <string name="setting_off_use_rtl">圖片由左至右排列。</string>
     <string name="volume_change_setting">音量鍵換頁</string>
     <string name="popular_tag_count">進階搜尋中每個分類最多顯示的推薦標籤數。設為 0 可隱藏推薦標籤。</string>
-    <string name="show_gallery_titles">顯示圖庫標題</string>
+    <string name="show_gallery_titles">顯示作品標題</string>
     <string name="use_column_port">直向螢幕欄數</string>
     <string name="use_column_land">橫向螢幕欄數</string>
     <string name="change_language">更改語言</string>
@@ -435,8 +435,8 @@
     <string name="no">否</string>
     <string name="yes">是</string>
     <string name="disable_lock_title">閱讀時常亮</string>
-    <string name="download_all_galleries_in_this_page">下載此頁所有圖庫</string>
-    <string name="download_all_galleries">下載所有圖庫</string>
+    <string name="download_all_galleries_in_this_page">下載此頁所有作品</string>
+    <string name="download_all_galleries">下載所有作品</string>
     <string name="favorite_column_count">選擇收藏介面列數</string>
     <string name="download_column_count">選擇下載介面列數</string>
     <string name="history_column_count">選擇歷史列數</string>
@@ -473,7 +473,7 @@
     <string name="toggle_favorite">切換本機收藏狀態</string>
     <string name="resume">繼續</string>
     <string name="title_copied_to_clipboard">標題已複製到剪貼簿</string>
-    <string name="setting_zoom_one_column">在圖庫的單欄閱讀模式下啟用圖片縮放</string>
+    <string name="setting_zoom_one_column">在單欄閱讀模式下啟用圖片縮放</string>
     <string name="zoom_one_column">啟用縮放</string>
     <string name="insert_pin">輸入 PIN 碼</string>
     <string name="confirm_pin">確認 PIN 碼</string>
@@ -496,7 +496,7 @@
     <string name="maximum_notification_count">最大通知數</string>
     <string name="notification_permission_title">通知</string>
     <string name="notification_permission_summary">管理下載與匯出通知</string>
-    <string name="notification_permission_explanation">開啟通知即可查看下載與匯出的進度及結果。通知可能包含圖庫標題。</string>
+    <string name="notification_permission_explanation">開啟通知即可查看下載與匯出的進度及結果。通知可能包含作品標題。</string>
     <string name="notification_permission_denied">通知無法使用。你可以在系統設定中啟用通知。</string>
     <string name="notification_open_settings">開啟設定</string>
     <string name="copy_settings_to_clipboard">複製設定到剪貼簿</string>
@@ -536,7 +536,7 @@
     <string name="status_choose_color">選擇顏色</string>
     <string name="status_delete_action">刪除狀態：%1$s</string>
     <string name="status_delete_title">刪除狀態？</string>
-    <string name="status_delete_message">刪除「%1$s」？所有相關圖庫也會移除此狀態。</string>
+    <string name="status_delete_message">刪除「%1$s」？所有相關作品也會移除此狀態。</string>
     <string name="status_color_hue">色相</string>
     <string name="status_color_saturation">飽和度</string>
     <string name="status_color_brightness">亮度</string>
@@ -552,8 +552,8 @@
     <string name="status_column_count">選擇狀態列數</string>
     <string name="status_viewer">依閱讀狀態瀏覽</string>
     <string name="status_viewer_no_statuses">尚無狀態。可在設定中新增。</string>
-    <string name="status_viewer_empty">尚無標記為此狀態的圖庫。</string>
-    <string name="status_viewer_no_matches">沒有符合搜尋條件的圖庫。</string>
+    <string name="status_viewer_empty">尚無標記為此狀態的作品。</string>
+    <string name="status_viewer_no_matches">沒有符合搜尋條件的作品。</string>
     <string name="title_hide_multitasking">在多工介面中隱藏該應用的內容預覽</string>
     <string name="title">標題</string>
     <string name="download_date">下載日期</string>
@@ -574,7 +574,7 @@
     <string name="disguise_app_in_drawer">偽裝成計算機</string>
     <string name="summary_disguise_app">在應用程式列表中將 NReader 顯示為計算機（實驗性）。</string>
     <string name="app_name_fake_calculator">計算機</string>
-    <string name="delete_galleries">刪除圖庫</string>
+    <string name="delete_galleries">刪除作品</string>
     <string name="delete">刪除</string>
     <string name="pause_selected_downloads">暫停下載所選項目</string>
     <string name="start_selected_downloads">開始下載所選項目</string>
@@ -589,7 +589,7 @@
     <string name="title_offscreen_limit">保留的相鄰頁數</string>
     <string name="sort_popoular_month">月榜</string>
     <string name="random">隨機</string>
-    <string name="summary_fetch_metadata">為缺少中繼資料的下載項目補齊標籤等圖庫詳細資料。</string>
+    <string name="summary_fetch_metadata">為缺少中繼資料的下載項目補齊標籤等作品詳細資料。</string>
     <string name="title_fetch_metadata">補齊下載中繼資料</string>
     <string name="title_change_page_buttons">輕觸圖片翻頁</string>
     <string name="export_finished">匯出完成</string>
@@ -598,9 +598,9 @@
     <string name="clear_cookies">清除 Cookies</string>
     <string name="fetching_cloudflare_token">正在準備網站驗證…</string>
     <string name="exact_title_match_title">嚴格比對搜尋標籤</string>
-    <string name="exact_title_match_summary">只顯示包含所有指定標籤且不含任何排除標籤的圖庫。</string>
+    <string name="exact_title_match_summary">只顯示包含所有指定標籤且不含任何排除標籤的作品。</string>
     <string name="hide">隱藏</string>
-    <string name="shuffle_contentDescription">隨機圖庫</string>
+    <string name="shuffle_contentDescription">隨機作品</string>
     <string name="copy_logs">匯出日誌</string>
     <string name="copy_logs_summary">匯出日誌以排查問題。日誌可能包含個人資訊，分享前請檢查。</string>
     <string name="copy_logs_fail">無法匯出日誌。</string>
@@ -636,14 +636,14 @@
     <string name="download_error_rate_limit">伺服器限制了請求，請稍後手動重試。</string>
     <string name="download_error_storage">無法寫入頁面，請檢查剩餘空間和儲存權限後重試。</string>
     <string name="download_error_archive_conflict">下載資料夾中已有檔案，請更換資料夾或移除衝突檔案後重試。</string>
-    <string name="download_error_not_found">要求的圖庫或頁面已無法使用。</string>
-    <string name="download_error_invalid_data">伺服器傳回不支援或無效的圖庫資料。</string>
+    <string name="download_error_not_found">要求的作品或頁面已無法使用。</string>
+    <string name="download_error_invalid_data">伺服器傳回不支援或無效的作品資料。</string>
     <string name="download_repair">檢查並修復頁面</string>
     <string name="download_repair_start">修復頁面</string>
     <string name="download_repair_pages">缺少（%1$d）：%2$s\n損壞（%3$d）：%4$s</string>
-    <string name="download_repair_unavailable">無法確認圖庫識別資訊、儲存資料夾、中繼資料或來源，暫時無法修復頁面。</string>
+    <string name="download_repair_unavailable">無法確認作品識別資訊、儲存資料夾、中繼資料或來源，暫時無法修復頁面。</string>
     <string name="download_error_network">已達重試次數上限，下載已停止。請檢查網路後重試。</string>
-    <string name="download_conflicting_task">此圖庫已有下載工作在佇列中或正在停止。請先在下載清單完成或停止原工作，再選擇其他頁面範圍。</string>
+    <string name="download_conflicting_task">此作品已有下載工作在佇列中或正在停止。請先在下載清單完成或停止原工作，再選擇其他頁面範圍。</string>
     <string name="download_queue_full">下載佇列已滿，請先完成或停止現有工作後再新增。</string>
     <string name="state_local_favorite">本機收藏</string>
     <string name="state_custom_status">狀態：%1$s</string>
