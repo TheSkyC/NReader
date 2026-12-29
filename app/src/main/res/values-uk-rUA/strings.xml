@@ -212,8 +212,8 @@
     <string name="reader_status_position_corners">Швидке розташування</string>
     <string name="reader_status_position_horizontal_value">Горизонтальне розташування: %1$d%%</string>
     <string name="reader_status_position_vertical_value">Вертикальне розташування: %1$d%%</string>
-    <string name="setting_on_ignore_tags">Якщо вибрати тег у галереї, решта умов за тегами ігнорується, крім мови.</string>
-    <string name="setting_off_ignore_tags">Якщо вибрати тег у галереї, решта умов за тегами також застосовується.</string>
+    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">Застосовувати налаштування тегів облікового запису під час пошуку. Локальні налаштування мають пріоритет.</string>
     <string name="setting_off_use_account_tag">Ігнорувати налаштування тегів облікового запису під час пошуку.</string>
     <string name="change_theme">Змінити тему</string>
