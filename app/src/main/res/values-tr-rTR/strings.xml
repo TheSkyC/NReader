@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Oturumu otomatik olarak geri yükle</string>
     <string name="auto_reauthenticate_summary">Oturumun süresi dolmuşsa ve parola kayıtlıysa uygulamayı kullanırken doğrulama başlar. Doğrulamayı tamamlamanız gerekebilir.</string>
     <string name="gallery_loading_details">Galeri ayrıntıları yükleniyor</string>
-    <string name="setting_on_ignore_tags">Galeriden bir etiket seçildiğinde dil dışında diğer etiket koşulları yok sayılır.</string>
-    <string name="setting_off_ignore_tags">Galeriden bir etiket seçildiğinde diğer etiket koşulları da uygulanır.</string>
+    <string name="setting_on_ignore_tags">Bir etikete göz atarken yerel etiket kuralları atlanır. Dil filtresi ve etkin hesap filtreleri uygulanmaya devam eder.</string>
+    <string name="setting_off_ignore_tags">Bir etikete göz atarken yerel etiket kuralları da uygulanır.</string>
     <string name="setting_on_use_account_tag">Aramalarda hesabın etiket tercihlerini uygular. Yerel tercihler önceliklidir.</string>
     <string name="setting_off_use_account_tag">Aramalarda hesabın etiket tercihlerini yok sayar.</string>
     <string name="change_theme">Tema değiştir</string>

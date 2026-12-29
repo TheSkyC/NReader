@@ -168,8 +168,8 @@
     <string name="search_plan_page">頁碼</string>
     <string name="search_plan_invalid_page">請輸入有效的頁碼。</string>
     <string name="delete_search_plan_confirm">要刪除這筆已儲存的搜尋嗎？</string>
-    <string name="setting_on_ignore_tags">從圖庫選擇標籤時，不套用其他標籤條件（語言除外）</string>
-    <string name="setting_off_ignore_tags">從圖庫選擇標籤時，同時套用其他標籤條件</string>
+    <string name="setting_on_ignore_tags">瀏覽標籤時略過本機標籤規則，仍套用語言篩選和已啟用的帳號封鎖規則。</string>
+    <string name="setting_off_ignore_tags">瀏覽標籤時，同時套用本機標籤規則。</string>
     <string name="setting_on_use_account_tag">搜尋時使用帳號的標籤偏好（本機偏好優先）</string>
     <string name="setting_off_use_account_tag">搜尋時忽略帳號的標籤偏好</string>
     <string name="change_theme">更改主題</string>

@@ -285,9 +285,8 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public static InspectorV3 tagInspector(Context context, Tag tag, int page, SortType sortType, InspectorResponse response) {
         tag = new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.DEFAULT);
-        if (Global.isOnlyTag())
-            return searchInspector(context, null, Collections.singleton(tag), page, sortType, null, response);
-        return buildSearch(context, null, null, tag, page, sortType, null, response, false, null);
+        Collection<Tag> localRules = Global.isOnlyTag() ? Collections.emptySet() : null;
+        return buildSearch(context, null, localRules, tag, page, sortType, null, response, false, null);
     }
 
     public static InspectorV3 searchInspector(Context context, String query, Collection<Tag> tags, int page, SortType sortType, @Nullable Ranges ranges, InspectorResponse response) {
@@ -315,7 +314,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         }
         if (accountSelection != null) {
             inspector.applyAccountTags(accountSelection.scope, accountSelection.tags);
-        } else if (!submittedSearch && !inspector.custom) {
+        } else if (!submittedSearch && (!inspector.custom || browsedTag != null)) {
             Login.OnlineTagScope scope = Login.currentOnlineTagScope();
             if (scope != null) inspector.applyAccountTags(scope, Queries.TagTable.getAllOnlineBlacklisted());
         }

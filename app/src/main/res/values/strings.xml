@@ -315,8 +315,8 @@
     <string name="page_placeholder" translatable="false">999/999</string>
     <string name="dash" translatable="false">-</string>
     <string name="slash" translatable="false">/</string>
-    <string name="setting_on_ignore_tags">Selecting a tag from a gallery ignores other tag conditions, except language.</string>
-    <string name="setting_off_ignore_tags">Selecting a tag from a gallery also applies other tag conditions.</string>
+    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">Apply account tag preferences to searches. Local preferences take priority.</string>
     <string name="setting_off_use_account_tag">Ignore account tag preferences in searches.</string>
     <string name="change_theme">Change theme</string>

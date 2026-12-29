@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Rétablir automatiquement la connexion</string>
     <string name="auto_reauthenticate_summary">Si votre session a expiré et que votre mot de passe est enregistré, la vérification démarre lorsque vous utilisez l’application. Vous devrez peut-être la terminer.</string>
     <string name="gallery_loading_details">Chargement des détails de la galerie</string>
-    <string name="setting_on_ignore_tags">Les autres tags ne seront pas pris en compte quand un tag est sélectionné depuis la galerie (sauf la langue)</string>
-    <string name="setting_off_ignore_tags">Les autres tags seront pris en compte quand un tag est sélectionné depuis la galerie</string>
+    <string name="setting_on_ignore_tags">En parcourant un tag, les règles locales de tags sont ignorées. Le filtre de langue et les filtres de compte activés restent appliqués.</string>
+    <string name="setting_off_ignore_tags">En parcourant un tag, les règles locales de tags sont également appliquées.</string>
     <string name="setting_on_use_account_tag">Applique les préférences de tags du compte aux recherches. Les préférences locales sont prioritaires.</string>
     <string name="setting_off_use_account_tag">Ignore les préférences de tags du compte lors des recherches.</string>
     <string name="change_theme">Changer de thème</string>

@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Автоматически восстанавливать вход</string>
     <string name="auto_reauthenticate_summary">Если срок сеанса истёк и пароль сохранён, проверка начнётся при использовании приложения. Возможно, её потребуется завершить вручную.</string>
     <string name="gallery_loading_details">Загрузка сведений о галерее</string>
-    <string name="setting_on_ignore_tags">При выборе тега из галереи остальные условия по тегам игнорируются, кроме языка.</string>
-    <string name="setting_off_ignore_tags">При выборе тега из галереи применяются и остальные условия по тегам.</string>
+    <string name="setting_on_ignore_tags">При просмотре тега локальные правила для тегов пропускаются. Фильтр языка и включённые фильтры аккаунта продолжают действовать.</string>
+    <string name="setting_off_ignore_tags">При просмотре тега также применяются локальные правила для тегов.</string>
     <string name="setting_on_use_account_tag">Применять настройки тегов аккаунта при поиске. Локальные настройки имеют приоритет.</string>
     <string name="setting_off_use_account_tag">Игнорировать настройки тегов аккаунта при поиске.</string>
     <string name="change_theme">Сменить тему</string>

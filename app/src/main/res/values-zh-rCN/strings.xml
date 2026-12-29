@@ -168,8 +168,8 @@
     <string name="search_plan_page">页码</string>
     <string name="search_plan_invalid_page">请输入有效的页码。</string>
     <string name="delete_search_plan_confirm">删除这条已保存的搜索？</string>
-    <string name="setting_on_ignore_tags">从画廊菜单选择标签时，不附加其他标签条件（语言除外）</string>
-    <string name="setting_off_ignore_tags">从画廊菜单选择标签时，同时应用其他标签条件</string>
+    <string name="setting_on_ignore_tags">浏览标签时跳过本地标签规则，仍应用语言筛选和已启用的账号屏蔽规则。</string>
+    <string name="setting_off_ignore_tags">浏览标签时，同时应用本地标签规则。</string>
     <string name="setting_on_use_account_tag">搜索时使用账号的标签偏好（本地偏好优先）</string>
     <string name="setting_off_use_account_tag">搜索时忽略账号的标签偏好</string>
     <string name="change_theme">更改主题</string>

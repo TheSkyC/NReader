@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">استعادة تسجيل الدخول تلقائيًا</string>
     <string name="auto_reauthenticate_summary">إذا كانت كلمة المرور محفوظة وكانت الجلسة قد انتهت، يبدأ التحقق أثناء استخدام التطبيق. قد تحتاج إلى إكماله.</string>
     <string name="gallery_loading_details">جارٍ تحميل تفاصيل المعرض</string>
-    <string name="setting_on_ignore_tags">عند اختيار وسم من معرض، تُتجاهل شروط الوسوم الأخرى باستثناء اللغة.</string>
-    <string name="setting_off_ignore_tags">عند اختيار وسم من معرض، تُطبّق شروط الوسوم الأخرى أيضًا.</string>
+    <string name="setting_on_ignore_tags">عند تصفح وسم، تُتخطى قواعد الوسوم المحلية. يظل فلتر اللغة وفلاتر الحساب المفعّلة سارية.</string>
+    <string name="setting_off_ignore_tags">عند تصفح وسم، تُطبّق قواعد الوسوم المحلية أيضًا.</string>
     <string name="setting_on_use_account_tag">تُطبّق تفضيلات الوسوم في الحساب عند البحث. للتفضيلات المحلية الأولوية.</string>
     <string name="setting_off_use_account_tag">لا تُطبّق تفضيلات الوسوم في الحساب عند البحث.</string>
     <string name="change_theme">غيِّر السِّمة</string>

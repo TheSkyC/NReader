@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Restablecer la sesión automáticamente</string>
     <string name="auto_reauthenticate_summary">Si la sesión ha caducado y la contraseña está guardada, la verificación comienza cuando usas la app. Puede que tengas que completarla.</string>
     <string name="gallery_loading_details">Cargando detalles de la galería</string>
-    <string name="setting_on_ignore_tags">Al seleccionar una etiqueta desde el menú de la galería, no se aplicarán las demás condiciones de etiquetas (excepto el idioma).</string>
-    <string name="setting_off_ignore_tags">Al seleccionar una etiqueta desde el menú de la galería, también se aplicarán las demás condiciones de etiquetas.</string>
+    <string name="setting_on_ignore_tags">Al explorar una etiqueta, se omiten las reglas locales de etiquetas. Se mantienen el filtro de idioma y los filtros de cuenta activados.</string>
+    <string name="setting_off_ignore_tags">Al explorar una etiqueta, también se aplican las reglas locales de etiquetas.</string>
     <string name="setting_on_use_account_tag">Aplica las preferencias de etiquetas de la cuenta al buscar. Las preferencias locales tienen prioridad.</string>
     <string name="setting_off_use_account_tag">Omite las preferencias de etiquetas de la cuenta al buscar.</string>
     <string name="change_theme">Cambiar tema</string>

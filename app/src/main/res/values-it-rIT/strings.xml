@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Ripristina automaticamente l’accesso</string>
     <string name="auto_reauthenticate_summary">Se la sessione è scaduta e la password è salvata, la verifica si avvia quando usi l’app. Potresti doverla completare.</string>
     <string name="gallery_loading_details">Caricamento dei dettagli della galleria</string>
-    <string name="setting_on_ignore_tags">Non verranno aggiunti ulteriori tag quando un tag è scelto da una galleria (tranne la lingua)</string>
-    <string name="setting_off_ignore_tags">Quando selezioni un tag da una galleria, si applicano anche le altre condizioni sui tag.</string>
+    <string name="setting_on_ignore_tags">Durante la navigazione per tag vengono ignorate le regole locali dei tag. Restano attivi il filtro della lingua e i filtri dell’account abilitati.</string>
+    <string name="setting_off_ignore_tags">Durante la navigazione per tag si applicano anche le regole locali dei tag.</string>
     <string name="setting_on_use_account_tag">Applica alle ricerche le preferenze dei tag dell’account. Le preferenze locali hanno la priorità.</string>
     <string name="setting_off_use_account_tag">Ignora le preferenze dei tag dell’account durante le ricerche.</string>
     <string name="change_theme">Cambia temi</string>

@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Restaurar login automaticamente</string>
     <string name="auto_reauthenticate_summary">Se a sessão tiver expirado e a senha estiver salva, a verificação começa enquanto você usa o app. Talvez você precise concluí-la.</string>
     <string name="gallery_loading_details">Carregando detalhes da galeria</string>
-    <string name="setting_on_ignore_tags">Ao selecionar uma tag em uma galeria, as demais condições de tags serão ignoradas, exceto o idioma.</string>
-    <string name="setting_off_ignore_tags">Ao selecionar uma tag em uma galeria, as demais condições de tags também serão aplicadas.</string>
+    <string name="setting_on_ignore_tags">Ao navegar por uma tag, as regras locais de tags são ignoradas. O filtro de idioma e os filtros da conta ativados continuam valendo.</string>
+    <string name="setting_off_ignore_tags">Ao navegar por uma tag, as regras locais de tags também são aplicadas.</string>
     <string name="setting_on_use_account_tag">Aplica as preferências de tags da conta às pesquisas. As preferências locais têm prioridade.</string>
     <string name="setting_off_use_account_tag">Ignora as preferências de tags da conta nas pesquisas.</string>
     <string name="change_theme">Mudar tema</string>

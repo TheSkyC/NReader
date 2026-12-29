@@ -339,6 +339,10 @@ round trip. Its completion reconciles current server state before that identity
 can expose another cache snapshot. Other accounts remain independent.
 Confirmation feedback survives removal of the source list row.
 
+**Ignore other tags** skips the local tag rules when browsing a tag. The
+language filter and the separate **Use account tag preferences** setting
+still apply.
+
 Browsing a tag excluded by effective local or account filters stops before
 dispatch and offers Edit this search. The editor keeps portable conditions as
 chips and handles automatic account exclusions through the existing scoped path.

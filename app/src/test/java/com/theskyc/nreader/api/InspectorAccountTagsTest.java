@@ -128,9 +128,25 @@ public class InspectorAccountTagsTest {
         Queries.TagTable.updateTag(target);
         InspectorV3 browse = InspectorV3.tagInspector(app, target, 1, SortType.RECENT_ALL_TIME, response);
         assertFalse(browse.excludesTag(target));
+        assertFalse(query(browse.getUrl()).contains("local choice"));
+        assertTrue(query(browse.getUrl()).contains("-tag:\"account choice\""));
         assertEquals(TagStatus.AVOIDED, target.getStatus());
         assertTrue(browse.copyPortableTags().stream()
             .anyMatch(tag -> tag.getId() == target.getId() && tag.getStatus() == TagStatus.DEFAULT));
+    }
+
+    @Test public void browsingOnlineBlockedTagStillConflictsWhenOnlyTagIsEnabled() {
+        preferences.edit().putBoolean(app.getString(R.string.key_ignore_tags), true).commit();
+        Global.initFromShared(app);
+        Tag blocked = new Tag("account choice", 3, 51002, TagType.TAG, TagStatus.DEFAULT);
+        InspectorV3 browse = InspectorV3.tagInspector(app, blocked, 1, SortType.RECENT_ALL_TIME, response);
+        assertTrue(browse.excludesTag(blocked));
+        assertFalse(browse.withoutAccountTags().excludesTag(blocked));
+
+        preferences.edit().putBoolean(setting, false).commit();
+        InspectorV3 optedOut = InspectorV3.tagInspector(app, blocked, 1, SortType.RECENT_ALL_TIME, response);
+        assertFalse(optedOut.excludesTag(blocked));
+        assertEquals(ApiRequestType.BYTAG, optedOut.getRequestType());
     }
 
     @Test public void staleBlacklistRevisionDoesNotDispatchSearch() {

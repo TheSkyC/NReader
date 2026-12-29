@@ -72,8 +72,8 @@
     <string name="auto_reauthenticate_title">Автоматично відновлювати вхід</string>
     <string name="auto_reauthenticate_summary">Якщо сеанс завершився й пароль збережено, перевірка почнеться під час роботи із застосунком. Можливо, її доведеться завершити вручну.</string>
     <string name="gallery_loading_details">Завантаження відомостей про галерею</string>
-    <string name="setting_on_ignore_tags">Якщо вибрати тег у галереї, решта умов за тегами ігнорується, крім мови.</string>
-    <string name="setting_off_ignore_tags">Якщо вибрати тег у галереї, решта умов за тегами також застосовується.</string>
+    <string name="setting_on_ignore_tags">Під час перегляду тегу локальні правила для тегів пропускаються. Фільтр мови й увімкнені фільтри облікового запису діють далі.</string>
+    <string name="setting_off_ignore_tags">Під час перегляду тегу також застосовуються локальні правила для тегів.</string>
     <string name="setting_on_use_account_tag">Застосовувати налаштування тегів облікового запису під час пошуку. Локальні налаштування мають пріоритет.</string>
     <string name="setting_off_use_account_tag">Ігнорувати налаштування тегів облікового запису під час пошуку.</string>
     <string name="change_theme">Змінити тему</string>
