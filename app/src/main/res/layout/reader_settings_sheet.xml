@@ -817,6 +817,20 @@
             android:minHeight="56dp"
             android:text="@string/volume_change_setting" />
         <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/reader_volume_reverse"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/reader_volume_reverse" />
+        <TextView
+            android:id="@+id/reader_volume_direction_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:paddingBottom="8dp"
+            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+        <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/reader_instant_turn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

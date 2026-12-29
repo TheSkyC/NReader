@@ -449,6 +449,68 @@ public class ReaderReliabilityPart7Test extends ReaderReliabilitySupport {
     }
 
     @Test
+    public void volumeKeysFollowPageOrderInRtlWithoutReversingOnOverlap() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        application.getSharedPreferences("Settings", 0).edit().clear()
+            .putBoolean(application.getString(R.string.preference_key_use_rtl), true)
+            .putBoolean("instant_page_turn", true).commit();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                ZoomActivity activity = controller.get();
+                ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
+                navigation.goToPage(1, false);
+                KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN);
+                KeyEvent up = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP);
+                assertTrue(activity.onKeyDown(down.getKeyCode(), down));
+                assertEquals(2, navigation.currentPage());
+                assertTrue(activity.onKeyDown(up.getKeyCode(), up));
+                assertEquals(1, navigation.currentPage());
+                assertTrue(activity.onKeyUp(up.getKeyCode(), new KeyEvent(KeyEvent.ACTION_UP, up.getKeyCode())));
+                assertTrue(activity.onKeyUp(down.getKeyCode(), new KeyEvent(KeyEvent.ACTION_UP, down.getKeyCode())));
+                assertTrue(activity.onKeyDown(down.getKeyCode(), down));
+                assertEquals(2, navigation.currentPage());
+            }
+        } finally {
+            application.getSharedPreferences("Settings", 0).edit().clear().commit();
+            Global.initFromShared(application);
+        }
+    }
+
+    @Test
+    public void migratedVolumeDirectionStaysFixedWhenReadingDirectionChanges() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        File folder = galleryFolder();
+        String rtlKey = application.getString(R.string.preference_key_use_rtl);
+        android.content.SharedPreferences preferences = application.getSharedPreferences("Settings", 0);
+        preferences.edit().clear().putBoolean(rtlKey, true).putBoolean("volumeSide", false)
+            .putBoolean("instant_page_turn", true).commit();
+        Global.initFromShared(application);
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<ZoomActivity> controller = Robolectric.buildActivity(
+                ZoomActivity.class, readerIntent(application, folder)).setup()) {
+                assertTrue(preferences.getBoolean("reader_reverse_volume_page_turn", false));
+                preferences.edit().putBoolean(rtlKey, false).commit();
+                Global.initFromShared(application);
+                controller.recreate();
+                ZoomActivity activity = controller.get();
+                ReaderNavigation navigation = ReflectionHelpers.getField(activity, "readerNavigation");
+                navigation.goToPage(1, false);
+                assertTrue(activity.onKeyDown(KeyEvent.KEYCODE_VOLUME_UP,
+                    new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)));
+                assertEquals(2, navigation.currentPage());
+            }
+        } finally {
+            preferences.edit().clear().commit();
+            Global.initFromShared(application);
+        }
+    }
+
+    @Test
     public void externalLogicalKeysKeepPageOrderInRtl() throws Exception {
         Application application = RuntimeEnvironment.getApplication();
         File folder = galleryFolder();

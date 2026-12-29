@@ -326,7 +326,17 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                 assertEquals(-30, application.getSharedPreferences("Settings", 0).getInt("reader_contrast", 0));
                 assertEquals(25, application.getSharedPreferences("Settings", 0).getInt("reader_saturation", 0));
                 dialog.findViewById(R.id.reader_tap_action_controls).performClick();
-                ((MaterialSwitch) dialog.findViewById(R.id.reader_volume_turn)).setChecked(false);
+                MaterialSwitch volume = dialog.findViewById(R.id.reader_volume_turn);
+                MaterialSwitch reverse = dialog.findViewById(R.id.reader_volume_reverse);
+                TextView summary = dialog.findViewById(R.id.reader_volume_direction_summary);
+                assertTrue(reverse.isEnabled());
+                assertFalse(reverse.isChecked());
+                assertEquals(activity.getString(R.string.next_page_volume_down), summary.getText().toString());
+                reverse.performClick();
+                assertEquals(activity.getString(R.string.next_page_volume_up), summary.getText().toString());
+                volume.setChecked(false);
+                assertFalse(reverse.isEnabled());
+                assertTrue(reverse.isChecked());
                 ((MaterialSwitch) dialog.findViewById(R.id.reader_instant_turn)).setChecked(true);
                 assertFalse(Global.isButtonChangePage());
                 assertFalse(Global.volumeOverride());
@@ -352,6 +362,13 @@ public class ReaderReliabilityPart4Test extends ReaderReliabilitySupport {
                 assertEquals(125f, ((Slider) dialog.findViewById(R.id.reader_saturation)).getValue(), 0f);
                 assertTrue(((android.widget.RadioButton) dialog.findViewById(R.id.reader_tap_action_controls)).isChecked());
                 assertFalse(((MaterialSwitch) dialog.findViewById(R.id.reader_volume_turn)).isChecked());
+                reverse = dialog.findViewById(R.id.reader_volume_reverse);
+                summary = dialog.findViewById(R.id.reader_volume_direction_summary);
+                assertFalse(reverse.isEnabled());
+                assertTrue(reverse.isChecked());
+                assertEquals(activity.getString(R.string.next_page_volume_up), summary.getText().toString());
+                ((MaterialSwitch) dialog.findViewById(R.id.reader_volume_turn)).setChecked(true);
+                assertTrue(reverse.isEnabled());
                 assertTrue(((MaterialSwitch) dialog.findViewById(R.id.reader_instant_turn)).isChecked());
                 dialog.dismiss();
             }

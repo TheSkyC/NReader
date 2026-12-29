@@ -229,8 +229,9 @@
     <string name="bulk_undo_unavailable">Não há edição em lote para desfazer.</string>
     <string name="filter_translated_all">Com ou sem tradução</string>
     <string name="filter_translated_only">Somente tags traduzidas</string>
-    <string name="next_page_volume_up">Ir para a próxima página com volume +</string>
-    <string name="next_page_volume_down">Ir para a próxima página com volume -</string>
+    <string name="reader_volume_reverse">Inverter a direção das páginas</string>
+    <string name="next_page_volume_up">Volume + para avançar, volume − para voltar</string>
+    <string name="next_page_volume_down">Volume + para voltar, volume − para avançar</string>
     <string name="change_title_type">Mudar o tipo de título</string>
     <string name="title_type_summary">Selecione o tipo de título padrão para as galerias</string>
     <string name="search_settings">Configurações de pesquisa</string>

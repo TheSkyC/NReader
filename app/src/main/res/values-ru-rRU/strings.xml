@@ -229,8 +229,9 @@
     <string name="bulk_undo_unavailable">Нет массовых изменений, которые можно отменить.</string>
     <string name="filter_translated_all">С переводом и без перевода</string>
     <string name="filter_translated_only">Только переведённые теги</string>
-    <string name="next_page_volume_up">Переходить к следующей странице по нажатии кнопки повышения громкости</string>
-    <string name="next_page_volume_down">Переходить к следующей странице по нажатии кнопки понижения громкости</string>
+    <string name="reader_volume_reverse">Обратное направление перелистывания</string>
+    <string name="next_page_volume_up">Громкость + вперёд, громкость − назад</string>
+    <string name="next_page_volume_down">Громкость + назад, громкость − вперёд</string>
     <string name="change_title_type">Сменить тип заголовка</string>
     <string name="title_type_summary">Выбрать тип заголовка галерей по умолчанию</string>
     <string name="search_settings">Настройки поиска</string>

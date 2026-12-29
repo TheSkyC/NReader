@@ -229,8 +229,9 @@
     <string name="bulk_undo_unavailable">Geri alınacak toplu düzenleme yok.</string>
     <string name="filter_translated_all">Çevrilmiş ve çevrilmemiş etiketler</string>
     <string name="filter_translated_only">Yalnızca çevrilmiş etiketler</string>
-    <string name="next_page_volume_up">Ses arttırma tuşuyla sıradaki sayfaya geç</string>
-    <string name="next_page_volume_down">Ses azaltma tuşuyla sıradaki sayfaya geç</string>
+    <string name="reader_volume_reverse">Sayfa çevirme yönünü tersine çevir</string>
+    <string name="next_page_volume_up">Ses + sonraki sayfa, ses − önceki sayfa</string>
+    <string name="next_page_volume_down">Ses + önceki sayfa, ses − sonraki sayfa</string>
     <string name="change_title_type">Başlık türünü değiştir</string>
     <string name="title_type_summary">Galeriler için varsayılan başlık türünü seçin.</string>
     <string name="search_settings">Arama ayarları</string>

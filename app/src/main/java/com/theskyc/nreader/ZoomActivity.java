@@ -178,7 +178,8 @@ public class ZoomActivity extends GeneralActivity {
         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
     private final static int showFlags = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
-    private static final String VOLUME_SIDE_KEY = "volumeSide";
+    private static final String LEGACY_VOLUME_SIDE_KEY = "volumeSide";
+    private static final String REVERSE_VOLUME_PAGE_TURN_KEY = "reader_reverse_volume_page_turn";
     private static final String SCROLL_TYPE_KEY = "zoomScrollType";
     private static final String INSTANT_PAGE_TURN_KEY = "instant_page_turn";
     private static final int READER_SETTINGS_COMPACT_HEIGHT_DP = 480;
@@ -264,7 +265,7 @@ public class ZoomActivity extends GeneralActivity {
     private GalleryFolder directory;
     @ViewPager2.Orientation
     private int tmpScrollType;
-    private boolean up = false, down = false, side;
+    private boolean reverseVolumePageTurn;
     private int pendingContinuousSave = -1;
     @Nullable private Object pendingContinuousSource;
     @Nullable private Future<?> pageExportTask;
@@ -366,7 +367,6 @@ public class ZoomActivity extends GeneralActivity {
         }
         //Global.initActivity(this);
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
-        side = preferences.getBoolean(VOLUME_SIDE_KEY, true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams attributes = getWindow().getAttributes();
             attributes.layoutInDisplayCutoutMode =
@@ -562,6 +562,7 @@ public class ZoomActivity extends GeneralActivity {
         setPageText(page + 1);
         pageSlider.setValue(page);
         boolean continuous = isContinuousModeEnabled(preferences);
+        reverseVolumePageTurn = getReverseVolumePageTurn(preferences, continuous);
         if (continuous) setContinuousMode(true, page);
         else {
             prefetchQueue = createPrefetchQueue();
@@ -1161,15 +1162,8 @@ public class ZoomActivity extends GeneralActivity {
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (tapZonePreview != null) return super.onKeyUp(keyCode, event);
         if (isExternalReaderKey(keyCode)) return true;
-        if (Global.volumeOverride()) {
-            switch (keyCode) {
-                case KeyEvent.KEYCODE_VOLUME_UP:
-                    up = false;
-                    return true;
-                case KeyEvent.KEYCODE_VOLUME_DOWN:
-                    down = false;
-                    return true;
-            }
+        if (Global.volumeOverride() && isVolumePageTurnKey(keyCode)) {
+            return true;
         }
         return super.onKeyUp(keyCode, event);
     }
@@ -1178,19 +1172,9 @@ public class ZoomActivity extends GeneralActivity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (tapZonePreview != null) return super.onKeyDown(keyCode, event);
         if (handleExternalReaderKey(keyCode, event)) return true;
-        if (Global.volumeOverride()) {
-            switch (keyCode) {
-                case KeyEvent.KEYCODE_VOLUME_UP:
-                    up = true;
-                    changeClosePage(side);
-                    if (up && down) changeSide();
-                    return true;
-                case KeyEvent.KEYCODE_VOLUME_DOWN:
-                    down = true;
-                    changeClosePage(!side);
-                    if (up && down) changeSide();
-                    return true;
-            }
+        if (Global.volumeOverride() && isVolumePageTurnKey(keyCode)) {
+            changeLogicalPage((keyCode == KeyEvent.KEYCODE_VOLUME_UP) == reverseVolumePageTurn);
+            return true;
         }
         return super.onKeyDown(keyCode, event);
     }
@@ -1236,9 +1220,8 @@ public class ZoomActivity extends GeneralActivity {
             || keyCode == KeyEvent.KEYCODE_DPAD_CENTER;
     }
 
-    private void changeSide() {
-        getSharedPreferences("Settings", 0).edit().putBoolean(VOLUME_SIDE_KEY, side = !side).apply();
-        Toast.makeText(this, side ? R.string.next_page_volume_up : R.string.next_page_volume_down, Toast.LENGTH_SHORT).show();
+    private static boolean isVolumePageTurnKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN;
     }
 
     public void changeClosePage(boolean next) {
@@ -1532,14 +1515,8 @@ public class ZoomActivity extends GeneralActivity {
                 : id == R.id.reader_tap_action_none ? READER_TAP_NONE : READER_TAP_CONTROLS;
             setReaderTapAction(action);
         });
-        MaterialSwitch volume = Objects.requireNonNull(dialog.findViewById(R.id.reader_volume_turn));
-        volume.setChecked(Global.volumeOverride());
-        volume.setOnCheckedChangeListener((button, checked) -> {
-            up = false;
-            down = false;
-            Global.setVolumeOverride(this, checked);
-        });
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
+        bindVolumePageTurnSettings(dialog, preferences);
         MaterialSwitch instant = Objects.requireNonNull(dialog.findViewById(R.id.reader_instant_turn));
         instant.setChecked(isInstantPageTurn(preferences));
         instant.setOnCheckedChangeListener((button, checked) ->
@@ -2116,6 +2093,37 @@ public class ZoomActivity extends GeneralActivity {
         SharedPreferences preferences = getSharedPreferences("Settings", 0);
         preferences.edit().putInt(readerOrientationPreferenceKey(), safe).apply();
         applyReaderOrientationLock(preferences);
+    }
+
+    private boolean getReverseVolumePageTurn(@NonNull SharedPreferences preferences, boolean continuous) {
+        if (preferences.contains(REVERSE_VOLUME_PAGE_TURN_KEY) || !preferences.contains(LEGACY_VOLUME_SIDE_KEY)) {
+            return preferences.getBoolean(REVERSE_VOLUME_PAGE_TURN_KEY, false);
+        }
+        // Keep the legacy choice in the first reading mode opened after the update.
+        boolean reversed = preferences.getBoolean(LEGACY_VOLUME_SIDE_KEY, true);
+        if (!continuous && Global.useRtl()) reversed = !reversed;
+        preferences.edit().putBoolean(REVERSE_VOLUME_PAGE_TURN_KEY, reversed).apply();
+        return reversed;
+    }
+
+    private void bindVolumePageTurnSettings(@NonNull BottomSheetDialog dialog,
+                                            @NonNull SharedPreferences preferences) {
+        MaterialSwitch volume = Objects.requireNonNull(dialog.findViewById(R.id.reader_volume_turn));
+        MaterialSwitch reverse = Objects.requireNonNull(dialog.findViewById(R.id.reader_volume_reverse));
+        TextView summary = Objects.requireNonNull(dialog.findViewById(R.id.reader_volume_direction_summary));
+        volume.setChecked(Global.volumeOverride());
+        reverse.setEnabled(volume.isChecked());
+        reverse.setChecked(reverseVolumePageTurn);
+        summary.setText(reverseVolumePageTurn ? R.string.next_page_volume_up : R.string.next_page_volume_down);
+        volume.setOnCheckedChangeListener((button, checked) -> {
+            Global.setVolumeOverride(this, checked);
+            reverse.setEnabled(checked);
+        });
+        reverse.setOnCheckedChangeListener((button, checked) -> {
+            reverseVolumePageTurn = checked;
+            preferences.edit().putBoolean(REVERSE_VOLUME_PAGE_TURN_KEY, checked).apply();
+            summary.setText(checked ? R.string.next_page_volume_up : R.string.next_page_volume_down);
+        });
     }
 
     private int getReaderTapAction(@NonNull SharedPreferences preferences) {

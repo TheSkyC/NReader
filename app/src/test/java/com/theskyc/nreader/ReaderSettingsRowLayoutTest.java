@@ -88,7 +88,7 @@ public class ReaderSettingsRowLayoutTest {
         AppCompatActivity activity = Robolectric.buildActivity(AppCompatActivity.class).get();
         int[][] sheets = {
             {R.layout.reader_settings_sheet, R.id.reader_auto_crop, R.id.reader_volume_turn,
-                R.id.reader_instant_turn},
+                R.id.reader_volume_reverse, R.id.reader_instant_turn},
             {R.layout.reader_status_settings_sheet, R.id.reader_status_enabled,
                 R.id.reader_status_time_enabled, R.id.reader_status_battery_enabled,
                 R.id.reader_status_progress_enabled, R.id.reader_status_time_idle,

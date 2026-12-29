@@ -481,8 +481,9 @@
     <string name="bulk_undo_unavailable">There is no bulk edit to undo.</string>
     <string name="filter_translated_all">Translated and untranslated tags</string>
     <string name="filter_translated_only">Translated tags only</string>
-    <string name="next_page_volume_up">Volume up turns to the next page</string>
-    <string name="next_page_volume_down">Volume down turns to the next page</string>
+    <string name="reader_volume_reverse">Reverse page turns</string>
+    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
+    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
     <string name="change_title_type">Change title type</string>
     <string name="title_type_summary">Select the default title type for the galleries</string>
     <string name="search_settings">Search settings</string>
