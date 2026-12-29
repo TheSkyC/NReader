@@ -5,8 +5,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Looper;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
+import androidx.preference.Preference;
+import androidx.preference.PreferenceGroup;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -29,6 +32,7 @@ import java.util.function.BooleanSupplier;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -69,6 +73,53 @@ public class SettingsSearchNavigationTest {
             assertEquals(View.VISIBLE, controller.get().findViewById(R.id.toolbar).getVisibility());
             assertEquals("settings_screen_reader", controller.get().fragment.getPreferenceScreen().getKey());
         }
+    }
+
+    @Test
+    public void revealPositionsAnOffscreenPreferenceAndReplacesItsHighlight() {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_reader");
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+            SettingsActivity activity = controller.get();
+            RecyclerView list = activity.fragment.getListView();
+            drainUi();
+            layoutPreferences(list);
+            Preference target = activity.fragment.findPreference(
+                application.getString(R.string.preference_key_reader_wait_metrics));
+            assertNotNull(target);
+            int position = ((PreferenceGroup.PreferencePositionCallback) list.getAdapter())
+                .getPreferenceAdapterPosition(target);
+            assertTrue(position > 0);
+            assertNull(list.findViewHolderForAdapterPosition(position));
+            int originalDecorations = list.getItemDecorationCount();
+
+            activity.fragment.revealSearchPreference(target);
+            list.getViewTreeObserver().dispatchOnPreDraw();
+            layoutPreferences(list);
+            list.getViewTreeObserver().dispatchOnPreDraw();
+
+            RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
+            assertNotNull(holder);
+            TextView title = holder.itemView.findViewById(android.R.id.title);
+            assertEquals(target.getTitle().toString(), title.getText().toString());
+            assertTrue(holder.itemView.getTop() >= list.getPaddingTop());
+            assertTrue(holder.itemView.getTop() + title.getHeight() <= list.getHeight() - list.getPaddingBottom());
+            assertEquals(originalDecorations + 1, list.getItemDecorationCount());
+
+            Preference nextTarget = activity.fragment.findPreference("category_settings_turning");
+            assertNotNull(nextTarget);
+            activity.fragment.revealSearchPreference(nextTarget);
+            assertEquals(originalDecorations, list.getItemDecorationCount());
+        }
+    }
+
+    private static void layoutPreferences(RecyclerView list) {
+        list.measure(View.MeasureSpec.makeMeasureSpec(440, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY));
+        list.layout(0, 0, 440, 320);
     }
 
     @Test
