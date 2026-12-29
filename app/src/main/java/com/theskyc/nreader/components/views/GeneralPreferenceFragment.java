@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -39,16 +40,22 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 import androidx.biometric.BiometricManager;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.os.LocaleListCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.BuildConfig;
@@ -159,6 +166,48 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
 
     public void setAct(SettingsActivity act) {
         this.act = act;
+    }
+
+    public void revealSearchPreference(Preference preference) {
+        RecyclerView list = getListView();
+        if (list == null) return;
+        list.post(() -> OneShotPreDrawListener.add(list, () -> {
+            RecyclerView.Adapter<?> adapter = list.getAdapter();
+            if (!(adapter instanceof PreferenceGroup.PreferencePositionCallback)) return;
+            int position = ((PreferenceGroup.PreferencePositionCallback) adapter)
+                .getPreferenceAdapterPosition(preference);
+            if (position == RecyclerView.NO_POSITION) return;
+            if (list.getLayoutManager() instanceof LinearLayoutManager) {
+                int offset = Math.round(12 * list.getResources().getDisplayMetrics().density);
+                ((LinearLayoutManager) list.getLayoutManager()).scrollToPositionWithOffset(position, offset);
+            } else {
+                list.scrollToPosition(position);
+            }
+            OneShotPreDrawListener.add(list, () -> highlightSearchPreference(list, position, preference.getTitle()));
+        }));
+    }
+
+    private void highlightSearchPreference(RecyclerView list, int position, CharSequence title) {
+        RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
+        if (holder == null) return;
+        View row = holder.itemView;
+        int accent = MaterialColors.getColor(row, androidx.appcompat.R.attr.colorPrimary);
+        ColorDrawable highlight = new ColorDrawable(ColorUtils.setAlphaComponent(accent, 32));
+        highlight.setBounds(0, 0, row.getWidth(), row.getHeight());
+        row.getOverlay().add(highlight);
+        row.announceForAccessibility(title);
+        View.OnAttachStateChangeListener cleanup = new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(@NonNull View view) {}
+            @Override public void onViewDetachedFromWindow(@NonNull View view) {
+                view.getOverlay().remove(highlight);
+                view.removeOnAttachStateChangeListener(this);
+            }
+        };
+        row.addOnAttachStateChangeListener(cleanup);
+        row.postDelayed(() -> {
+            row.getOverlay().remove(highlight);
+            row.removeOnAttachStateChangeListener(cleanup);
+        }, 1000);
     }
 
     public void setType(SettingsActivity.Type type) {

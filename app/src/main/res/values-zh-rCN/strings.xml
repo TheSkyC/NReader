@@ -977,4 +977,10 @@
     <string name="search_recommendation_removed">已移除推荐标签</string>
     <string name="reader_boundary_start">已到开头</string>
     <string name="reader_boundary_end">已到末尾</string>
+    <string name="settings_search_hint">搜索设置</string>
+    <string name="settings_search_clear">清除查询</string>
+    <string name="settings_search_examples">试试翻页、缓存或音量键</string>
+    <string name="settings_search_empty">没有找到相关设置</string>
+    <string name="settings_search_related">其他相关设置</string>
+    <string name="settings_search_unavailable">此设置当前不可用</string>
 </resources>

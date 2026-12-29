@@ -11,9 +11,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewStub;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -29,6 +32,7 @@ import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.PreferenceDialogFragmentCompat;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 
 import com.google.android.material.dialog.InsetDialogOnTouchListener;
@@ -43,10 +47,12 @@ import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.GeneralPreferenceFragment;
+import com.theskyc.nreader.components.views.SettingsSearchView;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.TagLanguage;
+import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.BufferedReader;
@@ -76,6 +82,9 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     }
 
     private static final String SETTINGS_SCREEN = "settings_screen";
+    private static final String SETTINGS_TARGET = "settings_target";
+    private static final String OPEN_SEARCH = "open_settings_search";
+    private static final String SEARCH_STATE = "settings_search_state";
     static final String EXTRA_CHECK_TAG_CATALOG = "check_tag_catalog";
     private static final String CATALOG_CHECK_ID = "catalog_check_id";
     private static final String EXPORT_LOCALE = "translation_export_locale";
@@ -85,6 +94,14 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         "application/json", "application/octet-stream", "text/*"
     };
     GeneralPreferenceFragment fragment;
+    private Type settingsType;
+    @Nullable private PreferenceScreen mainSettingsRoot;
+    @Nullable private SettingsSearchView settingsSearch;
+    private final OnBackPressedCallback searchBack = new OnBackPressedCallback(false) {
+        @Override public void handleOnBackPressed() {
+            closeSettingsSearch();
+        }
+    };
     private ActivityResultLauncher<String> IMPORT_ZIP;
     private ActivityResultLauncher<String> SAVE_SETTINGS;
     private ActivityResultLauncher<Object> REQUEST_STORAGE_MANAGER;
@@ -134,9 +151,10 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         fragment = Objects.requireNonNull((GeneralPreferenceFragment) getSupportFragmentManager().findFragmentById(R.id.fragment));
         fragment.setAct(this);
         int typeIndex = getIntent().getIntExtra(getPackageName() + ".TYPE", Type.MAIN.ordinal());
-        Type type = typeIndex >= 0 && typeIndex < Type.values().length ? Type.values()[typeIndex] : Type.MAIN;
-        fragment.setType(type);
-        if (type == Type.MAIN) {
+        settingsType = typeIndex >= 0 && typeIndex < Type.values().length ? Type.values()[typeIndex] : Type.MAIN;
+        fragment.setType(settingsType);
+        if (settingsType == Type.MAIN) {
+            mainSettingsRoot = fragment.getPreferenceScreen();
             String screenKey = getIntent().getStringExtra(SETTINGS_SCREEN);
             if (screenKey != null) {
                 PreferenceScreen screen = fragment.findPreference(screenKey);
@@ -154,7 +172,23 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                 fragment.configureApiManagement(new ViewModelProvider(this).get(ApiVersionViewModel.class));
             }
         } else {
-            actionBar.setTitle(type == Type.COLUMN ? R.string.settings_list_layout : R.string.settings_network_images);
+            actionBar.setTitle(settingsType == Type.COLUMN ? R.string.settings_list_layout : R.string.settings_network_images);
+        }
+        getOnBackPressedDispatcher().addCallback(this, searchBack);
+        Bundle searchState = savedInstanceState == null ? null : savedInstanceState.getBundle(SEARCH_STATE);
+        if (searchState != null || (savedInstanceState == null && getIntent().getBooleanExtra(OPEN_SEARCH, false))) {
+            showSettingsSearch(searchState, searchState == null);
+        }
+        if (savedInstanceState == null) {
+            String target = getIntent().getStringExtra(SETTINGS_TARGET);
+            if (target != null) {
+                Preference preference = fragment.findPreference(target);
+                if (isVisiblePreference(preference)) {
+                    fragment.revealSearchPreference(Objects.requireNonNull(preference));
+                } else {
+                    showUnavailableSearchTarget();
+                }
+            }
         }
         catalogRefresh = new ViewModelProvider(this).get(CatalogRefreshViewModel.class);
         catalogRefresh.status().observe(this, this::updateCatalogCheckDialog);
@@ -188,6 +222,9 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
+        if (searchBack.isEnabled() && settingsSearch != null) {
+            outState.putBundle(SEARCH_STATE, settingsSearch.saveState());
+        }
         if (catalogCheckDialog != null && catalogRefresh.requestId() != null) {
             outState.putString(CATALOG_CHECK_ID, catalogRefresh.requestId().toString());
         }
@@ -201,6 +238,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
 
     @Override
     protected void onDestroy() {
+        if (settingsSearch != null) settingsSearch.destroy();
         translationFeedDialog.close();
         if (translationExportProgress != null) {
             translationExportProgress.dismiss();
@@ -617,6 +655,12 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         super.onStop();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (settingsSearch != null) settingsSearch.refresh();
+    }
+
     private void confirmRemoveTranslationPack(String locale, TagTranslationCatalog.PackState state) {
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_translation_remove_title)
@@ -893,6 +937,79 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         return true;
     }
 
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_settings_search, menu);
+        return true;
+    }
+
+    private void showSettingsSearch(@Nullable Bundle state, boolean focus) {
+        if (settingsType != Type.MAIN) {
+            startActivity(new Intent(this, SettingsActivity.class).putExtra(OPEN_SEARCH, true));
+            return;
+        }
+        if (settingsSearch == null) {
+            ViewStub stub = findViewById(R.id.settings_search_stub);
+            settingsSearch = new SettingsSearchView(stub.inflate(), this::closeSettingsSearch,
+                this::isSearchResultVisible, this::openSearchResult);
+        }
+        findViewById(R.id.toolbar).setVisibility(View.GONE);
+        findViewById(R.id.settings_content).setVisibility(View.GONE);
+        searchBack.setEnabled(true);
+        settingsSearch.show(state, focus);
+    }
+
+    private void closeSettingsSearch() {
+        if (settingsSearch != null) settingsSearch.hide();
+        searchBack.setEnabled(false);
+        if (getIntent().getBooleanExtra(OPEN_SEARCH, false)) {
+            finish();
+            return;
+        }
+        findViewById(R.id.toolbar).setVisibility(View.VISIBLE);
+        findViewById(R.id.settings_content).setVisibility(View.VISIBLE);
+    }
+
+    private boolean isSearchResultVisible(SettingsSearchCatalog.Entry entry) {
+        if (mainSettingsRoot == null) return false;
+        if (entry.source != SettingsSearchCatalog.Source.MAIN) {
+            int link = entry.source == SettingsSearchCatalog.Source.COLUMN
+                ? R.string.preference_key_col_screen : R.string.preference_key_data_screen;
+            return entry.initiallyVisible && isVisiblePreference(mainSettingsRoot.findPreference(getString(link)));
+        }
+        return isVisiblePreference(mainSettingsRoot.findPreference(entry.key));
+    }
+
+    private static boolean isVisiblePreference(@Nullable Preference preference) {
+        if (preference == null) return false;
+        for (Preference parent = preference; parent != null; parent = parent.getParent()) {
+            if (!parent.isVisible()) return false;
+        }
+        return true;
+    }
+
+    private void openSearchResult(SettingsSearchCatalog.Entry entry) {
+        if (settingsSearch == null) return;
+        if (!isSearchResultVisible(entry)) {
+            settingsSearch.refresh();
+            showUnavailableSearchTarget();
+            return;
+        }
+        settingsSearch.hideKeyboard();
+        Intent intent = new Intent(this, SettingsActivity.class);
+        if (entry.screenKey != null) intent.putExtra(SETTINGS_SCREEN, entry.screenKey);
+        if (!entry.opensScreen) intent.putExtra(SETTINGS_TARGET, entry.key);
+        Type destination = entry.source == SettingsSearchCatalog.Source.COLUMN ? Type.COLUMN
+            : entry.source == SettingsSearchCatalog.Source.DATA ? Type.DATA : Type.MAIN;
+        intent.putExtra(getPackageName() + ".TYPE", destination.ordinal());
+        settingsScreenLauncher.launch(intent);
+    }
+
+    private void showUnavailableSearchTarget() {
+        showSettingsFeedback(R.string.settings_search_unavailable, FeedbackMessage.Category.NEUTRAL,
+            "settings-search-unavailable", 3500, false);
+    }
+
     void finishAfterDataRestore() {
         if (getIntent().getBooleanExtra(OnboardingActivity.EXTRA_IMPORT_BACKUP, false))
             OnboardingState.complete(this);
@@ -908,6 +1025,10 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.open_settings_search) {
+            showSettingsSearch(null, true);
+            return true;
+        }
         if (item.getItemId() == android.R.id.home) {
             finish();
             return true;
