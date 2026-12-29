@@ -23,9 +23,6 @@
     <string name="summary_reader_wait_metrics_empty">لم يُسجَّل بعد وقت انتظار لأي صفحة اكتمل تحميلها.</string>
     <string name="summary_reader_wait_metrics_unavailable">إحصاءات انتظار الصفحات غير متاحة.</string>
     <string name="summary_reader_wait_metrics">متوسط الانتظار بالثواني: %1$s · عدد المشاهدات المكتملة: %2$s. تُحسب الصفحات المحمّلة مسبقًا بصفر ثانية، ولا يُحتسب التحميل الفاشل أو المتوقف.</string>
-    <string name="reader_cache_status_title">مصدر ذاكرة الصور المؤقتة</string>
-    <string name="reader_cache_status_memory">تم تحميل صورة هذه الصفحة من ذاكرة التخزين المؤقت في الذاكرة.</string>
-    <string name="reader_cache_status_disk">تم تحميل صورة هذه الصفحة من ذاكرة الصور المؤقتة على الجهاز.</string>
     <string-array name="reader_prefetch_entries">
         <item>إيقاف</item>
         <item>صفحتان</item>
