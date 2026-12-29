@@ -292,6 +292,8 @@ the attempt budget as if an unfinished reservation had been returned.
   toward page numbers, previews, bookmarks, or saved reading positions.
   The selected content loads when its fragment becomes active, even if the
   pager created the view after selecting its position.
+  Tap zones work while a page is loading or showing a load error. The Retry
+  button still retries the image on that page.
 - Continuous reading reveals a compact boundary message while the reader drags
   past the first or last image. Dragging back hides the message, and releasing
   the drag springs back to the content. Fling and automatic scrolling stop at

@@ -198,7 +198,7 @@ public class PhotoViewAttacher implements View.OnTouchListener,
             @Override
             public boolean onFling(MotionEvent e1, @NonNull MotionEvent e2,
                                    float velocityX, float velocityY) {
-                if (mSingleFlingListener != null) {
+                if (mSingleFlingListener != null && Util.hasDrawable(mImageView)) {
                     if (getScale() > DEFAULT_MIN_SCALE) {
                         return false;
                     }
@@ -244,6 +244,7 @@ public class PhotoViewAttacher implements View.OnTouchListener,
 
             @Override
             public boolean onDoubleTap(@NonNull MotionEvent ev) {
+                if (!Util.hasDrawable(mImageView)) return false;
                 try {
                     float scale = getScale();
                     float x = ev.getX();
@@ -371,8 +372,10 @@ public class PhotoViewAttacher implements View.OnTouchListener,
 
     @Override
     public boolean onTouch(View v, MotionEvent ev) {
+        if (!mZoomEnabled) return false;
         boolean handled = false;
-        if (mZoomEnabled && Util.hasDrawable((ImageView) v)) {
+        boolean hasDrawable = Util.hasDrawable(mImageView);
+        if (hasDrawable) {
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     ViewParent parent = v.getParent();
@@ -417,11 +420,11 @@ public class PhotoViewAttacher implements View.OnTouchListener,
                 boolean didntDrag = !wasDragging && !mScaleDragDetector.isDragging();
                 mBlockParentIntercept = didntScale && didntDrag;
             }
-            // Check to see if the user double tapped
-            if (mGestureDetector != null && mGestureDetector.onTouchEvent(ev)) {
-                handled = true;
-            }
-
+        }
+        // A clickable viewport can receive taps while its image is unavailable.
+        if (mGestureDetector != null && (hasDrawable || (mViewTapListener != null && v.isClickable()))
+            && mGestureDetector.onTouchEvent(ev)) {
+            handled = true;
         }
         return handled;
     }

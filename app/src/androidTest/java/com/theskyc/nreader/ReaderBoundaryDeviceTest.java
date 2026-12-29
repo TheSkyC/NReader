@@ -47,6 +47,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -583,6 +584,50 @@ public class ReaderBoundaryDeviceTest {
     }
 
     @Test
+    public void pagedTapZonesWorkAfterLoadFailureAndWhileRetrying() throws Exception {
+        Files.write(new File(folder, "2.png").toPath(), new byte[]{0});
+        preferences.edit().putInt(TAP_KEY, 1).commit();
+        launch(false, false, false, 2);
+        ViewPager2 pager = activity.findViewById(R.id.container);
+        await(() -> onMain(() -> activity.hasWindowFocus() && pagerIdleAt(pager, 2)
+            && pagedViewShown(2, R.id.reader_retry)));
+
+        Rect failedPage = onMain(() -> pageBounds(2));
+        tap(failedPage.left + .9f * failedPage.width(), failedPage.centerY(), 0);
+        await(() -> onMain(() -> pagerIdleAt(pager, 3)));
+        awaitPagedImage(3);
+        assertPage(3);
+
+        Rect loadedPage = onMain(() -> pageBounds(3));
+        tap(loadedPage.left + .1f * loadedPage.width(), loadedPage.centerY(), 0);
+        await(() -> onMain(() -> pagerIdleAt(pager, 2)));
+        assertPage(2);
+
+        Field retryExecutor = ZoomFragment.class.getDeclaredField("retryExecutor");
+        retryExecutor.setAccessible(true);
+        AtomicReference<Runnable> retryTask = new AtomicReference<>();
+        Rect retry = onMain(() -> {
+            Fragment fragment = activity.getSupportFragmentManager().findFragmentByTag("f1");
+            try {
+                retryExecutor.set(fragment, (Executor) retryTask::set);
+            } catch (IllegalAccessException exception) {
+                throw new AssertionError(exception);
+            }
+            return visibleBounds(fragment.requireView().findViewById(R.id.reader_retry));
+        });
+        assertFalse(retry.isEmpty());
+        tap(retry.centerX(), retry.centerY(), 0);
+        await(() -> retryTask.get() != null && onMain(() -> pagedViewShown(2, R.id.reader_loading)));
+        assertPage(2);
+
+        Rect loadingPage = onMain(() -> pageBounds(2));
+        tap(loadingPage.left + .1f * loadingPage.width(), loadingPage.centerY(), 0);
+        await(() -> onMain(() -> pagerIdleAt(pager, 1)));
+        awaitPagedImage(1);
+        assertPage(1);
+    }
+
+    @Test
     public void continuousTapZonesAnimateBothDirectionsAndHonorInstantPageTurning() throws Exception {
         writePage(1, 900);
         writePage(2, 900);
@@ -863,6 +908,12 @@ public class ReaderBoundaryDeviceTest {
     private Rect pageBounds(int page) {
         Fragment fragment = activity.getSupportFragmentManager().findFragmentByTag("f" + (page - 1));
         return visibleBounds(fragment instanceof ZoomFragment ? ((ZoomFragment) fragment).getTapTarget() : null);
+    }
+
+    private boolean pagedViewShown(int page, int viewId) {
+        Fragment fragment = activity.getSupportFragmentManager().findFragmentByTag("f" + (page - 1));
+        View pageView = fragment == null ? null : fragment.getView();
+        return pageView != null && pageView.findViewById(viewId).isShown();
     }
 
     private void tap(float x, float y, long holdMillis) {
