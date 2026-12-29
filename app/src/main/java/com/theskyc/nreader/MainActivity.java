@@ -229,6 +229,8 @@ public class MainActivity extends BaseActivity
     private boolean readingTagRules;
     private Tag browsedTag;
     private InspectorV3 blacklistLoadingInspector;
+    private InspectorV3 accountTagsPendingInspector;
+    private boolean liveTagBrowse;
     private InspectorV3 staleAccountSearch;
     private boolean acceptedAccountTagFallback;
     private final Runnable accountFilterObserver = this::refreshAccountFilter;
@@ -412,25 +414,35 @@ public class MainActivity extends BaseActivity
     private void startInspector() {
         cancelRequestError();
         favoriteMutationRetry = null;
-        if (modeType == ModeType.NORMAL && Login.wantsAccountTag() && !Login.hasCurrentOnlineTags()) {
+        boolean normal = modeType == ModeType.NORMAL;
+        boolean defaultBrowseFilters = usesDefaultBrowseFilters();
+        if (!normal && !inspector.isAccountTagScopeCurrent()) {
+            stopStaleAccountSearch(inspector);
+            return;
+        }
+        hideAccountNotice("initial-account-search");
+        if (defaultBrowseFilters && needsInitialOnlineTags()) {
+            accountTagsPendingInspector = inspector;
             if (Login.isOnlineTagMutationPending()) refresher.setRefreshing(true);
             else loadInitialOnlineTags(inspector);
         } else {
-            if (modeType == ModeType.NORMAL && normalInspectorRuleRevision != TagRuleEdits.revision()) {
+            accountTagsPendingInspector = null;
+            if (normal && normalInspectorRuleRevision != TagRuleEdits.revision()) {
                 refreshTagRules();
                 return;
             }
-            if (modeType == ModeType.NORMAL && !inspector.usesCurrentDefaultAccountTags()) {
+            if (defaultBrowseFilters && !inspector.usesCurrentDefaultAccountTags()) {
                 int page = inspector.getPage();
                 SortType sort = inspector.getSortType();
                 inspector.cancelRequest();
-                inspector = InspectorV3.searchInspector(this, null, null, page, sort, null, inspector.getResponse());
+                InspectorV3.InspectorResponse response = inspector.getResponse();
+                inspector = normal ? InspectorV3.searchInspector(this, null, null, page, sort, null, response)
+                    : liveTagInspector(page, sort, response);
             }
             InspectorV3 request = inspector;
             pendingFavoriteUiRequest = modeType == ModeType.FAVORITE ? request : null;
             long ruleRevision = normalInspectorRuleRevision;
             if (modeType == ModeType.FAVORITE) favoriteInspectorGeneration = AuthStore.identityGeneration();
-            boolean normal = modeType == ModeType.NORMAL;
             if (!request.isAccountTagScopeCurrent()) {
                 if (!normal) stopStaleAccountSearch(request);
                 return;
@@ -451,8 +463,9 @@ public class MainActivity extends BaseActivity
             }
             hideAccountNotice("tag-search-conflict");
             java.util.function.BooleanSupplier current = () -> !isFinishing() && !isDestroyed() && inspector == request
-                && request.isFavoriteIdentityCurrent() && request.isAccountTagScopeCurrent() && (!normal
-                || (ruleRevision == TagRuleEdits.revision() && request.usesCurrentDefaultAccountTags()));
+                && request.isFavoriteIdentityCurrent() && request.isAccountTagScopeCurrent()
+                && (!defaultBrowseFilters || (!needsInitialOnlineTags() && request.usesCurrentDefaultAccountTags()))
+                && (!normal || ruleRevision == TagRuleEdits.revision());
             request.setResultCurrent(current);
             InspectorV3.InspectorResponse delegate = request.getResponse();
             request.setDeliveryResponse(new InspectorV3.InspectorResponse() {
@@ -647,23 +660,27 @@ public class MainActivity extends BaseActivity
         startInspector();
     }
 
+    private boolean usesDefaultBrowseFilters() {
+        return modeType == ModeType.NORMAL || (modeType == ModeType.TAG && liveTagBrowse && !acceptedAccountTagFallback);
+    }
+
+    private static boolean needsInitialOnlineTags() {
+        return Login.wantsAccountTag() && !Login.hasCurrentOnlineTags();
+    }
+
     private void refreshAccountFilter() {
         if (isFinishing() || isDestroyed() || inspector == null) return;
-        if (modeType != ModeType.NORMAL) {
-            if (!inspector.isAccountTagScopeCurrent()) stopStaleAccountSearch(inspector);
-            else {
-                staleAccountSearch = null;
-                hideAccountNotice("stale-account-search");
-            }
+        if (modeType != ModeType.NORMAL && !inspector.isAccountTagScopeCurrent()) {
+            stopStaleAccountSearch(inspector);
             return;
         }
-        if (blacklistLoadingInspector != null) return;
-        if (inspector.usesCurrentDefaultAccountTags()
-            && (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags())) {
-            if (Login.hasCurrentOnlineTags()) {
-                staleAccountSearch = null;
-                hideAccountNotice("stale-account-search");
-            }
+        staleAccountSearch = null;
+        hideAccountNotice("stale-account-search");
+        if (!usesDefaultBrowseFilters() || blacklistLoadingInspector == inspector) return;
+        boolean needsTags = needsInitialOnlineTags();
+        if (accountTagsPendingInspector == inspector) {
+            if (needsTags && Login.isOnlineTagMutationPending()) return;
+        } else if (!needsTags && inspector.usesCurrentDefaultAccountTags()) {
             return;
         }
         inspector.cancelRequest();
@@ -682,17 +699,19 @@ public class MainActivity extends BaseActivity
         pageSwitcher.setVisibility(View.GONE);
         hideError();
         showAccountNotice("stale-account-search", R.string.online_blacklist_search_unavailable,
-            R.string.online_blacklist_search_without, view -> {
-                if (inspector != request || isFinishing() || isDestroyed()) return;
-                staleAccountSearch = null;
-                hideAccountNotice("stale-account-search");
-                inspector = request.withoutAccountTags().cloneInspector(this, resetDataset);
-                inspector.setPage(1);
-                acceptedAccountTagFallback = true;
-                setActivityTitle();
-                invalidateOptionsMenu();
-                startInspector();
-            });
+            R.string.online_blacklist_search_without, view -> continueWithoutAccountTags(request, 1));
+    }
+
+    private void continueWithoutAccountTags(InspectorV3 request, int page) {
+        if (inspector != request || isFinishing() || isDestroyed()) return;
+        staleAccountSearch = null;
+        hideAccountNotice("stale-account-search");
+        inspector = request.withoutAccountTags().cloneInspector(this, resetDataset);
+        inspector.setPage(page);
+        acceptedAccountTagFallback = true;
+        setActivityTitle();
+        invalidateOptionsMenu();
+        startInspector();
     }
 
     @Override
@@ -743,11 +762,12 @@ public class MainActivity extends BaseActivity
         hideError();
         blacklistLoadingInspector = pendingInspector;
         long generation = AuthStore.identityGeneration();
+        String identity = AuthStore.activeIdentity(this);
         long restoreGeneration = Login.onlineTagsRestoreGeneration();
         refresher.setRefreshing(true);
-        new LoadTags(this, (successful, rateLimit) -> runOnUiThread(() -> {
+        new LoadTags(this, identity, generation, restoreGeneration, (successful, rateLimit) -> runOnUiThread(() -> {
             if (blacklistLoadingInspector == pendingInspector) blacklistLoadingInspector = null;
-            if (isFinishing() || isDestroyed() || inspector != pendingInspector || modeType != ModeType.NORMAL) return;
+            if (isFinishing() || isDestroyed() || inspector != pendingInspector || !usesDefaultBrowseFilters()) return;
             refresher.setRefreshing(false);
             long currentGeneration = AuthStore.identityGeneration();
             if (currentGeneration < 0) return;
@@ -756,10 +776,11 @@ public class MainActivity extends BaseActivity
                 return;
             }
             if (Login.wantsAccountTag() && Login.isOnlineTagMutationPending()) {
+                accountTagsPendingInspector = pendingInspector;
                 refresher.setRefreshing(true);
                 return;
             }
-            if (!Login.wantsAccountTag() || Login.hasCurrentOnlineTags()) {
+            if (!needsInitialOnlineTags()) {
                 startInspector();
             } else if (AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null) {
                 hideAccountNotice("stale-account-search");
@@ -767,10 +788,13 @@ public class MainActivity extends BaseActivity
                     R.string.account_sign_in, view -> openAccountSignIn());
             } else {
                 showContentState(rateLimitMessage(rateLimit), R.drawable.ic_refresh, view -> {
-                    if (inspector == pendingInspector && modeType == ModeType.NORMAL) {
-                        loadInitialOnlineTags(pendingInspector);
-                    }
+                    if (inspector == pendingInspector && usesDefaultBrowseFilters()) startInspector();
                 });
+                if (modeType == ModeType.TAG) {
+                    showAccountNotice("initial-account-search", R.string.online_blacklist_search_unavailable,
+                        R.string.online_blacklist_search_without,
+                        view -> continueWithoutAccountTags(pendingInspector, pendingInspector.getPage()));
+                }
             }
         })).start();
     }
@@ -1388,9 +1412,7 @@ public class MainActivity extends BaseActivity
             useNormalMode();
             return;
         }
-        browsedTag = t;
-        inspector = InspectorV3.tagInspector(this, browsedTag, 1, Global.getSortType(), resetDataset);
-        modeType = ModeType.TAG;
+        useLiveTagMode(t, Global.getSortType());
     }
 
     /**
@@ -1479,17 +1501,27 @@ public class MainActivity extends BaseActivity
             useNormalMode();
             return;
         }
-        String query = datas.get(1);
-        Tag tag = Queries.TagTable.getTagByNameAndType(query, type);
-        if (tag == null)
-            tag = new Tag(query, -1, SpecialTagIds.INVALID_ID, type, TagStatus.DEFAULT);
+        Tag tag = new Tag(datas.get(1), -1, SpecialTagIds.INVALID_ID, type, TagStatus.DEFAULT);
         SortType sortType = SortType.RECENT_ALL_TIME;
         if (datas.size() == 3) {
             sortType = SortType.findFromAddition(datas.get(2));
         }
+        useLiveTagMode(tag, sortType);
+    }
+
+    private void useLiveTagMode(Tag tag, SortType sort) {
+        liveTagBrowse = true;
         browsedTag = tag;
-        inspector = InspectorV3.tagInspector(this, browsedTag, 1, sortType, resetDataset);
+        inspector = liveTagInspector(1, sort, resetDataset);
         modeType = ModeType.TAG;
+    }
+
+    private InspectorV3 liveTagInspector(int page, SortType sort, InspectorV3.InspectorResponse response) {
+        if (browsedTag.getId() <= 0) {
+            Tag resolved = Queries.TagTable.getTagByNameAndType(browsedTag.getName(), browsedTag.getType());
+            if (resolved != null) browsedTag = resolved;
+        }
+        return InspectorV3.tagInspector(this, browsedTag, page, sort, response);
     }
 
     private void updatePageSwitcher(boolean emptyPage) {
@@ -1774,7 +1806,8 @@ public class MainActivity extends BaseActivity
             tags.remove(tag);
             tags.add(0, new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.ACCEPTED));
         }
-        boolean useAccountRules = request.hasCurrentAccountTagScope() || !request.isAccountTagScopeCurrent();
+        boolean useAccountRules = request.hasCurrentAccountTagScope() || !request.isAccountTagScopeCurrent()
+            || (request == accountTagsPendingInspector && Login.wantsAccountTag());
         Intent editor = SearchActivity.editorIntent(this, request.getSearchQuery(), tags,
             request.getSearchRanges(), request.getSortType(), useAccountRules);
         if (hasConflict) editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, tag);

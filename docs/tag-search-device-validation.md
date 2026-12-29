@@ -12,6 +12,9 @@ then switch back to the original user and remove the temporary user. Use the
 same APKs and runner as the [tag benchmarks](tags.md#device-scale-benchmark).
 The test drives the actual search form and results activity and supplies a
 synthetic account blacklist and search response, with image downloads disabled.
+The tag browsing test delays the initial blacklist response and checks that the
+request waits for it and uses the returned exclusion with **Ignore other tags**
+enabled.
 Verify both compatibility flavors and record the Android API level.
 
 ```powershell
@@ -37,6 +40,9 @@ original nor the replacement account exclusions.
 On 2026-11-23, the activity delivery and stale-revision recreation test passed
 with MinApi26 on a disposable API 26 emulator. This does not establish the
 separate process-death case or physical-device behavior.
+
+On 2026-12-29, the delayed blacklist test for tag browsing passed with both
+MinApi26 and MinApi28 on a disposable API 35 emulator.
 
 For suggestion and list responsiveness, run the separate
 [tag interaction benchmarks](tag-interaction-device-validation.md).

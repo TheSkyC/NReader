@@ -40,12 +40,14 @@ import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
+import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
 import okhttp3.Request;
@@ -111,7 +113,66 @@ public class TagSearchActivityDeliveryTest {
         }
     }
 
+    @Test
+    public void tagBrowseWaitsForTheBlacklistWithIgnoreOtherTagsEnabled() throws Exception {
+        CountDownLatch blacklistEntered = new CountDownLatch(1);
+        CountDownLatch releaseBlacklist = new CountDownLatch(1);
+        prepareAccountFixture(chain -> {
+            Request request = chain.request();
+            if (request.url().encodedPath().endsWith("/blacklist")) {
+                blacklistEntered.countDown();
+                try {
+                    if (!releaseBlacklist.await(15, TimeUnit.SECONDS)) throw new IOException("Fixture timed out");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException(exception);
+                }
+                return fixtureResponse(request, "{\"count\":1,\"tags\":[{\"id\":" + AUTOMATIC_ID
+                    + ",\"count\":100,\"type\":\"tag\",\"name\":\"" + AUTOMATIC_NAME + "\"}]}");
+            }
+            if (!request.url().encodedPath().endsWith("/search")) {
+                throw new IOException("Unexpected endpoint in device tag browse test");
+            }
+            requests.add(request);
+            return fixtureResponse(request, "{\"num_pages\":1,\"result\":[{\"id\":72,\"media_id\":\"22\"}]}");
+        });
+        assertFalse(Login.hasCurrentOnlineTags());
+        String prefix = context.getPackageName();
+        Intent launch = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(prefix + ".ISBYTAG", true)
+            .putExtra(prefix + ".TAG", tag(MANUAL_ID, MANUAL_NAME));
+        MainActivity result = (MainActivity) instrumentation.startActivitySync(launch);
+        try {
+            assertTrue(blacklistEntered.await(15, TimeUnit.SECONDS));
+            assertNull("Tag browsing searched before the blacklist loaded", requests.poll(500, TimeUnit.MILLISECONDS));
+            releaseBlacklist.countDown();
+            String query = takeQuery();
+            assertTrue(query.contains("tag:\"" + MANUAL_NAME + "\""));
+            assertTrue(query.contains("-tag:\"" + AUTOMATIC_NAME + "\""));
+            awaitOnMain("loaded tag results", () -> result.getRecycler().getAdapter().getItemCount() == 1);
+        } finally {
+            releaseBlacklist.countDown();
+            instrumentation.runOnMainSync(result::finishAndRemoveTask);
+            instrumentation.waitForIdleSync();
+        }
+    }
+
     private void prepareFixture() throws ReflectiveOperationException {
+        prepareAccountFixture(chain -> {
+            Request request = chain.request();
+            requests.add(request);
+            if (!request.url().encodedPath().endsWith("/search")) {
+                throw new IOException("Unexpected endpoint in device search test");
+            }
+            return fixtureResponse(request,
+                "{\"num_pages\":1,\"result\":[{\"id\":71,\"media_id\":\"21\",\"tag_ids\":[58001]}]}");
+        });
+        replaceBlacklist(Arrays.asList(tag(MANUAL_ID, MANUAL_NAME), tag(AUTOMATIC_ID, AUTOMATIC_NAME)));
+        assertTrue("Account tag preference and revision must be active", Login.useAccountTag());
+        assertEquals(2, Queries.TagTable.getAllOnlineBlacklisted().size());
+    }
+
+    private void prepareAccountFixture(Interceptor interceptor) throws ReflectiveOperationException {
         Field firstTime = MainActivity.class.getDeclaredField("firstTime");
         firstTime.setAccessible(true);
         // Keep the database open for background work until the isolated process exits.
@@ -119,26 +180,20 @@ public class TagSearchActivityDeliveryTest {
         int noImages = Global.DataUsageType.NONE.ordinal();
         assertTrue(context.getSharedPreferences("Settings", Context.MODE_PRIVATE).edit()
             .putBoolean(context.getString(R.string.preference_key_use_account_tag), true)
+            .putBoolean(context.getString(R.string.key_ignore_tags), true)
             .putInt(context.getString(R.string.key_wifi_usage), noImages)
             .putInt(context.getString(R.string.key_mobile_usage), noImages).commit());
-        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
-            Request request = chain.request();
-            requests.add(request);
-            if (!request.url().encodedPath().endsWith("/search")) {
-                throw new IOException("Unexpected endpoint in device search test");
-            }
-            return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
-                .code(200).message("Fixture").body(ResponseBody.create(
-                    "{\"num_pages\":1,\"result\":[{\"id\":71,\"media_id\":\"21\",\"tag_ids\":[58001]}]}", null))
-                .build();
-        }).build();
+        Global.client = new OkHttpClient.Builder().addInterceptor(interceptor).build();
+        AuthStore.clear(context);
         AuthStore.saveApiKey(context, "tag-search-device-fixture", true);
         Global.initFromShared(context);
         // The isolated runner skips application startup; suppress the unrelated update jobs.
         firstTime.setBoolean(null, false);
-        replaceBlacklist(Arrays.asList(tag(MANUAL_ID, MANUAL_NAME), tag(AUTOMATIC_ID, AUTOMATIC_NAME)));
-        assertTrue("Account tag preference and revision must be active", Login.useAccountTag());
-        assertEquals(2, Queries.TagTable.getAllOnlineBlacklisted().size());
+    }
+
+    private static Response fixtureResponse(Request request, String body) {
+        return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+            .code(200).message("Fixture").body(ResponseBody.create(body, null)).build();
     }
 
     private static Tag tag(int id, String name) {

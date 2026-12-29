@@ -343,6 +343,12 @@ Confirmation feedback survives removal of the source list row.
 language filter and the separate **Use account tag preferences** setting
 still apply.
 
+Live tag browsing waits for the active account's validated blacklist before
+dispatch when account tag preferences are enabled. If the initial sync fails,
+the user can retry or continue this search without account exclusions. Both
+choices keep the selected tag, sort, and page. Saved tag searches replay their
+portable conditions.
+
 Browsing a tag excluded by effective local or account filters stops before
 dispatch and offers Edit this search. The editor keeps portable conditions as
 chips and handles automatic account exclusions through the existing scoped path.
