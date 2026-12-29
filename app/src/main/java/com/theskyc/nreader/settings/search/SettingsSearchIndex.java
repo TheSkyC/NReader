@@ -25,6 +25,20 @@ public final class SettingsSearchIndex {
     private static final Pattern SPELLING_WORD = Pattern.compile("[a-z]{5,32}");
     private static final int CROSS_RANK = 38;
 
+    private static final class Term {
+        final String text;
+        final String latin;
+        final String reading;
+        final boolean pinyin;
+
+        Term(String text) {
+            this.text = text;
+            latin = foldLatinMarks(text);
+            reading = romanize(text);
+            pinyin = reading.length() >= 2 && PINYIN.matcher(reading).matches();
+        }
+    }
+
     public static final class Range {
         public final int start;
         public final int end;
@@ -70,6 +84,10 @@ public final class SettingsSearchIndex {
         final int[] ends;
 
         Text(String text, BreakIterator boundaries) {
+            this(text, boundaries, false);
+        }
+
+        private Text(String text, BreakIterator boundaries, boolean foldAccents) {
             StringBuilder normalized = new StringBuilder();
             List<Integer> starts = new ArrayList<>();
             List<Integer> ends = new ArrayList<>();
@@ -77,6 +95,7 @@ public final class SettingsSearchIndex {
             int start = boundaries.first();
             for (int end = boundaries.next(); end != BreakIterator.DONE; end = boundaries.next()) {
                 String part = normalize(text.substring(start, end));
+                if (foldAccents) part = foldLatinMarks(part);
                 for (int index = 0; index < part.length(); index++) {
                     normalized.append(part.charAt(index));
                     starts.add(start);
@@ -96,12 +115,18 @@ public final class SettingsSearchIndex {
         Range range(int start, int length) {
             return new Range(starts[start], ends[start + length - 1]);
         }
+
+        Text withoutLatinMarks(String displayed, BreakIterator boundaries) {
+            return value.equals(foldLatinMarks(value)) ? this : new Text(displayed, boundaries, true);
+        }
     }
 
     private static final class Document {
         final SettingsSearchCatalog.Entry entry;
         final Text title;
         final Text path;
+        final Text latinTitle;
+        final Text latinPath;
         final String summary;
         final List<String> aliases;
         final List<String> alternateTitles;
@@ -114,6 +139,8 @@ public final class SettingsSearchIndex {
             this.entry = entry;
             title = new Text(entry.title, boundaries);
             path = new Text(entry.path, boundaries);
+            latinTitle = title.withoutLatinMarks(entry.title, boundaries);
+            latinPath = path.withoutLatinMarks(entry.path, boundaries);
             summary = normalize(entry.summary);
             aliases = new ArrayList<>();
             for (String alias : SettingsSearchTerms.aliases(entry.titleResource)) aliases.add(normalize(alias));
@@ -232,14 +259,16 @@ public final class SettingsSearchIndex {
         if (input.length() > MAX_QUERY_LENGTH) return Collections.emptyList();
         String query = WHITESPACE.matcher(normalize(input).trim()).replaceAll(" ");
         if (query.isEmpty()) return Collections.emptyList();
-        String[] words = query.split(" ");
-        String romanized = romanize(query);
-        String[] romanizedWords = new String[words.length];
-        for (int index = 0; index < words.length; index++) romanizedWords[index] = romanize(words[index]);
+        Term full = new Term(query);
+        String[] parts = query.split(" ");
+        Term[] words = new Term[parts.length];
+        for (int index = 0; index < parts.length; index++) {
+            words[index] = parts.length == 1 ? full : new Term(parts[index]);
+        }
         List<Match> matches = new ArrayList<>();
         for (Document document : documents) {
             if (!visible.test(document.entry)) continue;
-            Match match = match(document, query, romanized, words, romanizedWords);
+            Match match = match(document, full, words);
             if (match != null) matches.add(match);
         }
         matches.sort(Comparator.comparingInt((Match match) -> match.rank).thenComparingInt(match -> match.position));
@@ -247,9 +276,10 @@ public final class SettingsSearchIndex {
     }
 
     @Nullable
-    private static Match match(Document document, String query, String romanized, String[] words, String[] romanizedWords) {
-        WordHit direct = titleHit(document, query, romanized);
-        Match multi = words.length > 1 ? matchWords(document, words, romanizedWords) : null;
+    private static Match match(Document document, Term full, Term[] words) {
+        String query = full.text;
+        WordHit direct = titleHit(document, full);
+        Match multi = words.length > 1 ? matchWords(document, words) : null;
         WordHit cross = words.length == 1 && (direct == null || direct.rank >= CROSS_RANK)
             ? cross(document, query) : null;
         WordHit best = better(direct, cross);
@@ -265,7 +295,8 @@ public final class SettingsSearchIndex {
     }
 
     @Nullable
-    private static WordHit titleHit(Document document, String query, String romanized) {
+    private static WordHit titleHit(Document document, Term term) {
+        String query = term.text;
         WordHit best = null;
         int position = document.title.value.indexOf(query);
         if (position >= 0) {
@@ -282,13 +313,22 @@ public final class SettingsSearchIndex {
         }
         if (position < 0 && document.aliases.contains(query)) best = better(best, new WordHit(15, 0, List.of()));
         for (Pronunciation pronunciation : document.pronunciations) {
-            best = better(best, pronunciation.match(query, romanized));
+            best = better(best, pronunciation.match(query, term.reading));
         }
-        if (romanized.length() >= 2 && PINYIN.matcher(romanized).matches()) {
-            best = better(best, pinyinHit(document.titlePinyin, document.title, romanized, 0));
-            best = better(best, pinyinHit(document.alternatePinyin, null, romanized, 3));
+        if (term.pinyin) {
+            best = better(best, pinyinHit(document.titlePinyin, document.title, term.reading, 0));
+            best = better(best, pinyinHit(document.alternatePinyin, null, term.reading, 3));
         }
-        return best;
+        return best != null ? best : latinHit(document.title, document.latinTitle, term);
+    }
+
+    @Nullable
+    private static WordHit latinHit(Text original, Text folded, Term term) {
+        if (original == folded && term.text.equals(term.latin)) return null;
+        int position = folded.value.indexOf(term.latin);
+        if (position < 0) return null;
+        int rank = folded.value.equals(term.latin) ? 40 : position == 0 ? 42 : 44;
+        return new WordHit(rank, position, List.of(folded.range(position, term.latin.length())));
     }
 
     @Nullable
@@ -311,27 +351,25 @@ public final class SettingsSearchIndex {
     }
 
     @Nullable
-    private static Match matchWords(Document document, String[] words, String[] romanizedWords) {
+    private static Match matchWords(Document document, Term[] words) {
         List<Range> titleRanges = new ArrayList<>();
         List<Range> pathRanges = new ArrayList<>();
         int position = 0;
         int rank = 18;
-        for (int index = 0; index < words.length; index++) {
-            String word = words[index];
-            WordHit title = titleHit(document, word, romanizedWords[index]);
+        for (Term word : words) {
+            WordHit title = titleHit(document, word);
             if (title != null) {
                 titleRanges.addAll(title.ranges);
                 rank = Math.max(rank, title.rank >= 30 ? title.rank : 18);
                 position += title.position;
             } else {
-                int pathPosition = document.path.value.indexOf(word);
+                int pathPosition = document.path.value.indexOf(word.text);
                 if (pathPosition >= 0) {
-                    pathRanges.add(document.path.range(pathPosition, word.length()));
+                    pathRanges.add(document.path.range(pathPosition, word.text.length()));
                     position += pathPosition;
                 } else {
-                    String reading = romanizedWords[index];
-                    WordHit path = PINYIN.matcher(reading).matches()
-                        ? pinyinHit(document.pathPinyin, document.path, reading, 0) : null;
+                    WordHit path = word.pinyin ? pinyinHit(document.pathPinyin, document.path, word.reading, 0) : null;
+                    if (path == null) path = latinHit(document.path, document.latinPath, word);
                     if (path == null) return null;
                     pathRanges.addAll(path.ranges);
                     position += path.position;
@@ -427,5 +465,25 @@ public final class SettingsSearchIndex {
         String decomposed = Normalizer.normalize(query, Normalizer.Form.NFD)
             .replace("u\u0308", "v").replace("u:", "v").replace(" ", "").replace("'", "").replace("’", "");
         return MARKS.matcher(decomposed).replaceAll("");
+    }
+
+    private static String foldLatinMarks(String text) {
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
+        StringBuilder folded = null;
+        int base = -1;
+        for (int offset = 0; offset < decomposed.length();) {
+            int codePoint = decomposed.codePointAt(offset);
+            int type = Character.getType(codePoint);
+            boolean mark = type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK
+                || type == Character.ENCLOSING_MARK;
+            if (mark && base >= 0 && Character.UnicodeScript.of(base) == Character.UnicodeScript.LATIN) {
+                if (folded == null) folded = new StringBuilder(decomposed.substring(0, offset));
+            } else {
+                if (!mark) base = codePoint;
+                if (folded != null) folded.appendCodePoint(codePoint);
+            }
+            offset += Character.charCount(codePoint);
+        }
+        return folded == null ? text : Normalizer.normalize(folded, Normalizer.Form.NFC);
     }
 }

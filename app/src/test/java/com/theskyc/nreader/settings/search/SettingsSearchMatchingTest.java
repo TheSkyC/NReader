@@ -85,6 +85,33 @@ public class SettingsSearchMatchingTest {
         assertTrue(search.search("甲丙乙", ignored -> true).isEmpty());
     }
 
+    @Test
+    public void missingLatinAccentsStillHighlightTheOriginalSpelling() {
+        SettingsSearchIndex french = index(Locale.FRANCE);
+        assertEquals(List.of("Proxy réseau"), marked(top(french, "proxy reseau", R.string.proxy_title)));
+        SettingsSearchIndex spanish = index(Locale.forLanguageTag("es-ES"));
+        assertEquals(List.of("Ubicación"), marked(top(spanish, "ubicacion", R.string.folder_location)));
+    }
+
+    @Test
+    public void originalLatinSpellingWinsAndAccentFoldingCanMatchPathWords() {
+        SettingsSearchCatalog.Entry plain = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "plain", null, false, true, 0, 0, "Resume", "", "");
+        SettingsSearchCatalog.Entry accented = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "accented", null, false, true, 0, 0, "Résumé", "Réseau", "");
+        SettingsSearchIndex search = new SettingsSearchIndex(List.of(accented, plain));
+
+        assertEquals(plain, search.search("resume", ignored -> true).get(0).entry);
+        assertEquals(accented, search.search("résumé", ignored -> true).get(0).entry);
+        SettingsSearchIndex.Match both = search.search("reseau resume", ignored -> true).get(0);
+        assertEquals(List.of("Résumé"), marked(both));
+        assertEquals(List.of(new SettingsSearchIndex.Range(0, accented.path.length())), both.pathRanges);
+
+        SettingsSearchCatalog.Entry kana = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "kana", null, false, true, 0, 0, "バラ", "", "");
+        assertTrue(new SettingsSearchIndex(List.of(kana)).search("はら", ignored -> true).isEmpty());
+    }
+
     private static List<String> marked(SettingsSearchIndex.Match match) {
         List<String> parts = new ArrayList<>();
         for (SettingsSearchIndex.Range range : match.titleRanges) {
