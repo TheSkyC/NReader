@@ -43,7 +43,7 @@ public class MultilineToolbarLayoutTest {
         toolbar.setPadding(0, verticalPadding, 0, verticalPadding);
         toolbar.setTitleMarginTop(0);
         toolbar.setTitleMarginBottom(0);
-        toolbar.setTitle(R.string.settings_galleries);
+        toolbar.setTitle("Gallery layout, favorites, and reading history");
         root.addView(toolbar, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View content = new View(context);
@@ -68,7 +68,7 @@ public class MultilineToolbarLayoutTest {
 
         assertNotNull(title);
         assertNotNull(navigation);
-        assertTrue(title.getLayout().getLineCount() > 1);
+        assertTrue("Long toolbar title should wrap", title.getLayout().getLineCount() > 1);
         for (int line = 0; line < title.getLayout().getLineCount(); line++) {
             assertEquals(0, title.getLayout().getEllipsisCount(line));
         }
