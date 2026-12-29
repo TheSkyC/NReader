@@ -130,6 +130,7 @@ public final class SettingsSearchIndex {
         final String summary;
         final List<String> aliases;
         final List<String> alternateTitles;
+        final List<String> spellingWords;
         final List<Pronunciation> pronunciations = new ArrayList<>();
         final List<SettingsSearchPinyin.Run> titlePinyin;
         final List<SettingsSearchPinyin.Run> pathPinyin;
@@ -155,6 +156,12 @@ public final class SettingsSearchIndex {
                     pronunciations.add(new Pronunciation(reading, title, start));
                 }
             }
+            spellingWords = new ArrayList<>(aliases);
+            spellingWords.add(title.value);
+            for (Pronunciation pronunciation : pronunciations) {
+                Collections.addAll(spellingWords, pronunciation.reading.variants);
+            }
+            spellingWords.removeIf(candidate -> !SPELLING_WORD.matcher(candidate).matches());
         }
     }
 
@@ -226,14 +233,9 @@ public final class SettingsSearchIndex {
         String candidate = null;
         SettingsSearchCatalog.Entry destination = null;
         for (Document document : documents) {
-            if (!visible.test(document.entry)) continue;
-            List<String> variants = new ArrayList<>(document.aliases);
-            variants.add(document.title.value);
-            for (Pronunciation pronunciation : document.pronunciations) {
-                Collections.addAll(variants, pronunciation.reading.variants);
-            }
-            for (String variant : variants) {
-                if (!SPELLING_WORD.matcher(variant).matches() || !oneEdit(query, variant)) continue;
+            for (String variant : document.spellingWords) {
+                if (!oneEdit(query, variant)) continue;
+                if (!visible.test(document.entry)) break;
                 if (candidate != null && (!candidate.equals(variant) || destination != document.entry)) return null;
                 candidate = variant;
                 destination = document.entry;
@@ -267,9 +269,8 @@ public final class SettingsSearchIndex {
         }
         List<Match> matches = new ArrayList<>();
         for (Document document : documents) {
-            if (!visible.test(document.entry)) continue;
             Match match = match(document, full, words);
-            if (match != null) matches.add(match);
+            if (match != null && visible.test(document.entry)) matches.add(match);
         }
         matches.sort(Comparator.comparingInt((Match match) -> match.rank).thenComparingInt(match -> match.position));
         return matches;

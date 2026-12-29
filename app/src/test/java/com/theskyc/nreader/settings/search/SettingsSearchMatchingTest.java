@@ -112,6 +112,28 @@ public class SettingsSearchMatchingTest {
         assertTrue(new SettingsSearchIndex(List.of(kana)).search("はら", ignored -> true).isEmpty());
     }
 
+    @Test
+    public void runtimeVisibilityIsCheckedOnlyForMatchingResultsAndCorrections() {
+        SettingsSearchCatalog.Entry reader = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "reader", null, false, true, 0, 0, "Reader", "", "");
+        SettingsSearchCatalog.Entry hidden = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "header", null, false, true, 0, 0, "Header", "", "");
+        SettingsSearchIndex search = new SettingsSearchIndex(List.of(reader, hidden));
+        List<SettingsSearchCatalog.Entry> checked = new ArrayList<>();
+
+        assertEquals(List.of(), search.search("header", entry -> {
+            checked.add(entry);
+            return entry != hidden;
+        }));
+        assertEquals(List.of(hidden), checked);
+        checked.clear();
+        assertEquals("reader", search.suggest("veader", entry -> {
+            checked.add(entry);
+            return entry != hidden;
+        }));
+        assertEquals(List.of(reader, hidden), checked);
+    }
+
     private static List<String> marked(SettingsSearchIndex.Match match) {
         List<String> parts = new ArrayList<>();
         for (SettingsSearchIndex.Range range : match.titleRanges) {
