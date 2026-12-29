@@ -385,6 +385,8 @@ public class SettingsNavigationTest {
             for (String[] section : sections) {
                 PreferenceScreen screen = root.get().fragment.findPreference(section[0]);
                 assertNotNull(screen);
+                assertNotNull(section[0], screen.getIcon());
+                assertEquals(section[0], R.layout.preference_settings_entry, screen.getLayoutResource());
                 if (section[0].equals("settings_screen_about")) {
                     assertEquals("NReader · v" + BuildConfig.VERSION_NAME, screen.getSummary());
                 }
@@ -399,6 +401,7 @@ public class SettingsNavigationTest {
                     Preference preference = child.get().fragment.findPreference(preferenceKey);
                     assertNotNull(section[1], preference);
                     assertEquals(screen.getTitle(), child.get().getSupportActionBar().getTitle());
+                    assertNull(child.get().<Toolbar>findViewById(R.id.toolbar).getLogo());
                     if (section[0].equals("settings_screen_reader")) {
                         assertFalse(((SwitchPreferenceCompat) preference).isChecked());
                     }

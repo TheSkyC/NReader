@@ -5,9 +5,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_reader"
+        android:icon="@drawable/ic_settings_reader"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_reader"
-        android:summary="@string/settings_reader_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_reader_summary">
         <PreferenceCategory
             android:title="@string/settings_turning"
             app:iconSpaceReserved="false">
@@ -109,9 +110,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_galleries"
+        android:icon="@drawable/ic_settings_galleries"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_galleries"
-        android:summary="@string/settings_galleries_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_galleries_summary">
         <PreferenceCategory
             android:title="@string/settings_gallery_display"
             app:iconSpaceReserved="false">
@@ -164,9 +166,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_search"
+        android:icon="@drawable/ic_settings_search"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_search"
-        android:summary="@string/settings_search_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_search_summary">
         <PreferenceCategory
             android:title="@string/search_settings"
             app:iconSpaceReserved="false">
@@ -255,9 +258,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_downloads"
+        android:icon="@drawable/ic_settings_downloads"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_downloads"
-        android:summary="@string/settings_downloads_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_downloads_summary">
         <PreferenceCategory
             android:title="@string/settings_download_behavior"
             app:iconSpaceReserved="false">
@@ -323,9 +327,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_accounts"
+        android:icon="@drawable/ic_settings_accounts"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/accounts_title"
-        android:summary="@string/settings_accounts_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_accounts_summary">
         <Preference
             android:key="@string/preference_key_account_login"
             android:title="@string/accounts_title"
@@ -341,9 +346,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_api"
+        android:icon="@drawable/ic_settings_api"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/api_management_title"
-        android:summary="@string/api_management_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/api_management_summary">
         <Preference android:key="api_source" android:title="@string/api_source_title"
             android:summary="@string/api_source_value" android:selectable="false"
             android:layout="@layout/preference_api_info" app:iconSpaceReserved="false" />
@@ -361,9 +367,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_appearance"
+        android:icon="@drawable/ic_settings_appearance"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_appearance"
-        android:summary="@string/settings_appearance_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_appearance_summary">
         <ListPreference
             android:defaultValue="system"
             android:entries="@array/theme"
@@ -382,9 +389,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_privacy"
+        android:icon="@drawable/ic_settings_privacy"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_privacy"
-        android:summary="@string/settings_privacy_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_privacy_summary">
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/preference_key_secure_window"
@@ -415,9 +423,10 @@
 
     <PreferenceScreen
         android:key="settings_screen_data"
+        android:icon="@drawable/ic_settings_data"
+        android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_data_maintenance"
-        android:summary="@string/settings_data_summary"
-        app:iconSpaceReserved="false">
+        android:summary="@string/settings_data_summary">
         <PreferenceCategory
             android:title="@string/settings_backup"
             app:iconSpaceReserved="false">
@@ -626,8 +635,9 @@
 
     <PreferenceScreen
         android:key="settings_screen_about"
-        android:title="@string/settings_about"
-        app:iconSpaceReserved="false">
+        android:icon="@drawable/ic_settings_about"
+        android:layout="@layout/preference_settings_entry"
+        android:title="@string/settings_about">
         <PreferenceCategory
             android:key="@string/preference_key_update_settings"
             android:title="@string/update_settings"
