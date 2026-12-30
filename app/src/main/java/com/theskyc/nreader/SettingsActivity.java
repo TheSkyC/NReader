@@ -28,6 +28,7 @@ import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
@@ -56,6 +57,7 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
+import com.theskyc.nreader.settings.search.SettingsSearchLoader;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.BufferedReader;
@@ -195,6 +197,12 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         Bundle searchState = savedInstanceState == null ? null : savedInstanceState.getBundle(SEARCH_STATE);
         if (searchState != null || (savedInstanceState == null && getIntent().getBooleanExtra(OPEN_SEARCH, false))) {
             showSettingsSearch(searchState, searchState == null);
+        } else if (settingsType == Type.MAIN && !getIntent().hasExtra(SETTINGS_SCREEN)) {
+            OneShotPreDrawListener.add(toolbar, () -> toolbar.post(() -> {
+                if (!isFinishing() && !isDestroyed() && settingsSearch == null) {
+                    SettingsSearchLoader.prepare(this);
+                }
+            }));
         }
         if (savedInstanceState == null) {
             String target = getIntent().getStringExtra(SETTINGS_TARGET);

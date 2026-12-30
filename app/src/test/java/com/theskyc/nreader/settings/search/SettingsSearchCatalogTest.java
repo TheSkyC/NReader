@@ -16,11 +16,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -65,6 +69,25 @@ public class SettingsSearchCatalogTest {
         assertNotEquals(original.title, translated.title);
         assertEquals(original.id(), translated.id());
         assertEquals(original.screenKey, translated.screenKey);
+    }
+
+    @Test
+    public void loaderReusesTheIndexUntilTheResourceConfigurationChanges() throws Exception {
+        Configuration configuration = new Configuration(context.getResources().getConfiguration());
+        configuration.setLocale(Locale.FRANCE);
+        Context french = context.createConfigurationContext(configuration);
+        CompletableFuture<SettingsSearchLoader.Data> preloaded = SettingsSearchLoader.prepare(french);
+        SettingsSearchLoader.Data frenchData = preloaded.get(10, TimeUnit.SECONDS);
+        assertSame(preloaded, SettingsSearchLoader.prepare(context.createConfigurationContext(configuration)));
+        assertEquals("Proxy réseau", frenchData.index.search("proxy reseau", entry -> true).get(0).entry.title);
+        assertTrue(frenchData.index.search("proxy reseau", entry -> false).isEmpty());
+
+        configuration.setLocale(Locale.SIMPLIFIED_CHINESE);
+        Context chinese = context.createConfigurationContext(configuration);
+        CompletableFuture<SettingsSearchLoader.Data> translated = SettingsSearchLoader.prepare(chinese);
+        assertNotSame(preloaded, translated);
+        assertEquals("使用音量键翻页", translated.get(10, TimeUnit.SECONDS)
+            .index.search("yinlj", entry -> true).get(0).entry.title);
     }
 
     @Test

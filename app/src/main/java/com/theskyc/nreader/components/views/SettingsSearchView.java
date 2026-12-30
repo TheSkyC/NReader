@@ -1,6 +1,5 @@
 package com.theskyc.nreader.components.views;
 
-import android.content.Context;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -15,6 +14,7 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -24,16 +24,14 @@ import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
 import com.theskyc.nreader.settings.search.SettingsSearchHistory;
 import com.theskyc.nreader.settings.search.SettingsSearchIndex;
+import com.theskyc.nreader.settings.search.SettingsSearchLoader;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class SettingsSearchView {
-    private static final ExecutorService INDEX_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final String QUERY = "query";
     private static final String ANCHOR = "anchor";
     private static final String POSITION = "position";
@@ -158,30 +156,22 @@ public final class SettingsSearchView {
 
     public void destroy() {
         open = false;
-        if (loadTask != null) loadTask.cancel(true);
+        if (loadTask != null) loadTask.cancel(false);
     }
 
     private void loadIndex() {
-        Context context = root.getContext();
-        loadTask = INDEX_EXECUTOR.submit(() -> {
-            try {
-                SettingsSearchIndex loaded = SettingsSearchIndex.load(context);
-                SettingsSearchHistory loadedHistory = new SettingsSearchHistory(context);
-                root.post(() -> {
-                    index = loaded;
-                    history = loadedHistory;
-                    loadTask = null;
-                    if (open) render(true);
-                });
-            } catch (RuntimeException error) {
+        loadFailed = false;
+        loadTask = SettingsSearchLoader.prepare(root.getContext()).whenCompleteAsync((data, error) -> {
+            loadTask = null;
+            loadFailed = error != null;
+            if (error == null) {
+                index = data.index;
+                history = data.history;
+            } else {
                 LogUtility.e("Unable to load settings search", error);
-                root.post(() -> {
-                    loadFailed = true;
-                    loadTask = null;
-                    if (open) render(true);
-                });
             }
-        });
+            if (open) render(true);
+        }, ContextCompat.getMainExecutor(root.getContext()));
     }
 
     private void render(boolean restore) {
