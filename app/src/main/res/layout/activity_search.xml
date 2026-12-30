@@ -62,7 +62,7 @@
                     android:layout_height="wrap_content"
                     android:minHeight="56dp"
                     android:text="@string/search"
-                    app:icon="@drawable/ic_search"
+                    app:icon="@drawable/ic_toolbar_search"
                     app:iconGravity="textStart" />
             </LinearLayout>
         </LinearLayout>

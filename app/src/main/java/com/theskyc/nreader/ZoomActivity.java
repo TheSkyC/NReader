@@ -2391,7 +2391,7 @@ public class ZoomActivity extends GeneralActivity {
         autoScrolling = true;
         autoScrollLastFrame = 0;
         autoScrollRemainder = 0f;
-        autoScrollButton.setImageResource(R.drawable.ic_pause);
+        autoScrollButton.setImageResource(R.drawable.ic_toolbar_pause);
         autoScrollButton.setContentDescription(getString(R.string.reader_auto_scroll_stop));
         continuousZoomViewport.setOnAutoScrollTapListener(this::toggleReaderControls);
         setReaderControlsHidden(true);
@@ -2406,7 +2406,7 @@ public class ZoomActivity extends GeneralActivity {
         readerHandler.removeCallbacks(autoScrollTask);
         if (continuousZoomViewport != null) continuousZoomViewport.setOnAutoScrollTapListener(null);
         if (autoScrollButton != null) {
-            autoScrollButton.setImageResource(R.drawable.ic_play);
+            autoScrollButton.setImageResource(R.drawable.ic_toolbar_play);
             autoScrollButton.setContentDescription(getString(R.string.reader_auto_scroll_start));
         }
     }
@@ -2487,7 +2487,7 @@ public class ZoomActivity extends GeneralActivity {
         if (item == null || gallery == null) return;
         boolean bookmarked = gallery.getId() > 0
             && Queries.ResumeTable.pageFromId(gallery.getId()) == readerNavigation.currentPage() + 1;
-        item.setIcon(bookmarked ? R.drawable.ic_bookmark : R.drawable.ic_bookmark_border);
+        item.setIcon(bookmarked ? R.drawable.ic_toolbar_bookmark_fill : R.drawable.ic_nav_bookmark);
     }
 
     private void accumulateVisibleWait(long millis) {

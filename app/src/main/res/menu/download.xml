@@ -10,17 +10,17 @@
         app:showAsAction="always" />
     <item
         android:id="@+id/sort_by_name"
-        android:icon="@drawable/ic_sort"
+        android:icon="@drawable/ic_toolbar_sort"
         android:title="@string/sort_select_type"
         app:showAsAction="ifRoom|collapseActionView" />
     <item
         android:id="@+id/filter_download_state"
-        android:icon="@drawable/ic_filter_list"
+        android:icon="@drawable/ic_nav_filter"
         android:title="@string/filter_download_state"
         app:showAsAction="ifRoom|collapseActionView" />
     <item
         android:id="@+id/filter_personal_state"
-        android:icon="@drawable/ic_filter_list"
+        android:icon="@drawable/ic_nav_filter"
         android:title="@string/filter_personal_state"
         app:showAsAction="never" />
     <item
@@ -29,7 +29,7 @@
         app:showAsAction="ifRoom|collapseActionView" />
     <item
         android:id="@+id/random_favorite"
-        android:icon="@drawable/ic_shuffle"
+        android:icon="@drawable/ic_nav_shuffle"
         android:title="@string/random_manga"
         app:showAsAction="ifRoom|collapseActionView" />
 

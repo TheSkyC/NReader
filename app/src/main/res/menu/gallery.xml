@@ -15,7 +15,7 @@
 
     <item
         android:id="@+id/favorite_manager"
-        android:icon="@drawable/ic_favorite_border"
+        android:icon="@drawable/ic_nav_heart"
         android:orderInCategory="100"
         android:title="@string/toggle_favorite"
         app:showAsAction="ifRoom|collapseActionView" />
@@ -27,19 +27,19 @@
         app:showAsAction="ifRoom|collapseActionView" />
     <item
         android:id="@+id/load_internet"
-        android:icon="@drawable/ic_world"
+        android:icon="@drawable/ic_toolbar_globe"
         android:orderInCategory="500"
         android:title="@string/go_online"
         app:showAsAction="never" />
     <item
         android:id="@+id/related"
-        android:icon="@drawable/ic_burst_mode"
+        android:icon="@drawable/ic_toolbar_layers"
         android:orderInCategory="300"
         android:title="@string/show_related"
         app:showAsAction="ifRoom|collapseActionView" />
     <item
         android:id="@+id/download_gallery"
-        android:icon="@drawable/ic_file"
+        android:icon="@drawable/ic_download_outline"
         android:orderInCategory="400"
         android:title="@string/download_gallery"
         app:showAsAction="ifRoom|collapseActionView" />
@@ -51,7 +51,7 @@
 
     <item
         android:id="@+id/add_online_gallery"
-        android:icon="@drawable/ic_star"
+        android:icon="@drawable/ic_nav_star"
         android:orderInCategory="500"
         android:title="@string/remove_from_online_favorites"
         app:showAsAction="never" />
@@ -62,7 +62,7 @@
         app:showAsAction="never" />
     <item
         android:id="@+id/share"
-        android:icon="@drawable/ic_share"
+        android:icon="@drawable/ic_toolbar_share"
         android:orderInCategory="600"
         android:title="@string/share"
         app:showAsAction="never" />
@@ -73,7 +73,7 @@
         app:showAsAction="never" />
     <item
         android:id="@+id/comments"
-        android:icon="@drawable/ic_chat_bubble"
+        android:icon="@drawable/ic_toolbar_message_circle"
         android:orderInCategory="700"
         android:title="@string/comments"
         app:showAsAction="ifRoom|collapseActionView" />

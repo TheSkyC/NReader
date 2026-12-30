@@ -2320,14 +2320,14 @@ public class SearchActivity extends GeneralActivity {
         MenuItem filterItem = menu.findItem(R.id.view_groups);
         menu.findItem(R.id.search_clear_history).setVisible(adapter.getItemCount() > 0);
         if (filtersVisible) {
-            filterItem.setIcon(R.drawable.ic_close);
+            filterItem.setIcon(R.drawable.ic_toolbar_close);
             filterItem.setTitle(R.string.search_hide_filters);
         } else if (activeFilterCount > 0) {
             filterItem.setIcon(R.drawable.ic_filter_list_active);
             filterItem.setTitle(getString(R.string.search_filter_section_count,
                 getString(R.string.search_show_filters), activeFilterCount));
         } else {
-            filterItem.setIcon(R.drawable.ic_filter_list);
+            filterItem.setIcon(R.drawable.ic_nav_filter);
             filterItem.setTitle(R.string.search_show_filters);
         }
         Utility.tintMenu(this, menu);

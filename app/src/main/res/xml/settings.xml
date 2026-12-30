@@ -172,7 +172,7 @@
 
     <PreferenceScreen
         android:key="settings_screen_search"
-        android:icon="@drawable/ic_settings_search"
+        android:icon="@drawable/ic_toolbar_search"
         android:layout="@layout/preference_settings_entry"
         android:title="@string/settings_search"
         android:summary="@string/settings_search_summary">

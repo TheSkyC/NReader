@@ -87,6 +87,12 @@ VectorDrawable resources for reader controls and settings.
 Icons: shuffle, heart, star, hash, filter, bookmark, clock, settings,
 and chevron-right, converted to Android VectorDrawable resources for the
 navigation drawer.
+Icons: globe, layers, message-circle, and share-2, converted to Android
+VectorDrawable resources for gallery and toolbar actions. The filled heart
+and star states reuse the corresponding Feather paths.
+Icons: chevron-left, pause, play, rotate-cw, save, trash-2, and x,
+converted to Android VectorDrawable resources for reader, search, and
+download controls. The filled reader bookmark reuses the Feather bookmark path.
 
 The MIT License (MIT)
 
@@ -114,6 +120,8 @@ Third-party icons: Bootstrap Icons
 https://github.com/twbs/icons
 Icons: battery-charging, battery-low, battery-half, and battery-full,
 converted to Android VectorDrawable resources for reader status.
+Icons: file-earmark-pdf, file-earmark-zip, and ui-checks, converted to Android
+VectorDrawable resources for download selection actions.
 
 The MIT License (MIT)
 

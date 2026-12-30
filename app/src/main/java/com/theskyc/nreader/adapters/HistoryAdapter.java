@@ -64,7 +64,8 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         SearchHistoryEntry historyEntry = history.get(position);
         holder.text.setText(getTitle(historyEntry));
-        holder.icon.setImageResource(historyEntry.isAdvanced() ? R.drawable.ic_filter_list : R.drawable.ic_search);
+        holder.icon.setImageResource(historyEntry.isAdvanced()
+            ? R.drawable.ic_nav_filter : R.drawable.ic_toolbar_search);
         holder.icon.setContentDescription(context.getString(historyEntry.isAdvanced()
             ? R.string.search_filters_title : R.string.search));
         List<String> conditions = createSummaryParts(holder.summary, historyEntry);

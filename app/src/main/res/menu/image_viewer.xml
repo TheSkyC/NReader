@@ -2,12 +2,12 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:id="@+id/viewer_save"
-        android:icon="@drawable/ic_save"
+        android:icon="@drawable/ic_toolbar_save"
         android:title="@string/viewer_save_image"
         app:iconTint="@color/viewer_action_tint"
         app:showAsAction="ifRoom" />
     <item android:id="@+id/viewer_share"
-        android:icon="@drawable/ic_share"
+        android:icon="@drawable/ic_toolbar_share"
         android:title="@string/viewer_share_image"
         app:iconTint="@color/viewer_action_tint"
         app:showAsAction="ifRoom" />

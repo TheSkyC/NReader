@@ -1305,7 +1305,7 @@ public class GalleryActivity extends BaseActivity {
         boolean onlineFavorite = !isLocal && Boolean.TRUE.equals(onlineFavoriteState);
         MenuItem item = menu.findItem(R.id.add_online_gallery);
 
-        item.setIcon(onlineFavorite ? R.drawable.ic_star : R.drawable.ic_star_border);
+        item.setIcon(onlineFavorite ? R.drawable.ic_toolbar_star_fill : R.drawable.ic_nav_star);
 
         if (onlineFavoriteState == null) item.setTitle(R.string.toggle_online_favorite);
         else if (onlineFavorite) item.setTitle(R.string.remove_from_online_favorites);
@@ -1317,7 +1317,7 @@ public class GalleryActivity extends BaseActivity {
         getMenuInflater().inflate(R.menu.gallery, menu);
         isLocalFavorite = Favorites.isFavorite(gallery);
 
-        menu.findItem(R.id.favorite_manager).setIcon(isLocalFavorite ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
+        menu.findItem(R.id.favorite_manager).setIcon(isLocalFavorite ? R.drawable.ic_toolbar_heart_fill : R.drawable.ic_nav_heart);
         menuItemsVisible(menu);
         menu.findItem(R.id.continue_reading).setVisible(detailReady && automaticPosition != null);
         menu.findItem(R.id.manual_bookmark).setVisible(detailReady && Queries.ResumeTable.pageFromId(gallery.getId()) > 0);
@@ -1415,7 +1415,7 @@ public class GalleryActivity extends BaseActivity {
                 Favorites.addFavorite((Gallery) gallery);
             }
             isLocalFavorite = !isLocalFavorite;
-            item.setIcon(isLocalFavorite ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
+            item.setIcon(isLocalFavorite ? R.drawable.ic_toolbar_heart_fill : R.drawable.ic_nav_heart);
             Global.setTint(this, item.getIcon());
         } else if (id == android.R.id.home) {
             getOnBackPressedDispatcher().onBackPressed();

@@ -28,7 +28,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/prev"
                 app:tint="?attr/colorOnSurface"
-                app:srcCompat="@drawable/ic_arrow_back" />
+                app:srcCompat="@drawable/ic_toolbar_chevron_start" />
 
             <TextView
                 android:id="@+id/pages"
@@ -62,7 +62,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/next"
                 app:tint="?attr/colorOnSurface"
-                app:srcCompat="@drawable/ic_arrow_forward" />
+                app:srcCompat="@drawable/ic_nav_chevron_end" />
 
         </LinearLayout>
 
@@ -95,7 +95,7 @@
                 android:contentDescription="@string/reader_auto_scroll_start"
                 android:visibility="gone"
                 app:tint="?attr/colorOnSurface"
-                app:srcCompat="@drawable/ic_play" />
+                app:srcCompat="@drawable/ic_toolbar_play" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/reader_settings"
