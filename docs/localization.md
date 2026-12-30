@@ -33,6 +33,14 @@ coverage measurements, and validation limits.
   breaks inside strings to approximate Android runtime line breaks.
 - New or revised upstream-derived resource files retain a modification notice.
 
+## Settings search
+
+Search indexes the active locale's settings titles and both Chinese title
+variants. Keep settings search aliases in `SettingsSearchTerms.java`. Use
+common queries that fill gaps in those titles, and include enough context to
+distinguish similar entries, such as clearing a cache and changing its limit.
+Only use aliases for capabilities the setting actually controls.
+
 ## Meaning and tone
 
 - Distinguish app unlocking from website account sign-in. Unlocking supports

@@ -74,6 +74,78 @@ public class SettingsSearchMatchingTest {
     }
 
     @Test
+    public void commonAliasesKeepExistingQueriesAndResolveAcrossDisplayLocales() {
+        SettingsSearchIndex english = index(Locale.ENGLISH);
+        assertFirst(english, "night mode", R.string.change_theme);
+        assertFirst(english, "ダークモード", R.string.change_theme);
+        assertFirst(english, "volume buttons", R.string.volume_change_setting);
+        assertFirst(english, "screen timeout", R.string.disable_lock_title);
+        assertFirst(english, "zoom level", R.string.default_zoom);
+        assertFirst(english, "http proxy", R.string.proxy_title);
+        assertFirst(english, "app lock", R.string.use_device_credentials);
+        assertFirst(english, "窄屏列数", R.string.list_compact_columns);
+        assertFirst(english, "封存下載", R.string.settings_download_default_method);
+
+        SettingsSearchIndex traditional = index(Locale.TRADITIONAL_CHINESE);
+        assertFirst(traditional, "amoled", R.string.change_theme);
+        assertFirst(traditional, "ピンチズーム", R.string.zoom_one_column);
+        assertFirst(traditional, "设备验证解锁", R.string.use_device_credentials);
+    }
+
+    @Test
+    public void aboutQueriesOpenTheAboutScreenAcrossDisplayLocales() {
+        for (Locale locale : List.of(Locale.SIMPLIFIED_CHINESE, Locale.FRANCE)) {
+            SettingsSearchIndex search = index(locale);
+            for (String query : List.of("about", "关于", "關於", "about nreader", "app version", "应用版本")) {
+                List<SettingsSearchIndex.Match> matches = search.search(query, entry -> entry.initiallyVisible);
+                assertFalse(query, matches.isEmpty());
+                assertEquals(query, "settings_screen_about", matches.get(0).entry.key);
+                assertTrue(query, matches.get(0).entry.opensScreen);
+            }
+            assertTrue(search.search("版本", entry -> entry.initiallyVisible).stream()
+                .anyMatch(match -> match.entry.key.equals("settings_screen_about")));
+            assertFirst(search, "open source", R.string.app_name);
+        }
+    }
+
+    @Test
+    public void commonEnglishSectionNamesWorkWithChineseTitles() {
+        SettingsSearchIndex search = index(Locale.SIMPLIFIED_CHINESE);
+        assertFirst(search, "appearance", R.string.settings_appearance);
+        assertFirst(search, "theme", R.string.change_theme);
+        assertFirst(search, "language", R.string.change_language);
+        assertFirst(search, "reader", R.string.settings_reader);
+        assertFirst(search, "downloads", R.string.settings_downloads);
+        assertFirst(search, "privacy", R.string.settings_privacy);
+        assertFirst(search, "backup", R.string.settings_backup);
+        assertFirst(search, "notifications", R.string.settings_notifications);
+        assertFirst(search, "下载通知", R.string.notification_permission_title);
+    }
+
+    @Test
+    public void cacheAliasesDistinguishLimitsCapacityUsageAndCleanup() {
+        SettingsSearchIndex search = index(Locale.SIMPLIFIED_CHINESE);
+        assertFirst(search, "收藏状态上限", R.string.title_online_favorite_state_limit);
+        assertFirst(search, "收藏页数上限", R.string.title_online_favorite_page_limit);
+        assertFirst(search, "收藏缓存容量", R.string.title_online_favorite_page_quota);
+        assertFirst(search, "搜索缓存容量", R.string.title_search_page_quota);
+        assertFirst(search, "详情缓存占用", R.string.title_gallery_detail_usage);
+        assertFirst(search, "清除搜索缓存", R.string.clear_search_pages);
+    }
+
+    @Test
+    public void specificApiAndProxyAliasesAvoidUnrelatedMatches() {
+        SettingsSearchIndex search = index(Locale.ENGLISH);
+        assertFirst(search, "API 状态", R.string.api_status_title);
+        assertFirst(search, "api check history", R.string.api_history_title);
+        List<SettingsSearchIndex.Match> statusMatches = search.search("状态", entry ->
+            entry.titleResource == R.string.manage_statuses || entry.titleResource == R.string.api_status_title);
+        assertEquals(R.string.manage_statuses, statusMatches.get(0).entry.titleResource);
+        assertFalse(search.search("socks5", entry -> entry.initiallyVisible).stream()
+            .anyMatch(match -> match.entry.titleResource == R.string.proxy_title));
+    }
+
+    @Test
     public void orderedGapsFindTheShortestValidMatchAcrossRepeatedCharacters() {
         SettingsSearchCatalog.Entry entry = new SettingsSearchCatalog.Entry(
             SettingsSearchCatalog.Source.MAIN, "repeated", null, false, true, 0, 0, "甲乙一乙二三丙", "", "");
@@ -146,6 +218,12 @@ public class SettingsSearchMatchingTest {
             parts.add(match.entry.title.substring(range.start, range.end));
         }
         return parts;
+    }
+
+    private static void assertFirst(SettingsSearchIndex search, String query, int titleResource) {
+        List<SettingsSearchIndex.Match> matches = search.search(query, entry -> entry.initiallyVisible);
+        assertFalse("No results for " + query, matches.isEmpty());
+        assertEquals(query, titleResource, matches.get(0).entry.titleResource);
     }
 
     private static SettingsSearchIndex.Match top(SettingsSearchIndex search, String query, int titleResource) {
