@@ -419,6 +419,9 @@
     <string name="update_checking">Güncellemeler denetleniyor…</string>
     <string name="update_up_to_date">En güncel sürümdesiniz</string>
     <string name="update_available">Güncelleme mevcut</string>
+    <string name="drawer_update_available">New version</string>
+    <string name="drawer_update_downloading">Downloading</string>
+    <string name="drawer_update_ready">Ready to install</string>
     <string name="update_release_notes_title">Yenilikler</string>
     <string name="update_view">Güncellemeyi görüntüle</string>
     <string name="update_downloading">Güncelleme indiriliyor…</string>
