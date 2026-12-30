@@ -916,6 +916,10 @@
     <string name="proxy_effective_summary">Les nouvelles requêtes utilisent ce paramètre. Les requêtes en cours peuvent terminer avec l’ancienne route.</string>
     <string name="proxy_save_failed">Impossible d’enregistrer les paramètres du proxy. La configuration précédente reste active.</string>
     <string name="search_current_conditions">Critères de recherche</string>
+    <string name="search_exact_tags">Exact tag matching</string>
+    <string name="search_exact_tags_show_help">Show exact tag matching help</string>
+    <string name="search_exact_tags_hide_help">Hide exact tag matching help</string>
+    <string name="search_exact_tags_help">Matches the tags you select and distinguishes tags that share a name. Keywords and custom terms still match by text.</string>
     <string name="search_editor_reset">Effacer</string>
     <string name="search_editor_options">Filtres et tri</string>
     <string name="search_editor_sort">Ordre de tri</string>
