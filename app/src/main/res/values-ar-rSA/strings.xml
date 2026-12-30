@@ -926,6 +926,10 @@
     <string name="restore_snapshot_less_than_day">أُنشئت اللقطة قبل أقل من يوم</string>
     <string name="restore_snapshot_checking">جارٍ فحص لقطة الاستعادة…</string>
     <string name="search_current_conditions">شروط البحث</string>
+    <string name="search_exact_tags">مطابقة الوسوم بدقة</string>
+    <string name="search_exact_tags_show_help">إظهار شرح المطابقة الدقيقة للوسوم</string>
+    <string name="search_exact_tags_hide_help">إخفاء شرح المطابقة الدقيقة للوسوم</string>
+    <string name="search_exact_tags_help">عند التفعيل، تُطابق الوسوم التي اخترتها حتى إن تشابهت أسماؤها. تظل الكلمات المفتاحية والمصطلحات المخصصة تُطابق بالنص.</string>
     <string name="search_editor_reset">مسح</string>
     <string name="search_editor_options">التصفية والترتيب</string>
     <string name="search_editor_sort">ترتيب النتائج</string>

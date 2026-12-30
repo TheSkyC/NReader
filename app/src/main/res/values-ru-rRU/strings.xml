@@ -920,6 +920,10 @@
     <string name="restore_snapshot_less_than_day">Снимок создан менее суток назад</string>
     <string name="restore_snapshot_checking">Проверка снимка для восстановления…</string>
     <string name="search_current_conditions">Условия поиска</string>
+    <string name="search_exact_tags">Точное соответствие тегам</string>
+    <string name="search_exact_tags_show_help">Показать справку о точном соответствии тегам</string>
+    <string name="search_exact_tags_hide_help">Скрыть справку о точном соответствии тегам</string>
+    <string name="search_exact_tags_help">Учитывает выбранные теги и различает теги с одинаковым названием. Ключевые слова и пользовательские термины по-прежнему ищутся по тексту.</string>
     <string name="search_editor_reset">Очистить</string>
     <string name="search_editor_options">Фильтры и сортировка</string>
     <string name="search_editor_sort">Порядок сортировки</string>

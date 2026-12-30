@@ -914,6 +914,10 @@
     <string name="restore_snapshot_less_than_day">Cópia de restauração criada há menos de um dia</string>
     <string name="restore_snapshot_checking">Verificando a cópia para restauração…</string>
     <string name="search_current_conditions">Critérios de pesquisa</string>
+    <string name="search_exact_tags">Correspondência exata de tags</string>
+    <string name="search_exact_tags_show_help">Mostrar ajuda sobre a correspondência exata de tags</string>
+    <string name="search_exact_tags_hide_help">Ocultar ajuda sobre a correspondência exata de tags</string>
+    <string name="search_exact_tags_help">Usa as tags selecionadas e distingue tags com o mesmo nome. Palavras-chave e termos personalizados continuam sendo pesquisados por texto.</string>
     <string name="search_editor_reset">Limpar</string>
     <string name="search_editor_options">Filtros e ordenação</string>
     <string name="search_editor_sort">Ordem dos resultados</string>

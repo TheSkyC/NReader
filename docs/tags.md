@@ -385,7 +385,12 @@ excludes the browsed tag, the editor opens its condition selector so the user ca
 resolve the conflict explicitly.
 
 The search editor shows explicit conditions separately from automatically
-applied rules and suggestions. When reopening a search, the editor shows its
+applied rules and suggestions. The exact matching switch appears below the
+selected conditions when at least one explicit tag has a site ID. New drafts
+start from the global strict matching preference, which defaults to off.
+Clearing the search conditions returns the switch to that preference. Reopening
+a saved search restores its explicit matching choice. Help expands inline below
+the switch without changing the draft. When reopening a search, the editor shows its
 carried-over conditions before the background tag lookup finishes. Suggestions
 load for the current category and are reused when switching back to it in the
 same editor. Custom suggestions appear first in their category and count

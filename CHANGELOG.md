@@ -16,6 +16,8 @@
   into the menu.
 - Browse the exact tag from cover credits, gallery details, and the tag
   directory. Keep the selection when editing a search or reopening a bookmark.
+- Match multiple selected tags by ID in advanced search and keep the matching
+  mode in search history, bookmarks, and saved searches.
 - Use 作品 consistently for galleries in Simplified and Traditional Chinese.
 
 ## 1.0.0-beta.11 — 2026-12-27

@@ -914,6 +914,10 @@
     <string name="restore_snapshot_less_than_day">Instantánea creada hace menos de un día</string>
     <string name="restore_snapshot_checking">Comprobando instantánea de restauración…</string>
     <string name="search_current_conditions">Criterios de búsqueda</string>
+    <string name="search_exact_tags">Coincidencia exacta de etiquetas</string>
+    <string name="search_exact_tags_show_help">Mostrar ayuda sobre la coincidencia exacta de etiquetas</string>
+    <string name="search_exact_tags_hide_help">Ocultar ayuda sobre la coincidencia exacta de etiquetas</string>
+    <string name="search_exact_tags_help">Usa las etiquetas seleccionadas y distingue las que tienen el mismo nombre. Las palabras clave y los términos personalizados se siguen buscando por texto.</string>
     <string name="search_editor_reset">Borrar</string>
     <string name="search_editor_options">Filtros y orden</string>
     <string name="search_editor_sort">Orden de los resultados</string>

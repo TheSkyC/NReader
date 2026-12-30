@@ -913,6 +913,10 @@
     <string name="restore_snapshot_unavailable">暂无可用的近期恢复快照。</string>
     <string name="restore_snapshot_less_than_day">快照创建至今未满一天</string>
     <string name="search_current_conditions">搜索条件</string>
+    <string name="search_exact_tags">精确匹配标签</string>
+    <string name="search_exact_tags_show_help">显示精确匹配标签说明</string>
+    <string name="search_exact_tags_hide_help">收起精确匹配标签说明</string>
+    <string name="search_exact_tags_help">开启后，按所选标签匹配，可区分同名标签。关键词和自定义词仍按文本匹配。</string>
     <string name="search_editor_reset">清除</string>
     <string name="search_editor_options">筛选与排序</string>
     <string name="search_editor_sort">排序方式</string>

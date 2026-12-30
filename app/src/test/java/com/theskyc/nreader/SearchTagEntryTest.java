@@ -21,6 +21,7 @@ import androidx.appcompat.widget.AppCompatAutoCompleteTextView;
 import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.SortType;
+import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -33,6 +34,7 @@ import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.settings.TagV2;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.search.SearchView;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.textfield.TextInputLayout;
@@ -149,6 +151,8 @@ public class SearchTagEntryTest {
                     controller.recreate();
                     SearchActivity activity = controller.get();
                     await(() -> activity.findViewById(R.id.search_submit).isEnabled());
+                    MaterialSwitch matching = activity.findViewById(R.id.search_exact_tag_switch);
+                    assertTrue(matching.isChecked());
                     ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
                     Chip chip = (Chip) selected.getChildAt(0);
                     assertTrue(chip.getText().toString().contains(artist.getName()));
@@ -161,6 +165,51 @@ public class SearchTagEntryTest {
                     assertEquals("fixture keyword", launched.getStringExtra(app.getPackageName() + ".QUERY"));
                     assertEquals(remove ? 1 : 2, launched.getParcelableArrayListExtra(app.getPackageName() + ".TAGS").size());
                 }
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
+    @Test public void exactTagSwitchKeepsHelpAndOverrideSeparateAcrossRecreation() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        app.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(app.getString(R.string.preference_key_exact_title_match), true).commit();
+        Global.initFromShared(app);
+        Tag siteTag = new Tag("selected artist", 0, 501001, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag custom = new Tag("custom", 0, SpecialTagIds.INVALID_ID, TagType.TAG, TagStatus.AVOIDED);
+        ArrayList<Tag> tags = new ArrayList<>(java.util.Arrays.asList(siteTag, custom));
+        Intent editor = SearchActivity.editorIntent(app, "fixture", tags, null, SortType.RECENT_ALL_TIME, false);
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, editor).setup()) {
+                SearchActivity first = controller.get();
+                MaterialSwitch toggle = first.findViewById(R.id.search_exact_tag_switch);
+                assertEquals(View.VISIBLE, first.findViewById(R.id.search_exact_tag_options).getVisibility());
+                assertEquals(View.GONE, first.findViewById(R.id.search_exact_tag_help).getVisibility());
+                assertTrue(toggle.isChecked());
+                first.findViewById(R.id.search_exact_tag_info).performClick();
+                assertTrue(toggle.isChecked());
+                assertEquals(View.VISIBLE, first.findViewById(R.id.search_exact_tag_help).getVisibility());
+                first.findViewById(R.id.search_exact_tag_label).performClick();
+                assertFalse(toggle.isChecked());
+
+                controller.recreate();
+                SearchActivity restored = controller.get();
+                MaterialSwitch restoredToggle = restored.findViewById(R.id.search_exact_tag_switch);
+                assertFalse(restoredToggle.isChecked());
+                assertEquals(View.VISIBLE, restored.findViewById(R.id.search_exact_tag_help).getVisibility());
+                await(() -> restored.findViewById(R.id.search_submit).isEnabled());
+                assertTrue(restored.findViewById(R.id.search_submit).performClick());
+                Intent launched = Shadows.shadowOf(restored).getNextStartedActivity();
+                assertEquals(Boolean.FALSE, SearchActivity.getExactTagMatching(launched, app.getPackageName()));
+                assertTrue(Global.isExactTagMatch());
+            }
+            tags.remove(siteTag);
+            Intent customOnly = SearchActivity.editorIntent(app, "fixture", tags, null, SortType.RECENT_ALL_TIME, false);
+            try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, customOnly).setup()) {
+                assertEquals(View.GONE, controller.get().findViewById(R.id.search_exact_tag_options).getVisibility());
             }
         } finally {
             Queries.setDb(null);

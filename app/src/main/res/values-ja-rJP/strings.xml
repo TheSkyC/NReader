@@ -911,6 +911,10 @@
     <string name="restore_snapshot_less_than_day">スナップショットの作成から1日未満</string>
     <string name="restore_snapshot_checking">復元スナップショットを確認中…</string>
     <string name="search_current_conditions">検索条件</string>
+    <string name="search_exact_tags">タグの完全一致</string>
+    <string name="search_exact_tags_show_help">タグの完全一致の説明を表示</string>
+    <string name="search_exact_tags_hide_help">タグの完全一致の説明を閉じる</string>
+    <string name="search_exact_tags_help">選択したタグで絞り込み、同じ名前のタグも区別します。キーワードとカスタム語句は引き続きテキストとして検索します。</string>
     <string name="search_editor_reset">クリア</string>
     <string name="search_editor_options">絞り込みと並び替え</string>
     <string name="search_editor_sort">並び順</string>

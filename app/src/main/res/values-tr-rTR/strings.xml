@@ -914,6 +914,10 @@
     <string name="restore_snapshot_less_than_day">Anlık görüntü bir günden kısa süre önce oluşturuldu</string>
     <string name="restore_snapshot_checking">Geri yükleme görüntüsü kontrol ediliyor…</string>
     <string name="search_current_conditions">Arama koşulları</string>
+    <string name="search_exact_tags">Tam etiket eşleşmesi</string>
+    <string name="search_exact_tags_show_help">Tam etiket eşleşmesi yardımını göster</string>
+    <string name="search_exact_tags_hide_help">Tam etiket eşleşmesi yardımını gizle</string>
+    <string name="search_exact_tags_help">Seçili etiketleri eşleştirir ve aynı adlı etiketleri ayırt eder. Anahtar kelimeler ve özel terimler metin olarak eşleştirilmeye devam eder.</string>
     <string name="search_editor_reset">Temizle</string>
     <string name="search_editor_options">Filtreler ve sıralama</string>
     <string name="search_editor_sort">Sıralama düzeni</string>

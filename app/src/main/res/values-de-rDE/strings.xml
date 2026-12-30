@@ -914,6 +914,10 @@
     <string name="restore_snapshot_less_than_day">Schnappschuss vor weniger als einem Tag erstellt</string>
     <string name="restore_snapshot_checking">Wiederherstellungsschnappschuss wird geprüft…</string>
     <string name="search_current_conditions">Suchkriterien</string>
+    <string name="search_exact_tags">Exakter Tag-Abgleich</string>
+    <string name="search_exact_tags_show_help">Hilfe zum exakten Tag-Abgleich anzeigen</string>
+    <string name="search_exact_tags_hide_help">Hilfe zum exakten Tag-Abgleich ausblenden</string>
+    <string name="search_exact_tags_help">Gleicht die ausgewählten Tags ab und unterscheidet gleichnamige Tags. Suchbegriffe und benutzerdefinierte Begriffe werden weiterhin als Text abgeglichen.</string>
     <string name="search_editor_reset">Leeren</string>
     <string name="search_editor_options">Filter und Sortierung</string>
     <string name="search_editor_sort">Sortierung</string>

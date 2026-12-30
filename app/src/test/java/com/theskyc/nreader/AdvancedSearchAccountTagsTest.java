@@ -84,6 +84,7 @@ public class AdvancedSearchAccountTagsTest {
     private static final int AUTOMATIC_ID = 58002;
     private final List<String> queries = Collections.synchronizedList(new ArrayList<>());
     private final List<String> paths = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> requestedTagIds = Collections.synchronizedList(new ArrayList<>());
     private Application app;
     private DatabaseHelper database;
     private OkHttpClient previousClient;
@@ -114,9 +115,11 @@ public class AdvancedSearchAccountTagsTest {
             new Tag("automatic selection", 1, AUTOMATIC_ID, TagType.TAG, TagStatus.DEFAULT)));
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
             HttpUrl url = chain.request().url();
-            if (!url.encodedPath().endsWith("/search") && !url.encodedPath().endsWith("/galleries"))
+            if (!url.encodedPath().endsWith("/search") && !url.encodedPath().endsWith("/galleries")
+                && !url.encodedPath().endsWith("/galleries/tagged"))
                 throw new IOException("Unexpected endpoint");
             paths.add(url.encodedPath());
+            requestedTagIds.add(url.queryParameter("tag_id"));
             String query = url.queryParameter("query");
             queries.add(query == null ? "" : query);
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -407,8 +410,9 @@ public class AdvancedSearchAccountTagsTest {
             }
             int expectedQueries = confirmBeforeRecreation ? 3 : 2;
             assertEquals(expectedQueries, queries.size());
-            assertTrue(queries.get(expectedQueries - 1).contains("tag:\"manual selection\""));
-            assertFalse(queries.get(expectedQueries - 1).contains("automatic selection"));
+            assertEquals("/api/v2/galleries/tagged", paths.get(expectedQueries - 1));
+            assertEquals(Integer.toString(MANUAL_ID), requestedTagIds.get(expectedQueries - 1));
+            assertEquals("", queries.get(expectedQueries - 1));
             assertEquals("manual selection", recreated.getSupportActionBar().getTitle().toString());
         }
     }

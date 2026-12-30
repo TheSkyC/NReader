@@ -1437,7 +1437,8 @@ public class MainActivity extends BaseActivity
             return;
         }
         int exactTagId = intent.getIntExtra(packageName + SearchActivity.EXACT_TAG_ID_EXTRA, 0);
-        if (exactTagId > 0 || !tryOpenId(query)) createSearchInspector(intent, packageName, query);
+        if (exactTagId > 0 || SearchActivity.getExactTagMatching(intent, packageName) != null
+            || !tryOpenId(query)) createSearchInspector(intent, packageName, query);
     }
 
     private void createSearchInspector(Intent intent, String packageName, String query) {
@@ -1471,9 +1472,12 @@ public class MainActivity extends BaseActivity
             IBinder handoff = expectsAccountTags
                 ? intent.getExtras().getBinder(packageName + SearchActivity.ACCOUNT_TAGS_EXTRA) : null;
             AccountSearchTags accountTags = handoff instanceof AccountSearchTags ? (AccountSearchTags) handoff : null;
+            int[] localRuleIds = intent.getIntArrayExtra(packageName + SearchActivity.LOCAL_RULE_IDS_EXTRA);
             inspector = InspectorV3.submittedSearchInspector(this, query, tags, sort, ranges,
                 resetDataset, expectsAccountTags, accountTags,
-                intent.getIntExtra(packageName + SearchActivity.EXACT_TAG_ID_EXTRA, 0));
+                intent.getIntExtra(packageName + SearchActivity.EXACT_TAG_ID_EXTRA, 0),
+                SearchActivity.getExactTagMatching(intent, packageName),
+                localRuleIds == null ? new int[0] : localRuleIds);
         } else {
             inspector = InspectorV3.searchInspector(this, query, tags, 1, sort, ranges, resetDataset);
         }
@@ -1851,7 +1855,8 @@ public class MainActivity extends BaseActivity
                 String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
                 i.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
                 String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
-                i.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
+                i.putExtra(localIdsExtra, inspector.getLocalSearchRuleIds());
+                SearchActivity.putExactTagMatching(i, getPackageName(), inspector.getExactTagMatching());
             } else if (modeType == ModeType.TAG && inspector != null && InspectorV3.isSiteQueryTag(browsedTag)) {
                 startActivity(tagSearchEditorIntent(inspector));
                 return true;
@@ -1903,10 +1908,11 @@ public class MainActivity extends BaseActivity
         Intent editor = SearchActivity.editorIntent(this, request.getSearchQuery(), tags,
             request.getSearchRanges(), request.getSortType(), useAccountRules);
         editor.putExtra(getPackageName() + SearchActivity.EXACT_TAG_ID_EXTRA, tag.getId());
+        SearchActivity.putExactTagMatching(editor, getPackageName(), request.getExactTagMatching());
         String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
         String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
         editor.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
-        editor.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
+        editor.putExtra(localIdsExtra, request.getLocalSearchRuleIds());
         if (hasConflict) editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, tag);
         else editor.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
         return editor;
@@ -1915,14 +1921,8 @@ public class MainActivity extends BaseActivity
     private void saveSearchPlan() {
         if (!canSaveSearchPlan()) return;
         InspectorV3 portable = inspector.withoutAccountTags();
-        Uri url = Uri.parse(portable.getSearchEquivalentUrl());
-        String query = url.getQueryParameter("query");
-        if (query == null) query = url.getQueryParameter("q");
-        String sort = url.getQueryParameter("sort");
         ContentValues values = new ContentValues();
-        values.put("query", query == null ? "" : query);
-        values.put("sort", sort == null ? "" : sort);
-        values.put("page", portable.getPage());
+        SearchPlanStore.setPortableSearch(values, portable);
         values.put("pinned", 0);
         View nameInput = LayoutInflater.from(this).inflate(R.layout.search_plan_name_input, null, false);
         EditText name = nameInput.findViewById(R.id.plan_name);

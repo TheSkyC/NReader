@@ -913,6 +913,10 @@
     <string name="restore_snapshot_unavailable">沒有可用的近期還原快照。</string>
     <string name="restore_snapshot_less_than_day">快照建立至今未滿一天</string>
     <string name="search_current_conditions">搜尋條件</string>
+    <string name="search_exact_tags">精確比對標籤</string>
+    <string name="search_exact_tags_show_help">顯示精確比對標籤說明</string>
+    <string name="search_exact_tags_hide_help">收合精確比對標籤說明</string>
+    <string name="search_exact_tags_help">開啟後，依所選標籤比對，可區分同名標籤。關鍵字與自訂詞仍按文字比對。</string>
     <string name="search_editor_reset">清除</string>
     <string name="search_editor_options">篩選與排序</string>
     <string name="search_editor_sort">排序方式</string>
