@@ -1,6 +1,7 @@
 package com.theskyc.nreader.api;
 
 import android.app.Application;
+import android.os.Parcel;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.DatabaseHelper;
@@ -23,6 +24,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -213,6 +215,76 @@ public class SearchPageCacheFlowTest {
         run(cached);
         assertEquals(Collections.singletonList(3), cache);
         assertEquals(4, cached.getPageCount());
+    }
+
+    @Test
+    public void exactAdvancedSearchChecksEveryIdOnNetworkAndCacheWithoutNameExclusion() throws Exception {
+        Tag first = new Tag("same", 3, 7101, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag second = new Tag("same", 3, 7102, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag excluded = new Tag("same", 3, 7103, TagType.ARTIST, TagStatus.AVOIDED);
+        Tag localRule = new Tag("rule", 3, 7104, TagType.TAG, TagStatus.AVOIDED);
+        Tag custom = new Tag("custom", 0, SpecialTagIds.INVALID_ID, TagType.TAG, TagStatus.AVOIDED);
+        List<Integer> cached = new ArrayList<>();
+        InspectorV3 exact = InspectorV3.submittedSearchInspector(context, "fixture keyword",
+            Arrays.asList(first, second, excluded, localRule, custom), SortType.RECENT_ALL_TIME, null,
+            new InspectorV3.DefaultInspectorResponse() {
+                @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
+                    for (GenericGallery gallery : galleries) cached.add(gallery.getId());
+                }
+            }, false, null, 0, true, new int[]{7104});
+        Global.client = fixtureClient(chain -> {
+            String query = chain.request().url().queryParameter("query");
+            assertTrue(query.contains("artist:\"same\""));
+            assertFalse(query.contains("-artist:"));
+            assertTrue(query.contains("-tag:\"rule\""));
+            assertTrue(query.contains("-tag:\"custom\""));
+            return response(chain.request(), 200, "{\"num_pages\":4,\"result\":["
+                + gallery(1, "missing second", "7101") + "," + gallery(2, "excluded", "7101,7102,7103")
+                + "," + gallery(3, "exact", "7101,7102,7199") + "]}");
+        });
+        run(exact);
+        assertEquals(4, exact.getPageCount());
+        assertEquals(1, exact.getGalleries().size());
+        assertEquals(3, exact.getGalleries().get(0).getId());
+
+        Global.client = fixtureClient(chain -> response(chain.request(), 503, "{}"));
+        run(exact.cloneInspector(context, exact.getResponse()));
+        assertEquals(Collections.singletonList(3), cached);
+    }
+
+    @Test
+    public void explicitMatchingSurvivesParcelAndSelectsEndpointForOneCondition() {
+        Tag selected = new Tag("fixture", 3, 7201, TagType.ARTIST, TagStatus.ACCEPTED);
+        InspectorV3 exact = InspectorV3.submittedSearchInspector(context, "", Collections.singletonList(selected),
+            SortType.POPULAR_MONTH, null, null, false, null, 0, true, new int[0]);
+        Parcel parcel = Parcel.obtain();
+        try {
+            exact.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            InspectorV3 restored = InspectorV3.CREATOR.createFromParcel(parcel);
+            restored.setPage(2);
+            okhttp3.HttpUrl tagged = okhttp3.HttpUrl.get(restored.getUrl());
+            assertEquals(Boolean.TRUE, restored.getExactTagMatching());
+            assertEquals("/api/v2/galleries/tagged", tagged.encodedPath());
+            assertEquals("7201", tagged.queryParameter("tag_id"));
+            assertEquals("2", tagged.queryParameter("page"));
+        } finally {
+            parcel.recycle();
+        }
+
+        InspectorV3 normal = InspectorV3.submittedSearchInspector(context, "", Collections.singletonList(selected),
+            SortType.RECENT_ALL_TIME, null, null, false, null, 7201, false, new int[0]);
+        assertEquals("/api/v2/search", okhttp3.HttpUrl.get(normal.getUrl()).encodedPath());
+        assertFalse(normal.getBrowsedTag() != null);
+
+        Tag excluded = new Tag("fixture", 3, 7201, TagType.ARTIST, TagStatus.AVOIDED);
+        InspectorV3 exclusion = InspectorV3.submittedSearchInspector(context, "", Collections.singletonList(excluded),
+            SortType.RECENT_ALL_TIME, null, null, false, null, 0, true, new int[0]);
+        assertEquals("/api/v2/galleries", okhttp3.HttpUrl.get(exclusion.getUrl()).encodedPath());
+        exclusion.setSortType(SortType.POPULAR_MONTH);
+        okhttp3.HttpUrl popular = okhttp3.HttpUrl.get(exclusion.getUrl());
+        assertEquals("favorites:>=0", popular.queryParameter("query"));
+        assertEquals("popular-month", popular.queryParameter("sort"));
     }
 
     @Test

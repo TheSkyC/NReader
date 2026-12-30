@@ -2,6 +2,7 @@
 package com.theskyc.nreader.api;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -51,6 +52,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.StringJoiner;
 
 import okhttp3.Request;
 import okhttp3.Response;
@@ -78,6 +80,8 @@ public class InspectorV3 extends Thread implements Parcelable {
     private ApiRequestType requestType;
     private Set<Tag> tags;
     @Nullable private Tag browsedTag;
+    @Nullable private Boolean exactTagMatching;
+    private Set<Integer> localSearchRuleIds = Collections.emptySet();
     @Nullable private Login.OnlineTagScope accountTagScope;
     private boolean accountTagSelectionMissing;
     private boolean submittedSearch;
@@ -243,6 +247,10 @@ public class InspectorV3 extends Thread implements Parcelable {
             ranges = in.readParcelable(Ranges.class.getClassLoader());
         }
         browsedTag = in.readTypedObject(Tag.CREATOR);
+        byte matching = in.readByte();
+        exactTagMatching = matching == 0 ? null : matching == 1;
+        int[] ruleIds = in.createIntArray();
+        if (ruleIds != null) setLocalSearchRuleIds(ruleIds);
     }
 
     private InspectorV3(Context context, InspectorResponse response) {
@@ -288,7 +296,12 @@ public class InspectorV3 extends Thread implements Parcelable {
     public static InspectorV3 tagInspector(Context context, Tag tag, int page, SortType sortType, InspectorResponse response) {
         tag = new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), TagStatus.DEFAULT);
         Collection<Tag> localRules = Global.isOnlyTag() ? Collections.emptySet() : null;
-        return buildSearch(context, null, localRules, tag, page, sortType, null, response, false, null);
+        InspectorV3 inspector = buildSearch(context, null, localRules, tag, page, sortType, null, response, false, null);
+        int browsedId = tag.getId();
+        inspector.setLocalSearchRuleIds(inspector.copyPortableTags().stream()
+            .filter(condition -> condition.getId() > 0 && condition.getId() != browsedId)
+            .mapToInt(Tag::getId).toArray());
+        return inspector;
     }
 
     public static InspectorV3 searchInspector(Context context, String query, Collection<Tag> tags, int page, SortType sortType, @Nullable Ranges ranges, InspectorResponse response) {
@@ -305,18 +318,47 @@ public class InspectorV3 extends Thread implements Parcelable {
     public static InspectorV3 submittedSearchInspector(Context context, String query, @Nullable Collection<Tag> tags,
         SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
         boolean expectsAccountTags, @Nullable AccountSearchTags accountTags, int exactTagId) {
-        Tag selected = null;
-        if (exactTagId > 0 && tags != null) {
+        return submittedSearchInspector(context, query, tags, sortType, ranges, response, expectsAccountTags,
+            accountTags, exactTagId, null, new int[0]);
+    }
+
+    public static InspectorV3 submittedSearchInspector(Context context, String query, @Nullable Collection<Tag> tags,
+        SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
+        boolean expectsAccountTags, @Nullable AccountSearchTags accountTags, int exactTagId,
+        @Nullable Boolean exactTagMatching, int[] localRuleIds) {
+        Tag selected = findBrowsedTag(tags, exactTagId, exactTagMatching);
+        InspectorV3 inspector = buildSearch(context, query, tags, selected, 1, sortType, ranges, response,
+            true, accountTags);
+        inspector.setSearchTagMatching(exactTagMatching, localRuleIds);
+        inspector.accountTagSelectionMissing = expectsAccountTags && accountTags == null;
+        return inspector;
+    }
+
+    @Nullable
+    private static Tag findBrowsedTag(@Nullable Collection<Tag> tags, int exactTagId,
+                                      @Nullable Boolean exactTagMatching) {
+        if (exactTagId > 0 && tags != null && !Boolean.FALSE.equals(exactTagMatching)) {
             for (Tag tag : tags) {
                 if (isSiteQueryTag(tag) && tag.getId() == exactTagId && tag.getStatus() == TagStatus.ACCEPTED) {
-                    selected = tag;
-                    break;
+                    return tag;
                 }
             }
         }
-        InspectorV3 inspector = buildSearch(context, query, tags, selected, 1, sortType, ranges, response, true, accountTags);
-        inspector.accountTagSelectionMissing = expectsAccountTags && accountTags == null;
-        return inspector;
+        return null;
+    }
+
+    private void setSearchTagMatching(@Nullable Boolean exactTagMatching, int[] localRuleIds) {
+        this.exactTagMatching = exactTagMatching;
+        setLocalSearchRuleIds(localRuleIds);
+        selectSearchRequestType();
+        createUrl();
+    }
+
+    private void setLocalSearchRuleIds(int[] ruleIds) {
+        if (ruleIds.length == 0) return;
+        Set<Integer> ids = new HashSet<>();
+        for (int id : ruleIds) ids.add(id);
+        localSearchRuleIds = ids;
     }
 
     private static InspectorV3 buildSearch(Context context, @Nullable String query,
@@ -411,7 +453,8 @@ public class InspectorV3 extends Thread implements Parcelable {
                     break;
                 case 1:
                     Tag tag = tags.iterator().next();
-                    if (tag != null && tag.getId() > 0 && tag.getStatus() != TagStatus.AVOIDED) {
+                    if (tag != null && tag.getId() > 0 && tag.getStatus() != TagStatus.AVOIDED
+                        && (browsedTag != null || exactTagMatching == null)) {
                         requestType = ApiRequestType.BYTAG;
                         break;
                     }
@@ -420,6 +463,16 @@ public class InspectorV3 extends Thread implements Parcelable {
                     break;
             }
         } else requestType = ApiRequestType.BYSEARCH;
+    }
+
+    public static InspectorV3 savedStructuredSearchInspector(Context context, String query,
+        Collection<Tag> conditions, int page, SortType sortType, Ranges ranges, InspectorResponse response,
+        int browsedTagId, @Nullable Boolean exactTagMatching, int[] localRuleIds) {
+        Tag selected = findBrowsedTag(conditions, browsedTagId, exactTagMatching);
+        InspectorV3 inspector = buildSearch(context, query, conditions, selected, page, sortType, ranges,
+            response, true, null);
+        inspector.setSearchTagMatching(exactTagMatching, localRuleIds);
+        return inspector;
     }
 
     public static InspectorV3 savedSearchInspector(Context context, String query, int page, SortType sortType, InspectorResponse response) {
@@ -511,6 +564,17 @@ public class InspectorV3 extends Thread implements Parcelable {
         dest.writeTypedList(new ArrayList<>(tags));
         dest.writeParcelable(ranges, flags);
         dest.writeTypedObject(browsedTag, flags);
+        dest.writeByte((byte) (exactTagMatching == null ? 0 : exactTagMatching ? 1 : 2));
+        dest.writeIntArray(getLocalSearchRuleIds());
+    }
+
+    @Nullable
+    public Boolean getExactTagMatching() {
+        return exactTagMatching;
+    }
+
+    public int[] getLocalSearchRuleIds() {
+        return localSearchRuleIds.stream().mapToInt(Integer::intValue).toArray();
     }
 
     public String getSearchQuery() {
@@ -546,6 +610,8 @@ public class InspectorV3 extends Thread implements Parcelable {
         inspectorV3.url = url;
         inspectorV3.tags = tags;
         inspectorV3.browsedTag = browsedTag;
+        inspectorV3.exactTagMatching = exactTagMatching;
+        inspectorV3.localSearchRuleIds = localSearchRuleIds;
         inspectorV3.tagsWithoutAccount = tagsWithoutAccount;
         inspectorV3.accountTagScope = accountTagScope;
         inspectorV3.accountTagSelectionMissing = accountTagSelectionMissing;
@@ -580,34 +646,46 @@ public class InspectorV3 extends Thread implements Parcelable {
         return buildUrl(false);
     }
 
-    private boolean canListByTagId() {
-        if (browsedTag == null || browsedTag.getId() <= 0 || !isSiteQueryTag(browsedTag)
-            || !query.isEmpty() || (ranges != null && !ranges.isDefault()) || excludesTag(browsedTag)) return false;
-        for (Tag tag : tags) {
-            if (isSiteQueryTag(tag) && !tag.equals(browsedTag)) return false;
-        }
-        return true;
+    private boolean isExplicitSiteTag(Tag tag) {
+        return isSiteQueryTag(tag) && tag.getId() > 0 && !localSearchRuleIds.contains(tag.getId())
+            && (tagsWithoutAccount == null || tagsWithoutAccount.contains(tag));
     }
 
-    private String buildUrl(boolean allowTaggedListing) {
+    private boolean isExactExplicitTag(Tag tag) {
+        return Boolean.TRUE.equals(exactTagMatching) && isExplicitSiteTag(tag);
+    }
+
+    @Nullable
+    private Tag getTaggedListingTag() {
+        if (!query.isEmpty() || (ranges != null && !ranges.isDefault())) return null;
+        Tag only = null;
+        for (Tag tag : tags) {
+            if (!isSiteQueryTag(tag)) continue;
+            if (only != null || tag.getStatus() == TagStatus.AVOIDED) return null;
+            if (!(tag.getId() > 0 && tag.equals(browsedTag)) && !isExactExplicitTag(tag)) return null;
+            only = tag;
+        }
+        return only;
+    }
+
+    private String buildUrl(boolean forRequest) {
         String query;
         try {
             query = this.query == null ? null : URLEncoder.encode(this.query, Charset.defaultCharset().name());
         } catch (UnsupportedEncodingException ignore) {
             query = this.query;
         }
-        boolean emptySearch = requestType == ApiRequestType.BYSEARCH && query != null && query.isEmpty()
-            && tags.isEmpty() && (ranges == null || ranges.isDefault());
+        boolean search = requestType == ApiRequestType.BYSEARCH || requestType == ApiRequestType.BYTAG;
+        Tag listingTag = forRequest && search ? getTaggedListingTag() : null;
         // Keep the search identity for bookmarks and account-rule fallback while using the browse endpoint.
         StringBuilder builder = new StringBuilder(Utility.getBaseUrl()).append("api/v2/");
-        if (allowTaggedListing && canListByTagId()) {
-            builder.append("galleries/tagged?tag_id=").append(browsedTag.getId())
+        if (listingTag != null) {
+            builder.append("galleries/tagged?tag_id=").append(listingTag.getId())
                 .append("&page=").append(page);
             if (sortType != null && sortType.getUrlAddition() != null) {
                 builder.append("&sort=").append(sortType.getUrlAddition());
             }
-        } else if (requestType == ApiRequestType.BYALL
-            || (emptySearch && (sortType == null || sortType == SortType.RECENT_ALL_TIME))) {
+        } else if (requestType == ApiRequestType.BYALL) {
             builder.append("galleries?page=").append(page);
         } else if (requestType == ApiRequestType.RANDOM) {
             builder.append("galleries/random");
@@ -619,27 +697,37 @@ public class InspectorV3 extends Thread implements Parcelable {
             builder.append("favorites?page=").append(page);
             if (query != null && !query.isEmpty())
                 builder.append("&q=").append(query);
-        } else if (requestType == ApiRequestType.BYSEARCH || requestType == ApiRequestType.BYTAG) {
-            builder.append("search?query=").append(emptySearch ? "-nclientv3" : query);
+        } else if (search) {
+            StringJoiner clauses = new StringJoiner("+");
+            if (query != null && !query.isEmpty()) clauses.add(query);
             Set<String> emittedTerms = new HashSet<>();
             for (Tag tt : tags) {
                 if (!isSiteQueryTag(tt)) continue;
+                if (forRequest && tt.getStatus() == TagStatus.AVOIDED && isExactExplicitTag(tt)) continue;
                 String term = tt.toQueryTag();
                 if (!emittedTerms.add(term)) continue;
-                builder.append('+');
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    builder.append(URLEncoder.encode(term, Charset.defaultCharset()));
+                    clauses.add(URLEncoder.encode(term, Charset.defaultCharset()));
                 } else {
                     try {
                         //noinspection CharsetObjectCanBeUsed
-                        builder.append(URLEncoder.encode(term, Charset.defaultCharset().name()));
+                        clauses.add(URLEncoder.encode(term, Charset.defaultCharset().name()));
                     } catch (UnsupportedEncodingException e) {
                         throw new IllegalStateException("Default charset unavailable", e);
                     }
                 }
             }
             if (ranges != null && !ranges.isDefault())
-                builder.append('+').append(ranges.toQuery());
+                clauses.add(ranges.toQuery());
+            if (clauses.length() == 0 && (sortType == null || sortType == SortType.RECENT_ALL_TIME)) {
+                return builder.append("galleries?page=").append(page).toString();
+            }
+            if (clauses.length() == 0) {
+                // Search requires a query when the tagged filters are applied only on the client.
+                clauses.add(forRequest && Boolean.TRUE.equals(exactTagMatching) && !tags.isEmpty()
+                    ? Uri.encode("favorites:>=0") : "-nclientv3");
+            }
+            builder.append("search?query=").append(clauses);
             builder.append("&page=").append(page);
             if (sortType != null && sortType.getUrlAddition() != null) {
                 builder.append("&sort=").append(sortType.getUrlAddition());
@@ -1117,7 +1205,8 @@ public class InspectorV3 extends Thread implements Parcelable {
         if (galleries.isEmpty() || tags == null || tags.isEmpty()) return;
         List<Tag> identifiedTags = new ArrayList<>();
         for (Tag tag : tags) {
-            if (isSiteQueryTag(tag) && tag.getId() > 0) identifiedTags.add(tag);
+            if (isSiteQueryTag(tag) && tag.getId() > 0
+                && (exactTagMatching == null || !isExplicitSiteTag(tag))) identifiedTags.add(tag);
         }
         if (identifiedTags.isEmpty()) return;
         galleries.removeIf(result -> {
@@ -1128,6 +1217,23 @@ public class InspectorV3 extends Thread implements Parcelable {
             }
             return false;
         });
+    }
+
+    private List<Tag> getExactMatchTags() {
+        ArrayList<Tag> exact = new ArrayList<>();
+        if (isSiteQueryTag(browsedTag) && browsedTag.getId() > 0) exact.add(browsedTag);
+        for (Tag tag : tags) {
+            if (!tag.equals(browsedTag) && isExactExplicitTag(tag)) exact.add(tag);
+        }
+        return exact;
+    }
+
+    private static boolean matchesExactTags(SimpleGallery gallery, List<Tag> exact) {
+        for (Tag tag : exact) {
+            boolean included = tag.getStatus() != TagStatus.AVOIDED;
+            if (gallery.hasReturnedTagId(tag.getId()) != included) return false;
+        }
+        return true;
     }
 
     /**
@@ -1254,8 +1360,12 @@ public class InspectorV3 extends Thread implements Parcelable {
             throw new InvalidResponseException();
         JSONArray results = json.getJSONArray("result");
         galleries = new ArrayList<>(results.length());
+        List<Tag> exact = getExactMatchTags();
         for (int i = 0; i < results.length(); i++) {
-            galleries.add(SimpleGallery.fromV2ListItem(context.get(), results.getJSONObject(i)));
+            JSONObject item = results.getJSONObject(i);
+            if (!exact.isEmpty() && item.optJSONArray("tag_ids") == null) continue;
+            SimpleGallery gallery = SimpleGallery.fromV2ListItem(context.get(), item);
+            if (matchesExactTags(gallery, exact)) galleries.add(gallery);
         }
         Context resultContext = context.get();
         if (requestType == ApiRequestType.FAVORITE && responseCode == HttpURLConnection.HTTP_OK
@@ -1265,10 +1375,6 @@ public class InspectorV3 extends Thread implements Parcelable {
             OnlineFavoriteClient.acceptFavoriteList(resultContext, favoriteListSnapshot, ids);
         }
         pageCount = json.optInt("num_pages", Math.max(1, page));
-        if (browsedTag != null && browsedTag.getId() > 0 && isSiteQueryTag(browsedTag)) {
-            int selectedId = browsedTag.getId();
-            galleries.removeIf(result -> !((SimpleGallery) result).hasReturnedTagId(selectedId));
-        }
         if (Global.isExactTagMatch())
             filterDocumentTags();
     }
