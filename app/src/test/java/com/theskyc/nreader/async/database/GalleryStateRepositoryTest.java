@@ -17,7 +17,9 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.TimeUnit;
 
@@ -76,6 +78,35 @@ public class GalleryStateRepositoryTest {
         assertEquals(LocalDownloadState.UNVERIFIED, state.local);
         assertFalse(state.hasLocalFiles);
         assertEquals(0, state.expectedPages);
+    }
+
+    @Test
+    public void cardStateArrivesBeforeDownloadIntegrityScan() throws Exception {
+        File gallery = new File(root, "gallery");
+        assertTrue(gallery.mkdir());
+        Files.write(new File(gallery, ".nomedia").toPath(), "{\"num_pages\":3}".getBytes(StandardCharsets.UTF_8));
+        helper.getWritableDatabase().execSQL("INSERT INTO Favorite VALUES (123, 1)");
+
+        AtomicReference<GalleryState> first = new AtomicReference<>();
+        AtomicReference<GalleryState> resolved = new AtomicReference<>();
+        AtomicInteger callbacks = new AtomicInteger();
+        GalleryStateRepository.loadForCard(RuntimeEnvironment.getApplication(), 123, gallery, state -> {
+            if (callbacks.getAndIncrement() == 0) first.set(state);
+            if (state.integrityResolved) resolved.set(state);
+        });
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while ((first.get() == null || resolved.get() == null) && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            Thread.sleep(10);
+        }
+
+        assertNotNull("Expected the card's personal state before file verification", first.get());
+        assertTrue(first.get().favorite);
+        assertEquals(3, first.get().expectedPages);
+        assertFalse(first.get().integrityResolved);
+        assertNotNull("Expected the download integrity result", resolved.get());
+        assertEquals(LocalDownloadState.PARTIAL, resolved.get().local);
     }
 
     private GalleryState load(int id, File directory) throws Exception {

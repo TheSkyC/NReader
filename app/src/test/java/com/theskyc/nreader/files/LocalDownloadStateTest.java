@@ -35,6 +35,7 @@ public class LocalDownloadStateTest {
         File folder = temporary.newFolder();
         assertEquals(LocalDownloadState.UNVERIFIED, LocalDownloadState.inspect(folder));
         metadata(folder, 3);
+        assertEquals(LocalDownloadState.UNVERIFIED, LocalDownloadState.inspect(folder, () -> false));
         Files.write(new File(folder, "001.png").toPath(), PNG);
         Files.write(new File(folder, "003.png").toPath(), PNG);
         assertEquals(LocalDownloadState.PARTIAL, LocalDownloadState.inspect(folder));

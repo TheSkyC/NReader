@@ -7,11 +7,16 @@ import android.util.JsonReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.function.BooleanSupplier;
 
 public enum LocalDownloadState {
     ABSENT, COMPLETE, PARTIAL, DAMAGED, UNVERIFIED;
 
     public static LocalDownloadState inspect(File directory) {
+        return inspect(directory, () -> true);
+    }
+
+    public static LocalDownloadState inspect(File directory, BooleanSupplier shouldContinue) {
         if (directory == null) return ABSENT;
         if (!directory.isDirectory() || !directory.canRead()) return UNVERIFIED;
         int expectedPages = expectedPages(directory);
@@ -19,6 +24,7 @@ public enum LocalDownloadState {
         GalleryFolder folder = new GalleryFolder(directory);
         boolean missing = false;
         for (int page = 1; page <= expectedPages; page++) {
+            if (!shouldContinue.getAsBoolean()) return UNVERIFIED;
             File image = folder.getPage(page);
             if (image == null) {
                 missing = true;

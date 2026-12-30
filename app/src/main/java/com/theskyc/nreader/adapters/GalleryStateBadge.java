@@ -90,8 +90,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
     private int id;
     private int onlineTotal;
     private File directory;
-    private long binding;
-    private long request;
+    private volatile long binding;
+    private volatile long request;
     private boolean favoritePending;
     private boolean onlineFavoritePending;
     private Boolean onlineFavoriteState;
@@ -394,7 +394,8 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
         if (id <= 0 && gallery == null) return;
         long requestedBinding = binding;
         long requestedVersion = ++request;
-        GalleryStateRepository.load(strip.getContext(), id, directory, resolved -> {
+        GalleryStateRepository.loadForCard(strip.getContext(), id, directory,
+            () -> binding == requestedBinding && request == requestedVersion, resolved -> {
             if (binding != requestedBinding || request != requestedVersion) return;
             state = resolved;
             GalleryDownloaderV2 found = null;
@@ -590,6 +591,15 @@ final class GalleryStateBadge implements View.OnAttachStateChangeListener {
 
     private void renderFiles(GalleryState state, long renderedBinding) {
         Context context = strip.getContext();
+        if (!state.integrityResolved && task == null) {
+            downloadProgress.setVisibility(View.GONE);
+            localFiles.setOnClickListener(null);
+            localFiles.setOnLongClickListener(null);
+            localFiles.setLongClickable(false);
+            localFiles.setEnabled(false);
+            localFiles.setVisibility(View.INVISIBLE);
+            return;
+        }
         int label = R.string.download_gallery;
         int icon = R.drawable.ic_cover_download;
         int color = android.R.color.white;

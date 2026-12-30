@@ -26,10 +26,12 @@ import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public final class GalleryStateRepository {
-    private static final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private static final ExecutorService stateExecutor = Executors.newSingleThreadExecutor();
+    private static final ExecutorService fileExecutor = Executors.newSingleThreadExecutor();
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final AtomicLong generation = new AtomicLong();
     private static final AtomicLong localGeneration = new AtomicLong();
@@ -75,8 +77,8 @@ public final class GalleryStateRepository {
     public static void load(Context context, int id, File directory, Consumer<GalleryState> result, Runnable failed) {
         Context application = context.getApplicationContext();
         long requestedGeneration = generation.get();
-        String key = requestedGeneration + ":" + id + ":" + (directory == null ? "" : directory.getAbsolutePath());
-        executor.execute(() -> {
+        String key = cacheKey(requestedGeneration, id, directory);
+        fileExecutor.execute(() -> {
             if (generation.get() != requestedGeneration) {
                 main.post(failed);
                 return;
@@ -84,8 +86,6 @@ public final class GalleryStateRepository {
             GalleryState state = cache.get(key);
             if (state == null) {
                 try {
-                    long localVersion = localGeneration.get();
-                    if (foldersGeneration != localVersion) indexFolders(application, localVersion);
                     state = resolve(application, id, directory);
                     cache.put(key, state);
                 } catch (RuntimeException exception) {
@@ -102,7 +102,74 @@ public final class GalleryStateRepository {
         });
     }
 
+    public static void loadForCard(Context context, int id, File directory, Consumer<GalleryState> result) {
+        loadForCard(context, id, directory, () -> true, result);
+    }
+
+    public static void loadForCard(Context context, int id, File directory, BooleanSupplier shouldContinue,
+                                   Consumer<GalleryState> result) {
+        Context application = context.getApplicationContext();
+        long requestedGeneration = generation.get();
+        String key = cacheKey(requestedGeneration, id, directory);
+        stateExecutor.execute(() -> {
+            if (generation.get() != requestedGeneration || !shouldContinue.getAsBoolean()) return;
+            GalleryState cached = cache.get(key);
+            if (cached != null) {
+                main.post(() -> {
+                    if (generation.get() == requestedGeneration) result.accept(cached);
+                });
+                return;
+            }
+
+            GalleryState personal;
+            try {
+                personal = resolvePersonalState(id);
+            } catch (RuntimeException exception) {
+                LogUtility.w("Unable to resolve gallery state", exception);
+                return;
+            }
+            if (!shouldContinue.getAsBoolean()) return;
+            int expectedPages = directory == null ? 0 : LocalDownloadState.expectedPages(directory);
+            GalleryState pending = new GalleryState(personal.favorite, personal.statusName, personal.statusColor,
+                personal.position, LocalDownloadState.UNVERIFIED, expectedPages, directory != null, false);
+            main.post(() -> {
+                if (generation.get() == requestedGeneration) result.accept(pending);
+            });
+
+            BooleanSupplier continueWork = () -> generation.get() == requestedGeneration
+                && shouldContinue.getAsBoolean();
+            fileExecutor.execute(() -> {
+                if (!continueWork.getAsBoolean()) return;
+                try {
+                    GalleryState resolved = resolveLocalState(application, id, directory, personal, continueWork);
+                    if (resolved == null || !continueWork.getAsBoolean()) return;
+                    cache.put(key, resolved);
+                    main.post(() -> {
+                        if (generation.get() == requestedGeneration) result.accept(resolved);
+                    });
+                } catch (RuntimeException exception) {
+                    LogUtility.w("Unable to resolve gallery download state", exception);
+                    GalleryState unavailable = new GalleryState(personal.favorite, personal.statusName,
+                        personal.statusColor, personal.position, LocalDownloadState.UNVERIFIED, expectedPages,
+                        directory != null, true);
+                    main.post(() -> {
+                        if (continueWork.getAsBoolean()) result.accept(unavailable);
+                    });
+                }
+            });
+        });
+    }
+
+    private static String cacheKey(long requestedGeneration, int id, File directory) {
+        return requestedGeneration + ":" + id + ":" + (directory == null ? "" : directory.getAbsolutePath());
+    }
+
     private static GalleryState resolve(Context context, int id, File directory) {
+        GalleryState personal = resolvePersonalState(id);
+        return resolveLocalState(context, id, directory, personal);
+    }
+
+    private static GalleryState resolvePersonalState(int id) {
         boolean favorite = false;
         String name = null;
         int color = 0;
@@ -119,13 +186,25 @@ public final class GalleryStateRepository {
                 }
             }
         }
+        return new GalleryState(favorite, name, color, position, LocalDownloadState.ABSENT, 0, false, false);
+    }
+
+    private static GalleryState resolveLocalState(Context context, int id, File directory, GalleryState personal) {
+        return resolveLocalState(context, id, directory, personal, () -> true);
+    }
+
+    private static GalleryState resolveLocalState(Context context, int id, File directory, GalleryState personal,
+                                                  BooleanSupplier shouldContinue) {
+        long localVersion = localGeneration.get();
+        if (directory == null && foldersGeneration != localVersion) indexFolders(context, localVersion);
         LocalDownloadState local = storageUncertain ? LocalDownloadState.UNVERIFIED : LocalDownloadState.ABSENT;
         List<File> candidates = directory == null ? folders.get(id) : java.util.Collections.singletonList(directory);
         int expectedPages = 0;
         if (candidates != null) {
             local = LocalDownloadState.UNVERIFIED;
             for (File candidate : candidates) {
-                LocalDownloadState inspected = LocalDownloadState.inspect(candidate);
+                LocalDownloadState inspected = LocalDownloadState.inspect(candidate, shouldContinue);
+                if (!shouldContinue.getAsBoolean()) return null;
                 int candidateTotal = LocalDownloadState.expectedPages(candidate);
                 if (expectedPages == 0) expectedPages = candidateTotal;
                 if (inspected == LocalDownloadState.COMPLETE) {
@@ -136,8 +215,8 @@ public final class GalleryStateRepository {
                 if (inspected != LocalDownloadState.UNVERIFIED) local = inspected;
             }
         }
-        return new GalleryState(favorite, name, color, position, local, expectedPages,
-            candidates != null && !candidates.isEmpty());
+        return new GalleryState(personal.favorite, personal.statusName, personal.statusColor, personal.position,
+            local, expectedPages, candidates != null && !candidates.isEmpty(), true);
     }
 
     private static void indexFolders(Context context, long version) {

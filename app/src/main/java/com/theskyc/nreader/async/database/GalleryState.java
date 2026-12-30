@@ -12,9 +12,15 @@ public final class GalleryState {
     public final LocalDownloadState local;
     public final int expectedPages;
     public final boolean hasLocalFiles;
+    public final boolean integrityResolved;
 
     GalleryState(boolean favorite, String statusName, int statusColor, ReadingPosition position,
                  LocalDownloadState local, int expectedPages, boolean hasLocalFiles) {
+        this(favorite, statusName, statusColor, position, local, expectedPages, hasLocalFiles, true);
+    }
+
+    GalleryState(boolean favorite, String statusName, int statusColor, ReadingPosition position,
+                 LocalDownloadState local, int expectedPages, boolean hasLocalFiles, boolean integrityResolved) {
         this.favorite = favorite;
         this.statusName = statusName;
         this.statusColor = statusColor;
@@ -22,5 +28,6 @@ public final class GalleryState {
         this.local = local;
         this.expectedPages = expectedPages;
         this.hasLocalFiles = hasLocalFiles;
+        this.integrityResolved = integrityResolved;
     }
 }
