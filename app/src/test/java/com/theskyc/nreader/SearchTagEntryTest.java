@@ -644,11 +644,11 @@ public class SearchTagEntryTest {
                 Menu menu = searchBar.getMenu();
                 String filters = activity.getString(R.string.search_show_filters);
                 String closeFilters = activity.getString(R.string.search_hide_filters);
-                assertFilterAction(menu, filters, R.drawable.ic_filter_list);
+                assertFilterAction(menu, filters, R.drawable.ic_nav_filter);
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 activity.findViewById(R.id.tag_header).performClick();
                 SearchUiTestSupport.selectStatus((ChipTag) group.getChildAt(0), 2);
-                assertFilterAction(menu, closeFilters, R.drawable.ic_close);
+                assertFilterAction(menu, closeFilters, R.drawable.ic_toolbar_close);
 
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 assertFilterAction(menu, activity.getString(R.string.search_filter_section_count, filters, 1),
@@ -659,11 +659,11 @@ public class SearchTagEntryTest {
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
                 assertEquals(View.GONE, activity.findViewById(R.id.recycler).getVisibility());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.groups).getVisibility());
-                assertFilterAction(menu, closeFilters, R.drawable.ic_close);
+                assertFilterAction(menu, closeFilters, R.drawable.ic_toolbar_close);
                 ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
                 assertTrue(((Chip) selected.getChildAt(0)).performCloseIconClick());
                 assertTrue(menu.performIdentifierAction(R.id.view_groups, 0));
-                assertFilterAction(menu, filters, R.drawable.ic_filter_list);
+                assertFilterAction(menu, filters, R.drawable.ic_nav_filter);
             }
         } finally {
             Queries.setDb(null);

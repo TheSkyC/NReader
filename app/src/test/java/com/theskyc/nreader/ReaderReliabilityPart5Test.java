@@ -303,14 +303,14 @@ public class ReaderReliabilityPart5Test extends ReaderReliabilitySupport {
                 activity.getMenuInflater().inflate(R.menu.menu_zoom, menu);
                 MenuItem bookmark = menu.findItem(R.id.bookmark);
                 activity.onCreateOptionsMenu(menu);
-                assertEquals(R.drawable.ic_bookmark_border,
+                assertEquals(R.drawable.ic_nav_bookmark,
                     ((Integer) ReflectionHelpers.getField(bookmark, "mIconResId")).intValue());
                 int galleryId = ((GenericGallery) ReflectionHelpers.getField(activity, "gallery")).getId();
                 activity.onOptionsItemSelected(bookmark);
                 if (galleryId > 0) {
                     assertEquals(1, Queries.ResumeTable.pageFromId(galleryId));
                     activity.onCreateOptionsMenu(menu);
-                    assertEquals(R.drawable.ic_bookmark,
+                    assertEquals(R.drawable.ic_toolbar_bookmark_fill,
                         ((Integer) ReflectionHelpers.getField(bookmark, "mIconResId")).intValue());
                     activity.onOptionsItemSelected(bookmark);
                     assertEquals(-1, Queries.ResumeTable.pageFromId(galleryId));
