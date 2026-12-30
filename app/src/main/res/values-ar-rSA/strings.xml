@@ -928,6 +928,10 @@
     <string name="proxy_effective_summary">تستخدم الطلبات الجديدة هذا الإعداد. قد تكتمل الطلبات الجارية بالإعداد السابق.</string>
     <string name="proxy_save_failed">تعذر حفظ إعدادات الوكيل. لا يزال الإعداد السابق قيد الاستخدام.</string>
     <string name="search_current_conditions">شروط البحث</string>
+    <string name="search_exact_tags">Exact tag matching</string>
+    <string name="search_exact_tags_show_help">Show exact tag matching help</string>
+    <string name="search_exact_tags_hide_help">Hide exact tag matching help</string>
+    <string name="search_exact_tags_help">Matches the tags you select and distinguishes tags that share a name. Keywords and custom terms still match by text.</string>
     <string name="search_editor_reset">مسح</string>
     <string name="search_editor_options">التصفية والترتيب</string>
     <string name="search_editor_sort">ترتيب النتائج</string>
