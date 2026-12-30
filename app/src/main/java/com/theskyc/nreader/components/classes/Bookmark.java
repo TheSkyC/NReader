@@ -9,13 +9,17 @@ import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
+import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
 import com.theskyc.nreader.api.enums.SortType;
+import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.async.database.Queries;
-import com.theskyc.nreader.async.database.TagCatalog;
+
+import java.util.ArrayList;
 
 public class Bookmark {
+    private static final String TAG_SEARCH_FRAGMENT = "nreader-tag-search=";
     private static final int[] TAG_TYPE_LABELS = {R.string.unknown, R.string.parodies,
         R.string.characters, R.string.tags, R.string.artists, R.string.groups,
         R.string.languages, R.string.categories};
@@ -24,16 +28,51 @@ public class Bookmark {
     private final ApiRequestType requestType;
     private final Tag tagVal;
     private final Uri uri;
+    @Nullable private final SearchHistoryEntry tagSearch;
 
     public Bookmark(String url, int page, ApiRequestType requestType, int tag) {
         this.url = url;
         this.page = page;
         this.requestType = requestType;
         this.tag = tag;
-        Tag metadata = requestType == ApiRequestType.BYTAG && tag > 0 ? Queries.TagTable.getTagById(tag) : null;
-        this.tagVal = metadata != null && metadata.getType().getId() > 0
-            && TagCatalog.isCanonicalName(metadata.getName()) ? metadata : null;
         this.uri = Uri.parse(url);
+        Tag metadata = requestType == ApiRequestType.BYTAG && tag > 0 ? Queries.TagTable.getTagById(tag) : null;
+        String fragment = uri.getFragment();
+        boolean structured = requestType == ApiRequestType.BYTAG && tag > 0
+            && fragment != null && fragment.startsWith(TAG_SEARCH_FRAGMENT);
+        tagSearch = structured ? SearchHistoryEntry.fromJson(0, fragment.substring(TAG_SEARCH_FRAGMENT.length()), 0) : null;
+        Tag saved = null;
+        if (tagSearch != null) {
+            for (Tag condition : tagSearch.getTags()) {
+                if (condition.getId() == tag && InspectorV3.isSiteQueryTag(condition)) {
+                    saved = condition;
+                    break;
+                }
+            }
+        }
+        if (saved != null) {
+            tagVal = InspectorV3.isSiteQueryTag(metadata) && metadata.getType().equals(saved.getType())
+                ? metadata : saved;
+        } else {
+            tagVal = !structured && InspectorV3.isSiteQueryTag(metadata) ? metadata : null;
+        }
+    }
+
+    public static String captureUrl(InspectorV3 portable) {
+        String url = portable.getSearchEquivalentUrl();
+        Tag selected = portable.getBrowsedTag();
+        if (!InspectorV3.isSiteQueryTag(selected) || selected.getId() <= 0) return url;
+
+        ArrayList<Tag> conditions = portable.copyPortableTags();
+        for (Tag condition : conditions) {
+            if (condition.getStatus() == TagStatus.DEFAULT) condition.setStatus(TagStatus.ACCEPTED);
+        }
+        Ranges ranges = portable.getSearchRanges();
+        Uri search = Uri.parse(url);
+        SearchHistoryEntry snapshot = new SearchHistoryEntry(0, portable.getSearchQuery(), conditions,
+            ranges == null ? new Ranges() : ranges, search.getQueryParameter("sort"), false, false,
+            new int[0], new int[0], 0);
+        return search.buildUpon().fragment(TAG_SEARCH_FRAGMENT + snapshot.toJson()).build().toString();
     }
 
     @Nullable
@@ -56,6 +95,18 @@ public class Bookmark {
             if (tagVal == null) {
                 return query == null || query.trim().isEmpty() ? null
                     : InspectorV3.savedSearchInspector(context, query, page, popular, response);
+            }
+            if (tagSearch != null) {
+                ArrayList<Tag> conditions = tagSearch.getTags();
+                for (int index = 0; index < conditions.size(); index++) {
+                    Tag condition = conditions.get(index);
+                    if (condition.getId() == tag) {
+                        conditions.set(index, new Tag(tagVal.getName(), tagVal.getCount(), tagVal.getId(),
+                            tagVal.getType(), condition.getStatus()));
+                    }
+                }
+                return InspectorV3.savedTagSearchInspector(context, tagVal, tagSearch.getQuery(),
+                    conditions, page, popular, tagSearch.getRanges(), response);
             }
             return InspectorV3.savedTagInspector(context, tagVal, page, popular, response);
         }

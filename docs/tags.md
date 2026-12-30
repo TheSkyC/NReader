@@ -213,9 +213,11 @@ controls remain available even in infinite scroll mode. The app waits for the
 user to choose a page instead of automatically requesting more empty pages.
 
 Custom terms have no site ID. A bookmark for a custom term saves the query,
-page, and sort. A single positive site-tag bookmark uses its site ID to
-follow canonical renames. If the ID is missing, it replays the saved query;
-if neither is available, it cannot be opened.
+page, and sort. New bookmarks from exact tag browsing save the selected site
+ID, its last known name and type, and the portable search conditions. They
+follow canonical renames when the directory has a matching ID and type. Old
+site-tag bookmarks still use the directory to resolve their ID, with the
+saved query as a fallback.
 
 The tag manager keeps substring search for canonical names and also matches
 translated names and aliases in the active locale. It checks aliases by tag ID

@@ -12,6 +12,7 @@ import android.net.Uri;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.InspectorV3;
+import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.ApiRequestType;
 import com.theskyc.nreader.api.enums.Language;
@@ -192,6 +193,42 @@ public class BookmarkTest {
             assertEquals(TagStatus.AVOIDED, Queries.TagTable.getTagById(100000000).getStatus());
         } finally {
             Global.updateOnlyLanguage(app, Language.ALL);
+        }
+    }
+
+    @Test
+    public void exactBookmarksKeepSameNamedIdsAndRestoreCombinedConditions() {
+        Application app = RuntimeEnvironment.getApplication();
+        Tag first = new Tag("same name", 10, 100000000, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag second = new Tag("same name", 10, 100000001, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag language = new Tag("english", 0, SpecialTagIds.LANGUAGE_ENGLISH, TagType.LANGUAGE, TagStatus.ACCEPTED);
+        Tag excluded = new Tag("excluded", 0, 100000002, TagType.TAG, TagStatus.AVOIDED);
+        Ranges ranges = new Ranges();
+        ranges.setFromPage(20);
+        for (Tag selected : List.of(first, second)) {
+            InspectorV3 browse = InspectorV3.savedTagSearchInspector(app, selected, "fixture keyword",
+                List.of(selected, language, excluded), 3, SortType.POPULAR_WEEKLY, ranges, null);
+            Queries.BookmarkTable.addBookmark(browse);
+        }
+        Queries.TagTable.updateTag(new Tag("renamed", 10, first.getId(), TagType.ARTIST, TagStatus.DEFAULT));
+
+        List<Bookmark> bookmarks = Queries.BookmarkTable.getBookmarks();
+        assertEquals(2, bookmarks.size());
+        for (Bookmark bookmark : bookmarks) {
+            InspectorV3 inspector = bookmark.createInspector(app, null);
+            assertEquals(bookmark.tag, inspector.getBrowsedTag().getId());
+            String name = bookmark.tag == first.getId() ? "renamed" : second.getName();
+            assertEquals(name, inspector.getBrowsedTag().getName());
+            assertEquals("fixture keyword", inspector.getSearchQuery());
+            assertEquals(20, inspector.getSearchRanges().getFromPage());
+            Uri url = Uri.parse(inspector.getUrl());
+            assertEquals("/api/v2/search", url.getPath());
+            assertEquals("3", url.getQueryParameter("page"));
+            assertEquals("popular-week", url.getQueryParameter("sort"));
+            String query = url.getQueryParameter("query");
+            assertTrue(query.contains("artist:\"" + name + "\""));
+            assertTrue(query.contains(language.toQueryTag()));
+            assertTrue(query.contains(excluded.toQueryTag()));
         }
     }
 

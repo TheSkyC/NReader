@@ -121,6 +121,23 @@ public class InspectorAccountTagsTest {
             .anyMatch(tag -> tag.getId() == local.getId() && tag.getStatus() == TagStatus.AVOIDED));
     }
 
+    @Test public void tagBookmarkKeepsItsIdAndLocalRulesWithoutTheAccountBlacklist() {
+        preferences.edit().putBoolean(app.getString(R.string.key_ignore_tags), false).commit();
+        Global.initFromShared(app);
+        Tag target = new Tag("selected artist", 4, 51004, TagType.ARTIST, TagStatus.DEFAULT);
+        InspectorV3 browse = InspectorV3.tagInspector(app, target, 3, SortType.POPULAR_WEEKLY, response);
+        assertTrue(query(browse.getUrl()).contains("-tag:\"account choice\""));
+        Queries.BookmarkTable.addBookmark(browse);
+
+        Bookmark bookmark = Queries.BookmarkTable.getBookmarks().get(0);
+        assertFalse(android.net.Uri.parse(bookmark.url).getFragment().contains("account choice"));
+        InspectorV3 restored = bookmark.createInspector(app, response);
+        assertEquals(target.getId(), restored.getBrowsedTag().getId());
+        assertEquals(3, restored.getPage());
+        assertTrue(query(restored.getUrl()).contains("tag:\"local choice\""));
+        assertFalse(query(restored.getUrl()).contains("account choice"));
+    }
+
     @Test public void browsingIgnoresCarriedRuleStatusWhenOnlyTagIsEnabled() {
         preferences.edit().putBoolean(app.getString(R.string.key_ignore_tags), true).commit();
         Global.initFromShared(app);

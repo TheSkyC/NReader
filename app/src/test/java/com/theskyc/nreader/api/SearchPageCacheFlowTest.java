@@ -2,6 +2,7 @@ package com.theskyc.nreader.api;
 
 import android.app.Application;
 
+import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SearchPageStore;
@@ -174,6 +175,9 @@ public class SearchPageCacheFlowTest {
 
     @Test
     public void combinedTagSearchFiltersCachedAndNetworkPagesWithStrictMatchingOff() throws Exception {
+        context.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(context.getString(R.string.key_ignore_tags), false).commit();
+        Global.initFromShared(context);
         Tag selected = new Tag("abc", 3, 7001, TagType.ARTIST, TagStatus.DEFAULT);
         Queries.TagTable.updateTag(new Tag("fixture rule", 3, 7002, TagType.TAG, TagStatus.ACCEPTED));
         assertFalse(Global.isExactTagMatch());

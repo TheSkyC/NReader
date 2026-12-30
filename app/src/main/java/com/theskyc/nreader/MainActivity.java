@@ -1380,7 +1380,7 @@ public class MainActivity extends BaseActivity
         inspector.initialize(this, resetDataset);
         modeType = ModeType.BOOKMARK;
         ApiRequestType type = inspector.getRequestType();
-        if (type == ApiRequestType.BYTAG) {
+        if (type == ApiRequestType.BYTAG || inspector.getBrowsedTag() != null) {
             browsedTag = inspector.getTag();
             modeType = ModeType.TAG;
         } else if (type == ApiRequestType.BYALL) {

@@ -1103,11 +1103,14 @@ public class Queries {
 
         public static void addBookmark(InspectorV3 inspector) {
             inspector = inspector.withoutAccountTags();
-            Tag tag = inspector.getRequestType() == ApiRequestType.BYTAG ? inspector.getTag() : null;
+            ApiRequestType type = inspector.getRequestType();
+            Tag selected = inspector.getBrowsedTag();
+            if (InspectorV3.isSiteQueryTag(selected) && selected.getId() > 0) type = ApiRequestType.BYTAG;
+            Tag tag = type == ApiRequestType.BYTAG ? inspector.getTag() : null;
             ContentValues values = new ContentValues(4);
-            values.put(URL, inspector.getSearchEquivalentUrl());
+            values.put(URL, Bookmark.captureUrl(inspector));
             values.put(PAGE, inspector.getPage());
-            values.put(TYPE, inspector.getRequestType().ordinal());
+            values.put(TYPE, type.ordinal());
             values.put(TAG_ID, tag == null ? 0 : tag.getId());
             db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE);
         }

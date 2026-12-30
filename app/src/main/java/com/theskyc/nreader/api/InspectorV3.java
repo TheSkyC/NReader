@@ -422,6 +422,11 @@ public class InspectorV3 extends Thread implements Parcelable {
         return savedInspector(context, "", canonical, page, sortType, response);
     }
 
+    public static InspectorV3 savedTagSearchInspector(Context context, Tag tag, String query,
+        Collection<Tag> conditions, int page, SortType sortType, Ranges ranges, InspectorResponse response) {
+        return buildSearch(context, query, conditions, tag, page, sortType, ranges, response, true, null);
+    }
+
     private static InspectorV3 savedInspector(Context context, String query, @Nullable Tag tag, int page,
                                                SortType sortType, InspectorResponse response) {
         InspectorV3 inspector = new InspectorV3(context, response);
