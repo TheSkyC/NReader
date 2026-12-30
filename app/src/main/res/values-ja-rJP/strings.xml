@@ -419,6 +419,9 @@
     <string name="update_checking">アップデートを確認しています…</string>
     <string name="update_up_to_date">最新バージョンです</string>
     <string name="update_available">アップデートがあります</string>
+    <string name="drawer_update_available">New version</string>
+    <string name="drawer_update_downloading">Downloading</string>
+    <string name="drawer_update_ready">Ready to install</string>
     <string name="update_release_notes_title">更新内容</string>
     <string name="update_view">アップデートの詳細を見る</string>
     <string name="update_downloading">アップデートをダウンロードしています…</string>
