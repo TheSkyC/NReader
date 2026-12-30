@@ -913,6 +913,10 @@
     <string name="proxy_effective_summary">新请求使用此设置；已经开始的请求可能继续使用之前的路径。</string>
     <string name="proxy_save_failed">无法保存代理设置，之前的配置仍在生效。</string>
     <string name="search_current_conditions">搜索条件</string>
+    <string name="search_exact_tags">Exact tag matching</string>
+    <string name="search_exact_tags_show_help">Show exact tag matching help</string>
+    <string name="search_exact_tags_hide_help">Hide exact tag matching help</string>
+    <string name="search_exact_tags_help">Matches the tags you select and distinguishes tags that share a name. Keywords and custom terms still match by text.</string>
     <string name="search_editor_reset">清除</string>
     <string name="search_editor_options">筛选与排序</string>
     <string name="search_editor_sort">排序方式</string>
