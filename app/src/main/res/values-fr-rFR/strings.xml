@@ -985,7 +985,7 @@
     <string name="reader_boundary_end">Fin de la galerie</string>
     <string name="settings_search_hint">Rechercher dans les paramètres</string>
     <string name="settings_search_clear">Effacer la recherche</string>
-    <string name="settings_search_examples">Essayez changement de page, cache ou boutons de volume</string>
+    <string name="settings_search_examples">Essayez de rechercher « changement de page », « thème » ou « cache »</string>
     <string name="settings_search_empty">Aucun paramètre correspondant</string>
     <string name="settings_search_related">Autres paramètres associés</string>
     <string name="settings_search_unavailable">Ce paramètre est actuellement indisponible</string>

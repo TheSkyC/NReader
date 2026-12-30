@@ -997,7 +997,7 @@
     <string name="reader_boundary_end">نهاية المعرض</string>
     <string name="settings_search_hint">البحث في الإعدادات</string>
     <string name="settings_search_clear">مسح البحث</string>
-    <string name="settings_search_examples">جرّب تقليب الصفحات أو ذاكرة التخزين المؤقت أو أزرار الصوت</string>
+    <string name="settings_search_examples">جرّب البحث عن «تقليب الصفحات» أو «السمة» أو «ذاكرة التخزين المؤقت»</string>
     <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>
     <string name="settings_search_related">إعدادات أخرى ذات صلة</string>
     <string name="settings_search_unavailable">هذا الإعداد غير متاح حاليًا</string>

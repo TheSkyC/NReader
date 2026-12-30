@@ -985,7 +985,7 @@
     <string name="reader_boundary_end">Galeri sonu</string>
     <string name="settings_search_hint">Ayarlarda ara</string>
     <string name="settings_search_clear">Aramayı temizle</string>
-    <string name="settings_search_examples">Sayfa çevirme, önbellek veya ses tuşlarını deneyin</string>
+    <string name="settings_search_examples">“Sayfa çevirme”, “tema” veya “önbellek” aramayı deneyin</string>
     <string name="settings_search_empty">Eşleşen ayar bulunamadı</string>
     <string name="settings_search_related">İlgili diğer ayarlar</string>
     <string name="settings_search_unavailable">Bu ayar şu anda kullanılamıyor</string>

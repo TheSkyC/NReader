@@ -985,7 +985,7 @@
     <string name="reader_boundary_end">Ende der Galerie</string>
     <string name="settings_search_hint">Einstellungen suchen</string>
     <string name="settings_search_clear">Suchanfrage löschen</string>
-    <string name="settings_search_examples">Versuche es mit Umblättern, Cache oder Lautstärketasten</string>
+    <string name="settings_search_examples">Suche nach „Umblättern“, „Design“ oder „Cache“</string>
     <string name="settings_search_empty">Keine passenden Einstellungen</string>
     <string name="settings_search_related">Weitere ähnliche Einstellungen</string>
     <string name="settings_search_unavailable">Diese Einstellung ist derzeit nicht verfügbar</string>

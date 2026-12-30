@@ -985,7 +985,7 @@
     <string name="reader_boundary_end">Fim da galeria</string>
     <string name="settings_search_hint">Pesquisar configurações</string>
     <string name="settings_search_clear">Limpar pesquisa</string>
-    <string name="settings_search_examples">Experimente virar página, cache ou botões de volume</string>
+    <string name="settings_search_examples">Experimente buscar por “virar página”, “tema” ou “cache”</string>
     <string name="settings_search_empty">Nenhuma configuração correspondente</string>
     <string name="settings_search_related">Outras configurações relacionadas</string>
     <string name="settings_search_unavailable">Esta configuração está indisponível no momento</string>

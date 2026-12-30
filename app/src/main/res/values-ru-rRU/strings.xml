@@ -991,7 +991,7 @@
     <string name="reader_boundary_end">Конец галереи</string>
     <string name="settings_search_hint">Поиск по настройкам</string>
     <string name="settings_search_clear">Очистить запрос</string>
-    <string name="settings_search_examples">Попробуйте «листание», «кэш» или «кнопки громкости»</string>
+    <string name="settings_search_examples">Попробуйте поискать по словам «листание», «тема» или «кэш»</string>
     <string name="settings_search_empty">Подходящие настройки не найдены</string>
     <string name="settings_search_related">Другие похожие настройки</string>
     <string name="settings_search_unavailable">Эта настройка сейчас недоступна</string>

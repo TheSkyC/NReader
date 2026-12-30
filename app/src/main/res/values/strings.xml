@@ -1133,7 +1133,7 @@
     <string name="reader_boundary_end">End of gallery</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_clear">Clear query</string>
-    <string name="settings_search_examples">Try page turning, cache, or volume keys</string>
+    <string name="settings_search_examples">Try searching for “page turning”, “theme”, or “cache”</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_search_related">Other related settings</string>
     <string name="settings_search_unavailable">This setting is currently unavailable</string>

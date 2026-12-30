@@ -982,7 +982,7 @@
     <string name="reader_boundary_end">已到末尾</string>
     <string name="settings_search_hint">搜索设置</string>
     <string name="settings_search_clear">清除查询</string>
-    <string name="settings_search_examples">试试翻页、缓存或音量键</string>
+    <string name="settings_search_examples">试试搜索“翻页”“主题”或“缓存”</string>
     <string name="settings_search_empty">没有找到相关设置</string>
     <string name="settings_search_related">其他相关设置</string>
     <string name="settings_search_unavailable">此设置当前不可用</string>

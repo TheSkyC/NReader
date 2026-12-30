@@ -991,7 +991,7 @@
     <string name="reader_boundary_end">Кінець галереї</string>
     <string name="settings_search_hint">Пошук у налаштуваннях</string>
     <string name="settings_search_clear">Очистити запит</string>
-    <string name="settings_search_examples">Спробуйте «гортання», «кеш» або «кнопки гучності»</string>
+    <string name="settings_search_examples">Спробуйте пошукати за словами «гортання», «тема» або «кеш»</string>
     <string name="settings_search_empty">Відповідних налаштувань не знайдено</string>
     <string name="settings_search_related">Інші пов’язані налаштування</string>
     <string name="settings_search_unavailable">Це налаштування зараз недоступне</string>
