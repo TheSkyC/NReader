@@ -7,6 +7,9 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.theskyc.nreader.BuildConfig;
+import com.theskyc.nreader.settings.Global;
+
 import java.util.Map;
 
 /** Conditional-request cache for release metadata, separate from task state. */
@@ -75,6 +78,40 @@ public final class UpdateMetadataStore {
     public long getSelectedSize() { return preferences.getLong(SELECTED_SIZE, -1L); }
     public long getLastAttempt() { return preferences.getLong(LAST_ATTEMPT, 0L); }
     public long getLastSuccessfulCheck() { return preferences.getLong(LAST_SUCCESS, 0L); }
+
+    @Nullable
+    public VersionChecker.GitHubRelease readSelectedRelease(@Nullable String expectedVersion) {
+        Map<String, ?> values = preferences.getAll();
+        String version = stringValue(values, SELECTED_VERSION);
+        String url = stringValue(values, SELECTED_URL);
+        String sha256 = stringValue(values, SELECTED_SHA256);
+        boolean beta = Boolean.TRUE.equals(values.get(SELECTED_BETA));
+        if (version == null || (expectedVersion != null && !expectedVersion.equals(version))
+            || url == null || !VersionChecker.isAllowedUpdateUrl(url) || !VersionChecker.isValidSha256(sha256)
+            || (beta && !Global.isEnableBeta())) return null;
+
+        VersionChecker.GitHubRelease release = new VersionChecker.GitHubRelease();
+        release.versionCode = version;
+        Object versionCode = values.get(SELECTED_VERSION_CODE);
+        release.releaseVersionCode = versionCode instanceof Long ? (Long) versionCode : -1L;
+        release.downloadUrl = url;
+        release.body = stringValue(values, SELECTED_BODY);
+        release.beta = beta;
+        release.sha256 = sha256;
+        Object size = values.get(SELECTED_SIZE);
+        release.sizeBytes = size instanceof Long ? (Long) size : -1L;
+        try {
+            return release.isNewerThanInstalled(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) ? release : null;
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static String stringValue(Map<String, ?> values, String key) {
+        Object value = values.get(key);
+        return value instanceof String ? (String) value : null;
+    }
 
     public void setSelectedAsset(@Nullable String sha256, long sizeBytes) {
         SharedPreferences.Editor editor = preferences.edit();

@@ -110,7 +110,7 @@ public class VersionCheckerDownloadTest {
         try (ServerSocket server = new ServerSocket(0)) {
             unusedPort = server.getLocalPort();
         }
-        setField("downloadUrl", "http://127.0.0.1:" + unusedPort + "/update.apk");
+        saveSelectedDownload(unusedPort);
 
         checker.startDownload();
         startScheduledWork();
@@ -311,7 +311,7 @@ public class VersionCheckerDownloadTest {
             });
             serverThread.start();
             try {
-                setField("downloadUrl", "http://127.0.0.1:" + server.getLocalPort() + "/update.apk");
+                saveSelectedDownload(server.getLocalPort());
                 checker.startDownload();
                 startScheduledWork();
                 assertTrue(firstAccepted.await(5, TimeUnit.SECONDS));
@@ -328,9 +328,6 @@ public class VersionCheckerDownloadTest {
                 VersionChecker.GitHubRelease sameRelease = new VersionChecker.GitHubRelease();
                 sameRelease.versionCode = "99.0.0";
                 setField(other, "latestRelease", sameRelease);
-                setField(other, "downloadUrl", "http://127.0.0.1:" + server.getLocalPort() + "/update.apk");
-                new UpdateMetadataStore(controller.get()).saveSelectedRelease("99.0.0", Integer.MAX_VALUE,
-                    "http://127.0.0.1:" + server.getLocalPort() + "/update.apk", "", false, TEST_DIGEST, -1L);
                 other.startDownload();
                 assertEquals(firstPath, store.load().getFilePath());
                 assertEquals(0, ((OkHttpClient) getField(other, "updateClient")).dispatcher().runningCallsCount());
@@ -368,6 +365,11 @@ public class VersionCheckerDownloadTest {
                 serverThread.join(5000L);
             }
         }
+    }
+
+    private void saveSelectedDownload(int port) {
+        new UpdateMetadataStore(controller.get()).saveSelectedRelease("99.0.0", Integer.MAX_VALUE,
+            "http://127.0.0.1:" + port + "/update.apk", "", false, TEST_DIGEST, -1L);
     }
 
     @Test

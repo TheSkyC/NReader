@@ -15,7 +15,6 @@ import android.util.JsonToken;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.WorkerThread;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.lifecycle.Lifecycle;
@@ -78,7 +77,6 @@ public class VersionChecker {
     @Nullable private final AvailablePrompt availablePrompt;
     @Nullable private InstallLauncher installLauncher;
     @Nullable private GitHubRelease latestRelease;
-    private String downloadUrl;
     @Nullable private Call metadataCall;
     @Nullable private Call manifestCall;
     private volatile boolean cancelled;
@@ -326,7 +324,6 @@ public class VersionChecker {
 
     private void publishRelease(@NonNull GitHubRelease release, boolean silent) {
         context.runOnUiThread(() -> runIfCurrentCheck(() -> {
-            downloadUrl = release.downloadUrl;
             metadataStore.markSuccessfulCheck(System.currentTimeMillis());
             boolean newer;
             try {
@@ -334,9 +331,9 @@ public class VersionChecker {
             } catch (IllegalArgumentException ignored) {
                 newer = false;
             }
-            if (downloadUrl == null || !isAllowedUpdateUrl(downloadUrl) || !isValidSha256(release.sha256) || !newer) {
+            if (release.downloadUrl == null || !isAllowedUpdateUrl(release.downloadUrl)
+                || !isValidSha256(release.sha256) || !newer) {
                 latestRelease = null;
-                downloadUrl = null;
                 metadataStore.clearSelectedRelease();
                 UpdateNotification.clearAvailable(context);
                 saveState(UpdateState.idle(System.currentTimeMillis()));
@@ -369,19 +366,8 @@ public class VersionChecker {
 
     private void notifyRetrievalFailure(Exception exception, boolean silent) {
         runIfCurrentCheck(() -> {
-            String version = metadataStore.getSelectedVersion();
-            String url = metadataStore.getSelectedUrl();
-            String sha256 = metadataStore.getSelectedSha256();
-            GitHubRelease previous = new GitHubRelease();
-            previous.versionCode = version;
-            previous.releaseVersionCode = metadataStore.getSelectedVersionCode();
-            try {
-                if (version == null || url == null || !isAllowedUpdateUrl(url) || !isValidSha256(sha256)
-                    || (metadataStore.isSelectedBeta() && !Global.isEnableBeta())
-                    || !previous.isNewerThanInstalled(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) version = null;
-            } catch (IllegalArgumentException ignored) {
-                version = null;
-            }
+            GitHubRelease previous = metadataStore.readSelectedRelease(null);
+            String version = previous == null ? null : previous.versionCode;
             saveState(UpdateState.error(version, null, "metadata", System.currentTimeMillis()));
             context.runOnUiThread(() -> UpdateCheckCoordinator.runIfCurrent(checkGeneration, () -> {
                 if (!cancelled) {
@@ -423,17 +409,15 @@ public class VersionChecker {
     public void startDownload() {
         GitHubRelease release = latestRelease;
         if (release == null || release.versionCode == null) return;
-        downloadVersion(release.versionCode, downloadUrl, metadataStore.getSelectedSha256(), metadataStore.getSelectedSize());
+        startSelectedDownload(release.versionCode);
     }
 
-    @WorkerThread
     public void startSelectedDownload(@NonNull String version) {
-        long revision = stateStore.revision();
-        GitHubRelease release = readSelectedRelease(version);
-        stateStore.runIfUnchanged(revision, () -> stateStore.runIfDownloadable(version, () -> {
+        stateStore.runIfDownloadable(version, () -> {
+            GitHubRelease release = metadataStore.readSelectedRelease(version);
             if (release != null) downloadVersion(version, release.downloadUrl, release.sha256, release.sizeBytes);
             else saveState(UpdateState.error(version, null, "metadata", System.currentTimeMillis()));
-        }));
+        });
     }
 
     public void setInstallLauncher(@Nullable InstallLauncher launcher) {
@@ -443,34 +427,10 @@ public class VersionChecker {
     public void restoreSelectedRelease() {
         UpdateState state = stateStore.load();
         if (state.getPhase() != UpdatePhase.AVAILABLE) return;
-        GitHubRelease restored = readSelectedRelease(state.getVersion());
+        GitHubRelease restored = metadataStore.readSelectedRelease(state.getVersion());
         if (restored == null) return;
         latestRelease = restored;
-        downloadUrl = restored.downloadUrl;
         if (listener != null) listener.onReleaseAvailable(restored);
-    }
-
-    @Nullable
-    private GitHubRelease readSelectedRelease(@Nullable String expectedVersion) {
-        String version = metadataStore.getSelectedVersion();
-        String url = metadataStore.getSelectedUrl();
-        String sha256 = metadataStore.getSelectedSha256();
-        if (version == null || !version.equals(expectedVersion) || url == null
-            || !isAllowedUpdateUrl(url) || !isValidSha256(sha256)) return null;
-        GitHubRelease restored = new GitHubRelease();
-        restored.versionCode = version;
-        restored.releaseVersionCode = metadataStore.getSelectedVersionCode();
-        restored.downloadUrl = url;
-        restored.body = metadataStore.getSelectedBody();
-        restored.beta = metadataStore.isSelectedBeta();
-        restored.sha256 = sha256;
-        restored.sizeBytes = metadataStore.getSelectedSize();
-        try {
-            if (!restored.isNewerThanInstalled(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) return null;
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
-        return restored;
     }
 
     public boolean hasActiveDownload() {

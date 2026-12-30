@@ -170,6 +170,24 @@ public class UpdateCheckWorkerPublicationTest {
     }
 
     @Test
+    public void backgroundCheckRecoversFromMetadataErrorWithOrWithoutRelease() {
+        String version = "2.0.0";
+        state.save(UpdateState.error(version, null, "metadata", 1L));
+        long generation = UpdateCheckCoordinator.begin();
+        assertTrue(UpdateCheckWorker.completeCheckIfUnchanged(context, state, metadata, state.revision(),
+            generation, release(version)));
+        assertEquals(UpdatePhase.AVAILABLE, state.load().getPhase());
+        assertEquals(version, metadata.getSelectedVersion());
+
+        state.save(UpdateState.error(version, null, "metadata", 2L));
+        generation = UpdateCheckCoordinator.begin();
+        assertTrue(UpdateCheckWorker.completeCheckIfUnchanged(context, state, metadata, state.revision(),
+            generation, null));
+        assertEquals(UpdatePhase.IDLE, state.load().getPhase());
+        assertNull(metadata.getSelectedVersion());
+    }
+
+    @Test
     public void newerCheckPreventsOldBackgroundSuccessWithoutStateChange() {
         metadata.markSuccessfulCheck(123L);
         long revision = state.revision();

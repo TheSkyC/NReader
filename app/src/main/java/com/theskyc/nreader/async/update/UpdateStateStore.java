@@ -281,8 +281,11 @@ public final class UpdateStateStore {
 
     public boolean runIfCheckableAndUnchanged(long expectedRevision, @NonNull Runnable action) {
         synchronized (LOCK) {
-            UpdatePhase phase = load().getPhase();
-            if (revision != expectedRevision || (phase != UpdatePhase.IDLE && phase != UpdatePhase.AVAILABLE)) return false;
+            if (revision != expectedRevision) return false;
+            UpdateState state = load();
+            UpdatePhase phase = state.getPhase();
+            boolean metadataError = phase == UpdatePhase.ERROR && "metadata".equals(state.getErrorCode());
+            if (phase != UpdatePhase.IDLE && phase != UpdatePhase.AVAILABLE && !metadataError) return false;
             action.run();
             return true;
         }

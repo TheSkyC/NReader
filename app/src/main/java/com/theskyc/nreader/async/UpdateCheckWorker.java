@@ -226,7 +226,7 @@ public final class UpdateCheckWorker extends Worker {
             } else {
                 metadataStore.clearSelectedRelease();
                 UpdateNotification.clearAvailable(context);
-                if (stateStore.load().getPhase() == UpdatePhase.AVAILABLE) {
+                if (stateStore.load().getPhase() != UpdatePhase.IDLE) {
                     stateStore.save(UpdateState.idle(System.currentTimeMillis()));
                 }
             }
@@ -262,7 +262,7 @@ public final class UpdateCheckWorker extends Worker {
         return stateStore.runIfCheckableAndUnchanged(revision, () -> {
             UpdateState available = UpdateState.available(selected.versionCode, System.currentTimeMillis());
             UpdateState current = stateStore.load();
-            if (current.getPhase() == UpdatePhase.IDLE || !selected.versionCode.equals(current.getVersion())
+            if (current.getPhase() != UpdatePhase.AVAILABLE || !selected.versionCode.equals(current.getVersion())
                 || !selected.versionCode.equals(metadataStore.getSelectedVersion())) {
                 if (!selected.versionCode.equals(metadataStore.getSelectedVersion())) {
                     UpdateNotification.clearAvailable(context);
