@@ -419,6 +419,9 @@
     <string name="update_checking">Перевірка оновлень…</string>
     <string name="update_up_to_date">У вас остання версія</string>
     <string name="update_available">Доступне оновлення</string>
+    <string name="drawer_update_available">New version</string>
+    <string name="drawer_update_downloading">Downloading</string>
+    <string name="drawer_update_ready">Ready to install</string>
     <string name="update_release_notes_title">Що нового</string>
     <string name="update_view">Переглянути оновлення</string>
     <string name="update_downloading">Завантаження оновлення…</string>
