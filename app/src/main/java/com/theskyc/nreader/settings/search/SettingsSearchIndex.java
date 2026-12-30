@@ -121,33 +121,41 @@ public final class SettingsSearchIndex {
         }
     }
 
+    private static final class Path {
+        final Text text;
+        final Text latin;
+        final List<SettingsSearchPinyin.Run> pinyin;
+
+        Path(String displayed, BreakIterator boundaries, SettingsSearchTerms terms) {
+            text = new Text(displayed, boundaries);
+            latin = text.withoutLatinMarks(displayed, boundaries);
+            pinyin = terms.pinyinRuns(text.value);
+        }
+    }
+
     private static final class Document {
         final SettingsSearchCatalog.Entry entry;
         final Text title;
-        final Text path;
         final Text latinTitle;
-        final Text latinPath;
+        final Path path;
         final String summary;
         final List<String> aliases;
         final List<String> alternateTitles;
         final List<String> spellingWords;
         final List<Pronunciation> pronunciations = new ArrayList<>();
         final List<SettingsSearchPinyin.Run> titlePinyin;
-        final List<SettingsSearchPinyin.Run> pathPinyin;
         final List<SettingsSearchPinyin.Run> alternatePinyin = new ArrayList<>();
 
-        Document(SettingsSearchCatalog.Entry entry, BreakIterator boundaries, SettingsSearchTerms terms) {
+        Document(SettingsSearchCatalog.Entry entry, Path path, BreakIterator boundaries, SettingsSearchTerms terms) {
             this.entry = entry;
+            this.path = path;
             title = new Text(entry.title, boundaries);
-            path = new Text(entry.path, boundaries);
             latinTitle = title.withoutLatinMarks(entry.title, boundaries);
-            latinPath = path.withoutLatinMarks(entry.path, boundaries);
             summary = normalize(entry.summary);
             aliases = new ArrayList<>();
             for (String alias : SettingsSearchTerms.aliases(entry.titleResource)) aliases.add(normalize(alias));
             alternateTitles = terms.alternateTitles(entry);
             titlePinyin = terms.pinyinRuns(title.value);
-            pathPinyin = terms.pinyinRuns(path.value);
             for (String alternate : alternateTitles) alternatePinyin.addAll(terms.pinyinRuns(alternate));
             for (String alias : aliases) alternatePinyin.addAll(terms.pinyinRuns(alias));
             for (SettingsSearchTerms.Reading reading : terms.readings) {
@@ -207,8 +215,10 @@ public final class SettingsSearchIndex {
 
     private SettingsSearchIndex(List<SettingsSearchCatalog.Entry> entries, SettingsSearchTerms terms) {
         BreakIterator boundaries = BreakIterator.getCharacterInstance(Locale.ROOT);
+        Map<String, Path> paths = new HashMap<>();
         for (SettingsSearchCatalog.Entry entry : entries) {
-            documents.add(new Document(entry, boundaries, terms));
+            Path path = paths.computeIfAbsent(entry.path, displayed -> new Path(displayed, boundaries, terms));
+            documents.add(new Document(entry, path, boundaries, terms));
             byId.put(entry.id(), entry);
         }
     }
@@ -364,13 +374,14 @@ public final class SettingsSearchIndex {
                 rank = Math.max(rank, title.rank >= 30 ? title.rank : 18);
                 position += title.position;
             } else {
-                int pathPosition = document.path.value.indexOf(word.text);
+                Path indexedPath = document.path;
+                int pathPosition = indexedPath.text.value.indexOf(word.text);
                 if (pathPosition >= 0) {
-                    pathRanges.add(document.path.range(pathPosition, word.text.length()));
+                    pathRanges.add(indexedPath.text.range(pathPosition, word.text.length()));
                     position += pathPosition;
                 } else {
-                    WordHit path = word.pinyin ? pinyinHit(document.pathPinyin, document.path, word.reading, 0) : null;
-                    if (path == null) path = latinHit(document.path, document.latinPath, word);
+                    WordHit path = word.pinyin ? pinyinHit(indexedPath.pinyin, indexedPath.text, word.reading, 0) : null;
+                    if (path == null) path = latinHit(indexedPath.text, indexedPath.latin, word);
                     if (path == null) return null;
                     pathRanges.addAll(path.ranges);
                     position += path.position;

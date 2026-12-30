@@ -99,13 +99,19 @@ public class SettingsSearchMatchingTest {
             SettingsSearchCatalog.Source.MAIN, "plain", null, false, true, 0, 0, "Resume", "", "");
         SettingsSearchCatalog.Entry accented = new SettingsSearchCatalog.Entry(
             SettingsSearchCatalog.Source.MAIN, "accented", null, false, true, 0, 0, "Résumé", "Réseau", "");
-        SettingsSearchIndex search = new SettingsSearchIndex(List.of(accented, plain));
+        SettingsSearchCatalog.Entry proxy = new SettingsSearchCatalog.Entry(
+            SettingsSearchCatalog.Source.MAIN, "proxy", null, false, true, 0, 0, "Proxy", "Réseau", "");
+        SettingsSearchIndex search = new SettingsSearchIndex(List.of(accented, proxy, plain));
 
         assertEquals(plain, search.search("resume", ignored -> true).get(0).entry);
         assertEquals(accented, search.search("résumé", ignored -> true).get(0).entry);
         SettingsSearchIndex.Match both = search.search("reseau resume", ignored -> true).get(0);
         assertEquals(List.of("Résumé"), marked(both));
         assertEquals(List.of(new SettingsSearchIndex.Range(0, accented.path.length())), both.pathRanges);
+        SettingsSearchIndex.Match proxyMatch = search.search("reseau proxy", ignored -> true).get(0);
+        assertEquals(proxy, proxyMatch.entry);
+        assertEquals(List.of("Proxy"), marked(proxyMatch));
+        assertEquals(both.pathRanges, proxyMatch.pathRanges);
 
         SettingsSearchCatalog.Entry kana = new SettingsSearchCatalog.Entry(
             SettingsSearchCatalog.Source.MAIN, "kana", null, false, true, 0, 0, "バラ", "", "");
