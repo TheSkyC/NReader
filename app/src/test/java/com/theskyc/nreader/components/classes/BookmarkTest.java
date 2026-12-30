@@ -2,6 +2,7 @@
 package com.theskyc.nreader.components.classes;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -229,6 +230,30 @@ public class BookmarkTest {
             assertTrue(query.contains("artist:\"" + name + "\""));
             assertTrue(query.contains(language.toQueryTag()));
             assertTrue(query.contains(excluded.toQueryTag()));
+        }
+    }
+
+    @Test
+    public void advancedBookmarksKeepBothMatchingModesAndEveryTagId() {
+        Application app = RuntimeEnvironment.getApplication();
+        List<Tag> tags = List.of(new Tag("same", 1, 100000001, TagType.ARTIST, TagStatus.ACCEPTED),
+            new Tag("same", 1, 100000002, TagType.ARTIST, TagStatus.AVOIDED));
+        for (boolean exact : new boolean[]{false, true}) {
+            InspectorV3 search = InspectorV3.submittedSearchInspector(app, "fixture", tags,
+                SortType.POPULAR_WEEKLY, new Ranges(), null, false, null, 0, exact, new int[0]);
+            search.setPage(3);
+            Queries.BookmarkTable.addBookmark(search);
+        }
+        List<Bookmark> bookmarks = Queries.BookmarkTable.getBookmarks();
+        assertEquals(2, bookmarks.size());
+        for (Bookmark bookmark : bookmarks) {
+            InspectorV3 replay = bookmark.createInspector(app, null);
+            assertNotNull(replay.getExactTagMatching());
+            assertEquals("fixture", replay.getSearchQuery());
+            assertEquals(3, replay.getPage());
+            assertEquals(2, replay.copyPortableTags().size());
+            String query = Uri.parse(replay.getUrl()).getQueryParameter("query");
+            assertEquals(!replay.getExactTagMatching(), query.contains("-artist:"));
         }
     }
 

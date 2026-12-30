@@ -212,12 +212,21 @@ If a page has no results and the site reports multiple pages, the numbered
 controls remain available even in infinite scroll mode. The app waits for the
 user to choose a page instead of automatically requesting more empty pages.
 
+Advanced searches can set their own exact matching mode for explicitly chosen
+site tags. Exact matching requires every included ID and rejects every excluded
+ID. Explicit exact exclusions are checked against the returned IDs only, so a
+name-based exclusion cannot remove an otherwise valid candidate before this
+check. Custom terms, keywords, and automatic rules retain their existing
+handling. A sole effective exact inclusion uses the tagged listing, including
+when the tag was selected in the advanced search editor. Combined searches keep
+the site's candidate pagination.
+
 Custom terms have no site ID. A bookmark for a custom term saves the query,
-page, and sort. New bookmarks from exact tag browsing save the selected site
-ID, its last known name and type, and the portable search conditions. They
-follow canonical renames when the directory has a matching ID and type. Old
-site-tag bookmarks still use the directory to resolve their ID, with the
-saved query as a fallback.
+page, and sort. Bookmarks and search plans for searches with an explicit matching
+mode save their structured conditions and matching mode. Bookmarks from tag
+browsing also retain the browsed tag, following its canonical rename when the
+directory has a matching ID and type. Older records without a structured search
+keep their existing replay behavior.
 
 The tag manager keeps substring search for canonical names and also matches
 translated names and aliases in the active locale. It checks aliases by tag ID
@@ -369,10 +378,11 @@ and editing leave persistent rules, account blocks, and global preferences intac
 The results toolbar and search editor use the selected tag's display name.
 The search button opens the editor with the browsed tag as the first removable
 Include chip, with its localized type. The editor keeps the current sort and
-other active conditions. Submitting or replaying that search keeps the ID while
-the chip is included. Removing it or changing it to Exclude clears the exact
-selection. If a rule excludes the browsed tag, the editor opens its condition
-selector so the user can resolve the conflict explicitly.
+other active conditions and opens with exact matching enabled for a known site
+tag. Removing the chip or changing it to Exclude clears the browsed-tag context.
+An excluded chip can still match by ID when exact matching is enabled. If a rule
+excludes the browsed tag, the editor opens its condition selector so the user can
+resolve the conflict explicitly.
 
 The search editor shows explicit conditions separately from automatically
 applied rules and suggestions. When reopening a search, the editor shows its
@@ -397,7 +407,11 @@ leaves persistent and account rules intact.
 
 ## Backups
 
-Version 4 exports `TagRules` rows with `idTag`, `name`, `type`, and
+Database version 42 adds an optional structured search to search plans. Backup
+version 5 carries it and accepts older backups. Search snapshots with an explicit
+matching mode use version 2. Existing version 1 snapshots remain readable.
+
+Versions 4 and 5 export `TagRules` rows with `idTag`, `name`, `type`, and
 `status` (1 for Avoided, 2 for Accepted). `TagReferences` contains
 `idTag`, `name`, `type`, and `count` only for tags referenced by saved
 galleries and bookmarks. `TagViews` contains the local tag-manager view name,

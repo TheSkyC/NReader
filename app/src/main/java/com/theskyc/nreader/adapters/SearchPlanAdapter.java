@@ -26,6 +26,7 @@ import com.theskyc.nreader.SearchActivity;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.async.database.SearchPlanStore;
+import com.theskyc.nreader.components.classes.SearchHistoryEntry;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.ContextActionMenu;
@@ -99,8 +100,10 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
 
     private void open(ContentValues plan) {
         String sort = plan.getAsString("sort");
-        InspectorV3 inspector = InspectorV3.savedSearchInspector(activity, plan.getAsString("query"),
-            plan.getAsInteger("page"), SortType.findFromAddition(sort.isEmpty() ? null : sort), null);
+        int page = plan.getAsInteger("page");
+        SearchHistoryEntry search = SearchPlanStore.readStructuredSearch(plan);
+        InspectorV3 inspector = search == null ? InspectorV3.savedSearchInspector(activity, plan.getAsString("query"),
+            page, SortType.findFromAddition(sort), null) : search.createSavedInspector(activity, page, null);
         Intent intent = new Intent(activity, MainActivity.class);
         intent.putExtra(activity.getPackageName() + ".BYBOOKMARK", true);
         intent.putExtra(activity.getPackageName() + ".INSPECTOR", inspector);
@@ -118,8 +121,10 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
             .action(R.string.search_plan_edit, () -> edit(plan, generation))
             .action(R.string.search_open_plan_editor, () -> {
                 if (generation != Login.onlineTagsRestoreGeneration() || Login.isRestoringTagData()) return;
-                activity.startActivity(SearchActivity.editorIntent(activity, plan.getAsString("query"),
-                    new ArrayList<>(), null, SortType.findFromAddition(plan.getAsString("sort")), false));
+                SearchHistoryEntry search = SearchPlanStore.readStructuredSearch(plan);
+                activity.startActivity(search == null ? SearchActivity.editorIntent(activity, plan.getAsString("query"),
+                    new ArrayList<>(), null, SortType.findFromAddition(plan.getAsString("sort")), false)
+                    : search.editorIntent(activity));
             })
             .action(R.string.search_plan_copy, () -> {
                 ContentValues copy = new ContentValues(plan);
@@ -158,7 +163,12 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
         sort.setTag(types[selectedSort]);
         sort.setOnItemClickListener((parent, itemView, position, id) -> sort.setTag(types[position]));
         name.setText(plan.getAsString("name"));
-        query.setText(plan.getAsString("query"));
+        SearchHistoryEntry search = SearchPlanStore.readStructuredSearch(plan);
+        if (search != null) {
+            TextInputLayout queryInput = form.findViewById(R.id.plan_query_input);
+            queryInput.setHint(activity.getString(R.string.search_keyword_hint));
+        }
+        query.setText(search == null ? plan.getAsString("query") : search.getQuery());
         page.setText(activity.getString(R.string.display_integer, plan.getAsInteger("page")));
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity).setTitle(R.string.search_plan_edit)
             .setView(form).setNegativeButton(android.R.string.cancel, null)
@@ -176,10 +186,16 @@ public class SearchPlanAdapter extends RecyclerView.Adapter<SearchPlanAdapter.Ho
             long id = changed.getAsLong("id");
             changed.remove("id");
             changed.put("name", name.getText().toString().trim());
-            changed.put("query", query.getText().toString());
-            String addition = ((SortType) sort.getTag()).getUrlAddition();
-            changed.put("sort", addition == null ? "" : addition);
-            changed.put("page", pageNumber);
+            SortType selected = (SortType) sort.getTag();
+            if (search == null) {
+                changed.put("query", query.getText().toString());
+                String addition = selected.getUrlAddition();
+                changed.put("sort", addition == null ? "" : addition);
+                changed.put("page", pageNumber);
+            } else {
+                SearchHistoryEntry edited = search.withQueryAndSort(query.getText().toString().trim(), selected);
+                SearchPlanStore.setPortableSearch(changed, edited.createSavedInspector(activity, pageNumber, null));
+            }
             if (!SearchPlanStore.isValid(changed, false)) {
                 nameInput.setError(activity.getString(R.string.search_plan_invalid));
                 return;

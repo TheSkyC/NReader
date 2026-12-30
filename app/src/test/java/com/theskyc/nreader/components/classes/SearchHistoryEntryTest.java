@@ -3,6 +3,8 @@ package com.theskyc.nreader.components.classes;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.theskyc.nreader.api.components.Ranges;
@@ -48,10 +50,24 @@ public class SearchHistoryEntryTest {
         assertEquals(Ranges.TimeUnit.MONTH, restored.getRanges().getFromDateUnit());
         assertEquals("popular-week", restored.getSort());
         assertEquals(317, restored.getExactTagId());
+        assertNull(restored.getExactTagMatching());
         assertTrue(restored.usesAccountRules());
         assertTrue(restored.hasAppliedAccountRules());
         assertArrayEquals(new int[]{862}, restored.getManualTagIds());
         assertArrayEquals(new int[]{317}, restored.getLocalRuleIds());
+    }
+
+    @Test
+    public void explicitMatchingModeIsSavedAndChangesHistoryIdentity() {
+        ArrayList<Tag> tags = new ArrayList<>();
+        tags.add(new Tag("sample", 1, 317, TagType.ARTIST, TagStatus.ACCEPTED));
+        SearchHistoryEntry enabled = new SearchHistoryEntry(0, "", tags, new Ranges(), null,
+            false, false, new int[0], new int[0], 0, true, 10);
+        SearchHistoryEntry disabled = new SearchHistoryEntry(0, "", tags, new Ranges(), null,
+            false, false, new int[0], new int[0], 0, false, 10);
+        assertEquals(Boolean.TRUE, SearchHistoryEntry.fromJson(1, enabled.toJson(), 10).getExactTagMatching());
+        assertEquals(Boolean.FALSE, SearchHistoryEntry.fromJson(2, disabled.toJson(), 10).getExactTagMatching());
+        assertNotEquals(enabled.deduplicationKey(), disabled.deduplicationKey());
     }
 
     @Test

@@ -6,6 +6,7 @@ import android.content.Intent;
 import androidx.annotation.Nullable;
 
 import com.theskyc.nreader.SearchActivity;
+import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Ranges;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.SortType;
@@ -20,8 +21,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 public final class SearchHistoryEntry {
+    private static final Comparator<Tag> TAG_ORDER = Comparator.comparingInt((Tag tag) -> tag.getType().getId())
+        .thenComparingInt(Tag::getId).thenComparing(Tag::getName).thenComparing(Tag::getStatus);
     private final long id;
     private final String query;
     private final ArrayList<Tag> tags;
@@ -32,6 +36,7 @@ public final class SearchHistoryEntry {
     private final int[] manualTagIds;
     private final int[] localRuleIds;
     private final int exactTagId;
+    @Nullable private final Boolean exactTagMatching;
     private final long lastUsed;
 
     public SearchHistoryEntry(long id, String query, ArrayList<Tag> tags, Ranges ranges, String sort,
@@ -43,6 +48,13 @@ public final class SearchHistoryEntry {
     public SearchHistoryEntry(long id, String query, ArrayList<Tag> tags, Ranges ranges, String sort,
                               boolean useAccountRules, boolean accountRulesApplied, int[] manualTagIds,
                               int[] localRuleIds, int exactTagId, long lastUsed) {
+        this(id, query, tags, ranges, sort, useAccountRules, accountRulesApplied, manualTagIds, localRuleIds,
+            exactTagId, null, lastUsed);
+    }
+
+    public SearchHistoryEntry(long id, String query, ArrayList<Tag> tags, Ranges ranges, String sort,
+                              boolean useAccountRules, boolean accountRulesApplied, int[] manualTagIds,
+                              int[] localRuleIds, int exactTagId, @Nullable Boolean exactTagMatching, long lastUsed) {
         this.id = id;
         this.query = query;
         this.tags = new ArrayList<>(tags);
@@ -53,6 +65,7 @@ public final class SearchHistoryEntry {
         this.manualTagIds = manualTagIds.clone();
         this.localRuleIds = localRuleIds.clone();
         this.exactTagId = exactTagId;
+        this.exactTagMatching = exactTagMatching;
         Arrays.sort(this.manualTagIds);
         Arrays.sort(this.localRuleIds);
         this.lastUsed = lastUsed;
@@ -98,6 +111,11 @@ public final class SearchHistoryEntry {
         return exactTagId;
     }
 
+    @Nullable
+    public Boolean getExactTagMatching() {
+        return exactTagMatching;
+    }
+
     public long getLastUsed() {
         return lastUsed;
     }
@@ -116,9 +134,36 @@ public final class SearchHistoryEntry {
 
     public String deduplicationKey() {
         ArrayList<Tag> sortedTags = new ArrayList<>(tags);
-        sortedTags.sort(Comparator.comparingInt((Tag tag) -> tag.getType().getId())
-            .thenComparingInt(Tag::getId).thenComparing(Tag::getName).thenComparing(Tag::getStatus));
+        sortedTags.sort(TAG_ORDER);
         return serialize(sortedTags, false);
+    }
+
+    @Nullable
+    public static SearchHistoryEntry capturePortableSearch(InspectorV3 portable) {
+        Tag browsed = portable.getBrowsedTag();
+        int browsedId = InspectorV3.isSiteQueryTag(browsed) ? Math.max(0, browsed.getId()) : 0;
+        Boolean matching = portable.getExactTagMatching();
+        if (browsedId == 0 && matching == null) return null;
+        ArrayList<Tag> conditions = portable.copyPortableTags();
+        for (Tag tag : conditions) {
+            if (tag.getStatus() == TagStatus.DEFAULT) tag.setStatus(TagStatus.ACCEPTED);
+        }
+        // Keep a directly browsed tag first when reopening the editor.
+        conditions.sort(Comparator.comparing((Tag tag) -> tag.getId() != browsedId).thenComparing(TAG_ORDER));
+        SortType sort = Objects.requireNonNullElse(portable.getSortType(), SortType.RECENT_ALL_TIME);
+        return new SearchHistoryEntry(0, portable.getSearchQuery(), conditions,
+            Objects.requireNonNullElseGet(portable.getSearchRanges(), Ranges::new), sort.getUrlAddition(),
+            false, false, new int[0], portable.getLocalSearchRuleIds(), browsedId, matching, 0);
+    }
+
+    public SearchHistoryEntry withQueryAndSort(String query, SortType sort) {
+        return new SearchHistoryEntry(id, query, tags, ranges, sort.getUrlAddition(), useAccountRules,
+            accountRulesApplied, manualTagIds, localRuleIds, exactTagId, exactTagMatching, lastUsed);
+    }
+
+    public InspectorV3 createSavedInspector(Context context, int page, @Nullable InspectorV3.InspectorResponse response) {
+        return InspectorV3.savedStructuredSearchInspector(context, query, tags, page, SortType.findFromAddition(sort),
+            ranges, response, exactTagId, exactTagMatching, localRuleIds);
     }
 
     private String serialize(List<Tag> orderedTags, boolean includeReplayMetadata) {
@@ -138,7 +183,7 @@ public final class SearchHistoryEntry {
             }
         }
         try {
-            value.put("version", 1);
+            value.put("version", exactTagMatching == null ? 1 : 2);
             value.put("query", query);
             value.put("tags", serializedTags);
             value.put("fromPage", ranges.getFromPage());
@@ -153,6 +198,7 @@ public final class SearchHistoryEntry {
             value.put("manualTagIds", new JSONArray(manualTagIds));
             value.put("localRuleIds", new JSONArray(localRuleIds));
             if (exactTagId > 0) value.put("exactTagId", exactTagId);
+            if (exactTagMatching != null) value.put("exactTagMatching", exactTagMatching);
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -163,7 +209,10 @@ public final class SearchHistoryEntry {
     public static SearchHistoryEntry fromJson(long id, String json, long lastUsed) {
         try {
             JSONObject value = new JSONObject(json);
-            if (value.optInt("version", 0) != 1) return null;
+            int version = value.optInt("version", 0);
+            if (version != 1 && version != 2) return null;
+            Object matching = version == 2 ? value.get("exactTagMatching") : null;
+            if (version == 2 && !(matching instanceof Boolean)) return null;
             ArrayList<Tag> tags = new ArrayList<>();
             JSONArray serializedTags = value.getJSONArray("tags");
             for (int i = 0; i < serializedTags.length(); i++) {
@@ -187,7 +236,7 @@ public final class SearchHistoryEntry {
                 value.getString("sort"), value.getBoolean("useAccountRules"),
                 value.optBoolean("accountRulesApplied", false),
                 readIds(value.getJSONArray("manualTagIds")), readIds(value.getJSONArray("localRuleIds")),
-                value.optInt("exactTagId"), lastUsed);
+                value.optInt("exactTagId"), (Boolean) matching, lastUsed);
         } catch (JSONException | IllegalArgumentException | IndexOutOfBoundsException error) {
             return null;
         }

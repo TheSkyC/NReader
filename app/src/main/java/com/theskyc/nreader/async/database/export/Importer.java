@@ -221,10 +221,10 @@ public class Importer {
             boolean legacyTags = seenTables.contains(BackupTags.LEGACY);
             boolean tagRules = seenTables.contains(BackupTags.RULES);
             boolean tagReferences = seenTables.contains(BackupTags.REFERENCES);
-            if ((legacyTags && (tagRules || tagReferences || formatVersion == Exporter.BACKUP_FORMAT_VERSION))
+            if ((legacyTags && (tagRules || tagReferences || formatVersion >= 4))
                 || (formatVersion == 3 && (tagRules || tagReferences))
                 || tagRules != tagReferences
-                || (formatVersion == Exporter.BACKUP_FORMAT_VERSION && !tagRules)) {
+                || (formatVersion >= 4 && !tagRules)) {
                 throw new IOException("Incompatible tag backup sections");
             }
             if (legacyTags || tagReferences) BackupTags.mergeReferences(db);
@@ -606,7 +606,7 @@ public class Importer {
                 }
             }
             reader.endObject();
-            if (reader.peek() != JsonToken.END_DOCUMENT || (version != 3 && version != Exporter.BACKUP_FORMAT_VERSION)
+            if (reader.peek() != JsonToken.END_DOCUMENT || version < 3 || version > Exporter.BACKUP_FORMAT_VERSION
                 || length != databaseBytes.length || !Exporter.sha256(databaseBytes).equalsIgnoreCase(hash))
                 throw new IOException("Backup integrity or format check failed");
             return version;

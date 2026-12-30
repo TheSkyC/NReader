@@ -7,13 +7,19 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.api.components.Tag;
+import com.theskyc.nreader.api.enums.SortType;
+import com.theskyc.nreader.api.enums.TagStatus;
+import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagViewStore;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.classes.SearchHistoryEntry;
 import com.theskyc.nreader.components.status.StatusManager;
 import com.theskyc.nreader.settings.AccountRuntimeTestScope;
 import com.theskyc.nreader.settings.TagLanguage;
@@ -35,6 +41,7 @@ import java.io.FileOutputStream;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import java.util.concurrent.CountDownLatch;
@@ -239,6 +246,57 @@ public class ImporterTest {
         assertEquals("artist:example -tag:excluded", SearchPlanStore.list().get(0).getAsString("query"));
         restore("{\"Bookmark\":[]}");
         assertTrue(SearchPlanStore.list().isEmpty());
+    }
+
+    @Test
+    public void structuredPlansRestoreWithTheirTagIdsAndMatchingMode() throws IOException {
+        Application app = RuntimeEnvironment.getApplication();
+        List<Tag> tags = List.of(new Tag("same", 0, 8101, TagType.TAG, TagStatus.ACCEPTED),
+            new Tag("same", 0, 8102, TagType.TAG, TagStatus.AVOIDED));
+        InspectorV3 inspector = InspectorV3.submittedSearchInspector(app, "example", tags,
+            SortType.POPULAR_WEEKLY, null, null, false, null, 0, true, new int[0]);
+        inspector.setPage(3);
+        ContentValues plan = new ContentValues();
+        SearchPlanStore.setPortableSearch(plan, inspector);
+        plan.put("name", "Exact search");
+        plan.put("pinned", 0);
+        long id = SearchPlanStore.insert(plan);
+        byte[] backup = Exporter.currentDatabaseBytes();
+        assertTrue(SearchPlanStore.delete(id));
+        Importer.importDB(new ByteArrayInputStream(backup));
+
+        ContentValues restored = SearchPlanStore.list().get(0);
+        SearchHistoryEntry search = SearchPlanStore.readStructuredSearch(restored);
+        assertNotNull(search);
+        assertEquals(Boolean.TRUE, search.getExactTagMatching());
+        assertEquals("example", search.getQuery());
+        assertEquals(2, search.getTags().size());
+        InspectorV3 replay = search.createSavedInspector(app, restored.getAsInteger("page"), null);
+        assertEquals(inspector.getUrl(), replay.getUrl());
+    }
+
+    @Test
+    public void versionFourBackupRestoresAQueryOnlySearchPlan() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        byte[] rows = ("{\"SearchPlans\":[{\"id\":1,\"name\":\"Original\",\"query\":\"tag:sample\","
+            + "\"sort\":\"\",\"page\":1,\"pinned\":0}],\"TagRules\":[],\"TagReferences\":[]}").getBytes(StandardCharsets.UTF_8);
+        JSONObject manifest = new JSONObject();
+        manifest.put("format_version", 4);
+        manifest.put("database_length", rows.length);
+        manifest.put("database_sha256", Exporter.sha256(rows));
+        File backup = new File(app.getCacheDir(), "version-four-search-plan.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(backup))) {
+            zip.putNextEntry(new ZipEntry("Manifest.json"));
+            zip.write(manifest.toString().getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Database.json"));
+            zip.write(rows);
+            zip.closeEntry();
+        }
+        Importer.importData(app, Uri.fromFile(backup));
+        ContentValues restored = SearchPlanStore.list().get(0);
+        assertEquals("tag:sample", restored.getAsString("query"));
+        assertNull(SearchPlanStore.readStructuredSearch(restored));
     }
 
     @Test

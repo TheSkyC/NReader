@@ -29,6 +29,26 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 28, application = Application.class)
 public class DatabaseMigrationTest {
     @Test
+    public void version41SearchPlansKeepTheirQueriesAndGainAStructuredSearchColumn() {
+        Context context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            database.execSQL("DROP TABLE SearchPlans");
+            database.execSQL("CREATE TABLE SearchPlans (id INTEGER PRIMARY KEY, name TEXT NOT NULL,"
+                + " query TEXT NOT NULL, sort TEXT NOT NULL, page INTEGER NOT NULL, pinned INTEGER NOT NULL)");
+            database.execSQL("INSERT INTO SearchPlans VALUES (1, 'Original', 'artist:example', '', 2, 1)");
+            database.setVersion(41);
+        }
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
+            assertEquals("artist:example", scalarString(database, "SELECT query FROM SearchPlans"
+                + " WHERE id=1 AND page=2 AND pinned=1 AND structured_search IS NULL"));
+        }
+    }
+
+    @Test
     public void version40HistoryGainsAnOptionalPageTotal() {
         Context context = RuntimeEnvironment.getApplication();
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
