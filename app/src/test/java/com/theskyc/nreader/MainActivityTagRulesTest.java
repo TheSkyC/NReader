@@ -124,7 +124,10 @@ public class MainActivityTagRulesTest {
         }
     }
 
-    @Test public void savedAvoidedRuleDoesNotChangePositiveTagQueryOnNextPage() throws Exception {
+    @Test public void browsingWithSavedAvoidedRuleKeepsTagIdOnNextPage() throws Exception {
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(application.getString(R.string.key_ignore_tags), true).apply();
+        Global.initFromShared(application);
         tag.setStatus(TagStatus.AVOIDED);
         assertEquals(1, Queries.TagTable.updateTag(tag));
         tag.setStatus(TagStatus.DEFAULT);
@@ -138,9 +141,12 @@ public class MainActivityTagRulesTest {
             request.setAccessible(true);
             InspectorV3 inspector = (InspectorV3) request.get(activity);
             inspector.setPage(2);
-            String query = HttpUrl.get(inspector.getUrl()).queryParameter("query");
-            assertTrue(query.contains(tag.toQueryTag(TagStatus.ACCEPTED)));
-            assertFalse(query.contains(tag.toQueryTag(TagStatus.AVOIDED)));
+            HttpUrl pageUrl = HttpUrl.get(inspector.getUrl());
+            assertEquals("/api/v2/galleries/tagged", pageUrl.encodedPath());
+            assertEquals(Integer.toString(tag.getId()), pageUrl.queryParameter("tag_id"));
+            assertEquals("2", pageUrl.queryParameter("page"));
+            assertNull(pageUrl.queryParameter("query"));
+            assertEquals(TagStatus.AVOIDED, Queries.TagTable.getStatus(tag));
         }
     }
 
