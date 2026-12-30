@@ -13,6 +13,7 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
@@ -26,6 +27,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -33,6 +35,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -120,6 +123,49 @@ public class SettingsSearchNavigationTest {
         list.measure(View.MeasureSpec.makeMeasureSpec(440, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY));
         list.layout(0, 0, 440, 320);
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    public void repeatedMissesReuseEmptyRowsAndUpdateTheSpellingSuggestion() throws InterruptedException {
+        Global.initFromShared(RuntimeEnvironment.getApplication());
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            Toolbar toolbar = activity.findViewById(R.id.toolbar);
+            drainUi();
+            assertTrue(toolbar.getMenu().performIdentifierAction(R.id.open_settings_search, 0));
+            InlineSearchBar search = activity.findViewById(R.id.settings_search_bar);
+            RecyclerView results = activity.findViewById(R.id.settings_search_results);
+            SettingsSearchAdapter adapter = (SettingsSearchAdapter) results.getAdapter();
+            TextView message = activity.findViewById(R.id.settings_search_message);
+            TextView suggestion = activity.findViewById(R.id.settings_search_suggestion);
+
+            search.setQuery("proxy");
+            await(() -> adapter.getItemCount() > 0);
+            search.setQuery("zxqvv");
+            await(() -> adapter.getItemCount() == 0);
+            List<?> emptyRows = adapter.getCurrentList();
+            assertEquals(activity.getString(R.string.settings_search_empty), message.getText().toString());
+            assertEquals(View.GONE, suggestion.getVisibility());
+
+            search.setQuery("proxv");
+            drainUi();
+            assertSame(emptyRows, adapter.getCurrentList());
+            assertEquals(View.VISIBLE, suggestion.getVisibility());
+            assertEquals(activity.getString(R.string.settings_search_suggestion, "proxy"), suggestion.getText().toString());
+            search.setQuery("zxqvv");
+            drainUi();
+            assertSame(emptyRows, adapter.getCurrentList());
+            assertEquals(View.GONE, suggestion.getVisibility());
+
+            search.setQuery("proxv");
+            assertTrue(suggestion.performClick());
+            await(() -> adapter.getItemCount() > 0);
+            assertEquals("proxy", search.getQuery().toString());
+            assertEquals(View.GONE, message.getVisibility());
+            assertEquals(View.GONE, suggestion.getVisibility());
+        }
     }
 
     @Test

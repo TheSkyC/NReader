@@ -41,6 +41,7 @@ import java.util.function.Function;
 public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapter.Row, RecyclerView.ViewHolder> {
     private static final int HEADING = 0;
     private static final int RESULT = 1;
+    private static final List<Row> EMPTY_ROWS = List.of();
     private final Consumer<SettingsSearchCatalog.Entry> openResult;
     private final Consumer<SettingsSearchCatalog.Entry> toggle;
     private final BiPredicate<View, SettingsSearchCatalog.Entry> showActions;
@@ -103,6 +104,10 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     }
 
     public void show(List<SettingsSearchIndex.Match> matches, Runnable shown) {
+        if (matches.isEmpty()) {
+            submitList(EMPTY_ROWS, shown);
+            return;
+        }
         List<Row> rows = new ArrayList<>();
         append(rows, matches, true);
         submitList(rows, shown);
@@ -119,7 +124,7 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
             rows.add(heading(R.string.settings_search_recent));
             append(rows, recent, false);
         }
-        submitList(rows, shown);
+        submitList(rows.isEmpty() ? EMPTY_ROWS : rows, shown);
     }
 
     private void append(List<Row> rows, List<SettingsSearchIndex.Match> matches, boolean actions) {

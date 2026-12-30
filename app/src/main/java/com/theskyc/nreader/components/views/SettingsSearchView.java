@@ -29,6 +29,7 @@ import com.theskyc.nreader.utility.LogUtility;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Future;
 
 public final class SettingsSearchView {
@@ -58,6 +59,8 @@ public final class SettingsSearchView {
     @Nullable private SettingsSearchHistory history;
     @Nullable private Future<?> loadTask;
     @Nullable private Bundle pendingAnchor;
+    @Nullable private String suggestedQuery;
+    private int shownMessage = -1;
     private boolean open;
     private boolean loadFailed;
 
@@ -67,6 +70,9 @@ public final class SettingsSearchView {
         searchBar = root.findViewById(R.id.settings_search_bar);
         message = root.findViewById(R.id.settings_search_message);
         suggestion = root.findViewById(R.id.settings_search_suggestion);
+        suggestion.setOnClickListener(view -> {
+            if (suggestedQuery != null) searchBar.setQuery(suggestedQuery);
+        });
         RecyclerView results = root.findViewById(R.id.settings_search_results);
         layout = new LinearLayoutManager(root.getContext());
         adapter = new SettingsSearchAdapter(this::openResult, this::toggle, this::showActions,
@@ -178,16 +184,18 @@ public final class SettingsSearchView {
         String query = searchBar.getQuery().toString();
         Runnable shown = () -> {
             if (index == null || !open) return;
-            if (restore && pendingAnchor != null && adapter.getItemCount() > 0) {
-                int position = adapter.positionOf(pendingAnchor.getString(ANCHOR));
-                if (position < 0) position = Math.min(pendingAnchor.getInt(POSITION), adapter.getItemCount() - 1);
-                layout.scrollToPositionWithOffset(position, pendingAnchor.getInt(OFFSET));
-            } else {
-                layout.scrollToPositionWithOffset(0, 0);
+            if (adapter.getItemCount() > 0) {
+                if (restore && pendingAnchor != null) {
+                    int position = adapter.positionOf(pendingAnchor.getString(ANCHOR));
+                    if (position < 0) position = Math.min(pendingAnchor.getInt(POSITION), adapter.getItemCount() - 1);
+                    layout.scrollToPositionWithOffset(position, pendingAnchor.getInt(OFFSET));
+                } else {
+                    layout.scrollToPositionWithOffset(0, 0);
+                }
             }
             pendingAnchor = null;
         };
-        suggestion.setVisibility(View.GONE);
+        String correction = null;
         if (SettingsSearchIndex.isBlankQuery(query) && index != null && history != null) {
             history.prune(id -> index.lookup(id, host::isSearchResultVisible) != null);
             List<String> pinnedIds = history.pinned();
@@ -204,15 +212,11 @@ public final class SettingsSearchView {
             showMessage(loadFailed ? R.string.settings_search_unavailable
                 : index != null && matches.isEmpty() ? R.string.settings_search_empty : 0);
             if (index != null && matches.isEmpty()) {
-                String correction = index.suggest(query, host::isSearchResultVisible);
-                if (correction != null) {
-                    suggestion.setText(root.getResources().getString(R.string.settings_search_suggestion, correction));
-                    suggestion.setVisibility(View.VISIBLE);
-                    suggestion.setOnClickListener(view -> searchBar.setQuery(correction));
-                }
+                correction = index.suggest(query, host::isSearchResultVisible);
             }
             adapter.show(matches, shown);
         }
+        showSuggestion(correction);
     }
 
     private List<SettingsSearchIndex.Match> historyResults(List<String> ids) {
@@ -226,8 +230,19 @@ public final class SettingsSearchView {
     }
 
     private void showMessage(int text) {
+        if (shownMessage == text) return;
+        shownMessage = text;
         message.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
         if (text != 0) message.setText(text);
+    }
+
+    private void showSuggestion(@Nullable String query) {
+        if (Objects.equals(suggestedQuery, query)) return;
+        suggestedQuery = query;
+        if (query != null) {
+            suggestion.setText(root.getResources().getString(R.string.settings_search_suggestion, query));
+        }
+        suggestion.setVisibility(query == null ? View.GONE : View.VISIBLE);
     }
 
     private void openResult(SettingsSearchCatalog.Entry entry) {
