@@ -2,20 +2,19 @@
 
 ## Unreleased
 
+- Show the installed version and update status in the navigation drawer, with
+  a shortcut to check for updates.
+- Add search to settings, with recent and pinned entries and support for
+  Chinese, Japanese, and accent-free Latin queries.
+- Refresh settings and navigation with clearer labels and icons.
+- Add gallery start and end screens, smoother continuous page turns, and a
+  preview of the reader's tap zones.
+- Let zoomed single pages pan before turning, add a volume-button direction
+  option, center page progress by default, and remove the image-cache
+  indicator from the reader toolbar.
+- Apply account tag exclusions while browsing tags, and move tag preferences
+  into the menu.
 - Use 作品 consistently for galleries in Simplified and Traditional Chinese.
-- Shorten settings titles, clarify their descriptions, and show the installed
-  version below About.
-- Search settings from any settings page. Results show their category and
-  location, support Chinese and Japanese readings, and let you change common
-  reader switches, reopen recent settings, or pin them for later.
-
-- Change what each volume button does in the reader settings. By default,
-  volume up goes to the previous page and volume down goes to the next page
-  in every reading mode.
-- Remove the image-cache indicator from the reader toolbar.
-- Center page progress along the bottom of the reader by default.
-- In single-page reading, tap a page-turn zone to move across a zoomed image.
-  Tap again at the image edge to turn the page.
 
 ## 1.0.0-beta.11 — 2026-12-27
 
