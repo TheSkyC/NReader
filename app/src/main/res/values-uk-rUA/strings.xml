@@ -922,6 +922,10 @@
     <string name="proxy_effective_summary">Нові запити використовують це налаштування. Поточні запити можуть завершитися через попередній маршрут.</string>
     <string name="proxy_save_failed">Не вдалося зберегти налаштування проксі. Попередня конфігурація залишається активною.</string>
     <string name="search_current_conditions">Умови пошуку</string>
+    <string name="search_exact_tags">Exact tag matching</string>
+    <string name="search_exact_tags_show_help">Show exact tag matching help</string>
+    <string name="search_exact_tags_hide_help">Hide exact tag matching help</string>
+    <string name="search_exact_tags_help">Matches the tags you select and distinguishes tags that share a name. Keywords and custom terms still match by text.</string>
     <string name="search_editor_reset">Очистити</string>
     <string name="search_editor_options">Фільтри й сортування</string>
     <string name="search_editor_sort">Порядок сортування</string>
