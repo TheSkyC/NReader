@@ -271,7 +271,7 @@ public class GalleryActivity extends BaseActivity {
         recycler.setLayoutManager(new CustomGridLayoutManager(this, Global.getColumnCount()));
 
         if (gallery instanceof SimpleGallery) loadShell((SimpleGallery) gallery);
-        else loadGallery(gallery, zoom);//if already has gallery
+        else loadGallery(gallery, zoom, false);//if already has gallery
         setupTabs(savedInstanceState);
         TagTranslationCatalog.changes().observe(this, ignored -> loadTagLabels());
         recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -374,8 +374,8 @@ public class GalleryActivity extends BaseActivity {
         });
     }
 
-    private void loadGallery(GenericGallery gall, int zoom) {
-        saveDetailMetadata(gall);
+    private void loadGallery(GenericGallery gall, int zoom, boolean refreshPrimaryCache) {
+        saveDetailMetadata(gall, refreshPrimaryCache);
         ImageView retainedCover = currentDetailCover();
         this.gallery = gall;
         detailReady = gall instanceof Gallery || gall.isLocal();
@@ -406,8 +406,9 @@ public class GalleryActivity extends BaseActivity {
         }
     }
 
-    private void saveDetailMetadata(GenericGallery gall) {
+    private void saveDetailMetadata(GenericGallery gall, boolean refreshPrimaryCache) {
         if (gall instanceof Gallery) {
+            Gallery detail = (Gallery) gall;
             SimpleGallery summary = ((Gallery) gall).toSimpleGallery();
             if (historyOpenedAt > 0) Queries.HistoryTable.updateMetadata(summary, historyGeneration, historyOpenedAt);
             long generation = Queries.HistoryTable.generation();
@@ -416,6 +417,11 @@ public class GalleryActivity extends BaseActivity {
             String source = Utility.getBaseUrl();
             tagLabelLoader.execute(() -> {
                 try {
+                    if (refreshPrimaryCache && !Thread.currentThread().isInterrupted()
+                        && !isDestroyed() && generation == Queries.HistoryTable.generation()
+                        && isCurrentDetailSource(identity, source, mirror)) {
+                        Queries.GalleryTable.insert(detail);
+                    }
                     Queries.FavoriteTable.backfillFromDetail(summary, () -> !Thread.currentThread().isInterrupted()
                         && !isDestroyed() && generation == Queries.HistoryTable.generation()
                         && isCurrentDetailSource(identity, source, mirror));
@@ -509,7 +515,7 @@ public class GalleryActivity extends BaseActivity {
                         || cached.getPageCount() <= 0
                         || zoom > cached.getPageCount()
                         || cached.getPageCount() != cached.getGalleryData().getPages().size()) return;
-                    loadGallery(cached, zoom);
+                    loadGallery(cached, zoom, false);
                     applyLoadedPosition();
                     detailLoadingState(false);
                     if (detailRefreshFailed) detailsAdapter.setRefreshFailed();
@@ -547,7 +553,7 @@ public class GalleryActivity extends BaseActivity {
                         pendingMirrorGeneration = requestMirrorGeneration;
                         applyPendingDetailRefresh();
                     } else {
-                        loadGallery(result, zoom);
+                        loadGallery(result, zoom, true);
                         applyLoadedPosition();
                         detailLoadingState(false);
                         supportInvalidateOptionsMenu();
@@ -686,7 +692,7 @@ public class GalleryActivity extends BaseActivity {
         pendingDetailRefresh = null;
         if (gallery instanceof Gallery && ((Gallery) gallery).isRelatedLoaded() && !refreshed.isRelatedLoaded())
             refreshed.setRelated(((Gallery) gallery).getRelated());
-        saveDetailMetadata(refreshed);
+        saveDetailMetadata(refreshed, true);
         gallery = refreshed;
         adapter.updateGallery(refreshed);
         detailsAdapter.updateGallery(refreshed);
@@ -720,7 +726,7 @@ public class GalleryActivity extends BaseActivity {
                 if (requestGeneration != detailRequestGeneration || isFinishing() || isDestroyed()
                     || !isCurrentDetailSource(requestIdentity, requestSource, requestMirrorGeneration)
                     || detailReady || !(gallery instanceof SimpleGallery)) return;
-                loadGallery(cached, 0);
+                loadGallery(cached, 0, false);
                 applyLoadedPosition();
                 detailLoadingState(false);
                 if (detailRefreshFailed) detailsAdapter.setRefreshFailed();

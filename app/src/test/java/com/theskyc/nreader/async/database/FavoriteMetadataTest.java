@@ -76,6 +76,28 @@ public class FavoriteMetadataTest {
         }
     }
 
+    @Test
+    public void refreshedDetailReplacesCachedFavoriteCount() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        app.deleteDatabase("Entries.db");
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            Global.initFromShared(app);
+
+            Queries.GalleryTable.insert(detailWithFavoriteCount(app, 70));
+            Queries.GalleryTable.insert(detailWithFavoriteCount(app, 100));
+
+            assertEquals(100, Queries.GalleryTable.completeCachedGalleryFromId(app, 123).getFavoriteCount());
+        }
+    }
+
+    private static Gallery detailWithFavoriteCount(Application app, int favoriteCount) throws Exception {
+        return Gallery.fromCachedDetail(app, "{\"id\":123,\"media_id\":456,\"num_pages\":1,\"num_favorites\":"
+            + favoriteCount + ",\"title\":{\"pretty\":\"Fixture\"},\"cover\":{\"path\":\"galleries/456/cover.png\"},"
+            + "\"thumbnail\":{\"path\":\"galleries/456/thumb.png\"},"
+            + "\"pages\":[{\"path\":\"galleries/456/1.png\",\"width\":1,\"height\":1}]}");
+    }
+
     private static void assertMetadata(Application app, int pages) {
         Gallery stored = Queries.GalleryTable.galleryFromId(app, 123);
         assertEquals(pages, stored.getPageCount());
