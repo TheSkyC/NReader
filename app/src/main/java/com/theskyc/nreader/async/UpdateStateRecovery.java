@@ -95,7 +95,7 @@ public final class UpdateStateRecovery {
         return state;
     }
 
-    static boolean isInstalled(UpdateMetadataStore metadata, String version) {
+    public static boolean isInstalled(UpdateMetadataStore metadata, String version) {
         long selectedVersionCode = metadata.getSelectedVersionCode();
         boolean matchingSelection = version != null && version.equals(metadata.getSelectedVersion());
         return matchingSelection && selectedVersionCode > 0L

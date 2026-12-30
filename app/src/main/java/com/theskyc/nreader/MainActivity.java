@@ -80,6 +80,7 @@ import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.ScrapeTags;
 import com.theskyc.nreader.async.UpdateNotification;
 import com.theskyc.nreader.async.UpdateMetadataStore;
+import com.theskyc.nreader.async.UpdateStateRecovery;
 import com.theskyc.nreader.async.VersionChecker;
 import com.theskyc.nreader.async.update.UpdatePhase;
 import com.theskyc.nreader.async.update.UpdateState;
@@ -96,6 +97,7 @@ import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
 import com.theskyc.nreader.components.views.DrawerSwipeListener;
+import com.theskyc.nreader.components.views.DrawerVersionFooter;
 import com.theskyc.nreader.components.views.PageSwitcher;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.GalleryListGrid;
@@ -136,13 +138,17 @@ public class MainActivity extends BaseActivity
     private static final String ACCOUNT_TAG_FALLBACK_ACCEPTED_STATE = "accountTagFallbackAccepted";
     private static final String FALLBACK_BROWSED_TAG_STATE = "fallbackBrowsedTag";
     private static final String STARTUP_UPDATE_PROMPT_STATE = "main.startup_update_prompt";
+    private static final String DRAWER_UPDATE_PROMPT_STATE = "main.drawer_update_prompt";
     private static final Executor TAG_RULE_READER = Executors.newSingleThreadExecutor();
     private static boolean firstTime = true;//true only when app starting
     private static boolean startupUpdatePending;
     @Nullable private String restoringUpdatePrompt;
+    private StartupUpdateDialog.Origin restoringUpdateOrigin = StartupUpdateDialog.Origin.STARTUP;
     @Nullable private StartupUpdateDialog updatePromptDialog;
     @Nullable private VersionChecker updateActions;
     private UpdateStateStore startupUpdateStore;
+    private UpdateMetadataStore updateMetadata;
+    private DrawerVersionFooter drawerVersionFooter;
     private final Handler startupUpdateHandler = new Handler(Looper.getMainLooper());
     private final Runnable refreshStartupUpdate = this::restoreStartupUpdate;
     private final SharedPreferences.OnSharedPreferenceChangeListener startupUpdateListener = (preferences, key) -> {
@@ -304,8 +310,12 @@ public class MainActivity extends BaseActivity
             activeFavoriteQuery = savedInstanceState.getString(FAVORITE_SEARCH_ACTIVE_STATE);
             favoriteSearchPage = savedInstanceState.getInt(FAVORITE_SEARCH_PAGE_STATE, 1);
             restoringUpdatePrompt = savedInstanceState.getString(STARTUP_UPDATE_PROMPT_STATE);
+            if (savedInstanceState.getBoolean(DRAWER_UPDATE_PROMPT_STATE)) {
+                restoringUpdateOrigin = StartupUpdateDialog.Origin.DRAWER;
+            }
         }
         startupUpdateStore = new UpdateStateStore(this);
+        updateMetadata = new UpdateMetadataStore(this);
         startupUpdateStore.registerListener(startupUpdateListener);
         //load inspector
         if (!restoreAccountTagFallback(savedInstanceState)) selectStartMode(getIntent(), getPackageName());
@@ -379,8 +389,10 @@ public class MainActivity extends BaseActivity
         super.onSaveInstanceState(outState);
         if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
             outState.putString(STARTUP_UPDATE_PROMPT_STATE, updatePromptDialog.getVersion());
+            outState.putBoolean(DRAWER_UPDATE_PROMPT_STATE, updatePromptDialog.getOrigin() == StartupUpdateDialog.Origin.DRAWER);
         } else if (restoringUpdatePrompt != null) {
             outState.putString(STARTUP_UPDATE_PROMPT_STATE, restoringUpdatePrompt);
+            outState.putBoolean(DRAWER_UPDATE_PROMPT_STATE, restoringUpdateOrigin == StartupUpdateDialog.Origin.DRAWER);
         }
         outState.putString(FAVORITE_SEARCH_QUERY_STATE, favoriteQuery);
         outState.putBoolean(FAVORITE_SEARCH_EXPANDED_STATE,
@@ -981,6 +993,9 @@ public class MainActivity extends BaseActivity
         }
         navigationView.setNavigationItemSelectedListener(this);
         navigationView.getHeaderView(0).setOnClickListener(view -> startActivity(new Intent(this, AccountsActivity.class)));
+        drawerVersionFooter = navigationView.findViewById(R.id.drawer_version_footer);
+        drawerVersionFooter.bind(BuildConfig.VERSION_NAME, view -> openDrawerUpdate());
+        renderDrawerUpdate(startupUpdateStore.load());
         onlineFavoriteManager.setVisible(AuthStore.hasOnlineIdentity(this));
     }
 
@@ -1170,7 +1185,7 @@ public class MainActivity extends BaseActivity
 
     private void checkUpdate() {
         boolean restoringPrompt = restoringUpdatePrompt != null
-            && StartupUpdateDialog.canShow(startupUpdateStore.load(), restoringUpdatePrompt);
+            && canRestoreUpdatePrompt(startupUpdateStore.load());
         if (!restoringPrompt && Global.shouldCheckForUpdates(this)) {
             startupUpdatePending = true;
             new VersionChecker(this, this::showStartupUpdate);
@@ -1180,21 +1195,23 @@ public class MainActivity extends BaseActivity
     }
 
     private boolean showStartupUpdate(@NonNull VersionChecker.GitHubRelease release) {
-        return showStartupUpdate(startupUpdateStore.load(), release.getBody(), release.getSizeBytes(), false);
+        UpdateState state = startupUpdateStore.load();
+        if (state.getPhase() != UpdatePhase.AVAILABLE || !Objects.equals(state.getVersion(), release.getVersionCode())) {
+            return false;
+        }
+        return showUpdatePrompt(state, release, StartupUpdateDialog.Origin.STARTUP, false);
     }
 
     private void restoreStartupUpdate() {
         UpdateState current = startupUpdateStore.load();
-        if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
-            updatePromptDialog.render(current);
+        renderDrawerUpdate(current);
+        if (updatePromptDialog != null && updatePromptDialog.isShowing() && updatePromptDialog.render(current)) {
+            if (current.getPhase() == UpdatePhase.AVAILABLE) startupUpdatePending = false;
             return;
         }
         if (restoringUpdatePrompt != null) {
-            if (StartupUpdateDialog.canShow(current, restoringUpdatePrompt)) {
-                UpdateMetadataStore metadata = new UpdateMetadataStore(this);
-                boolean matches = restoringUpdatePrompt.equals(metadata.getSelectedVersion());
-                showStartupUpdate(current, matches ? metadata.getSelectedBody() : null,
-                    matches ? metadata.getSelectedSize() : -1L, true);
+            if (canRestoreUpdatePrompt(current)) {
+                showUpdatePrompt(current, updateMetadata.readSelectedRelease(restoringUpdatePrompt), restoringUpdateOrigin, true);
                 return;
             }
             restoringUpdatePrompt = null;
@@ -1209,9 +1226,39 @@ public class MainActivity extends BaseActivity
                 }
                 return;
             }
-            UpdateMetadataStore metadata = new UpdateMetadataStore(this);
-            if (Objects.equals(state.getVersion(), metadata.getSelectedVersion())) {
-                showStartupUpdate(state, metadata.getSelectedBody(), metadata.getSelectedSize(), false);
+            VersionChecker.GitHubRelease release = updateMetadata.readSelectedRelease(state.getVersion());
+            if (release != null) showUpdatePrompt(state, release, StartupUpdateDialog.Origin.STARTUP, false);
+        });
+    }
+
+    private boolean canRestoreUpdatePrompt(UpdateState state) {
+        if (restoringUpdatePrompt == null) return false;
+        if (restoringUpdateOrigin == StartupUpdateDialog.Origin.DRAWER) {
+            DrawerUpdateStatus update = DrawerUpdateStatus.from(state, updateMetadata);
+            return update != null && restoringUpdatePrompt.equals(update.version);
+        }
+        return StartupUpdateDialog.canShow(state, restoringUpdatePrompt);
+    }
+
+    private void renderDrawerUpdate(UpdateState state) {
+        DrawerUpdateStatus update = DrawerUpdateStatus.from(state, updateMetadata);
+        drawerVersionFooter.showUpdate(update == null ? 0 : update.label);
+    }
+
+    private void openDrawerUpdate() {
+        if (!canOpenUpdatePrompt() || (updatePromptDialog != null && updatePromptDialog.isShowing())) return;
+        startupUpdateStore.withCurrentState(state -> {
+            DrawerUpdateStatus update = DrawerUpdateStatus.from(state, updateMetadata);
+            if (update != null) {
+                showUpdatePrompt(state, update.release, StartupUpdateDialog.Origin.DRAWER, false);
+                return;
+            }
+            drawerVersionFooter.showUpdate(0);
+            String version = state.getVersion();
+            if (state.getPhase() == UpdatePhase.AVAILABLE && version != null && Global.hasUpdateSource()
+                && !UpdateStateRecovery.isInstalled(updateMetadata, version)
+                && (Global.isEnableBeta() || !version.equals(updateMetadata.getSelectedVersion()) || !updateMetadata.isSelectedBeta())) {
+                startActivity(new Intent(this, UpdateCenterActivity.class));
             }
         });
     }
@@ -1222,23 +1269,35 @@ public class MainActivity extends BaseActivity
         if (hasFocus && startupUpdateStore != null) startupUpdateHandler.post(refreshStartupUpdate);
     }
 
-    private boolean showStartupUpdate(UpdateState state, @Nullable String body, long sizeBytes, boolean restoring) {
-        String version = state.getVersion();
-        if (version == null || isFinishing() || isDestroyed() || !hasWindowFocus()
-            || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return false;
+    private boolean showUpdatePrompt(UpdateState state, @Nullable VersionChecker.GitHubRelease release,
+                                     StartupUpdateDialog.Origin origin, boolean restoring) {
+        String version = state.getPhase() == UpdatePhase.CHECKING && release != null
+            ? release.getVersionCode() : state.getVersion();
+        if (version == null || !canOpenUpdatePrompt()) return false;
+        if (updatePromptDialog != null && updatePromptDialog.isShowing()) {
+            return version.equals(updatePromptDialog.getVersion());
+        }
         Runnable show = () -> {
+            String body = release == null ? null : release.getBody();
+            long sizeBytes = release == null ? -1L : release.getSizeBytes();
             StartupUpdateDialog prompt = new StartupUpdateDialog(this, getUpdateActions(), startupUpdateStore,
-                version, body, sizeBytes);
-            updatePromptDialog = prompt;
-            prompt.show(state, () -> {
+                version, body, sizeBytes, origin);
+            if (prompt.show(state, () -> {
                 if (updatePromptDialog == prompt) updatePromptDialog = null;
-            });
+            })) updatePromptDialog = prompt;
         };
-        if (restoring) show.run();
+        if (restoring || origin == StartupUpdateDialog.Origin.DRAWER) show.run();
         else UpdateNotification.showAvailablePrompt(this, version, show);
         restoringUpdatePrompt = null;
-        startupUpdatePending = false;
+        if (origin == StartupUpdateDialog.Origin.STARTUP || state.getPhase() == UpdatePhase.AVAILABLE) {
+            startupUpdatePending = false;
+        }
         return true;
+    }
+
+    private boolean canOpenUpdatePrompt() {
+        return !isFinishing() && !isDestroyed() && hasWindowFocus()
+            && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
     }
 
     private VersionChecker getUpdateActions() {

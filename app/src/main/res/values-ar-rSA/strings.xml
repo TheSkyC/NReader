@@ -272,6 +272,9 @@
     <string name="update_checking">جارٍ البحث عن تحديثات…</string>
     <string name="update_up_to_date">التطبيق محدّث</string>
     <string name="update_available">يتوفر تحديث</string>
+    <string name="drawer_update_available">إصدار جديد</string>
+    <string name="drawer_update_downloading">جارٍ التنزيل</string>
+    <string name="drawer_update_ready">جاهز للتثبيت</string>
     <string name="update_downloading">جارٍ تنزيل التحديث…</string>
     <string name="update_ready_to_install">التحديث جاهز للتثبيت</string>
     <string name="update_installing">جارٍ فتح مُثبّت النظام…</string>

@@ -272,6 +272,9 @@
     <string name="update_checking">Controllo degli aggiornamenti…</string>
     <string name="update_up_to_date">L’app è aggiornata</string>
     <string name="update_available">Aggiornamento disponibile</string>
+    <string name="drawer_update_available">Nuova versione</string>
+    <string name="drawer_update_downloading">Download in corso</string>
+    <string name="drawer_update_ready">Pronta da installare</string>
     <string name="update_downloading">Download dell’aggiornamento…</string>
     <string name="update_ready_to_install">Aggiornamento pronto per l’installazione</string>
     <string name="update_installing">Apertura del programma di installazione di sistema…</string>

@@ -272,6 +272,9 @@
     <string name="update_checking">アップデートを確認しています…</string>
     <string name="update_up_to_date">最新バージョンです</string>
     <string name="update_available">アップデートがあります</string>
+    <string name="drawer_update_available">新バージョン</string>
+    <string name="drawer_update_downloading">ダウンロード中</string>
+    <string name="drawer_update_ready">インストール可能</string>
     <string name="update_downloading">アップデートをダウンロードしています…</string>
     <string name="update_ready_to_install">アップデートをインストールできます</string>
     <string name="update_installing">システムインストーラーを開いています…</string>

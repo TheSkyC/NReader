@@ -272,6 +272,9 @@
     <string name="update_checking">Güncellemeler denetleniyor…</string>
     <string name="update_up_to_date">En güncel sürümdesiniz</string>
     <string name="update_available">Güncelleme mevcut</string>
+    <string name="drawer_update_available">Yeni sürüm</string>
+    <string name="drawer_update_downloading">İndiriliyor</string>
+    <string name="drawer_update_ready">Yüklemeye hazır</string>
     <string name="update_downloading">Güncelleme indiriliyor…</string>
     <string name="update_ready_to_install">Güncelleme kuruluma hazır</string>
     <string name="update_installing">Sistem yükleyicisi açılıyor…</string>

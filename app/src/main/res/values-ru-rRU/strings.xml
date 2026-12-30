@@ -272,6 +272,9 @@
     <string name="update_checking">Проверка обновлений…</string>
     <string name="update_up_to_date">Установлена последняя версия</string>
     <string name="update_available">Доступно обновление</string>
+    <string name="drawer_update_available">Новая версия</string>
+    <string name="drawer_update_downloading">Загрузка</string>
+    <string name="drawer_update_ready">Готово к установке</string>
     <string name="update_downloading">Загрузка обновления…</string>
     <string name="update_ready_to_install">Обновление готово к установке</string>
     <string name="update_installing">Открытие системного установщика…</string>

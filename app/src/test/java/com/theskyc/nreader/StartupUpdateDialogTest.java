@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.theskyc.nreader.async.UpdateMetadataStore;
 import com.theskyc.nreader.async.UpdateReminderStore;
 import com.theskyc.nreader.async.VersionChecker;
 import com.theskyc.nreader.async.update.UpdatePhase;
@@ -101,6 +102,40 @@ public class StartupUpdateDialogTest {
     }
 
     @Test
+    public void drawerDismissalLeavesTheReminderUntouched() {
+        saveRelease("Update notes");
+        show(UpdateState.available(VERSION, 1L), StartupUpdateDialog.Origin.DRAWER);
+        assertLabel(R.id.update_prompt_secondary, R.string.update_close);
+        dialog.cancel();
+        assertFalse(new UpdateReminderStore(activity).suppresses(VERSION, System.currentTimeMillis()));
+
+        show(UpdateState.available(VERSION, 2L), StartupUpdateDialog.Origin.DRAWER);
+        dialog.findViewById(R.id.update_prompt_secondary).performClick();
+        assertFalse(new UpdateReminderStore(activity).suppresses(VERSION, System.currentTimeMillis()));
+    }
+
+    @Test
+    public void drawerCanShowCachedReleaseDuringAnExistingCheck() {
+        saveRelease("Update notes");
+        show(UpdateState.checking(1L), StartupUpdateDialog.Origin.DRAWER);
+        assertTrue(prompt.isShowing());
+        assertLabel(R.id.update_prompt_title, R.string.update_checking);
+        assertEquals(View.VISIBLE, dialog.findViewById(R.id.update_prompt_release_notes).getVisibility());
+        assertFalse(dialog.findViewById(R.id.update_prompt_primary).isEnabled());
+        render(UpdateState.error(VERSION, null, "metadata", 2L));
+        assertEquals(View.VISIBLE, dialog.findViewById(R.id.update_prompt_release_notes).getVisibility());
+        assertLabel(R.id.update_prompt_primary, R.string.update_view);
+        saveRelease("Updated release notes");
+        render(UpdateState.available(VERSION, 3L));
+        assertTrue(dialog.findViewById(R.id.update_prompt_primary).isEnabled());
+        TextView notes = dialog.findViewById(R.id.update_prompt_notes);
+        assertEquals("Updated release notes", notes.getText().toString());
+        new UpdateMetadataStore(activity).clearSelectedRelease();
+        prompt.render(store.load());
+        assertFalse(prompt.isShowing());
+    }
+
+    @Test
     public void readyAndFailureHaveDistinctActionsAndStalePromptCloses() {
         show(UpdateState.readyToInstall(VERSION, APK, 500L, 1L));
         assertLabel(R.id.update_prompt_primary, R.string.update_install);
@@ -145,9 +180,18 @@ public class StartupUpdateDialogTest {
     }
 
     private void show(UpdateState state) {
+        show(state, StartupUpdateDialog.Origin.STARTUP);
+    }
+
+    private void saveRelease(String notes) {
+        new UpdateMetadataStore(activity).saveSelectedRelease(VERSION, BuildConfig.VERSION_CODE + 1L,
+            "https://example.com/update.apk", notes, false, "a".repeat(64), 4000L);
+    }
+
+    private void show(UpdateState state, StartupUpdateDialog.Origin origin) {
         store.save(state);
         VersionChecker checker = new VersionChecker(activity, true, null, false);
-        prompt = new StartupUpdateDialog(activity, checker, store, VERSION, "Update notes", 4000L);
+        prompt = new StartupUpdateDialog(activity, checker, store, VERSION, "Update notes", 4000L, origin);
         prompt.show(state, () -> {});
         dialog = (AlertDialog) ShadowDialog.getLatestDialog();
     }

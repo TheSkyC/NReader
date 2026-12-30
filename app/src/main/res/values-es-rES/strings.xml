@@ -272,6 +272,9 @@
     <string name="update_checking">Buscando actualizaciones…</string>
     <string name="update_up_to_date">Ya tienes la última versión</string>
     <string name="update_available">Actualización disponible</string>
+    <string name="drawer_update_available">Nueva versión</string>
+    <string name="drawer_update_downloading">Descargando</string>
+    <string name="drawer_update_ready">Lista para instalar</string>
     <string name="update_downloading">Descargando actualización…</string>
     <string name="update_ready_to_install">La actualización está lista para instalar</string>
     <string name="update_installing">Abriendo el instalador del sistema…</string>

@@ -572,8 +572,12 @@ public class Global {
         return offscreenLimit;
     }
 
+    public static boolean hasUpdateSource() {
+        return !BuildConfig.UPDATE_REPOSITORY.isEmpty() || !BuildConfig.UPDATE_ENDPOINT.isEmpty();
+    }
+
     public static boolean shouldCheckForUpdates(Context context) {
-        return (!BuildConfig.UPDATE_REPOSITORY.isEmpty() || !BuildConfig.UPDATE_ENDPOINT.isEmpty())
+        return hasUpdateSource()
             && context.getSharedPreferences("Settings", 0).getBoolean(context.getString(R.string.preference_key_check_update), true);
     }
 

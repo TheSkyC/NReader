@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -305,6 +306,12 @@ public final class UpdateStateStore {
             if (revision != expectedRevision) return false;
             action.run();
             return true;
+        }
+    }
+
+    public void withCurrentState(@NonNull Consumer<UpdateState> action) {
+        synchronized (LOCK) {
+            action.accept(load());
         }
     }
 
