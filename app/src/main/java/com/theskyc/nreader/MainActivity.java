@@ -88,6 +88,7 @@ import com.theskyc.nreader.async.update.UpdateStateStore;
 import com.theskyc.nreader.loginapi.LoadTags;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagRuleEdits;
+import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.downloader.DownloadGalleryV2;
 import com.theskyc.nreader.components.activities.BaseActivity;
@@ -108,6 +109,8 @@ import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
+import com.theskyc.nreader.settings.TagLanguage;
+import com.theskyc.nreader.ui.TagLabel;
 import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
@@ -115,10 +118,12 @@ import com.theskyc.nreader.utility.network.NetworkUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -335,6 +340,9 @@ public class MainActivity extends BaseActivity
 
         manageDrawer();
         setActivityTitle();
+        TagTranslationCatalog.changes().observe(this, ignored -> {
+            if (modeType == ModeType.TAG) setActivityTitle();
+        });
         if (pendingSharedLinks != null) {
             List<Uri> links = pendingSharedLinks;
             pendingSharedLinks = null;
@@ -446,10 +454,12 @@ public class MainActivity extends BaseActivity
             if (defaultBrowseFilters && !inspector.usesCurrentDefaultAccountTags()) {
                 int page = inspector.getPage();
                 SortType sort = inspector.getSortType();
+                Tag previousTag = browsedTag;
                 inspector.cancelRequest();
                 InspectorV3.InspectorResponse response = inspector.getResponse();
                 inspector = normal ? InspectorV3.searchInspector(this, null, null, page, sort, null, response)
                     : liveTagInspector(page, sort, response);
+                if (browsedTag != previousTag) setActivityTitle();
             }
             InspectorV3 request = inspector;
             pendingFavoriteUiRequest = modeType == ModeType.FAVORITE ? request : null;
@@ -844,7 +854,7 @@ public class MainActivity extends BaseActivity
                 else actionBar.setTitle(query);
                 break;
             case TAG:
-                if (browsedTag != null) actionBar.setTitle(browsedTag.getName());
+                if (browsedTag != null) setTagTitle(actionBar, browsedTag);
                 break;
             case NORMAL:
                 actionBar.setTitle(R.string.app_name);
@@ -853,6 +863,27 @@ public class MainActivity extends BaseActivity
                 actionBar.setTitle(R.string.app_name);
                 break;
         }
+    }
+
+    private void setTagTitle(ActionBar actionBar, Tag tag) {
+        actionBar.setTitle(tag.getName());
+        if (tag.getId() <= 0) return;
+        Locale locale = TagLanguage.current(this);
+        TAG_RULE_READER.execute(() -> {
+            String translation;
+            try {
+                translation = Queries.TagTable.getDisplayNames(Collections.singletonList(tag.getId()), locale)
+                    .get(tag.getId());
+            } catch (RuntimeException error) {
+                LogUtility.w("Could not load the browsed tag translation", error);
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || modeType != ModeType.TAG || browsedTag != tag
+                    || !locale.equals(TagLanguage.current(this))) return;
+                actionBar.setTitle(TagLabel.format(toolbar, tag.getName(), translation));
+            });
+        });
     }
 
     private void initializeToolbar() {
@@ -1405,8 +1436,8 @@ public class MainActivity extends BaseActivity
             useNormalMode();
             return;
         }
-        boolean ok = tryOpenId(query);
-        if (!ok) createSearchInspector(intent, packageName, query);
+        int exactTagId = intent.getIntExtra(packageName + SearchActivity.EXACT_TAG_ID_EXTRA, 0);
+        if (exactTagId > 0 || !tryOpenId(query)) createSearchInspector(intent, packageName, query);
     }
 
     private void createSearchInspector(Intent intent, String packageName, String query) {
@@ -1441,11 +1472,13 @@ public class MainActivity extends BaseActivity
                 ? intent.getExtras().getBinder(packageName + SearchActivity.ACCOUNT_TAGS_EXTRA) : null;
             AccountSearchTags accountTags = handoff instanceof AccountSearchTags ? (AccountSearchTags) handoff : null;
             inspector = InspectorV3.submittedSearchInspector(this, query, tags, sort, ranges,
-                resetDataset, expectsAccountTags, accountTags);
+                resetDataset, expectsAccountTags, accountTags,
+                intent.getIntExtra(packageName + SearchActivity.EXACT_TAG_ID_EXTRA, 0));
         } else {
             inspector = InspectorV3.searchInspector(this, query, tags, 1, sort, ranges, resetDataset);
         }
-        modeType = ModeType.SEARCH;
+        browsedTag = inspector.getBrowsedTag();
+        modeType = browsedTag == null ? ModeType.SEARCH : ModeType.TAG;
     }
 
     private boolean tryOpenId(String query) {
@@ -1869,6 +1902,11 @@ public class MainActivity extends BaseActivity
             || (request == accountTagsPendingInspector && Login.wantsAccountTag());
         Intent editor = SearchActivity.editorIntent(this, request.getSearchQuery(), tags,
             request.getSearchRanges(), request.getSortType(), useAccountRules);
+        editor.putExtra(getPackageName() + SearchActivity.EXACT_TAG_ID_EXTRA, tag.getId());
+        String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
+        String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
+        editor.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
+        editor.putExtra(localIdsExtra, getIntent().getIntArrayExtra(localIdsExtra));
         if (hasConflict) editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, tag);
         else editor.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);
         return editor;

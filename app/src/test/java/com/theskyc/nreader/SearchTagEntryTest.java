@@ -133,6 +133,40 @@ public class SearchTagEntryTest {
         }
     }
 
+    @Test public void exactTagChipKeepsItsSelectionUntilRemoved() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        initializeSearch(app);
+        Tag artist = new Tag("selected artist", 12, 501001, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag exclusion = new Tag("sample exclusion", 3, 501002, TagType.TAG, TagStatus.AVOIDED);
+        String extra = app.getPackageName() + SearchActivity.EXACT_TAG_ID_EXTRA;
+        Intent editor = SearchActivity.editorIntent(app, "fixture keyword",
+            new ArrayList<>(java.util.Arrays.asList(artist, exclusion)), new Ranges(), SortType.POPULAR_WEEKLY, false)
+            .putExtra(extra, artist.getId());
+        try (DatabaseHelper helper = new DatabaseHelper(app)) {
+            helper.getWritableDatabase();
+            for (boolean remove : new boolean[]{false, true}) {
+                try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, editor).setup()) {
+                    controller.recreate();
+                    SearchActivity activity = controller.get();
+                    await(() -> activity.findViewById(R.id.search_submit).isEnabled());
+                    ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
+                    Chip chip = (Chip) selected.getChildAt(0);
+                    assertTrue(chip.getText().toString().contains(artist.getName()));
+                    assertTrue(chip.getText().toString().contains(activity.getString(R.string.artists)));
+                    assertTrue(chip.isCloseIconVisible());
+                    if (remove) assertTrue(chip.performCloseIconClick());
+                    assertTrue(activity.findViewById(R.id.search_submit).performClick());
+                    Intent launched = Shadows.shadowOf(activity).getNextStartedActivity();
+                    assertEquals(remove ? 0 : artist.getId(), launched.getIntExtra(extra, 0));
+                    assertEquals("fixture keyword", launched.getStringExtra(app.getPackageName() + ".QUERY"));
+                    assertEquals(remove ? 1 : 2, launched.getParcelableArrayListExtra(app.getPackageName() + ".TAGS").size());
+                }
+            }
+        } finally {
+            Queries.setDb(null);
+        }
+    }
+
     @Test public void filterSearchActionStaysWithinTheViewport() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         initializeSearch(app);

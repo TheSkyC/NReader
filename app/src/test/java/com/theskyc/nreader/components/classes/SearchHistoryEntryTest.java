@@ -31,7 +31,7 @@ public class SearchHistoryEntryTest {
         ranges.setFromDate(2);
         ranges.setFromDateUnit(Ranges.TimeUnit.MONTH);
         SearchHistoryEntry source = new SearchHistoryEntry(0, "fixture", tags, ranges, "popular-week",
-            true, true, new int[]{862}, new int[]{317}, 123456L);
+            true, true, new int[]{862}, new int[]{317}, 317, 123456L);
 
         SearchHistoryEntry restored = SearchHistoryEntry.fromJson(7, source.toJson(), 234567L);
 
@@ -47,6 +47,7 @@ public class SearchHistoryEntryTest {
         assertEquals(20, restored.getRanges().getToPage());
         assertEquals(Ranges.TimeUnit.MONTH, restored.getRanges().getFromDateUnit());
         assertEquals("popular-week", restored.getSort());
+        assertEquals(317, restored.getExactTagId());
         assertTrue(restored.usesAccountRules());
         assertTrue(restored.hasAppliedAccountRules());
         assertArrayEquals(new int[]{862}, restored.getManualTagIds());
@@ -62,5 +63,6 @@ public class SearchHistoryEntryTest {
         assertEquals("old query", restored.getQuery());
         assertTrue(restored.getTags().isEmpty());
         assertTrue(restored.getRanges().isDefault());
+        assertEquals(0, restored.getExactTagId());
     }
 }

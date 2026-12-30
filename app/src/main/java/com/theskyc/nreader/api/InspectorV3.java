@@ -298,7 +298,23 @@ public class InspectorV3 extends Thread implements Parcelable {
     public static InspectorV3 submittedSearchInspector(Context context, String query, @Nullable Collection<Tag> tags,
         SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
         boolean expectsAccountTags, @Nullable AccountSearchTags accountTags) {
-        InspectorV3 inspector = buildSearch(context, query, tags, null, 1, sortType, ranges, response, true, accountTags);
+        return submittedSearchInspector(context, query, tags, sortType, ranges, response, expectsAccountTags,
+            accountTags, 0);
+    }
+
+    public static InspectorV3 submittedSearchInspector(Context context, String query, @Nullable Collection<Tag> tags,
+        SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
+        boolean expectsAccountTags, @Nullable AccountSearchTags accountTags, int exactTagId) {
+        Tag selected = null;
+        if (exactTagId > 0 && tags != null) {
+            for (Tag tag : tags) {
+                if (isSiteQueryTag(tag) && tag.getId() == exactTagId && tag.getStatus() == TagStatus.ACCEPTED) {
+                    selected = tag;
+                    break;
+                }
+            }
+        }
+        InspectorV3 inspector = buildSearch(context, query, tags, selected, 1, sortType, ranges, response, true, accountTags);
         inspector.accountTagSelectionMissing = expectsAccountTags && accountTags == null;
         return inspector;
     }
@@ -1251,7 +1267,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         pageCount = json.optInt("num_pages", Math.max(1, page));
         if (browsedTag != null && browsedTag.getId() > 0 && isSiteQueryTag(browsedTag)) {
             int selectedId = browsedTag.getId();
-            galleries.removeIf(result -> !((SimpleGallery) result).getTagIds().contains(selectedId));
+            galleries.removeIf(result -> !((SimpleGallery) result).hasReturnedTagId(selectedId));
         }
         if (Global.isExactTagMatch())
             filterDocumentTags();

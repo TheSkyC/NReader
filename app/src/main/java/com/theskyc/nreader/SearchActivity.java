@@ -166,6 +166,7 @@ public class SearchActivity extends GeneralActivity {
     static final String INITIAL_QUERY_EXTRA = ".SEARCH_INITIAL_QUERY";
     static final String FOCUS_SEARCH_EXTRA = ".SEARCH_FOCUS";
     static final String BROWSED_TAG_EXTRA = ".SEARCH_BROWSED_TAG";
+    static final String EXACT_TAG_ID_EXTRA = ".SEARCH_EXACT_TAG_ID";
     static final String INITIAL_TAGS_EXTRA = ".SEARCH_INITIAL_TAGS";
     static final String SORT_EXTRA = ".SEARCH_SORT";
     static final String MANUAL_TAG_IDS_EXTRA = ".SEARCH_MANUAL_TAG_IDS";
@@ -174,9 +175,11 @@ public class SearchActivity extends GeneralActivity {
     private static final String USE_ACCOUNT_RULES_EXTRA = ".SEARCH_USE_ACCOUNT_RULES";
     private static final String STATE_SEARCH_VIEW_EXPANDED = "search.viewExpanded";
     private static final String STATE_EXPANDED_GROUPS = "search.expandedGroups";
+    private static final String STATE_EXACT_TAG_ID = "search.exactTagId";
     private Ranges ranges = new Ranges();
     private final ArrayList<ChipTag> tags = new ArrayList<>();
     private final Set<ChipTag> selectedTagOrder = new LinkedHashSet<>();
+    private int exactTagId;
     private final ArrayList<ChipTag> onlineChips = new ArrayList<>();
     private final ArrayList<ChipTag> onlineMergedChips = new ArrayList<>();
     private final Set<Integer> onlineRuleIds = new HashSet<>();
@@ -248,6 +251,7 @@ public class SearchActivity extends GeneralActivity {
             SortType.findFromAddition(entry.getSort()), entry.usesAccountRules());
         intent.putExtra(prefix + MANUAL_TAG_IDS_EXTRA, entry.getManualTagIds());
         intent.putExtra(prefix + LOCAL_RULE_IDS_EXTRA, entry.getLocalRuleIds());
+        intent.putExtra(prefix + EXACT_TAG_ID_EXTRA, entry.getExactTagId());
         intent.putExtra(prefix + FOCUS_SEARCH_EXTRA, true);
         return intent;
     }
@@ -296,7 +300,7 @@ public class SearchActivity extends GeneralActivity {
         SearchHistoryEntry submitted = new SearchHistoryEntry(saved.getId(), saved.getQuery().trim(),
             saved.getTags(), saved.getRanges(), SortType.findFromAddition(saved.getSort()).getUrlAddition(),
             saved.usesAccountRules(), !automatic.isEmpty(),
-            saved.getManualTagIds(), saved.getLocalRuleIds(), System.currentTimeMillis());
+            saved.getManualTagIds(), saved.getLocalRuleIds(), saved.getExactTagId(), System.currentTimeMillis());
         if (Global.isKeepHistory()) {
             SearchHistoryStore.record(submitted);
             adapter.refresh();
@@ -329,6 +333,8 @@ public class SearchActivity extends GeneralActivity {
         candidateLimit = Global.getSearchSuggestionLimit(this);
         useAccountRules = getIntent().getBooleanExtra(prefix + USE_ACCOUNT_RULES_EXTRA, true);
         boolean editingSearch = getIntent().getBooleanExtra(prefix + EDIT_SEARCH_EXTRA, false);
+        exactTagId = savedInstanceState == null ? getIntent().getIntExtra(prefix + EXACT_TAG_ID_EXTRA, 0)
+            : savedInstanceState.getInt(STATE_EXACT_TAG_ID);
         boolean pagesExpanded = savedInstanceState != null && savedInstanceState.getBoolean("search.pagesExpanded");
         boolean uploadsExpanded = savedInstanceState != null && savedInstanceState.getBoolean("search.uploadsExpanded");
         sortType = editingSearch
@@ -558,6 +564,7 @@ public class SearchActivity extends GeneralActivity {
         outState.putString("search.candidateType", candidateType.getSingle());
         outState.putString("search.sort", sortType.getUrlAddition());
         outState.putString("search.query", searchBar.getQuery().toString());
+        outState.putInt(STATE_EXACT_TAG_ID, exactTagId);
         int[] manualIds = new int[manualTagDecisions.size()];
         int index = 0;
         for (int id : manualTagDecisions) manualIds[index++] = id;
@@ -604,10 +611,13 @@ public class SearchActivity extends GeneralActivity {
         }
         boolean changedSort = !Objects.equals(sortType.getUrlAddition(), Global.getSortType().getUrlAddition());
         boolean activeAccountRules = !automatic.isEmpty();
+        int includedExactId = exactTagId > 0 && historyTags.stream()
+            .anyMatch(tag -> tag.getId() == exactTagId && tag.getStatus() == TagStatus.ACCEPTED) ? exactTagId : 0;
         SearchHistoryEntry entry = new SearchHistoryEntry(0, query, historyTags, ranges,
             sortType.getUrlAddition(), useAccountRules, activeAccountRules,
             manualTagDecisions.stream().mapToInt(Integer::intValue).toArray(),
-            localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray(), System.currentTimeMillis());
+            localRuleChips.stream().mapToInt(chip -> chip.getTag().getId()).toArray(),
+            includedExactId, System.currentTimeMillis());
         if (Global.isKeepHistory() && (!query.isEmpty() || !historyTags.isEmpty() || !ranges.isDefault() || changedSort
             || activeAccountRules || withoutOnlineTags)) {
             SearchHistoryStore.record(entry);
@@ -644,6 +654,7 @@ public class SearchActivity extends GeneralActivity {
         intent.putExtra(prefix + SORT_EXTRA, SortType.findFromAddition(entry.getSort()).getUrlAddition());
         intent.putExtra(prefix + MANUAL_TAG_IDS_EXTRA, entry.getManualTagIds());
         intent.putExtra(prefix + LOCAL_RULE_IDS_EXTRA, entry.getLocalRuleIds());
+        intent.putExtra(prefix + EXACT_TAG_ID_EXTRA, entry.getExactTagId());
         intent.putExtra(prefix + ".ADVANCED", useAdvanced);
         if (useAdvanced) {
             intent.putParcelableArrayListExtra(prefix + ".TAGS", entry.getTags());
@@ -906,7 +917,8 @@ public class SearchActivity extends GeneralActivity {
         for (Tag tag : restoredTags) {
             if (tag.getStatus() == TagStatus.DEFAULT) continue;
             ChipTag chip = upsertChip(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
-            if (localIds.contains(tag.getId())) localRuleChips.add(chip);
+            if (localIds.contains(tag.getId()) && (tag.getId() != exactTagId || tag.getStatus() != TagStatus.ACCEPTED))
+                localRuleChips.add(chip);
             else selectedTagOrder.add(chip);
         }
     }
@@ -1736,7 +1748,8 @@ public class SearchActivity extends GeneralActivity {
             int state = original.getTag().getStatus() == TagStatus.ACCEPTED
                     ? R.string.search_tag_include : R.string.search_tag_exclude;
             TagType type = original.getTag().getType();
-            CharSequence label = type.equals(TagType.TAG) ? original.getText()
+            boolean exact = exactTagId > 0 && original.getTag().getId() == exactTagId;
+            CharSequence label = type.equals(TagType.TAG) && !exact ? original.getText()
                 : getString(R.string.search_editor_label_value, tagTypeLabel(type), original.getText());
             summaryChip.setText(getString(R.string.search_selected_filter, getString(state), label));
             summaryChip.setEnsureMinTouchTargetSize(true);
@@ -1925,6 +1938,7 @@ public class SearchActivity extends GeneralActivity {
 
     private void applyManualTagStatus(ChipTag chip, TagStatus status) {
         int tagId = chip.getTag().getId();
+        if (tagId == exactTagId && status != TagStatus.ACCEPTED) exactTagId = 0;
         if (tagId > 0) manualTagDecisions.add(tagId);
         onlineChips.remove(chip);
         onlineMergedChips.remove(chip);
@@ -1936,6 +1950,7 @@ public class SearchActivity extends GeneralActivity {
 
     private void clearManualCondition(ChipTag chip) {
         int id = chip.getTag().getId();
+        if (id == exactTagId) exactTagId = 0;
         manualTagDecisions.remove(id);
         selectedTagOrder.remove(chip);
         boolean accountExcludes = onlineRuleIds.contains(id)
@@ -1955,6 +1970,7 @@ public class SearchActivity extends GeneralActivity {
         onlineChipsIdentity = null;
         onlineChipsRevision = -1;
         manualTagDecisions.clear();
+        exactTagId = 0;
         selectedTagOrder.clear();
         for (ChipTag chip : tags) {
             if (!localRuleChips.contains(chip)) chip.changeStatus(TagStatus.DEFAULT);

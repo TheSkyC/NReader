@@ -31,11 +31,18 @@ public final class SearchHistoryEntry {
     private final boolean accountRulesApplied;
     private final int[] manualTagIds;
     private final int[] localRuleIds;
+    private final int exactTagId;
     private final long lastUsed;
 
     public SearchHistoryEntry(long id, String query, ArrayList<Tag> tags, Ranges ranges, String sort,
                               boolean useAccountRules, boolean accountRulesApplied, int[] manualTagIds,
                               int[] localRuleIds, long lastUsed) {
+        this(id, query, tags, ranges, sort, useAccountRules, accountRulesApplied, manualTagIds, localRuleIds, 0, lastUsed);
+    }
+
+    public SearchHistoryEntry(long id, String query, ArrayList<Tag> tags, Ranges ranges, String sort,
+                              boolean useAccountRules, boolean accountRulesApplied, int[] manualTagIds,
+                              int[] localRuleIds, int exactTagId, long lastUsed) {
         this.id = id;
         this.query = query;
         this.tags = new ArrayList<>(tags);
@@ -45,6 +52,7 @@ public final class SearchHistoryEntry {
         this.accountRulesApplied = accountRulesApplied;
         this.manualTagIds = manualTagIds.clone();
         this.localRuleIds = localRuleIds.clone();
+        this.exactTagId = exactTagId;
         Arrays.sort(this.manualTagIds);
         Arrays.sort(this.localRuleIds);
         this.lastUsed = lastUsed;
@@ -84,6 +92,10 @@ public final class SearchHistoryEntry {
 
     public int[] getLocalRuleIds() {
         return localRuleIds.clone();
+    }
+
+    public int getExactTagId() {
+        return exactTagId;
     }
 
     public long getLastUsed() {
@@ -140,6 +152,7 @@ public final class SearchHistoryEntry {
             value.put("accountRulesApplied", accountRulesApplied);
             value.put("manualTagIds", new JSONArray(manualTagIds));
             value.put("localRuleIds", new JSONArray(localRuleIds));
+            if (exactTagId > 0) value.put("exactTagId", exactTagId);
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -173,7 +186,8 @@ public final class SearchHistoryEntry {
             return new SearchHistoryEntry(id, value.getString("query"), tags, ranges,
                 value.getString("sort"), value.getBoolean("useAccountRules"),
                 value.optBoolean("accountRulesApplied", false),
-                readIds(value.getJSONArray("manualTagIds")), readIds(value.getJSONArray("localRuleIds")), lastUsed);
+                readIds(value.getJSONArray("manualTagIds")), readIds(value.getJSONArray("localRuleIds")),
+                value.optInt("exactTagId"), lastUsed);
         } catch (JSONException | IllegalArgumentException | IndexOutOfBoundsException error) {
             return null;
         }

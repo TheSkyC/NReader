@@ -210,7 +210,7 @@ public class BookmarkTest {
                 List.of(selected, language, excluded), 3, SortType.POPULAR_WEEKLY, ranges, null);
             Queries.BookmarkTable.addBookmark(browse);
         }
-        Queries.TagTable.updateTag(new Tag("renamed", 10, first.getId(), TagType.ARTIST, TagStatus.DEFAULT));
+        Queries.TagTable.insert(new Tag("renamed", 10, first.getId(), TagType.ARTIST, TagStatus.DEFAULT));
 
         List<Bookmark> bookmarks = Queries.BookmarkTable.getBookmarks();
         assertEquals(2, bookmarks.size());

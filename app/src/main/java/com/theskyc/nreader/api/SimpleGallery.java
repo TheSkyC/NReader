@@ -279,6 +279,10 @@ public class SimpleGallery extends GenericGallery {
 
     public List<Integer> getTagIds() { return new ArrayList<>(tagIds); }
 
+    boolean hasReturnedTagId(int id) {
+        return tagIds.contains(id);
+    }
+
     public TagList getTags() {
         return tags;
     }

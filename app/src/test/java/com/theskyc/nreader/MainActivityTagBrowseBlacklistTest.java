@@ -76,7 +76,7 @@ public class MainActivityTagBrowseBlacklistTest {
         AuthStore.saveApiKey(app, "tag-browse-fixture-one", true);
         database = new DatabaseHelper(app);
         database.getWritableDatabase();
-        Queries.TagTable.updateTag(BROWSED_TAG);
+        Queries.TagTable.insert(BROWSED_TAG);
     }
 
     @After public void resetSettings() {
@@ -232,6 +232,44 @@ public class MainActivityTagBrowseBlacklistTest {
             assertEquals(0, blacklistCalls.get());
             assertEquals("51004", search.get().queryParameter("tag_id"));
             assertEquals("2", search.get().queryParameter("page"));
+        }
+    }
+
+    @Test public void editedTagSearchKeepsItsTitleAndCanAdvancePastAnEmptyCandidatePage() throws Exception {
+        app.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(app.getString(R.string.key_infinite_scroll_main), true).commit();
+        Global.initFromShared(app);
+        AtomicReference<HttpUrl> search = new AtomicReference<>();
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            Request request = chain.request();
+            if (!request.url().encodedPath().endsWith("/search")) throw new IOException("Unexpected request");
+            search.set(request.url());
+            String tagIds = "2".equals(request.url().queryParameter("page")) ? "[51004]" : "[51005]";
+            String result = "{\"num_pages\":2,\"result\":[{\"id\":101,\"media_id\":\"fixture\","
+                + "\"english_title\":\"fixture browse\",\"tag_ids\":" + tagIds + ",\"num_pages\":1}]}";
+            return response(request, 200, result);
+        }).build();
+
+        String prefix = app.getPackageName();
+        Tag selected = new Tag(BROWSED_TAG.getName(), 10, BROWSED_TAG.getId(), TagType.TAG, TagStatus.ACCEPTED);
+        Intent browse = new Intent().putExtra(prefix + ".SEARCHMODE", true)
+            .putExtra(prefix + SearchActivity.SEARCH_SUBMITTED_EXTRA, true)
+            .putExtra(prefix + SearchActivity.EXACT_TAG_ID_EXTRA, selected.getId())
+            .putExtra(prefix + ".QUERY", "123").putExtra(prefix + ".ADVANCED", true)
+            .putParcelableArrayListExtra(prefix + ".TAGS", new java.util.ArrayList<>(java.util.List.of(selected)));
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, browse).setup()) {
+            MainActivity activity = controller.get();
+            View pageSwitcher = activity.findViewById(R.id.page_switcher);
+            await(pageSwitcher::isShown);
+            assertEquals(0, activity.adapter.getItemCount());
+            assertEquals(BROWSED_TAG.getName(), activity.getSupportActionBar().getTitle());
+            assertTrue(search.get().queryParameter("query").startsWith("123"));
+            assertTrue(activity.findViewById(R.id.next).performClick());
+            await(() -> activity.adapter.getItemCount() == 1);
+            assertEquals("2", search.get().queryParameter("page"));
+        } finally {
+            app.getSharedPreferences("Settings", 0).edit()
+                .remove(app.getString(R.string.key_infinite_scroll_main)).commit();
         }
     }
 

@@ -366,10 +366,13 @@ chips and handles automatic account exclusions through the existing scoped path.
 Choosing Include explicitly overrides that condition for this query. Browsing
 and editing leave persistent rules, account blocks, and global preferences intact.
 
-The search button on tag results opens the search editor with the browsed tag
-as the first removable Include chip. The editor keeps the current sort and
-other active conditions. If a rule excludes the browsed tag, the editor opens
-its condition selector so the user can resolve the conflict explicitly.
+The results toolbar and search editor use the selected tag's display name.
+The search button opens the editor with the browsed tag as the first removable
+Include chip, with its localized type. The editor keeps the current sort and
+other active conditions. Submitting or replaying that search keeps the ID while
+the chip is included. Removing it or changing it to Exclude clears the exact
+selection. If a rule excludes the browsed tag, the editor opens its condition
+selector so the user can resolve the conflict explicitly.
 
 The search editor shows explicit conditions separately from automatically
 applied rules and suggestions. When reopening a search, the editor shows its
