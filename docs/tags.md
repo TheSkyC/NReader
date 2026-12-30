@@ -343,6 +343,15 @@ Confirmation feedback survives removal of the source list row.
 language filter and the separate **Use account tag preferences** setting
 still apply.
 
+Opening a gallery tag, a cover credit, or **View results** keeps the selected
+site ID through refresh, sort changes, and pagination. With that tag as the
+only effective condition, the app uses the site's tagged gallery listing and
+its page count. Additional language, rule, or keyword conditions use search.
+Search pages, including cached pages, must contain the selected ID even when
+Match all search tags is off. Their page counts describe the server's candidate
+results. A typed tag link resolves against the directory by name and type.
+Links without a unique directory match use typed-name search.
+
 Live tag browsing waits for the active account's validated blacklist before
 dispatch when account tag preferences are enabled. If the initial sync fails,
 the user can retry or continue this search without account exclusions. Both

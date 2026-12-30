@@ -77,6 +77,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     private String query, url;
     private ApiRequestType requestType;
     private Set<Tag> tags;
+    @Nullable private Tag browsedTag;
     @Nullable private Login.OnlineTagScope accountTagScope;
     private boolean accountTagSelectionMissing;
     private boolean submittedSearch;
@@ -241,6 +242,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         } else {
             ranges = in.readParcelable(Ranges.class.getClassLoader());
         }
+        browsedTag = in.readTypedObject(Tag.CREATOR);
     }
 
     private InspectorV3(Context context, InspectorResponse response) {
@@ -319,6 +321,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (scope != null) inspector.applyAccountTags(scope, Queries.TagTable.getAllOnlineBlacklisted());
         }
         if (browsedTag != null) {
+            inspector.browsedTag = browsedTag;
             inspector.tags.add(browsedTag);
             if (inspector.tagsWithoutAccount != null) inspector.tagsWithoutAccount.add(browsedTag);
         }
@@ -429,6 +432,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         inspector.query = query == null ? "" : query;
         inspector.sortType = sortType;
         inspector.requestType = tag == null ? ApiRequestType.BYSEARCH : ApiRequestType.BYTAG;
+        inspector.browsedTag = tag;
         if (tag != null) inspector.tags.add(tag);
         inspector.createUrl();
         return inspector;
@@ -485,6 +489,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         dest.writeTypedList(galleries);
         dest.writeTypedList(new ArrayList<>(tags));
         dest.writeParcelable(ranges, flags);
+        dest.writeTypedObject(browsedTag, flags);
     }
 
     public String getSearchQuery() {
@@ -519,6 +524,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         inspectorV3.query = query;
         inspectorV3.url = url;
         inspectorV3.tags = tags;
+        inspectorV3.browsedTag = browsedTag;
         inspectorV3.tagsWithoutAccount = tagsWithoutAccount;
         inspectorV3.accountTagScope = accountTagScope;
         inspectorV3.accountTagSelectionMissing = accountTagSelectionMissing;
@@ -546,6 +552,23 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     private void createUrl() {
+        url = buildUrl(true);
+    }
+
+    public String getSearchEquivalentUrl() {
+        return buildUrl(false);
+    }
+
+    private boolean canListByTagId() {
+        if (browsedTag == null || browsedTag.getId() <= 0 || !isSiteQueryTag(browsedTag)
+            || !query.isEmpty() || (ranges != null && !ranges.isDefault()) || excludesTag(browsedTag)) return false;
+        for (Tag tag : tags) {
+            if (isSiteQueryTag(tag) && !tag.equals(browsedTag)) return false;
+        }
+        return true;
+    }
+
+    private String buildUrl(boolean allowTaggedListing) {
         String query;
         try {
             query = this.query == null ? null : URLEncoder.encode(this.query, Charset.defaultCharset().name());
@@ -556,7 +579,13 @@ public class InspectorV3 extends Thread implements Parcelable {
             && tags.isEmpty() && (ranges == null || ranges.isDefault());
         // Keep the search identity for bookmarks and account-rule fallback while using the browse endpoint.
         StringBuilder builder = new StringBuilder(Utility.getBaseUrl()).append("api/v2/");
-        if (requestType == ApiRequestType.BYALL
+        if (allowTaggedListing && canListByTagId()) {
+            builder.append("galleries/tagged?tag_id=").append(browsedTag.getId())
+                .append("&page=").append(page);
+            if (sortType != null && sortType.getUrlAddition() != null) {
+                builder.append("&sort=").append(sortType.getUrlAddition());
+            }
+        } else if (requestType == ApiRequestType.BYALL
             || (emptySearch && (sortType == null || sortType == SortType.RECENT_ALL_TIME))) {
             builder.append("galleries?page=").append(page);
         } else if (requestType == ApiRequestType.RANDOM) {
@@ -584,8 +613,7 @@ public class InspectorV3 extends Thread implements Parcelable {
                         //noinspection CharsetObjectCanBeUsed
                         builder.append(URLEncoder.encode(term, Charset.defaultCharset().name()));
                     } catch (UnsupportedEncodingException e) {
-                        LogUtility.wtf("This should not happen since we used the default charset", e);
-                        return;
+                        throw new IllegalStateException("Default charset unavailable", e);
                     }
                 }
             }
@@ -596,7 +624,7 @@ public class InspectorV3 extends Thread implements Parcelable {
                 builder.append("&sort=").append(sortType.getUrlAddition());
             }
         }
-        url = builder.toString().replace(' ', '+');
+        return builder.toString().replace(' ', '+');
     }
 
     public boolean createDocument() throws IOException {
@@ -1216,6 +1244,10 @@ public class InspectorV3 extends Thread implements Parcelable {
             OnlineFavoriteClient.acceptFavoriteList(resultContext, favoriteListSnapshot, ids);
         }
         pageCount = json.optInt("num_pages", Math.max(1, page));
+        if (browsedTag != null && browsedTag.getId() > 0 && isSiteQueryTag(browsedTag)) {
+            int selectedId = browsedTag.getId();
+            galleries.removeIf(result -> !((SimpleGallery) result).getTagIds().contains(selectedId));
+        }
         if (Global.isExactTagMatch())
             filterDocumentTags();
     }
@@ -1258,6 +1290,7 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     public Tag getTag() {
+        if (browsedTag != null) return browsedTag;
         Tag t = null;
         if (tags == null) return null;
         for (Tag tt : tags) {
@@ -1266,6 +1299,11 @@ public class InspectorV3 extends Thread implements Parcelable {
             t = tt;
         }
         return t;
+    }
+
+    @Nullable
+    public Tag getBrowsedTag() {
+        return browsedTag;
     }
 
     public static class InvalidResponseException extends Exception {

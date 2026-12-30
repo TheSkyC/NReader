@@ -93,7 +93,7 @@ public final class SearchRateLimitInterceptor implements Interceptor {
         if ("/api/v2/blacklist/ids".equals(path)) return "account-blacklist-ids";
         if ("/api/v2/blacklist".equals(path)) return "account-blacklist";
         if ("/api/v2/search".equals(path)) return "search";
-        if ("/api/v2/galleries".equals(path)) return "list";
+        if ("/api/v2/galleries".equals(path) || "/api/v2/galleries/tagged".equals(path)) return "list";
         if ("/api/v2/galleries/random".equals(path)) return "random";
         if (path.matches("/api/v2/galleries/[0-9]+/comments")) return "comments";
         if ("/api/v2/tags/ids".equals(path)) return "tag-ids";

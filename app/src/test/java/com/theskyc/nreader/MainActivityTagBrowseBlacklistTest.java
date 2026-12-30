@@ -154,7 +154,7 @@ public class MainActivityTagBrowseBlacklistTest {
                 blacklistCalls.incrementAndGet();
                 return response(request, 500, "{}");
             }
-            if (path.endsWith("/search")) {
+            if (path.endsWith("/tagged")) {
                 search.compareAndSet(null, request.url());
                 return response(request, 200, EMPTY_SEARCH);
             }
@@ -178,7 +178,7 @@ public class MainActivityTagBrowseBlacklistTest {
             await(() -> search.get() != null);
 
             assertEquals(2, blacklistCalls.get());
-            assertTrue(search.get().queryParameter("query").contains("tag:\"fixture browse\""));
+            assertEquals("51004", search.get().queryParameter("tag_id"));
             InspectorV3 request = ReflectionHelpers.getField(activity, "inspector");
             assertFalse(request.hasCurrentAccountTagScope());
         }
@@ -190,7 +190,7 @@ public class MainActivityTagBrowseBlacklistTest {
             Request request = chain.request();
             String path = request.url().encodedPath();
             if (path.endsWith("/blacklist")) return response(request, 200, blacklist("newly learned"));
-            if (path.endsWith("/search")) searches.incrementAndGet();
+            if (path.endsWith("/search") || path.endsWith("/tagged")) searches.incrementAndGet();
             throw new IOException("Unexpected request");
         }).build();
 
@@ -216,7 +216,7 @@ public class MainActivityTagBrowseBlacklistTest {
                 blacklistCalls.incrementAndGet();
                 return response(request, 500, "{}");
             }
-            if (path.endsWith("/search")) {
+            if (path.endsWith("/tagged")) {
                 search.compareAndSet(null, request.url());
                 return response(request, 200, EMPTY_SEARCH);
             }
@@ -230,6 +230,7 @@ public class MainActivityTagBrowseBlacklistTest {
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, bookmark).setup()) {
             await(() -> search.get() != null);
             assertEquals(0, blacklistCalls.get());
+            assertEquals("51004", search.get().queryParameter("tag_id"));
             assertEquals("2", search.get().queryParameter("page"));
         }
     }

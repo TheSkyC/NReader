@@ -188,7 +188,7 @@ public class BookmarkTest {
             assertEquals(ApiRequestType.BYTAG, replay.getRequestType());
             assertEquals(100000000, replay.getTag().getId());
             assertEquals("new name", replay.getTag().getName());
-            assertEquals("tag:\"new name\"", Uri.parse(replay.getUrl()).getQueryParameter("query").trim());
+            assertEquals("100000000", Uri.parse(replay.getUrl()).getQueryParameter("tag_id"));
             assertEquals(TagStatus.AVOIDED, Queries.TagTable.getTagById(100000000).getStatus());
         } finally {
             Global.updateOnlyLanguage(app, Language.ALL);

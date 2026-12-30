@@ -1471,7 +1471,7 @@ public class MainActivity extends BaseActivity
             useNormalMode();
             return;
         }
-        useLiveTagMode(t, Global.getSortType());
+        useLiveTagMode(t, Global.getSortType(), 1);
     }
 
     /**
@@ -1491,7 +1491,7 @@ public class MainActivity extends BaseActivity
             return;
         }
         dataType = TagType.typeByName(datas.get(0));
-        if (dataType != TagType.UNKNOWN) useDataTagMode(datas, dataType);
+        if (dataType != TagType.UNKNOWN) useDataTagMode(data, datas, dataType);
         else useDataSearchMode(data, datas);
     }
 
@@ -1555,7 +1555,7 @@ public class MainActivity extends BaseActivity
             SortType.findFromAddition(data.getQueryParameter("sort")), response);
     }
 
-    private void useDataTagMode(List<String> datas, TagType type) {
+    private void useDataTagMode(Uri data, List<String> datas, TagType type) {
         if (datas.size() < 2 || datas.get(1).trim().isEmpty()) {
             useNormalMode();
             return;
@@ -1565,13 +1565,13 @@ public class MainActivity extends BaseActivity
         if (datas.size() == 3) {
             sortType = SortType.findFromAddition(datas.get(2));
         }
-        useLiveTagMode(tag, sortType);
+        useLiveTagMode(tag, sortType, searchLinkPage(data));
     }
 
-    private void useLiveTagMode(Tag tag, SortType sort) {
+    private void useLiveTagMode(Tag tag, SortType sort, int page) {
         liveTagBrowse = true;
         browsedTag = tag;
-        inspector = liveTagInspector(1, sort, resetDataset);
+        inspector = liveTagInspector(page, sort, resetDataset);
         modeType = ModeType.TAG;
     }
 
@@ -1877,7 +1877,7 @@ public class MainActivity extends BaseActivity
     private void saveSearchPlan() {
         if (!canSaveSearchPlan()) return;
         InspectorV3 portable = inspector.withoutAccountTags();
-        Uri url = Uri.parse(portable.getUrl());
+        Uri url = Uri.parse(portable.getSearchEquivalentUrl());
         String query = url.getQueryParameter("query");
         if (query == null) query = url.getQueryParameter("q");
         String sort = url.getQueryParameter("sort");

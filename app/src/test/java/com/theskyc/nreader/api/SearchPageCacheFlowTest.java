@@ -3,9 +3,14 @@ package com.theskyc.nreader.api;
 import android.app.Application;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.api.components.GenericGallery;
+import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.SortType;
+import com.theskyc.nreader.api.enums.SpecialTagIds;
+import com.theskyc.nreader.api.enums.TagStatus;
+import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.settings.Global;
 
 import org.junit.After;
@@ -34,6 +39,7 @@ import okio.BufferedSource;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -137,6 +143,82 @@ public class SearchPageCacheFlowTest {
         } finally {
             store.close();
         }
+    }
+
+    @Test
+    public void singleSelectedTagUsesItsIdSortPageAndServerPageCount() throws Exception {
+        for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP, TagType.PARODY}) {
+            int selectedId = 7000 + type.getId();
+            Tag selected = new Tag("abc", 3, selectedId, type, TagStatus.DEFAULT);
+            Global.client = fixtureClient(chain -> {
+                okhttp3.HttpUrl url = chain.request().url();
+                assertEquals("/api/v2/galleries/tagged", url.encodedPath());
+                assertEquals(Integer.toString(selectedId), url.queryParameter("tag_id"));
+                assertEquals("2", url.queryParameter("page"));
+                assertEquals("popular-month", url.queryParameter("sort"));
+                return response(chain.request(), 200, "{\"num_pages\":7,\"result\":["
+                    + gallery(1, "abc", "") + "," + gallery(2, "studio", "7999") + ","
+                    + gallery(3, "exact", Integer.toString(selectedId)) + "]}");
+            });
+            InspectorV3 original = InspectorV3.tagInspector(context, selected, 1, SortType.RECENT_ALL_TIME,
+                new InspectorV3.DefaultInspectorResponse() {});
+            InspectorV3 changed = original.cloneInspector(context, original.getResponse());
+            changed.setPage(2);
+            changed.setSortType(SortType.POPULAR_MONTH);
+            run(changed);
+            assertEquals(7, changed.getPageCount());
+            assertEquals(1, changed.getGalleries().size());
+            assertEquals(3, changed.getGalleries().get(0).getId());
+        }
+    }
+
+    @Test
+    public void combinedTagSearchFiltersCachedAndNetworkPagesWithStrictMatchingOff() throws Exception {
+        Tag selected = new Tag("abc", 3, 7001, TagType.ARTIST, TagStatus.DEFAULT);
+        Queries.TagTable.updateTag(new Tag("fixture rule", 3, 7002, TagType.TAG, TagStatus.ACCEPTED));
+        assertFalse(Global.isExactTagMatch());
+
+        List<Integer> cache = new ArrayList<>();
+        InspectorV3 browse = InspectorV3.tagInspector(context, selected, 1, SortType.RECENT_ALL_TIME,
+            new InspectorV3.DefaultInspectorResponse() {
+                @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
+                    for (GenericGallery gallery : galleries) cache.add(gallery.getId());
+                }
+            });
+        Global.client = fixtureClient(chain -> {
+            okhttp3.HttpUrl url = chain.request().url();
+            assertEquals("/api/v2/search", url.encodedPath());
+            String query = url.queryParameter("query");
+            assertTrue(query.contains("artist:\"abc\""));
+            assertTrue(query.contains("tag:\"fixture rule\""));
+            String result = gallery(1, "abc title", "") + "," + gallery(2, "abc studio", "7999");
+            if ("2".equals(url.queryParameter("page"))) result += "," + gallery(3, "exact", "7001");
+            return response(chain.request(), 200, "{\"num_pages\":4,\"result\":[" + result + "]}");
+        });
+        run(browse);
+        assertTrue(browse.getGalleries().isEmpty());
+        assertEquals(4, browse.getPageCount());
+
+        InspectorV3 next = browse.cloneInspector(context, browse.getResponse());
+        next.setPage(2);
+        run(next);
+        assertEquals(3, next.getGalleries().get(0).getId());
+
+        Global.client = fixtureClient(chain -> response(chain.request(), 503, "{}"));
+        InspectorV3 cached = next.cloneInspector(context, next.getResponse());
+        run(cached);
+        assertEquals(Collections.singletonList(3), cache);
+        assertEquals(4, cached.getPageCount());
+    }
+
+    @Test
+    public void unresolvedTypedTagUsesNameSearch() {
+        Tag unresolved = new Tag("new artist", -1, SpecialTagIds.INVALID_ID, TagType.ARTIST, TagStatus.DEFAULT);
+        InspectorV3 browse = InspectorV3.tagInspector(context, unresolved, 1, SortType.RECENT_ALL_TIME,
+            new InspectorV3.DefaultInspectorResponse() {});
+        okhttp3.HttpUrl url = okhttp3.HttpUrl.get(browse.getUrl());
+        assertEquals("/api/v2/search", url.encodedPath());
+        assertTrue(url.queryParameter("query").contains("artist:\"new artist\""));
     }
 
     @Test
@@ -252,8 +334,12 @@ public class SearchPageCacheFlowTest {
     }
 
     private static String page(int id, String title) {
-        return "{\"num_pages\":4,\"result\":[{\"id\":" + id
+        return "{\"num_pages\":4,\"result\":[" + gallery(id, title, "") + "]}";
+    }
+
+    private static String gallery(int id, String title, String tagIds) {
+        return "{\"id\":" + id
             + ",\"media_id\":\"fixture-" + id + "\",\"english_title\":\"" + title
-            + "\",\"tag_ids\":[],\"num_pages\":1}]}";
+            + "\",\"tag_ids\":[" + tagIds + "],\"num_pages\":1}";
     }
 }

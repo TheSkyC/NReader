@@ -811,9 +811,11 @@ public class Queries {
         }
 
         public static Tag getTagByNameAndType(String name, TagType type) {
-            try (Cursor cursor = db.rawQuery(METADATA_SELECT + " WHERE t.name = ? AND t.type = ?",
+            try (Cursor cursor = db.rawQuery(METADATA_SELECT + " WHERE t.name = ? AND t.type = ? LIMIT 2",
                 new String[]{name, Byte.toString(type.getId())})) {
-                return cursor.moveToFirst() ? cursorToTag(cursor) : null;
+                if (!cursor.moveToFirst()) return null;
+                Tag match = cursorToTag(cursor);
+                return cursor.moveToNext() ? null : match;
             }
         }
 
@@ -1103,7 +1105,7 @@ public class Queries {
             inspector = inspector.withoutAccountTags();
             Tag tag = inspector.getRequestType() == ApiRequestType.BYTAG ? inspector.getTag() : null;
             ContentValues values = new ContentValues(4);
-            values.put(URL, inspector.getUrl());
+            values.put(URL, inspector.getSearchEquivalentUrl());
             values.put(PAGE, inspector.getPage());
             values.put(TYPE, inspector.getRequestType().ordinal());
             values.put(TAG_ID, tag == null ? 0 : tag.getId());
