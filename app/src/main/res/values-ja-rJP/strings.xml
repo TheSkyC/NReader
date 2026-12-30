@@ -913,6 +913,10 @@
     <string name="proxy_effective_summary">新しいリクエストにこの設定が適用されます。処理中のリクエストは以前の経路で完了する場合があります。</string>
     <string name="proxy_save_failed">プロキシ設定を保存できませんでした。以前の設定を引き続き使用します。</string>
     <string name="search_current_conditions">検索条件</string>
+    <string name="search_exact_tags">Exact tag matching</string>
+    <string name="search_exact_tags_show_help">Show exact tag matching help</string>
+    <string name="search_exact_tags_hide_help">Hide exact tag matching help</string>
+    <string name="search_exact_tags_help">Matches the tags you select and distinguishes tags that share a name. Keywords and custom terms still match by text.</string>
     <string name="search_editor_reset">クリア</string>
     <string name="search_editor_options">絞り込みと並び替え</string>
     <string name="search_editor_sort">並び順</string>
