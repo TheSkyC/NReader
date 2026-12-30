@@ -419,6 +419,9 @@
     <string name="update_checking">Recherche de mises à jour…</string>
     <string name="update_up_to_date">Vous utilisez la dernière version</string>
     <string name="update_available">Mise à jour disponible</string>
+    <string name="drawer_update_available">New version</string>
+    <string name="drawer_update_downloading">Downloading</string>
+    <string name="drawer_update_ready">Ready to install</string>
     <string name="update_release_notes_title">Nouveautés</string>
     <string name="update_view">Voir la mise à jour</string>
     <string name="update_downloading">Téléchargement de la mise à jour…</string>
