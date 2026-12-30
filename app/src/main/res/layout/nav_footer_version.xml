@@ -19,6 +19,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
         android:fontFamily="monospace"
+        android:paddingStart="0dp"
         android:paddingEnd="8dp"
         android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
