@@ -830,6 +830,7 @@
     <string name="tag_translation_online_failed">Impossibile verificare le lingue dei tag online.</string>
     <string name="tag_translation_online_empty">Non sono disponibili nuove lingue o aggiornamenti per i tag.</string>
     <string name="tag_translation_online_confirm">Scaricare e installare questo pacchetto lingua (%1$s)?</string>
+    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
     <string name="tag_translation_online_confirm_zh_hans">Scaricare e installare questo pacchetto lingua (%1$s)?\n\nLe traduzioni si basano sul database EhTagTranslation e sul lavoro dei suoi collaboratori. TheSkyC le ha raccolte. Salvo diversa indicazione, la fonte è distribuita con licenza CC BY-NC-SA 3.0 China Mainland.\n\nFonte e attribuzione: %2$s\nLicenza: %3$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="settings_reader_snapshot_cache">Istantanee del lettore</string>
