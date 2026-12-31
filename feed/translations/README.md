@@ -23,6 +23,9 @@ seven category labels. Revision 2 also removes decorative emoji and invisible
 formatting from descriptive names, unescapes Markdown, moves `A | B` alternates
 into search aliases, and applies a small curated table for a few ambiguous
 terms. Revision 3 adds translations for 1,028 previously unmatched tags.
+Revision 4 adds 8,102 validated names to the maintained translation table,
+matched to catalog revision 45 by ID, type, and canonical name; exact canonical
+matches are omitted.
 Artist, group, and character names keep the source spelling. Unmatched
 tags use their canonical names. See the
 [source and reproduction note](../../docs/tag-translation-zh-Hans.md) for

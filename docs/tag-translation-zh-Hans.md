@@ -105,3 +105,18 @@ and pass `--revision 3` to the pack builder.
 
 Revision 3 is the fixed base for the
 [community translation table](tag-translation-contributions.md#submit-translations).
+
+## Revision 4
+
+Revision 4 adds 8,102 non-canonical names from the maintained translation input
+table, matched against catalog revision 45 by ID, type, and canonical name.
+Exact canonical-name matches are omitted. The pack contains 47,165 translated
+entries and 319 aliases of 86,651 catalog entries; 39,486 entries fall back to
+their canonical names. The 2,341,048-byte pack has SHA-256
+`58993c1bdac16b1d6cba6f56c9581a2d1d87cd9e38f05891186adde9255359ba`.
+
+The [maintained CSV table](../translations/tags/zh-Hans.csv) contains the
+revision 4 additions. The original desktop JSON was validated by ID, type, and
+canonical name before its new non-canonical translations were added to that
+table. The signed feed workflow publishes the built revision; do not edit the
+generated feed payload by hand.
