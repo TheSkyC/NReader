@@ -332,21 +332,22 @@ androidComponents {
         } else {
             suffix += "-release"
         }
+        val outputVersionName = variant.outputs.single().versionName.get()
+            .removeSuffix("-debug")
+            .removeSuffix("-relwithdebinfo")
         var renameTask =
             tasks.register<CreateRenamedApk>("createRenamedApk${variant.flavorName?.capitalized()}${variant.buildType?.capitalized()}") {
                 this.apkFolder.set(
                     optimizedApkDirectories[variant.name] ?: variant.artifacts.get(SingleArtifact.APK)
                 )
-                this.renamedApkFolder.set(
-                    layout.buildDirectory.dir("outputs/apk/${variant.flavorName}/${variant.buildType}")
+                this.renamedApk.set(
+                    layout.buildDirectory.file(
+                        "outputs/apk/${variant.flavorName}/${variant.buildType}/NReader-$outputVersionName$suffix.apk"
+                    )
                 )
                 this.releaseApkFolder.set(layout.buildDirectory.dir("outputs/apk/release"))
                 this.builtArtifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
-                this.versionName.set(
-                    variant.outputs.single().versionName.get()
-                        .removeSuffix("-debug")
-                        .removeSuffix("-relwithdebinfo")
-                )
+                this.versionName.set(outputVersionName)
                 this.suffix.set(suffix)
             }.get()
         tasks.whenTaskAdded {
@@ -707,8 +708,8 @@ abstract class CreateRenamedApk : DefaultTask() {
     @get:InputFiles
     abstract val apkFolder: DirectoryProperty
 
-    @get:OutputDirectory
-    abstract val renamedApkFolder: DirectoryProperty
+    @get:OutputFile
+    abstract val renamedApk: RegularFileProperty
 
     @get:OutputDirectory
     abstract val releaseApkFolder: DirectoryProperty
@@ -727,9 +728,8 @@ abstract class CreateRenamedApk : DefaultTask() {
         val builtArtifacts = builtArtifactsLoader.get().load(apkFolder.get())
             ?: throw RuntimeException("Cannot load APKs")
         val newName = "NReader-${versionName.get()}${suffix.get()}.apk"
-        val renamedFolder = renamedApkFolder.get().asFile
-        renamedFolder.mkdirs()
-        val newFile = renamedFolder.resolve(newName)
+        val newFile = renamedApk.get().asFile
+        newFile.parentFile.mkdirs()
         File(builtArtifacts.elements.single().outputFile).copyTo(newFile, overwrite = true)
         if (!suffix.get().contains("-debug")) {
             val releaseFolder = releaseApkFolder.get().asFile
