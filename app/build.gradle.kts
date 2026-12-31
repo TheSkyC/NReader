@@ -563,17 +563,28 @@ abstract class OptimizeReleaseResourceNames : DefaultTask() {
             val input = File(artifact.outputFile)
             val output = outputDirectory.file(input.name).get().asFile
             val optimized = workingDirectory.resolve(input.name)
+            val aapt2 = aapt2Executable.get().asFile.absolutePath
+            val idNames = readIdNames(aapt2, input)
+            val resourceConfig = workingDirectory.resolve("${input.name}.cfg")
+            resourceConfig.bufferedWriter(Charsets.UTF_8).use { writer ->
+                writer.appendLine(resourceConfigFile.get().asFile.readText(Charsets.UTF_8))
+                // ConstraintLayout helpers can look up view IDs by name at runtime.
+                idNames.values.forEach { writer.appendLine("$it#no_collapse") }
+            }
             runProcess(listOf(
-                aapt2Executable.get().asFile.absolutePath,
+                aapt2,
                 "optimize",
                 "--collapse-resource-names",
                 "--deduplicate-entry-values",
                 "--resources-config-path",
-                resourceConfigFile.get().asFile.absolutePath,
+                resourceConfig.absolutePath,
                 "-o",
                 optimized.absolutePath,
                 input.absolutePath
             ))
+            val optimizedIdNames = readIdNames(aapt2, optimized)
+            val changedId = idNames.entries.firstOrNull { (id, name) -> optimizedIdNames[id] != name }
+            check(changedId == null) { "APK optimization changed resource ID $changedId in ${input.name}" }
             if (keystoreFile.isPresent) {
                 sign(optimized, output, workingDirectory)
             } else {
@@ -581,6 +592,15 @@ abstract class OptimizeReleaseResourceNames : DefaultTask() {
             }
             output
         }
+    }
+
+    private fun readIdNames(aapt2: String, apk: File): Map<String, String> {
+        val dump = runProcess(listOf(aapt2, "dump", "resources", "--no-values", apk.absolutePath))
+        val idNames = Regex("""^ *resource (0x[0-9a-f]+) (id/\S+)""", RegexOption.MULTILINE)
+            .findAll(dump)
+            .associate { it.groupValues[1] to it.groupValues[2] }
+        check(idNames.isNotEmpty()) { "No resource IDs found in ${apk.name}" }
+        return idNames
     }
 
     private fun sign(input: File, output: File, workingDirectory: File) {
@@ -612,7 +632,7 @@ abstract class OptimizeReleaseResourceNames : DefaultTask() {
         }
     }
 
-    private fun runProcess(command: List<String>) {
+    private fun runProcess(command: List<String>): String {
         val process = ProcessBuilder(command)
             .directory(workingDirectory.get().asFile)
             .redirectErrorStream(true)
@@ -621,6 +641,7 @@ abstract class OptimizeReleaseResourceNames : DefaultTask() {
         if (process.waitFor() != 0) {
             throw GradleException("APK resource optimization failed: ${output.take(2_000)}")
         }
+        return output
     }
 }
 

@@ -186,9 +186,13 @@ in the packaged app.
 
 Release APKs run through AAPT2 resource-name collapsing and entry-value
 deduplication after Android packaging, then are signed with the configured
-release key. The generated locale configuration resource is exempt because
-the app resolves it by name. This transform applies to APK artifacts. The
-release AAB remains on the standard bundle packaging path.
+release key. The transform automatically preserves all linked `id` names
+because helpers such as ConstraintLayout's Flow and Barrier can resolve
+views by name. The build checks that those names and their numeric IDs
+survive optimization. List other resources that must retain their runtime
+names in [app/resource-names.cfg](../app/resource-names.cfg), which already
+exempts the generated locale configuration. The release AAB remains on
+the standard bundle packaging path.
 
 Release APKs and bundles generate the offline tag seed from the canonical
 `data/tags.json`. The generator preserves every row and `tagsVersion`, and
