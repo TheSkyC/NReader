@@ -173,6 +173,12 @@ in [app/build.gradle.kts](../app/build.gradle.kts) with its Android resource
 qualifier. Check the generated locale configuration and the language picker
 in the packaged app.
 
+Release APKs run through AAPT2 resource-name collapsing and entry-value
+deduplication after Android packaging, then are signed with the configured
+release key. The generated locale configuration resource is exempt because
+the app resolves it by name. This transform applies to APK artifacts. The
+release AAB remains on the standard bundle packaging path.
+
 ## Update and tag feeds
 
 `UPDATE_REPOSITORY` in [app/build.gradle.kts](../app/build.gradle.kts) identifies

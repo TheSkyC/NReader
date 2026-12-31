@@ -1,8 +1,11 @@
 // Modified for NReader by TheSkyC (2026); see NOTICE.
+import com.android.build.api.artifact.ArtifactTransformationRequest
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
 import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.provider.Provider
 import org.gradle.internal.extensions.stdlib.capitalized
+import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import java.net.URI
 import java.net.URISyntaxException
@@ -252,10 +255,40 @@ android {
 
 }
 
+val optimizedApkDirectories = mutableMapOf<String, Provider<Directory>>()
+
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.resources.excludes.add("org/bouncycastle/**")
         variant.packaging.dex.useLegacyPackaging.set(true)
+        val optimizeReleaseResourceNames = tasks.register<OptimizeReleaseResourceNames>(
+            "optimize${variant.name.capitalized()}ResourceNames"
+        ) {
+            workingDirectory.set(layout.projectDirectory)
+            resourceConfigFile.set(layout.projectDirectory.file("resource-names.cfg"))
+            aapt2Executable.set(androidComponents.sdkComponents.aapt2.flatMap { it.executable })
+            val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+            apksignerExecutable.set(androidComponents.sdkComponents.sdkDirectory.map {
+                it.file("build-tools/${android.buildToolsVersion}/apksigner" + if (windows) ".bat" else "")
+            })
+            android.signingConfigs.findByName("release")?.let { signing ->
+                signing.storeFile?.let { keystoreFile.set(it) }
+                signing.storePassword?.let { storePassword.set(it) }
+                signing.keyPassword?.let { keyPassword.set(it) }
+                signing.keyAlias?.let { keyAlias.set(it) }
+            }
+        }
+        val optimizeReleaseResourceNamesRequest = variant.artifacts.use(optimizeReleaseResourceNames)
+            .wiredWithDirectories(
+                OptimizeReleaseResourceNames::inputDirectory,
+                OptimizeReleaseResourceNames::outputDirectory
+            )
+            .toTransformMany(SingleArtifact.APK)
+        optimizeReleaseResourceNames.configure {
+            transformationRequest.set(optimizeReleaseResourceNamesRequest)
+        }
+        optimizedApkDirectories[variant.name] =
+            optimizeReleaseResourceNames.flatMap { it.outputDirectory }
         val filterPdfBoxAssets = tasks.register<FilterPdfBoxAssets>(
             "filter${variant.name.capitalized()}PdfBoxAssets"
         )
@@ -294,7 +327,13 @@ androidComponents {
         }
         var renameTask =
             tasks.register<CreateRenamedApk>("createRenamedApk${variant.flavorName?.capitalized()}${variant.buildType?.capitalized()}") {
-                this.apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
+                this.apkFolder.set(
+                    optimizedApkDirectories[variant.name] ?: variant.artifacts.get(SingleArtifact.APK)
+                )
+                this.renamedApkFolder.set(
+                    layout.buildDirectory.dir("outputs/apk/${variant.flavorName}/${variant.buildType}")
+                )
+                this.releaseApkFolder.set(layout.buildDirectory.dir("outputs/apk/release"))
                 this.builtArtifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
                 this.versionName.set(
                     variant.outputs.single().versionName.get()
@@ -469,6 +508,114 @@ abstract class FilterPdfBoxAssets @Inject constructor(
     }
 }
 
+@DisableCachingByDefault(because = "Release APK signing uses local credentials")
+abstract class OptimizeReleaseResourceNames : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @get:Internal
+    abstract val transformationRequest: Property<ArtifactTransformationRequest<OptimizeReleaseResourceNames>>
+
+    @get:Internal
+    abstract val workingDirectory: DirectoryProperty
+
+    @get:InputFile
+    abstract val resourceConfigFile: RegularFileProperty
+
+    @get:InputFile
+    abstract val aapt2Executable: RegularFileProperty
+
+    @get:InputFile
+    abstract val apksignerExecutable: RegularFileProperty
+
+    @get:Optional
+    @get:InputFile
+    abstract val keystoreFile: RegularFileProperty
+
+    @get:Optional
+    @get:Input
+    abstract val keyAlias: Property<String>
+
+    @get:Internal
+    abstract val storePassword: Property<String>
+
+    @get:Internal
+    abstract val keyPassword: Property<String>
+
+    @TaskAction
+    fun optimize() {
+        val workingDirectory = temporaryDir.resolve("optimized-apks")
+        workingDirectory.deleteRecursively()
+        workingDirectory.mkdirs()
+        transformationRequest.get().submit(this) { artifact ->
+            val input = File(artifact.outputFile)
+            val output = outputDirectory.file(input.name).get().asFile
+            val optimized = workingDirectory.resolve(input.name)
+            runProcess(listOf(
+                aapt2Executable.get().asFile.absolutePath,
+                "optimize",
+                "--collapse-resource-names",
+                "--deduplicate-entry-values",
+                "--resources-config-path",
+                resourceConfigFile.get().asFile.absolutePath,
+                "-o",
+                optimized.absolutePath,
+                input.absolutePath
+            ))
+            if (keystoreFile.isPresent) {
+                sign(optimized, output, workingDirectory)
+            } else {
+                optimized.copyTo(output, overwrite = true)
+            }
+            output
+        }
+    }
+
+    private fun sign(input: File, output: File, workingDirectory: File) {
+        val storePasswordFile = workingDirectory.resolve("store-password.txt")
+        val keyPasswordFile = workingDirectory.resolve("key-password.txt")
+        storePasswordFile.writeText(storePassword.get(), Charsets.UTF_8)
+        keyPasswordFile.writeText(keyPassword.get(), Charsets.UTF_8)
+        try {
+            runProcess(listOf(
+                apksignerExecutable.get().asFile.absolutePath,
+                "sign",
+                "--ks",
+                keystoreFile.get().asFile.absolutePath,
+                "--ks-key-alias",
+                keyAlias.get(),
+                "--ks-pass",
+                "file:${storePasswordFile.absolutePath}",
+                "--key-pass",
+                "file:${keyPasswordFile.absolutePath}",
+                "--v4-signing-enabled",
+                "false",
+                "--out",
+                output.absolutePath,
+                input.absolutePath
+            ))
+        } finally {
+            storePasswordFile.delete()
+            keyPasswordFile.delete()
+        }
+    }
+
+    private fun runProcess(command: List<String>) {
+        val process = ProcessBuilder(command)
+            .directory(workingDirectory.get().asFile)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        if (process.waitFor() != 0) {
+            throw GradleException("APK resource optimization failed: ${output.take(2_000)}")
+        }
+    }
+}
+
 abstract class CopyTagCatalog : DefaultTask() {
     @get:InputFile
     abstract val catalogFile: RegularFileProperty
@@ -499,6 +646,12 @@ abstract class CreateRenamedApk : DefaultTask() {
     @get:InputFiles
     abstract val apkFolder: DirectoryProperty
 
+    @get:OutputDirectory
+    abstract val renamedApkFolder: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val releaseApkFolder: DirectoryProperty
+
     @get:Internal
     abstract val builtArtifactsLoader: Property<BuiltArtifactsLoader>
 
@@ -513,12 +666,14 @@ abstract class CreateRenamedApk : DefaultTask() {
         val builtArtifacts = builtArtifactsLoader.get().load(apkFolder.get())
             ?: throw RuntimeException("Cannot load APKs")
         val newName = "NReader-${versionName.get()}${suffix.get()}.apk"
-        val newFile = apkFolder.asFile.get().resolve(newName)
+        val renamedFolder = renamedApkFolder.get().asFile
+        renamedFolder.mkdirs()
+        val newFile = renamedFolder.resolve(newName)
         File(builtArtifacts.elements.single().outputFile).copyTo(newFile, overwrite = true)
         if (!suffix.get().contains("-debug")) {
-            val releaseFolder =
-                apkFolder.get().asFile.parentFile.parentFile.resolve("release").resolve(newName)
-            newFile.copyTo(releaseFolder)
+            val releaseFolder = releaseApkFolder.get().asFile
+            releaseFolder.mkdirs()
+            newFile.copyTo(releaseFolder.resolve(newName), overwrite = true)
         }
     }
 }
