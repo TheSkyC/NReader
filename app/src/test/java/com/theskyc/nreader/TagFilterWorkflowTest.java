@@ -352,7 +352,8 @@ public class TagFilterWorkflowTest {
                 name.setText("Review view");
                 assertEquals(null, nameInput.getError());
                 assertTrue(save.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
-                await(activity, () -> TagViewStore.list().size() == 1);
+                await(activity, () -> !save.isShowing());
+                assertEquals(1, TagViewStore.list().size());
 
                 search.setQuery("changed");
                 TagV2.updateMinCount(app, 25);
@@ -360,7 +361,10 @@ public class TagFilterWorkflowTest {
                 TagV2.updateStatusFilter(app, null);
                 TagV2.setTranslatedOnly(app, false);
                 activity.onOptionsItemSelected(toolbar.getMenu().findItem(R.id.saved_tag_views));
-                await(activity, () -> ShadowDialog.getLatestDialog() instanceof AlertDialog);
+                await(activity, () -> ShadowDialog.getLatestDialog() instanceof AlertDialog
+                    && ShadowDialog.getLatestDialog() != save
+                    && ShadowDialog.getLatestDialog().isShowing()
+                    && ((AlertDialog) ShadowDialog.getLatestDialog()).getListView() != null);
                 AlertDialog saved = (AlertDialog) ShadowDialog.getLatestDialog();
                 assertEquals("Review view", saved.getListView().getItemAtPosition(0).toString());
                 assertTrue(saved.getListView().performItemClick(null, 0, 0));
