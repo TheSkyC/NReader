@@ -241,6 +241,11 @@ android {
     androidResources {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
+        // Retain NReader's interface languages and matching library resources.
+        localeFilters.addAll(listOf(
+            "en", "en-rUS", "ar-rSA", "de-rDE", "es-rES", "fr-rFR", "it-rIT",
+            "ja-rJP", "pt-rBR", "ru-rRU", "tr-rTR", "uk-rUA", "zh-rCN", "zh-rTW"
+        ))
     }
 
 }
