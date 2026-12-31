@@ -20,8 +20,10 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public final class SearchHistoryEntry {
     private static final Comparator<Tag> TAG_ORDER = Comparator.comparingInt((Tag tag) -> tag.getType().getId())
@@ -57,13 +59,23 @@ public final class SearchHistoryEntry {
                               int[] localRuleIds, int exactTagId, @Nullable Boolean exactTagMatching, long lastUsed) {
         this.id = id;
         this.query = query;
-        this.tags = new ArrayList<>(tags);
+        Set<Integer> legacyLocalIds = new HashSet<>();
+        for (int localRuleId : localRuleIds) legacyLocalIds.add(localRuleId);
+        this.tags = new ArrayList<>(tags.size());
+        Set<Integer> retainedLocalIds = new HashSet<>();
+        for (Tag tag : tags) {
+            if (legacyLocalIds.contains(tag.getId())) {
+                if (tag.getStatus() == TagStatus.AVOIDED) continue;
+                retainedLocalIds.add(tag.getId());
+            }
+            this.tags.add(tag);
+        }
         this.ranges = new Ranges(ranges);
         this.sort = sort == null ? "" : sort;
         this.useAccountRules = useAccountRules;
         this.accountRulesApplied = accountRulesApplied;
         this.manualTagIds = manualTagIds.clone();
-        this.localRuleIds = localRuleIds.clone();
+        this.localRuleIds = retainedLocalIds.stream().mapToInt(Integer::intValue).toArray();
         this.exactTagId = exactTagId;
         this.exactTagMatching = exactTagMatching;
         Arrays.sort(this.manualTagIds);
@@ -153,7 +165,7 @@ public final class SearchHistoryEntry {
         SortType sort = Objects.requireNonNullElse(portable.getSortType(), SortType.RECENT_ALL_TIME);
         return new SearchHistoryEntry(0, portable.getSearchQuery(), conditions,
             Objects.requireNonNullElseGet(portable.getSearchRanges(), Ranges::new), sort.getUrlAddition(),
-            false, false, new int[0], portable.getLocalSearchRuleIds(), browsedId, matching, 0);
+            false, false, portable.getManualSearchTagIds(), portable.getLocalSearchRuleIds(), browsedId, matching, 0);
     }
 
     public SearchHistoryEntry withQueryAndSort(String query, SortType sort) {
@@ -163,7 +175,7 @@ public final class SearchHistoryEntry {
 
     public InspectorV3 createSavedInspector(Context context, int page, @Nullable InspectorV3.InspectorResponse response) {
         return InspectorV3.savedStructuredSearchInspector(context, query, tags, page, SortType.findFromAddition(sort),
-            ranges, response, exactTagId, exactTagMatching, localRuleIds);
+            ranges, response, exactTagId, exactTagMatching, localRuleIds, manualTagIds);
     }
 
     private String serialize(List<Tag> orderedTags, boolean includeReplayMetadata) {

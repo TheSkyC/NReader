@@ -96,7 +96,7 @@ public class Bookmark {
                 }
                 return InspectorV3.savedStructuredSearchInspector(context, tagSearch.getQuery(), conditions,
                     page, popular, tagSearch.getRanges(), response, tag, tagSearch.getExactTagMatching(),
-                    tagSearch.getLocalRuleIds());
+                    tagSearch.getLocalRuleIds(), tagSearch.getManualTagIds());
             }
             return InspectorV3.savedTagInspector(context, tagVal, page, popular, response);
         }

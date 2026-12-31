@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 import android.app.Application;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.Looper;
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
 import com.google.android.material.search.SearchBar;
 import com.google.android.material.search.SearchView;
 import com.theskyc.nreader.adapters.HistoryAdapter;
@@ -220,6 +222,65 @@ public class AdvancedSearchAccountTagsTest {
                 assertFalse(query.contains("ignored selection"));
                 assertTrue(query.contains("pages:>=10"));
                 assertTrue(query.contains("pages:<=20"));
+            }
+        }
+    }
+
+    @Test public void historyReplaysCurrentLocalExclusionsAndKeepsManualExclusions() throws Exception {
+        Tag originalRule = new Tag("original local rule", 1, 58003, TagType.TAG, TagStatus.AVOIDED);
+        Tag currentRule = new Tag("current local rule", 1, 58004, TagType.TAG, TagStatus.AVOIDED);
+        Tag manual = new Tag("manual exclusion", 1, MANUAL_ID, TagType.TAG, TagStatus.AVOIDED);
+        Queries.TagTable.updateTag(originalRule);
+        String prefix = app.getPackageName();
+        Intent editor = SearchActivity.editorIntent(app, "fixture", new ArrayList<>(Collections.singletonList(manual)),
+            new Ranges(), SortType.RECENT_ALL_TIME, false);
+        SearchActivity.putExactTagMatching(editor, prefix, false);
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, editor).setup()) {
+            SearchActivity activity = controller.get();
+            await(() -> activity.findViewById(R.id.search_submit).isEnabled());
+            ChipTag local = chip(activity.findViewById(R.id.tag_group), originalRule.getId());
+            assertNotNull(local);
+            assertEquals(TagStatus.AVOIDED, local.getTag().getStatus());
+            SearchUiTestSupport.selectStatus(local, 1);
+            assertEquals(TagStatus.ACCEPTED, local.getTag().getStatus());
+            ViewGroup selected = activity.findViewById(R.id.search_selected_filters);
+            Chip localOverride = (Chip) selected.getChildAt(1);
+            assertTrue(localOverride.performCloseIconClick());
+            assertEquals(TagStatus.AVOIDED, local.getTag().getStatus());
+
+            activity.setQuery("fixture", true);
+            Intent submitted = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(submitted);
+            assertEquals(Collections.singletonList(manual), submitted.getParcelableArrayListExtra(prefix + ".TAGS"));
+            try (ActivityController<MainActivity> results = Robolectric.buildActivity(MainActivity.class, submitted).setup()) {
+                awaitSearch(results.get());
+                assertTrue(queries.get(0).contains("-tag:\"original local rule\""));
+                assertTrue(queries.get(0).contains("-tag:\"manual exclusion\""));
+            }
+        }
+
+        originalRule.setStatus(TagStatus.DEFAULT);
+        Queries.TagTable.updateTag(originalRule);
+        Queries.TagTable.updateTag(currentRule);
+        try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class).setup()) {
+            SearchActivity activity = controller.get();
+            tapHistoryRow(activity, 0, 1);
+            try (Cursor rows = database.getReadableDatabase().query(SearchHistoryStore.TABLE_NAME,
+                new String[]{"spec"}, null, null, null, null, null)) {
+                assertTrue(rows.moveToFirst());
+                String spec = rows.getString(0);
+                assertTrue(spec.contains("manual exclusion"));
+                assertFalse(spec.contains("local rule"));
+            }
+            Intent replayed = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(replayed);
+            assertArrayEquals(new int[0], replayed.getIntArrayExtra(prefix + SearchActivity.LOCAL_RULE_IDS_EXTRA));
+            try (ActivityController<MainActivity> results = Robolectric.buildActivity(MainActivity.class, replayed).setup()) {
+                awaitSearch(results.get());
+                assertEquals(2, queries.size());
+                assertTrue(queries.get(1).contains("-tag:\"current local rule\""));
+                assertTrue(queries.get(1).contains("-tag:\"manual exclusion\""));
+                assertFalse(queries.get(1).contains("original local rule"));
             }
         }
     }

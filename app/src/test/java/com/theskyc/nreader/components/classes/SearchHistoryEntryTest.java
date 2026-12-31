@@ -12,6 +12,8 @@ import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -55,6 +57,28 @@ public class SearchHistoryEntryTest {
         assertTrue(restored.hasAppliedAccountRules());
         assertArrayEquals(new int[]{862}, restored.getManualTagIds());
         assertArrayEquals(new int[]{317}, restored.getLocalRuleIds());
+    }
+
+    @Test
+    public void legacyLocalExclusionIsRemovedFromHistoryAndDeduplication() throws Exception {
+        ArrayList<Tag> tags = new ArrayList<>();
+        tags.add(new Tag("selected", 3, 317, TagType.ARTIST, TagStatus.ACCEPTED));
+        tags.add(new Tag("manually excluded", 3, 862, TagType.TAG, TagStatus.AVOIDED));
+        SearchHistoryEntry clean = new SearchHistoryEntry(0, "", tags, new Ranges(), null,
+            false, false, new int[]{862}, new int[0], 317, true, 10);
+        JSONObject legacy = new JSONObject(clean.toJson());
+        legacy.getJSONArray("tags").put(new JSONObject()
+            .put("id", 863).put("name", "locally ignored").put("count", 3)
+            .put("type", "tag").put("status", "AVOIDED"));
+        legacy.put("localRuleIds", new JSONArray().put(863));
+
+        SearchHistoryEntry restored = SearchHistoryEntry.fromJson(1, legacy.toString(), 10);
+
+        assertNotNull(restored);
+        assertEquals(clean.toJson(), restored.toJson());
+        assertEquals(clean.deduplicationKey(), restored.deduplicationKey());
+        assertArrayEquals(new int[]{862}, restored.getManualTagIds());
+        assertArrayEquals(new int[0], restored.getLocalRuleIds());
     }
 
     @Test

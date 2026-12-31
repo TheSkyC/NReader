@@ -45,6 +45,7 @@ import java.net.HttpURLConnection;
 import java.net.URLEncoder;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -62,6 +63,9 @@ import okio.BufferedSource;
 public class InspectorV3 extends Thread implements Parcelable {
     private static final long MAX_LIST_RESPONSE_BYTES = 1024L * 1024L;
     private static final long MAX_DETAIL_RESPONSE_BYTES = 2L * 1024L * 1024L;
+    private static final int PARCEL_CUSTOM_SEARCH = 1;
+    private static final int PARCEL_SUBMITTED_SEARCH = 2;
+    private static final int PARCEL_MANUAL_TAGS = 4;
     public static final Creator<InspectorV3> CREATOR = new Creator<>() {
         @Override
         public InspectorV3 createFromParcel(Parcel in) {
@@ -82,6 +86,8 @@ public class InspectorV3 extends Thread implements Parcelable {
     @Nullable private Tag browsedTag;
     @Nullable private Boolean exactTagMatching;
     private Set<Integer> localSearchRuleIds = Collections.emptySet();
+    private int[] manualSearchTagIds = new int[0];
+    @Nullable private volatile List<Tag> localSearchExclusions;
     @Nullable private Login.OnlineTagScope accountTagScope;
     private boolean accountTagSelectionMissing;
     private boolean submittedSearch;
@@ -216,7 +222,9 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     protected InspectorV3(Parcel in) {
         sortType = SortType.values()[in.readByte()];
-        custom = in.readByte() != 0;
+        int searchFlags = in.readByte();
+        custom = (searchFlags & PARCEL_CUSTOM_SEARCH) != 0;
+        submittedSearch = (searchFlags & PARCEL_SUBMITTED_SEARCH) != 0;
         page = in.readInt();
         pageCount = in.readInt();
         id = in.readInt();
@@ -251,6 +259,9 @@ public class InspectorV3 extends Thread implements Parcelable {
         exactTagMatching = matching == 0 ? null : matching == 1;
         int[] ruleIds = in.createIntArray();
         if (ruleIds != null) setLocalSearchRuleIds(ruleIds);
+        if ((searchFlags & PARCEL_MANUAL_TAGS) != 0) {
+            manualSearchTagIds = Objects.requireNonNull(in.createIntArray());
+        }
     }
 
     private InspectorV3(Context context, InspectorResponse response) {
@@ -326,11 +337,39 @@ public class InspectorV3 extends Thread implements Parcelable {
         SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
         boolean expectsAccountTags, @Nullable AccountSearchTags accountTags, int exactTagId,
         @Nullable Boolean exactTagMatching, int[] localRuleIds) {
-        Tag selected = findBrowsedTag(tags, exactTagId, exactTagMatching);
-        InspectorV3 inspector = buildSearch(context, query, tags, selected, 1, sortType, ranges, response,
-            true, accountTags);
-        inspector.setSearchTagMatching(exactTagMatching, localRuleIds);
+        return submittedSearchInspector(context, query, tags, sortType, ranges, response, expectsAccountTags,
+            accountTags, exactTagId, exactTagMatching, localRuleIds, new int[0]);
+    }
+
+    public static InspectorV3 submittedSearchInspector(Context context, String query, @Nullable Collection<Tag> tags,
+        SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
+        boolean expectsAccountTags, @Nullable AccountSearchTags accountTags, int exactTagId,
+        @Nullable Boolean exactTagMatching, int[] localRuleIds, int[] manualTagIds) {
+        InspectorV3 inspector = buildSubmittedSearch(context, query, tags, 1, sortType, ranges, response, accountTags,
+            exactTagId, exactTagMatching, localRuleIds, manualTagIds);
         inspector.accountTagSelectionMissing = expectsAccountTags && accountTags == null;
+        return inspector;
+    }
+
+    private static InspectorV3 buildSubmittedSearch(Context context, String query, @Nullable Collection<Tag> tags,
+        int page, SortType sortType, @Nullable Ranges ranges, InspectorResponse response,
+        @Nullable AccountSearchTags accountTags, int exactTagId, @Nullable Boolean exactTagMatching,
+        int[] localRuleIds, int[] manualTagIds) {
+        Set<Integer> localIds = toRuleIdSet(localRuleIds);
+        if (tags != null && !localIds.isEmpty()) {
+            tags = new ArrayList<>(tags);
+            tags.removeIf(tag -> tag.getStatus() == TagStatus.AVOIDED
+                && localIds.contains(tag.getId()));
+        }
+        Tag selected = findBrowsedTag(tags, exactTagId, exactTagMatching);
+        InspectorV3 inspector = buildSearch(context, query, tags, selected, page, sortType, ranges, response,
+            true, accountTags);
+        inspector.localSearchRuleIds = localIds;
+        inspector.exactTagMatching = exactTagMatching;
+        inspector.manualSearchTagIds = manualTagIds.clone();
+        Arrays.sort(inspector.manualSearchTagIds);
+        inspector.selectSearchRequestType();
+        inspector.createUrl();
         return inspector;
     }
 
@@ -347,18 +386,15 @@ public class InspectorV3 extends Thread implements Parcelable {
         return null;
     }
 
-    private void setSearchTagMatching(@Nullable Boolean exactTagMatching, int[] localRuleIds) {
-        this.exactTagMatching = exactTagMatching;
-        setLocalSearchRuleIds(localRuleIds);
-        selectSearchRequestType();
-        createUrl();
+    private void setLocalSearchRuleIds(int[] ruleIds) {
+        localSearchRuleIds = toRuleIdSet(ruleIds);
     }
 
-    private void setLocalSearchRuleIds(int[] ruleIds) {
-        if (ruleIds.length == 0) return;
+    private static Set<Integer> toRuleIdSet(int[] ruleIds) {
+        if (ruleIds.length == 0) return Collections.emptySet();
         Set<Integer> ids = new HashSet<>();
         for (int id : ruleIds) ids.add(id);
-        localSearchRuleIds = ids;
+        return ids;
     }
 
     private static InspectorV3 buildSearch(Context context, @Nullable String query,
@@ -368,7 +404,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         InspectorV3 inspector = new InspectorV3(context, response);
         inspector.submittedSearch = submittedSearch;
         inspector.custom = tags != null;
-        inspector.tags = inspector.custom ? new HashSet<>(tags) : getDefaultTags();
+        inspector.tags = inspector.custom ? new HashSet<>(tags) : getDefaultTags(!submittedSearch);
         if (!submittedSearch && inspector.custom) {
             inspector.tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
         }
@@ -467,12 +503,9 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public static InspectorV3 savedStructuredSearchInspector(Context context, String query,
         Collection<Tag> conditions, int page, SortType sortType, Ranges ranges, InspectorResponse response,
-        int browsedTagId, @Nullable Boolean exactTagMatching, int[] localRuleIds) {
-        Tag selected = findBrowsedTag(conditions, browsedTagId, exactTagMatching);
-        InspectorV3 inspector = buildSearch(context, query, conditions, selected, page, sortType, ranges,
-            response, true, null);
-        inspector.setSearchTagMatching(exactTagMatching, localRuleIds);
-        return inspector;
+        int browsedTagId, @Nullable Boolean exactTagMatching, int[] localRuleIds, int[] manualTagIds) {
+        return buildSubmittedSearch(context, query, conditions, page, sortType, ranges, response, null,
+            browsedTagId, exactTagMatching, localRuleIds, manualTagIds);
     }
 
     public static InspectorV3 savedSearchInspector(Context context, String query, int page, SortType sortType, InspectorResponse response) {
@@ -513,10 +546,10 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     @NonNull
-    private static HashSet<Tag> getDefaultTags() {
+    private static HashSet<Tag> getDefaultTags(boolean includeExclusions) {
         HashSet<Tag> tags = new HashSet<>(Queries.TagTable.getAllStatus(TagStatus.ACCEPTED));
         tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
-        if (Global.removeAvoidedGalleries())
+        if (includeExclusions && Global.removeAvoidedGalleries())
             tags.addAll(Queries.TagTable.getAllStatus(TagStatus.AVOIDED));
         return tags;
     }
@@ -550,7 +583,9 @@ public class InspectorV3 extends Thread implements Parcelable {
             return;
         }
         dest.writeByte((byte) (Objects.requireNonNullElse(sortType, SortType.RECENT_ALL_TIME).ordinal()));
-        dest.writeByte((byte) (custom ? 1 : 0));
+        int searchFlags = (custom ? PARCEL_CUSTOM_SEARCH : 0) | (submittedSearch ? PARCEL_SUBMITTED_SEARCH : 0)
+            | (manualSearchTagIds.length > 0 ? PARCEL_MANUAL_TAGS : 0);
+        dest.writeByte((byte) searchFlags);
         dest.writeInt(page);
         dest.writeInt(pageCount);
         dest.writeInt(id);
@@ -566,6 +601,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         dest.writeTypedObject(browsedTag, flags);
         dest.writeByte((byte) (exactTagMatching == null ? 0 : exactTagMatching ? 1 : 2));
         dest.writeIntArray(getLocalSearchRuleIds());
+        if (manualSearchTagIds.length > 0) dest.writeIntArray(manualSearchTagIds);
     }
 
     @Nullable
@@ -575,6 +611,10 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public int[] getLocalSearchRuleIds() {
         return localSearchRuleIds.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    public int[] getManualSearchTagIds() {
+        return manualSearchTagIds.clone();
     }
 
     public String getSearchQuery() {
@@ -612,6 +652,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         inspectorV3.browsedTag = browsedTag;
         inspectorV3.exactTagMatching = exactTagMatching;
         inspectorV3.localSearchRuleIds = localSearchRuleIds;
+        inspectorV3.manualSearchTagIds = manualSearchTagIds;
         inspectorV3.tagsWithoutAccount = tagsWithoutAccount;
         inspectorV3.accountTagScope = accountTagScope;
         inspectorV3.accountTagSelectionMissing = accountTagSelectionMissing;
@@ -669,6 +710,10 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     private String buildUrl(boolean forRequest) {
+        return buildUrl(forRequest, Collections.emptyList());
+    }
+
+    private String buildUrl(boolean forRequest, List<Tag> localExclusions) {
         String query;
         try {
             query = this.query == null ? null : URLEncoder.encode(this.query, Charset.defaultCharset().name());
@@ -701,9 +746,12 @@ public class InspectorV3 extends Thread implements Parcelable {
             StringJoiner clauses = new StringJoiner("+");
             if (query != null && !query.isEmpty()) clauses.add(query);
             Set<String> emittedTerms = new HashSet<>();
-            for (Tag tt : tags) {
+            List<Tag> queryTags = new ArrayList<>(tags);
+            queryTags.addAll(localExclusions);
+            for (Tag tt : queryTags) {
                 if (!isSiteQueryTag(tt)) continue;
-                if (forRequest && tt.getStatus() == TagStatus.AVOIDED && isExactExplicitTag(tt)) continue;
+                if (forRequest && tt.getStatus() == TagStatus.AVOIDED && tags.contains(tt)
+                    && isExactExplicitTag(tt)) continue;
                 String term = tt.toQueryTag();
                 if (!emittedTerms.add(term)) continue;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -833,8 +881,13 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     private String resolveRequestUrl(Context requestContext, boolean accountFavorites) {
-        if (!accountFavorites && accountTagScope == null) return url;
-        okhttp3.HttpUrl parsed = okhttp3.HttpUrl.get(url);
+        String requestUrl = url;
+        if (submittedSearch && getTaggedListingTag() == null) {
+            List<Tag> exclusions = loadLocalSearchExclusions();
+            if (!exclusions.isEmpty()) requestUrl = buildUrl(true, exclusions);
+        }
+        if (!accountFavorites && accountTagScope == null) return requestUrl;
+        okhttp3.HttpUrl parsed = okhttp3.HttpUrl.get(requestUrl);
         okhttp3.HttpUrl base = okhttp3.HttpUrl.get(Utility.getAuthenticatedApiBaseUrl(requestContext));
         return parsed.newBuilder().host(base.host()).port(base.port()).build().toString();
     }
@@ -1236,6 +1289,29 @@ public class InspectorV3 extends Thread implements Parcelable {
         return true;
     }
 
+    private List<Tag> loadLocalSearchExclusions() {
+        if (localSearchExclusions != null) return localSearchExclusions;
+        if (!custom && !Global.removeAvoidedGalleries()) {
+            localSearchExclusions = Collections.emptyList();
+        } else {
+            Set<Tag> conditions = tagsWithoutAccount == null ? tags : tagsWithoutAccount;
+            List<Tag> exclusions = Queries.TagTable.getAllStatus(TagStatus.AVOIDED);
+            exclusions.removeIf(rule -> conditions.contains(rule)
+                || Arrays.binarySearch(manualSearchTagIds, rule.getId()) >= 0);
+            localSearchExclusions = exclusions;
+        }
+        return localSearchExclusions;
+    }
+
+    private Set<Integer> getLocalExclusionIds() {
+        if (!submittedSearch || getTaggedListingTag() == null) return Collections.emptySet();
+        Set<Integer> excludedIds = new HashSet<>();
+        for (Tag rule : loadLocalSearchExclusions()) {
+            if (rule.getId() > 0) excludedIds.add(rule.getId());
+        }
+        return excludedIds;
+    }
+
     /**
      * Parse single gallery from API v2 response.
      * For RANDOM, the response is just {"id": N}, so we fetch the full detail.
@@ -1361,11 +1437,13 @@ public class InspectorV3 extends Thread implements Parcelable {
         JSONArray results = json.getJSONArray("result");
         galleries = new ArrayList<>(results.length());
         List<Tag> exact = getExactMatchTags();
+        Set<Integer> localExclusions = results.length() == 0 ? Collections.emptySet() : getLocalExclusionIds();
         for (int i = 0; i < results.length(); i++) {
             JSONObject item = results.getJSONObject(i);
             if (!exact.isEmpty() && item.optJSONArray("tag_ids") == null) continue;
             SimpleGallery gallery = SimpleGallery.fromV2ListItem(context.get(), item);
-            if (matchesExactTags(gallery, exact)) galleries.add(gallery);
+            if (matchesExactTags(gallery, exact) && !gallery.hasAnyReturnedTagId(localExclusions))
+                galleries.add(gallery);
         }
         Context resultContext = context.get();
         if (requestType == ApiRequestType.FAVORITE && responseCode == HttpURLConnection.HTTP_OK
@@ -1406,6 +1484,12 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public String getUrl() {
         return url;
+    }
+
+    public String getBrowserUrl() {
+        InspectorV3 portable = withoutAccountTags();
+        List<Tag> exclusions = localSearchExclusions;
+        return exclusions == null || exclusions.isEmpty() ? portable.getUrl() : portable.buildUrl(true, exclusions);
     }
 
     public ApiRequestType getRequestType() {

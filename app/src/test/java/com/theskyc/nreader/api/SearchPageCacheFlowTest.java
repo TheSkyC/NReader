@@ -223,6 +223,7 @@ public class SearchPageCacheFlowTest {
         Tag second = new Tag("same", 3, 7102, TagType.ARTIST, TagStatus.ACCEPTED);
         Tag excluded = new Tag("same", 3, 7103, TagType.ARTIST, TagStatus.AVOIDED);
         Tag localRule = new Tag("rule", 3, 7104, TagType.TAG, TagStatus.AVOIDED);
+        assertEquals(1, Queries.TagTable.updateTag(localRule));
         Tag custom = new Tag("custom", 0, SpecialTagIds.INVALID_ID, TagType.TAG, TagStatus.AVOIDED);
         List<Integer> cached = new ArrayList<>();
         InspectorV3 exact = InspectorV3.submittedSearchInspector(context, "fixture keyword",
@@ -250,6 +251,77 @@ public class SearchPageCacheFlowTest {
         Global.client = fixtureClient(chain -> response(chain.request(), 503, "{}"));
         run(exact.cloneInspector(context, exact.getResponse()));
         assertEquals(Collections.singletonList(3), cached);
+    }
+
+    @Test
+    public void singleExactTagUsesServerPaginationAndFiltersCurrentLocalExclusions() throws Exception {
+        Tag selected = new Tag("selected", 3, 7301, TagType.ARTIST, TagStatus.ACCEPTED);
+        Tag excluded = new Tag("ignored", 3, 7302, TagType.TAG, TagStatus.AVOIDED);
+        assertEquals(1, Queries.TagTable.updateTag(excluded));
+        List<Integer> cached = new ArrayList<>();
+        InspectorV3 exact = InspectorV3.submittedSearchInspector(context, "",
+            Arrays.asList(selected, excluded), SortType.RECENT_ALL_TIME, null,
+            new InspectorV3.DefaultInspectorResponse() {
+                @Override public void onCacheHit(List<GenericGallery> galleries, long syncedAt) {
+                    for (GenericGallery gallery : galleries) cached.add(gallery.getId());
+                }
+            }, false, null, 0, true, new int[]{7302});
+        exact.setPage(2);
+        Global.client = fixtureClient(chain -> {
+            okhttp3.HttpUrl url = chain.request().url();
+            assertEquals("/api/v2/galleries/tagged", url.encodedPath());
+            assertEquals("7301", url.queryParameter("tag_id"));
+            assertEquals("2", url.queryParameter("page"));
+            return response(chain.request(), 200, "{\"num_pages\":4,\"result\":["
+                + gallery(1, "locally hidden", "7301,7302") + "," + gallery(2, "visible", "7301,7303") + "]}");
+        });
+        run(exact);
+        assertEquals(4, exact.getPageCount());
+        assertEquals(1, exact.getGalleries().size());
+        assertEquals(2, exact.getGalleries().get(0).getId());
+
+        Global.client = fixtureClient(chain -> response(chain.request(), 503, "{}"));
+        run(exact.cloneInspector(context, exact.getResponse()));
+        assertEquals(Collections.singletonList(2), cached);
+
+        cached.clear();
+        excluded.setStatus(TagStatus.DEFAULT);
+        assertEquals(1, Queries.TagTable.updateTag(excluded));
+        run(exact.cloneInspector(context, exact.getResponse()));
+        assertEquals(Arrays.asList(1, 2), cached);
+    }
+
+    @Test
+    public void textSearchSendsLocalExclusionsAndRespectsManualOverridesAfterParceling() throws Exception {
+        Tag excluded = new Tag("ignored", 3, 7402, TagType.TAG, TagStatus.AVOIDED);
+        Tag alsoExcluded = new Tag("also ignored", 3, 7403, TagType.TAG, TagStatus.AVOIDED);
+        assertEquals(1, Queries.TagTable.updateTag(excluded));
+        assertEquals(1, Queries.TagTable.updateTag(alsoExcluded));
+        context.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(context.getString(R.string.key_ignore_tags), false).commit();
+        Global.initFromShared(context);
+        assertFalse(Global.isExactTagMatch());
+        InspectorV3 original = InspectorV3.submittedSearchInspector(context, "keyword", Collections.emptyList(),
+            SortType.RECENT_ALL_TIME, null, null, false, null, 0, false, new int[0], new int[]{7402});
+        InspectorV3 restored;
+        Parcel parcel = Parcel.obtain();
+        try {
+            original.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            restored = InspectorV3.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
+        restored.initialize(context, new InspectorV3.DefaultInspectorResponse() {});
+        Global.client = fixtureClient(chain -> {
+            assertEquals("keyword -tag:\"also ignored\"", chain.request().url().queryParameter("query"));
+            return response(chain.request(), 200, "{\"num_pages\":1,\"result\":["
+                + gallery(1, "manually allowed", "7402") + "," + gallery(2, "server candidate", "7403") + "]}");
+        });
+        run(restored);
+        assertEquals(2, restored.getGalleries().size());
+        assertEquals(1, restored.getGalleries().get(0).getId());
+        assertEquals(2, restored.getGalleries().get(1).getId());
     }
 
     @Test

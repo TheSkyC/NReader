@@ -1473,11 +1473,12 @@ public class MainActivity extends BaseActivity
                 ? intent.getExtras().getBinder(packageName + SearchActivity.ACCOUNT_TAGS_EXTRA) : null;
             AccountSearchTags accountTags = handoff instanceof AccountSearchTags ? (AccountSearchTags) handoff : null;
             int[] localRuleIds = intent.getIntArrayExtra(packageName + SearchActivity.LOCAL_RULE_IDS_EXTRA);
+            int[] manualTagIds = intent.getIntArrayExtra(packageName + SearchActivity.MANUAL_TAG_IDS_EXTRA);
             inspector = InspectorV3.submittedSearchInspector(this, query, tags, sort, ranges,
                 resetDataset, expectsAccountTags, accountTags,
                 intent.getIntExtra(packageName + SearchActivity.EXACT_TAG_ID_EXTRA, 0),
                 SearchActivity.getExactTagMatching(intent, packageName),
-                localRuleIds == null ? new int[0] : localRuleIds);
+                localRuleIds == null ? new int[0] : localRuleIds, manualTagIds == null ? new int[0] : manualTagIds);
         } else {
             inspector = InspectorV3.searchInspector(this, query, tags, 1, sort, ranges, resetDataset);
         }
@@ -1853,7 +1854,7 @@ public class MainActivity extends BaseActivity
                 i = SearchActivity.editorIntent(this, inspector.getSearchQuery(), inspector.copyPortableTags(),
                     inspector.getSearchRanges(), currentSortType(), inspector.hasCurrentAccountTagScope());
                 String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
-                i.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
+                i.putExtra(manualIdsExtra, inspector.getManualSearchTagIds());
                 String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
                 i.putExtra(localIdsExtra, inspector.getLocalSearchRuleIds());
                 SearchActivity.putExactTagMatching(i, getPackageName(), inspector.getExactTagMatching());
@@ -1868,7 +1869,7 @@ public class MainActivity extends BaseActivity
             return true;
         } else if (item.getItemId() == R.id.open_browser) {
             if (inspector != null) {
-                i = new Intent(Intent.ACTION_VIEW, Uri.parse(inspector.withoutAccountTags().getUrl()));
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse(inspector.getBrowserUrl()));
                 startActivity(i);
             }
         } else if (item.getItemId() == R.id.filter_loaded_results) {
@@ -1911,7 +1912,7 @@ public class MainActivity extends BaseActivity
         SearchActivity.putExactTagMatching(editor, getPackageName(), request.getExactTagMatching());
         String manualIdsExtra = getPackageName() + SearchActivity.MANUAL_TAG_IDS_EXTRA;
         String localIdsExtra = getPackageName() + SearchActivity.LOCAL_RULE_IDS_EXTRA;
-        editor.putExtra(manualIdsExtra, getIntent().getIntArrayExtra(manualIdsExtra));
+        editor.putExtra(manualIdsExtra, request.getManualSearchTagIds());
         editor.putExtra(localIdsExtra, request.getLocalSearchRuleIds());
         if (hasConflict) editor.putExtra(getPackageName() + SearchActivity.BROWSED_TAG_EXTRA, tag);
         else editor.putExtra(getPackageName() + SearchActivity.FOCUS_SEARCH_EXTRA, true);

@@ -23,7 +23,11 @@ galleries, then read online or offline with a customizable reader.
 ## What you can do
 
 - **Find galleries:** search by query or tag, filter or hide tags, and use the
-  offline tag directory and optional translation packs for discovery.
+  offline tag directory and optional translation packs for discovery. An advanced
+  search with one exact included tag and no other search conditions uses the
+  site's tag ID listing and applies automatic local exclusions on the device.
+  Other searches send those exclusions to the site. Search history saves the
+  submitted conditions and uses current local exclusions when replayed.
 - **Read your way:** use paged, double-page, or continuous reading; adjust the
   display, save bookmarks, and continue from your last position.
 - **Build a collection:** download galleries, manage local favorites and custom

@@ -198,6 +198,7 @@ public class SearchActivity extends GeneralActivity {
     private final Map<TagType, Integer> loadedCandidateLimits = new HashMap<>();
     private final Map<CandidateCacheKey, CandidateRequest> candidateRequests = new HashMap<>();
     private final Set<ChipTag> localRuleChips = new HashSet<>();
+    private final Set<Integer> localExclusionIds = new HashSet<>();
     private final Set<String> hiddenCandidates = new HashSet<>();
     private final Set<Integer> manualTagDecisions = new HashSet<>();
     private String onlineChipsIdentity;
@@ -633,8 +634,11 @@ public class SearchActivity extends GeneralActivity {
         if (scope != null) {
             for (ChipTag chip : tags) {
                 Tag tag = chip.getTag();
-                if (tag.getStatus() != TagStatus.DEFAULT
-                    && (onlineChips.contains(chip) || onlineMergedChips.contains(chip))) automatic.add(tag);
+                if (tag.getStatus() == TagStatus.AVOIDED && (onlineChips.contains(chip)
+                    || onlineMergedChips.contains(chip)
+                    || (localRuleChips.contains(chip) && onlineRuleIds.contains(tag.getId())))) {
+                    automatic.add(tag);
+                }
             }
         }
         boolean changedSort = !Objects.equals(sortType.getUrlAddition(), Global.getSortType().getUrlAddition());
@@ -945,7 +949,8 @@ public class SearchActivity extends GeneralActivity {
         Set<Integer> localIds = new HashSet<>();
         if (localRuleIds != null) for (int id : localRuleIds) localIds.add(id);
         for (Tag tag : restoredTags) {
-            if (tag.getStatus() == TagStatus.DEFAULT) continue;
+            if (tag.getStatus() == TagStatus.DEFAULT
+                || (tag.getStatus() == TagStatus.AVOIDED && localIds.contains(tag.getId()))) continue;
             ChipTag chip = upsertChip(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
             if (localIds.contains(tag.getId()) && (tag.getId() != exactTagId || tag.getStatus() != TagStatus.ACCEPTED))
                 localRuleChips.add(chip);
@@ -960,7 +965,8 @@ public class SearchActivity extends GeneralActivity {
         for (ChipTag chip : ordered) {
             Tag tag = chip.getTag();
             if (tag.getStatus() == TagStatus.DEFAULT || onlineChips.contains(chip)
-                || onlineMergedChips.contains(chip)) continue;
+                || onlineMergedChips.contains(chip)
+                || (tag.getStatus() == TagStatus.AVOIDED && localRuleChips.contains(chip))) continue;
             captured.add(new Tag(tag.getName(), tag.getCount(), tag.getId(), tag.getType(), tag.getStatus()));
         }
         return captured;
@@ -976,7 +982,8 @@ public class SearchActivity extends GeneralActivity {
         tagLoader.execute(() -> {
             CandidateSnapshot top = loadLimit == 0 ? null
                 : readCandidateSnapshot(new CandidateCacheKey(initialType, loadLimit, tagLocale), generation);
-            List<Tag> filtered = restoredDraft ? Collections.emptyList() : Queries.TagTable.getAllFiltered();
+            List<Tag> filtered = restoredDraft ? Queries.TagTable.getAllStatus(TagStatus.AVOIDED)
+                : Queries.TagTable.getAllFiltered();
             ArrayList<Tag> categories = new ArrayList<>(Queries.TagTable.getTrueAllType(TagType.CATEGORY));
             ArrayList<Tag> languages = new ArrayList<>(Queries.TagTable.getTrueAllType(TagType.LANGUAGE));
             String identity = useAccountRules && Login.useAccountTag() ? Login.currentOnlineTagsIdentity() : null;
@@ -1006,7 +1013,13 @@ public class SearchActivity extends GeneralActivity {
                     tag.setStatus(included ? TagStatus.ACCEPTED : TagStatus.DEFAULT);
                     addCatalogChip(tag);
                 }
-                for (Tag tag : filtered) localRuleChips.add(upsertChip(tag));
+                for (Tag tag : filtered) {
+                    if (tag.getStatus() == TagStatus.AVOIDED) localExclusionIds.add(tag.getId());
+                    if (manualTagDecisions.contains(tag.getId())) continue;
+                    ChipTag existing = restoredDraft ? findTagChip(tag) : null;
+                    if (existing != null && existing.getTag().getStatus() != TagStatus.DEFAULT) continue;
+                    localRuleChips.add(upsertChip(tag));
+                }
                 groupsPopulated = true;
                 if (initialLimit != candidateLimit) loadCandidates(candidateType);
                 findViewById(R.id.tag_add).setEnabled(true);
@@ -2013,6 +2026,11 @@ public class SearchActivity extends GeneralActivity {
         if (id == exactTagId) exactTagId = 0;
         manualTagDecisions.remove(id);
         selectedTagOrder.remove(chip);
+        if (localExclusionIds.contains(id)) {
+            chip.changeStatus(TagStatus.AVOIDED);
+            localRuleChips.add(chip);
+            return;
+        }
         boolean accountExcludes = onlineRuleIds.contains(id)
             && Login.currentOnlineTagScope(onlineChipsIdentity, onlineChipsRevision) != null;
         chip.changeStatus(accountExcludes ? TagStatus.AVOIDED : TagStatus.DEFAULT);
@@ -2036,7 +2054,10 @@ public class SearchActivity extends GeneralActivity {
         exactToggle.setChecked(exactTagMatching);
         selectedTagOrder.clear();
         for (ChipTag chip : tags) {
-            if (!localRuleChips.contains(chip)) chip.changeStatus(TagStatus.DEFAULT);
+            if (localExclusionIds.contains(chip.getTag().getId())) {
+                chip.changeStatus(TagStatus.AVOIDED);
+                localRuleChips.add(chip);
+            } else if (!localRuleChips.contains(chip)) chip.changeStatus(TagStatus.DEFAULT);
         }
         ranges = new Ranges();
         initRanges();

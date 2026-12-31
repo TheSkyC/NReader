@@ -30,6 +30,7 @@ import org.json.JSONObject;
 
 import java.util.Collection;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
@@ -281,6 +282,10 @@ public class SimpleGallery extends GenericGallery {
 
     boolean hasReturnedTagId(int id) {
         return tagIds.contains(id);
+    }
+
+    boolean hasAnyReturnedTagId(Set<Integer> ids) {
+        return !ids.isEmpty() && !Collections.disjoint(ids, tagIds);
     }
 
     public TagList getTags() {
