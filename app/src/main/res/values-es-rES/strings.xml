@@ -830,8 +830,9 @@
     <string name="tag_translation_online_failed">No se pudieron consultar los idiomas de las etiquetas.</string>
     <string name="tag_translation_online_empty">No hay idiomas nuevos ni actualizaciones para las etiquetas.</string>
     <string name="tag_translation_online_confirm">¿Descargar e instalar este paquete de idioma (%1$s)?</string>
-    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">¿Descargar e instalar este paquete de idioma (%1$s)?\n\nLas traducciones se basan en la base de datos EhTagTranslation y en las aportaciones de sus colaboradores. TheSkyC las ha recopilado. Salvo que se indique lo contrario, la fuente está sujeta a la licencia CC BY-NC-SA 3.0 China Mainland.\n\nFuente y atribución: %2$s\nLicencia: %3$s</string>
+    <string name="tag_translation_attribution_credit">Attribution: %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">Source: %1$s</string>
+    <string name="tag_translation_attribution_license">License: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="settings_reader_snapshot_cache">Instantáneas del lector</string>
     <string name="summary_reader_snapshot_cache_management">Imágenes temporales de páginas guardadas durante la lectura.</string>
