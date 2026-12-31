@@ -159,6 +159,13 @@ signing requirements.
 
 ## Release package size
 
+The [Android Release Check](../.github/workflows/android-release-check.yml) runs
+on pull requests and pushes to `main` that touch Gradle or dependency
+configuration, the Gradle wrapper, R8 rules, resource-name configuration, or
+Android build workflows and tooling. It runs `assembleRelease` without release
+signing credentials, verifies that both flavor APKs were produced, and reports
+their sizes in the run summary. The APKs stay on the runner.
+
 Both release APKs use ZIP-compressed DEX.
 
 R8 can remove unused NReader code and optimize reachable code while retaining
