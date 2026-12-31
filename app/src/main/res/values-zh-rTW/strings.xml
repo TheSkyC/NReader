@@ -830,6 +830,7 @@
     <string name="tag_translation_online_failed">無法線上檢查標籤語言。</string>
     <string name="tag_translation_online_empty">沒有新的標籤語言或更新。</string>
     <string name="tag_translation_online_confirm">要下載並安裝此語言包（%1$s）嗎？</string>
+    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
     <string name="tag_translation_online_confirm_zh_hans">要下載並安裝此語言包（%1$s）嗎？\n\n譯文來自 EhTagTranslation 資料庫及其貢獻者，由 TheSkyC 整理。除另有說明外，來源內容採用 CC BY-NC-SA 3.0 中國大陸授權。\n\n來源與署名：%2$s\n授權：%3$s</string>
     <string name="tag_translation_display_pair">%1$s（%2$s）</string>
     <string name="settings_reader_snapshot_cache">閱讀器頁面快照</string>
