@@ -157,6 +157,9 @@ signing requirements.
 
 Both release APKs use ZIP-compressed DEX.
 
+R8 preserves the existing keep rules for NReader classes and uses the
+dependencies' consumer rules to retain library entry points.
+
 ## Update and tag feeds
 
 `UPDATE_REPOSITORY` in [app/build.gradle.kts](../app/build.gradle.kts) identifies

@@ -21,8 +21,8 @@
 #-renamesourcefileattribute SourceFile
 
 -ignorewarnings
-# Allow R8 to shrink the PDF export dependencies while preserving existing app rules.
--keep class !com.tom_roush.**, !org.bouncycastle.**, * {
+# Preserve NReader entry points and let library consumer rules guide shrinking.
+-keep class com.theskyc.nreader.** {
     public private *;
 }
 # Release packaging excludes Bouncy Castle resources, so fail if its code becomes reachable.
