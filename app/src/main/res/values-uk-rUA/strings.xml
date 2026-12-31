@@ -830,8 +830,9 @@
     <string name="tag_translation_online_failed">Не вдалося перевірити мови тегів онлайн.</string>
     <string name="tag_translation_online_empty">Немає нових мов тегів або оновлень.</string>
     <string name="tag_translation_online_confirm">Завантажити й установити цей мовний пакет (%1$s)?</string>
-    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">Завантажити й установити цей мовний пакет (%1$s)?\n\nTheSkyC зібрав переклади на основі бази даних EhTagTranslation і роботи її учасників. Якщо не зазначено інше, вихідні матеріали поширюються за ліцензією CC BY-NC-SA 3.0 China Mainland.\n\nДжерело й авторство: %2$s\nЛіцензія: %3$s</string>
+    <string name="tag_translation_attribution_credit">Attribution: %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">Source: %1$s</string>
+    <string name="tag_translation_attribution_license">License: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="settings_reader_snapshot_cache">Знімки сторінок</string>
     <string name="summary_reader_snapshot_cache_management">Тимчасові зображення сторінок, збережені під час читання.</string>
