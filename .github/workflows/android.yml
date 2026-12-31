@@ -138,11 +138,20 @@ jobs:
                                     assert any(name.endswith('/' + data) for name in archive.namelist()), (artifact, data)
                     PY
 
-            -   name: Upload Artifact
+            -   name: Upload minApi26 Debug APK
                 uses: actions/upload-artifact@v7
                 with:
-                    name: Debug APKs
-                    path: app/build/outputs/apk/
+                    path: app/build/outputs/apk/minApi26/debug/NReader-*-minApi26-debug.apk
+                    archive: false
+                    if-no-files-found: error
+                    retention-days: 30
+
+            -   name: Upload minApi28 Debug APK
+                uses: actions/upload-artifact@v7
+                with:
+                    path: app/build/outputs/apk/minApi28/debug/NReader-*-minApi28-debug.apk
+                    archive: false
+                    if-no-files-found: error
                     retention-days: 30
 
     unit-tests:
