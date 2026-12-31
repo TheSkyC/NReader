@@ -60,7 +60,7 @@ text changes.
 | SHA-256 | `26e1672781f481fc135dad920766441b7efd53c75295088991c403d3cb9df40f` |
 
 This is the historical revision 2 artifact. The public feed keeps only the
-current locale pack, now revision 3. The table above records revision 2's
+current locale pack. The table above records revision 2's
 catalog coverage, size, and digest for provenance.
 
 ## Reproduction
