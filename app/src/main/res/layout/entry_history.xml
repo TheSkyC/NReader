@@ -47,12 +47,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
+        android:drawablePadding="6dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textDirection="locale"
-        android:visibility="gone" />
+        android:visibility="gone"
+        app:drawableTint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 
     <androidx.appcompat.widget.AppCompatImageButton

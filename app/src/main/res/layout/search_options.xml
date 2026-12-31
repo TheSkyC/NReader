@@ -110,17 +110,20 @@
                         android:layout_height="wrap_content"
                         android:minHeight="48dp">
 
-                        <TextView
+                        <androidx.appcompat.widget.AppCompatTextView
                             android:id="@+id/search_exact_tag_label"
                             style="@style/TextAppearance.Material3.BodyMedium"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:drawablePadding="8dp"
                             android:focusable="false"
                             android:gravity="center_vertical"
                             android:importantForAccessibility="no"
                             android:minHeight="48dp"
                             android:paddingBottom="2dp"
                             android:text="@string/search_exact_tags"
+                            app:drawableStartCompat="@drawable/ic_exact_tag_match"
+                            app:drawableTint="?attr/colorOnSurfaceVariant"
                             app:layout_constrainedWidth="true"
                             app:layout_constraintBottom_toBottomOf="parent"
                             app:layout_constraintEnd_toStartOf="@id/search_exact_tag_info"

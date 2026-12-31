@@ -186,13 +186,15 @@ public class SearchTagEntryTest {
             try (ActivityController<SearchActivity> controller = Robolectric.buildActivity(SearchActivity.class, editor).setup()) {
                 SearchActivity first = controller.get();
                 MaterialSwitch toggle = first.findViewById(R.id.search_exact_tag_switch);
+                TextView matchingLabel = first.findViewById(R.id.search_exact_tag_label);
                 assertEquals(View.VISIBLE, first.findViewById(R.id.search_exact_tag_options).getVisibility());
                 assertEquals(View.GONE, first.findViewById(R.id.search_exact_tag_help).getVisibility());
+                assertNotNull(matchingLabel.getCompoundDrawablesRelative()[0]);
                 assertTrue(toggle.isChecked());
                 first.findViewById(R.id.search_exact_tag_info).performClick();
                 assertTrue(toggle.isChecked());
                 assertEquals(View.VISIBLE, first.findViewById(R.id.search_exact_tag_help).getVisibility());
-                first.findViewById(R.id.search_exact_tag_label).performClick();
+                matchingLabel.performClick();
                 assertFalse(toggle.isChecked());
 
                 controller.recreate();

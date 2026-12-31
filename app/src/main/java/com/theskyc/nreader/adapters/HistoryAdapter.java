@@ -69,8 +69,10 @@ public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHold
         holder.icon.setContentDescription(context.getString(historyEntry.isAdvanced()
             ? R.string.search_filters_title : R.string.search));
         List<String> conditions = createSummaryParts(holder.summary, historyEntry);
-        holder.summary.setConditions(conditions);
-        holder.summary.setVisibility(conditions.isEmpty() ? View.GONE : View.VISIBLE);
+        Boolean savedExactMatching = historyEntry.getExactTagMatching();
+        boolean exactMatching = savedExactMatching != null ? savedExactMatching : historyEntry.getExactTagId() > 0;
+        holder.summary.setConditions(conditions, exactMatching);
+        holder.summary.setVisibility(conditions.isEmpty() && !exactMatching ? View.GONE : View.VISIBLE);
         holder.master.setOnClickListener(v -> context.replayHistory(historyEntry));
         ContextActionMenu.clear(holder.imageButton);
         holder.imageButton.setOnClickListener(v -> showActions(v, historyEntry, null));

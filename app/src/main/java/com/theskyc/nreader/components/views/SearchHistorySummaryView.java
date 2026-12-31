@@ -23,9 +23,15 @@ public final class SearchHistorySummaryView extends AppCompatTextView {
         super(context, attrs);
     }
 
-    public void setConditions(List<String> conditions) {
+    public void setConditions(List<String> conditions, boolean exactMatching) {
         this.conditions = conditions;
-        setContentDescription(conditions.isEmpty() ? null : TextUtils.join(SEPARATOR, conditions));
+        setCompoundDrawablesRelativeWithIntrinsicBounds(exactMatching ? R.drawable.ic_exact_tag_match : 0, 0, 0, 0);
+        String description = TextUtils.join(SEPARATOR, conditions);
+        if (exactMatching) {
+            String exactLabel = getContext().getString(R.string.search_exact_tags);
+            description = conditions.isEmpty() ? exactLabel : exactLabel + SEPARATOR + description;
+        }
+        setContentDescription(description.isEmpty() ? null : description);
         requestLayout();
     }
 

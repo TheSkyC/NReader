@@ -1,6 +1,9 @@
 package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -43,7 +46,7 @@ public class SearchHistoryRowTest {
             ImageButton edit = row.findViewById(R.id.edit);
             text.setText("fixture");
             summary.setVisibility(View.VISIBLE);
-            summary.setConditions(Arrays.asList("Artist: example", "Exclude: sample", "Pages 10–20"));
+            summary.setConditions(Arrays.asList("Artist: example", "Exclude: sample", "Pages 10–20"), true);
             int width = Math.round(280 * context.getResources().getDisplayMetrics().density);
             row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.AT_MOST));
@@ -54,8 +57,16 @@ public class SearchHistoryRowTest {
             assertTrue(summary.getRight() <= edit.getLeft() || summary.getLeft() >= edit.getRight());
             assertEquals(1, summary.getLayout().getLineCount());
             assertEquals(0, summary.getLayout().getEllipsisCount(0));
+            String exactLabel = context.getString(R.string.search_exact_tags);
+            assertNotNull(summary.getCompoundDrawablesRelative()[0]);
+            assertFalse(summary.getText().toString().contains(exactLabel));
+            assertTrue(summary.getContentDescription().toString().startsWith(exactLabel));
             assertTrue(summary.getContentDescription().toString().contains("Exclude: sample"));
             assertTrue(edit.getHeight() >= Math.round(48 * context.getResources().getDisplayMetrics().density));
+
+            summary.setConditions(Collections.singletonList("Weekly popular"), false);
+            assertNull(summary.getCompoundDrawablesRelative()[0]);
+            assertEquals("Weekly popular", summary.getContentDescription().toString());
         }
     }
 
@@ -68,7 +79,7 @@ public class SearchHistoryRowTest {
         View row = LayoutInflater.from(context).inflate(R.layout.entry_history, null, false);
         SearchHistorySummaryView summary = row.findViewById(R.id.summary);
         summary.setVisibility(View.VISIBLE);
-        summary.setConditions(Arrays.asList("English", "Exclude: an unusually long label", "Pages 10–20"));
+        summary.setConditions(Arrays.asList("English", "Exclude: an unusually long label", "Pages 10–20"), false);
         int narrow = (int) Math.ceil(summary.getPaint().measureText("English · +2")) + 1;
         int wide = (int) Math.ceil(summary.getPaint().measureText(
             "English · Exclude: an unusually long label · Pages 10–20")) + 8;
@@ -80,7 +91,7 @@ public class SearchHistoryRowTest {
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         assertEquals("English · Exclude: an unusually long label · Pages 10–20", summary.getText().toString());
 
-        summary.setConditions(Collections.singletonList("Weekly popular"));
+        summary.setConditions(Collections.singletonList("Weekly popular"), false);
         summary.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         assertEquals("Weekly popular", summary.getText().toString());
