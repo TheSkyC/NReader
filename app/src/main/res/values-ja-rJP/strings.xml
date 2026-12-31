@@ -830,8 +830,9 @@
     <string name="tag_translation_online_failed">オンラインのタグ言語を確認できませんでした。</string>
     <string name="tag_translation_online_empty">タグ言語の追加や更新はありません。</string>
     <string name="tag_translation_online_confirm">この言語パック（%1$s）をダウンロードしてインストールしますか？</string>
-    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">この言語パック（%1$s）をダウンロードしてインストールしますか？\n\n翻訳は EhTagTranslation のデータベースとその貢献者による成果をもとに、TheSkyC がまとめたものです。特記がない限り、原資料には CC BY-NC-SA 3.0 China Mainland が適用されます。\n\n出典とクレジット：%2$s\nライセンス：%3$s</string>
+    <string name="tag_translation_attribution_credit">Attribution: %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">Source: %1$s</string>
+    <string name="tag_translation_attribution_license">License: %1$s</string>
     <string name="tag_translation_display_pair">%1$s（%2$s）</string>
     <string name="settings_reader_snapshot_cache">リーダーのスナップショット</string>
     <string name="summary_reader_snapshot_cache_management">読書中に一時保存されたページ画像です。</string>
