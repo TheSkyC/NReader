@@ -518,12 +518,15 @@ public class VersionChecker {
     private static GitHubRelease parseVersion(JsonReader jr, boolean withPrerelease, String flavor) throws IOException {
         GitHubRelease release = new GitHubRelease();
         boolean invalid = false;
+        String tagName = null;
+        List<AssetCandidate> apkCandidates = new ArrayList<>();
         jr.beginObject();
 
         while (jr.peek() != JsonToken.END_OBJECT) {
             switch (jr.nextName()) {
                 case "tag_name":
-                    release.versionCode = GitHubRelease.normalizeVersion(jr.nextString());
+                    tagName = jr.nextString();
+                    release.versionCode = GitHubRelease.normalizeVersion(tagName);
                     break;
                 case "body":
                     if (jr.peek() == JsonToken.NULL) jr.nextNull();
@@ -541,11 +544,9 @@ public class VersionChecker {
                         if (candidate == null) continue;
                         if ("nreader-update.json".equals(candidate.name)) {
                             release.manifestUrl = candidate.url;
-                        } else if (release.downloadUrl == null && matchesFlavorAsset(candidate.name, flavor)) {
-                            if (isAllowedUpdateUrl(candidate.url) && isValidSha256(candidate.sha256)) {
-                                release.downloadUrl = candidate.url;
-                                release.sha256 = candidate.sha256;
-                            }
+                        } else if (candidate.name.endsWith(".apk")
+                            && isAllowedUpdateUrl(candidate.url) && isValidSha256(candidate.sha256)) {
+                            apkCandidates.add(candidate);
                         }
                     }
                     jr.endArray();
@@ -557,7 +558,15 @@ public class VersionChecker {
         }
         jr.endObject();
 
-        return invalid ? null : release;
+        if (invalid) return null;
+        for (AssetCandidate candidate : apkCandidates) {
+            if (matchesFlavorAsset(candidate.name, flavor, tagName)) {
+                release.downloadUrl = candidate.url;
+                release.sha256 = candidate.sha256;
+                break;
+            }
+        }
+        return release;
     }
 
     static boolean isValidSha256(@Nullable String value) {
@@ -733,9 +742,14 @@ public class VersionChecker {
         }
     }
 
-    static boolean matchesFlavorAsset(String assetName, String flavor) {
-        return assetName != null && flavor != null && assetName.endsWith(".apk")
-            && assetName.contains("-" + flavor + "-");
+    static boolean matchesFlavorAsset(String assetName, String flavor, @Nullable String tagName) {
+        if (assetName == null || flavor == null || !assetName.endsWith(".apk")) return false;
+        if (tagName != null) {
+            String apkBase = "NReader-" + tagName;
+            if ("minApi28".equals(flavor) && assetName.equals(apkBase + ".apk")) return true;
+            if ("minApi26".equals(flavor) && assetName.equals(apkBase + "-minApi26.apk")) return true;
+        }
+        return assetName.contains("-" + flavor + "-");
     }
 
     private void downloadVersion(String version, @Nullable String url, @Nullable String sha256, long size) {

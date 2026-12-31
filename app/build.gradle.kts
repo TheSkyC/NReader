@@ -324,13 +324,12 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(generateTagSeed, GenerateTagSeed::outputDirectory)
         if (variant.buildType == "tagBenchmark") return@onVariants
 
-        var suffix = if (variant.flavorName == "minApi26") "-minApi26" else "-minApi28"
-        if (variant.buildType == "debug") {
-            suffix += "-debug"
-        } else if (variant.buildType == "RelWithDebInfo") {
-            suffix += "-relwithdebinfo"
-        } else {
-            suffix += "-release"
+        val flavorSuffix = "-${variant.flavorName}"
+        val suffix = when (variant.buildType) {
+            "release" -> if (variant.flavorName == "minApi28") "" else flavorSuffix
+            "debug" -> "$flavorSuffix-debug"
+            "RelWithDebInfo" -> "$flavorSuffix-relwithdebinfo"
+            else -> "$flavorSuffix-release"
         }
         val outputVersionName = variant.outputs.single().versionName.get()
             .removeSuffix("-debug")

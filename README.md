@@ -41,8 +41,8 @@ download the APK that matches your device's Android version:
 
 | APK | Android version |
 | --- | --- |
-| `minApi28` | Android 9 or newer (recommended) |
-| `minApi26` | Android 8 or newer |
+| `NReader-<version>.apk` | Android 9 or newer (recommended) |
+| `NReader-<version>-minApi26.apk` | Android 8.0 and 8.1 |
 
 ## Build
 

@@ -153,7 +153,9 @@ Alternatively, keep `nreader-release.jks`, `store-password.txt`, and
 ```
 
 The default alias is `nreader`; override it with `-PnreaderSigningKeyAlias=...`.
-The release workflow publishes flavor APKs, the minApi28 AAB, and checksums.
+The release build names the minApi28 APK `NReader-<version>.apk` and the
+minApi26 APK `NReader-<version>-minApi26.apk`. The release workflow publishes
+both APKs, the minApi28 bundle as `NReader-<version>.aab`, and checksums.
 See [the workflow](../.github/workflows/release.yml) for the current trigger and
 signing requirements.
 

@@ -43,9 +43,9 @@ public class VersionCheckerTest {
     @Test
     public void selectsAssetForRequestedFlavorOnly() {
         assertTrue(VersionChecker.matchesFlavorAsset(
-            "NReader-1.1.0-minApi26-release.apk", "minApi26"));
+            "NReader-1.1.0-minApi26-release.apk", "minApi26", "1.1.0"));
         assertFalse(VersionChecker.matchesFlavorAsset(
-            "NReader-1.1.0-minApi28-release.apk", "minApi26"));
+            "NReader-1.1.0-minApi28-release.apk", "minApi26", "1.1.0"));
     }
 
     @Test

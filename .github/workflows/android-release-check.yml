@@ -60,22 +60,29 @@ jobs:
 
             -   name: Verify and report APK sizes
                 run: |
-                    python - <<'PY'
+                    set -euo pipefail
+                    metadata="$(./gradlew -q :app:printNReaderMetadata)"
+                    version_name="$(awk -F= '$1 == "versionName" { print $2 }' <<< "$metadata")"
+                    python - "$version_name" <<'PY'
                     import os
+                    import sys
                     from pathlib import Path
 
                     apk_dir = Path("app/build/outputs/apk/release")
+                    version = sys.argv[1]
+                    apks = {
+                        "minApi26": apk_dir / f"NReader-{version}-minApi26.apk",
+                        "minApi28": apk_dir / f"NReader-{version}.apk",
+                    }
                     lines = [
                         "## Release APK sizes",
                         "",
                         "| Flavor | APK | Size (MiB) | Bytes |",
                         "| --- | --- | ---: | ---: |",
                     ]
-                    for flavor in ("minApi26", "minApi28"):
-                        apks = sorted(apk_dir.glob(f"NReader-*-{flavor}-release.apk"))
-                        if len(apks) != 1 or not apks[0].is_file():
-                            raise SystemExit(f"Expected one {flavor} Release APK in {apk_dir}, found {apks}")
-                        apk = apks[0]
+                    for flavor, apk in apks.items():
+                        if not apk.is_file():
+                            raise SystemExit(f"Missing {flavor} Release APK: {apk}")
                         size = apk.stat().st_size
                         if size == 0:
                             raise SystemExit(f"Empty Release APK: {apk}")
