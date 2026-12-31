@@ -975,7 +975,6 @@
     <string name="tag_translation_attribution_credit">Attribution: %1$s — %2$s</string>
     <string name="tag_translation_attribution_source">Source: %1$s</string>
     <string name="tag_translation_attribution_license">License: %1$s</string>
-    <string name="tag_translation_attribution_changes">Changes: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="preference_key_reader_snapshot_usage" translatable="false">reader_snapshot_usage</string>
     <string name="preference_key_reader_snapshot_clear" translatable="false">reader_snapshot_clear</string>

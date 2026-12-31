@@ -693,7 +693,6 @@
     <string name="tag_translation_attribution_credit">Авторство: %1$s — %2$s</string>
     <string name="tag_translation_attribution_source">Источник: %1$s</string>
     <string name="tag_translation_attribution_license">Лицензия: %1$s</string>
-    <string name="tag_translation_attribution_changes">Изменения: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="local_tag_rule_save_error">Не удалось сохранить локальные правила тегов. Попробуйте ещё раз.</string>
     <string name="status_color_hue">Оттенок</string>

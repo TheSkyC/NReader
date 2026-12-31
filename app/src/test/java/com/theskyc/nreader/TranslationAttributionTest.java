@@ -1,6 +1,7 @@
 package com.theskyc.nreader;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -29,7 +30,7 @@ import java.nio.charset.StandardCharsets;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class, qualifiers = "en-rUS")
 public class TranslationAttributionTest {
-    @Test public void confirmationDisplaysSignedManifestAttributionForAnyLocaleOrRevision() throws Exception {
+    @Test public void confirmationDisplaysSignedAttributionWithoutPreparationNotes() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         Global.initFromShared(app);
         try (ActivityController<SettingsActivity> controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
@@ -48,7 +49,7 @@ public class TranslationAttributionTest {
                 assertTrue(message.toString().contains(pack.attribution.sourceName));
                 assertTrue(message.toString().contains(pack.attribution.copyrightHolder));
                 assertTrue(message.toString().contains(pack.attribution.licenseName));
-                assertTrue(message.toString().contains(pack.attribution.changes));
+                assertFalse(message.toString().contains(pack.attribution.changes));
                 URLSpan[] links = ((Spanned) message).getSpans(0, message.length(), URLSpan.class);
                 assertEquals(2, links.length);
                 assertTrue(containsUrl(links, pack.attribution.sourceUrl));

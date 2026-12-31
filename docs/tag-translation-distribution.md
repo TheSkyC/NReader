@@ -105,8 +105,10 @@ Maintain attribution in `translations/tags/<locale>.meta.json` beside each
 published locale's CSV. A metadata-only correction changes the signed
 manifest, not the payload bytes or revision. The publisher rejects revision
 rollback and any size or digest change at the same revision. The online
-confirmation reads the signed attribution, without using the locale or digest
-to infer the license. An attribution-only change is not an installable update.
+confirmation shows the signed credit, source link, and license link, without
+using the locale or digest to infer the license. Pack preparation details
+belong in the linked source notice. An attribution-only change is not an
+installable update.
 The Android client requires manifest v2; publisher staging accepts an
 authenticated v1 manifest only as a migration baseline.
 
@@ -124,7 +126,7 @@ information from its source.
 The Japanese (`ja`) pack is distributed under CC BY-NC-SA 4.0 International.
 Maintain corrections in [the Japanese table](../translations/tags/ja.csv). The
 [feed notice](../feed/translations/README.md#japanese-ja) records the source,
-initial coverage, and license.
+attribution, and license.
 
 Catalog and translation manifests are independent. When a new translation
 references IDs added to a catalog, publish and verify the catalog first, then

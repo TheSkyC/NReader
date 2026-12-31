@@ -753,7 +753,6 @@
     <string name="tag_translation_attribution_credit">署名：%1$s — %2$s</string>
     <string name="tag_translation_attribution_source">來源：%1$s</string>
     <string name="tag_translation_attribution_license">授權：%1$s</string>
-    <string name="tag_translation_attribution_changes">修改：%1$s</string>
     <string name="tag_translation_display_pair">%1$s（%2$s）</string>
     <string name="reader_status_time_description">時間，%1$s</string>
     <string name="reader_status_battery_description">電量 %1$d%%</string>

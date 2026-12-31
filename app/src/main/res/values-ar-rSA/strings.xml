@@ -693,7 +693,6 @@
     <string name="tag_translation_attribution_credit">نسبة العمل: %1$s — %2$s</string>
     <string name="tag_translation_attribution_source">المصدر: %1$s</string>
     <string name="tag_translation_attribution_license">الترخيص: %1$s</string>
-    <string name="tag_translation_attribution_changes">التغييرات: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="local_tag_rule_save_error">تعذّر حفظ قواعد الوسوم المحلية. حاول مرة أخرى.</string>
     <string name="status_color_hue">درجة اللون</string>

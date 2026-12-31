@@ -693,7 +693,6 @@
     <string name="tag_translation_attribution_credit">クレジット：%1$s — %2$s</string>
     <string name="tag_translation_attribution_source">出典：%1$s</string>
     <string name="tag_translation_attribution_license">ライセンス：%1$s</string>
-    <string name="tag_translation_attribution_changes">変更内容：%1$s</string>
     <string name="tag_translation_display_pair">%1$s（%2$s）</string>
     <string name="local_tag_rule_save_error">ローカルのタグルールを保存できませんでした。もう一度お試しください。</string>
     <string name="status_color_hue">色相</string>

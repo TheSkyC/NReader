@@ -92,9 +92,6 @@ final class TagTranslationFeedDialog {
             attribution.workTitle, attribution.copyrightHolder));
         appendLink(message, R.string.tag_translation_attribution_source, attribution.sourceName, attribution.sourceUrl);
         appendLink(message, R.string.tag_translation_attribution_license, attribution.licenseName, attribution.licenseUrl);
-        if (attribution.changes != null) {
-            message.append('\n').append(activity.getString(R.string.tag_translation_attribution_changes, attribution.changes));
-        }
         AlertDialog confirmation = show(new MaterialAlertDialogBuilder(activity)
             .setTitle(label)
             .setMessage(message)

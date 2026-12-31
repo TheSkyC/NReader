@@ -42,11 +42,7 @@ byte mismatches. First-install replay remains possible. See the
 
 ## Japanese (`ja`)
 
-TheSkyC maintains the NReader Japanese tag translation pack. The
-[Japanese table](../../translations/tags/ja.csv) starts with 30,062 entries
-matched to catalog revision 45 by tag ID, type, and canonical name. It omits
-exact, case-sensitive matches to canonical names. Unlisted tags use their
-canonical names.
+TheSkyC maintains the [Japanese translation table](../../translations/tags/ja.csv).
 
 The Japanese translations and their compilation in the source table and
 published pack are licensed under [CC BY-NC-SA 4.0 International][ja-license]

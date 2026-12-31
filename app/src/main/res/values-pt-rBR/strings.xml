@@ -693,7 +693,6 @@
     <string name="tag_translation_attribution_credit">Atribuição: %1$s — %2$s</string>
     <string name="tag_translation_attribution_source">Fonte: %1$s</string>
     <string name="tag_translation_attribution_license">Licença: %1$s</string>
-    <string name="tag_translation_attribution_changes">Alterações: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="local_tag_rule_save_error">Não foi possível salvar as regras locais de tags. Tente novamente.</string>
     <string name="status_color_hue">Matiz</string>
