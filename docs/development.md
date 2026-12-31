@@ -153,6 +153,10 @@ The release workflow publishes flavor APKs, the minApi28 AAB, and checksums.
 See [the workflow](../.github/workflows/release.yml) for the current trigger and
 signing requirements.
 
+## Release package size
+
+Both release APKs use ZIP-compressed DEX.
+
 ## Update and tag feeds
 
 `UPDATE_REPOSITORY` in [app/build.gradle.kts](../app/build.gradle.kts) identifies

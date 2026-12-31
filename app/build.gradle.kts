@@ -248,6 +248,7 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.resources.excludes.add("org/bouncycastle/**")
+        variant.packaging.dex.useLegacyPackaging.set(true)
     }
     var apkFolder = layout.buildDirectory.dir("outputs/apk").get()
     var deleteFolder = tasks.register<Delete>("deleteReleaseAPKs") {
