@@ -156,6 +156,8 @@ The default alias is `nreader`; override it with `-PnreaderSigningKeyAlias=...`.
 The release build names the minApi28 APK `NReader-<version>.apk` and the
 minApi26 APK `NReader-<version>-minApi26.apk`. The release workflow publishes
 both APKs, the minApi28 bundle as `NReader-<version>.aab`, and checksums.
+GitHub release notes start with Android-version-specific APK links followed by
+the changelog. The update manifest includes only the changelog as release notes.
 See [the workflow](../.github/workflows/release.yml) for the current trigger and
 signing requirements.
 
