@@ -1,6 +1,6 @@
 # NReader changes
 
-## Unreleased
+## 1.0.0-beta.12 — 2026-12-31
 
 - Show the installed version and update status in the navigation drawer, with
   a shortcut to check for updates.
@@ -19,6 +19,8 @@
 - Match multiple selected tags by ID in advanced search and keep the matching
   mode in search history, bookmarks, and saved searches.
 - Use 作品 consistently for galleries in Simplified and Traditional Chinese.
+
+## Unreleased
 
 ## 1.0.0-beta.11 — 2026-12-27
 
