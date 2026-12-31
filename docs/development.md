@@ -91,7 +91,11 @@ git diff --check
 ```
 
 CI runs both debug unit-test variants, builds instrumentation APKs, and publishes
-test and lint reports. Each unit-test job reuses its Gradle daemon for the full
+test and lint reports. Under **Artifacts**, each versioned
+`NReader-<version>-minApiXX-debug.apk` is available as a direct download for
+30 days. Instrumentation APKs are compiled for validation.
+
+Each unit-test job reuses its Gradle daemon for the full
 suite, configured-catalog test, and lint. The full suites run serially and reuse
 one test JVM per flavor. Pass `-PnreaderReuseUnitTestJvm=true` to reproduce that
 test worker configuration locally. Robolectric uses the host JVM's security
