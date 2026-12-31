@@ -40,6 +40,9 @@ variants. Keep settings search aliases in `SettingsSearchTerms.java`. Use
 common queries that fill gaps in those titles, and include enough context to
 distinguish similar entries, such as clearing a cache and changing its limit.
 Only use aliases for capabilities the setting actually controls.
+Build the empty search prompt from indexed setting titles so that the examples
+work in every interface language. Use the actual pin limit in the feedback
+message and format it with the interface locale.
 
 ## Meaning and tone
 
@@ -111,6 +114,14 @@ Only use aliases for capabilities the setting actually controls.
 - Use the same terms for settings, tag rules, online favorites, and reader
   controls throughout a locale. Describe notification channels as categories;
   their descriptions cover both progress and results.
+- Distinguish matching selected tag identities from requiring every included
+  tag in the results. The tag browsing switch skips local tag rules when opening
+  a tag, while the language filter and enabled account rules still apply.
+- Say which controls change when swapping the volume buttons used for page
+  turns. Describe the current and next column counts with words so the action
+  is clear in right-to-left layouts and with screen readers.
+- When saving a reader bookmark with a blank title, generate its page label in
+  the current interface language. Bookmark titles are stored as text in backups.
 - Use natural action labels and a consistent form of address within a locale.
   Do not translate a saved reading position as proof that preceding pages were read.
 - Integer slider labels follow the resource context's locale, just like page
@@ -125,6 +136,7 @@ Only use aliases for capabilities the setting actually controls.
 - Search page bounds describe a gallery's minimum and maximum page count, not
   the first and last page to download. The legacy `from_page` and `to_page`
   dialog titles alias the same translated labels as the corresponding fields.
+  Use the page-count label in search history when both bounds are present.
 - In advanced search, use suggested tags for the recommendations and search
   criteria for the active query conditions. Hiding a suggestion also removes
   its associated explicit criterion when present. Undo restores both, while

@@ -2641,16 +2641,19 @@ public class ZoomActivity extends GeneralActivity {
 
     private void showAddReaderBookmarkDialog(@NonNull BottomSheetDialog parent) {
         if (gallery == null || gallery.getId() <= 0) return;
+        int page = readerNavigation.currentPage() + 1;
+        String defaultTitle = getString(R.string.reader_bookmark_default_title, page);
         View fields = getLayoutInflater().inflate(R.layout.dialog_reader_bookmark, null);
         android.widget.EditText title = fields.findViewById(R.id.reader_bookmark_title);
-        title.setText(getString(R.string.reader_bookmark_default_title, readerNavigation.currentPage() + 1));
+        title.setText(defaultTitle);
         android.widget.EditText note = fields.findViewById(R.id.reader_bookmark_note);
         new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.reader_bookmark_add)
             .setView(fields)
             .setPositiveButton(R.string.ok, (dialog, which) -> {
-                Queries.ReaderBookmarkTable.upsert(gallery.getId(), readerNavigation.currentPage() + 1,
-                    title.getText().toString(), note.getText().toString());
+                String enteredTitle = title.getText().toString().trim();
+                Queries.ReaderBookmarkTable.upsert(gallery.getId(), page,
+                    enteredTitle.isEmpty() ? defaultTitle : enteredTitle, note.getText().toString());
                 parent.dismiss();
                 showReaderBookmarks();
             })

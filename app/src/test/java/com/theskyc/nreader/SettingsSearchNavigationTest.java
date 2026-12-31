@@ -53,6 +53,11 @@ public class SettingsSearchNavigationTest {
             Toolbar toolbar = activity.findViewById(R.id.toolbar);
             drainUi();
             assertTrue(toolbar.getMenu().performIdentifierAction(R.id.open_settings_search, 0));
+            TextView prompt = activity.findViewById(R.id.settings_search_message);
+            await(() -> prompt.getVisibility() == View.VISIBLE);
+            assertEquals(activity.getString(R.string.settings_search_examples,
+                activity.getString(R.string.settings_turning), activity.getString(R.string.change_theme),
+                activity.getString(R.string.settings_cache_management)), prompt.getText().toString());
             InlineSearchBar search = activity.findViewById(R.id.settings_search_bar);
             search.setQuery(application.getString(R.string.title_image_cache_quota));
             RecyclerView results = activity.findViewById(R.id.settings_search_results);

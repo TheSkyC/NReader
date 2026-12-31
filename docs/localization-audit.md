@@ -1,5 +1,33 @@
 # Localization audit
 
+## December 31, 2026
+
+The catalog check covered English and the twelve existing translations. Each
+catalog has all 1,373 translatable resource keys: 1,356 strings, nine arrays,
+and eight plurals. This pass revised 266 entries across the thirteen catalogs.
+
+- Settings search examples use the same translated titles as the index.
+  Spelling suggestions preserve text direction for mixed-script queries, and
+  the pin-limit message uses the limit enforced by the history store.
+- Search history identifies both bounds as a gallery page count. The default
+  tag matching setting, the per-search tag identity switch, and the setting
+  for skipping local tag rules describe their individual effects.
+- Reader controls name both volume buttons and their page-turn actions.
+  Grid column announcements identify the starting and destination counts.
+  Spanish tap-zone help quotes the actual action label.
+- Both reader bookmark editors use a localized page title when the entered
+  title is blank. Existing stored titles remain user data.
+
+The catalog check and Python suite passed. The Python suite ran 181 tests,
+including one skip for case-sensitive filenames on Windows.
+Both debug flavors built and passed 42 focused Robolectric tests each.
+MinApi28 debug lint reported zero errors and no findings on changed source
+lines. The packaged APKs both contain the revised page-count summary.
+On an isolated API 35 emulator, switching the interface to Arabic and opening
+Settings search at 1.3× font scale showed a mirrored toolbar and the complete
+two-line prompt. Device validation was limited to this smoke test. Independent
+native-speaker proofreading remains open.
+
 ## December 27, 2026
 
 The starting catalog had 1,339 translatable resource keys in English and in

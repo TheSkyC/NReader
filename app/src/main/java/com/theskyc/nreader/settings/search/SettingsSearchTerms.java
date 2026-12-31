@@ -96,8 +96,7 @@ final class SettingsSearchTerms {
         Map.entry(R.string.settings_content_filter, List.of(
             "content blocking", "内容屏蔽", "內容過濾", "內容封鎖", "コンテンツ制限")),
         Map.entry(R.string.ignore_tags, List.of(
-            "blocked tags", "tag blacklist", "blacklist", "黑名单", "黑名單",
-            "屏蔽标签", "封鎖標籤", "ブロックタグ")),
+            "skip local tag rules", "ignore other tags", "跳过本地标签规则", "略過本機標籤規則", "タグ閲覧時のルール")),
         Map.entry(R.string.remove_ignored_galleries, List.of(
             "hide blocked galleries", "隐藏屏蔽作品", "隱藏封鎖作品", "屏蔽作品", "封鎖作品")),
         Map.entry(R.string.settings_tag_data, List.of("tag data", "tag database", "标签数据库", "標籤資料庫")),

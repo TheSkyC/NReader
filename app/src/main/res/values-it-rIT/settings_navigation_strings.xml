@@ -2,11 +2,11 @@
 <resources>
     <string name="settings_reader">Lettura</string>
     <string name="settings_reader_summary">Regola il cambio pagina e la visualizzazione delle immagini</string>
-    <string name="settings_turning">Cambio pagina</string>
+    <string name="settings_turning">Cambio di pagina</string>
     <string name="settings_zoom">Immagini e zoom</string>
     <string name="settings_reading_experience">Esperienza di lettura</string>
     <string name="settings_galleries">Gallerie</string>
-    <string name="settings_galleries_summary">Configura la disposizione degli elenchi, i preferiti e la cronologia</string>
+    <string name="settings_galleries_summary">Configura la disposizione degli elenchi, i preferiti e la cronologia di lettura</string>
     <string name="settings_gallery_display">Visualizzazione gallerie</string>
     <string name="settings_list_layout">Layout e scorrimento degli elenchi</string>
     <string name="settings_history_status">Cronologia di lettura e stati</string>

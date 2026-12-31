@@ -72,6 +72,25 @@ public class SettingsSearchCatalogTest {
     }
 
     @Test
+    public void localizedSearchExamplesMatchVisibleSettings() {
+        String[] locales = {"en-US", "ar-SA", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP",
+            "pt-BR", "ru-RU", "tr-TR", "uk-UA", "zh-CN", "zh-TW"};
+        int[] examples = {R.string.settings_turning, R.string.change_theme, R.string.settings_cache_management};
+        for (String locale : locales) {
+            Configuration configuration = new Configuration(context.getResources().getConfiguration());
+            configuration.setLocale(Locale.forLanguageTag(locale));
+            Context localized = context.createConfigurationContext(configuration);
+            SettingsSearchIndex index = new SettingsSearchIndex(SettingsSearchCatalog.load(localized.getResources()));
+            for (int example : examples) {
+                String title = localized.getString(example);
+                assertTrue(locale + ": " + title,
+                    index.search(title, entry -> entry.initiallyVisible).stream()
+                        .anyMatch(match -> match.entry.titleResource == example));
+            }
+        }
+    }
+
+    @Test
     public void loaderReusesTheIndexUntilTheResourceConfigurationChanges() throws Exception {
         Configuration configuration = new Configuration(context.getResources().getConfiguration());
         configuration.setLocale(Locale.FRANCE);

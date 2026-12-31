@@ -234,7 +234,7 @@
     <string name="key_favorite_grid_wide_columns" translatable="false">favorite_grid_wide_columns</string>
     <string name="key_status_grid_compact_columns" translatable="false">status_grid_compact_columns</string>
     <string name="key_status_grid_wide_columns" translatable="false">status_grid_wide_columns</string>
-    <string name="list_columns_action">Switch columns: %1$d → %2$d</string>
+    <string name="list_columns_action">Change column count from %1$d to %2$d</string>
     <string name="list_language_filter">Language: %1$s</string>
     <string name="list_compact_columns">Columns in compact windows</string>
     <string name="list_wide_columns">Columns in wide windows</string>
@@ -315,14 +315,14 @@
     <string name="page_placeholder" translatable="false">999/999</string>
     <string name="dash" translatable="false">-</string>
     <string name="slash" translatable="false">/</string>
-    <string name="setting_on_ignore_tags">When browsing a tag, skip local tag rules. Language and enabled account filters still apply.</string>
+    <string name="setting_on_ignore_tags">The language filter and enabled account filters still apply.</string>
     <string name="setting_off_ignore_tags">When browsing a tag, also apply local tag rules.</string>
     <string name="setting_on_use_account_tag">Apply account tag preferences to searches. Local preferences take priority.</string>
     <string name="setting_off_use_account_tag">Ignore account tag preferences in searches.</string>
     <string name="change_theme">Change theme</string>
     <string name="clear_cache">Clear cache</string>
     <string name="infinite_scroll">Infinite scroll</string>
-    <string name="ignore_tags">Ignore other tags</string>
+    <string name="ignore_tags">Skip local tag rules when browsing a tag</string>
     <string name="use_account_tag">Use account tag preferences</string>
     <string name="title_activity_gallery">Gallery</string>
     <string name="gallery_loading_details">Loading gallery details</string>
@@ -425,9 +425,9 @@
     <string name="favorite_manga">Local favorites</string>
     <string name="favorites_empty">No local favorites yet.</string>
     <string name="favorites_load_failed">Could not load local favorites.</string>
-    <string name="setting_on_remove_ignored">Hide galleries with ignored tags.</string>
-    <string name="setting_off_remove_ignored">Blur galleries with ignored tags.</string>
-    <string name="remove_ignored_galleries">Hide ignored galleries</string>
+    <string name="setting_on_remove_ignored">Galleries with ignored tags are hidden.</string>
+    <string name="setting_off_remove_ignored">Galleries with ignored tags appear blurred.</string>
+    <string name="remove_ignored_galleries">Hide galleries with ignored tags</string>
     <string name="clear_tag_preferences">Clear tag preferences</string>
     <string name="recent_tags">Recent tags</string>
     <string name="no_recent_tags">No recently used tags.</string>
@@ -481,9 +481,9 @@
     <string name="bulk_undo_unavailable">There is no bulk edit to undo.</string>
     <string name="filter_translated_all">Translated and untranslated tags</string>
     <string name="filter_translated_only">Translated tags only</string>
-    <string name="reader_volume_reverse">Reverse page turns</string>
-    <string name="next_page_volume_up">Volume + for next page, volume − for previous page</string>
-    <string name="next_page_volume_down">Volume + for previous page, volume − for next page</string>
+    <string name="reader_volume_reverse">Swap volume button actions</string>
+    <string name="next_page_volume_up">Volume up: next page. Volume down: previous page.</string>
+    <string name="next_page_volume_down">Volume up: previous page. Volume down: next page.</string>
     <string name="change_title_type">Change title type</string>
     <string name="title_type_summary">Select the default title type for the galleries</string>
     <string name="search_settings">Search settings</string>
@@ -769,7 +769,7 @@
     <string name="system_default">System default</string>
     <string name="clear_cookies">Clear cookies</string>
     <string name="fetching_cloudflare_token">Preparing site verification…</string>
-    <string name="exact_title_match_title">Strict tag matching</string>
+    <string name="exact_title_match_title">Require all included tags</string>
     <string name="exact_title_match_summary">Require all included tags and hide galleries with any excluded tag.</string>
     <string name="hide">Hide</string>
     <string name="shuffle_contentDescription">Random gallery</string>
@@ -1096,7 +1096,7 @@
     <string name="search_editor_label_value">%1$s · %2$s</string>
     <string name="search_history_tags_more">%1$s · +%2$d more</string>
     <string name="search_history_more_count" translatable="false">+%1$d</string>
-    <string name="search_history_pages">Pages %1$s–%2$s</string>
+    <string name="search_history_pages">Page count: %1$s–%2$s</string>
     <string name="search_history_upload_between">Time since upload: %1$s to %2$s</string>
     <string name="search_history_upload">Uploaded %1$s</string>
     <string name="search_history_clear">Clear search history</string>
@@ -1137,17 +1137,17 @@
     <string name="reader_boundary_end">End of gallery</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_clear">Clear query</string>
-    <string name="settings_search_examples">Try searching for “page turning”, “theme”, or “cache”</string>
+    <string name="settings_search_examples">Try searching for “%1$s”, “%2$s”, or “%3$s”</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_search_related">Other related settings</string>
     <string name="settings_search_unavailable">This setting is currently unavailable</string>
     <string name="settings_search_recent">Recently opened</string>
-    <string name="settings_search_clear_recent">Clear recent settings</string>
-    <string name="settings_search_remove_recent">Remove from recent settings</string>
+    <string name="settings_search_clear_recent">Clear recently opened settings</string>
+    <string name="settings_search_remove_recent">Remove from recently opened settings</string>
     <string name="settings_search_pinned">Pinned settings</string>
     <string name="settings_search_pin">Pin to search</string>
     <string name="settings_search_unpin">Unpin from search</string>
-    <string name="settings_search_pin_limit">You can pin up to five settings</string>
+    <string name="settings_search_pin_limit">Pinned settings limit: %1$d</string>
     <string name="settings_search_actions">Setting actions</string>
     <string name="settings_search_change_failed">Couldn’t change this setting</string>
     <string name="settings_search_suggestion">Search for “%1$s”</string>

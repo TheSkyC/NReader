@@ -72,7 +72,7 @@
     <string name="reader_preset_summary">Применение набора меняет фильтр, настройки изображения, обрезку и фон.</string>
     <string name="reader_adjustments_reset">Сбросить настройки изображения</string>
     <string name="reader_show_tap_zones">Показать зоны касания</string>
-    <string name="reader_tap_zone_preview_title">Зоны касания</string>
+    <string name="reader_tap_zone_preview_title">Просмотр зон касания</string>
     <string name="reader_close_tap_zone_preview">Закрыть предпросмотр</string>
     <string name="reader_tap_zone_show_controls">Показать элементы управления</string>
     <string name="reader_tap_zone_inactive_edges">Нажатия по краям ничего не делают.</string>

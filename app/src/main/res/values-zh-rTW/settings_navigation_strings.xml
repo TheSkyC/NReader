@@ -17,11 +17,11 @@
     <string name="settings_tag_display">標籤顯示</string>
     <string name="settings_tag_data">標籤資料與規則</string>
     <string name="settings_downloads">下載</string>
-    <string name="settings_downloads_summary">設定下載方式、位置與網路</string>
+    <string name="settings_downloads_summary">選擇下載方式和儲存位置</string>
     <string name="settings_storage">儲存</string>
     <string name="settings_network_images">網路圖片</string>
     <string name="settings_notifications">通知</string>
-    <string name="settings_accounts_summary">管理登入與自動恢復</string>
+    <string name="settings_accounts_summary">管理登入與工作階段還原</string>
     <string name="settings_appearance">外觀</string>
     <string name="settings_appearance_summary">選擇主題與應用程式語言</string>
     <string name="settings_privacy">隱私</string>

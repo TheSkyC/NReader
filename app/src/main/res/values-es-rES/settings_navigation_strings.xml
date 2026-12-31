@@ -7,7 +7,7 @@
     <string name="settings_zoom">Imágenes y zoom</string>
     <string name="settings_reading_experience">Experiencia de lectura</string>
     <string name="settings_galleries">Galerías</string>
-    <string name="settings_galleries_summary">Ajusta el diseño de las listas, los favoritos y el historial</string>
+    <string name="settings_galleries_summary">Ajusta el diseño de las listas, los favoritos y el historial de lectura</string>
     <string name="settings_gallery_display">Visualización de galerías</string>
     <string name="settings_list_layout">Diseño y desplazamiento de listas</string>
     <string name="settings_history_status">Historial de lectura y estados</string>
@@ -21,7 +21,7 @@
     <string name="settings_storage">Almacenamiento</string>
     <string name="settings_network_images">Imágenes de red</string>
     <string name="settings_notifications">Notificaciones</string>
-    <string name="settings_accounts_summary">Gestiona el inicio de sesión y su recuperación</string>
+    <string name="settings_accounts_summary">Gestiona el inicio de sesión y la recuperación de la sesión</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_appearance_summary">Elige el tema y el idioma de la aplicación</string>
     <string name="settings_privacy">Privacidad</string>

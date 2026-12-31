@@ -92,6 +92,23 @@ public class PageActionsTest {
         assertTrue(Queries.ReaderBookmarkTable.getForGallery(43).isEmpty());
     }
 
+    @Test
+    @Config(qualifiers = "de-rDE")
+    public void clearingTheBookmarkTitleUsesTheLocalizedDefault() throws Exception {
+        Host host = controller.get();
+        host.actions.show(host.findViewById(android.R.id.content), new PageActionTarget(gallery, null, 2), renderer, null);
+        Object session = ReflectionHelpers.getField(host.actions, "session");
+        MaterialButton bookmark = ReflectionHelpers.getField(session, "bookmark");
+        await(bookmark::isEnabled);
+        bookmark.performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        AlertDialog editor = ReflectionHelpers.getField(session, "editor");
+        ((EditText) editor.findViewById(R.id.reader_bookmark_title)).setText("  ");
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        await(() -> !Queries.ReaderBookmarkTable.getForGallery(43).isEmpty());
+        assertEquals("Seite 2", Queries.ReaderBookmarkTable.getForGallery(43).get(0).title);
+    }
+
     @Test public void dismissedBookmarkEditorCannotDismissANewerShareEditor() throws Exception {
         Host host = controller.get();
         host.actions.show(host.findViewById(android.R.id.content), new PageActionTarget(gallery, null, 2), renderer, null);

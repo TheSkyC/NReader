@@ -17,11 +17,11 @@
     <string name="settings_tag_display">标签显示</string>
     <string name="settings_tag_data">标签数据与规则</string>
     <string name="settings_downloads">下载</string>
-    <string name="settings_downloads_summary">设置下载方式、位置与网络</string>
+    <string name="settings_downloads_summary">选择下载方式和保存位置</string>
     <string name="settings_storage">存储</string>
     <string name="settings_network_images">网络图片</string>
     <string name="settings_notifications">通知</string>
-    <string name="settings_accounts_summary">管理登录与自动恢复</string>
+    <string name="settings_accounts_summary">管理登录和会话恢复</string>
     <string name="settings_appearance">外观</string>
     <string name="settings_appearance_summary">选择主题与应用语言</string>
     <string name="settings_privacy">隐私</string>

@@ -6,7 +6,7 @@
     <string name="settings_zoom">Images et zoom</string>
     <string name="settings_reading_experience">Expérience de lecture</string>
     <string name="settings_galleries">Galeries</string>
-    <string name="settings_galleries_summary">Réglez la disposition des listes, les favoris et l’historique</string>
+    <string name="settings_galleries_summary">Réglez la disposition des listes, les favoris et l’historique de lecture</string>
     <string name="settings_gallery_display">Affichage des galeries</string>
     <string name="settings_list_layout">Disposition et défilement des listes</string>
     <string name="settings_history_status">Historique de lecture et statuts</string>

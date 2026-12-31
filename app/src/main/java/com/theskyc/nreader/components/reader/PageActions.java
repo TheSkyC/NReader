@@ -226,14 +226,16 @@ public final class PageActions {
             View fields = activity.getLayoutInflater().inflate(R.layout.dialog_reader_bookmark, null);
             EditText title = fields.findViewById(R.id.reader_bookmark_title);
             EditText note = fields.findViewById(R.id.reader_bookmark_note);
-            title.setText(existing == null ? activity.getString(R.string.reader_bookmark_default_title, target.page) : existing.title);
+            String defaultTitle = activity.getString(R.string.reader_bookmark_default_title, target.page);
+            title.setText(existing == null ? defaultTitle : existing.title);
             note.setText(existing == null ? "" : existing.note);
             AlertDialog submittedEditor = new MaterialAlertDialogBuilder(activity).setTitle(bookmark.getText()).setView(fields)
                 .setPositiveButton(R.string.ok, null).setNegativeButton(R.string.cancel, null).create();
             editor = submittedEditor;
             submittedEditor.setOnShowListener(ignored -> submittedEditor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
                 if (bookmarkSaving) return;
-                String name = title.getText().toString();
+                String enteredTitle = title.getText().toString().trim();
+                String name = enteredTitle.isEmpty() ? defaultTitle : enteredTitle;
                 String text = note.getText().toString();
                 bookmarkSaving = true;
                 bookmark.setEnabled(false);

@@ -75,7 +75,7 @@
     <string name="reader_tap_zone_preview_title">Vorschau der Tippbereiche</string>
     <string name="reader_close_tap_zone_preview">Vorschau schließen</string>
     <string name="reader_tap_zone_show_controls">Steuerung anzeigen</string>
-    <string name="reader_tap_zone_inactive_edges">Tippen auf einen Rand hat keine Wirkung.</string>
+    <string name="reader_tap_zone_inactive_edges">Tippen am linken oder rechten Rand hat keine Wirkung.</string>
     <string name="reader_tap_zone_boundary">Wische zurück zu einer Seite, um ihre Tippbereiche zu sehen.</string>
     <string name="reader_tap_zone_end">Auf der letzten Seite öffnet „Nächste Seite“ die Optionen am Ende der Galerie.</string>
     <string name="reader_tap_zone_positions">Links: %1$s. Mitte: %2$s. Rechts: %3$s.</string>

@@ -3,11 +3,11 @@
 <resources>
     <string name="settings_reader">Leitura</string>
     <string name="settings_reader_summary">Ajuste a virada de página e a exibição das imagens</string>
-    <string name="settings_turning">Mudança de página</string>
+    <string name="settings_turning">Virar páginas</string>
     <string name="settings_zoom">Imagens e zoom</string>
     <string name="settings_reading_experience">Experiência de leitura</string>
     <string name="settings_galleries">Galerias</string>
-    <string name="settings_galleries_summary">Ajuste o layout das listas, os favoritos e o histórico</string>
+    <string name="settings_galleries_summary">Ajuste o layout das listas, os favoritos e o histórico de leitura</string>
     <string name="settings_gallery_display">Exibição de galerias</string>
     <string name="settings_list_layout">Layout e rolagem das listas</string>
     <string name="settings_history_status">Histórico de leitura e estados</string>
@@ -21,7 +21,7 @@
     <string name="settings_storage">Armazenamento</string>
     <string name="settings_network_images">Imagens de rede</string>
     <string name="settings_notifications">Notificações</string>
-    <string name="settings_accounts_summary">Gerencie o login e a recuperação da sessão</string>
+    <string name="settings_accounts_summary">Gerencie o acesso à conta e a recuperação da sessão</string>
     <string name="settings_appearance">Aparência</string>
     <string name="settings_appearance_summary">Escolha o tema e o idioma do app</string>
     <string name="settings_privacy">Privacidade</string>

@@ -1465,8 +1465,9 @@ public class Queries {
 
         public static long upsert(int galleryId, int page, @Nullable String title, @Nullable String note) {
             if (galleryId <= 0 || page <= 0) return -1;
+            String safeTitle = normalize(title, 200, "");
+            if (safeTitle.isEmpty()) return -1;
             long now = System.currentTimeMillis();
-            String safeTitle = normalize(title, 200, "Page " + page);
             String safeNote = normalize(note, 2000, "");
             ContentValues values = new ContentValues(6);
             values.put("id_gallery", galleryId);

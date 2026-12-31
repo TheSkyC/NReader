@@ -1,6 +1,7 @@
 package com.theskyc.nreader.components.views;
 
 import android.os.Bundle;
+import android.text.BidiFormatter;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -233,14 +234,22 @@ public final class SettingsSearchView {
         if (shownMessage == text) return;
         shownMessage = text;
         message.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
-        if (text != 0) message.setText(text);
+        if (text == R.string.settings_search_examples) {
+            message.setText(root.getResources().getString(text,
+                root.getResources().getString(R.string.settings_turning),
+                root.getResources().getString(R.string.change_theme),
+                root.getResources().getString(R.string.settings_cache_management)));
+        } else if (text != 0) {
+            message.setText(text);
+        }
     }
 
     private void showSuggestion(@Nullable String query) {
         if (Objects.equals(suggestedQuery, query)) return;
         suggestedQuery = query;
         if (query != null) {
-            suggestion.setText(root.getResources().getString(R.string.settings_search_suggestion, query));
+            BidiFormatter bidi = BidiFormatter.getInstance(root.getResources().getConfiguration().getLocales().get(0));
+            suggestion.setText(root.getResources().getString(R.string.settings_search_suggestion, bidi.unicodeWrap(query)));
         }
         suggestion.setVisibility(query == null ? View.GONE : View.VISIBLE);
     }
@@ -272,7 +281,8 @@ public final class SettingsSearchView {
             } else if (pinned) {
                 history.unpin(id);
             } else if (!history.pin(id)) {
-                Toast.makeText(root.getContext(), R.string.settings_search_pin_limit, Toast.LENGTH_SHORT).show();
+                Toast.makeText(root.getContext(), root.getResources().getString(R.string.settings_search_pin_limit,
+                    SettingsSearchHistory.MAX_ENTRIES), Toast.LENGTH_SHORT).show();
             }
             refresh();
             return true;
