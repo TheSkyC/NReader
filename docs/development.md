@@ -162,6 +162,11 @@ the names covered by the app keep rule. Android-generated and library consumer
 rules retain entry points such as manifest components, XML-inflated views,
 and WorkManager worker constructors.
 
+Release APKs and bundles omit PDFBox and FontBox assets used for fonts and
+text processing. NReader exports local images as PDF pages using RGB images
+and grayscale transparency masks. Recheck offline PDF export when updating
+the PDFBox dependency or adding a PDF feature.
+
 All variants filter Android resource locales to the languages NReader supports.
 When adding an interface translation, update `androidResources.localeFilters`
 in [app/build.gradle.kts](../app/build.gradle.kts) with its Android resource

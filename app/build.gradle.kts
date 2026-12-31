@@ -1,6 +1,7 @@
 // Modified for NReader by TheSkyC (2026); see NOTICE.
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.internal.extensions.stdlib.capitalized
 import java.io.File
 import java.net.URI
@@ -12,6 +13,7 @@ import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -254,6 +256,12 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.resources.excludes.add("org/bouncycastle/**")
         variant.packaging.dex.useLegacyPackaging.set(true)
+        val filterPdfBoxAssets = tasks.register<FilterPdfBoxAssets>(
+            "filter${variant.name.capitalized()}PdfBoxAssets"
+        )
+        variant.artifacts.use(filterPdfBoxAssets)
+            .wiredWithDirectories(FilterPdfBoxAssets::inputDirectory, FilterPdfBoxAssets::outputDirectory)
+            .toTransform(SingleArtifact.ASSETS)
     }
     var apkFolder = layout.buildDirectory.dir("outputs/apk").get()
     var deleteFolder = tasks.register<Delete>("deleteReleaseAPKs") {
@@ -437,6 +445,27 @@ abstract class CopyLegalNotices : DefaultTask() {
         licenseFile.get().asFile.copyTo(output.resolve("LICENSE"), overwrite = true)
         noticeFile.get().asFile.copyTo(output.resolve("NOTICE"), overwrite = true)
         icuLicenseFile.get().asFile.copyTo(output.resolve("LICENSE-ICU.txt"), overwrite = true)
+    }
+}
+
+abstract class FilterPdfBoxAssets @Inject constructor(
+    private val fileSystemOperations: FileSystemOperations
+) : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val inputDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun filter() {
+        fileSystemOperations.sync {
+            from(inputDirectory)
+            into(outputDirectory)
+            // Image-only export uses pixel streams without font or text data.
+            exclude("com/tom_roush/fontbox/resources/**", "com/tom_roush/pdfbox/resources/**")
+        }
     }
 }
 
