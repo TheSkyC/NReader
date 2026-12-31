@@ -96,9 +96,13 @@ public class TagTranslationStagingRecoveryTest {
         for (byte value : MessageDigest.getInstance("SHA-256").digest(payload)) {
             digest.append(String.format(Locale.ROOT, "%02x", value & 0xff));
         }
-        String manifest = "{\"schemaVersion\":1,\"source\":\"nreader-translations\","
+        String manifest = "{\"schemaVersion\":2,\"source\":\"nreader-translations\","
             + "\"kind\":\"translations\",\"packs\":[{\"locale\":\"ja\",\"revision\":2,"
-            + "\"sizeBytes\":" + payload.length + ",\"sha256\":\"" + digest + "\"}]}";
+            + "\"sizeBytes\":" + payload.length + ",\"sha256\":\"" + digest + "\","
+            + "\"attribution\":{\"copyrightHolder\":\"Test contributors\",\"workTitle\":\"Tag translation\","
+            + "\"sourceName\":\"Test source\",\"sourceUrl\":\"https://example.org/source\","
+            + "\"licenseId\":\"CC-BY-NC-SA-4.0\",\"licenseName\":\"CC BY-NC-SA 4.0\","
+            + "\"licenseUrl\":\"https://example.org/license\",\"changes\":\"Test changes.\"}}]}";
         return new TagTranslationFeed(context.getCacheDir(), MANIFEST_URL,
             new OkHttpClient.Builder().addInterceptor(chain -> {
                 boolean isManifest = chain.request().url().encodedPath().endsWith("manifest.json");

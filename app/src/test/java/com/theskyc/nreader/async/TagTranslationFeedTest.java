@@ -111,22 +111,20 @@ public class TagTranslationFeedTest {
     }
 
     @Test public void signedManifestIsVerifiedBeforeListingOrDownloading() throws Exception {
-        String envelope = SignedTagManifestTest.fixture("translation");
+        String envelope = manifest(sha256(PACK), 1, PACK, descriptor("zh-Hans", sha256(PACK), 1, PACK));
         List<String> requests = new ArrayList<>();
         String url = "https://feed.example:8443/tags/manifest.json";
-        TagTranslationFeed valid = new TagTranslationFeed(files.getRoot(), url,
-            new OkHttpClient.Builder().addInterceptor(chain -> {
-                requests.add(chain.request().url().toString());
-                return response(chain, 200, body(envelope));
-            }).build());
+        TagTranslationFeed valid = feed(chain -> {
+            requests.add(chain.request().url().toString());
+            return response(chain, 200, body(envelope));
+        });
         assertTrue(valid.readManifest().getPacks().containsKey("zh-Hans"));
         assertEquals(List.of(url), requests);
         requests.clear();
-        TagTranslationFeed invalid = new TagTranslationFeed(files.getRoot(), url,
-            new OkHttpClient.Builder().addInterceptor(chain -> {
-                requests.add(chain.request().url().toString());
-                return response(chain, 200, body(envelope.replace("\"schemaVersion\":2", "\"schemaVersion\":3")));
-            }).build());
+        TagTranslationFeed invalid = feed(chain -> {
+            requests.add(chain.request().url().toString());
+            return response(chain, 200, body(envelope.replace("\"schemaVersion\":2", "\"schemaVersion\":3")));
+        });
         assertThrows(IOException.class, invalid::readManifest);
         assertEquals(List.of(url), requests);
         assertEquals(0, TagTranslationCatalog.installedRevision(database, "zh-Hans"));
@@ -305,14 +303,21 @@ public class TagTranslationFeedTest {
     }
 
     private static String manifest(String digest, int revision, String payload, String otherDescriptor) {
-        return "{\"schemaVersion\":1,\"source\":\"nreader-translations\",\"kind\":\"translations\",\"packs\":["
+        return "{\"schemaVersion\":2,\"source\":\"nreader-translations\",\"kind\":\"translations\",\"packs\":["
             + descriptor("ja", digest, revision, payload)
             + (otherDescriptor.isEmpty() ? "" : "," + otherDescriptor) + "]}";
     }
 
     private static String descriptor(String locale, String digest, int revision, String payload) {
         return "{\"locale\":\"" + locale + "\",\"revision\":" + revision + ",\"sizeBytes\":" + bytes(payload).length
-            + ",\"sha256\":\"" + digest + "\"}";
+            + ",\"sha256\":\"" + digest + "\"," + attribution() + "}";
+    }
+
+    private static String attribution() {
+        return "\"attribution\":{\"copyrightHolder\":\"Test contributors\",\"workTitle\":\"Tag translation\","
+            + "\"sourceName\":\"Test source\",\"sourceUrl\":\"https://example.org/source\","
+            + "\"licenseId\":\"CC-BY-NC-SA-4.0\",\"licenseName\":\"CC BY-NC-SA 4.0\","
+            + "\"licenseUrl\":\"https://example.org/license\",\"changes\":\"Curated for testing.\"}";
     }
 
     private static byte[] bytes(String value) {

@@ -5,10 +5,11 @@ NReader modifications by TheSkyC (2026); see NOTICE.
 The catalog and translation feeds use signed `manifest.json` files. Each file
 is a UTF-8 JSON envelope limited to 64 KiB with exactly three fields: integer
 `schemaVersion` equal to 2, `manifest` containing standard padded Base64 of the
-exact version 1 manifest bytes, and `signature` containing standard padded
+exact embedded manifest bytes, and `signature` containing standard padded
 Base64 of a DER-encoded ECDSA signature. Duplicate, missing, unknown, and
-non-canonical Base64 fields are invalid. The embedded manifest retains its
-version 1 limits and validation rules.
+non-canonical Base64 fields are invalid. The envelope version is independent
+of the embedded schema: [catalog](tag-distribution.md) v1 and
+[translations](tag-translation-distribution.md) v2.
 
 The signature is SHA256withECDSA using a P-256 key. Its input is the UTF-8
 bytes `NReader tag catalog manifest v2\n` for a catalog or

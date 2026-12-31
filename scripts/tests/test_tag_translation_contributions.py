@@ -99,7 +99,7 @@ class TagTranslationContributionsTest(unittest.TestCase):
     def test_current_pack_uses_fixed_locale_path_and_checks_manifest_digest(self):
         pack_bytes = build_candidate(self.catalog, {1: "Manga"}, "fr")
         manifest = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "source": "nreader-translations",
             "kind": "translations",
             "packs": [{
@@ -107,6 +107,13 @@ class TagTranslationContributionsTest(unittest.TestCase):
                 "revision": 1,
                 "sizeBytes": len(pack_bytes),
                 "sha256": hashlib.sha256(pack_bytes).hexdigest(),
+                "attribution": {
+                    "copyrightHolder": "French contributors", "workTitle": "French tag translation",
+                    "sourceName": "French source", "sourceUrl": "https://example.org/source",
+                    "licenseId": "CC-BY-NC-SA-4.0", "licenseName": "CC BY-NC-SA 4.0",
+                    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+                    "changes": "Curated for testing.",
+                },
             }],
         }
         with tempfile.TemporaryDirectory() as temporary:

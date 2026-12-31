@@ -15,6 +15,7 @@ on:
       - scripts/build_tag_translation_release.py
       - scripts/build_tag_translation_pack.py
       - scripts/build_tag_translation_contributions.py
+      - scripts/tag_translation_attribution.py
       - scripts/verify_tag_feed.py
       - scripts/sign_tag_feed.py
       - scripts/publish_signed_tag_feeds.py

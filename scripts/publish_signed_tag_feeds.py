@@ -28,7 +28,8 @@ def prepare(directory, kind, key, public_key):
     if previous_pointer.exists():
         previous_bytes = sign_tag_feed.verify_manifest(
             public_key, kind, sign_tag_feed._read(previous_pointer, sign_tag_feed.ENVELOPE_LIMIT))
-        previous = parser(previous_bytes)
+        previous = (build_tag_translation_release.parse_manifest(previous_bytes, allow_v1=True)
+                    if kind == "translation" else parser(previous_bytes))
         if kind == "catalog":
             if (current["revision"] < previous["revision"] or
                     (current["revision"] == previous["revision"] and current != previous)):
@@ -37,7 +38,8 @@ def prepare(directory, kind, key, public_key):
             for locale, old in previous.items():
                 new = current.get(locale)
                 if (new is None or new["revision"] < old["revision"] or
-                        (new["revision"] == old["revision"] and new != old)):
+                    (new["revision"] == old["revision"] and
+                     (new["sizeBytes"], new["sha256"]) != (old["sizeBytes"], old["sha256"]))):
                     raise ValueError("Translation revision cannot be removed, lowered, or reused")
         if manifest == previous_bytes:
             envelope = sign_tag_feed._read(previous_pointer, sign_tag_feed.ENVELOPE_LIMIT)
@@ -63,7 +65,8 @@ def stage(directory, kind, public_key):
 
     parser = (build_tag_catalog.parse_manifest if kind == "catalog"
               else build_tag_translation_release.parse_manifest)
-    manifest = parser(decoded)
+    manifest = (build_tag_translation_release.parse_manifest(decoded, allow_v1=True)
+                if kind == "translation" else parser(decoded))
     if kind == "catalog":
         descriptor = manifest
         target = directory / build_tag_catalog.payload_name()

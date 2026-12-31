@@ -36,8 +36,8 @@ public class SignedTagManifestTest {
         byte[] translation = SignedTagManifest.verify(fixture("translation").getBytes(StandardCharsets.UTF_8),
             "translation", 32768, SignedTagManifest.publicKey());
         assertEquals(43, com.theskyc.nreader.async.database.TagCatalogManifest.parse(catalog).revision);
-        org.junit.Assert.assertTrue(com.theskyc.nreader.async.database.TagTranslationManifest.parse(translation)
-            .getPacks().containsKey("zh-Hans"));
+        assertThrows(IOException.class,
+            () -> com.theskyc.nreader.async.database.TagTranslationManifest.parse(translation));
     }
     @Test public void verifiesExactBytesAndRejectsTamperingAndWrongPurpose() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");

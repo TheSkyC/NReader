@@ -690,8 +690,10 @@
     <string name="tag_translation_online_failed">Impossible de consulter les langues des tags en ligne.</string>
     <string name="tag_translation_online_empty">Aucune nouvelle langue ni mise à jour disponible pour les tags.</string>
     <string name="tag_translation_online_confirm">Télécharger et installer ce pack de langue (%1$s) ?</string>
-    <string name="tag_translation_online_confirm_with_attribution">Télécharger et installer ce pack de langue (%1$s) ?\n\nSources et licences : %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">Télécharger et installer ce pack de langue (%1$s) ?\n\nTheSkyC a rassemblé les traductions issues de la base de données EhTagTranslation et du travail de ses contributeurs. Sauf mention contraire, la source est sous licence CC BY-NC-SA 3.0 China Mainland.\n\nSource et attribution : %2$s\nLicence : %3$s</string>
+    <string name="tag_translation_attribution_credit">Attribution : %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">Source : %1$s</string>
+    <string name="tag_translation_attribution_license">Licence : %1$s</string>
+    <string name="tag_translation_attribution_changes">Modifications : %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="local_tag_rule_save_error">Impossible d’enregistrer les règles locales des tags. Réessayez.</string>
     <string name="status_color_hue">Teinte</string>

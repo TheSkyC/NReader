@@ -3,8 +3,11 @@ package com.theskyc.nreader;
 
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.format.Formatter;
-import android.text.util.Linkify;
+import android.text.method.LinkMovementMethod;
+import android.text.style.URLSpan;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -29,12 +32,6 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 final class TagTranslationFeedDialog {
-    private static final String[] ZH_HANS_PUBLISHED_SHA256 = {
-        "49df957e214c4431f37b14444a52dc924777423f89bd2403005e2e2f4c8c1d64",
-        "26e1672781f481fc135dad920766441b7efd53c75295088991c403d3cb9df40f",
-        "db521f98cc883d56a144127beb7277fcf7979bde8480e6c0e2032a9e95e490d1",
-    };
-
     private final GeneralActivity activity;
     @Nullable private final Consumer<Throwable> installFailure;
     private TagTranslationFeed activeFeed;
@@ -85,29 +82,18 @@ final class TagTranslationFeedDialog {
         return activity.getString(R.string.tag_translation_pack_item, name, pack.revision);
     }
 
-    private static boolean isPublishedZhHansPack(TagTranslationManifest.Pack pack) {
-        if (!"zh-Hans".equals(pack.locale)) return false;
-        for (String digest : ZH_HANS_PUBLISHED_SHA256) {
-            if (pack.hasPayloadDigest(digest)) return true;
-        }
-        return false;
-    }
-
     private void confirmDownload(TagTranslationFeed feed, TagTranslationManifest.Pack pack) {
         String label = packLabel(pack);
         String size = Formatter.formatShortFileSize(activity, pack.sizeBytes);
-        boolean publishedZhHans = isPublishedZhHansPack(pack);
-        boolean officialFeed = feed.isOfficialSource();
-        String message;
-        if (publishedZhHans) {
-            message = activity.getString(R.string.tag_translation_online_confirm_zh_hans, size,
-                activity.getString(R.string.tag_translation_feed_notice_url),
-                activity.getString(R.string.tag_translation_zh_hans_license_url));
-        } else if (officialFeed) {
-            message = activity.getString(R.string.tag_translation_online_confirm_with_attribution, size,
-                activity.getString(R.string.tag_translation_feed_notice_url));
-        } else {
-            message = activity.getString(R.string.tag_translation_online_confirm, size);
+        TagTranslationManifest.Attribution attribution = pack.attribution;
+        SpannableStringBuilder message = new SpannableStringBuilder(
+            activity.getString(R.string.tag_translation_online_confirm, size));
+        message.append("\n\n").append(activity.getString(R.string.tag_translation_attribution_credit,
+            attribution.workTitle, attribution.copyrightHolder));
+        appendLink(message, R.string.tag_translation_attribution_source, attribution.sourceName, attribution.sourceUrl);
+        appendLink(message, R.string.tag_translation_attribution_license, attribution.licenseName, attribution.licenseUrl);
+        if (attribution.changes != null) {
+            message.append('\n').append(activity.getString(R.string.tag_translation_attribution_changes, attribution.changes));
         }
         AlertDialog confirmation = show(new MaterialAlertDialogBuilder(activity)
             .setTitle(label)
@@ -119,10 +105,15 @@ final class TagTranslationFeedDialog {
                 applied -> showFeedback(applied ? R.string.tag_translation_installed : R.string.tag_translation_not_newer,
                     applied ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.NEUTRAL,
                     "translation-install", 4000), this::showInstallFailure)));
-        if (publishedZhHans || officialFeed) {
-            TextView text = confirmation.findViewById(android.R.id.message);
-            if (text != null) Linkify.addLinks(text, Linkify.WEB_URLS);
-        }
+        TextView text = confirmation.findViewById(android.R.id.message);
+        if (text != null) text.setMovementMethod(LinkMovementMethod.getInstance());
+    }
+
+    private void appendLink(SpannableStringBuilder message, int label, String name, String url) {
+        message.append('\n');
+        int start = message.length();
+        message.append(activity.getString(label, name));
+        message.setSpan(new URLSpan(url), start, message.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private void showBrowseFailure(Throwable error) {

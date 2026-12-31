@@ -1,4 +1,4 @@
-"""Sign or verify a tag feed's exact version 1 manifest bytes."""
+"""Sign or verify exact catalog and translation manifest bytes."""
 
 import argparse
 import base64
@@ -86,7 +86,7 @@ def verify_manifest(public_key, kind, envelope):
     return manifest
 
 
-def validate_v1_manifest(kind, manifest):
+def validate_manifest(kind, manifest):
     if kind == "catalog":
         from scripts.build_tag_catalog import parse_manifest
     elif kind == "translation":
@@ -109,7 +109,7 @@ def main():
             parser.error("sign requires an output distinct from both inputs")
         key = _key(_read(args.key, 8192), True)
         manifest = _read(args.input, MANIFEST_LIMITS[args.kind])
-        validate_v1_manifest(args.kind, manifest)
+        validate_manifest(args.kind, manifest)
         content = sign_manifest(key, args.kind, manifest)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         name = None

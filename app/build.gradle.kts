@@ -164,7 +164,6 @@ android {
         buildConfigField("int", "PROXY_TEST_STATUS", "$proxyTestStatus")
         buildConfigField("String", "TAG_CATALOG_MANIFEST_URL", "\"$tagCatalogManifestUrlConfig\"")
         buildConfigField("String", "TAG_TRANSLATION_MANIFEST_URL", "\"$tagTranslationManifestUrlConfig\"")
-        buildConfigField("String", "OFFICIAL_TAG_TRANSLATION_MANIFEST_URL", "\"$officialTagTranslationManifestUrl\"")
         // Format: MmPPbb
         // M: Major, m: minor, P: Patch, b: build
         versionCode = computedVersionCode

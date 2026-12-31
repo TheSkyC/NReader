@@ -35,8 +35,14 @@ import static org.junit.Assert.assertTrue;
 public class TagTranslationManifestTest {
     private static final String PACK = "{\"schemaVersion\":2,\"locale\":\"ja\",\"revision\":2,"
         + "\"entries\":[{\"id\":1,\"name\":\"\u753b\u5bb6\",\"aliases\":[\"\u3048\"]}]}\n";
-    private static final String DESCRIPTOR = "{\"locale\":\"%s\",\"revision\":%d,\"sizeBytes\":%d,\"sha256\":\"%s\"}";
-    private static final String MANIFEST = "{\"schemaVersion\":1,\"source\":\"nreader-translations\","
+    private static final String ATTRIBUTION = "\"attribution\":{\"copyrightHolder\":\"Contributors\","
+        + "\"workTitle\":\"Japanese tag translation\",\"sourceName\":\"NReader notice\","
+        + "\"sourceUrl\":\"https://example.org/source\",\"licenseId\":\"CC-BY-NC-SA-4.0\","
+        + "\"licenseName\":\"CC BY-NC-SA 4.0\",\"licenseUrl\":\"https://example.org/license\","
+        + "\"changes\":\"Curated for NReader.\"}";
+    private static final String DESCRIPTOR = "{\"locale\":\"%s\",\"revision\":%d,\"sizeBytes\":%d,"
+        + "\"sha256\":\"%s\"," + ATTRIBUTION + "}";
+    private static final String MANIFEST = "{\"schemaVersion\":2,\"source\":\"nreader-translations\","
         + "\"kind\":\"translations\",\"packs\":[%s]}\n";
 
     @Rule public TemporaryFolder files = new TemporaryFolder();
@@ -70,8 +76,8 @@ public class TagTranslationManifestTest {
         String valid = manifest(row);
         for (String bad : new String[]{
             valid.replace("nreader-translations", "nreader-catalog"),
-            valid.replace("\"schemaVersion\":1", "\"schemaVersion\":true"),
-            valid.replace("\"schemaVersion\":1", "\"schemaVersion\":1e0"),
+            valid.replace("\"schemaVersion\":2", "\"schemaVersion\":true"),
+            valid.replace("\"schemaVersion\":2", "\"schemaVersion\":2e0"),
             valid.replace("\"locale\":\"ja\"", "\"locale\":\"../ja\""),
             valid.replace("\"locale\":\"ja\"", "\"locale\":\"iw\""),
             valid.replace("\"revision\":2", "\"revision\":2,\"revision\":2"),
@@ -79,6 +85,8 @@ public class TagTranslationManifestTest {
             valid.replace(digest(PACK), "A".repeat(64)),
             valid.replace("\"sizeBytes\":" + bytes(PACK).length, "\"sizeBytes\":16777217"),
             manifest(row.substring(0, row.length() - 1) + ",\"url\":\"https://other.example/x\"}"),
+            valid.replace("https://example.org/source", "http://example.org/source"),
+            valid.replace("CC-BY-NC-SA-4.0", "bad-license-id"),
             manifest(row + "," + row), manifest(""), valid + "{}", "\ufeff" + valid,
             " ".repeat(TagTranslationManifest.MAX_BYTES) + valid
         }) {

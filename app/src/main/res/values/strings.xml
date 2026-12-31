@@ -972,10 +972,10 @@
     <string name="tag_translation_online_failed">Could not check online tag languages.</string>
     <string name="tag_translation_online_empty">No new tag languages or updates are available.</string>
     <string name="tag_translation_online_confirm">Download and install this language pack (%1$s)?</string>
-    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">Download and install this language pack (%1$s)?\n\nTranslations are derived from the EhTagTranslation database and its contributors, curated by TheSkyC. The source is licensed under CC BY-NC-SA 3.0 China Mainland, except where otherwise stated.\n\nSource and attribution: %2$s\nLicense: %3$s</string>
-    <string name="tag_translation_feed_notice_url" translatable="false">https://github.com/TheSkyC/NReader/blob/main/feed/translations/README.md</string>
-    <string name="tag_translation_zh_hans_license_url" translatable="false">https://github.com/TheSkyC/NReader/blob/main/feed/translations/LICENSE-zh-Hans.md</string>
+    <string name="tag_translation_attribution_credit">Attribution: %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">Source: %1$s</string>
+    <string name="tag_translation_attribution_license">License: %1$s</string>
+    <string name="tag_translation_attribution_changes">Changes: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="preference_key_reader_snapshot_usage" translatable="false">reader_snapshot_usage</string>
     <string name="preference_key_reader_snapshot_clear" translatable="false">reader_snapshot_clear</string>

@@ -690,8 +690,10 @@
     <string name="tag_translation_online_failed">تعذر التحقق من لغات الوسوم عبر الإنترنت.</string>
     <string name="tag_translation_online_empty">لا تتوفر لغات وسوم جديدة أو تحديثات.</string>
     <string name="tag_translation_online_confirm">هل تريد تنزيل حزمة اللغة هذه وتثبيتها (%1$s)؟</string>
-    <string name="tag_translation_online_confirm_with_attribution">هل تريد تنزيل حزمة اللغة هذه وتثبيتها (%1$s)؟\n\nالمصادر والتراخيص: %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">هل تريد تنزيل حزمة اللغة هذه وتثبيتها (%1$s)؟\n\nتستند الترجمات إلى قاعدة بيانات EhTagTranslation ومساهمات المشاركين فيها، وقد جمعها TheSkyC ونظّمها. يخضع المصدر لترخيص CC BY-NC-SA 3.0 China Mainland ما لم يُذكر خلاف ذلك.\n\nالمصدر ونسب العمل إلى أصحابه: %2$s\nالترخيص: %3$s</string>
+    <string name="tag_translation_attribution_credit">نسبة العمل: %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">المصدر: %1$s</string>
+    <string name="tag_translation_attribution_license">الترخيص: %1$s</string>
+    <string name="tag_translation_attribution_changes">التغييرات: %1$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="local_tag_rule_save_error">تعذّر حفظ قواعد الوسوم المحلية. حاول مرة أخرى.</string>
     <string name="status_color_hue">درجة اللون</string>

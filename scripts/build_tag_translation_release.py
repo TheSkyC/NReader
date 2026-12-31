@@ -9,6 +9,7 @@ from pathlib import Path
 from scripts.build_tag_translation_pack import (
     encode_normalized_pack, parse_pack, validate_locale, validate_revision,
 )
+from scripts.tag_translation_attribution import parse_attribution, read_attribution
 from scripts.tag_catalog import (
     MAX_BYTES, MAX_MANIFEST_STRING_UNITS, atomic_write, check_feed_filename, decode_json, feed_filename_index,
     parse_catalog,
@@ -17,25 +18,30 @@ from scripts.tag_catalog import (
 
 MAX_MANIFEST_BYTES = 32 * 1024
 MAX_LOCALES = 128
-IDENTITY = {"schemaVersion": 1, "source": "nreader-translations", "kind": "translations"}
-PACK_FIELDS = {"locale", "revision", "sizeBytes", "sha256"}
+IDENTITY = {"schemaVersion": 2, "source": "nreader-translations", "kind": "translations"}
+PAYLOAD_FIELDS = {"locale", "revision", "sizeBytes", "sha256"}
+DEFAULT_METADATA_DIR = Path(__file__).resolve().parents[1] / "translations" / "tags"
 
 
-def parse_manifest(data: bytes) -> dict:
+def parse_manifest(data: bytes, *, allow_v1=False) -> dict:
     if len(data) > MAX_MANIFEST_BYTES:
         raise ValueError("Translation manifest exceeds size limit")
     manifest = decode_json(data, max_wire_string_units=MAX_MANIFEST_STRING_UNITS)
     if (not isinstance(manifest, dict) or manifest.keys() != {*IDENTITY, "packs"}
             or type(manifest["schemaVersion"]) is not int
-            or any(manifest[key] != value for key, value in IDENTITY.items())):
+            or manifest["source"] != IDENTITY["source"] or manifest["kind"] != IDENTITY["kind"]):
         raise ValueError("Invalid translation manifest")
+    legacy = allow_v1 and manifest["schemaVersion"] == 1
+    if not legacy and manifest["schemaVersion"] != IDENTITY["schemaVersion"]:
+        raise ValueError("Unsupported translation manifest version")
+    expected_fields = PAYLOAD_FIELDS if legacy else {*PAYLOAD_FIELDS, "attribution"}
     rows = manifest["packs"]
     if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_LOCALES:
         raise ValueError("Translation manifest locale count outside limits")
 
     packs = {}
     for row in rows:
-        if (not isinstance(row, dict) or row.keys() != PACK_FIELDS
+        if (not isinstance(row, dict) or row.keys() != expected_fields
                 or type(row["sizeBytes"]) is not int or not 1 <= row["sizeBytes"] <= MAX_BYTES
                 or not isinstance(row["sha256"], str) or not re.fullmatch("[0-9a-f]{64}", row["sha256"])):
             raise ValueError("Invalid translation descriptor")
@@ -43,8 +49,26 @@ def parse_manifest(data: bytes) -> dict:
         validate_revision(row["revision"])
         if locale in packs:
             raise ValueError("Duplicate translation manifest locale")
+        if not legacy:
+            row["attribution"] = parse_attribution(row["attribution"])
         packs[locale] = row
     return packs
+
+
+def encode_manifest(packs):
+    manifest = {**IDENTITY, "packs": [packs[key] for key in sorted(packs)]}
+    data = (json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    parse_manifest(data)
+    return data
+
+
+def reuses_or_lowers_revision(old, new):
+    return (new["revision"] < old["revision"] or (new["revision"] == old["revision"]
+            and any(new[key] != old[key] for key in ("sizeBytes", "sha256"))))
+
+
+def read_locale_attribution(directory, locale):
+    return read_attribution(directory / f"{validate_locale(locale)}.meta.json")
 
 
 def parse_release_pack(data: bytes, catalog_ids) -> dict:
@@ -71,11 +95,11 @@ def verify_payload(directory: Path, descriptor: dict, catalog_ids, names=None) -
     return pack
 
 
-def prepare_release(pack_path: Path, catalog_ids, output: Path) -> Path:
-    return prepare_releases([pack_path], catalog_ids, output)
+def prepare_release(pack_path: Path, catalog_ids, output: Path, metadata_dir: Path = DEFAULT_METADATA_DIR) -> Path:
+    return prepare_releases([pack_path], catalog_ids, output, metadata_dir)
 
 
-def prepare_releases(pack_paths, catalog_ids, output: Path) -> Path:
+def prepare_releases(pack_paths, catalog_ids, output: Path, metadata_dir: Path = DEFAULT_METADATA_DIR) -> Path:
     candidates = {}
     for pack_path in pack_paths:
         data = read_bounded(pack_path, MAX_BYTES)
@@ -86,7 +110,9 @@ def prepare_releases(pack_paths, catalog_ids, output: Path) -> Path:
         if len(candidates) >= MAX_LOCALES:
             raise ValueError("Translation manifest locale count outside limits")
         digest = hashlib.sha256(data).hexdigest()
-        descriptor = {"locale": locale, "revision": pack["revision"], "sizeBytes": len(data), "sha256": digest}
+        attribution = read_locale_attribution(metadata_dir, locale)
+        descriptor = {"locale": locale, "revision": pack["revision"], "sizeBytes": len(data),
+                      "sha256": digest, "attribution": attribution}
         candidates[locale] = (pack_path, descriptor)
     if not candidates:
         raise ValueError("At least one translation pack is required")
@@ -94,13 +120,13 @@ def prepare_releases(pack_paths, catalog_ids, output: Path) -> Path:
     pointer = output / "manifest.json"
     names = feed_filename_index(output)
     check_feed_filename(pointer, names)
-    packs = parse_manifest(read_bounded(pointer, MAX_MANIFEST_BYTES)) if pointer.exists() else {}
+    packs = parse_manifest(read_bounded(pointer, MAX_MANIFEST_BYTES), allow_v1=True) if pointer.exists() else {}
+    prior_packs = {locale: dict(descriptor) for locale, descriptor in packs.items()}
     if len(packs.keys() | candidates.keys()) > MAX_LOCALES:
         raise ValueError("Translation manifest locale count outside limits")
     for locale, (_, descriptor) in candidates.items():
         prior = packs.get(locale)
-        if prior is not None and (descriptor["revision"] < prior["revision"]
-                or (descriptor["revision"] == prior["revision"] and descriptor != prior)):
+        if prior is not None and reuses_or_lowers_revision(prior, descriptor):
             raise ValueError("A locale revision cannot be lowered or reused for different bytes")
 
     for retained_locale, retained in packs.items():
@@ -109,9 +135,23 @@ def prepare_releases(pack_paths, catalog_ids, output: Path) -> Path:
             continue
         try:
             # A superseded pack may refer to IDs removed from the new catalog.
-            verify_payload(output, retained, None if replacement is not None else catalog_ids, names)
+            replaces_payload = replacement is not None and replacement[1]["revision"] != retained["revision"]
+            verify_payload(output, retained, None if replaces_payload else catalog_ids, names)
         except (OSError, ValueError) as error:
             raise ValueError(f"Cannot verify retained translation payload for {retained_locale}: {error}") from error
+
+    for locale, retained in packs.items():
+        if locale in candidates:
+            continue
+        try:
+            retained["attribution"] = read_locale_attribution(metadata_dir, locale)
+        except (OSError, ValueError) as error:
+            raise ValueError(f"Cannot load attribution metadata for retained translation {locale}: {error}") from error
+
+    manifest_data = None
+    packs.update({locale: descriptor for locale, (_, descriptor) in candidates.items()})
+    if packs != prior_packs:
+        manifest_data = encode_manifest(packs)
 
     output.mkdir(parents=True, exist_ok=True)
     original_payloads = {}
@@ -126,11 +166,9 @@ def prepare_releases(pack_paths, catalog_ids, output: Path) -> Path:
             if not payload.exists() or read_bounded(payload, MAX_BYTES) != data:
                 atomic_write(payload, data)
 
-        if any(packs.get(locale) != descriptor for locale, (_, descriptor) in candidates.items()):
-            packs.update({locale: descriptor for locale, (_, descriptor) in candidates.items()})
-            manifest = {**IDENTITY, "packs": [packs[key] for key in sorted(packs)]}
-            atomic_write(pointer, (json.dumps(manifest, separators=(",", ":")) + "\n").encode("utf-8"))
-    except OSError:
+        if manifest_data is not None:
+            atomic_write(pointer, manifest_data)
+    except (OSError, ValueError):
         for locale, data in original_payloads.items():
             payload = output / payload_name(locale)
             if data is None:
@@ -149,10 +187,12 @@ def main():
     parser.add_argument("pack", type=Path, nargs="+")
     parser.add_argument("--catalog", type=Path, default=Path(__file__).resolve().parents[1] / "data" / "tags.json")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--metadata-dir", type=Path, default=DEFAULT_METADATA_DIR,
+                        help="Directory containing <locale>.meta.json attribution inputs")
     args = parser.parse_args()
     try:
         catalog = parse_catalog(read_bounded(args.catalog, MAX_BYTES))
-        print(prepare_releases(args.pack, catalog, args.output))
+        print(prepare_releases(args.pack, catalog, args.output, args.metadata_dir))
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not prepare translation release: {error}\n")
 

@@ -2,11 +2,11 @@
 
 This directory contains signed `manifest.json` and the current `<locale>.json`
 payload for each published language.
-The Android client does not include the attribution files
-when downloading a payload. Keep this notice and the applicable license with a
+The signed manifest carries attribution and license links used before online
+installation. Standalone payloads do not embed them. Keep this notice and the applicable license with a
 copy of the translation when sharing it separately.
 
-## Simplified Chinese (`zh-Hans`), revision 3
+## Simplified Chinese (`zh-Hans`)
 
 The pack includes translated names derived from the collaborative
 [EhTagTranslation database](https://github.com/EhTagTranslation/Database) and

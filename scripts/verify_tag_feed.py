@@ -24,7 +24,8 @@ def manifest_data(data: bytes, kind: str, require_signed: bool, public_key) -> b
         envelope = json.loads(data)
     except (UnicodeDecodeError, json.JSONDecodeError):
         envelope = None
-    is_signed = isinstance(envelope, dict) and envelope.get("schemaVersion") == 2
+    is_signed = (isinstance(envelope, dict) and envelope.get("schemaVersion") == 2
+                 and "manifest" in envelope and "signature" in envelope)
     if require_signed or is_signed:
         return sign_tag_feed.verify_manifest(public_key, kind, data)
     return data

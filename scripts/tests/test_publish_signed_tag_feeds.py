@@ -51,9 +51,15 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
     def write_translation(self, revision):
         self.stage_if_published()
         payload = b"y"
-        manifest = {"schemaVersion": 1, "source": "nreader-translations", "kind": "translations",
+        attribution = {"copyrightHolder": "Test contributors", "workTitle": "Test tag translation",
+                       "sourceName": "Test source", "sourceUrl": "https://example.org/source",
+                       "licenseId": "CC-BY-NC-SA-4.0", "licenseName": "CC BY-NC-SA 4.0",
+                       "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+                       "changes": "Curated for testing."}
+        manifest = {"schemaVersion": 2, "source": "nreader-translations", "kind": "translations",
                     "packs": [{"locale": "zh-Hans", "revision": revision,
-                               "sizeBytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}]}
+                               "sizeBytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+                               "attribution": attribution}]}
         (self.translations / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         (self.translations / "zh-Hans.json").write_bytes(payload)
 
@@ -68,7 +74,7 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
         for path, kind in zip(pointers, ("catalog", "translation")):
             self.assertEqual(2, json.loads(path.read_bytes())["schemaVersion"])
             unsigned = sign_tag_feed.verify_manifest(self.key.public_key(), kind, path.read_bytes())
-            self.assertEqual(1, json.loads(unsigned)["schemaVersion"])
+            self.assertEqual(1 if kind == "catalog" else 2, json.loads(unsigned)["schemaVersion"])
         self.assertEqual(0, self.run_publisher())
         self.assertEqual(original, [path.read_bytes() for path in pointers])
         self.write_translation(2)
@@ -92,6 +98,22 @@ class PublishSignedTagFeedsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_publisher()
         self.assertEqual(original, [path.read_bytes() for path in pointers])
+
+    def test_metadata_only_translation_change_keeps_payload_revision(self):
+        self.assertEqual(2, self.run_publisher())
+        self.write_translation(1)
+        manifest_path = self.translations / "manifest.json"
+        manifest = json.loads(manifest_path.read_bytes())
+        manifest["packs"][0]["attribution"]["licenseName"] = "Corrected license name"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+        self.assertEqual(1, self.run_publisher())
+
+        envelope = json.loads((self.translations / "manifest.json").read_bytes())
+        decoded = json.loads(sign_tag_feed.verify_manifest(self.key.public_key(), "translation",
+                                                            json.dumps(envelope).encode()))
+        self.assertEqual(1, decoded["packs"][0]["revision"])
+        self.assertEqual("Corrected license name", decoded["packs"][0]["attribution"]["licenseName"])
 
     def test_publisher_key_matches_android_key(self):
         source = (Path(__file__).resolve().parents[2] / "app/src/main/java/com/theskyc/nreader/async/"

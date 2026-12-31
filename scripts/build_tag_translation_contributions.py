@@ -8,6 +8,7 @@ from pathlib import Path
 
 from scripts import build_tag_translation_release
 from scripts.build_tag_translation_pack import encode_pack, parse_pack, validate_locale, validate_text
+from scripts.tag_translation_attribution import read_attribution
 from scripts.tag_catalog import (
     MAX_BYTES, TAG_TYPES, atomic_write, parse_catalog, read_bounded, read_verified_payload,
 )
@@ -89,7 +90,7 @@ def read_current_pack(directory, locale):
     if not manifest_path.is_file():
         return None
     packs = build_tag_translation_release.parse_manifest(
-        read_bounded(manifest_path, build_tag_translation_release.MAX_MANIFEST_BYTES))
+        read_bounded(manifest_path, build_tag_translation_release.MAX_MANIFEST_BYTES), allow_v1=True)
     descriptor = packs.get(locale)
     if descriptor is None:
         return None
@@ -102,6 +103,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("table", nargs="?", type=Path, help="Locale CSV to validate or build")
     parser.add_argument("--catalog", type=Path, default=ROOT / "data" / "tags.json")
+    parser.add_argument("--metadata-dir", type=Path, default=TABLES,
+                        help="Directory containing <locale>.meta.json attribution inputs")
     parser.add_argument("--revision", type=int, help="Explicit next revision for the locale")
     parser.add_argument("--current-feed", type=Path, help="Staged current translation feed")
     parser.add_argument("--output", type=Path, help="Candidate pack path")
@@ -119,6 +122,7 @@ def main(argv=None):
                 if table.suffix != ".csv":
                     raise ValueError("Expected a locale CSV file")
                 locale = validate_locale(table.stem)
+                read_attribution(args.metadata_dir / f"{locale}.meta.json")
                 current = read_current_pack(args.current_feed, locale) if args.current_feed else None
                 base = None
                 if locale in BASE_PACKS:

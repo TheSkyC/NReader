@@ -28,10 +28,13 @@ attribution notice and applicable license remain alongside the payloads.
 The translation builder retains the current pack as its base, applies the
 merged CSV table, and keeps the locale revision when the resulting bytes are
 unchanged. A new locale starts at revision 1; a changed pack receives the next
-revision. The catalog and all locale candidates are verified together before
-either signed pointer is published. Therefore a catalog-only update follows
-the same validation and publication path without requiring manual payload
-renames.
+revision. Maintain one validated `translations/tags/<locale>.meta.json` file
+beside each published locale's CSV; the builder copies this source metadata into
+the signed manifest. A metadata-only correction updates the signed translation
+manifest but does not change payload bytes or revision. The catalog and all
+locale candidates are verified together before either signed pointer is
+published. Therefore a catalog-only update follows the same validation and
+publication path without requiring manual payload renames.
 
 ## Local checks and recovery
 

@@ -35,12 +35,30 @@ class VerifyTagFeedTest(unittest.TestCase):
         self.catalog.write_bytes(self.catalog_data)
         self.catalog_feed = self.root / "catalog"
         self.translation_feed = self.root / "translations"
+        self.metadata_dir = self.root / "metadata"
+        self.metadata_dir.mkdir()
+
+    def prepare_translation(self, candidate, catalog_ids, output):
+        pack = json.loads(candidate.read_bytes())
+        locale = pack["locale"]
+        attribution = {
+            "copyrightHolder": f"{locale} contributors", "workTitle": f"{locale} translation",
+            "sourceName": f"{locale} source", "sourceUrl": "https://example.org/source",
+            "licenseId": "CC-BY-NC-SA-4.0", "licenseName": "CC BY-NC-SA 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+            "changes": "Curated for testing.",
+        }
+        metadata_path = self.metadata_dir / f"{locale}.meta.json"
+        encoded = json.dumps(attribution)
+        if not metadata_path.exists() or metadata_path.read_text(encoding="utf-8") != encoded:
+            metadata_path.write_text(encoded, encoding="utf-8")
+        return build_tag_translation_release.prepare_release(candidate, catalog_ids, output, self.metadata_dir)
 
     def publish_translation(self, locale, revision, tag_id=1):
         data = encode_pack([{"id": tag_id, "name": "Translation"}], locale, revision, {1, tag_id})
         candidate = self.root / "pack.json"
         candidate.write_bytes(data)
-        build_tag_translation_release.prepare_release(candidate, {1, tag_id}, self.translation_feed)
+        self.prepare_translation(candidate, {1, tag_id}, self.translation_feed)
 
     def failed_verification(self, error, *args):
         stdout, stderr = io.StringIO(), io.StringIO()
@@ -109,7 +127,7 @@ class VerifyTagFeedTest(unittest.TestCase):
                                      "--catalog-feed", str(self.catalog_feed),
                                      "--translation-feed", str(self.translation_feed))
             with self.assertRaisesRegex(ValueError, "CPython 3.14 with Unicode 16.0"):
-                build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+                self.prepare_translation(candidate, {1}, self.translation_feed)
         self.assertEqual(before, self.capture_files(self.root))
 
     def test_legacy_unicode_collision_preserves_existing_development_feed(self):
@@ -119,8 +137,16 @@ class VerifyTagFeedTest(unittest.TestCase):
         digest = hashlib.sha256(legacy).hexdigest()
         self.translation_feed.mkdir()
         (self.translation_feed / "ja.json").write_bytes(legacy)
-        manifest = {"schemaVersion": 1, "source": "nreader-translations", "kind": "translations",
-                    "packs": [{"locale": "ja", "revision": 1, "sizeBytes": len(legacy), "sha256": digest}]}
+        attribution = {
+            "copyrightHolder": "ja contributors", "workTitle": "ja translation", "sourceName": "ja source",
+            "sourceUrl": "https://example.org/source", "licenseId": "CC-BY-NC-SA-4.0",
+            "licenseName": "CC BY-NC-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+            "changes": "Curated for testing.",
+        }
+        (self.metadata_dir / "ja.meta.json").write_text(json.dumps(attribution), encoding="utf-8")
+        manifest = {"schemaVersion": 2, "source": "nreader-translations", "kind": "translations",
+                    "packs": [{"locale": "ja", "revision": 1, "sizeBytes": len(legacy), "sha256": digest,
+                               "attribution": attribution}]}
         (self.translation_feed / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         candidate = self.root / "candidate.json"
         candidate.write_bytes(encode_pack([{"id": 1, "name": "name", "aliases": ["\u1c89"]}], "ja", 2, {1}))
@@ -128,11 +154,11 @@ class VerifyTagFeedTest(unittest.TestCase):
         self.failed_verification("Duplicate normalized translation alias", "--catalog-feed", str(self.catalog_feed),
                                  "--translation-feed", str(self.translation_feed))
         with self.assertRaisesRegex(ValueError, "Duplicate normalized translation alias"):
-            build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+            self.prepare_translation(candidate, {1}, self.translation_feed)
         self.assertEqual(before, self.capture_files(self.root))
 
         fresh_feed = self.root / "corrected-development-feed"
-        build_tag_translation_release.prepare_release(candidate, {1}, fresh_feed)
+        self.prepare_translation(candidate, {1}, fresh_feed)
         with redirect_stdout(io.StringIO()):
             verify_tag_feed.main(["--catalog-feed", str(self.catalog_feed), "--translation-feed", str(fresh_feed)])
 
@@ -154,7 +180,7 @@ class VerifyTagFeedTest(unittest.TestCase):
         self.failed_verification("Invalid translation pack envelope", "--catalog-feed", str(self.catalog_feed),
                                  "--translation-feed", str(self.translation_feed))
         with self.assertRaisesRegex(ValueError, "Invalid translation pack envelope"):
-            build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+            self.prepare_translation(candidate, {1}, self.translation_feed)
         self.assertEqual(before, self.capture_files(self.root))
 
     def test_translation_release_and_verifier_scan_each_feed_directory_once(self):
@@ -172,7 +198,7 @@ class VerifyTagFeedTest(unittest.TestCase):
             return original_iterdir(path)
 
         with patch.object(Path, "iterdir", record_scan):
-            build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+            self.prepare_translation(candidate, {1}, self.translation_feed)
             self.assertEqual([self.translation_feed], scans)
             scans.clear()
             with redirect_stdout(io.StringIO()):
@@ -261,7 +287,7 @@ class VerifyTagFeedTest(unittest.TestCase):
                     if path.parent == self.catalog_feed:
                         build_tag_catalog.prepare_release(self.catalog, 7, self.catalog_feed)
                     else:
-                        build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+                        self.prepare_translation(candidate, {1}, self.translation_feed)
                 self.assertEqual(before, self.capture_files(self.root))
                 wrong_case.rename(intermediate)
                 intermediate.rename(path)
@@ -290,7 +316,7 @@ class VerifyTagFeedTest(unittest.TestCase):
         translation_name = build_tag_translation_release.payload_name("ja")
         (self.translation_feed / translation_name.upper()).write_bytes(data)
         with self.assertRaisesRegex(ValueError, "Conflicting filename casing"):
-            build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+            self.prepare_translation(candidate, {1}, self.translation_feed)
         self.assertEqual(translation_before, translation_pointer.read_bytes())
 
     def test_publishers_reject_wrong_case_previous_payload_before_new_release(self):
@@ -315,7 +341,7 @@ class VerifyTagFeedTest(unittest.TestCase):
         candidate = self.root / "new-pack.json"
         candidate.write_bytes(encode_pack([{"id": 1, "name": "New translation"}], "ja", 4, {1}))
         with self.assertRaisesRegex(ValueError, "Conflicting filename casing"):
-            build_tag_translation_release.prepare_release(candidate, {1}, self.translation_feed)
+            self.prepare_translation(candidate, {1}, self.translation_feed)
         self.assertEqual(translation_before, translation_pointer.read_bytes())
 
     def test_client_manifest_limit_counts_the_opening_quote_and_escape_spelling(self):
