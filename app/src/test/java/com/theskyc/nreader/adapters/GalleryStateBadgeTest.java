@@ -299,9 +299,9 @@ public class GalleryStateBadgeTest {
             awaitProgress(card, "3/?");
             assertEquals(View.VISIBLE, card.findViewById(R.id.gallery_favorite).getVisibility());
             assertFalse(card.findViewById(R.id.gallery_favorite).isSelected());
-            assertEquals(activity.getString(R.string.state_download_unverified),
-                card.findViewById(R.id.gallery_local_files).getContentDescription());
-            card.findViewById(R.id.gallery_local_files).performClick();
+            ImageButton localFiles = card.findViewById(R.id.gallery_local_files);
+            awaitDownloadBadge(localFiles, R.string.state_download_unverified);
+            assertTrue(localFiles.performClick());
             assertNotNull(ShadowDialog.getLatestDialog());
             TextView message = ShadowDialog.getLatestDialog().findViewById(R.id.sheet_detail);
             long inspectionDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -334,15 +334,7 @@ public class GalleryStateBadgeTest {
         new GalleryStateBadge(card).bind(new LocalGallery(directory));
 
         ImageButton localFiles = card.findViewById(R.id.gallery_local_files);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle();
-            if (activity.getString(R.string.state_download_complete)
-                .contentEquals(localFiles.getContentDescription())) break;
-            Thread.sleep(10);
-        }
-        assertEquals(activity.getString(R.string.state_download_complete),
-            localFiles.getContentDescription());
+        awaitDownloadBadge(localFiles, R.string.state_download_complete);
         assertNull(localFiles.getDrawable());
         assertTrue(localFiles.isEnabled());
         assertTrue(localFiles.performClick());
@@ -1101,6 +1093,19 @@ public class GalleryStateBadgeTest {
             assertTrue(card.findViewById(R.id.gallery_favorite).getRight()
                 + Math.round(8 * density) <= card.findViewById(R.id.gallery_local_files).getLeft());
         }
+    }
+
+    private void awaitDownloadBadge(ImageButton button, int label) throws InterruptedException {
+        String expected = activity.getString(label);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (button.getVisibility() == View.VISIBLE
+                && expected.equals(button.getContentDescription())) return;
+            Thread.sleep(10);
+        }
+        assertEquals(expected, button.getContentDescription());
+        assertEquals(View.VISIBLE, button.getVisibility());
     }
 
     private void awaitProgress(View card, String expected) throws Exception {
