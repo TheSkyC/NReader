@@ -830,8 +830,9 @@
     <string name="tag_translation_online_failed">无法在线检查标签语言。</string>
     <string name="tag_translation_online_empty">没有新的标签语言或更新。</string>
     <string name="tag_translation_online_confirm">要下载并安装此语言包（%1$s）吗？</string>
-    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
-    <string name="tag_translation_online_confirm_zh_hans">要下载并安装此语言包（%1$s）吗？\n\n译文来自 EhTagTranslation 数据库及其贡献者，由 TheSkyC 整理。除另有说明外，源内容采用 CC BY-NC-SA 3.0 中国大陆许可。\n\n来源与署名：%2$s\n许可：%3$s</string>
+    <string name="tag_translation_attribution_credit">Attribution: %1$s — %2$s</string>
+    <string name="tag_translation_attribution_source">Source: %1$s</string>
+    <string name="tag_translation_attribution_license">License: %1$s</string>
     <string name="tag_translation_display_pair">%1$s（%2$s）</string>
     <string name="settings_reader_snapshot_cache">阅读器页面快照</string>
     <string name="summary_reader_snapshot_cache_management">阅读过程中临时保存的页面图片。</string>
