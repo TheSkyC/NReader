@@ -830,6 +830,7 @@
     <string name="tag_translation_online_failed">Tag-Sprachen konnten online nicht geprüft werden.</string>
     <string name="tag_translation_online_empty">Keine neuen Tag-Sprachen oder Updates verfügbar.</string>
     <string name="tag_translation_online_confirm">Dieses Sprachpaket herunterladen und installieren (%1$s)?</string>
+    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
     <string name="tag_translation_online_confirm_zh_hans">Dieses Sprachpaket herunterladen und installieren (%1$s)?\n\nDie Übersetzungen basieren auf der EhTagTranslation-Datenbank und den Beiträgen ihrer Community. TheSkyC hat sie zusammengestellt. Sofern nicht anders angegeben, steht die Quelle unter CC BY-NC-SA 3.0 China Mainland.\n\nQuelle und Namensnennung: %2$s\nLizenz: %3$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="settings_reader_snapshot_cache">Leseschnappschüsse</string>
