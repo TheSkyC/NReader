@@ -157,8 +157,10 @@ signing requirements.
 
 Both release APKs use ZIP-compressed DEX.
 
-R8 preserves the existing keep rules for NReader classes and uses the
-dependencies' consumer rules to retain library entry points.
+R8 can remove unused NReader code and optimize reachable code while retaining
+the names covered by the app keep rule. Android-generated and library consumer
+rules retain entry points such as manifest components, XML-inflated views,
+and WorkManager worker constructors.
 
 All variants filter Android resource locales to the languages NReader supports.
 When adding an interface translation, update `androidResources.localeFilters`

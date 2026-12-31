@@ -21,8 +21,8 @@
 #-renamesourcefileattribute SourceFile
 
 -ignorewarnings
-# Preserve NReader entry points and let library consumer rules guide shrinking.
--keep class com.theskyc.nreader.** {
+# Keep names of surviving app classes and members stable for existing data and entry points.
+-keep,allowshrinking,allowoptimization class com.theskyc.nreader.** {
     public private *;
 }
 # Release packaging excludes Bouncy Castle resources, so fail if its code becomes reachable.
