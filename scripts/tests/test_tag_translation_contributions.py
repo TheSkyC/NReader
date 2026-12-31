@@ -4,7 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.build_tag_translation_contributions import build_candidate, read_current_pack, read_translations
+from scripts.build_tag_translation_contributions import (
+    build_candidate, read_aliases, read_current_pack, read_translations, translation_csv, validate_alias_tables,
+)
 from scripts.build_tag_translation_pack import parse_pack
 from scripts.build_tag_translation_release import payload_name
 from scripts.tag_catalog import TagInfo
@@ -21,28 +23,31 @@ class TagTranslationContributionsTest(unittest.TestCase):
         }
 
     def read_rows(self, rows):
-        return read_translations(("tag,translation,id\n" + rows).encode(), self.catalog)
+        return read_translations(("id,type,original,translation\n" + rows).encode(), self.catalog)
 
     def test_table_accepts_names_quoted_fields_and_ids(self):
         translations = self.read_rows(
-            'category:manga,Manga,\ntag:sample,Sample,4\n"tag:name, variant","Name, variant"\n'
+            '1,category,manga,Manga\n4,tag,sample,Sample\n5,tag,"name, variant","Name, variant"\n'
         )
         self.assertEqual(translations, {1: "Manga", 4: "Sample", 5: "Name, variant"})
+        self.assertEqual(translations, read_translations(translation_csv(self.catalog, translations), self.catalog))
 
     def test_invalid_rows_show_line_and_reason(self):
         cases = {
-            "tag:sample,Sample,": "Ambiguous tag name",
-            "tag:sample,Sample,2": "Tag ID does not match",
-            "category:sample,Sample,3": "Tag type and original name are not in the catalog",
-            "category:manga, ,": "Translation text length outside limits",
-            "category:manga,Manga,\ncategory:manga,Comic,1": "Duplicate translation",
+            ",tag,sample,Sample": "Expected a positive decimal tag ID",
+            "99,tag,sample,Sample": "Tag ID 99 is not in the catalog",
+            "2,tag,sample,Sample": "Type or original name does not match",
+            "3,category,sample,Sample": "Type or original name does not match",
+            "1,category,manga, ": "Translation text length outside limits",
+            "1,category,manga,Manga\n1,category,manga,Comic": "Duplicate translation",
+            "1,category,manga": "Expected 4 columns",
         }
         for rows, message in cases.items():
             with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, f"CSV line [23]: {message}"):
                 self.read_rows(rows)
 
-    def test_candidate_adds_and_corrects_names_and_preserves_aliases(self):
-        base = {
+    def test_candidate_uses_only_table_entries(self):
+        current = {
             "locale": "zh-Hans",
             "revision": 3,
             "entries": [
@@ -51,50 +56,51 @@ class TagTranslationContributionsTest(unittest.TestCase):
                 {"id": 6, "name": "Retired tag", "aliases": []},
             ],
         }
-        translations = self.read_rows("category:manga,New name,\ntag:sample,Added name,4")
+        translations = self.read_rows("1,category,manga,New name\n4,tag,sample,Added name")
+        aliases = read_aliases(b"id,alias\n1,Alias\n", translations)
         pack = parse_pack(
-            build_candidate(self.catalog, translations, "zh-Hans", revision=4, base=base),
+            build_candidate(self.catalog, translations, "zh-Hans", aliases=aliases, current=current),
             set(self.catalog),
         )
         self.assertEqual(pack["revision"], 4)
         self.assertEqual(pack["entries"], [
             {"id": 1, "name": "New name", "aliases": ["Alias"]},
-            {"id": 2, "name": "Keep name", "aliases": []},
             {"id": 4, "name": "Added name", "aliases": []},
         ])
-        restored = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base), set(self.catalog))
-        self.assertEqual(restored["entries"], base["entries"][:2])
-        with self.assertRaisesRegex(ValueError, "higher than base revision"):
-            build_candidate(self.catalog, translations, "zh-Hans", revision=3, base=base)
+        with self.assertRaisesRegex(ValueError, "higher than current revision"):
+            build_candidate(self.catalog, translations, "zh-Hans", revision=3, current=current)
 
     def test_new_locale_starts_at_revision_one(self):
-        translations = self.read_rows("category:manga,Manga,")
+        translations = self.read_rows("1,category,manga,Manga")
         pack = parse_pack(build_candidate(self.catalog, translations, "fr"), set(self.catalog))
         self.assertEqual(pack["revision"], 1)
         self.assertEqual(pack["entries"], [{"id": 1, "name": "Manga", "aliases": []}])
 
-    def test_unchanged_base_keeps_revision_and_correction_increments_it(self):
-        base = {"locale": "zh-Hans", "revision": 3,
-                "entries": [{"id": 1, "name": "Old name", "aliases": ["Alias"]}]}
-        unchanged = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base), set(self.catalog))
-        corrected = parse_pack(build_candidate(self.catalog, {1: "New name"}, "zh-Hans", base=base), set(self.catalog))
-        self.assertEqual(3, unchanged["revision"])
-        self.assertEqual(4, corrected["revision"])
+    def test_unchanged_content_keeps_bytes_and_alias_change_advances_revision(self):
+        names = {1: "Manga"}
+        original = build_candidate(self.catalog, names, "zh-Hans", revision=3, aliases={1: ["Alias"]})
+        current = parse_pack(original, self.catalog)
+        unchanged = build_candidate(self.catalog, names, "zh-Hans", aliases={1: ["Alias"]}, current=current)
+        corrected = build_candidate(self.catalog, names, "zh-Hans", aliases={1: ["New alias"]}, current=current)
+        self.assertEqual(original, unchanged)
+        self.assertEqual(4, parse_pack(corrected, self.catalog)["revision"])
 
-    def test_removing_table_override_restores_source_base_and_advances_current_revision(self):
-        base = {"locale": "zh-Hans", "revision": 3,
-                "entries": [{"id": 1, "name": "Source name", "aliases": ["Alias"]}]}
-        current = parse_pack(build_candidate(self.catalog, {1: "Community name"}, "zh-Hans", base=base),
-                             set(self.catalog))
-        restored = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base, current=current),
-                              set(self.catalog))
-        unchanged = parse_pack(build_candidate(self.catalog, {}, "zh-Hans", base=base, current=restored),
-                               set(self.catalog))
+    def test_aliases_require_translations_and_keep_source_order(self):
+        names = {1: "Manga"}
+        self.assertEqual({1: ["Second", "First"]}, read_aliases(b"id,alias\n1,Second\n1,First\n", names))
+        with self.assertRaisesRegex(ValueError, "CSV line 2: Alias for tag ID 2 has no translation"):
+            read_aliases(b"id,alias\n2,Alias\n", names)
+        with self.assertRaisesRegex(ValueError, "CSV line 3: Duplicate normalized alias"):
+            read_aliases(b"id,alias\n1,Alias\n1,alias\n", names)
 
-        self.assertEqual(4, current["revision"])
-        self.assertEqual(5, restored["revision"])
-        self.assertEqual([{"id": 1, "name": "Source name", "aliases": ["Alias"]}], restored["entries"])
-        self.assertEqual(restored, unchanged)
+    def test_alias_files_must_match_locale_table_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            aliases = directory / "aliases"
+            aliases.mkdir()
+            (aliases / "ZH-HANS.csv").touch()
+            with self.assertRaisesRegex(ValueError, "no matching locale table: ZH-HANS.csv"):
+                validate_alias_tables(directory, [directory / "zh-Hans.csv"])
 
     def test_current_pack_uses_fixed_locale_path_and_checks_manifest_digest(self):
         pack_bytes = build_candidate(self.catalog, {1: "Manga"}, "fr")

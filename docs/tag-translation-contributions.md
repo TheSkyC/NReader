@@ -13,18 +13,19 @@ Name the file after its locale, such as `ja.csv` or `zh-Hant.csv`, and use
 this header:
 
 ```csv
-tag,translation,id
-category:manga,漫画,
+id,type,original,translation
+1,category,manga,漫画
 ```
 
-Enter the exact tag type and original name before the translation. The ID is
-optional unless multiple tags have the same type and name. In that case, the
-pull request check lists the matching IDs. Add one row per translation. You can
-start with a few rows; tags without a translation keep their canonical names.
+The row is illustrative. Copy the ID, type, and original name from the
+catalog. Keep one row per translated tag, using the ID to distinguish tags
+that share a name. Edit the existing row to change a translation. Tags
+without a row keep their original names.
 
-Use double quotes around fields that contain commas. Write a literal double
-quote as two double quotes. The table records translated display names. Existing
-aliases come from the locale's source pack.
+Save the table as UTF-8 CSV. Use double quotes around fields that contain
+commas, and write a literal double quote as two double quotes. Search aliases,
+if needed, go in `translations/tags/aliases/<locale>.csv` with the header
+`id,alias` and one alias per row. An alias needs a translation with the same ID.
 
 Open a pull request with a short summary. Say whether you wrote the translations
 or link to the source and its reuse terms. Do not include account details,
@@ -40,10 +41,10 @@ at revision 1. An unchanged translation keeps its revision. A failed workflow
 does not publish the candidate. See [tag feed maintenance](tag-feed-maintenance.md)
 for workflow status and recovery.
 
-Keep approved changes in the locale table so later builds retain them. Removing
-a row restores its source-pack name, or the canonical name when the source pack
-has no translation. Update a row if its original tag changes or leaves the
-catalog.
+The CSV files contain the complete maintained translations and aliases.
+Do not edit the generated feed JSON. To remove a translation, remove its
+row and any aliases for that ID. If an original name changes in the catalog,
+review the translation and update the row against the new catalog entry.
 
 The Simplified Chinese pack retains its
 [source attribution and reproduction notes](tag-translation-zh-Hans.md).

@@ -103,8 +103,7 @@ To reproduce it, use the source database at the commit identified above, add
 `--supplement scripts/zh_hans_supplement.json` to the source-builder command,
 and pass `--revision 3` to the pack builder.
 
-Revision 3 is the fixed base for the
-[community translation table](tag-translation-contributions.md#submit-translations).
+Revision 3 was the basis for the revision 4 additions described below.
 
 ## Revision 4
 
@@ -115,8 +114,7 @@ entries and 319 aliases of 86,651 catalog entries; 39,486 entries fall back to
 their canonical names. The 2,341,048-byte pack has SHA-256
 `58993c1bdac16b1d6cba6f56c9581a2d1d87cd9e38f05891186adde9255359ba`.
 
-The [maintained CSV table](../translations/tags/zh-Hans.csv) contains the
-revision 4 additions. The original desktop JSON was validated by ID, type, and
-canonical name before its new non-canonical translations were added to that
-table. The signed feed workflow publishes the built revision; do not edit the
-generated feed payload by hand.
+The [maintained translation table](../translations/tags/zh-Hans.csv) contains
+the complete current translations. Search aliases are kept in the
+[alias table](../translations/tags/aliases/zh-Hans.csv). The signed feed
+workflow generates the public JSON from these tables.

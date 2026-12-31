@@ -25,10 +25,12 @@ attribution notice and applicable license remain alongside the payloads.
    rerun against the latest `main`. Fix validation errors in source inputs;
    do not hand-edit generated manifests or payloads.
 
-The translation builder retains the current pack as its base, applies the
-merged CSV table, and keeps the locale revision when the resulting bytes are
-unchanged. A new locale starts at revision 1; a changed pack receives the next
-revision. Maintain one validated `translations/tags/<locale>.meta.json` file
+The builder reads the complete name table at `translations/tags/<locale>.csv`
+and the optional alias table at `translations/tags/aliases/<locale>.csv`.
+The current pack is only used to compare content and determine the next
+revision; it supplies no translation entries. A new locale starts at revision
+1, and a changed pack receives the next revision. Maintain one validated
+`translations/tags/<locale>.meta.json` file
 beside each published locale's CSV; the builder copies this source metadata into
 the signed manifest. A metadata-only correction updates the signed translation
 manifest but does not change payload bytes or revision. The catalog and all
@@ -49,11 +51,15 @@ python -m scripts.build_tag_catalog --catalog data/tags.json `
   --revision (Get-Content data/tagsVersion -Raw).Trim() --output .gradle/staged-catalog
 ```
 
-Build one candidate for every CSV with `scripts.build_tag_translation_contributions`
-using `--current-feed .gradle/staged-translations`, then pass all candidate files
-to `scripts.build_tag_translation_release`. Verify the pair:
+Build candidates in an empty directory and pass them to the release builder.
+Verify the staged feeds:
 
 ```powershell
+python -m scripts.build_tag_translation_contributions `
+  --current-feed .gradle/staged-translations --output-dir .gradle/tag-candidates
+python -m scripts.build_tag_translation_release `
+  (Get-ChildItem .gradle/tag-candidates -Filter *.json).FullName `
+  --output .gradle/staged-translations
 python -m scripts.verify_tag_feed --catalog-feed .gradle/staged-catalog `
   --translation-feed .gradle/staged-translations
 ```

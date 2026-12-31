@@ -88,16 +88,9 @@ jobs:
         run: |
           set -euo pipefail
           candidates="$RUNNER_TEMP/tag-translation-candidates"
-          mkdir -p "$candidates"
-          packs=()
-          for table in translations/tags/*.csv; do
-            locale="$(basename "$table" .csv)"
-            candidate="$candidates/$locale.json"
-            python -m scripts.build_tag_translation_contributions "$table" \
-              --catalog data/tags.json --current-feed "$TRANSLATION_FEED" --output "$candidate"
-            packs+=("$candidate")
-          done
-          python -m scripts.build_tag_translation_release "${packs[@]}" \
+          python -m scripts.build_tag_translation_contributions \
+            --current-feed "$TRANSLATION_FEED" --output-dir "$candidates"
+          python -m scripts.build_tag_translation_release "$candidates"/*.json \
             --catalog data/tags.json --output "$TRANSLATION_FEED"
 
       - name: Verify staged catalog and translation feeds
@@ -145,7 +138,7 @@ jobs:
               exit 0
             fi
             git fetch origin main
-            if ! git diff --quiet "$base" FETCH_HEAD -- data feed scripts .github/workflows/tag-feed.yml; then
+            if ! git diff --quiet "$base" FETCH_HEAD -- data feed scripts translations/tags .github/workflows/tag-feed.yml; then
               echo 'Feed inputs changed concurrently; rerun publication against main' >&2
               exit 1
             fi
