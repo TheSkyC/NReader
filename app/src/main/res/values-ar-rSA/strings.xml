@@ -830,6 +830,7 @@
     <string name="tag_translation_online_failed">تعذر التحقق من لغات الوسوم عبر الإنترنت.</string>
     <string name="tag_translation_online_empty">لا تتوفر لغات وسوم جديدة أو تحديثات.</string>
     <string name="tag_translation_online_confirm">هل تريد تنزيل حزمة اللغة هذه وتثبيتها (%1$s)؟</string>
+    <string name="tag_translation_online_confirm_with_attribution">Download and install this language pack (%1$s)?\n\nSources and licenses: %2$s</string>
     <string name="tag_translation_online_confirm_zh_hans">هل تريد تنزيل حزمة اللغة هذه وتثبيتها (%1$s)؟\n\nتستند الترجمات إلى قاعدة بيانات EhTagTranslation ومساهمات المشاركين فيها، وقد جمعها TheSkyC ونظّمها. يخضع المصدر لترخيص CC BY-NC-SA 3.0 China Mainland ما لم يُذكر خلاف ذلك.\n\nالمصدر ونسب العمل إلى أصحابه: %2$s\nالترخيص: %3$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="settings_reader_snapshot_cache">لقطات القارئ</string>
