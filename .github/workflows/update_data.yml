@@ -38,7 +38,7 @@ jobs:
         id: pull-request
         uses: peter-evans/create-pull-request@v8
         with:
-          commit-message: Update tags.json
+          commit-message: Update bundled tag catalog
           branch: ci/update-tags
           title: 'Update tags'
           body-path: ${{ runner.temp }}/tag-update-report.md

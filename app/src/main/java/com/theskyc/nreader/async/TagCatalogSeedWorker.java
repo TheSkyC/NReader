@@ -57,8 +57,8 @@ public final class TagCatalogSeedWorker extends Worker {
             revision = TagCatalog.readRevision(input);
         }
         if (!TagCatalog.needsBundled(database, revision)) return false;
-        try (InputStream input = assets.open(ASSET_DIRECTORY + "tags.json", AssetManager.ACCESS_STREAMING)) {
-            return TagCatalog.applyBundled(database, input, revision, TagCatalog.MIN_DIRECTORY_ROWS, cancelled);
+        try (InputStream input = assets.open(ASSET_DIRECTORY + "tags.bin", AssetManager.ACCESS_STREAMING)) {
+            return TagCatalog.applyBundledBinary(database, input, revision, TagCatalog.MIN_DIRECTORY_ROWS, cancelled);
         }
     }
 }

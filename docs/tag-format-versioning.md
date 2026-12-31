@@ -30,6 +30,24 @@ Version 1 translation packs are rejected because their Unicode behavior depended
 on the platform. This is a development-format transition, not a public-feed
 migration policy. Already installed translations retain their text and revision.
 
+## Offline seed encoding
+
+The `:app:generateTagSeed` task generates `tag-catalog/tags.bin` from
+`data/tags.json` and packages the existing `tagsVersion` alongside it. The
+binary begins with the four ASCII bytes `NCT1`, followed by an unsigned
+variable-length row count. Each row stores the positive delta from the
+previous tag ID (starting at zero), UTF-8 name byte length, name bytes,
+count, and one byte for the type. Variable-length integers use unsigned
+little-endian base-128 with the shortest encoding and a maximum value of
+2,147,483,647. The APK ZIP compresses the resulting asset.
+
+The seed uses the catalog's existing limits for size, row count, names,
+IDs, counts, and coverage of all seven types. Installation validates the
+header, strictly increasing IDs, UTF-8, and end of input before applying
+the rows in the catalog transaction. `NCT1` identifies the packaged encoding
+independently of the snapshot revision in `tagsVersion`. Remote feeds
+continue to use JSON.
+
 ## Change procedure
 
 When a format shape or field meaning must change:

@@ -16,9 +16,11 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.Assert.assertEquals;
@@ -176,6 +178,56 @@ public class TagCatalogTest {
         assertFalse(applyBundled("newer seed", 42));
         assertEquals("remote", Queries.TagTable.getTagById(1).getName());
         assertEquals(10, TagCatalog.installedRevision(database));
+    }
+
+    @Test public void compactSeedRejectsMalformedDataAndLeavesPriorRevisionUsable() throws IOException {
+        assertTrue(applyBundled("seed", 40));
+        byte[] valid = compactSeed(new byte[]{1}, new byte[]{'x'}, new byte[]{0}, 1);
+        byte[] unknownVersion = valid.clone();
+        unknownVersion[3] = '2';
+        for (byte[] invalid : new byte[][]{
+            unknownVersion,
+            Arrays.copyOf(valid, valid.length - 1),
+            Arrays.copyOf(valid, valid.length + 1),
+            compactSeed(new byte[]{0}, new byte[]{'x'}, new byte[]{0}, 1),
+            compactSeed(new byte[]{(byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, 7},
+                new byte[]{'x'}, new byte[]{0}, 1),
+            compactSeed(new byte[]{1}, new byte[]{(byte) 0xC0, (byte) 0x80}, new byte[]{0}, 1),
+            compactSeed(new byte[]{1}, new byte[]{'x'}, new byte[]{(byte) 0x80, 0}, 1),
+            compactSeed(new byte[]{1}, new byte[]{'x'}, new byte[]{0}, 8)
+        }) {
+            assertThrows(IOException.class, () -> applyCompact(invalid, 41, () -> false));
+            assertEquals("seed", Queries.TagTable.getTagById(1).getName());
+            assertEquals(40, TagCatalog.installedSeedRevision(database));
+        }
+        assertThrows(InterruptedIOException.class,
+            () -> applyCompact(valid, 41, () -> TagCatalog.installedSeedRevision(database) == 41));
+        assertEquals("seed", Queries.TagTable.getTagById(1).getName());
+        assertEquals(40, TagCatalog.installedSeedRevision(database));
+        assertTrue(applyCompact(valid, 41, () -> false));
+        assertEquals("x", Queries.TagTable.getTagById(1).getName());
+        assertEquals(41, TagCatalog.installedSeedRevision(database));
+        assertTrue(apply(snapshot("remote"), 10));
+        assertFalse(applyCompact(valid, 42, () -> false));
+        assertEquals("remote", Queries.TagTable.getTagById(1).getName());
+    }
+
+    private boolean applyCompact(byte[] bytes, int revision, BooleanSupplier cancelled) throws IOException {
+        return TagCatalog.applyBundledBinary(database, new ByteArrayInputStream(bytes), revision, 7, cancelled);
+    }
+
+    private static byte[] compactSeed(byte[] firstDelta, byte[] firstName, byte[] firstCount, int firstType) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.writeBytes(new byte[]{'N', 'C', 'T', '1', 7});
+        bytes.writeBytes(firstDelta);
+        bytes.write(firstName.length);
+        bytes.writeBytes(firstName);
+        bytes.writeBytes(firstCount);
+        bytes.write(firstType);
+        for (int type = 2; type <= 7; type++) {
+            bytes.writeBytes(new byte[]{1, 1, 'x', 0, (byte) type});
+        }
+        return bytes.toByteArray();
     }
 
     private boolean applyBundled(String name, int revision) throws IOException {

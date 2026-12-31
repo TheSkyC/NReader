@@ -2,11 +2,13 @@
 import com.android.build.api.artifact.ArtifactTransformationRequest
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
+import groovy.json.JsonSlurper
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.Provider
 import org.gradle.internal.extensions.stdlib.capitalized
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
+import java.io.OutputStream
 import java.net.URI
 import java.net.URISyntaxException
 import java.security.MessageDigest
@@ -33,6 +35,13 @@ val prepareTagUnicodeIcu = tasks.register<PrepareTagUnicodeIcu>("prepareTagUnico
     sourceFiles.from(tagUnicodeIcu)
     licenseFile.set(rootProject.layout.projectDirectory.file("third_party/icu/LICENSE"))
     outputFile.set(layout.buildDirectory.file("tag-unicode/icu4j.jar"))
+}
+
+val tagCatalogJson = rootProject.layout.projectDirectory.file("data/tags.json")
+val generateTagSeed = tasks.register<GenerateTagSeed>("generateTagSeed") {
+    catalogFile.set(tagCatalogJson)
+    revisionFile.set(rootProject.layout.projectDirectory.file("data/tagsVersion"))
+    outputDirectory.set(layout.buildDirectory.dir("generated/tag-seed"))
 }
 
 val keystorePropertiesFile: File = rootProject.file("keystore.properties")
@@ -222,6 +231,8 @@ android {
             it.forkEvery = if (reuseUnitTestJvm.get()) 0 else 1
             // Keep Robolectric from replacing the host security provider used by JSSE.
             it.systemProperty("robolectric.conscryptMode", "OFF")
+            it.systemProperty("nreader.tagCatalogJson", tagCatalogJson.asFile.absolutePath)
+            it.inputs.file(tagCatalogJson).withPathSensitivity(PathSensitivity.RELATIVE)
             if (useConservativeWindowsTestJit) it.jvmArgs(
                 "-XX:TieredStopAtLevel=3",
                 "-XX:ReservedCodeCacheSize=512m"
@@ -310,11 +321,7 @@ androidComponents {
             icuLicenseFile.set(rootProject.layout.projectDirectory.file("third_party/icu/LICENSE"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(copyLegalNotices, CopyLegalNotices::outputDirectory)
-        val copyTagCatalog = tasks.register<CopyTagCatalog>("copy${variant.name.capitalized()}TagCatalog") {
-            catalogFile.set(rootProject.layout.projectDirectory.file("data/tags.json"))
-            revisionFile.set(rootProject.layout.projectDirectory.file("data/tagsVersion"))
-        }
-        variant.sources.assets?.addGeneratedSourceDirectory(copyTagCatalog, CopyTagCatalog::outputDirectory)
+        variant.sources.assets?.addGeneratedSourceDirectory(generateTagSeed, GenerateTagSeed::outputDirectory)
         if (variant.buildType == "tagBenchmark") return@onVariants
 
         var suffix = if (variant.flavorName == "minApi26") "-minApi26" else "-minApi28"
@@ -616,18 +623,21 @@ abstract class OptimizeReleaseResourceNames : DefaultTask() {
     }
 }
 
-abstract class CopyTagCatalog : DefaultTask() {
+@CacheableTask
+abstract class GenerateTagSeed : DefaultTask() {
     @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
     abstract val catalogFile: RegularFileProperty
 
     @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
     abstract val revisionFile: RegularFileProperty
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    fun copy() {
+    fun generate() {
         val output = outputDirectory.dir("tag-catalog").get().asFile
         val catalog = catalogFile.get().asFile
         val revision = revisionFile.get().asFile
@@ -637,9 +647,60 @@ abstract class CopyTagCatalog : DefaultTask() {
         require(revisionText.matches(Regex("[1-9][0-9]*")) && revisionText.toIntOrNull() != null) {
             "Invalid bundled tag catalog revision"
         }
-        catalog.copyTo(output.resolve("tags.json"), overwrite = true)
+
+        val rows = catalog.bufferedReader(Charsets.UTF_8).use { JsonSlurper().parse(it) } as? List<*>
+            ?: error("Bundled tag catalog must be an array")
+        require(rows.size in 50_000..250_000) { "Bundled tag catalog row count is out of bounds" }
+        val tags = rows.map(::parseRow).sortedBy { it.id }
+        require(tags.zipWithNext().none { (first, second) -> first.id == second.id }) {
+            "Duplicate bundled tag ID"
+        }
+        require(tags.mapTo(mutableSetOf()) { it.type } == (1..7).toSet()) {
+            "Incomplete bundled tag catalog type coverage"
+        }
+
+        output.mkdirs()
+        output.resolve("tags.bin").outputStream().buffered().use { stream ->
+            stream.write("NCT1".toByteArray(Charsets.US_ASCII))
+            stream.writeVarint(tags.size)
+            var previousId = 0
+            for (tag in tags) {
+                val name = tag.name.toByteArray(Charsets.UTF_8)
+                stream.writeVarint(tag.id - previousId)
+                stream.writeVarint(name.size)
+                stream.write(name)
+                stream.writeVarint(tag.count)
+                stream.write(tag.type)
+                previousId = tag.id
+            }
+        }
         revision.copyTo(output.resolve("tagsVersion"), overwrite = true)
     }
+
+    private fun parseRow(value: Any?): TagRow {
+        require(value is List<*> && value.size == 4) { "Invalid bundled tag catalog row" }
+        val (id, name, count, type) = value
+        require(id is Int && id > 0 && count is Int && count >= 0 && type is Int && type in 1..7) {
+            "Invalid bundled tag catalog integer"
+        }
+        require(name is String && name.length <= 256 && name.any { it != ' ' }
+            && '"' !in name && '\\' !in name
+            && name.codePoints().noneMatch { Character.isISOControl(it) || it in 0xD800..0xDFFF }) {
+            "Invalid bundled tag name"
+        }
+        return TagRow(id, name, count, type)
+    }
+
+    private fun OutputStream.writeVarint(value: Int) {
+        var remaining = value
+        while (remaining >= 0x80) {
+            write((remaining and 0x7F) or 0x80)
+            remaining = remaining ushr 7
+        }
+        write(remaining)
+    }
+
+    private data class TagRow(val id: Int, val name: String, val count: Int, val type: Int)
 }
 
 abstract class CreateRenamedApk : DefaultTask() {

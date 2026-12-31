@@ -179,9 +179,9 @@ public class TagCatalogDeviceBenchmarkTest {
             revision = TagCatalog.readRevision(input);
         }
         long importMs;
-        try (InputStream input = context.getAssets().open("tag-catalog/tags.json")) {
+        try (InputStream input = context.getAssets().open("tag-catalog/tags.bin")) {
             long start = SystemClock.elapsedRealtime();
-            assertTrue(TagCatalog.applyBundled(database, input, revision,
+            assertTrue(TagCatalog.applyBundledBinary(database, input, revision,
                 TagCatalog.MIN_DIRECTORY_ROWS, () -> false));
             importMs = SystemClock.elapsedRealtime() - start;
         }

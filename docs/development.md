@@ -179,6 +179,10 @@ release key. The generated locale configuration resource is exempt because
 the app resolves it by name. This transform applies to APK artifacts. The
 release AAB remains on the standard bundle packaging path.
 
+Release APKs and bundles generate the offline tag seed from the canonical
+`data/tags.json`. The generator preserves every row and `tagsVersion`, and
+the Android decoder validates the compact encoding before installing it.
+
 ## Update and tag feeds
 
 `UPDATE_REPOSITORY` in [app/build.gradle.kts](../app/build.gradle.kts) identifies

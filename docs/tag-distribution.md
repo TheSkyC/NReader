@@ -8,6 +8,11 @@ not publish a runtime feed. Release builds use the signed NReader catalog feed
 by default. Debug builds use the same signed NReader catalog feed unless a
 different source is explicitly configured.
 
+Release builds generate a compact offline seed from the canonical
+`data/tags.json` and package it with `data/tagsVersion`. The seed generator
+is part of the Gradle asset task, so catalog and revision changes are packaged
+together without a checked-in derived binary.
+
 The scheduled collection PR includes a per-type summary of observed rows,
 retained IDs missing from the latest API crawl, additions, renames, and count
 changes. Missing IDs remain in `data/tags.json`; they are reported for review

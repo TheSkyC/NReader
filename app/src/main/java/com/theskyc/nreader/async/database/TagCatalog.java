@@ -12,6 +12,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.utility.JsonStringGuard;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -20,6 +21,9 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,6 +40,7 @@ public final class TagCatalog {
     private static final String PUBLISHED = TagCatalogManifest.SOURCE;
     private static final int MAX_ROWS = 250_000;
     private static final int MAX_NAME_LENGTH = 256;
+    private static final int MAX_NAME_BYTES = MAX_NAME_LENGTH * 3;
     private static final int STAGE_BATCH_SIZE = 128;
     private static final String STAGE = "temp.TagCatalogStage";
     private static final MutableLiveData<Void> CHANGES = new MutableLiveData<>();
@@ -107,26 +112,33 @@ public final class TagCatalog {
 
     public static boolean applyBundled(SQLiteDatabase database, InputStream source, int revision,
                                        int minimumRows, BooleanSupplier cancelled) throws IOException {
-        return apply(database, source, revision, minimumRows, cancelled, BUNDLED);
+        return apply(database, source, revision, minimumRows, cancelled, BUNDLED, false);
+    }
+
+    public static boolean applyBundledBinary(SQLiteDatabase database, InputStream source, int revision,
+                                             int minimumRows, BooleanSupplier cancelled) throws IOException {
+        return apply(database, source, revision, minimumRows, cancelled, BUNDLED, true);
     }
 
     public static boolean apply(SQLiteDatabase database, InputStream source, int revision,
                                 int minimumRows, BooleanSupplier cancelled) throws IOException {
-        return apply(database, source, revision, minimumRows, cancelled, UPSTREAM);
+        return apply(database, source, revision, minimumRows, cancelled, UPSTREAM, false);
     }
 
     static boolean applyPublished(SQLiteDatabase database, InputStream source, int revision,
                                   int minimumRows, BooleanSupplier cancelled) throws IOException {
-        return apply(database, source, revision, minimumRows, cancelled, PUBLISHED);
+        return apply(database, source, revision, minimumRows, cancelled, PUBLISHED, false);
     }
 
     private static boolean apply(SQLiteDatabase database, InputStream source, int revision,
-                                 int minimumRows, BooleanSupplier cancelled, String dataset) throws IOException {
+                                 int minimumRows, BooleanSupplier cancelled, String dataset,
+                                 boolean compact) throws IOException {
         if (revision < 1 || minimumRows < 1 || minimumRows > MAX_ROWS) {
             throw new IllegalArgumentException("Invalid tag catalog revision or row limit");
         }
         if (!canApply(database, dataset, revision)) return false;
-        StagedRows rows = readStage(source, minimumRows, cancelled);
+        StagedRows rows = compact ? readCompactStage(source, minimumRows, cancelled)
+            : readStage(source, minimumRows, cancelled);
         checkCancelled(cancelled);
         database.beginTransactionNonExclusive();
         try {
@@ -209,6 +221,68 @@ public final class TagCatalog {
         return stage;
     }
 
+    private static StagedRows readCompactStage(InputStream source, int minimumRows,
+                                               BooleanSupplier cancelled) throws IOException {
+        DataInputStream input = new DataInputStream(new BufferedInputStream(new CatalogInput(source, cancelled)));
+        if (input.readInt() != 0x4E435431) { // NCT1
+            throw new IOException("Invalid compact tag catalog header");
+        }
+        int rows = readVarInt(input, MAX_ROWS);
+        if (rows < minimumRows) throw new IOException("Incomplete tag catalog");
+        StagedRows stage = new StagedRows();
+        int typeMask = 0;
+        int previousId = 0;
+        byte[] nameBytes = new byte[MAX_NAME_BYTES];
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
+        for (int row = 0; row < rows; row++) {
+            checkCancelled(cancelled);
+            int delta = readVarInt(input, Integer.MAX_VALUE);
+            int nameLength = readVarInt(input, MAX_NAME_BYTES);
+            if (delta == 0 || nameLength == 0) throw new IOException("Invalid compact tag catalog row");
+            long nextId = (long) previousId + delta;
+            if (nextId > Integer.MAX_VALUE) throw new IOException("Tag catalog ID out of range");
+            input.readFully(nameBytes, 0, nameLength);
+            String name = decodeName(decoder, nameBytes, nameLength);
+            int count = readVarInt(input, Integer.MAX_VALUE);
+            int type = input.readUnsignedByte();
+            if (type < 1 || type >= TagType.values.length) throw new IOException("Tag catalog type out of range");
+            typeMask |= 1 << type;
+            previousId = (int) nextId;
+            stage.add(previousId, name, count, type);
+        }
+        if (input.read() != -1 || typeMask != (1 << TagType.values.length) - 2) {
+            throw new IOException("Incomplete tag catalog");
+        }
+        stage.finishBatch();
+        return stage;
+    }
+
+    private static int readVarInt(DataInputStream input, int maximum) throws IOException {
+        int value = 0;
+        for (int shift = 0; shift <= 28; shift += 7) {
+            int next = input.readUnsignedByte();
+            if (shift == 28 && next > 7) throw new IOException("Invalid compact tag catalog integer");
+            value |= (next & 0x7F) << shift;
+            if ((next & 0x80) == 0) {
+                if ((shift > 0 && next == 0) || value > maximum) {
+                    throw new IOException("Compact tag catalog integer out of range");
+                }
+                return value;
+            }
+        }
+        throw new IOException("Invalid compact tag catalog integer");
+    }
+
+    private static String decodeName(CharsetDecoder decoder, byte[] bytes, int length) throws IOException {
+        try {
+            String name = decoder.decode(ByteBuffer.wrap(bytes, 0, length)).toString();
+            if (!isCanonicalName(name)) throw new IOException("Invalid tag name");
+            return name;
+        } catch (CharacterCodingException error) {
+            throw new IOException("Invalid compact tag catalog name", error);
+        }
+    }
+
     /** Keeps validated names packed as UTF-8; no row objects are retained during parsing. */
     private static final class StagedRows {
         private final List<byte[]> batches = new ArrayList<>();
@@ -236,7 +310,7 @@ public final class TagCatalog {
             // Keep the statement below SQLite's variable limit on older Android releases.
             try (SQLiteStatement fullBatch = compileInsert(database, STAGE_BATCH_SIZE)) {
                 int remaining = count;
-                byte[] name = new byte[MAX_NAME_LENGTH * 3];
+                byte[] name = new byte[MAX_NAME_BYTES];
                 for (byte[] bytes : batches) {
                     checkCancelled(cancelled);
                     int rows = Math.min(remaining, STAGE_BATCH_SIZE);
