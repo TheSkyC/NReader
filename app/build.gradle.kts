@@ -91,11 +91,10 @@ val configuredTagCatalogManifestUrl = providers.gradleProperty("nreaderTagCatalo
 val tagCatalogManifestUrl = configuredTagCatalogManifestUrl
     ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/catalog/manifest.json"
 val debugTagCatalogManifestUrl = configuredTagCatalogManifestUrl ?: tagCatalogManifestUrl
-val configuredTagTranslationManifestUrl = providers.gradleProperty("nreaderTagTranslationManifestUrl").orNull
-val tagTranslationManifestUrl = configuredTagTranslationManifestUrl
-    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json"
-val debugTagTranslationManifestUrl = configuredTagTranslationManifestUrl
-    ?: "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json"
+val officialTagTranslationManifestUrl = "https://raw.githubusercontent.com/TheSkyC/NReader/main/feed/translations/manifest.json"
+val tagTranslationManifestUrl = providers.gradleProperty("nreaderTagTranslationManifestUrl").orNull
+    ?: officialTagTranslationManifestUrl
+val debugTagTranslationManifestUrl = tagTranslationManifestUrl
 // Avoid the observed Windows Java 21 C2 crash in Robolectric test workers.
 val useConservativeWindowsTestJit = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
     && JavaVersion.current().majorVersion == "21"
@@ -165,6 +164,7 @@ android {
         buildConfigField("int", "PROXY_TEST_STATUS", "$proxyTestStatus")
         buildConfigField("String", "TAG_CATALOG_MANIFEST_URL", "\"$tagCatalogManifestUrlConfig\"")
         buildConfigField("String", "TAG_TRANSLATION_MANIFEST_URL", "\"$tagTranslationManifestUrlConfig\"")
+        buildConfigField("String", "OFFICIAL_TAG_TRANSLATION_MANIFEST_URL", "\"$officialTagTranslationManifestUrl\"")
         // Format: MmPPbb
         // M: Major, m: minor, P: Patch, b: build
         versionCode = computedVersionCode

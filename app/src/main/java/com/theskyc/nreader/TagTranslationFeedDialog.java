@@ -96,12 +96,19 @@ final class TagTranslationFeedDialog {
     private void confirmDownload(TagTranslationFeed feed, TagTranslationManifest.Pack pack) {
         String label = packLabel(pack);
         String size = Formatter.formatShortFileSize(activity, pack.sizeBytes);
-        boolean knownPack = isPublishedZhHansPack(pack);
-        String message = knownPack
-            ? activity.getString(R.string.tag_translation_online_confirm_zh_hans, size,
-                activity.getString(R.string.tag_translation_zh_hans_source_url),
-                activity.getString(R.string.tag_translation_zh_hans_license_url))
-            : activity.getString(R.string.tag_translation_online_confirm, size);
+        boolean publishedZhHans = isPublishedZhHansPack(pack);
+        boolean officialFeed = feed.isOfficialSource();
+        String message;
+        if (publishedZhHans) {
+            message = activity.getString(R.string.tag_translation_online_confirm_zh_hans, size,
+                activity.getString(R.string.tag_translation_feed_notice_url),
+                activity.getString(R.string.tag_translation_zh_hans_license_url));
+        } else if (officialFeed) {
+            message = activity.getString(R.string.tag_translation_online_confirm_with_attribution, size,
+                activity.getString(R.string.tag_translation_feed_notice_url));
+        } else {
+            message = activity.getString(R.string.tag_translation_online_confirm, size);
+        }
         AlertDialog confirmation = show(new MaterialAlertDialogBuilder(activity)
             .setTitle(label)
             .setMessage(message)
@@ -112,7 +119,7 @@ final class TagTranslationFeedDialog {
                 applied -> showFeedback(applied ? R.string.tag_translation_installed : R.string.tag_translation_not_newer,
                     applied ? FeedbackMessage.Category.SUCCESS : FeedbackMessage.Category.NEUTRAL,
                     "translation-install", 4000), this::showInstallFailure)));
-        if (knownPack) {
+        if (publishedZhHans || officialFeed) {
             TextView text = confirmation.findViewById(android.R.id.message);
             if (text != null) Linkify.addLinks(text, Linkify.WEB_URLS);
         }

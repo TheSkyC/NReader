@@ -56,7 +56,7 @@ cannot silently hand off the request to another origin or account context.
 
 ## Enabling the Settings action
 
-Debug and release builds default to the signed `zh-Hans` feed published by
+Debug and release builds default to the signed translation feed published by
 the release workflow. Other build types default to an empty URL. Set the Gradle
 property `nreaderTagTranslationManifestUrl` to override the URL or set it to an empty
 value to disable the feed. Unsigned manifests are rejected. When configured, users can
@@ -91,6 +91,12 @@ from a locale or revision alone, since another source can use the same values.
 After export, a confirmation explains that the pack does not embed attribution
 or license information; the user must obtain the relevant
 information from its source.
+
+The Japanese (`ja`) pack is distributed under CC BY-NC-SA 4.0 International.
+Maintain corrections in [the Japanese table](../translations/tags/ja.csv). The
+[feed notice](../feed/translations/README.md#japanese-ja) records the source,
+initial coverage, and license. Packs from the official feed have a shared
+sources and licenses link in the online installation confirmation.
 
 Catalog and translation manifests are independent. When a new translation
 references IDs added to a catalog, publish and verify the catalog first, then

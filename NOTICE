@@ -30,9 +30,14 @@ Modifications by TheSkyC in 2026:
 - Define Git line-ending normalization and binary-file attributes.
 
 Modified source and configuration files carry a NReader modification notice.
-NReader modifications are licensed under Apache License 2.0, as is NClientV3.
+NReader source code modifications are licensed under Apache License 2.0, as is NClientV3.
 See LICENSE for the full terms. Third-party libraries retain their own licenses.
 This NOTICE is informational and does not alter any license terms.
+
+The NReader Japanese tag translation pack (TheSkyC and contributors) is
+distributed under CC BY-NC-SA 4.0 International. For attribution and scope, see
+https://github.com/TheSkyC/NReader/blob/main/feed/translations/README.md#japanese-ja
+License: https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 NReader includes ICU4J 77.1 and a reduced set of its Unicode data files.
 The ICU license and third-party notices are in third_party/icu/LICENSE and

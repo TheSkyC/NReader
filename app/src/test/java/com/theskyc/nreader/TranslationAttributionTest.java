@@ -59,6 +59,28 @@ public class TranslationAttributionTest {
                 AlertDialog dialog = showConfirmation(activity, feed, other);
                 String text = ((TextView) dialog.findViewById(android.R.id.message)).getText().toString();
                 assertFalse(text.contains("EhTagTranslation"));
+                assertFalse(text.contains("Sources and licenses"));
+                dialog.dismiss();
+            }
+        }
+    }
+
+    @Test public void officialFeedLinksToLicensesForAnyLocaleOrRevision() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        try (ActivityController<SettingsActivity> controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            TagTranslationFeed feed = new TagTranslationFeed(app, BuildConfig.OFFICIAL_TAG_TRANSLATION_MANIFEST_URL);
+            for (TagTranslationManifest.Pack pack : new TagTranslationManifest.Pack[]{
+                descriptor("ja", 1, "0".repeat(64)), descriptor("ja", 2, "1".repeat(64)),
+                descriptor("zh-Hant", 1, "2".repeat(64))
+            }) {
+                AlertDialog dialog = showConfirmation(controller.get(), feed, pack);
+                CharSequence message = ((TextView) dialog.findViewById(android.R.id.message)).getText();
+                assertTrue(message.toString().contains("Sources and licenses"));
+                URLSpan[] links = ((Spanned) message).getSpans(0, message.length(), URLSpan.class);
+                assertEquals(1, links.length);
+                assertEquals("https://github.com/TheSkyC/NReader/blob/main/feed/translations/README.md",
+                    links[0].getURL());
                 dialog.dismiss();
             }
         }

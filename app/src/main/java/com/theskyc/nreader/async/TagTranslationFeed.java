@@ -3,6 +3,7 @@ package com.theskyc.nreader.async;
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 
+import com.theskyc.nreader.BuildConfig;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
 import com.theskyc.nreader.async.database.TagTranslationManifest;
 import com.theskyc.nreader.utility.LogUtility;
@@ -48,6 +49,10 @@ public final class TagTranslationFeed {
         this.manifestUrl = TagTranslationManifest.manifestUrl(manifestUrl);
         this.manifestKey = manifestKey;
         this.download = client == null ? new TagFeedDownload(() -> cancelled) : new TagFeedDownload(client, () -> cancelled);
+    }
+
+    public boolean isOfficialSource() {
+        return manifestUrl.toString().equals(BuildConfig.OFFICIAL_TAG_TRANSLATION_MANIFEST_URL);
     }
 
     public synchronized TagTranslationManifest readManifest() throws IOException {

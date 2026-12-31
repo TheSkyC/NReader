@@ -47,4 +47,6 @@ catalog.
 
 The Simplified Chinese pack retains its
 [source attribution and reproduction notes](tag-translation-zh-Hans.md).
+Submit Japanese translations that can be shared under the
+[Japanese pack's CC BY-NC-SA 4.0 International terms](../feed/translations/README.md#japanese-ja).
 Credit other translation sources and follow their reuse terms.

@@ -690,6 +690,7 @@
     <string name="tag_translation_online_failed">Не удалось проверить языки тегов в сети.</string>
     <string name="tag_translation_online_empty">Новых языков тегов и обновлений нет.</string>
     <string name="tag_translation_online_confirm">Скачать и установить этот языковой пакет (%1$s)?</string>
+    <string name="tag_translation_online_confirm_with_attribution">Скачать и установить этот языковой пакет (%1$s)?\n\nИсточники и лицензии: %2$s</string>
     <string name="tag_translation_online_confirm_zh_hans">Скачать и установить этот языковой пакет (%1$s)?\n\nTheSkyC собрал переводы на основе базы данных EhTagTranslation и работы её участников. Если не указано иное, исходные материалы распространяются по лицензии CC BY-NC-SA 3.0 China Mainland.\n\nИсточник и авторство: %2$s\nЛицензия: %3$s</string>
     <string name="tag_translation_display_pair">%1$s (%2$s)</string>
     <string name="local_tag_rule_save_error">Не удалось сохранить локальные правила тегов. Попробуйте ещё раз.</string>

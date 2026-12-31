@@ -37,6 +37,23 @@ byte mismatches. First-install replay remains possible. See the
 [distribution contract](../../docs/tag-translation-distribution.md) and
 [signed feed contract](../../docs/tag-feed-signatures.md) for details.
 
+## Japanese (`ja`)
+
+TheSkyC maintains the NReader Japanese tag translation pack. The
+[Japanese table](../../translations/tags/ja.csv) starts with 30,062 entries
+matched to catalog revision 45 by tag ID, type, and canonical name. It omits
+exact, case-sensitive matches to canonical names. Unlisted tags use their
+canonical names.
+
+The Japanese translations and their compilation in the source table and
+published pack are licensed under [CC BY-NC-SA 4.0 International][ja-license]
+to the extent NReader can license those rights. When sharing the translations,
+credit the NReader Japanese tag translation pack (TheSkyC and contributors),
+link to this notice and the license, and indicate changes. Canonical tag
+metadata, application code, and other language packs have their own terms.
+
+[ja-license]: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
 ## Contribute translations
 
 Use the [tag translation guide](../../docs/tag-translation-contributions.md) to
