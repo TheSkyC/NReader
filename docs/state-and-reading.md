@@ -278,6 +278,10 @@ the attempt budget as if an unfinished reservation had been returned.
 - Gallery details, page previews, and comments are separate tabs. The details
   reading action opens the paged reader directly. The preview retains the
   existing single-column continuous reading mode and its offset restoration.
+- Cached gallery details display the tags in the order saved by the last
+  successful detail refresh. Older cached details use the local tag counts,
+  highest first, with tag ID breaking ties until an online refresh saves the
+  order.
 - Horizontal gestures drag between adjacent tabs and settle on release. A touch
   during settling holds the tabs and indicator in place. Dragging continues from
   that position, and a tap resumes the interrupted animation. Nested horizontal
@@ -415,6 +419,9 @@ Database version 41 adds the optional page total to existing history rows.
 Backups keep the existing History column names and carry known totals in an
 optional HistoryPageTotals section. Older importers can skip that section
 while restoring History. Backups without the section restore unknown totals.
+
+Database version 43 adds an optional tag order to cached gallery details.
+Portable backups keep the existing Gallery columns and tag references.
 
 Upgrading version 13 preserves favorites, history, downloads, bookmarks, tags
 and custom statuses. Older supported migrations still run in order. Initialization

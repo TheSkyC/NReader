@@ -121,6 +121,13 @@ public class Exporter {
     }
 
     private static Cursor exportRows(SQLiteDatabase db, String table) throws IOException {
+        if (Queries.GalleryTable.TABLE_NAME.equals(table)) {
+            return db.query(table, new String[]{Queries.GalleryTable.IDGALLERY, Queries.GalleryTable.TITLE_ENG,
+                Queries.GalleryTable.TITLE_JP, Queries.GalleryTable.TITLE_PRETTY, Queries.GalleryTable.FAVORITE_COUNT,
+                Queries.GalleryTable.MEDIAID, Queries.GalleryTable.PAGES, Queries.GalleryTable.UPLOAD,
+                Queries.GalleryTable.MAX_WIDTH, Queries.GalleryTable.MAX_HEIGHT, Queries.GalleryTable.MIN_WIDTH,
+                Queries.GalleryTable.MIN_HEIGHT}, null, null, null, null, null);
+        }
         if (Queries.HistoryTable.TABLE_NAME.equals(table)) {
             return db.query(table, new String[]{"id", "mediaId", "title", "thumbType", "time", "tags"},
                 null, null, null, null, null);

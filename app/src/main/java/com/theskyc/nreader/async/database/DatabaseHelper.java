@@ -26,7 +26,7 @@ import java.util.List;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     static final String DATABASE_NAME = "Entries.db";
-    static final int DATABASE_VERSION = 42;
+    static final int DATABASE_VERSION = 43;
     private final Context context;
 
     public DatabaseHelper(Context context1) {
@@ -144,6 +144,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
         if (oldVersion <= 17) db.execSQL(Queries.ReaderBookmarkTable.CREATE_TABLE);
         if (oldVersion <= 19) TagCatalog.upgradeState(db);
+        if (oldVersion < 43 && newVersion >= 43
+            && !hasColumn(db, Queries.GalleryTable.TABLE_NAME, Queries.GalleryTable.DETAIL_TAG_IDS)) {
+            db.execSQL("ALTER TABLE " + Queries.GalleryTable.TABLE_NAME
+                + " ADD COLUMN " + Queries.GalleryTable.DETAIL_TAG_IDS + " TEXT");
+        }
 
     }
 

@@ -742,7 +742,8 @@ public class DatabaseMigrationTest {
             database.execSQL("ALTER TABLE Tags ADD COLUMN online INTEGER NOT NULL DEFAULT 0");
             database.execSQL("INSERT INTO Tags (idTag, name, type, count, status, online)"
                 + " VALUES (132, 'saved', 3, 50, 2, 1), (133, 'blocked', 3, 40, 0, 1)");
-            database.execSQL("INSERT INTO Gallery VALUES (100, 'fixture', '', '', 0, 1, '', 0, 0, 0, 0, 0)");
+            database.execSQL("INSERT INTO Gallery (idGallery,title_eng,title_jp,title_pretty,favorite_count,"
+                + "mediaId,pages,upload,maxW,maxH,minW,minH) VALUES (100, 'fixture', '', '', 0, 1, '', 0, 0, 0, 0, 0)");
             Queries.FavoriteTable.insert(100);
             database.execSQL("INSERT INTO GalleryTags (id_gallery, id_tag) VALUES (100, 132)");
             database.execSQL("INSERT INTO TagCatalogState (source, revision) VALUES ('bundled', 43)");
@@ -823,7 +824,10 @@ public class DatabaseMigrationTest {
         Context context = RuntimeEnvironment.getApplication();
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME);
         try (SQLiteDatabase legacy = context.openOrCreateDatabase(DatabaseHelper.DATABASE_NAME, 0, null)) {
-            legacy.execSQL(Queries.GalleryTable.CREATE_TABLE);
+            legacy.execSQL("CREATE TABLE Gallery (idGallery INT NOT NULL PRIMARY KEY,"
+                + " title_eng TEXT NOT NULL, title_jp TEXT NOT NULL, title_pretty TEXT NOT NULL,"
+                + " favorite_count INT NOT NULL, mediaId INT NOT NULL, pages TEXT NOT NULL, upload UNSIGNED BIG INT NOT NULL,"
+                + " maxW INT NOT NULL, maxH INT NOT NULL, minW INT NOT NULL, minH INT NOT NULL)");
             legacy.execSQL(Queries.TagTable.CREATE_TABLE);
             legacy.execSQL(Queries.GalleryBridgeTable.CREATE_TABLE);
             legacy.execSQL(Queries.BookmarkTable.CREATE_TABLE);
@@ -846,6 +850,7 @@ public class DatabaseMigrationTest {
         try (DatabaseHelper helper = new DatabaseHelper(context)) {
             SQLiteDatabase database = helper.getWritableDatabase();
             assertEquals(DatabaseHelper.DATABASE_VERSION, database.getVersion());
+            assertEquals(1, scalar(database, "SELECT COUNT(*) FROM Gallery WHERE idGallery=123 AND detail_tag_ids IS NULL"));
             assertEquals(7, scalar(database, "SELECT page FROM Resume WHERE id_gallery=123"));
             assertEquals(99, scalar(database, "SELECT time FROM Favorite WHERE id_gallery=123"));
             assertEquals(12345, scalar(database, "SELECT color FROM Status WHERE name='Custom'"));

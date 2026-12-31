@@ -36,12 +36,15 @@ import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagV2;
 import com.theskyc.nreader.utility.LogUtility;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -102,6 +105,7 @@ public class Queries {
         public static final String MAX_HEIGHT = "maxH";
         public static final String MIN_WIDTH = "minW";
         public static final String MIN_HEIGHT = "minH";
+        static final String DETAIL_TAG_IDS = "detail_tag_ids";
         static final String CREATE_TABLE = "CREATE TABLE IF NOT EXISTS `Gallery` ( " +
             "`idGallery`      INT               NOT NULL PRIMARY KEY , " +
             "`title_eng`      TINYTEXT          NOT NULL, " +
@@ -114,7 +118,8 @@ public class Queries {
             "`maxW`           INT               NOT NULL," +
             "`maxH`           INT               NOT NULL," +
             "`minW`           INT               NOT NULL," +
-            "`minH`           INT               NOT NULL" +
+            "`minH`           INT               NOT NULL, " +
+            DETAIL_TAG_IDS + " TEXT" +
             ");";
 
         static void clearGalleries() {
@@ -163,7 +168,7 @@ public class Queries {
                 String path = cursor.getString(cursor.getColumnIndexOrThrow(PAGES));
                 if (path == null || !(path.startsWith("partial-v1;") || (path.contains(";") && path.contains("/"))))
                     return null;
-                return cursorToGallery(context, cursor);
+                return new Gallery(context, cursor, GalleryBridgeTable.getTagsForGallery(id));
             }
         }
 
@@ -188,6 +193,27 @@ public class Queries {
                 }
                 return cursorToGallery(context, cursor);
             }
+        }
+
+        private static TagList cachedDetailTags(int id, @Nullable String detailTagIds) {
+            TagList linkedTags = GalleryBridgeTable.getTagsForGallery(id);
+            if (detailTagIds != null) {
+                try {
+                    JSONArray ids = new JSONArray(detailTagIds);
+                    Map<Integer, Tag> tagsById = new HashMap<>();
+                    for (Tag tag : linkedTags.getAllTagsList()) tagsById.put(tag.getId(), tag);
+                    TagList orderedTags = new TagList();
+                    for (int index = 0; index < ids.length(); index++) {
+                        Tag tag = tagsById.remove(ids.getInt(index));
+                        if (tag != null) orderedTags.addTag(tag);
+                    }
+                    return orderedTags;
+                } catch (JSONException error) {
+                    LogUtility.w("Unable to read cached gallery tag order", error);
+                }
+            }
+            linkedTags.sort(Comparator.comparingInt(Tag::getCount).reversed().thenComparingInt(Tag::getId));
+            return linkedTags;
         }
 
         /**
@@ -229,7 +255,7 @@ public class Queries {
         }
 
         public static void insert(GenericGallery gallery) {
-            ContentValues values = new ContentValues(12);
+            ContentValues values = new ContentValues(13);
             GalleryData data = gallery.getGalleryData();
             if (data.isIncomplete()) return;
             values.put(IDGALLERY, gallery.getId());
@@ -244,6 +270,13 @@ public class Queries {
             values.put(MAX_HEIGHT, gallery.getMaxSize().getHeight());
             values.put(MIN_WIDTH, gallery.getMinSize().getWidth());
             values.put(MIN_HEIGHT, gallery.getMinSize().getHeight());
+            if (gallery instanceof Gallery && data.hasTagMetadata()) {
+                JSONArray ids = new JSONArray();
+                for (Tag tag : data.getTags().getAllTagsList()) {
+                    if (TagTable.canLinkToGallery(tag)) ids.put(tag.getId());
+                }
+                values.put(DETAIL_TAG_IDS, ids.toString());
+            }
             db.beginTransaction();
             try {
                 if (db.insertWithOnConflict(TABLE_NAME, null, values, SQLiteDatabase.CONFLICT_IGNORE) == -1
@@ -307,7 +340,10 @@ public class Queries {
          * Convert a row of a cursor to a {@link Gallery}
          */
         public static Gallery cursorToGallery(Context context, Cursor cursor) {
-            return new Gallery(context, cursor, GalleryBridgeTable.getTagsForGallery(cursor.getInt(getColumnFromName(cursor, IDGALLERY))));
+            int id = cursor.getInt(getColumnFromName(cursor, IDGALLERY));
+            int detailTagColumn = cursor.getColumnIndex(DETAIL_TAG_IDS);
+            String detailTagIds = detailTagColumn >= 0 ? cursor.getString(detailTagColumn) : null;
+            return new Gallery(context, cursor, cachedDetailTags(id, detailTagIds));
         }
 
         /**
@@ -882,10 +918,14 @@ public class Queries {
         private static void insertTagsForGallery(int id, @Nullable TagList tags) {
             if (tags == null) return;
             for (Tag tag : tags.getAllTagsList()) {
-                if (tag.getId() <= 0 || tag.getType() == null || !TagCatalog.isCanonicalName(tag.getName())) continue;
+                if (!canLinkToGallery(tag)) continue;
                 TagTable.insert(tag);
                 GalleryBridgeTable.insert(id, tag.getId());
             }
+        }
+
+        private static boolean canLinkToGallery(Tag tag) {
+            return tag.getId() > 0 && tag.getType() != null && TagCatalog.isCanonicalName(tag.getName());
         }
     }
 

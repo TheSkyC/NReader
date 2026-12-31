@@ -9,8 +9,11 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.settings.Global;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -18,6 +21,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import okhttp3.ResponseBody;
 
@@ -67,6 +72,69 @@ public class GalleryCachedDetailTest {
                 assertEquals(1, cursor.getInt(3));
             }
         }
+    }
+
+    @Test public void cachedGalleryKeepsRefreshedTagOrderAndMembership() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            Global.initFromShared(context);
+            Gallery first = networkDetail(context, new int[][]{{71, 30}, {73, 20}, {72, 10}});
+            Queries.GalleryTable.insert(first);
+            assertEquals(List.of(71, 73, 72), cachedTagIds(context));
+
+            database.execSQL("UPDATE Tags SET count = 99 WHERE idTag = 72");
+            assertEquals(List.of(71, 73, 72), cachedTagIds(context));
+
+            Gallery refreshed = networkDetail(context, new int[][]{{72, 10}, {74, 40}, {73, 40}});
+            Queries.GalleryTable.insert(refreshed);
+            assertEquals(List.of(74, 73, 72), tagIds(refreshed));
+            assertEquals(tagIds(refreshed), cachedTagIds(context));
+            assertEquals(tagIds(refreshed), tagIds(Queries.GalleryTable.galleryFromId(context, 117)));
+
+            Gallery empty = networkDetail(context, new int[0][]);
+            Queries.GalleryTable.insert(empty);
+            assertEquals(List.of(), cachedTagIds(context));
+        }
+    }
+
+    @Test public void legacyCachedGallerySortsTagsByLocalCountAndId() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        context.deleteDatabase("Entries.db");
+        try (DatabaseHelper helper = new DatabaseHelper(context)) {
+            SQLiteDatabase database = helper.getWritableDatabase();
+            Global.initFromShared(context);
+            JSONObject response = new JSONObject(detail(77));
+            response.remove("tags");
+            Queries.GalleryTable.insert(new Gallery(context, response.toString(), null, false));
+            Gallery detail = networkDetail(context, new int[][]{{73, 60}, {72, 60}, {71, 30}});
+            for (Tag tag : detail.getTags().getAllTagsList()) {
+                database.execSQL("INSERT INTO GalleryTags (id_gallery, id_tag) VALUES (117, ?)",
+                    new Object[]{tag.getId()});
+            }
+            assertEquals(List.of(72, 73, 71), cachedTagIds(context));
+        }
+    }
+
+    private static Gallery networkDetail(Application context, int[][] idAndCount) throws Exception {
+        JSONObject response = new JSONObject(detail(77));
+        JSONArray tags = new JSONArray();
+        for (int[] tag : idAndCount) {
+            tags.put(new JSONObject().put("id", tag[0]).put("count", tag[1])
+                .put("name", "fixture " + tag[0]).put("type", "tag"));
+        }
+        return new Gallery(context, response.put("tags", tags).toString(), null, false);
+    }
+
+    private static List<Integer> cachedTagIds(Application context) {
+        return tagIds(Queries.GalleryTable.completeCachedGalleryFromId(context, 117));
+    }
+
+    private static List<Integer> tagIds(Gallery gallery) {
+        List<Integer> ids = new ArrayList<>();
+        for (Tag tag : gallery.getTags().getAllTagsList()) ids.add(tag.getId());
+        return ids;
     }
 
     private static String detail(int tagId) {

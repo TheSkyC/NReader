@@ -54,7 +54,9 @@ public class TagBackupTest {
             ).getBytes(StandardCharsets.UTF_8)), app.getCacheDir(), () -> false));
             Queries.TagTable.updateTag(gallery);
             Queries.TagTable.updateBlacklistedTag(accountOnly, true);
-            db.execSQL("INSERT INTO Gallery VALUES (500, 'fixture', '', '', 0, 1, '', 0, 0, 0, 0, 0)");
+            db.execSQL("INSERT INTO Gallery (idGallery,title_eng,title_jp,title_pretty,favorite_count,"
+                + "mediaId,pages,upload,maxW,maxH,minW,minH,detail_tag_ids)"
+                + " VALUES (500, 'fixture', '', '', 0, 1, '', 0, 0, 0, 0, 0, '[301]')");
             db.execSQL("INSERT INTO Favorite (id_gallery, time) VALUES (500, 1)");
             db.execSQL("INSERT INTO GalleryTags VALUES (500, 301)");
             db.execSQL("INSERT INTO Bookmark VALUES ('fixture', 0, 1, 305)");
@@ -71,6 +73,7 @@ public class TagBackupTest {
         assertFalse(contents.has("TagTranslations"));
         assertFalse(contents.has("TagTranslationAliases"));
         assertFalse(contents.has("TagTranslationState"));
+        assertFalse(contents.getJSONArray("Gallery").getJSONObject(0).has("detail_tag_ids"));
         assertEquals(2, contents.getJSONArray("TagReferences").length());
         assertEquals("renamed reference", contents.getJSONArray("TagRules").getJSONObject(0).getString("name"));
 
