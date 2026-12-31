@@ -3,29 +3,29 @@
   "stable": null,
   "beta": {
     "schemaVersion": 1,
-    "versionName": "1.0.0-beta.11",
-    "versionCode": 1000211,
+    "versionName": "1.0.0-beta.12",
+    "versionCode": 1000212,
     "channel": "beta",
-    "notes": "\n- Preview gallery covers, page images, and avatars in a zoomable viewer. Save\n  or share the original image when the source permits it.\n- Make gallery cover credits searchable and translate them when available. Keep\n  gallery lists and their scroll positions stable during refreshes.\n- Unify gallery cards and column controls across browsing, favorites, history,\n  and downloads. Preserve gallery credits and page totals for offline use, and\n  repair missing history details from available local data.\n- Save and replay advanced search history with its filters. Manage custom\n  recommended tags without changing the current search draft.\n- Refresh comment rows and the composer, with clearer actions and feedback.\n  Preserve list position on refresh and reveal newly posted comments.\n- Refine reader settings, navigation, search, and translations across supported\n  languages. Format retry and cache times for the selected interface language.",
-    "publishedAt": "2026-12-27T11:47:04.724932Z",
+    "notes": "\n- Show the installed version and update status in the navigation drawer, with\n  a shortcut to check for updates.\n- Add search to settings, with recent and pinned entries and support for\n  Chinese, Japanese, and accent-free Latin queries.\n- Refresh settings and navigation with clearer labels and icons.\n- Add gallery start and end screens, smoother continuous page turns, and a\n  preview of the reader's tap zones.\n- Let zoomed single pages pan before turning, add a volume-button direction\n  option, center page progress by default, and remove the image-cache\n  indicator from the reader toolbar.\n- Apply account tag exclusions while browsing tags, and move tag preferences\n  into the menu.\n- Browse the exact tag from cover credits, gallery details, and the tag\n  directory. Keep the selection when editing a search or reopening a bookmark.\n- Match multiple selected tags by ID in advanced search and keep the matching\n  mode in search history, bookmarks, and saved searches.\n- Use 作品 consistently for galleries in Simplified and Traditional Chinese.",
+    "publishedAt": "2026-12-31T11:14:16.321038Z",
     "assets": [
       {
         "id": "minApi26",
         "flavor": "minApi26",
         "packageName": "com.theskyc.nreader",
         "minSdk": 26,
-        "sizeBytes": 13263336,
-        "sha256": "b94b9b8856008dbf2c2aa7cade2762dfdc8cda7d64d796346acd0f3a355160b8",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.11/NReader-1.0.0-beta.11-minApi26-release.apk"
+        "sizeBytes": 5481187,
+        "sha256": "11ca26c4d6146e2095c3f1d5ac99cc2daf0fd584d57732925b5246ff51ad021e",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.12/NReader-1.0.0-beta.12-minApi26-release.apk"
       },
       {
         "id": "minApi28",
         "flavor": "minApi28",
         "packageName": "com.theskyc.nreader",
         "minSdk": 28,
-        "sizeBytes": 23840323,
-        "sha256": "b8fba891268e99dc81b4cd2415482f730e137a74de6169028328b70a4fe341e4",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.11/NReader-1.0.0-beta.11-minApi28-release.apk"
+        "sizeBytes": 5452515,
+        "sha256": "56d49d5cc49e13a07a4a516a841532e6079b73b1e73c2fa8fd5a8b067fbc3568",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.12/NReader-1.0.0-beta.12-minApi28-release.apk"
       }
     ]
   }
