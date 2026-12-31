@@ -209,8 +209,10 @@ class VerifyTagFeedTest(unittest.TestCase):
 
     @staticmethod
     def capture_files(directory):
-        return {path.relative_to(directory): (path.read_bytes(), path.stat().st_mtime_ns)
-                for path in directory.rglob("*") if path.is_file()}
+        return {(relative.as_posix().casefold() if os.name == "nt" else relative):
+                (path.read_bytes(), path.stat().st_mtime_ns)
+                for path in directory.rglob("*") if path.is_file()
+                for relative in (path.relative_to(directory),)}
 
     def test_catalog_rejects_missing_truncated_or_corrupt_payload(self):
         build_tag_catalog.prepare_release(self.catalog, 7, self.catalog_feed)

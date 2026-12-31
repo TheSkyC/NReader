@@ -157,6 +157,7 @@ def prepare_releases(pack_paths, catalog_ids, output: Path, metadata_dir: Path =
     original_payloads = {}
     for locale in candidates:
         payload = output / payload_name(locale)
+        check_feed_filename(payload, names)
         original_payloads[locale] = read_bounded(payload, MAX_BYTES) if payload.exists() else None
     try:
         for pack_path, descriptor in candidates.values():
