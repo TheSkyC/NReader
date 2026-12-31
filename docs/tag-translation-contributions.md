@@ -22,10 +22,16 @@ catalog. Keep one row per translated tag, using the ID to distinguish tags
 that share a name. Edit the existing row to change a translation. Tags
 without a row keep their original names.
 
+For a batch, you can also ask a maintainer for a
+[filtered worksheet](tag-feed-maintenance.md#review-translation-suggestions)
+instead of editing the full locale table.
+
 Save the table as UTF-8 CSV. Use double quotes around fields that contain
 commas, and write a literal double quote as two double quotes. Search aliases,
 if needed, go in `translations/tags/aliases/<locale>.csv` with the header
 `id,alias` and one alias per row. An alias needs a translation with the same ID.
+For a new locale, provide the matching `<locale>.meta.json` with source
+attribution and license information.
 
 Open a pull request with a short summary. Say whether you wrote the translations
 or link to the source and its reuse terms. Do not include account details,

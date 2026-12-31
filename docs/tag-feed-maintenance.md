@@ -38,6 +38,36 @@ locale candidates are verified together before either signed pointer is
 published. Therefore a catalog-only update follows the same validation and
 publication path without requiring manual payload renames.
 
+## Review translation suggestions
+
+Use the same worksheet for an issue with one correction or a batch import.
+Export by tag ID (repeat `--id` for multiple tags), type, or a substring of
+the original name, translation, or alias. Add `--untranslated` to leave out
+already translated tags. Export refuses to overwrite an existing file.
+
+```powershell
+python -m scripts.maintain_tag_translations export ja .gradle/ja-review.csv --query manga
+python -m scripts.maintain_tag_translations review ja .gradle/ja-review.csv
+python -m scripts.maintain_tag_translations review ja .gradle/ja-review.csv --apply
+```
+
+Before review, fill only the `translation` column for the proposed additions
+or corrections. Leave untouched rows blank. To remove a translation, enter
+`delete` in the `action` column and leave `translation` empty. If the tag
+also has search aliases, remove the translation and aliases together in a
+manual edit.
+
+Import worksheet columns as text in a spreadsheet and save as UTF-8 CSV.
+Export prefixes formula-like text and literal leading backslashes with a
+backslash. Use the same prefix for new values that start with `=`, `+`, `-`,
+`@`, or a backslash. Review submitted worksheets with the CLI before opening
+them in a spreadsheet. Edit the maintained source CSVs as text.
+
+Review is read-only unless `--apply` is passed. A stale current translation,
+changed tag identity, duplicate proposal, or invalid row rejects the whole
+worksheet. Re-export conflicted tags before applying. Inspect the Git diff
+after applying and commit only the source changes.
+
 ## Local checks and recovery
 
 Use CPython 3.14 with Unicode 16.0 data for translation tooling. To reproduce
