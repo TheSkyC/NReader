@@ -1002,4 +1002,7 @@
     <string name="settings_search_actions">設定の操作</string>
     <string name="settings_search_change_failed">この設定を変更できませんでした</string>
     <string name="settings_search_suggestion">「%1$s」を検索</string>
+    <string name="blocking_reveal_cover">表紙を非表示にしました。タップして表示</string>
+    <string name="blocking_covered_title">非表示の作品</string>
+    <string name="blocking_hidden_work">この作品はブロックルールにより非表示になっています。</string>
 </resources>

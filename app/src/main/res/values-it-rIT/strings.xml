@@ -1005,4 +1005,7 @@
     <string name="settings_search_actions">Azioni per l’impostazione</string>
     <string name="settings_search_change_failed">Impossibile modificare questa impostazione</string>
     <string name="settings_search_suggestion">Cerca «%1$s»</string>
+    <string name="blocking_reveal_cover">Copertina nascosta. Tocca per mostrarla</string>
+    <string name="blocking_covered_title">Opera nascosta</string>
+    <string name="blocking_hidden_work">Una regola di blocco nasconde questa opera.</string>
 </resources>

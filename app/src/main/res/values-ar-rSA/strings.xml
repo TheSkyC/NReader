@@ -1017,4 +1017,7 @@
     <string name="settings_search_actions">إجراءات الإعداد</string>
     <string name="settings_search_change_failed">تعذّر تغيير هذا الإعداد</string>
     <string name="settings_search_suggestion">البحث عن «%1$s»</string>
+    <string name="blocking_reveal_cover">الغلاف مخفي. اضغط لإظهاره</string>
+    <string name="blocking_covered_title">عمل مخفي</string>
+    <string name="blocking_hidden_work">هذا العمل مخفي بموجب قاعدة حظر.</string>
 </resources>

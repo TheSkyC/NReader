@@ -1005,4 +1005,7 @@
     <string name="settings_search_actions">Actions du paramètre</string>
     <string name="settings_search_change_failed">Impossible de modifier ce paramètre</string>
     <string name="settings_search_suggestion">Rechercher « %1$s »</string>
+    <string name="blocking_reveal_cover">Couverture masquée. Touchez pour la voir</string>
+    <string name="blocking_covered_title">Œuvre masquée</string>
+    <string name="blocking_hidden_work">Une règle de blocage masque cette œuvre.</string>
 </resources>

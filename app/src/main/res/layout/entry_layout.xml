@@ -94,14 +94,22 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <View
+    <TextView
         android:id="@+id/overlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="@color/color_overlay"
+        android:background="#33000000"
+        android:focusable="true"
+        android:gravity="center"
+        android:padding="8dp"
+        android:shadowColor="#EE000000"
+        android:shadowRadius="4"
+        android:text="@string/blocking_reveal_cover"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="@android:color/white"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintBottom_toBottomOf="@id/gallery_cover"
+        app:layout_constraintEnd_toEndOf="@id/gallery_cover"
+        app:layout_constraintStart_toStartOf="@id/gallery_cover"
+        app:layout_constraintTop_toTopOf="@id/gallery_cover" />
 </com.theskyc.nreader.components.views.SelectionCardLayout>

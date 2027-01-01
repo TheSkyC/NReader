@@ -1005,4 +1005,7 @@
     <string name="settings_search_actions">Einstellungsaktionen</string>
     <string name="settings_search_change_failed">Diese Einstellung konnte nicht geändert werden</string>
     <string name="settings_search_suggestion">Nach „%1$s“ suchen</string>
+    <string name="blocking_reveal_cover">Cover ausgeblendet. Zum Anzeigen tippen</string>
+    <string name="blocking_covered_title">Ausgeblendetes Werk</string>
+    <string name="blocking_hidden_work">Dieses Werk wurde durch eine Sperrregel ausgeblendet.</string>
 </resources>

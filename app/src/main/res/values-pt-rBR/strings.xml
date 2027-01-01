@@ -1005,4 +1005,7 @@
     <string name="settings_search_actions">Ações da configuração</string>
     <string name="settings_search_change_failed">Não foi possível alterar esta configuração</string>
     <string name="settings_search_suggestion">Pesquisar “%1$s”</string>
+    <string name="blocking_reveal_cover">Capa oculta. Toque para mostrar</string>
+    <string name="blocking_covered_title">Obra oculta</string>
+    <string name="blocking_hidden_work">Uma regra de bloqueio ocultou esta obra.</string>
 </resources>

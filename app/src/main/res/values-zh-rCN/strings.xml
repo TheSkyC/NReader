@@ -1002,4 +1002,7 @@
     <string name="settings_search_actions">设置操作</string>
     <string name="settings_search_change_failed">无法更改此设置</string>
     <string name="settings_search_suggestion">搜索「%1$s」</string>
+    <string name="blocking_reveal_cover">已屏蔽 · 点按显示</string>
+    <string name="blocking_covered_title">已屏蔽的作品</string>
+    <string name="blocking_hidden_work">此作品已按屏蔽规则隐藏。</string>
 </resources>

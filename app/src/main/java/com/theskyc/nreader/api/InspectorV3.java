@@ -24,6 +24,7 @@ import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.GalleryDetailCacheStore;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.SearchPageStore;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
@@ -432,7 +433,8 @@ public class InspectorV3 extends Thread implements Parcelable {
     private void applyAccountTags(Login.OnlineTagScope scope, Collection<Tag> onlineTags) {
         accountTagScope = scope;
         Set<Tag> combined = new HashSet<>(tags);
-        if (scope.isCurrent() && combined.addAll(onlineTags)) {
+        List<Tag> queryTags = BlockingRules.accountQueryRules(new ArrayList<>(onlineTags));
+        if (scope.isCurrent() && combined.addAll(queryTags)) {
             tagsWithoutAccount = tags;
             tags = combined;
         }
@@ -550,7 +552,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         HashSet<Tag> tags = new HashSet<>(Queries.TagTable.getAllStatus(TagStatus.ACCEPTED));
         tags.addAll(getLanguageTags(Global.getOnlyLanguage()));
         if (includeExclusions && Global.removeAvoidedGalleries())
-            tags.addAll(Queries.TagTable.getAllStatus(TagStatus.AVOIDED));
+            tags.addAll(BlockingRules.localQueryRules(Queries.TagTable.getAllStatus(TagStatus.AVOIDED)));
         return tags;
     }
 
@@ -997,6 +999,7 @@ public class InspectorV3 extends Thread implements Parcelable {
                 try {
                     List<SimpleGallery> related = parseDeferredRelated(pendingRelated);
                     hydrateRelatedTags(related);
+                    applyRelatedBlocking(related);
                     if (!canceled && resultCurrent.getAsBoolean() && isFavoriteIdentityCurrent())
                         deferredRelatedResponse.accept(related);
                 } catch (IOException | RuntimeException error) {
@@ -1295,7 +1298,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             localSearchExclusions = Collections.emptyList();
         } else {
             Set<Tag> conditions = tagsWithoutAccount == null ? tags : tagsWithoutAccount;
-            List<Tag> exclusions = Queries.TagTable.getAllStatus(TagStatus.AVOIDED);
+            List<Tag> exclusions = BlockingRules.localQueryRules(Queries.TagTable.getAllStatus(TagStatus.AVOIDED));
             exclusions.removeIf(rule -> conditions.contains(rule)
                 || Arrays.binarySearch(manualSearchTagIds, rule.getId()) >= 0);
             localSearchExclusions = exclusions;
@@ -1351,6 +1354,7 @@ public class InspectorV3 extends Thread implements Parcelable {
                 relatedList.add(SimpleGallery.fromV2ListItem(context.get(), relatedArr.getJSONObject(i)));
             }
             hydrateRelatedTags(relatedList);
+            applyRelatedBlocking(relatedList);
         }
 
         Object favoriteValue = v2.opt("is_favorited");
@@ -1370,6 +1374,13 @@ public class InspectorV3 extends Thread implements Parcelable {
             }
         }
         return result;
+    }
+
+    private static void applyRelatedBlocking(List<SimpleGallery> related) {
+        if (!related.isEmpty()) {
+            BlockingPolicy policy = BlockingPolicy.read(true, Collections.emptySet());
+            related.removeIf(policy::hideOrMark);
+        }
     }
 
     private void hydrateRelatedTags(List<SimpleGallery> related) throws IOException {
@@ -1438,19 +1449,28 @@ public class InspectorV3 extends Thread implements Parcelable {
         galleries = new ArrayList<>(results.length());
         List<Tag> exact = getExactMatchTags();
         Set<Integer> localExclusions = results.length() == 0 ? Collections.emptySet() : getLocalExclusionIds();
+        Set<Integer> explicitIds = toRuleIdSet(manualSearchTagIds);
+        if (submittedSearch) {
+            explicitIds = new HashSet<>(explicitIds);
+            for (Tag tag : tags) if (isExplicitSiteTag(tag)) explicitIds.add(tag.getId());
+        }
+        BlockingPolicy blocking = BlockingPolicy.read(accountTagScope != null || requestType == ApiRequestType.FAVORITE,
+            explicitIds);
+        boolean trackFavorites = requestType == ApiRequestType.FAVORITE && responseCode == HttpURLConnection.HTTP_OK
+            && !favoriteCacheHit && !canceled && context.get() != null;
+        List<Integer> favoriteIds = trackFavorites ? new ArrayList<>(results.length()) : Collections.emptyList();
         for (int i = 0; i < results.length(); i++) {
             JSONObject item = results.getJSONObject(i);
             if (!exact.isEmpty() && item.optJSONArray("tag_ids") == null) continue;
             SimpleGallery gallery = SimpleGallery.fromV2ListItem(context.get(), item);
-            if (matchesExactTags(gallery, exact) && !gallery.hasAnyReturnedTagId(localExclusions))
+            if (trackFavorites) favoriteIds.add(gallery.getId());
+            if (matchesExactTags(gallery, exact) && !gallery.hasAnyReturnedTagId(localExclusions)
+                && !blocking.hideOrMark(gallery))
                 galleries.add(gallery);
         }
         Context resultContext = context.get();
-        if (requestType == ApiRequestType.FAVORITE && responseCode == HttpURLConnection.HTTP_OK
-            && !favoriteCacheHit && !canceled && resultContext != null) {
-            List<Integer> ids = new ArrayList<>(galleries.size());
-            for (GenericGallery gallery : galleries) ids.add(gallery.getId());
-            OnlineFavoriteClient.acceptFavoriteList(resultContext, favoriteListSnapshot, ids);
+        if (trackFavorites && resultContext != null) {
+            OnlineFavoriteClient.acceptFavoriteList(resultContext, favoriteListSnapshot, favoriteIds);
         }
         pageCount = json.optInt("num_pages", Math.max(1, page));
         if (Global.isExactTagMatch())

@@ -15,7 +15,10 @@ import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.widget.Toolbar;
 
 import com.theskyc.nreader.api.RandomLoader;
+import com.theskyc.nreader.api.BlockingPolicy;
 import com.theskyc.nreader.api.components.Gallery;
+import com.theskyc.nreader.async.database.BlockingRules;
+import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
@@ -26,7 +29,10 @@ import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
+import java.util.Collections;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class RandomActivity extends GeneralActivity {
     private static final String RANDOM_LOAD_ERROR_KEY = "random-gallery-load";
@@ -47,6 +53,9 @@ public class RandomActivity extends GeneralActivity {
     private ImageButton share;
     private RandomLoader loader = null;
     private boolean isFavorite;
+    private final ExecutorService blockingReader = Executors.newSingleThreadExecutor();
+    private long blockingVersion;
+    private boolean galleryVisible;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,8 +101,7 @@ public class RandomActivity extends GeneralActivity {
             if (loadedGallery != null) Global.shareGallery(RandomActivity.this, loadedGallery);
         });
         censor.setOnClickListener(v -> {
-            censor.setVisibility(View.GONE);
-            invalidateOptionsMenu();
+            if (loadedGallery != null && galleryVisible) bindCover(loadedGallery, false);
         });
 
         favorite.setOnClickListener(v -> {
@@ -118,13 +126,16 @@ public class RandomActivity extends GeneralActivity {
                 setEnabled(true);
             }
         });
+        TagRuleEdits.changes().observe(this, ignored -> {
+            if (loadedGallery != null) loadGallery(loadedGallery);
+        });
     }
 
     @Override public boolean onCreateOptionsMenu(Menu menu) {
         Gallery selected = loadedGallery;
-        if (selected != null && censor.getVisibility() != View.VISIBLE) {
+        if (galleryVisible && selected != null && censor.getVisibility() != View.VISIBLE) {
             menu.add(R.string.viewer_view_cover).setOnMenuItemClickListener(item -> {
-                if (selected == loadedGallery && censor.getVisibility() != View.VISIBLE) {
+                if (galleryVisible && selected == loadedGallery && censor.getVisibility() != View.VISIBLE) {
                     ImageViewerActivity.open(this, selected.getCover(), selected.getThumbnail(),
                         getText(R.string.viewer_view_cover));
                 }
@@ -148,17 +159,52 @@ public class RandomActivity extends GeneralActivity {
         if (Global.isDestroyed(this)) return;
         FeedbackCenter.cancel(this, RANDOM_LOAD_ERROR_KEY);
         loadedGallery = gallery;
-        randomState.setVisibility(View.GONE);
+        long version = ++blockingVersion;
+        galleryVisible = false;
+        setGalleryActionsEnabled(false);
+        shuffle.setEnabled(false);
+        title.setText("");
+        page.setText("");
+        language.setVisibility(View.INVISIBLE);
+        censor.setVisibility(View.GONE);
+        ImageDownloadUtility.loadGalleryCover(this, null, thumbnail, false);
+        randomState.setText(R.string.random_gallery_loading);
+        randomState.setVisibility(View.VISIBLE);
+        invalidateOptionsMenu();
+        blockingReader.execute(() -> {
+            BlockingRules.Action action = BlockingPolicy.read(true, Collections.emptySet()).actionFor(gallery);
+            runOnUiThread(() -> {
+                if (version == blockingVersion && loadedGallery == gallery && !Global.isDestroyed(this)) {
+                    showGallery(gallery, action);
+                }
+            });
+        });
+    }
+
+    private void showGallery(Gallery gallery, BlockingRules.Action action) {
         shuffle.setEnabled(true);
+        if (action == BlockingRules.Action.HIDE) {
+            randomState.setText(R.string.blocking_hidden_work);
+            return;
+        }
+        randomState.setVisibility(View.GONE);
+        galleryVisible = true;
         setGalleryActionsEnabled(true);
-        ImageDownloadUtility.loadImage(this, gallery.getCover(), thumbnail);
         LanguageFlag.bind(language, gallery.getLanguage());
         isFavorite = Favorites.isFavorite(loadedGallery);
         favoriteUpdateButton();
-        title.setText(gallery.getTitle());
         page.setText(getResources().getQuantityString(R.plurals.page_count_format,
             gallery.getPageCount(), gallery.getPageCount()));
-        censor.setVisibility(gallery.hasIgnoredTags() ? View.VISIBLE : View.GONE);
+        bindCover(gallery, action != null);
+    }
+
+    private void bindCover(Gallery gallery, boolean covered) {
+        censor.setVisibility(covered ? View.VISIBLE : View.GONE);
+        thumbnail.setEnabled(!covered);
+        thumbnail.setImportantForAccessibility(covered
+            ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        title.setText(covered ? getText(R.string.blocking_covered_title) : gallery.getTitle());
+        ImageDownloadUtility.loadGalleryCover(this, gallery.getCover(), thumbnail, covered);
         invalidateOptionsMenu();
     }
 
@@ -212,6 +258,7 @@ public class RandomActivity extends GeneralActivity {
     @Override
     protected void onDestroy() {
         if (loader != null) loader.close();
+        blockingReader.shutdownNow();
         super.onDestroy();
     }
 

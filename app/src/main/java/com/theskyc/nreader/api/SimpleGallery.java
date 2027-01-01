@@ -17,6 +17,7 @@ import com.theskyc.nreader.api.components.TagList;
 import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.api.enums.TitleType;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.classes.Size;
 import com.theskyc.nreader.files.GalleryFolder;
@@ -59,6 +60,8 @@ public class SimpleGallery extends GenericGallery {
     private boolean historyMetadataVerified;
     private long historyOpenedAt;
     private final List<Integer> tagIds = new ArrayList<>();
+    private String[] blockingTitles;
+    private boolean coverBlurred;
 
     public SimpleGallery(Parcel in) {
         title = in.readString();
@@ -195,6 +198,8 @@ public class SimpleGallery extends GenericGallery {
         pageCount = Math.max(0, data.getPageCount());
         historyMetadataComplete = data.hasTagMetadata();
         historyMetadataVerified = historyMetadataComplete;
+        blockingTitles = new String[]{data.getTitle(TitleType.ENGLISH), data.getTitle(TitleType.JAPANESE),
+            data.getTitle(TitleType.PRETTY)};
         if (tags != null) for (Tag tag : tags.getAllTagsList()) tagIds.add(tag.getId());
     }
 
@@ -216,12 +221,13 @@ public class SimpleGallery extends GenericGallery {
         String japaneseTitle = json.optString("japanese_title", "");
         // But v2 detail/related items may use a title object
         JSONObject titleObj = json.optJSONObject("title");
+        String pretty = "";
         String title;
         if (titleObj != null) {
-            String pretty = titleObj.optString("pretty", "");
-            String english = titleObj.optString("english", "");
-            String japanese = titleObj.optString("japanese", "");
-            title = !pretty.isEmpty() ? pretty : (!english.isEmpty() ? english : japanese);
+            pretty = titleObj.optString("pretty", "");
+            englishTitle = titleObj.optString("english", englishTitle);
+            japaneseTitle = titleObj.optString("japanese", japaneseTitle);
+            title = !pretty.isEmpty() ? pretty : (!englishTitle.isEmpty() ? englishTitle : japaneseTitle);
         } else {
             title = !englishTitle.isEmpty() ? englishTitle : japaneseTitle;
         }
@@ -262,6 +268,7 @@ public class SimpleGallery extends GenericGallery {
         SimpleGallery gallery = new SimpleGallery(title, id, mediaId,
             Uri.parse("https://t1." + Utility.getHost() + "/" + thumbPath), language, tags);
         gallery.pageCount = Math.max(0, json.optInt("num_pages", 0));
+        gallery.blockingTitles = new String[]{englishTitle, japaneseTitle, pretty};
         gallery.tagIds.addAll(tagIds);
         return gallery;
     }
@@ -305,13 +312,19 @@ public class SimpleGallery extends GenericGallery {
         return language;
     }
 
-    public boolean hasIgnoredTags(String s) {
-        if (tags == null) return false;
-        for (Tag t : tags.getAllTagsList())
-            if (s.contains(t.toQueryTag(TagStatus.AVOIDED))) {
-                return true;
-            }
-        return false;
+    void addBlockingTitles(List<String> destination) {
+        if (blockingTitles == null) return;
+        for (String original : blockingTitles) {
+            if (original != null && !original.isEmpty()) destination.add(original.toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    void setCoverBlurred(boolean coverBlurred) {
+        this.coverBlurred = coverBlurred;
+    }
+
+    public boolean isCoverBlurred() {
+        return coverBlurred;
     }
 
     @Override

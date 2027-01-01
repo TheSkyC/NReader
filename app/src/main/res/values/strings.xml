@@ -1151,4 +1151,7 @@
     <string name="settings_search_actions">Setting actions</string>
     <string name="settings_search_change_failed">Couldn’t change this setting</string>
     <string name="settings_search_suggestion">Search for “%1$s”</string>
+    <string name="blocking_reveal_cover">Hidden cover. Tap to reveal</string>
+    <string name="blocking_covered_title">Hidden gallery</string>
+    <string name="blocking_hidden_work">This gallery is hidden by a blocking rule.</string>
 </resources>

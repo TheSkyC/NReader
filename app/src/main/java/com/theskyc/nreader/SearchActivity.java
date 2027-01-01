@@ -55,6 +55,7 @@ import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.SearchHistoryStore;
 import com.theskyc.nreader.async.database.TagCatalog;
 import com.theskyc.nreader.async.database.TagTranslationCatalog;
@@ -305,7 +306,7 @@ public class SearchActivity extends GeneralActivity {
         int[] manualIds = entry.getManualTagIds();
         Set<Tag> selected = new HashSet<>(entry.getTags());
         try {
-            List<Tag> automatic = Queries.TagTable.getAllOnlineBlacklisted();
+            List<Tag> automatic = new ArrayList<>(BlockingRules.accountQueryRules(Queries.TagTable.getAllOnlineBlacklisted()));
             automatic.removeIf(tag -> Arrays.binarySearch(manualIds, tag.getId()) >= 0 || selected.contains(tag));
             return automatic;
         } catch (SQLiteException error) {
@@ -764,7 +765,7 @@ public class SearchActivity extends GeneralActivity {
             || onlineTagsReady(onlineChipsIdentity, onlineChipsRevision, identity, revision)) return;
         try {
             tagLoader.execute(() -> {
-                List<Tag> online = Queries.TagTable.getAllOnlineBlacklisted();
+                List<Tag> online = BlockingRules.accountQueryRules(Queries.TagTable.getAllOnlineBlacklisted());
                 runOnUiThread(() -> addOnlineSearchTags(identity, revision, online));
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
@@ -982,14 +983,15 @@ public class SearchActivity extends GeneralActivity {
         tagLoader.execute(() -> {
             CandidateSnapshot top = loadLimit == 0 ? null
                 : readCandidateSnapshot(new CandidateCacheKey(initialType, loadLimit, tagLocale), generation);
-            List<Tag> filtered = restoredDraft ? Queries.TagTable.getAllStatus(TagStatus.AVOIDED)
-                : Queries.TagTable.getAllFiltered();
+            List<Tag> filtered = BlockingRules.localQueryRules(restoredDraft
+                ? Queries.TagTable.getAllStatus(TagStatus.AVOIDED) : Queries.TagTable.getAllFiltered());
             ArrayList<Tag> categories = new ArrayList<>(Queries.TagTable.getTrueAllType(TagType.CATEGORY));
             ArrayList<Tag> languages = new ArrayList<>(Queries.TagTable.getTrueAllType(TagType.LANGUAGE));
             String identity = useAccountRules && Login.useAccountTag() ? Login.currentOnlineTagsIdentity() : null;
             long revision = Login.currentOnlineTagsRevision();
             ArrayList<Tag> online = identity != null
-                ? new ArrayList<>(Queries.TagTable.getAllOnlineBlacklisted()) : new ArrayList<>();
+                ? new ArrayList<>(BlockingRules.accountQueryRules(Queries.TagTable.getAllOnlineBlacklisted()))
+                : new ArrayList<>();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 boolean currentCandidates = generation == currentCandidateCacheGeneration()

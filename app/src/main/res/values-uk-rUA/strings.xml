@@ -1011,4 +1011,7 @@
     <string name="settings_search_actions">Дії з налаштуванням</string>
     <string name="settings_search_change_failed">Не вдалося змінити це налаштування</string>
     <string name="settings_search_suggestion">Шукати «%1$s»</string>
+    <string name="blocking_reveal_cover">Обкладинку приховано. Торкніться, щоб показати</string>
+    <string name="blocking_covered_title">Прихована робота</string>
+    <string name="blocking_hidden_work">Цю роботу приховано правилом блокування.</string>
 </resources>

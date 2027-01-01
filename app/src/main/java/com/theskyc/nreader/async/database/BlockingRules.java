@@ -81,6 +81,7 @@ public final class BlockingRules {
     @WorkerThread
     public static List<Rule> read(@Nullable String accountIdentity) {
         SQLiteDatabase database = Queries.db;
+        if (database == null) return Collections.emptyList();
         List<Tag> ignored = Queries.TagTable.getAllStatus(TagStatus.AVOIDED);
         Map<Integer, Action> deviceActions = readTagActions(database, null);
         Map<Integer, Rule> tags = new LinkedHashMap<>();
@@ -110,9 +111,31 @@ public final class BlockingRules {
         return Collections.unmodifiableList(result);
     }
 
+    @WorkerThread
+    public static List<Tag> localQueryRules(List<Tag> rules) {
+        if (rules.isEmpty()) return rules;
+        Map<Integer, Action> actions = readTagActions(Queries.db, null);
+        rules.removeIf(tag -> tag.getStatus() == TagStatus.AVOIDED
+            && actions.getOrDefault(tag.getId(), Action.QUERY) != Action.QUERY);
+        return rules;
+    }
+
+    @WorkerThread
+    public static List<Tag> accountQueryRules(List<Tag> rules) {
+        if (rules.isEmpty()) return rules;
+        String identity = Login.currentOnlineTagsIdentity();
+        if (identity == null) return Collections.emptyList();
+        Map<Integer, Action> local = readTagActions(Queries.db, null);
+        Map<Integer, Action> overrides = readTagActions(Queries.db, identity);
+        List<Tag> filtered = new ArrayList<>(rules);
+        filtered.removeIf(tag -> local.getOrDefault(tag.getId(), overrides.getOrDefault(tag.getId(), Action.QUERY))
+            != Action.QUERY);
+        return filtered;
+    }
+
     static Map<Integer, Action> readTagActions(SQLiteDatabase database, @Nullable String identity) {
         String query = identity == null
-            ? "SELECT idTag, blockingAction FROM TagRules WHERE blockingAction != 0 AND status = 1"
+            ? "SELECT idTag, blockingAction FROM TagRules WHERE status = 1"
             : "SELECT o.idTag, o.action FROM " + OVERRIDES
                 + " o JOIN Tags t ON t.idTag = o.idTag AND t.type = o.type WHERE o.identity = ?";
         Map<Integer, Action> result = new HashMap<>();

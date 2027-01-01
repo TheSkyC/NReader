@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.database.sqlite.SQLiteDatabase;
 
+import com.theskyc.nreader.api.BlockingPolicy;
+import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
@@ -15,6 +17,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.json.JSONObject;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
@@ -62,5 +65,18 @@ public class BlockingRulesTest {
         assertFalse(BlockingRules.storeKeyword(database, null, "Rain", BlockingRules.Action.QUERY));
         assertEquals("Rain + Night", BlockingRules.read(null).get(0).keyword);
         assertEquals(1, BlockingRules.removeKeyword(database, "rain + night"));
+    }
+
+    @Test public void matchesOriginalTitlesAndPreservesExplicitTagChoices() throws Exception {
+        assertTrue(Queries.TagTable.storeRule(rain, TagStatus.AVOIDED, BlockingRules.Action.BLUR));
+        SimpleGallery gallery = SimpleGallery.fromV2ListItem(null, new JSONObject(
+            "{\"id\":12,\"media_id\":\"4\",\"english_title\":\"Night\",\"japanese_title\":\"雨の夜\",\"tag_ids\":[42]}"));
+        BlockingPolicy policy = BlockingPolicy.read(false, Collections.emptySet());
+        assertFalse(policy.hideOrMark(gallery));
+        assertTrue(gallery.isCoverBlurred());
+        assertFalse(BlockingPolicy.read(false, Collections.singleton(42)).hideOrMark(gallery));
+        assertFalse(gallery.isCoverBlurred());
+        assertTrue(BlockingRules.storeKeyword(database, null, "雨の夜", BlockingRules.Action.HIDE));
+        assertTrue(BlockingPolicy.read(false, Collections.emptySet()).hideOrMark(gallery));
     }
 }

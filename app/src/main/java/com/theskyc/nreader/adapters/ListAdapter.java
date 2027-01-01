@@ -51,7 +51,6 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
     private final ExecutorService filterExecutor = Executors.newSingleThreadExecutor();
     private final java.util.concurrent.atomic.AtomicLong filterGeneration = new java.util.concurrent.atomic.AtomicLong();
     private final BaseActivity context;
-    private final String queryString;
     private RecyclerView attachedRecycler;
     private boolean loadedDownloadedOnly;
     private boolean loadedFavoriteOnly;
@@ -70,7 +69,6 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
                 }
             }
         };
-        queryString = TagV2.getAvoidedTags();
     }
 
     @NonNull
@@ -98,7 +96,8 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             if (Global.isDestroyed(context)) return;
 
             Uri local = context instanceof HistoryActivity ? ((HistoryActivity) context).getLocalCover(ent) : null;
-            ImageDownloadUtility.loadImage(context, local == null ? ent.getThumbnail() : local, holder.imgView);
+            ImageDownloadUtility.loadGalleryCover(context, local == null ? ent.getThumbnail() : local, holder.imgView,
+                holder.overlay.getVisibility() == View.VISIBLE);
         } catch (VerifyError ignore) {
         }
     }
@@ -148,10 +147,8 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
             holder.layout.setLayoutParams(params);
         }
-        holder.overlay.setVisibility((queryString != null && ent.hasIgnoredTags(queryString)) ? View.VISIBLE : View.GONE);
-        loadGallery(holder, ent);
+        bindCover(holder, ent, ent.isCoverBlurred());
         holder.pages.setVisibility(View.GONE);
-        holder.title.setText(ent.getTitle());
         boolean showFlag = !(context instanceof MainActivity) || ((MainActivity) context).showsGalleryLanguageFlags();
         GenericAdapter.bindLanguage(holder.flag, ent.getLanguage(), showFlag);
         holder.title.setOnClickListener(v -> {
@@ -162,6 +159,10 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             else holder.layout.performClick();
         });
         holder.layout.setOnClickListener(v -> {
+            if (holder.overlay.getVisibility() == View.VISIBLE) {
+                holder.overlay.performClick();
+                return;
+            }
             if (!GalleryOpenGate.tryAcquire(ent.getId())) return;
             if (context instanceof MainActivity)
                 ((MainActivity) context).setIdOpenedGallery(ent.getId());
@@ -173,15 +174,23 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
                 GalleryOpenGate.release();
                 throw error;
             }
-            holder.overlay.setVisibility((queryString != null && ent.hasIgnoredTags(queryString)) ? View.VISIBLE : View.GONE);
+            if (ent.isCoverBlurred()) bindCover(holder, ent, true);
         });
-        holder.overlay.setOnClickListener(v -> holder.overlay.setVisibility(View.GONE));
+        holder.overlay.setOnClickListener(v -> bindCover(holder, ent, false));
         holder.stateBadge.bind(ent);
         GalleryActionSheet.bind(holder.layout, ent, () -> {
             if (holder.overlay.getVisibility() == View.VISIBLE) return null;
             Uri local = context instanceof HistoryActivity ? ((HistoryActivity) context).getLocalCover(ent) : null;
             return local == null ? ent.getThumbnail() : local;
         });
+    }
+
+    private void bindCover(GenericAdapter.ViewHolder holder, SimpleGallery gallery, boolean covered) {
+        holder.overlay.setVisibility(covered ? View.VISIBLE : View.GONE);
+        holder.imgView.setImportantForAccessibility(covered
+            ? View.IMPORTANT_FOR_ACCESSIBILITY_NO : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        holder.title.setText(covered ? context.getText(R.string.blocking_covered_title) : gallery.getTitle());
+        loadGallery(holder, gallery);
     }
 
     static int relatedCardWidth(int availableWidth, float density) {
@@ -259,7 +268,8 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
     public CharSequence getPopupText(@NonNull View view, int position) {
         if (position < 0 || position >= mDataset.size()) return null;
         SimpleGallery gallery = mDataset.get(position);
-        return gallery == null ? null : gallery.getTitle();
+        return gallery == null ? null : gallery.isCoverBlurred()
+            ? context.getText(R.string.blocking_covered_title) : gallery.getTitle();
     }
 
     public void setLoadedFilters(boolean downloadedOnly, boolean favoriteOnly, int readingFilter, boolean customStatusOnly) {
@@ -408,7 +418,7 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
         if (left == right) return true;
         if (left.getId() != right.getId() || left.getMediaId() != right.getMediaId()
             || left.getPageCount() != right.getPageCount() || left.getLanguage() != right.getLanguage()
-            || !Objects.equals(left.getTitle(), right.getTitle())
+            || left.isCoverBlurred() != right.isCoverBlurred() || !Objects.equals(left.getTitle(), right.getTitle())
             || !Objects.equals(left.getThumbnail(), right.getThumbnail())
             || !left.getTagIds().equals(right.getTagIds())) return false;
         if (left.getTags() == null || right.getTags() == null) return left.getTags() == right.getTags();

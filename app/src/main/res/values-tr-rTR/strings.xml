@@ -1005,4 +1005,7 @@
     <string name="settings_search_actions">Ayar işlemleri</string>
     <string name="settings_search_change_failed">Bu ayar değiştirilemedi</string>
     <string name="settings_search_suggestion">“%1$s” için ara</string>
+    <string name="blocking_reveal_cover">Kapak gizlendi. Göstermek için dokunun</string>
+    <string name="blocking_covered_title">Gizli eser</string>
+    <string name="blocking_hidden_work">Bu eser bir engelleme kuralıyla gizlendi.</string>
 </resources>

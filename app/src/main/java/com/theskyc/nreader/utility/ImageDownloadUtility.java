@@ -3,9 +3,13 @@ package com.theskyc.nreader.utility;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.view.Gravity;
 import android.widget.ImageView;
 
@@ -29,6 +33,7 @@ import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
 import com.theskyc.nreader.settings.Global;
+import com.google.android.material.color.MaterialColors;
 
 import java.io.File;
 
@@ -69,6 +74,11 @@ public class ImageDownloadUtility {
 
     private static void loadImageOp(Context context, ImageView view, @Nullable Gallery gallery, Uri url, int angle,
                                     @Nullable Drawable placeholder) {
+        loadImageOp(context, view, gallery, url, angle, placeholder, false);
+    }
+
+    private static void loadImageOp(Context context, ImageView view, @Nullable Gallery gallery, Uri url, int angle,
+                                    @Nullable Drawable placeholder, boolean blur) {
         if (context instanceof Activity && (((Activity) context).isDestroyed() || ((Activity) context).isFinishing())) {
             view.setImageDrawable(placeholder);
             return;
@@ -82,11 +92,15 @@ public class ImageDownloadUtility {
         // Clear the previous binding even when network loading has been disabled.
         glide.clear(view);
         view.setImageDrawable(placeholder);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) applyCoverEffect(view, blur);
         if (url == null) return;
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
             request = request.onlyRetrieveFromCache(true);
         if (angle != 0) request = request.transform(new Rotate(angle));
+        if (blur && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            request = request.override(96, 144).transform(new GaussianCoverBlur());
+        }
         request.error(placeholder).placeholder(placeholder).addListener(new RequestListener<>() {
             @Override
             public boolean onLoadFailed(@Nullable GlideException exception, Object model, @NonNull Target<Drawable> target, boolean firstResource) {
@@ -99,6 +113,16 @@ public class ImageDownloadUtility {
                 return false;
             }
         }).into(DebugImageMask.target(view));
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    private static void applyCoverEffect(ImageView view, boolean blur) {
+        if (!blur) {
+            view.setRenderEffect(null);
+            return;
+        }
+        float radius = 30f * view.getResources().getDisplayMetrics().density;
+        view.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
     }
 
     /** Keeps an already visible detail cover until the replacement is ready. */
@@ -217,6 +241,13 @@ public class ImageDownloadUtility {
 
     public static void loadImage(Activity activity, Uri url, ImageView imageView) {
         loadImageOp(activity, imageView, null, url, 0);
+    }
+
+    public static void loadGalleryCover(Activity activity, @Nullable Uri url, ImageView view, boolean blur) {
+        Drawable loading = blur
+            ? new ColorDrawable(MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurfaceContainerHigh))
+            : placeholder(view);
+        loadImageOp(activity, view, null, url, 0, loading, blur);
     }
 
     public static void loadAvatarImage(Activity activity, @Nullable Uri url, ImageView imageView) {
