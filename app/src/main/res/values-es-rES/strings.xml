@@ -71,6 +71,8 @@
     <string name="search_upload_range_conflict">El tiempo mínimo desde la subida no puede superar el máximo. Ajusta o borra uno de los valores.</string>
     <string name="auto_reauthenticate_title">Restablecer la sesión automáticamente</string>
     <string name="auto_reauthenticate_summary">Restaura las sesiones caducadas con tu contraseña guardada. Puede requerir verificación.</string>
+    <string name="account_restoring_sign_in">Restaurando la sesión…</string>
+    <string name="account_auto_signed_in">Se ha iniciado sesión de nuevo automáticamente</string>
     <string name="gallery_loading_details">Cargando detalles de la galería</string>
     <string name="setting_on_ignore_tags">El filtro de idioma y los filtros de cuenta activados siguen aplicándose.</string>
     <string name="setting_off_ignore_tags">Al explorar una etiqueta, también se aplican las reglas locales de etiquetas.</string>

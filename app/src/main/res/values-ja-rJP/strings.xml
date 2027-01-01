@@ -71,6 +71,8 @@
     <string name="search_upload_range_conflict">経過時間の下限は上限以下にしてください。どちらかの値を変更するか、指定を解除してください。</string>
     <string name="auto_reauthenticate_title">ログインを自動的に復元</string>
     <string name="auto_reauthenticate_summary">セッションの有効期限が切れたら、保存したパスワードで再ログインします。認証が必要な場合があります。</string>
+    <string name="account_restoring_sign_in">ログイン状態を復元しています…</string>
+    <string name="account_auto_signed_in">自動で再ログインしました</string>
     <string name="gallery_loading_details">ギャラリーの詳細を読み込み中</string>
     <string name="setting_on_ignore_tags">言語フィルターと有効なアカウントフィルターは引き続き適用されます。</string>
     <string name="setting_off_ignore_tags">タグの閲覧時にローカルのタグルールも適用します。</string>

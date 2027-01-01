@@ -50,9 +50,7 @@ import androidx.core.os.BundleCompat;
 import androidx.core.os.LocaleListCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
-import androidx.lifecycle.LifecycleOwner;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -254,10 +252,6 @@ public class MainActivity extends BaseActivity
     @Nullable private OnlineFavoritePageStore.Request favoriteMutationRetry;
     private long favoriteMutationRetryGeneration = -1;
     private final Runnable accountHeaderObserver = this::refreshAccountHeader;
-    private final Runnable accountRecoveryObserver = () -> {
-        if (isFinishing() || isDestroyed()) return;
-        if (!AccountReauthCoordinator.maybeLaunch(this)) showExpiredAccountNoticeIfNeeded();
-    };
     private String headerProfileIdentity;
     private long headerProfileGeneration = -1;
     private long favoriteInspectorGeneration = -1;
@@ -309,12 +303,6 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getLifecycle().addObserver(new DefaultLifecycleObserver() {
-            @Override
-            public void onResume(@NonNull LifecycleOwner owner) {
-                accountRecoveryObserver.run();
-            }
-        });
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
@@ -784,7 +772,6 @@ public class MainActivity extends BaseActivity
         AuthStore.observeIdentityChanges(accountFilterObserver);
         AuthStore.observeIdentityChanges(favoriteIdentityObserver);
         AuthStore.observeIdentityChanges(accountHeaderObserver);
-        AuthStore.observeIdentityChanges(accountRecoveryObserver);
         refreshAccountFilter();
         refreshFavoriteIdentity();
         handleFavoritePageInvalidation();
@@ -799,7 +786,6 @@ public class MainActivity extends BaseActivity
         AuthStore.removeIdentityObserver(accountFilterObserver);
         AuthStore.removeIdentityObserver(favoriteIdentityObserver);
         AuthStore.removeIdentityObserver(accountHeaderObserver);
-        AuthStore.removeIdentityObserver(accountRecoveryObserver);
         if (Login.getUser() == null) {
             headerProfileIdentity = null;
             headerProfileGeneration = -1;
@@ -844,8 +830,7 @@ public class MainActivity extends BaseActivity
                 startInspector();
             } else if (AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null) {
                 hideAccountNotice("stale-account-search");
-                showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
-                    R.string.account_sign_in, view -> openAccountSignIn());
+                showExpiredAccountNoticeIfNeeded();
             } else {
                 showContentState(rateLimitMessage(rateLimit), R.drawable.ic_refresh, view -> {
                     if (inspector == pendingInspector && usesDefaultBrowseFilters()) startInspector();
@@ -1705,15 +1690,36 @@ public class MainActivity extends BaseActivity
         if (listGrid != null) listGrid.refresh();
     }
 
+    @Override protected boolean supportsAccountRecovery() {
+        return true;
+    }
+
+    @Override protected void onAccountRecoveryChanged() {
+        showExpiredAccountNoticeIfNeeded();
+    }
+
     private void showExpiredAccountNoticeIfNeeded() {
         boolean expired = AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null;
         if (expired && (modeType == ModeType.NORMAL || modeType == ModeType.FAVORITE)) {
+            AccountVault.Account account = AccountRuntime.activeAccount();
+            String accountId = account == null ? null : account.id;
+            boolean running = AccountReauthCoordinator.isRunning(accountId);
+            if (running && (!AccountReauthCoordinator.showEntry(accountId)
+                || AccountReauthCoordinator.isVerificationShowing())) {
+                hideAccountNotice("expired-account-session");
+                return;
+            }
             boolean blacklistUnavailable = modeType == ModeType.NORMAL && Login.isAccountTagEnabled()
-                && !Login.wantsAccountTag();
+                && !Login.wantsAccountTag()
+                && AccountReauthCoordinator.status(accountId) == R.string.account_session_expired;
             showAccountNotice("expired-account-session", blacklistUnavailable
-                    ? R.string.online_blacklist_session_expired : R.string.account_session_expired,
-                blacklistUnavailable ? R.string.account_sign_in : R.string.accounts_reauthenticate,
-                view -> openAccountSignIn());
+                    ? getString(R.string.online_blacklist_session_expired)
+                    : AccountReauthCoordinator.statusText(this, accountId),
+                running ? R.string.account_verify_title
+                    : blacklistUnavailable ? R.string.account_sign_in : R.string.accounts_reauthenticate,
+                view -> {
+                    if (!AccountReauthCoordinator.open(this)) openAccountSignIn();
+                });
         } else {
             hideAccountNotice("expired-account-session");
         }
@@ -1728,6 +1734,11 @@ public class MainActivity extends BaseActivity
     }
 
     private void showAccountNotice(@NonNull String key, @StringRes int message,
+                                   @StringRes int actionLabel, @NonNull View.OnClickListener action) {
+        showAccountNotice(key, getString(message), actionLabel, action);
+    }
+
+    private void showAccountNotice(@NonNull String key, @NonNull CharSequence message,
                                    @StringRes int actionLabel, @NonNull View.OnClickListener action) {
         if (accountNoticeSlot == null) return;
         if (accountNoticeCard == null) {

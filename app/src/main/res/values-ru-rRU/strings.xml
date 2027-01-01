@@ -71,6 +71,8 @@
     <string name="search_upload_range_conflict">Минимальное время с момента загрузки не может превышать максимальное. Измените или очистите одно из значений.</string>
     <string name="auto_reauthenticate_title">Автоматически восстанавливать вход</string>
     <string name="auto_reauthenticate_summary">Восстанавливает истёкшие сеансы с помощью сохранённого пароля. Может потребоваться проверка.</string>
+    <string name="account_restoring_sign_in">Восстановление входа…</string>
+    <string name="account_auto_signed_in">Повторный вход выполнен автоматически</string>
     <string name="gallery_loading_details">Загрузка сведений о галерее</string>
     <string name="setting_on_ignore_tags">Фильтр языка и включённые фильтры аккаунта продолжают действовать.</string>
     <string name="setting_off_ignore_tags">При просмотре тега также применяются локальные правила для тегов.</string>

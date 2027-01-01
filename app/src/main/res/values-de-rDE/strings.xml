@@ -71,6 +71,8 @@
     <string name="search_upload_range_conflict">Die Mindestzeit seit dem Upload darf die Höchstzeit nicht überschreiten. Ändere oder entferne einen der Werte.</string>
     <string name="auto_reauthenticate_title">Anmeldung automatisch wiederherstellen</string>
     <string name="auto_reauthenticate_summary">Stellt abgelaufene Sitzungen mit deinem gespeicherten Passwort wieder her. Eine Überprüfung kann nötig sein.</string>
+    <string name="account_restoring_sign_in">Anmeldung wird wiederhergestellt…</string>
+    <string name="account_auto_signed_in">Automatisch erneut angemeldet</string>
     <string name="gallery_loading_details">Galeriedetails werden geladen</string>
     <string name="setting_on_ignore_tags">Sprachfilter und aktivierte Kontofilter gelten weiterhin.</string>
     <string name="setting_off_ignore_tags">Beim Durchsuchen eines Tags gelten auch die lokalen Tag-Regeln.</string>

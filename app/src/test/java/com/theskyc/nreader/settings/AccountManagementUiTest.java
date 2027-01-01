@@ -24,6 +24,7 @@ import com.theskyc.nreader.FeedbackTestSupport;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.async.database.DatabaseHelper;
+import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 
 import org.junit.After;
 import org.junit.Before;
@@ -130,24 +131,30 @@ public class AccountManagementUiTest {
         repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
         String recoveryKey = application.getString(R.string.preference_key_auto_reauthenticate);
         application.getSharedPreferences("Settings", 0).edit().putBoolean(recoveryKey, false).commit();
+        okhttp3.OkHttpClient previous = Global.client;
+        CountDownLatch preparing = new CountDownLatch(1);
+        Global.client = recoveryFixture(preparing).build();
         try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
             AccountsActivity activity = controller.get();
-            assertFalse(com.theskyc.nreader.components.activities.AccountReauthCoordinator.maybeLaunch(activity));
+            assertFalse(AccountReauthCoordinator.isRunning("first"));
             application.getSharedPreferences("Settings", 0).edit().remove(recoveryKey).commit();
-            assertTrue(com.theskyc.nreader.components.activities.AccountReauthCoordinator.maybeLaunch(activity));
-            Intent recovery = Shadows.shadowOf(activity).getNextStartedActivity();
-            assertEquals("first", recovery.getStringExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID));
+            assertTrue(AccountReauthCoordinator.isRunning("first"));
+            assertTrue(preparing.await(5, TimeUnit.SECONDS));
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
             repository.select(null);
-            try (ActivityController<AccountLoginActivity> login =
-                     Robolectric.buildActivity(AccountLoginActivity.class, recovery).setup()) {
-                assertTrue(login.get().isFinishing());
-                assertNull(repository.snapshot().activeId);
-            }
+            assertFalse(AccountReauthCoordinator.isRunning("first"));
+            assertFalse(AccountReauthCoordinator.open(activity));
+            assertNull(repository.snapshot().activeId);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+        } finally {
+            Global.client = previous;
         }
     }
 
     @Test public void selectedExpiredAccountShowsBothCurrentAndRecoveryStates() throws Exception {
         repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), false).commit();
         try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
             AccountsActivity activity = controller.get();
             LinearLayout list = activity.findViewById(R.id.accounts_list);
@@ -172,7 +179,8 @@ public class AccountManagementUiTest {
         String recoveryKey = application.getString(R.string.preference_key_auto_reauthenticate);
         application.getSharedPreferences("Settings", 0).edit().putBoolean(recoveryKey, false).commit();
         okhttp3.OkHttpClient previous = Global.client;
-        Global.client = new okhttp3.OkHttpClient.Builder().addInterceptor(chain ->
+        CountDownLatch preparing = new CountDownLatch(1);
+        Global.client = recoveryFixture(preparing).addInterceptor(chain ->
             new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
                 .code(503).message("fixture").body(okhttp3.ResponseBody.create("{}", null)).build()).build();
         Field firstTime = MainActivity.class.getDeclaredField("firstTime");
@@ -187,12 +195,17 @@ public class AccountManagementUiTest {
                 View notice = activity.findViewById(R.id.account_notice_slot);
                 assertEquals(View.VISIBLE, notice.getVisibility());
                 assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+                controller.pause();
                 application.getSharedPreferences("Settings", 0).edit().remove(recoveryKey).commit();
-                controller.pause().resume();
-                Intent recovery = Shadows.shadowOf(activity).getNextStartedActivity();
-                assertNotNull(recovery);
-                assertEquals("home-recovery", recovery.getStringExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID));
+                assertFalse(AccountReauthCoordinator.isRunning("home-recovery"));
+                controller.resume();
+                assertTrue(AccountReauthCoordinator.isRunning("home-recovery"));
+                assertTrue(preparing.await(5, TimeUnit.SECONDS));
+                assertEquals(View.GONE, notice.getVisibility());
                 assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+                application.getSharedPreferences("Settings", 0).edit().putBoolean(recoveryKey, false).commit();
+                assertFalse(AccountReauthCoordinator.isRunning("home-recovery"));
+                assertEquals(View.VISIBLE, notice.getVisibility());
             }
         } finally {
             firstTime.setBoolean(null, originalFirstTime);
@@ -200,6 +213,13 @@ public class AccountManagementUiTest {
             Global.client = previous;
             Login.updateUser(null);
         }
+    }
+
+    private okhttp3.OkHttpClient.Builder recoveryFixture(CountDownLatch preparing) {
+        return new okhttp3.OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY).dns(host -> {
+            preparing.countDown();
+            throw new java.net.UnknownHostException("Offline recovery fixture");
+        });
     }
 
     @Test public void commentDraftsFollowAccountAndRemovalDoesNotSelectAnotherAccount() throws Exception {

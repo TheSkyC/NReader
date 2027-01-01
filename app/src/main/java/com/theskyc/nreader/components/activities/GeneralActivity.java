@@ -10,7 +10,10 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -59,6 +62,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        AccountReauthCoordinator.detach(this);
         FeedbackCenter.detach(this);
         super.onPause();
     }
@@ -70,6 +74,13 @@ public abstract class GeneralActivity extends AppCompatActivity {
         getSharedPreferences("Settings", 0).registerOnSharedPreferenceChangeListener(secureWindowListener);
         applySecureWindowPreference();
         Global.initActivity(this);
+        if (supportsAccountRecovery()) {
+            getLifecycle().addObserver(new DefaultLifecycleObserver() {
+                @Override public void onResume(@NonNull LifecycleOwner owner) {
+                    if (blackTheme == isBlackThemeSelected()) AccountReauthCoordinator.attach(GeneralActivity.this);
+                }
+            });
+        }
     }
 
     @Override
@@ -109,6 +120,12 @@ public abstract class GeneralActivity extends AppCompatActivity {
     protected boolean supportsFeedback() {
         return true;
     }
+
+    protected boolean supportsAccountRecovery() {
+        return false;
+    }
+
+    protected void onAccountRecoveryChanged() { }
 
     @Override
     public Resources.Theme getTheme() {

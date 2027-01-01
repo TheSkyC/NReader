@@ -1,6 +1,10 @@
 // Modified for NReader by TheSkyC (2026); see NOTICE.
 package com.theskyc.nreader;
 
+import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
+import com.theskyc.nreader.settings.AccountRuntime;
+import com.theskyc.nreader.settings.AccountVault;
+
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.animation.Animator;
@@ -161,6 +165,14 @@ public class ZoomActivity extends GeneralActivity {
     @Override
     protected boolean supportsFeedback() {
         return false;
+    }
+
+    @Override protected boolean supportsAccountRecovery() {
+        return true;
+    }
+
+    @Override protected void onAccountRecoveryChanged() {
+        invalidateOptionsMenu();
     }
 
     @Override
@@ -2455,6 +2467,14 @@ public class ZoomActivity extends GeneralActivity {
         }
         updateBookmarkMenu(menu.findItem(R.id.bookmark));
         updateSavedPositionMenu(menu.findItem(R.id.jump_saved_position));
+        MenuItem recovery = menu.findItem(R.id.reader_account_recovery);
+        AccountVault.Account account = AccountRuntime.activeAccount();
+        boolean expired = account != null && account.type == AccountVault.Type.PASSWORD
+            && (account.rejected || account.refreshToken == null || account.refreshExpiry <= System.currentTimeMillis());
+        recovery.setVisible(expired);
+        if (expired && AccountReauthCoordinator.isRunning(account.id)) {
+            recovery.setTitle(R.string.account_verify_title);
+        }
         return true;
     }
 
@@ -2667,7 +2687,15 @@ public class ZoomActivity extends GeneralActivity {
         // automatically handle clicks on the Home/Up button, so long
         // as you specify a parent activity in AndroidManifest.xml.
         int id = item.getItemId();
-        if (id == R.id.rotate) {
+        if (id == R.id.reader_account_recovery) {
+            AccountVault.Account account = AccountRuntime.activeAccount();
+            if (account != null && account.type == AccountVault.Type.PASSWORD
+                && !AccountReauthCoordinator.open(this)) {
+                startActivity(new Intent(this, AccountLoginActivity.class)
+                    .putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, account.id));
+            }
+            return true;
+        } else if (id == R.id.rotate) {
             if (continuousMode) {
                 int page = readerNavigation.currentPage();
                 ContinuousPageAdapter adapter = continuousReader.getPageAdapter();

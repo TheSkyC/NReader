@@ -81,6 +81,24 @@ public final class AuthSessionStore {
     public static synchronized String completeAccountAttemptForRole(@NonNull List<Cookie> cookies, long id,
             long generation, @NonNull String loginName, @NonNull String username, @Nullable String avatarUrl,
             @Nullable String password, long userId, @Nullable String targetId, boolean select) throws java.io.IOException {
+        return completeAccountAttemptForRole(cookies, id, generation, loginName, username, avatarUrl, password,
+            userId, targetId, select, null);
+    }
+
+    @Nullable
+    public static synchronized String completeAccountRecovery(@NonNull List<Cookie> cookies, long id,
+            long generation, @NonNull String loginName, @NonNull String username, @Nullable String avatarUrl,
+            @NonNull String password, long userId, @NonNull String targetId,
+            @NonNull java.util.function.LongConsumer onCommitted) throws java.io.IOException {
+        return completeAccountAttemptForRole(cookies, id, generation, loginName, username, avatarUrl, password,
+            userId, targetId, false, onCommitted);
+    }
+
+    @Nullable
+    private static String completeAccountAttemptForRole(List<Cookie> cookies, long id,
+            long generation, String loginName, String username, String avatarUrl, String password,
+            long userId, String targetId, boolean select, java.util.function.LongConsumer onCommitted)
+            throws java.io.IOException {
         if (id != attempt) return null;
         AccountRepository repository = AccountRuntime.repository();
         if (repository == null || !repository.isOpen()) throw new java.io.IOException("Account storage is unavailable");
@@ -113,6 +131,7 @@ public final class AuthSessionStore {
                 refresh.expiresAt(), false, userId, loginName, avatarUrl);
             boolean saved = repository.putAccount(account, generation, select);
             attempt++;
+            if (saved && onCommitted != null) onCommitted.accept(repository.identityGeneration());
             return saved ? accountId : null;
         }
     }

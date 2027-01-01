@@ -71,6 +71,8 @@
     <string name="search_upload_range_conflict">O tempo mínimo desde o envio não pode ser maior que o máximo. Ajuste ou limpe um dos valores.</string>
     <string name="auto_reauthenticate_title">Restaurar login automaticamente</string>
     <string name="auto_reauthenticate_summary">Restaura sessões expiradas com a senha salva. Pode ser necessário concluir uma verificação.</string>
+    <string name="account_restoring_sign_in">Restaurando a sessão…</string>
+    <string name="account_auto_signed_in">Login efetuado novamente de forma automática</string>
     <string name="gallery_loading_details">Carregando detalhes da galeria</string>
     <string name="setting_on_ignore_tags">O filtro de idioma e os filtros ativos da conta continuam valendo.</string>
     <string name="setting_off_ignore_tags">Ao navegar por uma tag, as regras locais de tags também são aplicadas.</string>

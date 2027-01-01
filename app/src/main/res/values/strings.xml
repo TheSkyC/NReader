@@ -79,6 +79,8 @@
     <string name="preference_key_auto_reauthenticate" translatable="false">auto_reauthenticate</string>
     <string name="auto_reauthenticate_title">Automatically restore sign-in</string>
     <string name="auto_reauthenticate_summary">Restores expired sessions using your saved password. Verification may be required.</string>
+    <string name="account_restoring_sign_in">Restoring sign-in…</string>
+    <string name="account_auto_signed_in">Signed in again automatically</string>
     <string name="account_storage_error">Could not save the account. Please try again.</string>
     <string name="account_login_description">Sign in to use online favorites and tags. You can choose whether to remember your password on this device.</string>
     <string name="account_remove_message">Remove this account and its saved credentials from this device?</string>

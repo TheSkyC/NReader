@@ -42,4 +42,9 @@
         android:id="@+id/reader_bookmarks"
         android:title="@string/reader_bookmarks"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/reader_account_recovery"
+        android:title="@string/accounts_reauthenticate"
+        android:visible="false"
+        app:showAsAction="never" />
 </menu>

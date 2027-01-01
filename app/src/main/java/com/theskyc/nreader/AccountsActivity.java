@@ -17,8 +17,10 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.settings.AccountRepository;
@@ -44,6 +46,14 @@ public final class AccountsActivity extends GeneralActivity {
 
     @Override protected int getBlackThemeStyle() {
         return R.style.AppTheme_Material3_Black;
+    }
+
+    @Override protected boolean supportsAccountRecovery() {
+        return true;
+    }
+
+    @Override protected void onAccountRecoveryChanged() {
+        render();
     }
 
     @Override protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -114,11 +124,17 @@ public final class AccountsActivity extends GeneralActivity {
         name.setText(displayName);
         String method = getString(account.type == AccountVault.Type.PASSWORD
             ? R.string.accounts_password_method : R.string.accounts_key_method);
+        boolean current = Objects.equals(account.id, activeId);
+        boolean recovering = current && AccountReauthCoordinator.isRunning(account.id);
         String state = null;
         if (account.rejected || (account.type == AccountVault.Type.PASSWORD
             && (account.refreshToken == null || account.refreshExpiry <= System.currentTimeMillis()))) {
             state = getString(account.type == AccountVault.Type.PASSWORD
                 ? R.string.accounts_needs_sign_in : R.string.accounts_key_invalid);
+            if (recovering || (current && account.type == AccountVault.Type.PASSWORD
+                && AccountReauthCoordinator.status(account.id) != R.string.account_session_expired)) {
+                state = AccountReauthCoordinator.statusText(this, account.id);
+            }
         }
         detail.setText(method);
         if (state == null) {
@@ -126,8 +142,10 @@ public final class AccountsActivity extends GeneralActivity {
         } else {
             accountState.setText(state);
             accountState.setVisibility(View.VISIBLE);
+            if (recovering) {
+                accountState.setTextColor(MaterialColors.getColor(accountState, R.attr.colorPrimary));
+            }
         }
-        boolean current = Objects.equals(account.id, activeId);
         row.findViewById(R.id.account_current).setVisibility(current ? View.VISIBLE : View.INVISIBLE);
         String avatarUrl = NhentaiLoginApi.accountAvatarUrl(account.avatarUrl, account.userId);
         RequestManager images = GlideX.with(avatar);
@@ -140,7 +158,9 @@ public final class AccountsActivity extends GeneralActivity {
         String description = getString(R.string.accounts_detail_format, displayName, accountDetails);
         select.setContentDescription(current
             ? getString(R.string.accounts_detail_format, description, getString(R.string.accounts_current)) : description);
-        select.setOnClickListener(view -> select(account.id));
+        select.setOnClickListener(view -> {
+            if (!recovering || !AccountReauthCoordinator.open(this)) select(account.id);
+        });
         View manage = row.findViewById(R.id.account_manage);
         manage.setEnabled(!busy);
         manage.setContentDescription(getString(R.string.accounts_manage_named, displayName));
@@ -162,8 +182,9 @@ public final class AccountsActivity extends GeneralActivity {
     private void manage(AccountVault.Account account) {
         String avatar = NhentaiLoginApi.accountAvatarUrl(account.avatarUrl, account.userId);
         boolean showAvatar = avatar != null && Global.getDownloadPolicy() == Global.DataUsageType.FULL;
-        String reauthenticate = getString(account.type == AccountVault.Type.API_KEY
-            ? R.string.accounts_revalidate_key : R.string.accounts_reauthenticate);
+        boolean recovering = AccountReauthCoordinator.isRunning(account.id);
+        String reauthenticate = getString(account.type == AccountVault.Type.API_KEY ? R.string.accounts_revalidate_key
+            : recovering ? R.string.account_verify_title : R.string.accounts_reauthenticate);
         String remove = getString(R.string.accounts_remove);
         String[] actions = showAvatar
             ? new String[]{reauthenticate, remove, getString(R.string.viewer_view_avatar)}
@@ -171,6 +192,7 @@ public final class AccountsActivity extends GeneralActivity {
         new MaterialAlertDialogBuilder(this).setTitle(account.username)
             .setItems(actions, (dialog, which) -> {
                 if (which == 0) {
+                    if (AccountReauthCoordinator.isRunning(account.id) && AccountReauthCoordinator.open(this)) return;
                     Intent intent = new Intent(this, account.type == AccountVault.Type.API_KEY
                         ? ApiKeyActivity.class : AccountLoginActivity.class);
                     intent.putExtra(account.type == AccountVault.Type.API_KEY

@@ -71,6 +71,8 @@
     <string name="search_upload_range_conflict">Yüklemeden beri geçen en kısa süre, en uzun süreyi aşamaz. Değerlerden birini değiştirin veya temizleyin.</string>
     <string name="auto_reauthenticate_title">Oturumu otomatik olarak geri yükle</string>
     <string name="auto_reauthenticate_summary">Süresi dolan oturumları kayıtlı parolayla geri yükler. Doğrulama gerekebilir.</string>
+    <string name="account_restoring_sign_in">Oturum geri yükleniyor…</string>
+    <string name="account_auto_signed_in">Otomatik olarak yeniden oturum açıldı</string>
     <string name="gallery_loading_details">Galeri ayrıntıları yükleniyor</string>
     <string name="setting_on_ignore_tags">Dil filtresi ve etkin hesap filtreleri uygulanmaya devam eder.</string>
     <string name="setting_off_ignore_tags">Bir etikete göz atarken yerel etiket kuralları da uygulanır.</string>
