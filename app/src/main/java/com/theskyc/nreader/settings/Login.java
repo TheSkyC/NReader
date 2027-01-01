@@ -31,6 +31,8 @@ public class Login {
     private static final SharedPreferences.OnSharedPreferenceChangeListener accountTagListener =
         Login::onAccountTagPreferenceChanged;
     private static Context appContext;
+    private static Context blacklistSyncContext;
+    private static final Runnable blacklistIdentityObserver = Login::refreshBlacklistForIdentity;
     private static String onlineTagsIdentity;
     private static long onlineTagsRevision;
     private static long onlineTagsLoadSequence;
@@ -67,13 +69,14 @@ public class Login {
             onlineTagsRefreshFailed);
     }
 
-    public static void startBlacklistSync() {
-        AuthStore.observeIdentityChanges(Login::refreshBlacklistForIdentity);
+    public static synchronized void startBlacklistSync() {
+        blacklistSyncContext = appContext;
+        AuthStore.observeIdentityChanges(blacklistIdentityObserver);
         refreshBlacklistForIdentity();
     }
 
     private static synchronized void refreshBlacklistForIdentity() {
-        if (appContext == null) return;
+        if (appContext == null || appContext != blacklistSyncContext) return;
         String identity = AuthStore.activeIdentity(appContext);
         long generation = AuthStore.identityGeneration();
         if (identity == null || generation < 0 || generation == automaticRefreshGeneration) return;
