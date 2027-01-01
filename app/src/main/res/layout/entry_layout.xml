@@ -94,19 +94,13 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <TextView
+    <View
         android:id="@+id/overlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:background="#33000000"
+        android:contentDescription="@string/blocking_reveal_cover"
         android:focusable="true"
-        android:gravity="center"
-        android:padding="8dp"
-        android:shadowColor="#EE000000"
-        android:shadowRadius="4"
-        android:text="@string/blocking_reveal_cover"
-        android:textAppearance="?attr/textAppearanceLabelLarge"
-        android:textColor="@android:color/white"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@id/gallery_cover"
         app:layout_constraintEnd_toEndOf="@id/gallery_cover"
