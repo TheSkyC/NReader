@@ -16,4 +16,8 @@
     <string name="gallery_comments_failed">تعذر تحميل التعليقات. حاول مرة أخرى.</string>
     <string name="gallery_comments_more">تحميل المزيد من التعليقات</string>
     <string name="gallery_browser_unavailable">لا يوجد متصفح متاح.</string>
+    <string name="gallery_retry_refresh">إعادة محاولة التحديث</string>
+    <string name="gallery_refreshing_details">جارٍ تحديث تفاصيل المعرض</string>
+    <string name="gallery_more_reading_actions">المزيد من إجراءات القراءة</string>
+    <string name="gallery_detail_load_issue">مشكلة في تحميل المعرض</string>
 </resources>

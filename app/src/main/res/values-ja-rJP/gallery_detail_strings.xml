@@ -15,4 +15,8 @@
     <string name="gallery_comments_failed">コメントを読み込めませんでした。もう一度お試しください。</string>
     <string name="gallery_comments_more">コメントをさらに読み込む</string>
     <string name="gallery_browser_unavailable">利用できるブラウザがありません。</string>
+    <string name="gallery_retry_refresh">更新を再試行</string>
+    <string name="gallery_refreshing_details">ギャラリーの詳細を更新中</string>
+    <string name="gallery_more_reading_actions">その他の閲覧操作</string>
+    <string name="gallery_detail_load_issue">ギャラリーの読み込みに失敗</string>
 </resources>

@@ -12,11 +12,15 @@ import android.content.ContentValues;
 import android.os.Looper;
 import android.os.Bundle;
 import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.appcompat.widget.Toolbar;
+import androidx.swiperefreshlayout.widget.CircularProgressDrawable;
 import com.bumptech.glide.request.target.DrawableImageViewTarget;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.tabs.TabLayout;
 
@@ -41,6 +45,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
@@ -495,8 +500,7 @@ public class GalleryOpeningTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(listTitle, activity.getTitle().toString());
                 assertFalse(activity.findViewById(R.id.gallery_read).isEnabled());
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
-                assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertFalse(loadProblemMenuItem(activity).isVisible());
                 View shellCover = activity.findViewById(R.id.gallery_cover);
                 assertEquals(activity.getResources().getDimensionPixelSize(R.dimen.gallery_detail_cover_height),
                     shellCover.getLayoutParams().height);
@@ -506,8 +510,11 @@ public class GalleryOpeningTest {
                 header.measure(View.MeasureSpec.makeMeasureSpec(headerWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
                 header.layout(0, 0, headerWidth, header.getMeasuredHeight());
-                int loadingButtonTop = ((View) activity.findViewById(R.id.gallery_read).getParent()).getTop();
-                assertTrue(((CircularProgressIndicator) activity.findViewById(R.id.gallery_read_progress)).isIndeterminate());
+                View loadingActions = activity.findViewById(R.id.gallery_reading_actions);
+                int loadingButtonTop = loadingActions.getTop();
+                int loadingButtonHeight = loadingActions.getHeight();
+                MaterialButton loadingButton = activity.findViewById(R.id.gallery_read);
+                assertTrue(loadingButton.getIcon() instanceof CircularProgressDrawable);
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_shell_language).getVisibility());
@@ -542,7 +549,9 @@ public class GalleryOpeningTest {
                 loadedHeader.measure(View.MeasureSpec.makeMeasureSpec(headerWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
                 loadedHeader.layout(0, 0, headerWidth, loadedHeader.getMeasuredHeight());
-                assertEquals(loadingButtonTop, ((View) activity.findViewById(R.id.gallery_read).getParent()).getTop());
+                View loadedActions = activity.findViewById(R.id.gallery_reading_actions);
+                assertEquals(loadingButtonTop, loadedActions.getTop());
+                assertEquals(loadingButtonHeight, loadedActions.getHeight());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_shell_language).getVisibility());
                 assertEquals("ID 117", ((android.widget.TextView) activity.findViewById(R.id.id_num)).getText().toString());
                 activity.findViewById(R.id.id_num).performClick();
@@ -633,6 +642,29 @@ public class GalleryOpeningTest {
         } finally {
             Global.client = previous;
         }
+    }
+
+    private static MenuItem loadProblemMenuItem(GalleryActivity activity) {
+        Menu menu = new MenuBuilder(activity);
+        activity.onCreateOptionsMenu(menu);
+        return menu.findItem(R.id.gallery_load_problem);
+    }
+
+    private static void layoutReadingHeader(GalleryActivity activity) {
+        View row = activity.findViewById(R.id.gallery_reading_actions);
+        View header = (View) row.getParent();
+        int width = Math.round(420 * activity.getResources().getDisplayMetrics().density);
+        header.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        header.layout(0, 0, width, header.getMeasuredHeight());
+    }
+
+    private static MaterialButton assertRefreshAction(GalleryActivity activity) {
+        layoutReadingHeader(activity);
+        MaterialButton retry = activity.findViewById(R.id.gallery_read_secondary);
+        assertEquals(View.VISIBLE, retry.getVisibility());
+        assertEquals(activity.getString(R.string.gallery_retry_refresh), retry.getText().toString());
+        return retry;
     }
 
     private static void copyTitleFromMenu(View toolbar, String title,
@@ -905,8 +937,8 @@ public class GalleryOpeningTest {
                     Thread.sleep(10);
                 }
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_load_retry).getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
+                assertRefreshAction(activity);
                 assertTrue(activity.findViewById(R.id.gallery_read).isEnabled());
             }
         } finally {
@@ -953,9 +985,12 @@ public class GalleryOpeningTest {
                 }
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(ReflectionHelpers.getField(activity, "detailRefreshFailed"));
-                android.widget.TextView header = activity.findViewById(R.id.gallery_load_error_message);
+                MenuItem loadProblem = loadProblemMenuItem(activity);
+                assertTrue(loadProblem.isVisible());
+                assertTrue(activity.onOptionsItemSelected(loadProblem));
+                TextView dialogMessage = ShadowDialog.getLatestDialog().findViewById(android.R.id.message);
                 android.widget.TextView pages = activity.findViewById(R.id.gallery_pages_message);
-                String message = header.getText().toString();
+                String message = dialogMessage.getText().toString();
                 long requestWindowEnd = System.currentTimeMillis();
                 assertEquals(message, pages.getText().toString());
                 if (hasTime) {
@@ -1006,18 +1041,18 @@ public class GalleryOpeningTest {
                 GalleryActivity activity = controller.get();
                 assertTrue(entered.await(5, TimeUnit.SECONDS));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                View error = activity.findViewById(R.id.gallery_load_error);
                 while ((!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailReady"))
-                    || error == null || error.getVisibility() != View.VISIBLE)
+                    || !Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailRefreshFailed"))
+                    || !Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "positionReady")))
                     && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
-                    error = activity.findViewById(R.id.gallery_load_error);
                 }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
-                assertEquals(View.VISIBLE, error.getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
                 assertTrue(activity.findViewById(R.id.gallery_read).isEnabled());
-                activity.findViewById(R.id.gallery_load_retry).performClick();
+                assertRefreshAction(activity).performClick();
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while ((requests.get() < 2 || ReflectionHelpers.getField(activity, "detailRequest") != null)
                     && System.nanoTime() < deadline) {
@@ -1026,7 +1061,7 @@ public class GalleryOpeningTest {
                 }
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(2, requests.get());
-                assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertFalse(loadProblemMenuItem(activity).isVisible());
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
             }
         } finally {
@@ -1124,16 +1159,16 @@ public class GalleryOpeningTest {
                 assertEquals("Test", activity.getTitle().toString());
                 release.countDown();
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                View error = activity.findViewById(R.id.gallery_load_error);
-                while ((error == null || error.getVisibility() != View.VISIBLE) && System.nanoTime() < deadline) {
+                while (!Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailRefreshFailed"))
+                    && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
-                    error = activity.findViewById(R.id.gallery_load_error);
                 }
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
                 assertEquals(displayed, ReflectionHelpers.getField(activity, "gallery"));
                 assertEquals("Cached", displayed.getTitle());
-                assertEquals(View.VISIBLE, error.getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
                 assertTrue(activity.findViewById(R.id.gallery_read).isEnabled());
             }
         } finally {
@@ -1288,19 +1323,19 @@ public class GalleryOpeningTest {
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                View error = activity.findViewById(R.id.gallery_load_error);
-                while ((requests.get() == 0 || error == null || error.getVisibility() != View.VISIBLE)
+                while ((requests.get() == 0 || !Boolean.TRUE.equals(ReflectionHelpers.getField(activity, "detailRefreshFailed")))
                     && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
-                    error = activity.findViewById(R.id.gallery_load_error);
                 }
-                assertEquals(View.VISIBLE, error.getVisibility());
-                assertTrue(activity.findViewById(R.id.gallery_read).isEnabled());
-                assertEquals(activity.getString(R.string.retry),
-                    ((android.widget.TextView) activity.findViewById(R.id.gallery_read)).getText().toString());
-                assertEquals(View.GONE, activity.findViewById(R.id.gallery_load_retry).getVisibility());
-                assertEquals(View.GONE, activity.findViewById(R.id.gallery_read_loading).getVisibility());
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertTrue(loadProblemMenuItem(activity).isVisible());
+                layoutReadingHeader(activity);
+                MaterialButton retry = activity.findViewById(R.id.gallery_read);
+                assertTrue(retry.isEnabled());
+                assertEquals(activity.getString(R.string.retry), retry.getText().toString());
+                assertEquals(View.GONE, activity.findViewById(R.id.gallery_read_secondary).getVisibility());
+                assertEquals(null, retry.getIcon());
                 ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(1).select();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_pages_retry).getVisibility());
                 ((TabLayout) activity.findViewById(R.id.gallery_tabs)).getTabAt(0).select();
@@ -1422,7 +1457,7 @@ public class GalleryOpeningTest {
                 assertEquals("Test", activity.getTitle().toString());
                 assertEquals(null, ReflectionHelpers.getField(activity, "pendingDetailRefresh"));
                 assertTrue(ReflectionHelpers.getField(activity, "detailReady"));
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
             }
         } finally {
             release.countDown();
@@ -1460,15 +1495,24 @@ public class GalleryOpeningTest {
                     Thread.sleep(10);
                 }
                 assertTrue(ReflectionHelpers.getField(activity, "detailRefreshFailed"));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                layoutReadingHeader(activity);
+                int retryOnlyHeight = activity.findViewById(R.id.gallery_reading_actions).getHeight();
+                assertEquals(View.GONE, activity.findViewById(R.id.gallery_read_secondary).getVisibility());
                 ReflectionHelpers.setField(activity, "localFallbackGallery", local);
                 ReflectionHelpers.setField(activity, "localFallbackIdentity", AuthStore.identityGeneration());
                 ReflectionHelpers.setField(activity, "localFallbackSource", Utility.getBaseUrl());
                 ReflectionHelpers.setField(activity, "localFallbackMirrorGeneration", Global.getMirrorGeneration());
                 ReflectionHelpers.callInstanceMethod(activity, "detailLoadingState",
                     ReflectionHelpers.ClassParameter.from(boolean.class, false));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                layoutReadingHeader(activity);
                 assertEquals(null, Shadows.shadowOf(activity).getNextStartedActivity());
-                View open = activity.findViewById(R.id.gallery_pages_local);
+                MaterialButton open = activity.findViewById(R.id.gallery_read_secondary);
                 assertEquals(View.VISIBLE, open.getVisibility());
+                assertEquals(activity.getString(R.string.gallery_open_local_copy), open.getText().toString());
+                assertEquals(retryOnlyHeight, activity.findViewById(R.id.gallery_reading_actions).getHeight());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_pages_local).getVisibility());
                 open.performClick();
                 open.performClick();
                 Intent opened = Shadows.shadowOf(activity).getNextStartedActivity();
@@ -1527,7 +1571,7 @@ public class GalleryOpeningTest {
                 assertTrue(delivery.awaitTermination(5, TimeUnit.SECONDS));
                 AuthStore.saveApiKey(application, "test-identity", true);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
                 assertEquals(null, Shadows.shadowOf(activity).getNextStartedActivity());
                 activity.retryDetailLoading();
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -1589,7 +1633,7 @@ public class GalleryOpeningTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(relatedCall.get().isCanceled());
                 assertEquals(null, ReflectionHelpers.getField(activity, "detailRequest"));
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
             }
         } finally {
             releaseRelated.countDown();
@@ -1636,7 +1680,7 @@ public class GalleryOpeningTest {
                 AuthStore.saveApiKey(application, "test-identity", true);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertFalse(ReflectionHelpers.getField(activity, "detailReady"));
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_load_error).getVisibility());
+                assertTrue(loadProblemMenuItem(activity).isVisible());
             }
         } finally {
             release.countDown();

@@ -12,6 +12,12 @@
         android:orderInCategory="520"
         android:title="@string/open_manual_bookmark"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/gallery_load_problem"
+        android:orderInCategory="530"
+        android:title="@string/gallery_detail_load_issue"
+        android:visible="false"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/favorite_manager"

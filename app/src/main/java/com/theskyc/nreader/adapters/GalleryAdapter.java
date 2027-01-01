@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 
 public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHolder> {
+    private static final Object READING_ACTIONS_CHANGED = new Object();
     private static final int[] TAG_NAMES = {
         R.string.unknown,
         R.string.tag_parody_gallery,
@@ -75,8 +76,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
     private Policy policy;
     private int colCount;
     private final boolean details;
-    private boolean loading;
-    private boolean loadFailed;
     @Nullable private ImageView initialCover;
     private final boolean[] expandedTags = new boolean[TagType.values.length];
     private Map<Integer, String> tagDisplayNames = Collections.emptyMap();
@@ -91,7 +90,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         this.context = cont;
         this.gallery = gallery;
         this.details = details;
-        this.loading = gallery instanceof SimpleGallery;
         setColCount(colCount);
         try {
             if (gallery instanceof LocalGallery) {
@@ -214,6 +212,19 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         }
     }
 
+    public void updateReadingActions() {
+        notifyItemChanged(0, READING_ACTIONS_CHANGED);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (!payloads.isEmpty() && payloads.stream().allMatch(payload -> payload == READING_ACTIONS_CHANGED)) {
+            bindReadingActions(holder);
+        } else {
+            super.onBindViewHolder(holder, position, payloads);
+        }
+    }
+
     private void loadHeader(ViewHolder holder) {
         GalleryTitleView title = holder.master.findViewById(R.id.gallery_title);
         title.bindTitle(context.getDisplayTitle());
@@ -230,7 +241,11 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
         } else language.setVisibility(View.GONE);
         initializeIdContainer(holder.master.findViewById(R.id.id_num));
         loadHeaderCover(holder);
-        context.bindReadingActions(holder.master, loading, loadFailed);
+        bindReadingActions(holder);
+    }
+
+    private void bindReadingActions(ViewHolder holder) {
+        context.bindReadingActions(holder.master.findViewById(R.id.gallery_reading_actions));
     }
 
     private void loadHeaderCover(ViewHolder holder) {
@@ -295,18 +310,6 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.ViewHold
                     break;
             }
         }
-    }
-
-    public void setLoading(boolean loading) {
-        this.loading = loading;
-        this.loadFailed = !loading && gallery instanceof SimpleGallery;
-        if (details) notifyItemChanged(0);
-    }
-
-    public void setRefreshFailed() {
-        loading = false;
-        loadFailed = true;
-        if (details) notifyItemChanged(0);
     }
 
     public void copyExpandedTagsFrom(@NonNull GalleryAdapter previous) {

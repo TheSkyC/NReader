@@ -16,4 +16,8 @@
     <string name="gallery_comments_failed">Impossible de charger les commentaires. Réessayez.</string>
     <string name="gallery_comments_more">Charger plus de commentaires</string>
     <string name="gallery_browser_unavailable">Aucun navigateur disponible.</string>
+    <string name="gallery_retry_refresh">Réessayer l’actualisation</string>
+    <string name="gallery_refreshing_details">Actualisation des détails de la galerie</string>
+    <string name="gallery_more_reading_actions">Autres options de lecture</string>
+    <string name="gallery_detail_load_issue">Problème de chargement de la galerie</string>
 </resources>

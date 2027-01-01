@@ -93,12 +93,19 @@ public class GalleryTabsTest {
                 assertEquals(ZoomActivity.class.getName(), reader.getComponent().getClassName());
                 assertEquals(1, reader.getIntExtra(application.getPackageName() + ".PAGE", -1));
                 ReflectionHelpers.setField(activity, "automaticPosition", new ReadingPosition(1, 0.4f));
-                activity.bindReadingActions(activity.findViewById(android.R.id.content), false, false);
+                activity.bindReadingActions(activity.findViewById(R.id.gallery_reading_actions));
                 read.performClick();
                 reader = Shadows.shadowOf(activity).getNextStartedActivity();
                 assertEquals(0.4f, reader.getFloatExtra(application.getPackageName() + ".OFFSET", -1f), 0f);
-                activity.findViewById(R.id.gallery_read_from_start).performClick();
+                View actions = activity.findViewById(R.id.gallery_reading_actions);
+                int width = Math.round(420 * activity.getResources().getDisplayMetrics().density);
+                actions.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                actions.layout(0, 0, width, actions.getMeasuredHeight());
+                assertTrue(activity.findViewById(R.id.gallery_read_secondary).performClick());
                 reader = Shadows.shadowOf(activity).getNextStartedActivity();
+                assertNotNull(reader);
+                assertEquals(1, reader.getIntExtra(application.getPackageName() + ".PAGE", -1));
                 assertEquals(0f, reader.getFloatExtra(application.getPackageName() + ".OFFSET", -1f), 0f);
                 assertNotNull(tabs.getTabAt(1));
                 tabs.getTabAt(1).select();

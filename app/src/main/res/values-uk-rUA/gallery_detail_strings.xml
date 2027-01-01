@@ -16,4 +16,8 @@
     <string name="gallery_comments_failed">Не вдалося завантажити коментарі. Спробуйте ще раз.</string>
     <string name="gallery_comments_more">Завантажити більше коментарів</string>
     <string name="gallery_browser_unavailable">Немає доступного браузера.</string>
+    <string name="gallery_retry_refresh">Повторити оновлення</string>
+    <string name="gallery_refreshing_details">Оновлення відомостей про галерею</string>
+    <string name="gallery_more_reading_actions">Інші дії для читання</string>
+    <string name="gallery_detail_load_issue">Проблема із завантаженням галереї</string>
 </resources>

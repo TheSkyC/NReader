@@ -48,7 +48,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.button.MaterialButton;
 import com.theskyc.nreader.adapters.GalleryAdapter;
 import com.theskyc.nreader.adapters.CommentAdapter;
 import com.theskyc.nreader.api.OnlineFavoriteClient;
@@ -77,6 +76,7 @@ import com.theskyc.nreader.components.status.StatusColorPickerDialog;
 import com.theskyc.nreader.components.status.StatusManager;
 import com.theskyc.nreader.components.status.StatusNameInput;
 import com.theskyc.nreader.components.views.ContextActionMenu;
+import com.theskyc.nreader.components.views.GalleryReadingActions;
 import com.theskyc.nreader.components.views.GalleryTitleMenu;
 import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
@@ -169,6 +169,8 @@ public class GalleryActivity extends BaseActivity {
     private String localFallbackSource;
     private long detailRequestGeneration;
     private boolean detailReady;
+    private static final String DETAIL_LOAD_FEEDBACK = "gallery-detail-load";
+    private boolean detailLoading;
     private boolean detailRefreshFailed;
     private String detailFailureMessage;
     private long shellStartedAt = -1;
@@ -501,6 +503,7 @@ public class GalleryActivity extends BaseActivity {
         if (detailRequest != null) detailRequest.cancelRequest();
         pendingDetailRefresh = null;
         detailRefreshFailed = false;
+        FeedbackCenter.cancel(this, DETAIL_LOAD_FEEDBACK);
         detailFailureMessage = getString(R.string.unable_to_connect_to_the_site);
         final long requestGeneration = ++detailRequestGeneration;
         final int requestedId = gallery.getId();
@@ -509,6 +512,7 @@ public class GalleryActivity extends BaseActivity {
         final long requestMirrorGeneration = Global.getMirrorGeneration();
         final long requestStartedAt = SystemClock.elapsedRealtime();
         detailLoadingState(true);
+        supportInvalidateOptionsMenu();
         detailRequest = GalleryDetailRequests.open(this, gallery.getId(), new GalleryDetailRequests.Callback() {
             @Override
             public void onCacheHit(List<GenericGallery> galleries, long syncedAt,
@@ -526,7 +530,6 @@ public class GalleryActivity extends BaseActivity {
                     loadGallery(cached, zoom, false);
                     applyLoadedPosition();
                     detailLoadingState(false);
-                    if (detailRefreshFailed) detailsAdapter.setRefreshFailed();
                     supportInvalidateOptionsMenu();
                 });
             }
@@ -546,11 +549,9 @@ public class GalleryActivity extends BaseActivity {
                         || galleries.get(0).getGalleryData().isIncomplete()
                         || galleries.get(0).getPageCount() <= 0
                         || galleries.get(0).getPageCount() != galleries.get(0).getGalleryData().getPages().size()) {
-                        if (detailRequest != null) detailRequest.cancelRequest();
-                        detailRequest = null;
-                        detailRefreshFailed = true;
-                        if (detailReady) detailsAdapter.setRefreshFailed();
-                        else applyDetailFailure();
+                        retireDetailRequest();
+                        if (!detailReady)
+                            findLocalFallback(requestedId, requestGeneration, requestIdentity, requestSource, requestMirrorGeneration);
                         return;
                     }
                     Gallery result = (Gallery) galleries.get(0);
@@ -622,12 +623,22 @@ public class GalleryActivity extends BaseActivity {
     private void retireDetailRequest() {
         if (detailRequest != null) detailRequest.cancelRequest();
         detailRequest = null;
+        showDetailLoadFailure();
+    }
+
+    private void showDetailLoadFailure() {
         detailRefreshFailed = true;
-        if (detailReady) {
-            detailLoadingState(false);
-            detailsAdapter.setRefreshFailed();
-            supportInvalidateOptionsMenu();
-        } else applyDetailFailure();
+        detailLoadingState(false);
+        supportInvalidateOptionsMenu();
+        if (activityResumed && displayedTab == 0) {
+            FeedbackCenter.show(this, new FeedbackMessage(detailFailureMessage(),
+                FeedbackMessage.Category.WARNING, FeedbackMessage.Priority.NORMAL,
+                DETAIL_LOAD_FEEDBACK, 6000, false, null, null));
+        }
+    }
+
+    private String detailFailureMessage() {
+        return detailFailureMessage == null ? getString(R.string.unable_to_connect_to_the_site) : detailFailureMessage;
     }
 
     private boolean isCurrentDetailSource(long identity, String source, long mirrorGeneration) {
@@ -654,7 +665,6 @@ public class GalleryActivity extends BaseActivity {
                 localFallbackIdentity = requestIdentity;
                 localFallbackSource = requestSource;
                 localFallbackMirrorGeneration = requestMirrorGeneration;
-                if (detailsAdapter != null) detailsAdapter.notifyItemChanged(0);
                 detailLoadingState(false);
             });
         }, "gallery-local-" + requestedId);
@@ -690,10 +700,7 @@ public class GalleryActivity extends BaseActivity {
             || isFinishing() || isDestroyed()) return;
         if (!isCurrentDetailSource(pendingDetailIdentity, pendingDetailSource, pendingMirrorGeneration)) {
             pendingDetailRefresh = null;
-            detailRefreshFailed = true;
-            detailLoadingState(false);
-            detailsAdapter.setRefreshFailed();
-            supportInvalidateOptionsMenu();
+            showDetailLoadFailure();
             return;
         }
         Gallery refreshed = pendingDetailRefresh;
@@ -737,7 +744,6 @@ public class GalleryActivity extends BaseActivity {
                 loadGallery(cached, 0, false);
                 applyLoadedPosition();
                 detailLoadingState(false);
-                if (detailRefreshFailed) detailsAdapter.setRefreshFailed();
                 supportInvalidateOptionsMenu();
             });
         }, "gallery-cache-" + requestedId).start();
@@ -748,7 +754,8 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void detailLoadingState(boolean loading) {
-        if (detailsAdapter != null) detailsAdapter.setLoading(loading);
+        detailLoading = loading;
+        if (detailsAdapter != null) detailsAdapter.updateReadingActions();
         View status = findViewById(R.id.gallery_pages_status);
         status.setVisibility(detailReady ? View.GONE : View.VISIBLE);
         refresher.setVisibility(detailReady ? View.VISIBLE : View.GONE);
@@ -764,18 +771,12 @@ public class GalleryActivity extends BaseActivity {
         local.setOnClickListener(view -> openLocalFallback());
     }
 
-    private void applyDetailFailure() {
-        detailReady = false;
-        detailLoadingState(false);
-        supportInvalidateOptionsMenu();
-    }
-
     private void loadAutomaticPosition() {
         ReadingProgress.load(gallery.getId(), position -> runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             automaticPosition = position;
             positionReady = true;
-            if (detailsAdapter != null) detailsAdapter.notifyItemChanged(0);
+            if (detailsAdapter != null) detailsAdapter.updateReadingActions();
             supportInvalidateOptionsMenu();
             applyLoadedPosition();
         }));
@@ -784,7 +785,6 @@ public class GalleryActivity extends BaseActivity {
     private void applyLoadedPosition() {
         if (!detailReady || !positionReady) return;
         if (automaticPosition != null) automaticPosition = automaticPosition.clamp(gallery.getPageCount());
-        if (detailsAdapter != null) detailsAdapter.notifyItemChanged(0);
         if (pendingPosition != null) {
             ReadingPosition pending = pendingPosition;
             pendingPosition = null;
@@ -898,7 +898,7 @@ public class GalleryActivity extends BaseActivity {
         automaticPosition = position;
         ReadingProgress.save(gallery.getId(), position);
         scrollDirty = false;
-        if (detailsAdapter != null) detailsAdapter.notifyItemChanged(0);
+        if (detailsAdapter != null) detailsAdapter.updateReadingActions();
     }
 
     @Override
@@ -954,33 +954,40 @@ public class GalleryActivity extends BaseActivity {
             gallery.isValid() ? () -> Global.shareGallery(this, gallery) : null);
     }
 
-    public void bindReadingActions(View header, boolean loading, boolean loadFailed) {
-        MaterialButton read = header.findViewById(R.id.gallery_read);
-        MaterialButton start = header.findViewById(R.id.gallery_read_from_start);
-        boolean showLoading = (!detailReady && loading) || (detailReady && !positionReady);
-        boolean showPrimaryRetry = !detailReady && loadFailed && !loading;
-        View error = header.findViewById(R.id.gallery_load_error);
-        ((TextView) header.findViewById(R.id.gallery_load_error_message)).setText(detailFailureMessage);
-        error.setVisibility(loadFailed ? View.VISIBLE : View.GONE);
-        View retry = header.findViewById(R.id.gallery_load_retry);
-        retry.setVisibility(detailReady && loadFailed ? View.VISIBLE : View.GONE);
-        retry.setOnClickListener(v -> retryDetailLoading());
-        View local = header.findViewById(R.id.gallery_load_local);
-        local.setVisibility(loadFailed && hasLocalFallback() ? View.VISIBLE : View.GONE);
-        local.setOnClickListener(v -> openLocalFallback());
-        read.setEnabled(showPrimaryRetry || (detailReady && positionReady && gallery.getPageCount() > 0));
-        String readLabel = automaticPosition == null ? getString(R.string.gallery_start_reading)
-            : getString(R.string.gallery_continue_page, automaticPosition.page);
-        read.setText(showLoading ? "" : showPrimaryRetry ? getString(R.string.retry) : readLabel);
-        read.setContentDescription(showLoading ? getString(R.string.gallery_loading_details) : null);
-        header.findViewById(R.id.gallery_read_loading).setVisibility(showLoading ? View.VISIBLE : View.GONE);
-        read.setOnClickListener(v -> {
-            if (showPrimaryRetry) retryDetailLoading();
-            else openPagedReader(automaticPosition == null ? new ReadingPosition(1, 0f) : automaticPosition);
-        });
-        start.setVisibility(detailReady && automaticPosition != null ? View.VISIBLE : View.GONE);
-        start.setEnabled(detailReady && positionReady);
-        start.setOnClickListener(v -> openPagedReader(1));
+    public void bindReadingActions(GalleryReadingActions actions) {
+        if (!detailReady && detailRefreshFailed) {
+            actions.bind(getText(R.string.retry), null, this::retryDetailLoading, false,
+                hasLocalFallback() ? Collections.singletonList(GalleryReadingActions.Action.OPEN_LOCAL_COPY)
+                    : Collections.emptyList(),
+                this::runSecondaryReadingAction);
+            return;
+        }
+        if (!detailReady || !positionReady) {
+            actions.bind(getText(R.string.gallery_loading_details), null, null, true, Collections.emptyList(),
+                this::runSecondaryReadingAction);
+            return;
+        }
+        boolean hasPosition = automaticPosition != null;
+        CharSequence label = hasPosition ? getString(R.string.gallery_continue_page, automaticPosition.page)
+            : getText(R.string.gallery_start_reading);
+        List<GalleryReadingActions.Action> secondary = new ArrayList<>(2);
+        if (detailRefreshFailed) secondary.add(GalleryReadingActions.Action.RETRY_REFRESH);
+        if (hasPosition) secondary.add(GalleryReadingActions.Action.START_FROM_BEGINNING);
+        actions.bind(label, hasPosition ? getText(R.string.continue_reading) : null,
+            gallery.getPageCount() > 0 ? this::openAutomaticReadingPosition : null,
+            detailLoading, secondary, this::runSecondaryReadingAction);
+    }
+
+    private void openAutomaticReadingPosition() {
+        openPagedReader(automaticPosition == null ? new ReadingPosition(1, 0f) : automaticPosition);
+    }
+
+    private void runSecondaryReadingAction(GalleryReadingActions.Action action) {
+        switch (action) {
+            case RETRY_REFRESH: retryDetailLoading(); break;
+            case START_FROM_BEGINNING: openPagedReader(1); break;
+            case OPEN_LOCAL_COPY: openLocalFallback(); break;
+        }
     }
 
     private void openPagedReader(int page) {
@@ -1100,6 +1107,7 @@ public class GalleryActivity extends BaseActivity {
 
     private void showTab(int index) {
         displayedTab = index;
+        if (index != 0) FeedbackCenter.cancel(this, DETAIL_LOAD_FEEDBACK);
         ((GalleryTabSwipeLayout) findViewById(R.id.gallery_tab_content)).setCurrentPage(index);
         applyPendingDetailRefresh();
         if (index == 2) {
@@ -1366,6 +1374,7 @@ public class GalleryActivity extends BaseActivity {
         menu.findItem(R.id.share).setVisible(gallery.isValid());
         menu.findItem(R.id.open_gallery_browser).setVisible(isValidOnline);
         menu.findItem(R.id.load_internet).setVisible(isLocal && gallery.isValid());
+        menu.findItem(R.id.gallery_load_problem).setVisible(displayedTab == 0 && detailRefreshFailed);
     }
 
     @Override
@@ -1384,7 +1393,7 @@ public class GalleryActivity extends BaseActivity {
             ReadingProgress.load(gallery.getId(), position -> runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 automaticPosition = position == null ? null : position.clamp(gallery.getPageCount());
-                if (detailsAdapter != null) detailsAdapter.notifyItemChanged(0);
+                if (detailsAdapter != null) detailsAdapter.updateReadingActions();
                 supportInvalidateOptionsMenu();
             }));
         }
@@ -1425,6 +1434,15 @@ public class GalleryActivity extends BaseActivity {
         int id = item.getItemId();
         if (id == R.id.continue_reading) {
             resumeReading(automaticPosition);
+        } else if (id == R.id.gallery_load_problem) {
+            if (detailRefreshFailed) {
+                new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.gallery_detail_load_issue)
+                    .setMessage(detailFailureMessage())
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            }
+            return true;
         } else if (id == R.id.manual_bookmark) {
             resumeReading(new ReadingPosition(Queries.ResumeTable.pageFromId(gallery.getId()), 0f));
         } else if (id == R.id.download_gallery || id == R.id.download_options) {

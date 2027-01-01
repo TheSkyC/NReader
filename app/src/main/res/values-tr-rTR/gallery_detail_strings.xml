@@ -16,4 +16,8 @@
     <string name="gallery_comments_failed">Yorumlar yüklenemedi. Tekrar deneyin.</string>
     <string name="gallery_comments_more">Daha fazla yorum yükle</string>
     <string name="gallery_browser_unavailable">Kullanılabilir tarayıcı yok.</string>
+    <string name="gallery_retry_refresh">Yenilemeyi tekrar dene</string>
+    <string name="gallery_refreshing_details">Galeri ayrıntıları yenileniyor</string>
+    <string name="gallery_more_reading_actions">Diğer okuma işlemleri</string>
+    <string name="gallery_detail_load_issue">Galeri yükleme sorunu</string>
 </resources>
