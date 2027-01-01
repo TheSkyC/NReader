@@ -396,8 +396,9 @@ public final class BlockingRulesActivity extends GeneralActivity {
                 }
 
                 @Override public boolean areContentsTheSame(@NonNull Row first, @NonNull Row second) {
-                    return first.label.equals(second.label) && first.rule.deviceAction == second.rule.deviceAction
-                        && first.rule.accountAction == second.rule.accountAction;
+                    return first.label.equals(second.label)
+                        && Objects.equals(first.rule.deviceAction, second.rule.deviceAction)
+                        && Objects.equals(first.rule.accountAction, second.rule.accountAction);
                 }
             });
         }
