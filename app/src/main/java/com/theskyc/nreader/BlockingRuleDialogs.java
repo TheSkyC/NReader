@@ -1,6 +1,5 @@
 package com.theskyc.nreader;
 
-import android.content.res.Configuration;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -41,9 +40,11 @@ import java.util.function.Consumer;
 
 final class BlockingRuleDialogs {
     private static final long SEARCH_DELAY_MS = 180L;
-    private static final BlockingRules.Action[] TAG_ACTIONS = BlockingRules.Action.values();
+    private static final BlockingRules.Action[] TAG_ACTIONS = {
+        BlockingRules.Action.BLUR, BlockingRules.Action.HIDE, BlockingRules.Action.QUERY
+    };
     private static final BlockingRules.Action[] KEYWORD_ACTIONS = {
-        BlockingRules.Action.HIDE, BlockingRules.Action.BLUR
+        BlockingRules.Action.BLUR, BlockingRules.Action.HIDE
     };
 
     private final BlockingRulesActivity activity;
@@ -61,7 +62,7 @@ final class BlockingRuleDialogs {
                 activity.getText(R.string.blocking_rules_keyword)},
                 (choice, index) -> {
                     if (index == 0) pickTag();
-                    else editKeyword(null, BlockingRules.Action.HIDE);
+                    else editKeyword(null, BlockingRules.Action.BLUR);
                 })
             .setNegativeButton(R.string.cancel, null));
     }
@@ -97,7 +98,7 @@ final class BlockingRuleDialogs {
     void editDeviceTag(Tag tag, String label, @Nullable BlockingRules.Action current) {
         LinearLayout content = column();
         addDescription(content, R.string.blocking_rules_device);
-        RadioGroup choices = addActions(content, TAG_ACTIONS, current == null ? BlockingRules.Action.QUERY : current);
+        RadioGroup choices = addActions(content, TAG_ACTIONS, current == null ? BlockingRules.Action.BLUR : current);
         MaterialAlertDialogBuilder builder = builder().setTitle(label)
             .setView(scroll(content)).setPositiveButton(R.string.blocking_rules_save, null)
             .setNegativeButton(R.string.cancel, null);
@@ -159,23 +160,19 @@ final class BlockingRuleDialogs {
         });
         if (current != null) editor.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view ->
             write(editor, callback -> TagRuleEdits.removeBlockingKeyword(current, callback)));
-        focusInput(editor, keyword);
+        if (editor.getWindow() != null) editor.getWindow().setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
     private void pickTag() {
-        LinearLayout content = column();
-        EditText query = field(R.string.blocking_rules_find_tag, 128);
-        content.addView(query);
-        TextView status = addDescription(content, R.string.blocking_rules_find_tag_hint);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ListView list = new ListView(activity);
-        Configuration configuration = activity.getResources().getConfiguration();
-        int maxHeight = Math.min(256, Math.max(100, configuration.screenHeightDp / 3));
-        content.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(maxHeight)));
+        View content = activity.getLayoutInflater().inflate(R.layout.dialog_blocking_rule_tag, null);
+        EditText query = content.findViewById(R.id.blocking_rule_tag_query);
+        TextView status = content.findViewById(R.id.blocking_rule_tag_status);
+        ListView list = content.findViewById(R.id.blocking_rule_tag_results);
         List<TagSuggestion> results = new ArrayList<>();
         ArrayAdapter<String> listAdapter = new ArrayAdapter<>(activity, android.R.layout.simple_list_item_1);
         list.setAdapter(listAdapter);
-        AlertDialog picker = show(builder().setTitle(R.string.blocking_rules_tag)
+        AlertDialog picker = show(builder().setTitle(R.string.blocking_rules_find_tag)
             .setView(content).setNegativeButton(R.string.cancel, null));
         Locale locale = TagLanguage.current(activity);
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -207,6 +204,7 @@ final class BlockingRuleDialogs {
                             for (TagSuggestion match : matches) listAdapter.add(suggestionLabel(match));
                             status.setText(R.string.blocking_rules_no_matches);
                             status.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
+                            list.setVisibility(matches.isEmpty() ? View.GONE : View.VISIBLE);
                         });
                     } catch (RuntimeException exception) {
                         LogUtility.w("Unable to find tags for a blocking rule", exception);
@@ -223,9 +221,10 @@ final class BlockingRuleDialogs {
             search.clear();
             results.clear();
             listAdapter.clear();
+            list.setVisibility(View.GONE);
             boolean blank = query.getText().toString().trim().isEmpty();
-            status.setVisibility(View.VISIBLE);
-            status.setText(blank ? R.string.blocking_rules_find_tag_hint : R.string.blocking_rules_loading);
+            status.setVisibility(blank ? View.GONE : View.VISIBLE);
+            status.setText(R.string.blocking_rules_loading);
             if (!blank) query.postDelayed(search, SEARCH_DELAY_MS);
         });
         picker.setOnDismissListener(ignored -> {

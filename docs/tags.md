@@ -31,9 +31,10 @@ until matching canonical metadata resolves them.
 ## Blocking rules
 
 The rules screen combines device rules with the current account's blacklist.
-Existing Ignore entries default to search exclusion. A device tag rule can
-instead hide a result or blur its cover. Title keywords match original title
-fields on the device and support hiding or blurring. Local filtering preserves
+Existing Ignore entries default to search exclusion. New rules created in the
+blocking editor default to a blurred cover. Tag rules also offer hiding and
+search exclusion. Title keywords match original title fields on the device
+and offer blurring and hiding. Local filtering preserves
 the site's page boundaries and respects explicit tag choices for a search.
 
 The account blacklist sync reads from the site and applies the response to the

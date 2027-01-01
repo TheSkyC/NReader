@@ -1,7 +1,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/blocking_rules_add"
-        android:title="@string/blocking_rules_add"
-        app:showAsAction="ifRoom" />
+        android:id="@+id/blocking_rules_sync"
+        android:title="@string/blocking_rules_sync_account"
+        app:showAsAction="never" />
 </menu>
