@@ -20,16 +20,31 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
-        android:hint="@string/blocking_rules_search"
-        app:endIconMode="clear_text">
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:boxCornerRadiusBottomEnd="24dp"
+        app:boxCornerRadiusBottomStart="24dp"
+        app:boxCornerRadiusTopEnd="24dp"
+        app:boxCornerRadiusTopStart="24dp"
+        app:boxStrokeColor="?attr/colorPrimary"
+        app:boxStrokeWidth="0dp"
+        app:boxStrokeWidthFocused="2dp"
+        app:endIconMode="clear_text"
+        app:hintEnabled="false"
+        app:startIconDrawable="@drawable/ic_toolbar_search"
+        app:startIconTint="?attr/colorOnSurfaceVariant">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/blocking_rules_search"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:hint="@string/blocking_rules_search"
+            android:imeOptions="actionDone"
             android:inputType="text"
             android:maxLength="128"
-            android:singleLine="true" />
+            android:singleLine="true"
+            android:textColorHint="?attr/colorOnSurfaceVariant" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <HorizontalScrollView
@@ -79,7 +94,8 @@
 
     <com.google.android.material.divider.MaterialDivider
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        app:dividerColor="?attr/colorOutlineVariant" />
 
     <FrameLayout
         android:layout_width="match_parent"

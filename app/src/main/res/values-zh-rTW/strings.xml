@@ -1013,7 +1013,7 @@
     <string name="blocking_rules_account">來自帳號</string>
     <string name="blocking_rules_device_filter">本機</string>
     <string name="blocking_rules_account_filter">帳號</string>
-    <string name="blocking_rules_both">本機 · 來自帳號</string>
+    <string name="blocking_rules_both">本機 + 帳號</string>
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">只調整 NReader 在本機處理這條帳號規則的方式。</string>
     <string name="blocking_rules_account_shadowed">目前以本機規則為準。移除本機規則後將套用帳號規則的動作。</string>
@@ -1022,7 +1022,10 @@
     <string name="blocking_rules_tag_language">語言</string>
     <string name="blocking_rules_tag_category">分類</string>
     <string name="blocking_rules_keyword">標題關鍵字</string>
-    <string name="blocking_rules_keyword_origin">標題關鍵字</string>
+    <string name="blocking_rules_keyword_origin">本機 · 標題關鍵字</string>
+    <string name="blocking_rules_summary_blur">模糊遮罩</string>
+    <string name="blocking_rules_summary_hide">隱藏</string>
+    <string name="blocking_rules_summary_query">搜尋排除</string>
     <string name="blocking_rules_keyword_hint">比對作品標題的一部分，忽略英文字母大小寫。</string>
     <string name="blocking_rules_keyword_invalid">請輸入標題關鍵字。</string>
     <string name="blocking_rules_find_tag">尋找標籤</string>
@@ -1035,14 +1038,14 @@
     <string name="blocking_rules_remove">移除本機規則</string>
     <string name="blocking_rules_sign_in">登入後可同步帳號黑名單。</string>
     <string name="blocking_rules_sync_account">同步帳號</string>
-    <string name="blocking_rules_sync_tap_account">點選已登入的帳號，同步黑名單。</string>
+    <string name="blocking_rules_sync_tap_account">點選帳號即可同步。</string>
     <string name="blocking_rules_sync_identity">同步 %1$s 的黑名單</string>
     <string name="blocking_rules_syncing">正在同步帳號規則…</string>
     <string name="blocking_rules_never_synced">等待首次同步</string>
     <string name="blocking_rules_synced">上次同步 %1$s</string>
     <string name="blocking_rules_sync_failed">無法同步帳號規則。</string>
     <string name="blocking_rules_loading">正在載入規則…</string>
-    <string name="blocking_rules_no_matches">找不到相符的規則或標籤。</string>
+    <string name="blocking_rules_no_matches">找不到相符項目。</string>
     <string name="blocking_rules_no_account_rules">帳號黑名單是空的。</string>
     <string name="blocking_rules_empty">這裡還沒有封鎖規則。</string>
     <string name="blocking_rules_read_failed">無法載入清單。</string>

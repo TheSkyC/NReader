@@ -20,6 +20,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.IntentCompat;
 import androidx.core.text.BidiFormatter;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListAdapter;
@@ -28,6 +29,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.divider.MaterialDividerItemDecoration;
 import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.async.database.BlockingRules;
@@ -101,6 +103,11 @@ public final class BlockingRulesActivity extends GeneralActivity {
         adapter = new RulesAdapter();
         adapter.setStateRestorationPolicy(RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
         list.setLayoutManager(new LinearLayoutManager(this));
+        MaterialDividerItemDecoration divider = new MaterialDividerItemDecoration(this, RecyclerView.VERTICAL);
+        divider.setDividerInsetStartResource(this, R.dimen.activity_horizontal_margin);
+        divider.setDividerInsetEndResource(this, R.dimen.activity_horizontal_margin);
+        divider.setLastItemDecorated(false);
+        list.addItemDecoration(divider);
         list.setAdapter(adapter);
 
         if (state != null) sources.check(state.getInt(STATE_SOURCE, R.id.blocking_rules_all));
@@ -302,14 +309,12 @@ public final class BlockingRulesActivity extends GeneralActivity {
             message.setText(R.string.blocking_rules_sign_in);
             syncStatus.setVisibility(View.GONE);
             sync.setText(R.string.account_sign_in);
-            sync.setIcon(null);
             sync.setContentDescription(null);
             sync.setEnabled(AuthStore.identityGeneration() >= 0);
             return;
         }
         message.setText(R.string.blocking_rules_sync_tap_account);
         syncStatus.setVisibility(View.VISIBLE);
-        sync.setIconResource(R.drawable.ic_toolbar_globe);
         Login.BlacklistSyncStatus state = Login.blacklistSyncStatus();
         AccountVault.Account account = AccountRuntime.activeAccount();
         String name = account == null ? null : account.username;
@@ -365,6 +370,15 @@ public final class BlockingRulesActivity extends GeneralActivity {
         }
     }
 
+    private static int summaryActionLabel(BlockingRules.Action action) {
+        switch (action) {
+            case QUERY: return R.string.blocking_rules_summary_query;
+            case HIDE: return R.string.blocking_rules_summary_hide;
+            case BLUR: return R.string.blocking_rules_summary_blur;
+            default: throw new IllegalArgumentException("Unrecognized blocking action");
+        }
+    }
+
     static final class Row {
         final BlockingRules.Rule rule;
         final String label;
@@ -406,14 +420,12 @@ public final class BlockingRulesActivity extends GeneralActivity {
             Row row = getItem(position);
             holder.title.setText(row.label);
             boolean account = row.rule.accountAction != null;
-            int origin = account ? (row.rule.deviceAction == null ? R.string.blocking_rules_account
+            int origin = account ? (row.rule.deviceAction == null ? R.string.blocking_rules_account_filter
                 : R.string.blocking_rules_both) : (row.rule.keyword == null ? R.string.blocking_rules_device_filter
                 : R.string.blocking_rules_keyword_origin);
             holder.summary.setText(getString(R.string.blocking_rules_source_action,
-                getText(origin), getText(actionLabel(row.rule.action()))));
-            holder.summary.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                account ? R.drawable.ic_toolbar_globe : 0, 0, 0, 0);
-            holder.summary.setCompoundDrawableTintList(holder.summary.getTextColors());
+                getText(origin), getText(summaryActionLabel(row.rule.action()))));
+            holder.accountIcon.setVisibility(account ? View.VISIBLE : View.GONE);
             holder.itemView.setOnClickListener(view -> {
                 if (row.rule.tag == null) dialogs.edit(row, null);
                 else editTag(row.rule.tag, row.label);
@@ -424,11 +436,14 @@ public final class BlockingRulesActivity extends GeneralActivity {
     private static final class RuleHolder extends RecyclerView.ViewHolder {
         final TextView title;
         final TextView summary;
+        final View accountIcon;
 
         RuleHolder(View item) {
             super(item);
+            ViewCompat.setScreenReaderFocusable(item, true);
             title = item.findViewById(R.id.blocking_rule_name);
             summary = item.findViewById(R.id.blocking_rule_summary);
+            accountIcon = item.findViewById(R.id.blocking_rule_account_icon);
         }
     }
 }
