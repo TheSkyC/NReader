@@ -243,8 +243,12 @@ public class MainActivity extends BaseActivity
     private InspectorV3 accountTagsPendingInspector;
     private boolean liveTagBrowse;
     private InspectorV3 staleAccountSearch;
+    @Nullable private InspectorV3 recoveringAccountSearch;
+    @Nullable private InspectorV3 restoringAccountTags;
+    private boolean waitingForAccountTagSync;
     private boolean acceptedAccountTagFallback;
     private final Runnable accountFilterObserver = this::refreshAccountFilter;
+    private final Runnable accountSearchTagSyncObserver = this::onAccountSearchTagSyncChanged;
     private final Runnable favoriteIdentityObserver = this::refreshFavoriteIdentity;
     private final Runnable favoritePageInvalidationObserver = this::handleFavoritePageInvalidation;
     private final LinkedHashMap<Integer, DisplayedFavoritePage> displayedFavoritePages = new LinkedHashMap<>();
@@ -256,8 +260,8 @@ public class MainActivity extends BaseActivity
     private long headerProfileGeneration = -1;
     private long favoriteInspectorGeneration = -1;
     @Nullable private String favoritePasswordAccount;
-    @Nullable private android.os.Parcelable favoriteRecoveryLayout;
-    @Nullable private InspectorV3 favoriteRecoveryRequest;
+    @Nullable private android.os.Parcelable recoveryLayout;
+    @Nullable private InspectorV3 recoveryLayoutRequest;
     private long favoriteRuleRevision = -1;
     private long favoriteAccountRuleRevision = -1;
     private boolean showingCachedFavoritePage;
@@ -271,11 +275,11 @@ public class MainActivity extends BaseActivity
         public void onSuccess(List<GenericGallery> galleries) {
             super.onSuccess(galleries);
             adapter.restartDataset(galleries);
-            if (favoriteRecoveryRequest == inspector) {
-                if (!galleries.isEmpty() && favoriteRecoveryLayout != null && recycler.getLayoutManager() != null)
-                    recycler.getLayoutManager().onRestoreInstanceState(favoriteRecoveryLayout);
-                favoriteRecoveryLayout = null;
-                favoriteRecoveryRequest = null;
+            if (recoveryLayoutRequest == inspector) {
+                if (!galleries.isEmpty() && recoveryLayout != null && recycler.getLayoutManager() != null)
+                    recycler.getLayoutManager().onRestoreInstanceState(recoveryLayout);
+                recoveryLayout = null;
+                recoveryLayoutRequest = null;
             }
             updatePageSwitcher(galleries.isEmpty());
             if (galleries.isEmpty())
@@ -441,13 +445,18 @@ public class MainActivity extends BaseActivity
     private void startInspector() {
         cancelRequestError();
         favoriteMutationRetry = null;
-        if (favoriteRecoveryRequest != inspector) {
-            favoriteRecoveryLayout = null;
-            favoriteRecoveryRequest = null;
+        if (recoveringAccountSearch != null && recoveringAccountSearch != inspector) {
+            recoveringAccountSearch = null;
+            waitingForAccountTagSync = false;
+            showExpiredAccountNoticeIfNeeded();
+        }
+        if (recoveryLayoutRequest != inspector) {
+            recoveryLayout = null;
+            recoveryLayoutRequest = null;
         }
         boolean normal = modeType == ModeType.NORMAL;
         boolean defaultBrowseFilters = usesDefaultBrowseFilters();
-        if (!normal && !defaultBrowseFilters && !inspector.isAccountTagScopeCurrent()) {
+        if (!normal && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -704,10 +713,7 @@ public class MainActivity extends BaseActivity
         String passwordAccount = AuthSessionStore.storedIdentity(this);
         boolean sameAccount = passwordAccount != null && passwordAccount.equals(favoritePasswordAccount);
         InspectorV3 previous = inspector;
-        if (sameAccount && favoriteRecoveryRequest != previous && previous.getResponse() == resetDataset
-            && adapter.getItemCount() > 0 && recycler.getLayoutManager() != null) {
-            favoriteRecoveryLayout = recycler.getLayoutManager().onSaveInstanceState();
-        }
+        if (sameAccount) saveRecoveryLayout(previous);
         previous.cancelRequest();
         if (previous.getRequestType() == ApiRequestType.FAVORITE) {
             inspector = inspector.cloneInspector(this, resetDataset);
@@ -715,7 +721,7 @@ public class MainActivity extends BaseActivity
         } else {
             inspector = InspectorV3.favoriteInspector(this, null, 1, resetDataset);
         }
-        favoriteRecoveryRequest = sameAccount ? inspector : null;
+        recoveryLayoutRequest = sameAccount ? inspector : null;
         clearDisplayedFavoritePages();
         startInspector();
     }
@@ -751,7 +757,8 @@ public class MainActivity extends BaseActivity
             refreshFavoriteRules();
             return;
         }
-        if (!usesDefaultBrowseFilters() && !inspector.isAccountTagScopeCurrent()) {
+        if (modeType != ModeType.NORMAL && !inspector.isAccountTagScopeCurrent()) {
+            if (resumeAccountSearch(inspector)) return;
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -771,16 +778,90 @@ public class MainActivity extends BaseActivity
     }
 
     private void stopStaleAccountSearch(InspectorV3 request) {
-        if (staleAccountSearch == request) return;
+        if (inspector != request || staleAccountSearch == request) return;
         staleAccountSearch = request;
+        boolean expired = Login.isAccountTagEnabled() && AuthSessionStore.identity(this) == null
+            && request.usesAccountTagsFrom(AuthSessionStore.storedIdentity(this));
+        if (expired) saveRecoveryLayout(request);
         request.cancelRequest();
         inspecting = false;
         refresher.setRefreshing(false);
         adapter.restartDataset(java.util.Collections.emptyList());
         pageSwitcher.setVisibility(View.GONE);
         hideError();
+        if (expired) {
+            recoveringAccountSearch = request;
+            showExpiredAccountNoticeIfNeeded();
+            return;
+        }
+        recoveringAccountSearch = null;
         showAccountNotice("stale-account-search", R.string.online_blacklist_search_unavailable,
             R.string.online_blacklist_search_without, view -> continueWithoutAccountTags(request, 1));
+    }
+
+    private void saveRecoveryLayout(InspectorV3 request) {
+        if (recoveryLayoutRequest == request) return;
+        recoveryLayoutRequest = request;
+        recoveryLayout = request.getResponse() == resetDataset && adapter.getItemCount() > 0
+            && recycler.getLayoutManager() != null ? recycler.getLayoutManager().onSaveInstanceState() : null;
+    }
+
+    private boolean resumeAccountSearch(InspectorV3 request) {
+        if (recoveringAccountSearch != request) return false;
+        String account = AuthSessionStore.storedIdentity(this);
+        if (!request.usesAccountTagsFrom(account) || !Login.isAccountTagEnabled()) {
+            recoveringAccountSearch = null;
+            staleAccountSearch = null;
+            waitingForAccountTagSync = false;
+            recoveryLayoutRequest = null;
+            recoveryLayout = null;
+            hideAccountNotice("expired-account-session");
+            return false;
+        }
+        if (account == null || !account.equals(AuthSessionStore.identity(this))) return true;
+        if (blacklistLoadingInspector == request) return true;
+        waitingForAccountTagSync = Login.blacklistSyncStatus().refreshing;
+        if (waitingForAccountTagSync) return true;
+        if (!Login.hasCurrentOnlineTags()) {
+            if (!Login.isOnlineTagMutationPending()) loadInitialOnlineTags(request);
+            return true;
+        }
+        if (restoringAccountTags == request) return true;
+        restoringAccountTags = request;
+        long generation = AuthStore.identityGeneration();
+        long revision = Login.currentOnlineTagsRevision();
+        TAG_RULE_READER.execute(() -> {
+            InspectorV3 restored = null;
+            try {
+                restored = request.resumeAccountTags(this, account, resetDataset);
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to resume the account tag search", error);
+            }
+            InspectorV3 resumed = restored;
+            runOnUiThread(() -> {
+                if (restoringAccountTags == request) restoringAccountTags = null;
+                if (isFinishing() || isDestroyed() || inspector != request || recoveringAccountSearch != request) return;
+                if (generation != AuthStore.identityGeneration() || revision != Login.currentOnlineTagsRevision()) {
+                    refreshAccountFilter();
+                } else if (resumed == null) {
+                    showContentState(R.string.online_blacklist_load_error, R.drawable.ic_refresh,
+                        view -> { if (inspector == request) resumeAccountSearch(request); });
+                } else {
+                    recoveringAccountSearch = null;
+                    staleAccountSearch = null;
+                    hideAccountNotice("expired-account-session");
+                    hideContentState();
+                    recoveryLayoutRequest = resumed;
+                    inspector = resumed;
+                    startInspector();
+                }
+            });
+        });
+        return true;
+    }
+
+    private void onAccountSearchTagSyncChanged() {
+        if (waitingForAccountTagSync && !Login.blacklistSyncStatus().refreshing) refreshAccountFilter();
     }
 
     private void continueWithoutAccountTags(InspectorV3 request, int page) {
@@ -802,6 +883,7 @@ public class MainActivity extends BaseActivity
         onImageNetworkChanged(NetworkUtil.getType());
         OnlineFavoritePageStore.observeInvalidations(favoritePageInvalidationObserver);
         Login.observeOnlineTags(accountFilterObserver);
+        Login.observeBlacklistSync(accountSearchTagSyncObserver);
         AuthStore.observeIdentityChanges(accountFilterObserver);
         AuthStore.observeIdentityChanges(favoriteIdentityObserver);
         AuthStore.observeIdentityChanges(accountHeaderObserver);
@@ -816,6 +898,7 @@ public class MainActivity extends BaseActivity
         NetworkUtil.removeObserver(imageNetworkObserver);
         OnlineFavoritePageStore.removeInvalidationObserver(favoritePageInvalidationObserver);
         Login.removeOnlineTagsObserver(accountFilterObserver);
+        Login.removeBlacklistSyncObserver(accountSearchTagSyncObserver);
         AuthStore.removeIdentityObserver(accountFilterObserver);
         AuthStore.removeIdentityObserver(favoriteIdentityObserver);
         AuthStore.removeIdentityObserver(accountHeaderObserver);
@@ -846,12 +929,22 @@ public class MainActivity extends BaseActivity
         refresher.setRefreshing(true);
         new LoadTags(this, identity, generation, restoreGeneration, (successful, rateLimit) -> runOnUiThread(() -> {
             if (blacklistLoadingInspector == pendingInspector) blacklistLoadingInspector = null;
-            if (isFinishing() || isDestroyed() || inspector != pendingInspector || !usesDefaultBrowseFilters()) return;
+            if (isFinishing() || isDestroyed() || inspector != pendingInspector) return;
+            boolean scopedRecovery = recoveringAccountSearch == pendingInspector;
+            if (!scopedRecovery && !usesDefaultBrowseFilters()) return;
             refresher.setRefreshing(false);
             long currentGeneration = AuthStore.identityGeneration();
             if (currentGeneration < 0) return;
             if (generation != currentGeneration || restoreGeneration != Login.onlineTagsRestoreGeneration()) {
-                startInspector();
+                if (scopedRecovery) refreshAccountFilter();
+                else startInspector();
+                return;
+            }
+            if (scopedRecovery) {
+                if (!needsInitialOnlineTags() || Login.isOnlineTagMutationPending()) refreshAccountFilter();
+                else showContentState(rateLimitMessage(rateLimit), R.drawable.ic_refresh, view -> {
+                    if (inspector == pendingInspector) resumeAccountSearch(pendingInspector);
+                });
                 return;
             }
             if (Login.wantsAccountTag() && Login.isOnlineTagMutationPending()) {
@@ -1733,7 +1826,8 @@ public class MainActivity extends BaseActivity
 
     private void showExpiredAccountNoticeIfNeeded() {
         boolean expired = AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null;
-        if (expired && (usesDefaultBrowseFilters() || modeType == ModeType.FAVORITE)) {
+        if (expired && (usesDefaultBrowseFilters() || modeType == ModeType.FAVORITE
+            || (inspector != null && recoveringAccountSearch == inspector))) {
             AccountVault.Account account = AccountRuntime.activeAccount();
             String accountId = account == null ? null : account.id;
             boolean running = AccountReauthCoordinator.isRunning(accountId);

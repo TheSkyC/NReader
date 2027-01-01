@@ -186,6 +186,10 @@ public class Login {
             return new ApiAuthInterceptor.ExpectedIdentity(identity, this::isCurrent);
         }
 
+        public boolean belongsTo(@Nullable String account) {
+            return identity.equals(account);
+        }
+
         public String cacheScopeKey() {
             return ApiAuthInterceptor.fingerprint(identity) + ":" + revision;
         }

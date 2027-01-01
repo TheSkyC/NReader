@@ -444,6 +444,21 @@ public class InspectorV3 extends Thread implements Parcelable {
         return !accountTagSelectionMissing && (accountTagScope == null || accountTagScope.isCurrent());
     }
 
+    public boolean usesAccountTagsFrom(@Nullable String account) {
+        return accountTagScope != null && accountTagScope.belongsTo(account);
+    }
+
+    @Nullable
+    public InspectorV3 resumeAccountTags(@NonNull Context context, @NonNull String account, InspectorResponse response) {
+        Login.OnlineTagScope scope = Login.currentOnlineTagScope();
+        if (!usesAccountTagsFrom(account) || scope == null || !scope.belongsTo(account)) return null;
+        InspectorV3 resumed = withoutAccountTags(context, response);
+        resumed.applyAccountTags(scope, Queries.TagTable.getAllOnlineBlacklisted());
+        resumed.selectSearchRequestType();
+        resumed.createUrl();
+        return resumed.isAccountTagScopeCurrent() ? resumed : null;
+    }
+
     public boolean excludesTag(@Nullable Tag target) {
         if (target == null || !isSiteQueryTag(target)) return false;
         for (Tag tag : tags)
@@ -469,7 +484,11 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public InspectorV3 withoutAccountTags() {
         if (accountTagScope == null && !accountTagSelectionMissing) return this;
-        InspectorV3 portable = cloneInspector(context.get(), response);
+        return withoutAccountTags(context.get(), response);
+    }
+
+    private InspectorV3 withoutAccountTags(Context context, InspectorResponse response) {
+        InspectorV3 portable = cloneInspector(context, response);
         if (tagsWithoutAccount != null) {
             portable.tags = tagsWithoutAccount;
             portable.selectSearchRequestType();

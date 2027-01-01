@@ -362,6 +362,11 @@ search plans from these queries omit automatic exclusions and retain explicit
 search terms and local rules. An empty saved search still replays as a search;
 it does not reload the home feed's filters.
 
+If a running search loses its account session, it waits for sign-in to the
+same account and a fresh blacklist before trying its current page again.
+Switching accounts or turning off account tags returns to the confirmation
+flow. Leaving the search discards the pending reload.
+
 The tag list reads its cursor and copies rows in bounded batches on a worker.
 Cached rows remain usable while a directory update is holding the database;
 an uncached position waits asynchronously and cannot be edited before its

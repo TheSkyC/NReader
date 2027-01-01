@@ -23,7 +23,9 @@ import com.theskyc.nreader.ApiKeyActivity;
 import com.theskyc.nreader.FeedbackTestSupport;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.AccountSearchTags;
 import com.theskyc.nreader.api.InspectorV3;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 
@@ -224,19 +226,37 @@ public class AccountManagementUiTest {
     }
 
     @Test public void favoritesReloadTheSameQueryAndPageOnceAfterRecovery() throws Exception {
-        String accountId = "favorites-recovery";
+        assertPageReloadsAfterRecovery(false);
+    }
+
+    @Test public void scopedSearchReloadsTheSameQueryAndPageOnceAfterRecovery() throws Exception {
+        assertPageReloadsAfterRecovery(true);
+    }
+
+    private void assertPageReloadsAfterRecovery(boolean scopedSearch) throws Exception {
+        String accountId = "page-recovery";
         assertTrue(repository.putAndSelect(passwordAccount(accountId, false), repository.identityGeneration()));
-        application.getSharedPreferences("Settings", 0).edit()
-            .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), false).commit();
+        android.content.SharedPreferences prefs = application.getSharedPreferences("Settings", 0);
+        String tagKey = application.getString(R.string.preference_key_use_account_tag);
+        prefs.edit().putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), false)
+            .putBoolean(tagKey, scopedSearch).commit();
+        Login.initLogin(application);
         okhttp3.OkHttpClient previous = Global.client;
-        java.util.List<String> favoriteRequests = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.List<String> pageRequests = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger blacklistRequests = new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch resumedRequest = new CountDownLatch(1);
         Global.client = new okhttp3.OkHttpClient.Builder().addInterceptor(chain -> {
             okhttp3.HttpUrl url = chain.request().url();
-            if (url.encodedPath().endsWith("/favorites"))
-                favoriteRequests.add(url.queryParameter("page") + ":" + url.queryParameter("q"));
+            boolean blacklist = url.encodedPath().endsWith("/blacklist");
+            if (blacklist) blacklistRequests.incrementAndGet();
+            if (url.encodedPath().endsWith(scopedSearch ? "/search" : "/favorites")) {
+                pageRequests.add(url.queryParameter("page") + ":" + url.queryParameter(scopedSearch ? "query" : "q"));
+                if (pageRequests.size() == 2) resumedRequest.countDown();
+            }
             return new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
                 .code(200).message("fixture").body(okhttp3.ResponseBody.create(
-                    "{\"num_pages\":3,\"result\":[]}", null)).build();
+                    blacklist ? "{\"count\":1,\"tags\":[{\"id\":7,\"count\":1,\"name\":\"recovery tag\",\"type\":\"tag\"}]}"
+                        : "{\"num_pages\":3,\"result\":[]}", null)).build();
         }).build();
         Field firstTime = MainActivity.class.getDeclaredField("firstTime");
         firstTime.setAccessible(true);
@@ -245,37 +265,56 @@ public class AccountManagementUiTest {
         Field currentInspector = MainActivity.class.getDeclaredField("inspector");
         currentInspector.setAccessible(true);
         String packageName = application.getPackageName();
-        Intent intent = new Intent(application, MainActivity.class)
-            .putExtra(packageName + ".BYBOOKMARK", true)
-            .putExtra(packageName + ".INSPECTOR",
-                InspectorV3.favoriteInspector(application, "fixture", 2, new InspectorV3.DefaultInspectorResponse() {}));
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
+            InspectorV3.DefaultInspectorResponse response = new InspectorV3.DefaultInspectorResponse() {};
+            InspectorV3 page;
+            if (scopedSearch) {
+                long load = Login.beginOnlineTagsLoad(application, accountId);
+                assertTrue(Login.replaceOnlineTags(application, accountId, load, java.util.Collections.emptyList()));
+                Login.finishOnlineTagsLoad(load, true);
+                Login.OnlineTagScope scope = Login.currentOnlineTagScope();
+                assertNotNull(scope);
+                page = InspectorV3.submittedSearchInspector(application, "fixture", null, SortType.RECENT_ALL_TIME,
+                    null, response, true, new AccountSearchTags(scope, java.util.Collections.emptyList()));
+                page.setPage(2);
+            } else {
+                page = InspectorV3.favoriteInspector(application, "fixture", 2, response);
+            }
+            Intent intent = new Intent(application, MainActivity.class)
+                .putExtra(packageName + ".BYBOOKMARK", true).putExtra(packageName + ".INSPECTOR", page);
             try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
                 MainActivity activity = controller.get();
                 ((InspectorV3) currentInspector.get(activity)).join(5000);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals(java.util.Collections.singletonList("2:fixture"), favoriteRequests);
+                assertEquals(java.util.Collections.singletonList("2:fixture"), pageRequests);
 
                 assertTrue(repository.reject(accountId, repository.identityGeneration()));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.account_notice_slot).getVisibility());
                 assertEquals(2, ((InspectorV3) currentInspector.get(activity)).getPage());
-                assertEquals(1, favoriteRequests.size());
+                assertEquals(1, pageRequests.size());
 
                 assertTrue(AuthSessionStore.completeAccountAttemptForRole(
                     AuthSessionStore.tokenCookies("new-access-fixture", "new-refresh-fixture"), AuthSessionStore.beginAttempt(),
                     repository.identityGeneration(), "login-name", "Display name", null, "fixture-password",
                     7, accountId, false) != null);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!resumedRequest.await(20, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline)
+                    Shadows.shadowOf(Looper.getMainLooper()).idle();
                 ((InspectorV3) currentInspector.get(activity)).join(5000);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals(java.util.Arrays.asList("2:fixture", "2:fixture"), favoriteRequests);
+                String resumedQuery = scopedSearch ? "2:fixture -tag:\"recovery tag\"" : "2:fixture";
+                assertEquals(java.util.Arrays.asList("2:fixture", resumedQuery), pageRequests);
+                if (scopedSearch) assertEquals(1, blacklistRequests.get());
                 assertEquals(View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
             }
         } finally {
             firstTime.setBoolean(null, originalFirstTime);
             Global.client = previous;
+            prefs.edit().remove(tagKey).commit();
+            Login.updateUser(null);
         }
     }
 
