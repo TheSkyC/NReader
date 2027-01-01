@@ -996,7 +996,11 @@
     <string name="settings_search_history">Suchverlauf</string>
     <string name="settings_search_manage_history">Suchverlauf verwalten</string>
     <string name="settings_search_delete_all">Alle löschen</string>
-    <string name="settings_search_delete_all_description">Alle Suchbegriffe und zuletzt geöffneten Einstellungen löschen</string>
+    <string name="settings_search_delete_all_description">Alle Suchbegriffe löschen</string>
+    <string name="settings_search_manage_recent">Verlauf geöffneter Einstellungen verwalten</string>
+    <string name="settings_search_delete_all_recent">Gesamten Verlauf geöffneter Einstellungen löschen</string>
+    <string name="settings_search_recent_cleared">Verlauf geöffneter Einstellungen gelöscht</string>
+    <string name="settings_search_all_recent_pinned">Alle kürzlich geöffneten Einstellungen sind angeheftet.</string>
     <string name="settings_search_remove_query">Diesen Suchbegriff entfernen</string>
     <string name="settings_search_history_cleared">Suchverlauf gelöscht</string>
     <string name="settings_search_remove_recent">Aus dem Verlauf geöffneter Einstellungen entfernen</string>

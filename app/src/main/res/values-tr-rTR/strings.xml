@@ -996,7 +996,11 @@
     <string name="settings_search_history">Arama geçmişi</string>
     <string name="settings_search_manage_history">Arama geçmişini yönet</string>
     <string name="settings_search_delete_all">Tümünü sil</string>
-    <string name="settings_search_delete_all_description">Tüm arama terimlerini ve son açılan ayarların geçmişini sil</string>
+    <string name="settings_search_delete_all_description">Tüm arama terimlerini sil</string>
+    <string name="settings_search_manage_recent">Son açılan ayarların geçmişini yönet</string>
+    <string name="settings_search_delete_all_recent">Son açılan ayarların tüm geçmişini sil</string>
+    <string name="settings_search_recent_cleared">Son açılan ayarların geçmişi temizlendi</string>
+    <string name="settings_search_all_recent_pinned">Son açılan ayarların tümü sabitlendi.</string>
     <string name="settings_search_remove_query">Bu arama terimini kaldır</string>
     <string name="settings_search_history_cleared">Arama geçmişi temizlendi</string>
     <string name="settings_search_remove_recent">Son açılan ayarların geçmişinden kaldır</string>

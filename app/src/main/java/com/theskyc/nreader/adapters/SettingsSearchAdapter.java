@@ -34,6 +34,7 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.widgets.SettingsSearchQueryChips;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
+import com.theskyc.nreader.settings.search.SettingsSearchHistory.Section;
 import com.theskyc.nreader.settings.search.SettingsSearchIndex;
 
 import java.util.ArrayList;
@@ -56,25 +57,31 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     private final HistoryActions historyActions;
 
     public interface HistoryActions {
-        void clear(boolean confirm);
+        void clear(View button, Section section, boolean confirm);
         void toggleQueryList();
         void replay(String query);
         boolean showQueryActions(View anchor, String query);
     }
 
     private static final class HistorySection {
+        private final Section section;
         private final List<String> queries;
         private final boolean expanded;
         private final boolean clearExpanded;
+        private final boolean allRecentPinned;
 
-        private HistorySection(List<String> queries, boolean expanded, boolean clearExpanded) {
+        private HistorySection(Section section, List<String> queries, boolean expanded, boolean clearExpanded,
+                               boolean allRecentPinned) {
+            this.section = section;
             this.queries = List.copyOf(queries);
             this.expanded = expanded;
             this.clearExpanded = clearExpanded;
+            this.allRecentPinned = allRecentPinned;
         }
 
         private boolean sameContent(HistorySection other) {
-            return queries.equals(other.queries) && expanded == other.expanded && clearExpanded == other.clearExpanded;
+            return section == other.section && queries.equals(other.queries) && expanded == other.expanded
+                && clearExpanded == other.clearExpanded && allRecentPinned == other.allRecentPinned;
         }
     }
 
@@ -153,18 +160,19 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
 
     public void showHistory(List<String> queries, List<SettingsSearchIndex.Match> pinned,
                             List<SettingsSearchIndex.Match> recent, boolean hasRecent,
-                            boolean expanded, boolean clearExpanded, Runnable shown) {
+                            boolean expanded, @Nullable Section clearSection, Runnable shown) {
         List<Row> rows = new ArrayList<>();
-        if (!queries.isEmpty() || hasRecent) {
+        if (!queries.isEmpty()) {
             rows.add(new Row(null, R.string.settings_search_history, true, true, null, null, null,
-                new HistorySection(queries, expanded, clearExpanded)));
+                new HistorySection(Section.QUERIES, queries, expanded, clearSection == Section.QUERIES, false)));
         }
         if (!pinned.isEmpty()) {
             rows.add(heading(R.string.settings_search_pinned));
             append(rows, pinned, null);
         }
-        if (!recent.isEmpty()) {
-            rows.add(heading(R.string.settings_search_recent));
+        if (hasRecent) {
+            rows.add(new Row(null, R.string.settings_search_recent, true, true, null, null, null,
+                new HistorySection(Section.RECENT, List.of(), false, clearSection == Section.RECENT, recent.isEmpty())));
             append(rows, recent, null);
         }
         submitList(rows.isEmpty() ? EMPTY_ROWS : rows, shown);
@@ -223,7 +231,7 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Row row = getItem(position);
         if (holder instanceof ResultHolder && row.match != null) ((ResultHolder) holder).bind(row, row.match);
-        else if (holder instanceof HistoryHolder && row.history != null) ((HistoryHolder) holder).bind(row.history);
+        else if (holder instanceof HistoryHolder && row.history != null) ((HistoryHolder) holder).bind(row.heading, row.history);
         else if (holder instanceof HeadingHolder) ((HeadingHolder) holder).bind(row.heading);
     }
 
@@ -242,7 +250,9 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     }
 
     private final class HistoryHolder extends RecyclerView.ViewHolder {
+        private final TextView title;
         private final MaterialButton clear;
+        private final View allRecentPinned;
         private final SettingsSearchQueryChips chips;
         private final LayoutInflater inflater;
         private final Chip overflow;
@@ -250,24 +260,30 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
 
         HistoryHolder(View view) {
             super(view);
+            title = view.findViewById(R.id.settings_history_title);
             clear = view.findViewById(R.id.settings_history_clear);
+            allRecentPinned = view.findViewById(R.id.settings_history_all_recent_pinned);
             chips = view.findViewById(R.id.settings_history_chips);
             inflater = LayoutInflater.from(view.getContext());
             overflow = (Chip) inflater.inflate(R.layout.item_settings_search_query, chips, false);
             overflow.setId(R.id.settings_history_overflow);
             overflow.setOnClickListener(ignored -> historyActions.toggleQueryList());
             chips.addView(overflow);
-            ViewCompat.setAccessibilityHeading(view.findViewById(R.id.settings_history_title), true);
+            ViewCompat.setAccessibilityHeading(title, true);
         }
 
-        void bind(HistorySection section) {
-            clear.setOnClickListener(ignored -> historyActions.clear(section.clearExpanded));
+        void bind(int heading, HistorySection section) {
+            boolean recent = section.section == Section.RECENT;
+            title.setText(heading);
+            clear.setOnClickListener(button -> historyActions.clear(button, section.section, section.clearExpanded));
             clear.setText(section.clearExpanded ? itemView.getResources().getText(R.string.settings_search_delete_all) : "");
             clear.setIconPadding(section.clearExpanded ? Math.round(8 * itemView.getResources().getDisplayMetrics().density) : 0);
-            CharSequence clearLabel = itemView.getResources().getText(section.clearExpanded
-                ? R.string.settings_search_delete_all_description : R.string.settings_search_manage_history);
+            int manageLabel = recent ? R.string.settings_search_manage_recent : R.string.settings_search_manage_history;
+            int deleteLabel = recent ? R.string.settings_search_delete_all_recent : R.string.settings_search_delete_all_description;
+            CharSequence clearLabel = itemView.getResources().getText(section.clearExpanded ? deleteLabel : manageLabel);
             clear.setContentDescription(clearLabel);
             TooltipCompat.setTooltipText(clear, section.clearExpanded ? null : clearLabel);
+            allRecentPinned.setVisibility(section.allRecentPinned ? View.VISIBLE : View.GONE);
             chips.setVisibility(section.queries.isEmpty() ? View.GONE : View.VISIBLE);
             chips.setExpanded(section.expanded);
             overflow.setText(section.expanded ? R.string.comment_show_less : R.string.comment_show_more);

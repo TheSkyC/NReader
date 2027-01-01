@@ -1,5 +1,6 @@
 package com.theskyc.nreader.components.views;
 
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.BidiFormatter;
 import android.text.Editable;
@@ -9,7 +10,9 @@ import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -28,6 +31,7 @@ import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
 import com.theskyc.nreader.settings.search.SettingsSearchHistory;
+import com.theskyc.nreader.settings.search.SettingsSearchHistory.Section;
 import com.theskyc.nreader.settings.search.SettingsSearchIndex;
 import com.theskyc.nreader.settings.search.SettingsSearchLoader;
 import com.theskyc.nreader.utility.LogUtility;
@@ -73,10 +77,17 @@ public final class SettingsSearchView {
     @Nullable private String suggestedQuery;
     @Nullable private String successfulQuery;
     @Nullable private Snackbar historyUndo;
+    @Nullable private Section clearSection;
+    @Nullable private View clearButton;
+    private final ViewTreeObserver.OnGlobalFocusChangeListener focusListener = (previous, next) -> {
+        if (next != clearButton) dismissClearHistory();
+    };
+    private final ViewTreeObserver.OnWindowFocusChangeListener windowFocusListener = focused -> {
+        if (!focused) dismissClearHistory();
+    };
     private int shownMessage = -1;
     private boolean open;
     private boolean loadFailed;
-    private boolean clearExpanded;
     private boolean queriesExpanded;
 
     public SettingsSearchView(View root, Runnable close, Host host) {
@@ -105,11 +116,12 @@ public final class SettingsSearchView {
         layout = new LinearLayoutManager(root.getContext());
         adapter = new SettingsSearchAdapter(this::openResult, this::toggle, this::showActions,
             host::searchSwitchChecked, host::searchResultValue, new SettingsSearchAdapter.HistoryActions() {
-                @Override public void clear(boolean confirm) {
-                    handleClearHistory(confirm);
+                @Override public void clear(View button, Section section, boolean confirm) {
+                    handleClearHistory(button, section, confirm);
                 }
 
                 @Override public void toggleQueryList() {
+                    resetClearHistory();
                     queriesExpanded = !queriesExpanded;
                     refresh();
                 }
@@ -126,6 +138,13 @@ public final class SettingsSearchView {
         results.setLayoutManager(layout);
         results.setAdapter(adapter);
         results.setItemAnimator(null);
+        results.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrollStateChanged(RecyclerView recyclerView, int state) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) dismissClearHistory();
+            }
+        });
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener(focusListener);
+        root.getViewTreeObserver().addOnWindowFocusChangeListener(windowFocusListener);
         searchBar.setBackAction(close);
         searchBar.setOnClickListener(view -> focusSearch());
         searchBar.getEditText().setOnClickListener(view -> focusSearch());
@@ -167,7 +186,7 @@ public final class SettingsSearchView {
     public void show(@Nullable Bundle savedState, boolean focus) {
         searchBar.setQuery(savedState == null ? "" : savedState.getString(QUERY, ""));
         queriesExpanded = savedState != null && savedState.getBoolean(QUERIES_EXPANDED);
-        clearExpanded = false;
+        resetClearHistory();
         pendingAnchor = savedState;
         open = true;
         root.setVisibility(View.VISIBLE);
@@ -205,7 +224,7 @@ public final class SettingsSearchView {
 
     public void hide() {
         open = false;
-        clearExpanded = false;
+        resetClearHistory();
         dismissHistoryUndo();
         pendingAnchor = null;
         hideKeyboard();
@@ -215,6 +234,9 @@ public final class SettingsSearchView {
 
     public void destroy() {
         open = false;
+        resetClearHistory();
+        root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);
+        root.getViewTreeObserver().removeOnWindowFocusChangeListener(windowFocusListener);
         dismissHistoryUndo();
         if (loadTask != null) loadTask.cancel(false);
     }
@@ -262,13 +284,14 @@ public final class SettingsSearchView {
             List<SettingsSearchIndex.Match> pinned = historyResults(pinnedIds);
             List<SettingsSearchIndex.Match> recent = historyResults(recentIds);
             boolean hasHistory = !queries.isEmpty() || hasRecent;
-            if (!hasHistory) clearExpanded = false;
+            if ((clearSection == Section.QUERIES && queries.isEmpty())
+                || (clearSection == Section.RECENT && !hasRecent)) resetClearHistory();
             if (queries.isEmpty()) queriesExpanded = false;
             showExamples = !hasHistory && pinned.isEmpty();
             showMessage(0);
-            adapter.showHistory(queries, pinned, recent, hasRecent, queriesExpanded, clearExpanded, shown);
+            adapter.showHistory(queries, pinned, recent, hasRecent, queriesExpanded, clearSection, shown);
         } else {
-            clearExpanded = false;
+            resetClearHistory();
             List<SettingsSearchIndex.Match> matches =
                 index == null ? List.of() : index.search(query, host::isSearchResultVisible);
             if (!matches.isEmpty()) successfulQuery = query;
@@ -316,13 +339,32 @@ public final class SettingsSearchView {
     }
 
     public boolean dismissClearHistory() {
-        if (!clearExpanded) return false;
-        clearExpanded = false;
+        if (clearSection == null) return false;
+        resetClearHistory();
         refresh();
         return true;
     }
 
+    private void resetClearHistory() {
+        clearSection = null;
+        clearButton = null;
+    }
+
+    public void onTouchDown(MotionEvent event) {
+        View button = clearButton;
+        if (button == null) return;
+        Rect bounds = new Rect();
+        int[] location = new int[2];
+        button.getLocationOnScreen(location);
+        if (!button.getLocalVisibleRect(bounds)
+            || !bounds.contains((int) Math.floor(event.getRawX() - location[0]),
+                (int) Math.floor(event.getRawY() - location[1]))) {
+            dismissClearHistory();
+        }
+    }
+
     private void submitQuery() {
+        dismissClearHistory();
         if (history != null && successfulQuery != null) {
             history.recordSearch(successfulQuery, null);
         }
@@ -345,6 +387,7 @@ public final class SettingsSearchView {
 
     private boolean showActions(View anchor, SettingsSearchCatalog.Entry entry) {
         if (history == null || !host.isSearchResultVisible(entry)) return false;
+        dismissClearHistory();
         String id = entry.id();
         PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
         boolean pinned = history.pinned().contains(id);
@@ -370,6 +413,7 @@ public final class SettingsSearchView {
 
     private boolean showQueryMenu(View anchor, String query) {
         if (history == null || !history.queries().contains(query)) return false;
+        dismissClearHistory();
         PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
         popup.getMenu().add(R.string.settings_search_remove_query);
         popup.setOnMenuItemClickListener(item -> {
@@ -383,20 +427,22 @@ public final class SettingsSearchView {
         return true;
     }
 
-    private void handleClearHistory(boolean confirm) {
+    private void handleClearHistory(View button, Section section, boolean confirm) {
         if (!open || history == null || !SettingsSearchIndex.isBlankQuery(searchBar.getQuery().toString())) return;
-        if (confirm != clearExpanded) return;
+        if (confirm != (clearSection == section) || (confirm && button != clearButton)) return;
         if (!confirm) {
-            clearExpanded = true;
+            clearSection = section;
+            clearButton = button;
             refresh();
             return;
         }
-        clearExpanded = false;
+        resetClearHistory();
         dismissHistoryUndo();
         hideKeyboard();
-        SettingsSearchHistory.ClearedHistory cleared = history.clearHistory();
+        SettingsSearchHistory.ClearedHistory cleared = history.clearHistory(section);
         refresh();
-        Snackbar snackbar = Snackbar.make(root, R.string.settings_search_history_cleared, HISTORY_UNDO_DURATION_MS);
+        int message = section == Section.RECENT ? R.string.settings_search_recent_cleared : R.string.settings_search_history_cleared;
+        Snackbar snackbar = Snackbar.make(root, message, HISTORY_UNDO_DURATION_MS);
         snackbar.setAction(R.string.search_editor_undo, view -> {
             if (!open || history == null || historyUndo != snackbar) return;
             history.restoreHistory(cleared);

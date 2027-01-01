@@ -22,13 +22,24 @@ public final class SettingsSearchHistory {
     private static final Object LOCK = new Object();
     private final SharedPreferences preferences;
 
-    public static final class ClearedHistory {
-        private final List<String> queries;
-        private final List<String> recent;
+    public enum Section {
+        QUERIES(SettingsSearchHistory.QUERIES),
+        RECENT(SettingsSearchHistory.RECENT);
 
-        private ClearedHistory(List<String> queries, List<String> recent) {
-            this.queries = queries;
-            this.recent = recent;
+        private final String key;
+
+        Section(String key) {
+            this.key = key;
+        }
+    }
+
+    public static final class ClearedHistory {
+        private final Section section;
+        private final List<String> entries;
+
+        private ClearedHistory(Section section, List<String> entries) {
+            this.section = section;
+            this.entries = entries;
         }
     }
 
@@ -95,20 +106,18 @@ public final class SettingsSearchHistory {
         remove(QUERIES, query);
     }
 
-    public ClearedHistory clearHistory() {
+    public ClearedHistory clearHistory(Section section) {
         synchronized (LOCK) {
-            ClearedHistory cleared = new ClearedHistory(read(QUERIES), read(RECENT));
-            preferences.edit().remove(QUERIES).remove(RECENT).apply();
+            ClearedHistory cleared = new ClearedHistory(section, read(section.key));
+            preferences.edit().remove(section.key).apply();
             return cleared;
         }
     }
 
     public void restoreHistory(ClearedHistory cleared) {
         synchronized (LOCK) {
-            preferences.edit()
-                .putString(QUERIES, encode(merge(QUERIES, cleared.queries)))
-                .putString(RECENT, encode(merge(RECENT, cleared.recent)))
-                .apply();
+            String key = cleared.section.key;
+            write(key, merge(key, cleared.entries));
         }
     }
 

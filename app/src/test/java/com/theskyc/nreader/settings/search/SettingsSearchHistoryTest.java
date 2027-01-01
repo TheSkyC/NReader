@@ -2,6 +2,8 @@ package com.theskyc.nreader.settings.search;
 
 import android.app.Application;
 
+import com.theskyc.nreader.settings.search.SettingsSearchHistory.Section;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -32,7 +34,7 @@ public class SettingsSearchHistoryTest {
         assertEquals(List.of("MAIN/3", "MAIN/5", "MAIN/1"), history.recent());
         history.unpin("MAIN/1");
         assertTrue(history.pin("MAIN/6"));
-        history.clearHistory();
+        history.clearHistory(Section.RECENT);
         SettingsSearchHistory reopened = new SettingsSearchHistory(application);
         assertTrue(reopened.recent().isEmpty());
         assertEquals(List.of("MAIN/3", "MAIN/4", "MAIN/5", "MAIN/6"), reopened.pinned());
@@ -55,24 +57,35 @@ public class SettingsSearchHistoryTest {
     }
 
     @Test
-    public void clearsAndRestoresBothHistoriesWithoutChangingPinsOrOverwritingNewEntries() {
+    public void clearsAndRestoresEachSectionWithoutChangingTheOtherSectionOrPins() {
         Application application = RuntimeEnvironment.getApplication();
         SettingsSearchHistory history = new SettingsSearchHistory(application);
         history.recordSearch("reader", "MAIN/reader");
         history.recordSearch("API", "MAIN/api");
         history.pin("MAIN/api");
-        SettingsSearchHistory.ClearedHistory old = history.clearHistory();
+        SettingsSearchHistory.ClearedHistory queries = history.clearHistory(Section.QUERIES);
 
         SettingsSearchHistory reopened = new SettingsSearchHistory(application);
         assertTrue(reopened.queries().isEmpty());
-        assertTrue(reopened.recent().isEmpty());
+        assertEquals(List.of("MAIN/api", "MAIN/reader"), reopened.recent());
         assertEquals(List.of("MAIN/api"), reopened.pinned());
         reopened.recordSearch("api", null);
         reopened.recordSearch("cache", "MAIN/cache");
-        history.restoreHistory(old);
+        history.restoreHistory(queries);
 
         assertEquals(List.of("cache", "api", "reader"), reopened.queries());
         assertEquals(List.of("MAIN/cache", "MAIN/api", "MAIN/reader"), reopened.recent());
+        assertEquals(List.of("MAIN/api"), reopened.pinned());
+
+        SettingsSearchHistory.ClearedHistory recent = history.clearHistory(Section.RECENT);
+        assertTrue(reopened.recent().isEmpty());
+        assertEquals(List.of("cache", "api", "reader"), reopened.queries());
+        reopened.recordSearch(null, "MAIN/reader");
+        reopened.recordSearch(null, "MAIN/new");
+        history.restoreHistory(recent);
+
+        assertEquals(List.of("MAIN/new", "MAIN/reader", "MAIN/cache", "MAIN/api"), reopened.recent());
+        assertEquals(List.of("cache", "api", "reader"), reopened.queries());
         assertEquals(List.of("MAIN/api"), reopened.pinned());
     }
 }

@@ -996,7 +996,11 @@
     <string name="settings_search_history">Historial de búsqueda</string>
     <string name="settings_search_manage_history">Gestionar el historial de búsqueda</string>
     <string name="settings_search_delete_all">Borrar todo</string>
-    <string name="settings_search_delete_all_description">Borrar todos los términos de búsqueda y los ajustes abiertos recientemente</string>
+    <string name="settings_search_delete_all_description">Borrar todos los términos de búsqueda</string>
+    <string name="settings_search_manage_recent">Gestionar el historial de ajustes abiertos</string>
+    <string name="settings_search_delete_all_recent">Borrar todo el historial de ajustes abiertos</string>
+    <string name="settings_search_recent_cleared">Historial de ajustes abiertos borrado</string>
+    <string name="settings_search_all_recent_pinned">Todos los ajustes abiertos recientemente están fijados.</string>
     <string name="settings_search_remove_query">Quitar este término de búsqueda</string>
     <string name="settings_search_history_cleared">Historial de búsqueda borrado</string>
     <string name="settings_search_remove_recent">Quitar del historial de ajustes abiertos</string>

@@ -1008,7 +1008,11 @@
     <string name="settings_search_history">سجل البحث</string>
     <string name="settings_search_manage_history">إدارة سجل البحث</string>
     <string name="settings_search_delete_all">حذف الكل</string>
-    <string name="settings_search_delete_all_description">حذف جميع عبارات البحث والإعدادات المفتوحة مؤخرًا</string>
+    <string name="settings_search_delete_all_description">حذف جميع عبارات البحث</string>
+    <string name="settings_search_manage_recent">إدارة سجل الإعدادات المفتوحة مؤخرًا</string>
+    <string name="settings_search_delete_all_recent">حذف سجل الإعدادات المفتوحة مؤخرًا بالكامل</string>
+    <string name="settings_search_recent_cleared">تم مسح سجل الإعدادات المفتوحة مؤخرًا</string>
+    <string name="settings_search_all_recent_pinned">جميع الإعدادات المفتوحة مؤخرًا مثبّتة.</string>
     <string name="settings_search_remove_query">إزالة عبارة البحث هذه</string>
     <string name="settings_search_history_cleared">تم مسح سجل البحث</string>
     <string name="settings_search_remove_recent">إزالة من سجل الإعدادات المفتوحة مؤخرًا</string>

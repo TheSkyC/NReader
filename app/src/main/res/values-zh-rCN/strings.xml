@@ -993,7 +993,11 @@
     <string name="settings_search_history">搜索历史</string>
     <string name="settings_search_manage_history">管理搜索历史</string>
     <string name="settings_search_delete_all">全部删除</string>
-    <string name="settings_search_delete_all_description">删除所有搜索词和最近打开记录</string>
+    <string name="settings_search_delete_all_description">删除全部搜索词</string>
+    <string name="settings_search_manage_recent">管理最近打开记录</string>
+    <string name="settings_search_delete_all_recent">删除全部最近打开记录</string>
+    <string name="settings_search_recent_cleared">已清除最近打开记录</string>
+    <string name="settings_search_all_recent_pinned">最近打开的设置均已固定。</string>
     <string name="settings_search_remove_query">移除此搜索词</string>
     <string name="settings_search_history_cleared">已清除搜索历史</string>
     <string name="settings_search_remove_recent">从最近打开记录移除</string>

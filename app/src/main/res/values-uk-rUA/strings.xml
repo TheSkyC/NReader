@@ -1002,7 +1002,11 @@
     <string name="settings_search_history">Історія пошуку</string>
     <string name="settings_search_manage_history">Керувати історією пошуку</string>
     <string name="settings_search_delete_all">Видалити все</string>
-    <string name="settings_search_delete_all_description">Видалити всі пошукові запити й нещодавно відкриті налаштування</string>
+    <string name="settings_search_delete_all_description">Видалити всі пошукові запити</string>
+    <string name="settings_search_manage_recent">Керувати історією відкритих налаштувань</string>
+    <string name="settings_search_delete_all_recent">Видалити всю історію відкритих налаштувань</string>
+    <string name="settings_search_recent_cleared">Історію відкритих налаштувань очищено</string>
+    <string name="settings_search_all_recent_pinned">Усі нещодавно відкриті налаштування закріплено.</string>
     <string name="settings_search_remove_query">Видалити цей пошуковий запит</string>
     <string name="settings_search_history_cleared">Історію пошуку очищено</string>
     <string name="settings_search_remove_recent">Вилучити з історії відкритих налаштувань</string>

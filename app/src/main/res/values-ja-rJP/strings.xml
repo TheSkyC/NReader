@@ -993,7 +993,11 @@
     <string name="settings_search_history">検索履歴</string>
     <string name="settings_search_manage_history">検索履歴を管理</string>
     <string name="settings_search_delete_all">すべて削除</string>
-    <string name="settings_search_delete_all_description">すべての検索語と最近開いた設定の履歴を削除</string>
+    <string name="settings_search_delete_all_description">すべての検索語を削除</string>
+    <string name="settings_search_manage_recent">最近開いた設定の履歴を管理</string>
+    <string name="settings_search_delete_all_recent">最近開いた設定の履歴をすべて削除</string>
+    <string name="settings_search_recent_cleared">最近開いた設定の履歴を消去しました</string>
+    <string name="settings_search_all_recent_pinned">最近開いた設定はすべて固定されています。</string>
     <string name="settings_search_remove_query">この検索語を削除</string>
     <string name="settings_search_history_cleared">検索履歴を消去しました</string>
     <string name="settings_search_remove_recent">最近開いた設定の履歴から削除</string>

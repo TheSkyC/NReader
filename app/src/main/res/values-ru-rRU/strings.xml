@@ -1002,7 +1002,11 @@
     <string name="settings_search_history">История поиска</string>
     <string name="settings_search_manage_history">Управление историей поиска</string>
     <string name="settings_search_delete_all">Удалить всё</string>
-    <string name="settings_search_delete_all_description">Удалить все поисковые запросы и недавно открытые настройки</string>
+    <string name="settings_search_delete_all_description">Удалить все поисковые запросы</string>
+    <string name="settings_search_manage_recent">Управление историей открытых настроек</string>
+    <string name="settings_search_delete_all_recent">Удалить всю историю открытых настроек</string>
+    <string name="settings_search_recent_cleared">История открытых настроек очищена</string>
+    <string name="settings_search_all_recent_pinned">Все недавно открытые настройки закреплены.</string>
     <string name="settings_search_remove_query">Удалить этот поисковый запрос</string>
     <string name="settings_search_history_cleared">История поиска очищена</string>
     <string name="settings_search_remove_recent">Удалить из истории открытых настроек</string>

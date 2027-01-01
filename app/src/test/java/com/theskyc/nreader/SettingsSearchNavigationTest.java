@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Looper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
@@ -93,7 +94,6 @@ public class SettingsSearchNavigationTest {
         Application application = RuntimeEnvironment.getApplication();
         Global.initFromShared(application);
         SettingsSearchHistory history = new SettingsSearchHistory(application);
-        history.clearHistory();
         try (ActivityController<SettingsActivity> controller =
                  Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
@@ -120,7 +120,7 @@ public class SettingsSearchNavigationTest {
             history.recordSearch(null, proxyId);
             assertTrue(history.pin(proxyId));
             search.setQuery("");
-            await(() -> results.getAdapter().getItemCount() == 3);
+            await(() -> results.getAdapter().getItemCount() == 4);
             layoutPreferences(results);
             ChipGroup chips = results.findViewById(R.id.settings_history_chips);
             assertNotNull(chips);
@@ -131,40 +131,83 @@ public class SettingsSearchNavigationTest {
             assertFalse(search.isEditing());
 
             search.setQuery("");
-            await(() -> results.getAdapter().getItemCount() == 3);
+            await(() -> results.getAdapter().getItemCount() == 4);
             layoutPreferences(results);
-            TextView clear = results.findViewById(R.id.settings_history_clear);
-            assertNotNull(clear);
+            TextView clear = historyClearButton(results, 0);
+            TextView clearRecent = historyClearButton(results, 3);
+            View recentHeading = results.findViewHolderForAdapterPosition(3).itemView;
+            assertEquals(View.VISIBLE, recentHeading.findViewById(R.id.settings_history_all_recent_pinned).getVisibility());
             assertEquals("", clear.getText().toString());
             assertTrue(clear.performClick());
             assertEquals(List.of("proxy"), history.queries());
             assertEquals(List.of(proxyId), history.recent());
-            await(() -> {
-                layoutPreferences(results);
-                return activity.getString(R.string.settings_search_delete_all).equals(clear.getText().toString());
-            });
+            awaitConfirmation(results, clear, true);
+
+            MotionEvent outsideDown = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 1, 1, 0);
+            try {
+                activity.dispatchTouchEvent(outsideDown);
+            } finally {
+                outsideDown.recycle();
+            }
+            awaitConfirmation(results, clear, false);
+            assertTrue(clear.performClick());
+            awaitConfirmation(results, clear, true);
             activity.getOnBackPressedDispatcher().onBackPressed();
-            await(() -> {
-                layoutPreferences(results);
-                return clear.getText().length() == 0;
-            });
+            awaitConfirmation(results, clear, false);
+
             assertTrue(clear.performClick());
-            await(() -> {
-                layoutPreferences(results);
-                return clear.getText().length() > 0;
-            });
-            assertTrue(clear.performClick());
-            assertTrue(history.queries().isEmpty());
-            assertTrue(history.recent().isEmpty());
-            assertEquals(List.of(proxyId), history.pinned());
-            await(() -> results.getAdapter().getItemCount() == 2);
-            await(() -> activity.findViewById(com.google.android.material.R.id.snackbar_action) != null);
-            View undo = activity.findViewById(com.google.android.material.R.id.snackbar_action);
-            assertTrue(undo.performClick());
+            awaitConfirmation(results, clear, true);
+            assertTrue(clearRecent.performClick());
+            awaitConfirmation(results, clearRecent, true);
+            assertEquals("", clear.getText().toString());
             assertEquals(List.of("proxy"), history.queries());
             assertEquals(List.of(proxyId), history.recent());
+
+            assertTrue(clearRecent.performClick());
+            assertEquals(List.of("proxy"), history.queries());
+            assertTrue(history.recent().isEmpty());
+            assertEquals(List.of(proxyId), history.pinned());
             await(() -> results.getAdapter().getItemCount() == 3);
+            undoHistoryClear(activity);
+            assertEquals(List.of("proxy"), history.queries());
+            assertEquals(List.of(proxyId), history.recent());
+            await(() -> results.getAdapter().getItemCount() == 4);
+            await(() -> activity.findViewById(com.google.android.material.R.id.snackbar_action) == null);
+
+            assertTrue(clear.performClick());
+            awaitConfirmation(results, clear, true);
+            assertTrue(clear.performClick());
+            assertTrue(history.queries().isEmpty());
+            assertEquals(List.of(proxyId), history.recent());
+            assertEquals(List.of(proxyId), history.pinned());
+            await(() -> results.getAdapter().getItemCount() == 3);
+            undoHistoryClear(activity);
+            assertEquals(List.of("proxy"), history.queries());
+            assertEquals(List.of(proxyId), history.recent());
+            await(() -> results.getAdapter().getItemCount() == 4);
         }
+    }
+
+    private static TextView historyClearButton(RecyclerView results, int position) {
+        RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(position);
+        assertNotNull(holder);
+        TextView button = holder.itemView.findViewById(R.id.settings_history_clear);
+        assertNotNull(button);
+        return button;
+    }
+
+    private static void awaitConfirmation(RecyclerView results, TextView button, boolean expanded)
+        throws InterruptedException {
+        await(() -> {
+            layoutPreferences(results);
+            return (button.getText().length() > 0) == expanded;
+        });
+    }
+
+    private static void undoHistoryClear(SettingsActivity activity) throws InterruptedException {
+        int action = com.google.android.material.R.id.snackbar_action;
+        await(() -> activity.findViewById(action) != null);
+        assertTrue(activity.findViewById(action).performClick());
     }
 
     @Test

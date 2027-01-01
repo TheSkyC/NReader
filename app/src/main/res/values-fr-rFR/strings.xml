@@ -996,7 +996,11 @@
     <string name="settings_search_history">Historique de recherche</string>
     <string name="settings_search_manage_history">Gérer l’historique de recherche</string>
     <string name="settings_search_delete_all">Tout supprimer</string>
-    <string name="settings_search_delete_all_description">Supprimer tous les termes de recherche et les paramètres ouverts récemment</string>
+    <string name="settings_search_delete_all_description">Supprimer tous les termes de recherche</string>
+    <string name="settings_search_manage_recent">Gérer l’historique des paramètres ouverts</string>
+    <string name="settings_search_delete_all_recent">Effacer tout l’historique des paramètres ouverts</string>
+    <string name="settings_search_recent_cleared">Historique des paramètres ouverts effacé</string>
+    <string name="settings_search_all_recent_pinned">Tous les paramètres ouverts récemment sont épinglés.</string>
     <string name="settings_search_remove_query">Retirer ce terme de recherche</string>
     <string name="settings_search_history_cleared">Historique de recherche effacé</string>
     <string name="settings_search_remove_recent">Retirer de l’historique des paramètres ouverts</string>

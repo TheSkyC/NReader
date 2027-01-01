@@ -1136,7 +1136,11 @@
     <string name="settings_search_history">Search history</string>
     <string name="settings_search_manage_history">Manage search history</string>
     <string name="settings_search_delete_all">Delete all</string>
-    <string name="settings_search_delete_all_description">Delete all search terms and recently opened settings</string>
+    <string name="settings_search_delete_all_description">Delete all search terms</string>
+    <string name="settings_search_manage_recent">Manage recently opened settings</string>
+    <string name="settings_search_delete_all_recent">Delete all recently opened settings history</string>
+    <string name="settings_search_recent_cleared">Recently opened history cleared</string>
+    <string name="settings_search_all_recent_pinned">All recently opened settings are pinned.</string>
     <string name="settings_search_remove_query">Remove this search term</string>
     <string name="settings_search_history_cleared">Search history cleared</string>
     <string name="settings_search_remove_recent">Remove from recently opened settings</string>

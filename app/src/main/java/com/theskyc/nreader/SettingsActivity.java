@@ -14,6 +14,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewStub;
 
@@ -971,6 +972,14 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_settings_search, menu);
         return true;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (settingsSearch != null && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            settingsSearch.onTouchDown(event);
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private void showSettingsSearch(@Nullable Bundle state, boolean focus) {
