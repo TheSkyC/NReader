@@ -53,6 +53,15 @@ metadata, application code, and other language packs have their own terms.
 
 [ja-license]: https://creativecommons.org/licenses/by-nc-sa/4.0/
 
+## Traditional Chinese (`zh-Hant`)
+
+TheSkyC maintains the [Traditional Chinese translation table](../../translations/tags/zh-Hant.csv).
+The table adapts NReader's [Simplified Chinese pack](#simplified-chinese-zh-hans)
+to Traditional Chinese and retains names shared by both tables. The upstream
+EhTagTranslation Database contributors retain credit for their translations.
+The derived translation content remains under
+[CC BY-NC-SA 3.0 China Mainland](LICENSE-zh-Hans.md), except where otherwise stated.
+
 ## Contribute translations
 
 Use the [tag translation guide](../../docs/tag-translation-contributions.md) to

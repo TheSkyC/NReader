@@ -1,0 +1,10 @@
+{
+  "copyrightHolder": "EhTagTranslation Database contributors; adapted by TheSkyC",
+  "workTitle": "NReader Traditional Chinese tag translation",
+  "sourceName": "NReader Simplified Chinese pack and EhTagTranslation Database contributors",
+  "sourceUrl": "https://github.com/TheSkyC/NReader/blob/main/feed/translations/README.md#traditional-chinese-zh-hant",
+  "licenseId": "CC-BY-NC-SA-3.0-CN",
+  "licenseName": "CC BY-NC-SA 3.0 China Mainland (derived content, except where noted)",
+  "licenseUrl": "https://github.com/TheSkyC/NReader/blob/main/feed/translations/LICENSE-zh-Hans.md",
+  "changes": "Adapted the Simplified Chinese table to Traditional Chinese."
+}
