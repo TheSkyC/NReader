@@ -74,6 +74,7 @@
     <string name="account_restoring_sign_in">Oturum geri yükleniyor…</string>
     <string name="account_recovery_status">Oturum kurtarma</string>
     <string name="account_recovery_verification_required">Cloudflare doğrulaması gerekiyor.</string>
+    <string name="account_auto_sign_in_started">Oturumunuzun süresi doldu. Yeniden oturum açılmaya çalışılıyor.</string>
     <string name="account_auto_signed_in">Otomatik olarak yeniden oturum açıldı</string>
     <string name="gallery_loading_details">Galeri ayrıntıları yükleniyor</string>
     <string name="setting_on_ignore_tags">Dil filtresi ve etkin hesap filtreleri uygulanmaya devam eder.</string>

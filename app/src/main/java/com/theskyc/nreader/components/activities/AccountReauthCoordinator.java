@@ -42,6 +42,7 @@ import java.util.concurrent.Executors;
 public final class AccountReauthCoordinator {
     private static final long PROGRESS_DELAY = 2000;
     private static final long DEFAULT_RATE_LIMIT_DELAY = 30000;
+    private static final String START_NOTICE_KEY = "account-auto-sign-in-started";
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static final Runnable identityObserver = AccountReauthCoordinator::evaluate;
@@ -100,6 +101,7 @@ public final class AccountReauthCoordinator {
         boolean signingIn;
         boolean showWhenReady;
         boolean interactionRequired;
+        boolean startNoticeShown;
         String siteKey;
 
         Attempt(Context context, Target target, AccountVault.Account account,
@@ -125,6 +127,7 @@ public final class AccountReauthCoordinator {
 
     public static void detach(@NonNull GeneralActivity activity) {
         if (host.get() != activity) return;
+        FeedbackCenter.cancel(activity, START_NOTICE_KEY);
         host = new WeakReference<>(null);
         detachVerification();
         stopObservingWhenIdle();
@@ -344,6 +347,8 @@ public final class AccountReauthCoordinator {
     }
 
     private static void end(Attempt attempt) {
+        GeneralActivity activity = foreground();
+        if (attempt.startNoticeShown && activity != null) FeedbackCenter.cancel(activity, START_NOTICE_KEY);
         active = null;
         attempt.cancelled = true;
         attempt.request.cancel();
@@ -392,7 +397,20 @@ public final class AccountReauthCoordinator {
 
     private static void notifyHost() {
         GeneralActivity activity = foreground();
-        if (activity != null) activity.onAccountRecoveryChanged();
+        if (activity == null) return;
+        Attempt attempt = active;
+        if (attempt != null && attempt.automatic && attempt.target.matches() && activity.supportsFeedback()) {
+            if (isVerificationShowing()) {
+                if (attempt.startNoticeShown) FeedbackCenter.cancel(activity, START_NOTICE_KEY);
+            } else if (!attempt.startNoticeShown && !attempt.savingOutcome
+                && SystemClock.elapsedRealtime() - attempt.started >= PROGRESS_DELAY) {
+                attempt.startNoticeShown = true;
+                FeedbackCenter.show(activity, new FeedbackMessage(activity.getString(R.string.account_auto_sign_in_started),
+                    FeedbackMessage.Category.NEUTRAL, FeedbackMessage.Priority.ROUTINE, START_NOTICE_KEY,
+                    3000, false, null, null, true));
+            }
+        }
+        activity.onAccountRecoveryChanged();
     }
 
     public static boolean open(@NonNull GeneralActivity activity) {

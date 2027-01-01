@@ -75,6 +75,7 @@
     <string name="account_restoring_sign_in">正在恢復登入…</string>
     <string name="account_recovery_status">登入復原</string>
     <string name="account_recovery_verification_required">需要完成 Cloudflare 驗證。</string>
+    <string name="account_auto_sign_in_started">登入已過期，正在嘗試重新登入</string>
     <string name="account_auto_signed_in">已自動重新登入</string>
     <string name="comment_choose_account">登入後發表留言</string>
     <string name="comment_as">留言帳號：%1$s</string>

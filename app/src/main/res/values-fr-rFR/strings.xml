@@ -74,6 +74,7 @@
     <string name="account_restoring_sign_in">Rétablissement de la connexion…</string>
     <string name="account_recovery_status">Rétablissement de la connexion</string>
     <string name="account_recovery_verification_required">La vérification Cloudflare est requise.</string>
+    <string name="account_auto_sign_in_started">Votre session a expiré. Tentative de reconnexion en cours.</string>
     <string name="account_auto_signed_in">Reconnexion automatique réussie</string>
     <string name="gallery_loading_details">Chargement des détails de la galerie</string>
     <string name="setting_on_ignore_tags">Le filtre de langue et les filtres de compte activés restent en vigueur.</string>

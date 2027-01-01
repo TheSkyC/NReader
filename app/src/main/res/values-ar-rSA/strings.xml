@@ -74,6 +74,7 @@
     <string name="account_restoring_sign_in">جارٍ استعادة تسجيل الدخول…</string>
     <string name="account_recovery_status">استعادة تسجيل الدخول</string>
     <string name="account_recovery_verification_required">يلزم التحقق عبر Cloudflare.</string>
+    <string name="account_auto_sign_in_started">انتهت صلاحية جلسة تسجيل الدخول. جارٍ محاولة تسجيل الدخول مجددًا.</string>
     <string name="account_auto_signed_in">تم تسجيل الدخول مجددًا تلقائيًا</string>
     <string name="gallery_loading_details">جارٍ تحميل تفاصيل المعرض</string>
     <string name="setting_on_ignore_tags">يظل عامل تصفية اللغة وعوامل تصفية الحساب المفعّلة سارية.</string>

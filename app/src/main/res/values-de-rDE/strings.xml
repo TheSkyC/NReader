@@ -74,6 +74,7 @@
     <string name="account_restoring_sign_in">Anmeldung wird wiederhergestellt…</string>
     <string name="account_recovery_status">Anmeldung wiederherstellen</string>
     <string name="account_recovery_verification_required">Cloudflare-Verifizierung erforderlich.</string>
+    <string name="account_auto_sign_in_started">Deine Sitzung ist abgelaufen. Erneute Anmeldung wird versucht.</string>
     <string name="account_auto_signed_in">Automatisch erneut angemeldet</string>
     <string name="gallery_loading_details">Galeriedetails werden geladen</string>
     <string name="setting_on_ignore_tags">Sprachfilter und aktivierte Kontofilter gelten weiterhin.</string>

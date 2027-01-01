@@ -75,6 +75,7 @@
     <string name="account_restoring_sign_in">正在恢复登录…</string>
     <string name="account_recovery_status">登录恢复</string>
     <string name="account_recovery_verification_required">需要完成 Cloudflare 验证。</string>
+    <string name="account_auto_sign_in_started">登录已过期，正在尝试重新登录</string>
     <string name="account_auto_signed_in">已自动重新登录</string>
     <string name="comment_choose_account">登录后发表评论</string>
     <string name="comment_as">评论账号：%1$s</string>

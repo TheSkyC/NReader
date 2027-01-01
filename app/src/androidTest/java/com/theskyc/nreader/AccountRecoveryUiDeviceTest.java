@@ -90,6 +90,8 @@ public class AccountRecoveryUiDeviceTest {
             View pill = indicator.findViewById(R.id.account_recovery_pill);
             View panel = indicator.findViewById(R.id.account_recovery_panel);
             View list = activity.findViewById(R.id.refresher);
+            View content = activity.findViewById(android.R.id.content);
+            CharSequence startNotice = context.getText(R.string.account_auto_sign_in_started);
             await(instrumentation, () -> AccountReauthCoordinator.isRunning(accountId));
             assertNull(repository.account(accountId).recovery);
             Object initialAttempt = prepareOfflineWidget(instrumentation);
@@ -98,6 +100,7 @@ public class AccountRecoveryUiDeviceTest {
                 if (!AccountReauthCoordinator.showEntry(accountId)) assertEquals(View.GONE, indicator.getVisibility());
             });
             await(instrumentation, () -> indicator.isShown() && pill.getWidth() > 0);
+            await(instrumentation, () -> countVisibleText(content, startNotice) == 1);
             int listTop = list.getTop();
             int listHeight = list.getHeight();
             assertEquals(View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
@@ -119,6 +122,7 @@ public class AccountRecoveryUiDeviceTest {
                 click(panel, R.string.account_verify_title);
             });
             await(instrumentation, AccountReauthCoordinator::isVerificationShowing);
+            assertEquals(0, countVisibleText(content, startNotice));
             assertEquals(initialAttempt, field(AccountReauthCoordinator.class, "active").get(null));
 
             int orientation = activity.getResources().getConfiguration().orientation;
@@ -157,7 +161,6 @@ public class AccountRecoveryUiDeviceTest {
                 repository.identityGeneration(), "Recovery fixture", "Recovery fixture", null,
                 "fixture-password", 7, accountId, generation ->
                     currentActivity.runOnUiThread(() -> invoke(finish, retry, generation, host))));
-            View content = activity.findViewById(android.R.id.content);
             await(instrumentation, () -> countVisibleText(content, context.getText(R.string.account_auto_signed_in)) == 1
                 && !AccountReauthCoordinator.isVerificationShowing() && indicator.getVisibility() == View.GONE);
             await(instrumentation, () -> countVisibleText(content, context.getText(R.string.account_auto_signed_in)) == 0);

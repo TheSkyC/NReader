@@ -74,6 +74,7 @@
     <string name="account_restoring_sign_in">Restaurando la sesión…</string>
     <string name="account_recovery_status">Recuperación de sesión</string>
     <string name="account_recovery_verification_required">Se requiere la verificación de Cloudflare.</string>
+    <string name="account_auto_sign_in_started">Tu sesión ha caducado. Intentando volver a iniciar sesión.</string>
     <string name="account_auto_signed_in">Se ha iniciado sesión de nuevo automáticamente</string>
     <string name="gallery_loading_details">Cargando detalles de la galería</string>
     <string name="setting_on_ignore_tags">El filtro de idioma y los filtros de cuenta activados siguen aplicándose.</string>
