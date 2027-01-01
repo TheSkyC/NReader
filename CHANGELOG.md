@@ -22,15 +22,24 @@
 
 ## Unreleased
 
-- Automatically sign in again when a session expires and a saved password is
-  available. The setting defaults to enabled and keeps existing choices.
-- Open verification from the current screen and show a brief confirmation
-  after sign-in. Resume eligible account reads on the same page and keep
-  pending favorite actions and comment drafts available for retry.
-- Stop adding placeholder text to empty popular searches. Restore the selected
-  sort when reopening a Home bookmark.
+- Manage device rules and sync the account blocklist in one screen. Exclude
+  tags from searches, or use tags and title keywords to hide results or blur
+  covers. Device rules are included in backups and rule exports.
+- Recover expired sessions automatically by default when a saved password is
+  available. Verify in place, resume account pages, and keep pending favorite
+  actions and comment drafts for retry.
+- Resume, restart, retry loading, or open a download from the gallery's reading
+  controls.
+- Reuse recent queries, reopen settings, and clear either history with undo.
+  Tap search examples to run them.
+- Keep single exact-tag searches on the tag listing with local exclusions.
+  Reapply current exclusions from search history, keep empty Popular queries
+  blank, and restore the sort from Home bookmarks.
+- Add Japanese and Traditional Chinese tag translation packs and update the
+  Simplified Chinese pack. Show pack attribution and the selected language.
+- Link directly to both APK variants in release notes.
 - Update the bundled nhentai API baseline to `2.0.0+b185538` and raise the
-  reviewed favorites list quota to 25 requests per minute.
+  favorites list limit to 25 requests per minute.
 
 ## 1.0.0-beta.11 — 2026-12-27
 
