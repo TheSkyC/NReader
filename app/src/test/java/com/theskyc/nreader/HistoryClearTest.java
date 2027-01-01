@@ -19,8 +19,10 @@ import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.enums.Language;
 import com.theskyc.nreader.api.enums.SpecialTagIds;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.settings.Global;
 
 import org.json.JSONObject;
@@ -38,6 +40,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 @RunWith(RobolectricTestRunner.class)
@@ -76,6 +79,34 @@ public class HistoryClearTest {
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.history_empty).getVisibility());
                 activity.onPrepareOptionsMenu(menu);
                 assertFalse(menu.findItem(R.id.cancelAll).isVisible());
+            }
+        }
+    }
+
+    @Test
+    public void hiddenRowsStillCountAsStoredHistory() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        app.deleteDatabase("Entries.db");
+        try (DatabaseHelper database = new DatabaseHelper(app)) {
+            database.getWritableDatabase();
+            Global.initFromShared(app);
+            SimpleGallery gallery = SimpleGallery.fromV2ListItem(app, new JSONObject(
+                "{\"id\":123,\"media_id\":\"456\",\"english_title\":\"Fixture\",\"thumbnail\":\"thumb.jpg\"}"));
+            Queries.HistoryTable.addGallery(gallery);
+            AtomicReference<TagRuleEdits.Result> edit = new AtomicReference<>();
+            TagRuleEdits.setBlockingKeyword(null, "Fixture", BlockingRules.Action.HIDE, edit::set);
+            await(() -> edit.get() != null);
+            assertEquals(TagRuleEdits.Outcome.SAVED, edit.get().outcome);
+
+            try (ActivityController<HistoryActivity> controller = Robolectric.buildActivity(HistoryActivity.class).setup()) {
+                HistoryActivity activity = controller.get();
+                await(() -> activity.findViewById(R.id.history_empty).getVisibility() == View.VISIBLE);
+                assertEquals(0, activity.adapter.getItemCount());
+                assertEquals(1, Queries.HistoryTable.getHistory().size());
+
+                Menu menu = ((Toolbar) activity.findViewById(R.id.toolbar)).getMenu();
+                activity.onPrepareOptionsMenu(menu);
+                assertTrue(menu.findItem(R.id.cancelAll).isVisible());
             }
         }
     }

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.database.sqlite.SQLiteDatabase;
+import android.os.Parcel;
 
 import com.theskyc.nreader.api.BlockingPolicy;
 import com.theskyc.nreader.api.SimpleGallery;
@@ -78,5 +79,23 @@ public class BlockingRulesTest {
         assertFalse(gallery.isCoverBlurred());
         assertTrue(BlockingRules.storeKeyword(database, null, "雨の夜", BlockingRules.Action.HIDE));
         assertTrue(BlockingPolicy.read(false, Collections.emptySet()).hideOrMark(gallery));
+    }
+
+    @Test public void relatedCardKeepsCoverAndOriginalTitlesAcrossParceling() throws Exception {
+        assertTrue(BlockingRules.storeKeyword(database, null, "雨の夜", BlockingRules.Action.BLUR));
+        BlockingPolicy policy = BlockingPolicy.read(false, Collections.emptySet());
+        SimpleGallery gallery = SimpleGallery.fromV2ListItem(null, new JSONObject(
+            "{\"id\":12,\"media_id\":\"4\",\"english_title\":\"Night\",\"japanese_title\":\"雨の夜\"}"));
+        assertFalse(policy.hideOrMark(gallery));
+        Parcel parcel = Parcel.obtain();
+        try {
+            gallery.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            SimpleGallery restored = SimpleGallery.CREATOR.createFromParcel(parcel);
+            assertTrue(restored.isCoverBlurred());
+            assertEquals(BlockingRules.Action.BLUR, policy.actionFor(restored));
+        } finally {
+            parcel.recycle();
+        }
     }
 }

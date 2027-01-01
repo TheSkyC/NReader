@@ -13,16 +13,19 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.theskyc.nreader.adapters.ListAdapter;
+import com.theskyc.nreader.api.BlockingPolicy;
 import com.theskyc.nreader.api.GalleryDetailRequests;
 import com.theskyc.nreader.api.SimpleGallery;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.api.components.GenericGallery;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.HistoryMetadata;
+import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.widgets.GalleryListGrid;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
@@ -30,6 +33,7 @@ import com.theskyc.nreader.utility.network.NetworkUtil;
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
@@ -63,6 +67,12 @@ public class HistoryActivity extends BaseActivity {
     private GalleryDetailRequests.Subscription metadataRequest;
     private boolean metadataLoading;
     private boolean historyLoaded;
+    private boolean hasHistory;
+    private BlockingPolicy blockingPolicy;
+    private List<GenericGallery> visibleHistory = new ArrayList<>();
+    private long deviceRuleRevision;
+    private long accountRuleRevision;
+    private volatile long historyReadSequence;
     private volatile boolean historyCleared;
     private volatile boolean disposed;
     private long historyGeneration = -1;
@@ -108,25 +118,37 @@ public class HistoryActivity extends BaseActivity {
 
     private void loadHistory() {
         historyLoaded = false;
+        deviceRuleRevision = TagRuleEdits.revision();
+        accountRuleRevision = currentAccountRuleRevision();
         historyGeneration = Queries.HistoryTable.generation();
         long generation = historyGeneration;
+        long sequence = ++historyReadSequence;
         historyWorker.execute(() -> {
-            List<SimpleGallery> rows;
+            boolean hasRows;
+            BlockingPolicy policy;
+            List<GenericGallery> result = new ArrayList<>();
             try {
-                rows = Queries.HistoryTable.getHistory();
+                List<SimpleGallery> rows = Queries.HistoryTable.getHistory();
+                hasRows = !rows.isEmpty();
+                policy = BlockingPolicy.read(true, Collections.emptySet());
+                for (SimpleGallery row : rows) {
+                    if (!policy.hideOrMark(row)) result.add(row);
+                }
             } catch (RuntimeException exception) {
                 if (!disposed) LogUtility.w("Unable to load reading history", exception);
                 return;
             }
-            List<SimpleGallery> result = rows;
             runOnUiThread(() -> {
-                if (disposed || historyCleared || generation != historyGeneration) return;
-                if (generation != Queries.HistoryTable.generation()) {
+                if (disposed || historyCleared || sequence != historyReadSequence) return;
+                if (generation != Queries.HistoryTable.generation() || rulesChanged()) {
                     loadHistory();
                     return;
                 }
                 historyLoaded = true;
-                adapter.restartDataset(new ArrayList<>(result));
+                hasHistory = hasRows;
+                blockingPolicy = policy;
+                visibleHistory = result;
+                adapter.restartDataset(visibleHistory);
                 updateEmptyState();
             });
         });
@@ -144,12 +166,23 @@ public class HistoryActivity extends BaseActivity {
             retryOnNetwork.clear();
             adapter.retryVisibleHistoryMetadata();
         }
-        if (!historyCleared && historyLoaded && historyGeneration != Queries.HistoryTable.generation()) {
+        if (!historyCleared && (rulesChanged()
+            || (historyLoaded && historyGeneration != Queries.HistoryTable.generation()))) {
+            pendingMetadata.clear();
             requestedMetadata.clear();
             retryOnNetwork.clear();
             localCovers.clear();
+            adapter.restartDataset(Collections.emptyList());
             loadHistory();
         }
+    }
+
+    private boolean rulesChanged() {
+        return deviceRuleRevision != TagRuleEdits.revision() || accountRuleRevision != currentAccountRuleRevision();
+    }
+
+    private static long currentAccountRuleRevision() {
+        return Login.isAccountTagEnabled() ? Login.currentOnlineTagsRevision() : -1;
     }
 
     private void updateEmptyState() {
@@ -166,7 +199,7 @@ public class HistoryActivity extends BaseActivity {
             listGrid.cycle();
             return true;
         } else if (item.getItemId() == R.id.cancelAll) {
-            if (adapter.getItemCount() == 0) return true;
+            if (!hasHistory) return true;
             new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.clear_history)
                 .setMessage(R.string.clear_this_list)
@@ -185,8 +218,10 @@ public class HistoryActivity extends BaseActivity {
         if (metadataRequest != null) metadataRequest.cancelRequest();
         Queries.HistoryTable.emptyHistory();
         historyLoaded = true;
+        hasHistory = false;
         localCovers.clear();
-        adapter.restartDataset(new ArrayList<>(1));
+        visibleHistory.clear();
+        adapter.restartDataset(visibleHistory);
     }
 
     public void resolveMetadata(SimpleGallery gallery) {
@@ -207,9 +242,11 @@ public class HistoryActivity extends BaseActivity {
         long identity = AuthStore.identityGeneration();
         long mirror = Global.getMirrorGeneration();
         long generation = historyGeneration;
+        long sequence = historyReadSequence;
         String source = Utility.getBaseUrl();
         BooleanSupplier current = () -> !disposed && !historyCleared && !isFinishing()
-            && generation == Queries.HistoryTable.generation() && identity == AuthStore.identityGeneration()
+            && sequence == historyReadSequence && generation == Queries.HistoryTable.generation()
+            && identity == AuthStore.identityGeneration()
             && mirror == Global.getMirrorGeneration() && source.equals(Utility.getBaseUrl());
         boolean needsMetadata = target.needsHistoryMetadata();
         historyWorker.execute(() -> {
@@ -226,7 +263,7 @@ public class HistoryActivity extends BaseActivity {
                 }
                 if (local.cover != null) localCovers.put(target.getId(), local.cover);
                 saved.forEach(target::applyHistoryMetadata);
-                if (!saved.isEmpty() || local.cover != null) adapter.updateColor(target.getId());
+                if (!saved.isEmpty() || local.cover != null) updateHistoryRow(target);
                 if (target.needsHistoryMetadata() && identity >= 0)
                     loadCachedMetadata(target, generation, source, current);
                 else finishMetadata();
@@ -313,7 +350,15 @@ public class HistoryActivity extends BaseActivity {
 
     private void deliverMetadata(SimpleGallery target, SimpleGallery resolved) {
         target.applyHistoryMetadata(resolved);
-        adapter.updateColor(target.getId());
+        updateHistoryRow(target);
+    }
+
+    private void updateHistoryRow(SimpleGallery target) {
+        if (blockingPolicy != null && blockingPolicy.hideOrMark(target)) {
+            if (visibleHistory.remove(target)) adapter.restartDataset(visibleHistory);
+        } else {
+            adapter.updateColor(target.getId());
+        }
     }
 
     private void finishMetadata() {
@@ -363,7 +408,7 @@ public class HistoryActivity extends BaseActivity {
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem clear = menu.findItem(R.id.cancelAll);
-        if (clear != null) clear.setVisible(adapter != null && adapter.getItemCount() > 0);
+        if (clear != null) clear.setVisible(hasHistory);
         return super.onPrepareOptionsMenu(menu);
     }
 }

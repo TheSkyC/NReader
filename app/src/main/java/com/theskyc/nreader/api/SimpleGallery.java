@@ -76,6 +76,8 @@ public class SimpleGallery extends GenericGallery {
             tags = in.readParcelable(TagList.class.getClassLoader());
         }
         in.readList(tagIds, Integer.class.getClassLoader());
+        blockingTitles = in.createStringArray();
+        coverBlurred = in.readByte() != 0;
     }
 
     @SuppressLint("Range")
@@ -144,6 +146,10 @@ public class SimpleGallery extends GenericGallery {
         if (source.pageCount > 0 && (pageCount == 0 || source.historyMetadataComplete)) {
             pageCount = source.pageCount;
         }
+        for (Integer tagId : source.tagIds) {
+            if (!tagIds.contains(tagId)) tagIds.add(tagId);
+        }
+        if (source.blockingTitles != null) blockingTitles = source.blockingTitles;
         if (source.tags == null) return;
         TagList merged = new TagList();
         for (TagType type : new TagType[]{TagType.ARTIST, TagType.GROUP, TagType.LANGUAGE}) {
@@ -300,8 +306,7 @@ public class SimpleGallery extends GenericGallery {
     }
 
     boolean hasSiteTag(Tag tag) {
-        if (!tagIds.isEmpty()) return tagIds.contains(tag.getId());
-        return tags != null && tags.hasTag(tag);
+        return tagIds.contains(tag.getId()) || (tags != null && tags.hasTag(tag));
     }
 
     public boolean hasTags(Collection<Tag> tags) {
@@ -378,6 +383,8 @@ public class SimpleGallery extends GenericGallery {
         dest.writeInt(pageCount);
         dest.writeParcelable(tags, flags);
         dest.writeList(tagIds);
+        dest.writeStringArray(blockingTitles);
+        dest.writeByte((byte) (coverBlurred ? 1 : 0));
     }
 
     public Uri getThumbnail() {

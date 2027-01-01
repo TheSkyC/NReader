@@ -36,6 +36,9 @@ blocking editor default to a blurred cover. Tag rules also offer hiding and
 search exclusion. Title keywords match original title fields on the device
 and offer blurring and hiding. Local filtering preserves
 the site's page boundaries and respects explicit tag choices for a search.
+Reading history applies display rules to available metadata without changing
+the stored entries. A rule can take effect as the existing history metadata
+loader resolves additional tags or an original title.
 
 The account blacklist sync reads from the site and applies the response to the
 current account. Device display overrides take effect while their account
