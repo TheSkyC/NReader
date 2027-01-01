@@ -22,6 +22,12 @@
 
 ## Unreleased
 
+- Automatically sign in again when a session expires and a saved password is
+  available. The setting defaults to enabled and keeps existing choices.
+- Open verification from the current screen and show a brief confirmation
+  after sign-in. Resume eligible account reads on the same page and keep
+  pending favorite actions and comment drafts available for retry.
+
 ## 1.0.0-beta.11 — 2026-12-27
 
 - Preview gallery covers, page images, and avatars in a zoomable viewer. Save
