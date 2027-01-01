@@ -55,19 +55,20 @@ final class GalleryActionSheet {
     private OnlineFavoriteClient.ReadRequest membershipRead;
 
     static void bind(View anchor, GenericGallery gallery) {
-        bind(anchor, gallery, () -> gallery instanceof Gallery ? ((Gallery) gallery).getThumbnail() : null);
+        bind(anchor, gallery, gallery::getTitle,
+            () -> gallery instanceof Gallery ? ((Gallery) gallery).getThumbnail() : null);
     }
 
-    static void bind(View anchor, GenericGallery gallery, Supplier<Uri> cover) {
+    static void bind(View anchor, GenericGallery gallery, Supplier<CharSequence> title, Supplier<Uri> cover) {
         clear(anchor);
         anchor.setOnLongClickListener(view -> {
-            show(view, gallery, cover);
+            show(view, gallery, title.get(), cover);
             return true;
         });
         ViewCompat.replaceAccessibilityAction(anchor,
             AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
             anchor.getContext().getString(R.string.context_gallery_actions), (view, args) -> {
-                show(view, gallery, cover);
+                show(view, gallery, title.get(), cover);
                 return true;
             });
     }
@@ -78,22 +79,22 @@ final class GalleryActionSheet {
         anchor.setTag(R.id.contextual_action_owner, null);
     }
 
-    private static void show(View anchor, GenericGallery gallery, Supplier<Uri> cover) {
+    private static void show(View anchor, GenericGallery gallery, CharSequence title, Supplier<Uri> cover) {
         Object previous = anchor.getTag(R.id.contextual_action_owner);
         if (previous instanceof GalleryActionSheet && ((GalleryActionSheet) previous).sheet.isShowing()) return;
-        GalleryActionSheet menu = new GalleryActionSheet(anchor, gallery, cover);
+        GalleryActionSheet menu = new GalleryActionSheet(anchor, gallery, title, cover);
         anchor.setTag(R.id.contextual_action_owner, menu);
         menu.sheet.show();
         menu.refresh();
         if (menu.online != null && menu.onlineState == null) menu.onlineFavorite();
     }
 
-    private GalleryActionSheet(View anchor, GenericGallery gallery, Supplier<Uri> cover) {
+    private GalleryActionSheet(View anchor, GenericGallery gallery, CharSequence title, Supplier<Uri> cover) {
         this.anchor = anchor;
         this.gallery = gallery;
         identity = OnlineFavoriteClient.sessionIdentity(anchor.getContext());
         identityGeneration = AuthStore.identityGeneration();
-        sheet = new ContextActionSheet(anchor, gallery.getTitle(), 1);
+        sheet = new ContextActionSheet(anchor, title, 1);
         if (cover.get() != null) sheet.action(R.string.viewer_view_cover, () -> {
             Uri displayed = cover.get();
             if (displayed == null) return;

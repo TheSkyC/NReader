@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.os.Parcel;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -24,7 +25,9 @@ import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
 import com.theskyc.nreader.components.classes.ReadingPosition;
+import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.views.ContextActionSheet;
+import com.theskyc.nreader.settings.Global;
 
 import org.json.JSONObject;
 import org.junit.After;
@@ -38,7 +41,9 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
 
+import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -50,8 +55,10 @@ public class GalleryCardActionsTest {
 
     @Before
     public void setUp() {
-        RuntimeEnvironment.getApplication().deleteDatabase("Entries.db");
-        helper = new DatabaseHelper(RuntimeEnvironment.getApplication());
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        application.deleteDatabase("Entries.db");
+        helper = new DatabaseHelper(application);
         helper.getWritableDatabase();
     }
 
@@ -135,6 +142,56 @@ public class GalleryCardActionsTest {
         } finally {
             helper.getWritableDatabase().execSQL("DROP TRIGGER fail_favorite");
         }
+    }
+
+    @Test
+    public void coveredCardLongPressOpensActionsAndKeepsTheCoverMasked() throws Exception {
+        try (ActivityController<CardActivity> controller = Robolectric.buildActivity(CardActivity.class)) {
+            CardActivity activity = controller.get();
+            activity.setTheme(R.style.AppTheme_Material3);
+            controller.setup();
+            FrameLayout parent = new FrameLayout(activity);
+            activity.setContentView(parent);
+            SimpleGallery gallery = SimpleGallery.fromV2ListItem(activity, new JSONObject()
+                .put("id", 461)
+                .put("media_id", "789")
+                .put("english_title", "Covered fixture"));
+            ReflectionHelpers.setField(gallery, "coverBlurred", true);
+            ListAdapter adapter = new ListAdapter(activity);
+            try {
+                adapter.restartDataset(Collections.singletonList(gallery));
+                GenericAdapter.ViewHolder holder = adapter.createViewHolder(parent, 0);
+                parent.addView(holder.itemView);
+                adapter.bindViewHolder(holder, 0);
+
+                assertEquals(View.VISIBLE, holder.overlay.getVisibility());
+                assertTrue(holder.overlay.performLongClick());
+                ContextActionSheet sheet = (ContextActionSheet) ShadowDialog.getLatestDialog();
+                try {
+                    assertTrue(sheet.isShowing());
+                    TextView heading = sheet.findViewById(R.id.sheet_title);
+                    assertEquals(activity.getText(R.string.blocking_covered_title), heading.getText());
+                    ViewGroup actions = sheet.findViewById(R.id.sheet_actions);
+                    for (int index = 0; index < actions.getChildCount(); index++) {
+                        assertFalse(activity.getText(R.string.viewer_view_cover)
+                            .equals(((TextView) actions.getChildAt(index)).getText()));
+                    }
+                    assertEquals(View.VISIBLE, holder.overlay.getVisibility());
+                } finally {
+                    sheet.dismiss();
+                }
+                assertTrue(holder.overlay.performClick());
+                assertEquals(View.GONE, holder.overlay.getVisibility());
+                assertEquals(gallery.getTitle(), holder.title.getText());
+            } finally {
+                adapter.close();
+            }
+        }
+    }
+
+    public static final class CardActivity extends BaseActivity {
+        @Override protected int getPortraitColumnCount() { return 1; }
+        @Override protected int getLandscapeColumnCount() { return 1; }
     }
 
     @Test

@@ -177,8 +177,9 @@ public class ListAdapter extends RecyclerView.Adapter<GenericAdapter.ViewHolder>
             if (ent.isCoverBlurred()) bindCover(holder, ent, true);
         });
         holder.overlay.setOnClickListener(v -> bindCover(holder, ent, false));
+        holder.overlay.setOnLongClickListener(v -> holder.layout.performLongClick());
         holder.stateBadge.bind(ent);
-        GalleryActionSheet.bind(holder.layout, ent, () -> {
+        GalleryActionSheet.bind(holder.layout, ent, holder.title::getText, () -> {
             if (holder.overlay.getVisibility() == View.VISIBLE) return null;
             Uri local = context instanceof HistoryActivity ? ((HistoryActivity) context).getLocalCover(ent) : null;
             return local == null ? ent.getThumbnail() : local;
