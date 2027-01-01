@@ -58,6 +58,7 @@ import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
+import com.theskyc.nreader.settings.search.SettingsSearchHistory.ClearedHistory;
 import com.theskyc.nreader.settings.search.SettingsSearchLoader;
 import com.theskyc.nreader.utility.LogUtility;
 
@@ -94,6 +95,8 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     private static final String SEARCH_DESTINATION = "settings_search_destination";
     private static final String OPEN_SEARCH = "open_settings_search";
     private static final String SEARCH_STATE = "settings_search_state";
+    private static final String SEARCH_HISTORY_UNDO = "settings-search-history-undo";
+    private static final long HISTORY_UNDO_DURATION_MS = 6000;
     static final String EXTRA_CHECK_TAG_CATALOG = "check_tag_catalog";
     private static final String CATALOG_CHECK_ID = "catalog_check_id";
     private static final String EXPORT_LOCALE = "translation_export_locale";
@@ -1006,6 +1009,23 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         }
         findViewById(R.id.toolbar).setVisibility(View.VISIBLE);
         findViewById(R.id.settings_content).setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    public void showHistoryCleared(int messageId, ClearedHistory cleared) {
+        FeedbackCenter.show(this, new FeedbackMessage(getString(messageId),
+            FeedbackMessage.Category.SUCCESS, FeedbackMessage.Priority.NORMAL, SEARCH_HISTORY_UNDO,
+            HISTORY_UNDO_DURATION_MS, false, getString(R.string.search_editor_undo), activity -> {
+                if (activity instanceof SettingsActivity) {
+                    SettingsSearchView search = ((SettingsActivity) activity).settingsSearch;
+                    if (search != null) search.restoreHistory(cleared);
+                }
+            }, true));
+    }
+
+    @Override
+    public void dismissHistoryUndo() {
+        FeedbackCenter.cancel(this, SEARCH_HISTORY_UNDO);
     }
 
     @Override

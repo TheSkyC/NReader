@@ -32,6 +32,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -176,11 +177,12 @@ public class SettingsSearchNavigationTest {
             assertTrue(history.recent().isEmpty());
             assertEquals(List.of(proxyId), history.pinned());
             await(() -> results.getAdapter().getItemCount() == 3);
-            undoHistoryClear(activity);
+            assertTrue(historyUndoAction(activity, R.string.settings_search_recent_cleared).performClick());
             assertEquals(List.of("proxy"), history.queries());
             assertEquals(List.of(proxyId), history.recent());
             await(() -> results.getAdapter().getItemCount() == 4);
-            await(() -> activity.findViewById(com.google.android.material.R.id.snackbar_action) == null);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+            assertTrue(feedbackViews(activity, R.string.search_editor_undo).isEmpty());
 
             assertTrue(clear.performClick());
             awaitConfirmation(results, clear, true);
@@ -189,10 +191,31 @@ public class SettingsSearchNavigationTest {
             assertEquals(List.of(proxyId), history.recent());
             assertEquals(List.of(proxyId), history.pinned());
             await(() -> results.getAdapter().getItemCount() == 3);
-            undoHistoryClear(activity);
+            assertTrue(historyUndoAction(activity, R.string.settings_search_history_cleared).performClick());
             assertEquals(List.of("proxy"), history.queries());
             assertEquals(List.of(proxyId), history.recent());
             await(() -> results.getAdapter().getItemCount() == 4);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+
+            layoutPreferences(results);
+            clear = historyClearButton(results, 0);
+            assertTrue(clear.performClick());
+            awaitConfirmation(results, clear, true);
+            assertTrue(clear.performClick());
+            View replacedUndo = historyUndoAction(activity, R.string.settings_search_history_cleared);
+            await(() -> results.getAdapter().getItemCount() == 3);
+            layoutPreferences(results);
+            clearRecent = historyClearButton(results, 2);
+            assertTrue(clearRecent.performClick());
+            awaitConfirmation(results, clearRecent, true);
+            assertTrue(clearRecent.performClick());
+            replacedUndo.performClick();
+            assertTrue(history.queries().isEmpty());
+            assertTrue(history.recent().isEmpty());
+            assertTrue(historyUndoAction(activity, R.string.settings_search_recent_cleared).performClick());
+            assertTrue(history.queries().isEmpty());
+            assertEquals(List.of(proxyId), history.recent());
+            assertEquals(List.of(proxyId), history.pinned());
         }
     }
 
@@ -212,10 +235,18 @@ public class SettingsSearchNavigationTest {
         });
     }
 
-    private static void undoHistoryClear(SettingsActivity activity) throws InterruptedException {
-        int action = com.google.android.material.R.id.snackbar_action;
-        await(() -> activity.findViewById(action) != null);
-        assertTrue(activity.findViewById(action).performClick());
+    private static View historyUndoAction(SettingsActivity activity, int messageId) {
+        assertEquals(1, feedbackViews(activity, messageId).size());
+        List<View> actions = feedbackViews(activity, R.string.search_editor_undo);
+        assertEquals(1, actions.size());
+        return actions.get(0);
+    }
+
+    private static List<View> feedbackViews(SettingsActivity activity, int textId) {
+        ArrayList<View> matches = new ArrayList<>();
+        activity.findViewById(android.R.id.content).findViewsWithText(
+            matches, activity.getString(textId), View.FIND_VIEWS_WITH_TEXT);
+        return matches;
     }
 
     @Test

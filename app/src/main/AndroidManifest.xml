@@ -213,7 +213,9 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="com.theskyc.nreader.MainActivity" />
         </activity>
-        <activity android:name=".SettingsActivity" android:theme="@style/AppTheme.Material3.Settings" />
+        <activity android:name=".SettingsActivity"
+            android:theme="@style/AppTheme.Material3.Settings"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AccountLoginActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme.Material3" />

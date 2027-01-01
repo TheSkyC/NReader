@@ -25,7 +25,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
@@ -47,7 +46,6 @@ public final class SettingsSearchView {
     private static final String POSITION = "position";
     private static final String OFFSET = "offset";
     private static final String QUERIES_EXPANDED = "queries_expanded";
-    private static final int HISTORY_UNDO_DURATION_MS = 6000;
     private static final int PIN = 1;
     private static final int REMOVE_RECENT = 2;
     private static final int[] EXAMPLE_TITLES = {
@@ -60,6 +58,8 @@ public final class SettingsSearchView {
         @Nullable Boolean searchSwitchChecked(SettingsSearchCatalog.Entry entry);
         @Nullable CharSequence searchResultValue(SettingsSearchCatalog.Entry entry);
         boolean toggleSearchSwitch(SettingsSearchCatalog.Entry entry);
+        void showHistoryCleared(int messageId, SettingsSearchHistory.ClearedHistory cleared);
+        void dismissHistoryUndo();
     }
 
     private final View root;
@@ -76,7 +76,6 @@ public final class SettingsSearchView {
     @Nullable private Bundle pendingAnchor;
     @Nullable private String suggestedQuery;
     @Nullable private String successfulQuery;
-    @Nullable private Snackbar historyUndo;
     @Nullable private Section clearSection;
     @Nullable private View clearButton;
     private final ViewTreeObserver.OnGlobalFocusChangeListener focusListener = (previous, next) -> {
@@ -225,7 +224,7 @@ public final class SettingsSearchView {
     public void hide() {
         open = false;
         resetClearHistory();
-        dismissHistoryUndo();
+        host.dismissHistoryUndo();
         pendingAnchor = null;
         hideKeyboard();
         searchBar.setQuery("");
@@ -237,7 +236,7 @@ public final class SettingsSearchView {
         resetClearHistory();
         root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);
         root.getViewTreeObserver().removeOnWindowFocusChangeListener(windowFocusListener);
-        dismissHistoryUndo();
+        host.dismissHistoryUndo();
         if (loadTask != null) loadTask.cancel(false);
     }
 
@@ -396,7 +395,7 @@ public final class SettingsSearchView {
         popup.setOnMenuItemClickListener(item -> {
             if (history == null) return false;
             if (item.getItemId() == REMOVE_RECENT) {
-                dismissHistoryUndo();
+                host.dismissHistoryUndo();
                 history.removeRecent(id);
             } else if (pinned) {
                 history.unpin(id);
@@ -418,7 +417,7 @@ public final class SettingsSearchView {
         popup.getMenu().add(R.string.settings_search_remove_query);
         popup.setOnMenuItemClickListener(item -> {
             if (history == null) return false;
-            dismissHistoryUndo();
+            host.dismissHistoryUndo();
             history.removeQuery(query);
             refresh();
             return true;
@@ -437,29 +436,16 @@ public final class SettingsSearchView {
             return;
         }
         resetClearHistory();
-        dismissHistoryUndo();
         hideKeyboard();
         SettingsSearchHistory.ClearedHistory cleared = history.clearHistory(section);
         refresh();
         int message = section == Section.RECENT ? R.string.settings_search_recent_cleared : R.string.settings_search_history_cleared;
-        Snackbar snackbar = Snackbar.make(root, message, HISTORY_UNDO_DURATION_MS);
-        snackbar.setAction(R.string.search_editor_undo, view -> {
-            if (!open || history == null || historyUndo != snackbar) return;
-            history.restoreHistory(cleared);
-            refresh();
-        });
-        snackbar.addCallback(new Snackbar.Callback() {
-            @Override public void onDismissed(Snackbar dismissed, int event) {
-                if (historyUndo == dismissed) historyUndo = null;
-            }
-        });
-        historyUndo = snackbar;
-        snackbar.show();
+        host.showHistoryCleared(message, cleared);
     }
 
-    private void dismissHistoryUndo() {
-        Snackbar pending = historyUndo;
-        historyUndo = null;
-        if (pending != null) pending.dismiss();
+    public void restoreHistory(SettingsSearchHistory.ClearedHistory cleared) {
+        if (!open || history == null) return;
+        history.restoreHistory(cleared);
+        refresh();
     }
 }

@@ -22,6 +22,7 @@ import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.ApiKeyActivity;
 import com.theskyc.nreader.BuildConfig;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.SettingsActivity;
 import com.theskyc.nreader.TagFilterActivity;
 import com.theskyc.nreader.ZoomActivity;
 import com.theskyc.nreader.components.reader.ReaderWindowInsets;
@@ -108,7 +109,8 @@ public class CrashApplication extends Application implements Configuration.Provi
         int bottom = barsInsets.bottom;
         if (activity instanceof com.theskyc.nreader.GalleryActivity || activity instanceof TagFilterActivity
             || activity instanceof com.theskyc.nreader.SearchActivity
-            || activity instanceof AccountLoginActivity || activity instanceof ApiKeyActivity) {
+            || activity instanceof SettingsActivity || activity instanceof AccountLoginActivity
+            || activity instanceof ApiKeyActivity) {
             bottom = Math.max(bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
         }
         view.setPadding(barsInsets.left, barsInsets.top, barsInsets.right, bottom);

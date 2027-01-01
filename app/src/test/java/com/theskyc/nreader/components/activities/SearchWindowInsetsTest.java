@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.ApiKeyActivity;
 import com.theskyc.nreader.GalleryActivity;
+import com.theskyc.nreader.SettingsActivity;
 import com.theskyc.nreader.TagFilterActivity;
 
 import org.junit.Test;
@@ -24,12 +25,13 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SearchWindowInsetsTest {
-    @Test public void tagResultsAndGalleryResizeForKeyboardAndRestoreSystemBars() {
+    @Test public void searchableAndAccountScreensResizeForKeyboardAndRestoreSystemBars() {
         Activity[] activities = {
             Robolectric.buildActivity(TagFilterActivity.class).get(),
             Robolectric.buildActivity(GalleryActivity.class).get(),
             Robolectric.buildActivity(AccountLoginActivity.class).get(),
             Robolectric.buildActivity(ApiKeyActivity.class).get(),
+            Robolectric.buildActivity(SettingsActivity.class).get(),
             Robolectric.buildActivity(Activity.class).get()
         };
         WindowInsetsCompat withKeyboard = new WindowInsetsCompat.Builder()
@@ -47,7 +49,8 @@ public class SearchWindowInsetsTest {
             assertEquals(20, root.getPaddingTop());
             assertEquals(6, root.getPaddingRight());
             assertEquals(activity instanceof TagFilterActivity || activity instanceof GalleryActivity
-                || activity instanceof AccountLoginActivity || activity instanceof ApiKeyActivity ? 300 : 30,
+                || activity instanceof AccountLoginActivity || activity instanceof ApiKeyActivity
+                || activity instanceof SettingsActivity ? 300 : 30,
                 root.getPaddingBottom());
             CrashApplication.applyWindowInsets(activity, root, withoutKeyboard);
             assertEquals(30, root.getPaddingBottom());
