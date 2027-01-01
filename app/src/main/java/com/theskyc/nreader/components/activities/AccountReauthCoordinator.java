@@ -8,9 +8,11 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.ViewGroup;
 
+import androidx.annotation.AnyThread;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 import androidx.lifecycle.Lifecycle;
 
 import com.theskyc.nreader.AccountLoginActivity;
@@ -232,32 +234,35 @@ public final class AccountReauthCoordinator {
         attempt.signingIn = true;
         detachVerification();
         notifyHost();
-        worker.execute(() -> {
-            try {
-                String login = attempt.account.loginName == null ? attempt.account.username : attempt.account.loginName;
-                String password = attempt.account.password;
-                NhentaiLoginApi.Challenge challenge = NhentaiLoginApi.challenge(attempt.context, attempt.request);
-                String nonce = PowSolver.solve(challenge.value, challenge.difficulty, 60000, () -> attempt.cancelled);
-                NhentaiLoginApi.LoginResult result = NhentaiLoginApi.authenticate(attempt.context, login, password,
-                    token, challenge, nonce, attempt.request, userAgent, cookies);
-                if (attempt.cancelled || !isEnabled(attempt.context) || !attempt.target.matches()) {
-                    main.post(() -> {
-                        if (active == attempt) evaluate();
-                    });
-                    return;
-                }
-                attempt.committing = true;
-                String saved = AuthSessionStore.completeAccountRecovery(result.cookies, attempt.authAttempt,
-                    attempt.target.generation, login, result.username == null ? login : result.username,
-                    result.avatarUrl, password, result.userId, attempt.target.accountId, generation -> {
-                        WeakReference<GeneralActivity> completedHost = host;
-                        main.post(() -> finishSuccess(attempt, generation, completedHost));
-                    });
-                if (saved == null) throw new IOException("Recovery session was not saved");
-            } catch (IOException | RuntimeException error) {
-                postFailure(attempt, error, R.string.account_login_error);
+        worker.execute(() -> authenticate(attempt, token, userAgent, cookies));
+    }
+
+    @WorkerThread
+    private static void authenticate(Attempt attempt, String token, String userAgent, String cookies) {
+        try {
+            String login = attempt.account.loginName == null ? attempt.account.username : attempt.account.loginName;
+            String password = attempt.account.password;
+            NhentaiLoginApi.Challenge challenge = NhentaiLoginApi.challenge(attempt.context, attempt.request);
+            String nonce = PowSolver.solve(challenge.value, challenge.difficulty, 60000, () -> attempt.cancelled);
+            NhentaiLoginApi.LoginResult result = NhentaiLoginApi.authenticate(attempt.context, login, password,
+                token, challenge, nonce, attempt.request, userAgent, cookies);
+            if (attempt.cancelled || !isEnabled(attempt.context) || !attempt.target.matches()) {
+                main.post(() -> {
+                    if (active == attempt) evaluate();
+                });
+                return;
             }
-        });
+            attempt.committing = true;
+            String saved = AuthSessionStore.completeAccountRecovery(result.cookies, attempt.authAttempt,
+                attempt.target.generation, login, result.username == null ? login : result.username,
+                result.avatarUrl, password, result.userId, attempt.target.accountId, generation -> {
+                    WeakReference<GeneralActivity> completedHost = host;
+                    main.post(() -> finishSuccess(attempt, generation, completedHost));
+                });
+            if (saved == null) throw new IOException("Recovery session was not saved");
+        } catch (IOException | RuntimeException error) {
+            postFailure(attempt, error, R.string.account_login_error);
+        }
     }
 
     private static void finishSuccess(Attempt attempt, long committedGeneration, WeakReference<GeneralActivity> completedHost) {
@@ -275,6 +280,7 @@ public final class AccountReauthCoordinator {
         notifyHost();
     }
 
+    @AnyThread
     private static void postFailure(Attempt attempt, Exception error, int fallback) {
         if (attempt.cancelled) return;
         LogUtility.w("Account recovery failed: " + error.getClass().getSimpleName());
@@ -394,6 +400,7 @@ public final class AccountReauthCoordinator {
         return context.getString(status);
     }
 
+    @AnyThread
     public static boolean isEnabled(@NonNull Context context) {
         return context.getSharedPreferences("Settings", Context.MODE_PRIVATE)
             .getBoolean(context.getString(R.string.preference_key_auto_reauthenticate),
