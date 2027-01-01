@@ -197,7 +197,8 @@ public class MainActivityTagRulesTest {
             .putBoolean(application.getString(R.string.key_ignore_tags), false).commit();
         Global.initFromShared(application);
         Tag excluded = new Tag("other-rule", 50, 500_002, TagType.TAG, TagStatus.AVOIDED);
-        assertTrue(Queries.TagTable.storeRule(excluded, TagStatus.AVOIDED));
+        Queries.TagTable.insert(excluded);
+        assertEquals(1, Queries.TagTable.updateTag(excluded));
         Intent launch = new Intent(application, MainActivity.class)
             .setData(Uri.parse("https://nhentai.net/tag/rule-fixture/"));
         Field request = MainActivity.class.getDeclaredField("inspector");
