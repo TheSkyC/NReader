@@ -1,5 +1,31 @@
 # NReader changes
 
+## Unreleased
+
+## 1.0.0-beta.13 — 2027-01-01
+
+- Manage device rules and sync the account blocklist in one screen. Exclude
+  tags from searches, or use tags and title keywords to hide results or blur
+  covers. Device rules are included in backups and rule exports.
+- Recover expired sessions automatically by default when a saved password is
+  available. Verify in place, resume account pages, and keep pending favorite
+  actions and comment drafts for retry.
+- Resume or restart reading, retry loading, or open a download from a single
+  row of controls on the gallery details page.
+- Reuse recent queries and reopen recently visited settings. Clear each
+  settings history separately with undo, or tap a search example to run it.
+- Keep single exact-tag searches on the tag listing with local exclusions.
+  Reapply current exclusions from search history, keep empty Popular queries
+  blank, and restore the sort from Home bookmarks.
+- Add Japanese and Traditional Chinese tag translation packs and update the
+  Simplified Chinese pack. Show pack attribution and the selected language.
+- Refine interface translations for sign-in recovery, blocking rules, reading
+  controls, and settings search.
+- Remove the legacy site mirror setting and use the official site for browsing
+  and sign-in.
+- Update the bundled nhentai API baseline to `2.0.0+b185538` and raise the
+  favorites list limit to 25 requests per minute.
+
 ## 1.0.0-beta.12 — 2026-12-31
 
 - Show the installed version and update status in the navigation drawer, with
@@ -19,27 +45,6 @@
 - Match multiple selected tags by ID in advanced search and keep the matching
   mode in search history, bookmarks, and saved searches.
 - Use 作品 consistently for galleries in Simplified and Traditional Chinese.
-
-## Unreleased
-
-- Manage device rules and sync the account blocklist in one screen. Exclude
-  tags from searches, or use tags and title keywords to hide results or blur
-  covers. Device rules are included in backups and rule exports.
-- Recover expired sessions automatically by default when a saved password is
-  available. Verify in place, resume account pages, and keep pending favorite
-  actions and comment drafts for retry.
-- Resume, restart, retry loading, or open a download from the gallery's reading
-  controls.
-- Reuse recent queries, reopen settings, and clear either history with undo.
-  Tap search examples to run them.
-- Keep single exact-tag searches on the tag listing with local exclusions.
-  Reapply current exclusions from search history, keep empty Popular queries
-  blank, and restore the sort from Home bookmarks.
-- Add Japanese and Traditional Chinese tag translation packs and update the
-  Simplified Chinese pack. Show pack attribution and the selected language.
-- Link directly to both APK variants in release notes.
-- Update the bundled nhentai API baseline to `2.0.0+b185538` and raise the
-  favorites list limit to 25 requests per minute.
 
 ## 1.0.0-beta.11 — 2026-12-27
 
