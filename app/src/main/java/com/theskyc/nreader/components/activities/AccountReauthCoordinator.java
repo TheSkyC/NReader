@@ -49,7 +49,8 @@ public final class AccountReauthCoordinator {
 
     public static boolean isEnabled(@NonNull Context context) {
         return context.getSharedPreferences("Settings", Context.MODE_PRIVATE)
-            .getBoolean(context.getString(R.string.preference_key_auto_reauthenticate), false);
+            .getBoolean(context.getString(R.string.preference_key_auto_reauthenticate),
+                context.getResources().getBoolean(R.bool.auto_reauthenticate_default));
     }
 
     public static boolean canAutoReauthenticate(@NonNull AccountVault.Account account, long now) {

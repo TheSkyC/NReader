@@ -70,7 +70,7 @@
     <string name="search_range_relative_time">Время с момента загрузки</string>
     <string name="search_upload_range_conflict">Минимальное время с момента загрузки не может превышать максимальное. Измените или очистите одно из значений.</string>
     <string name="auto_reauthenticate_title">Автоматически восстанавливать вход</string>
-    <string name="auto_reauthenticate_summary">Если срок сеанса истёк и пароль сохранён, проверка начнётся при использовании приложения. Возможно, её потребуется завершить вручную.</string>
+    <string name="auto_reauthenticate_summary">Восстанавливает истёкшие сеансы с помощью сохранённого пароля. Может потребоваться проверка.</string>
     <string name="gallery_loading_details">Загрузка сведений о галерее</string>
     <string name="setting_on_ignore_tags">Фильтр языка и включённые фильтры аккаунта продолжают действовать.</string>
     <string name="setting_off_ignore_tags">При просмотре тега также применяются локальные правила для тегов.</string>

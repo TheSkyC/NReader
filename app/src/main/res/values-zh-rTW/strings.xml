@@ -71,7 +71,7 @@
     <string name="search_range_relative_time">上傳後經過的時間</string>
     <string name="search_upload_range_conflict">距上傳時間的下限不能超過上限，請調整或清除其中一項。</string>
     <string name="auto_reauthenticate_title">自動恢復登入</string>
-    <string name="auto_reauthenticate_summary">已儲存密碼且登入已逾期時，驗證會在使用應用程式期間啟動。可能需要手動完成驗證。</string>
+    <string name="auto_reauthenticate_summary">登入逾期後，使用已儲存的密碼恢復登入。可能需要驗證。</string>
     <string name="comment_choose_account">登入後發表留言</string>
     <string name="comment_as">留言帳號：%1$s</string>
     <string name="comment_input_hint">寫下留言</string>

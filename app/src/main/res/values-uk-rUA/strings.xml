@@ -70,7 +70,7 @@
     <string name="search_range_relative_time">Час після публікації</string>
     <string name="search_upload_range_conflict">Мінімальний час після публікації не може перевищувати максимальний. Змініть або очистьте одне зі значень.</string>
     <string name="auto_reauthenticate_title">Автоматично відновлювати вхід</string>
-    <string name="auto_reauthenticate_summary">Якщо сеанс завершився й пароль збережено, перевірка почнеться під час роботи із застосунком. Можливо, її доведеться завершити вручну.</string>
+    <string name="auto_reauthenticate_summary">Відновлює прострочені сеанси за збереженим паролем. Може знадобитися перевірка.</string>
     <string name="gallery_loading_details">Завантаження відомостей про галерею</string>
     <string name="setting_on_ignore_tags">Фільтр мови й увімкнені фільтри облікового запису діють далі.</string>
     <string name="setting_off_ignore_tags">Під час перегляду тегу також застосовуються локальні правила для тегів.</string>

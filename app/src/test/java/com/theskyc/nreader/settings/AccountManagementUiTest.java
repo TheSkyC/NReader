@@ -126,13 +126,14 @@ public class AccountManagementUiTest {
         }
     }
 
-    @Test public void automaticRecoveryRequiresOptInAndRejectsStaleAccount() throws Exception {
+    @Test public void automaticRecoveryDefaultsOnAndRespectsOptOutAndStaleAccount() throws Exception {
         repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
+        String recoveryKey = application.getString(R.string.preference_key_auto_reauthenticate);
+        application.getSharedPreferences("Settings", 0).edit().putBoolean(recoveryKey, false).commit();
         try (ActivityController<AccountsActivity> controller = Robolectric.buildActivity(AccountsActivity.class).setup()) {
             AccountsActivity activity = controller.get();
             assertFalse(com.theskyc.nreader.components.activities.AccountReauthCoordinator.maybeLaunch(activity));
-            application.getSharedPreferences("Settings", 0).edit()
-                .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), true).commit();
+            application.getSharedPreferences("Settings", 0).edit().remove(recoveryKey).commit();
             assertTrue(com.theskyc.nreader.components.activities.AccountReauthCoordinator.maybeLaunch(activity));
             Intent recovery = Shadows.shadowOf(activity).getNextStartedActivity();
             assertEquals("first", recovery.getStringExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID));
@@ -168,6 +169,8 @@ public class AccountManagementUiTest {
     @Config(sdk = {28, 33}, application = Application.class)
     public void homeResumesWithAnExpiredAccountWithoutAnIdentityChange() throws Exception {
         repository.putAndSelect(passwordAccount("home-recovery", true), repository.identityGeneration());
+        String recoveryKey = application.getString(R.string.preference_key_auto_reauthenticate);
+        application.getSharedPreferences("Settings", 0).edit().putBoolean(recoveryKey, false).commit();
         okhttp3.OkHttpClient previous = Global.client;
         Global.client = new okhttp3.OkHttpClient.Builder().addInterceptor(chain ->
             new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
@@ -184,8 +187,7 @@ public class AccountManagementUiTest {
                 View notice = activity.findViewById(R.id.account_notice_slot);
                 assertEquals(View.VISIBLE, notice.getVisibility());
                 assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
-                application.getSharedPreferences("Settings", 0).edit()
-                    .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), true).commit();
+                application.getSharedPreferences("Settings", 0).edit().remove(recoveryKey).commit();
                 controller.pause().resume();
                 Intent recovery = Shadows.shadowOf(activity).getNextStartedActivity();
                 assertNotNull(recovery);
@@ -646,6 +648,8 @@ public class AccountManagementUiTest {
     }
 
     @Test public void drawerReflectsAccountSwitchAndGuestMode() throws Exception {
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), false).commit();
         repository.putAndSelect(passwordAccount("first", true), repository.identityGeneration());
         long expiry = System.currentTimeMillis() + 600000;
         repository.putAndSelect(new AccountVault.Account("second", AccountVault.Type.PASSWORD, "Second user",

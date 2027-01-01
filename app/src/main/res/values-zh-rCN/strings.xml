@@ -71,7 +71,7 @@
     <string name="search_range_relative_time">距上传经过的时间</string>
     <string name="search_upload_range_conflict">距上传时间的下限不能超过上限，请调整或清除其中一项。</string>
     <string name="auto_reauthenticate_title">自动恢复登录</string>
-    <string name="auto_reauthenticate_summary">已保存密码且登录已过期时，验证会在使用应用期间启动。可能需要手动完成验证。</string>
+    <string name="auto_reauthenticate_summary">登录过期后，使用已保存的密码恢复登录。可能需要验证。</string>
     <string name="comment_choose_account">登录后发表评论</string>
     <string name="comment_as">评论账号：%1$s</string>
     <string name="comment_input_hint">写下评论</string>

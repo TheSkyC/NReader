@@ -349,7 +349,7 @@
             android:summary="@string/accounts_shared_data"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="@bool/auto_reauthenticate_default"
             android:key="@string/preference_key_auto_reauthenticate"
             android:title="@string/auto_reauthenticate_title"
             android:summary="@string/auto_reauthenticate_summary"

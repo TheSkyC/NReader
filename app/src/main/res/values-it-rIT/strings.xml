@@ -70,7 +70,7 @@
     <string name="search_range_relative_time">Tempo dal caricamento</string>
     <string name="search_upload_range_conflict">Il tempo minimo dal caricamento non può superare il massimo. Modifica o cancella uno dei valori.</string>
     <string name="auto_reauthenticate_title">Ripristina automaticamente l’accesso</string>
-    <string name="auto_reauthenticate_summary">Se la sessione è scaduta e la password è salvata, la verifica si avvia quando usi l’app. Potresti doverla completare.</string>
+    <string name="auto_reauthenticate_summary">Ripristina le sessioni scadute con la password salvata. Potrebbe essere necessaria una verifica.</string>
     <string name="gallery_loading_details">Caricamento dei dettagli della galleria</string>
     <string name="setting_on_ignore_tags">Il filtro della lingua e i filtri dell’account attivi continuano ad applicarsi.</string>
     <string name="setting_off_ignore_tags">Durante la navigazione per tag si applicano anche le regole locali dei tag.</string>

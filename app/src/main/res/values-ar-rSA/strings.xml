@@ -70,7 +70,7 @@
     <string name="search_range_relative_time">الوقت منذ الرفع</string>
     <string name="search_upload_range_conflict">لا يمكن أن يتجاوز الحد الأدنى للوقت منذ الرفع الحد الأقصى. عدّل إحدى القيمتين أو امسحها.</string>
     <string name="auto_reauthenticate_title">استعادة تسجيل الدخول تلقائيًا</string>
-    <string name="auto_reauthenticate_summary">إذا كانت كلمة المرور محفوظة وكانت الجلسة قد انتهت، يبدأ التحقق أثناء استخدام التطبيق. قد تحتاج إلى إكماله.</string>
+    <string name="auto_reauthenticate_summary">يستعيد الجلسة المنتهية باستخدام كلمة المرور المحفوظة. قد يلزم التحقق.</string>
     <string name="gallery_loading_details">جارٍ تحميل تفاصيل المعرض</string>
     <string name="setting_on_ignore_tags">يظل عامل تصفية اللغة وعوامل تصفية الحساب المفعّلة سارية.</string>
     <string name="setting_off_ignore_tags">عند تصفح وسم، تُطبّق قواعد الوسوم المحلية أيضًا.</string>
