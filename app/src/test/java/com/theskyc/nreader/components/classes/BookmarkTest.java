@@ -98,6 +98,37 @@ public class BookmarkTest {
     }
 
     @Test
+    public void popularBookmarksKeepTheSortAndDoNotSaveTheRequestOnlyFilter() {
+        Context context = localizedContext("it-IT");
+        InspectorV3 home = InspectorV3.savedHomeInspector(context, 3, SortType.POPULAR_MONTH, null);
+        InspectorV3 search = InspectorV3.submittedSearchInspector(context, "", Collections.emptyList(),
+            SortType.POPULAR_MONTH, new Ranges(), null, false, null);
+        search.setPage(3);
+        for (InspectorV3 original : List.of(home, search)) {
+            String savedUrl = Bookmark.captureUrl(original);
+            assertEquals("", Uri.parse(savedUrl).getQueryParameter("query"));
+            Bookmark bookmark = new Bookmark(savedUrl, original.getPage(), original.getRequestType(), 0);
+            int label = original == home ? R.string.bookmark_home : R.string.search;
+            assertEquals(context.getString(label), bookmark.getDisplayName(context));
+            InspectorV3 replay = bookmark.createInspector(context, null);
+            assertEquals(original.getRequestType(), replay.getRequestType());
+            assertEquals("", replay.getSearchQuery());
+            assertEquals(3, replay.getPage());
+            assertEquals(SortType.POPULAR_MONTH, replay.getSortType());
+            assertEquals(original.getUrl(), replay.getUrl());
+        }
+    }
+
+    @Test
+    public void existingPopularBookmarkWithTheOldTermRemainsReadable() {
+        Context context = localizedContext("it-IT");
+        String savedUrl = "https://nhentai.net/api/v2/search?query=-nclientv3&page=3&sort=popular-week";
+        Bookmark bookmark = new Bookmark(savedUrl, 3, ApiRequestType.BYSEARCH, 0);
+        assertEquals("-nclientv3", bookmark.createInspector(context, null).getSearchQuery());
+        assertEquals(savedUrl, bookmark.url);
+    }
+
+    @Test
     public void missingBookmarkMetadataUsesALocalizedExplanation() {
         Bookmark bookmark = new Bookmark("https://nhentai.net/api/v2/search", 1, ApiRequestType.BYTAG, 100000001);
         Context context = localizedContext("ja-JP");

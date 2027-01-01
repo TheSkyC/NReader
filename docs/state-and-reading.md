@@ -475,15 +475,25 @@ successful detail fetch; complete existing records are not replaced by summaries
 
 Existing search bookmarks retain the complete query encoded in their saved URL,
 including tag and range terms, rather than adding the current default filters
-when reopened. Sort and page are restored separately. Database version 17 adds
-an independent search-plan table with stable row IDs, names, complete queries,
-sort, page and pinned state. Existing URL-keyed bookmarks remain intact. Plans
-are included in backups; restoring a legacy backup clears plans absent from it.
+when reopened. Sort and page are restored separately. Home bookmarks restore the
+saved sort and use the current Home filters.
+
+An otherwise empty recent listing uses the browse endpoint. For an otherwise
+empty popular listing, the API requires a nonempty search expression, so the
+request uses `favorites:>=0`. The expression is not added to the editable query
+or stored in bookmarks or plans. Saved queries from prior versions are kept
+verbatim because the old generated term cannot be distinguished from typed text.
+
+Database version 17 adds an independent search-plan table with stable row IDs,
+names, complete queries, sort, page and pinned state. Existing URL-keyed
+bookmarks remain intact. Plans are included in backups; restoring a legacy
+backup clears plans absent from it.
 Search results can be saved under a name and opened from the bookmark screen.
 Plans can be edited, copied, pinned, shared as search links, or deleted after
 confirmation. Sharing includes the query, sort and page, not the private name.
 Opening a search link preserves its encoded query without adding local default
-tags. Missing, invalid or nonpositive page parameters fall back to page one.
+tags. A shared popular search can carry an explicitly empty query. Missing,
+invalid or nonpositive page parameters fall back to page one.
 Reopening a search in the editor keeps its portable query, tag conditions,
 ranges and sort. A new editor submission starts at page one. Older saved
 queries keep their encoded search terms in the keyword field.

@@ -84,12 +84,41 @@ public class InspectorResultTest {
         inspector.setSortType(SortType.POPULAR_WEEKLY);
         HttpUrl popular = HttpUrl.get(inspector.getUrl());
         assertEquals("/api/v2/search", popular.encodedPath());
-        assertEquals("-nclientv3", popular.queryParameter("query"));
+        assertEquals("favorites:>=0", popular.queryParameter("query"));
         assertEquals("popular-week", popular.queryParameter("sort"));
         assertEquals("", inspector.getSearchQuery());
 
         inspector.setSortType(SortType.RECENT_ALL_TIME);
         assertEquals("/api/v2/galleries", HttpUrl.get(inspector.getUrl()).encodedPath());
+    }
+
+    @Test public void popularHomeKeepsEmptyQueryAndReturnsToBrowse() {
+        for (SortType sort : SortType.values()) {
+            if (sort == SortType.RECENT_ALL_TIME) continue;
+            InspectorV3 home = InspectorV3.searchInspector(RuntimeEnvironment.getApplication(), null,
+                Collections.emptyList(), 1, sort, null, null);
+            home.setPage(2);
+            assertEquals(ApiRequestType.BYALL, home.getRequestType());
+            assertEquals("", home.getSearchQuery());
+            HttpUrl request = HttpUrl.get(home.getUrl());
+            assertEquals("/api/v2/search", request.encodedPath());
+            assertEquals("favorites:>=0", request.queryParameter("query"));
+            assertEquals(sort.getUrlAddition(), request.queryParameter("sort"));
+            assertEquals("2", request.queryParameter("page"));
+
+            home.setSortType(SortType.RECENT_ALL_TIME);
+            assertEquals("/api/v2/galleries", HttpUrl.get(home.getUrl()).encodedPath());
+            assertEquals(ApiRequestType.BYALL, home.getRequestType());
+        }
+    }
+
+    @Test public void popularSortingKeepsExplicitQueryTerms() {
+        String query = "artist:example -nclientv3";
+        InspectorV3 search = InspectorV3.savedSearchInspector(RuntimeEnvironment.getApplication(),
+            query, 2, SortType.POPULAR_DAILY, null);
+        assertEquals(query, search.getSearchQuery());
+        assertEquals(query, HttpUrl.get(search.getUrl()).queryParameter("query"));
+        assertEquals(query, HttpUrl.get(search.getSearchEquivalentUrl()).queryParameter("query"));
     }
 
     @Test public void submittedSearchRetainsTagAndRangeFilters() {

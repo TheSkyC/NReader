@@ -1693,7 +1693,7 @@ public class MainActivity extends BaseActivity
 
     private void useDataSearchMode(Uri data, List<String> datas) {
         boolean favorite = "favorites".equals(datas.get(0));
-        if (!favorite && (data.getQueryParameter("q") == null || data.getQueryParameter("q").trim().isEmpty())) {
+        if (!favorite && !hasSearchLinkQuery(data, datas.get(0))) {
             useNormalMode();
             return;
         }
@@ -1711,6 +1711,13 @@ public class MainActivity extends BaseActivity
 
         inspector = searchLinkInspector(this, data, resetDataset);
         modeType = ModeType.SEARCH;
+    }
+
+    private static boolean hasSearchLinkQuery(Uri data, String route) {
+        String query = data.getQueryParameter("q");
+        return query != null && (!query.trim().isEmpty()
+            || (query.isEmpty() && "search".equalsIgnoreCase(route)
+                && SortType.findFromAddition(data.getQueryParameter("sort")) != SortType.RECENT_ALL_TIME));
     }
 
     static int searchLinkPage(Uri data) {
@@ -1738,10 +1745,7 @@ public class MainActivity extends BaseActivity
         if (segments.isEmpty()) return true;
         String route = segments.get(0);
         if ("favorites".equalsIgnoreCase(route)) return true;
-        if ("search".equalsIgnoreCase(route)) {
-            String query = data.getQueryParameter("q");
-            return query != null && !query.trim().isEmpty();
-        }
+        if ("search".equalsIgnoreCase(route)) return hasSearchLinkQuery(data, route);
         TagType type = TagType.typeByName(route);
         return type != TagType.UNKNOWN && segments.size() > 1 && !segments.get(1).trim().isEmpty();
     }
@@ -2154,8 +2158,11 @@ public class MainActivity extends BaseActivity
 
     private boolean canSaveSearchPlan() {
         if (inspector == null) return false;
-        ApiRequestType type = inspector.withoutAccountTags().getRequestType();
-        return type == ApiRequestType.BYSEARCH || type == ApiRequestType.BYTAG;
+        InspectorV3 portable = inspector.withoutAccountTags();
+        ApiRequestType type = portable.getRequestType();
+        return type == ApiRequestType.BYSEARCH || type == ApiRequestType.BYTAG
+            || (type == ApiRequestType.BYALL && portable.getSortType() != null
+                && portable.getSortType() != SortType.RECENT_ALL_TIME);
     }
 
     private void showLoadedFilterDialog(MenuItem item) {

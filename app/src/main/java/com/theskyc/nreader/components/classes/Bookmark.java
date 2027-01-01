@@ -79,7 +79,7 @@ public class Bookmark {
             return tagSearch == null ? InspectorV3.savedSearchInspector(context, query, page, popular, response)
                 : tagSearch.createSavedInspector(context, page, response);
         if (requestType == ApiRequestType.BYALL)
-            return InspectorV3.savedHomeInspector(context, page, response);
+            return InspectorV3.savedHomeInspector(context, page, popular, response);
         if (requestType == ApiRequestType.BYTAG) {
             if (tagVal == null) {
                 return query == null || query.trim().isEmpty() ? null

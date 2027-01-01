@@ -507,7 +507,6 @@ public class InspectorV3 extends Thread implements Parcelable {
             switch (tags.size()) {
                 case 0:
                     requestType = submittedSearch ? ApiRequestType.BYSEARCH : ApiRequestType.BYALL;
-                    if (!submittedSearch) tryByAllPopular();
                     break;
                 case 1:
                     Tag tag = tags.iterator().next();
@@ -535,7 +534,11 @@ public class InspectorV3 extends Thread implements Parcelable {
     }
 
     public static InspectorV3 savedHomeInspector(Context context, int page, InspectorResponse response) {
-        InspectorV3 inspector = savedSearchInspector(context, "", page, SortType.RECENT_ALL_TIME, response);
+        return savedHomeInspector(context, page, SortType.RECENT_ALL_TIME, response);
+    }
+
+    public static InspectorV3 savedHomeInspector(Context context, int page, SortType sortType, InspectorResponse response) {
+        InspectorV3 inspector = savedSearchInspector(context, "", page, sortType, response);
         inspector.requestType = ApiRequestType.BYALL;
         inspector.createUrl();
         return inspector;
@@ -689,13 +692,6 @@ public class InspectorV3 extends Thread implements Parcelable {
         return inspectorV3;
     }
 
-    private void tryByAllPopular() {
-        if (sortType != SortType.RECENT_ALL_TIME) {
-            requestType = ApiRequestType.BYSEARCH;
-            query = "-nclientv3";
-        }
-    }
-
     public static boolean isSiteQueryTag(Tag tag) {
         return tag != null && tag.getType() != null && tag.getType().getId() > 0
             && TagCatalog.isCanonicalName(tag.getName());
@@ -742,7 +738,9 @@ public class InspectorV3 extends Thread implements Parcelable {
         } catch (UnsupportedEncodingException ignore) {
             query = this.query;
         }
-        boolean search = requestType == ApiRequestType.BYSEARCH || requestType == ApiRequestType.BYTAG;
+        boolean popular = sortType != null && sortType != SortType.RECENT_ALL_TIME;
+        boolean search = requestType == ApiRequestType.BYSEARCH || requestType == ApiRequestType.BYTAG
+            || (requestType == ApiRequestType.BYALL && popular);
         Tag listingTag = forRequest && search ? getTaggedListingTag() : null;
         // Keep the search identity for bookmarks and account-rule fallback while using the browse endpoint.
         StringBuilder builder = new StringBuilder(Utility.getBaseUrl()).append("api/v2/");
@@ -752,7 +750,7 @@ public class InspectorV3 extends Thread implements Parcelable {
             if (sortType != null && sortType.getUrlAddition() != null) {
                 builder.append("&sort=").append(sortType.getUrlAddition());
             }
-        } else if (requestType == ApiRequestType.BYALL) {
+        } else if (requestType == ApiRequestType.BYALL && !popular) {
             builder.append("galleries?page=").append(page);
         } else if (requestType == ApiRequestType.RANDOM) {
             builder.append("galleries/random");
@@ -789,13 +787,10 @@ public class InspectorV3 extends Thread implements Parcelable {
             }
             if (ranges != null && !ranges.isDefault())
                 clauses.add(ranges.toQuery());
-            if (clauses.length() == 0 && (sortType == null || sortType == SortType.RECENT_ALL_TIME)) {
-                return builder.append("galleries?page=").append(page).toString();
-            }
             if (clauses.length() == 0) {
-                // Search requires a query when the tagged filters are applied only on the client.
-                clauses.add(forRequest && Boolean.TRUE.equals(exactTagMatching) && !tags.isEmpty()
-                    ? Uri.encode("favorites:>=0") : "-nclientv3");
+                if (!popular) return builder.append("galleries?page=").append(page).toString();
+                // The API needs a query for popular sorting; saved searches do not.
+                if (forRequest) clauses.add(Uri.encode("favorites:>=0"));
             }
             builder.append("search?query=").append(clauses);
             builder.append("&page=").append(page);
@@ -1499,8 +1494,6 @@ public class InspectorV3 extends Thread implements Parcelable {
 
     public void setSortType(SortType sortType) {
         this.sortType = sortType;
-        if (this.requestType == ApiRequestType.BYALL)
-            tryByAllPopular();
         createUrl();
     }
 

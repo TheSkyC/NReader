@@ -51,6 +51,20 @@ public class SearchLinkTest {
     }
 
     @Test
+    public void sharedPopularSearchCanOmitSearchTermsButKeepsPageAndSort() {
+        Uri link = Uri.parse("https://nhentai.net/search/?q=&sort=popular-week&page=7");
+        assertTrue(MainActivity.isValidFirstLaunchLink(link));
+        assertFalse(MainActivity.isValidFirstLaunchLink(Uri.parse("https://nhentai.net/search/?q=&sort=unknown")));
+        assertFalse(MainActivity.isValidFirstLaunchLink(Uri.parse("https://nhentai.net/search/?sort=popular-week")));
+        InspectorV3 inspector = MainActivity.searchLinkInspector(RuntimeEnvironment.getApplication(), link, null);
+        Uri request = Uri.parse(inspector.getUrl());
+        assertEquals("", inspector.getSearchQuery());
+        assertEquals("favorites:>=0", request.getQueryParameter("query"));
+        assertEquals("popular-week", request.getQueryParameter("sort"));
+        assertEquals("7", request.getQueryParameter("page"));
+    }
+
+    @Test
     public void invalidPageFallsBackToOne() {
         for (String page : new String[]{"invalid", "0", "-3", "999999999999999"}) {
             Uri link = Uri.parse("https://nhentai.net/search/?q=test&page=" + page);

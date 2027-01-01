@@ -2,6 +2,9 @@ package com.theskyc.nreader.async.database;
 
 import android.app.Application;
 import android.content.ContentValues;
+
+import com.theskyc.nreader.api.InspectorV3;
+import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.settings.Login;
 
 import org.junit.Test;
@@ -15,6 +18,19 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
 public class SearchPlanStoreTest {
+    @Test public void popularHomePlanStoresAnEmptyQueryWithItsSortAndPage() {
+        InspectorV3 inspector = InspectorV3.savedHomeInspector(RuntimeEnvironment.getApplication(),
+            2, SortType.POPULAR_WEEKLY, null);
+        ContentValues plan = new ContentValues();
+        plan.put("name", "Popular");
+        plan.put("pinned", 0);
+        SearchPlanStore.setPortableSearch(plan, inspector);
+        assertTrue(SearchPlanStore.isValid(plan, false));
+        assertEquals("", plan.getAsString("query"));
+        assertEquals("popular-week", plan.getAsString("sort"));
+        assertEquals(Integer.valueOf(2), plan.getAsInteger("page"));
+    }
+
     @Test public void explicitPinPreservesNewerQueryAndName() {
         try (DatabaseHelper helper = new DatabaseHelper(RuntimeEnvironment.getApplication())) {
             helper.getWritableDatabase();
