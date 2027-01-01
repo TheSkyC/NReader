@@ -82,11 +82,13 @@ public class SearchRatePolicyTest {
             assertEquals(300000, policy.archiveWindowMillis);
             assertEquals(15, policy.tagIdsLimit);
             assertEquals(60000, policy.tagIdsWindowMillis);
+            assertEquals(25, policy.accountReadOperations.get("favorites").limit);
+            assertEquals(60000, policy.accountReadOperations.get("favorites").windowMillis);
             assertEquals(45, policy.accountReadOperations.get("user-profile").limit);
             assertEquals(60000, policy.accountReadOperations.get("user-profile").windowMillis);
-            assertEquals(11, policy.policyVersion);
-            assertEquals("2.0.0+31a48cf", policy.openApiVersion);
-            assertEquals("2.0.0+bc15bef", policy.rateLimitSourceVersion);
+            assertEquals(12, policy.policyVersion);
+            assertEquals("2.0.0+b185538", policy.openApiVersion);
+            assertEquals("2.0.0+b185538", policy.rateLimitSourceVersion);
             assertEquals(60000, policy.mutation429FallbackWindowMillis);
         }
     }

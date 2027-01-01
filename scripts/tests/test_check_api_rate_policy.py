@@ -55,7 +55,7 @@ class ApiRatePolicyTest(unittest.TestCase):
                     "- 15/1min per user\n- 15/1min per API key owner")}},
                 "/api/v2/favorites": {"get": {"description": (
                     "Favorites.\n\n**Rate limits:**\n"
-                    "- 15/1min per user\n- 15/1min per API key owner")}},
+                    "- 25/1min per user\n- 25/1min per API key owner")}},
                 "/api/v2/favorites/random": {"get": {"description": (
                     "Random favorite.\n\n**Rate limits:**\n"
                     "- 15/1min per user\n- 15/1min per API key owner")}},
@@ -261,7 +261,7 @@ class ApiRatePolicyTest(unittest.TestCase):
         path = "/api/v2/favorites"
         description = changed["paths"][path]["get"]["description"]
         changed["paths"][path]["get"]["description"] = description.replace(
-            "15/1min", "12/1min"
+            "25/1min", "12/1min"
         )
         result = policy.compare_spec(self.reviewed, changed)
         self.assertEqual(result["status"], "rules_changed")

@@ -29,6 +29,8 @@
   pending favorite actions and comment drafts available for retry.
 - Stop adding placeholder text to empty popular searches. Restore the selected
   sort when reopening a Home bookmark.
+- Update the bundled nhentai API baseline to `2.0.0+b185538` and raise the
+  reviewed favorites list quota to 25 requests per minute.
 
 ## 1.0.0-beta.11 — 2026-12-27
 
