@@ -522,8 +522,6 @@
     <string name="state_download_partial">Páginas faltantes</string>
     <string name="state_download_damaged">Descarga dañada</string>
     <string name="state_download_unverified">Integridad desconocida</string>
-    <string name="debug_mask_images">Ocultar imágenes para depuración</string>
-    <string name="debug_mask_images_summary">Cubre portadas y páginas con un tablero opaco. Se aplica al volver a abrir la pantalla; no modifica los archivos descargados.</string>
     <string name="list_columns_action">Cambiar el número de columnas de %1$d a %2$d</string>
     <string name="list_language_filter">Idioma: %1$s</string>
     <string name="list_compact_columns">Columnas en ventanas compactas</string>

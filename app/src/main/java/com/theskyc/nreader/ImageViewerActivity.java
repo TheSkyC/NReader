@@ -34,6 +34,7 @@ import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.target.Target;
 import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.components.activities.GeneralActivity;
@@ -41,7 +42,6 @@ import com.theskyc.nreader.components.reader.ReaderImageRequestPolicy;
 import com.theskyc.nreader.components.reader.ReaderPageExport;
 import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
@@ -227,7 +227,7 @@ public final class ImageViewerActivity extends GeneralActivity {
                 }
             });
         if (avatar) builder.into(image);
-        else builder.into(DebugImageMask.target(image));
+        else builder.into(new DrawableImageViewTarget(image));
     }
 
     private boolean sourceAllowed(@Nullable Uri source) {
@@ -248,8 +248,7 @@ public final class ImageViewerActivity extends GeneralActivity {
     }
 
     private boolean canExport(@Nullable Uri source) {
-        return sourceAllowed(source) && (source.equals(primary) || source.equals(preview))
-            && (avatar || !DebugImageMask.isEnabled(this));
+        return sourceAllowed(source) && (source.equals(primary) || source.equals(preview));
     }
 
     private void updateMenu() {

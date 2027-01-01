@@ -17,7 +17,6 @@ import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.CFTokenView;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 
 import java.lang.ref.WeakReference;
 
@@ -25,7 +24,6 @@ public abstract class GeneralActivity extends AppCompatActivity {
     private static WeakReference<GeneralActivity> lastActivity;
     private boolean isFastScrollerApplied = false;
     private CFTokenView tokenView = null;
-    private boolean imagesMasked;
     private boolean blackTheme;
     private final SharedPreferences.OnSharedPreferenceChangeListener secureWindowListener = (preferences, key) -> {
         if (getString(R.string.preference_key_secure_window).equals(key)) {
@@ -68,7 +66,6 @@ public abstract class GeneralActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        imagesMasked = DebugImageMask.isEnabled(this);
         blackTheme = isBlackThemeSelected();
         getSharedPreferences("Settings", 0).registerOnSharedPreferenceChangeListener(secureWindowListener);
         applySecureWindowPreference();
@@ -96,7 +93,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (imagesMasked != DebugImageMask.isEnabled(this) || blackTheme != isBlackThemeSelected()) {
+        if (blackTheme != isBlackThemeSelected()) {
             recreate();
             return;
         }

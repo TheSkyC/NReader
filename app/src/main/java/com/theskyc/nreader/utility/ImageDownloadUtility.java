@@ -25,6 +25,7 @@ import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.load.resource.bitmap.Rotate;
 import com.bumptech.glide.request.Request;
 import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
@@ -51,7 +52,8 @@ public class ImageDownloadUtility {
         RequestManager glide = GlideX.with(context);
         if (glide == null) return;
         Drawable logo = placeholder(view);
-        glide.load(file).transform(new Rotate(angle)).error(logo).placeholder(logo).into(DebugImageMask.target(view));
+        glide.load(file).transform(new Rotate(angle)).error(logo).placeholder(logo)
+            .into(new DrawableImageViewTarget(view));
         LogUtility.d("Requested local image");
     }
 
@@ -112,7 +114,7 @@ public class ImageDownloadUtility {
                 if (gallery != null) gallery.getGalleryData().setCheckedExt();
                 return false;
             }
-        }).into(DebugImageMask.target(view));
+        }).into(new DrawableImageViewTarget(view));
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
@@ -132,7 +134,7 @@ public class ImageDownloadUtility {
         if (glide == null) return;
 
         // Clearing an ordinary view request releases its drawable, so it cannot be retained.
-        Drawable current = DebugImageMask.target(view).getRequest() == null ? view.getDrawable() : null;
+        Drawable current = new DrawableImageViewTarget(view).getRequest() == null ? view.getDrawable() : null;
         DetailCoverTarget previous = releaseDetailCover(view, true);
         glide.clear(view);
         if (current == null) loadPlaceholder(view);
@@ -140,7 +142,7 @@ public class ImageDownloadUtility {
         RequestBuilder<Drawable> request = glide.load(url);
         if (ReaderImageRequestPolicy.onlyUseCache(url, Global.getDownloadPolicy()))
             request = request.onlyRetrieveFromCache(true);
-        DetailCoverTarget target = new DetailCoverTarget(context, view, glide, previous);
+        DetailCoverTarget target = new DetailCoverTarget(view, glide, previous);
         view.setTag(target);
         request.into(target);
     }
@@ -179,15 +181,12 @@ public class ImageDownloadUtility {
     }
 
     private static final class DetailCoverTarget extends CustomTarget<Drawable> {
-        private final Context context;
         private ImageView view;
         private final RequestManager manager;
         @Nullable private DetailCoverTarget previous;
         @Nullable private Drawable displayed;
 
-        DetailCoverTarget(Context context, ImageView view, RequestManager manager,
-                          @Nullable DetailCoverTarget previous) {
-            this.context = context;
+        DetailCoverTarget(ImageView view, RequestManager manager, @Nullable DetailCoverTarget previous) {
             this.view = view;
             this.manager = manager;
             this.previous = previous;
@@ -196,8 +195,8 @@ public class ImageDownloadUtility {
         @Override
         public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
             if (view.getTag() != this) return;
-            displayed = DebugImageMask.wrap(context, resource);
-            view.setImageDrawable(displayed);
+            displayed = resource;
+            view.setImageDrawable(resource);
             if (previous != null) {
                 DetailCoverTarget replaced = previous;
                 previous = null;

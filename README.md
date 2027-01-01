@@ -66,9 +66,8 @@ Build both debug variants:
 ./gradlew assembleDebug
 ```
 
-APKs are saved under `app/build/outputs/apk/`. Debug builds mask gallery covers
-and reader images by default; see the [development guide](docs/development.md)
-for debug behavior, signing, tests, and release configuration.
+See the [development guide](docs/development.md) for signing, tests, and
+release configuration.
 
 ## Documentation and contributions
 

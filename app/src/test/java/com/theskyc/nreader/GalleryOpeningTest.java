@@ -16,6 +16,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
+import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.tabs.TabLayout;
 
@@ -84,8 +85,7 @@ public class GalleryOpeningTest {
             try (ActivityController<GalleryActivity> controller = Robolectric.buildActivity(GalleryActivity.class, intent).setup()) {
                 GalleryActivity activity = controller.get();
                 android.widget.ImageView cover = activity.findViewById(R.id.gallery_cover);
-                com.bumptech.glide.request.target.DrawableImageViewTarget target =
-                    com.theskyc.nreader.utility.DebugImageMask.target(cover);
+                DrawableImageViewTarget target = new DrawableImageViewTarget(cover);
                 com.bumptech.glide.Glide.with(activity).clear(target);
                 AtomicInteger clears = new AtomicInteger();
                 com.bumptech.glide.request.Request original = (com.bumptech.glide.request.Request)
@@ -290,8 +290,7 @@ public class GalleryOpeningTest {
                 androidx.recyclerview.widget.RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(1);
                 assertTrue(holder != null);
                 android.widget.ImageView image = holder.itemView.findViewById(R.id.image);
-                com.bumptech.glide.request.target.DrawableImageViewTarget target =
-                    com.theskyc.nreader.utility.DebugImageMask.target(image);
+                DrawableImageViewTarget target = new DrawableImageViewTarget(image);
                 com.bumptech.glide.Glide.with(activity).clear(target);
                 AtomicInteger clears = new AtomicInteger();
                 com.bumptech.glide.request.Request completed = (com.bumptech.glide.request.Request)

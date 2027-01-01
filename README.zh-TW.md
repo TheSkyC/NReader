@@ -59,8 +59,7 @@ NReader 是一款 Android 閱讀器，目前支援 nhentai。你可以瀏覽和�
 ./gradlew assembleDebug
 ```
 
-APK 儲存在 `app/build/outputs/apk/` 下。偵錯版本預設遮罩作品封面和閱讀圖片；
-偵錯行為、簽署、測試和發行設定請參閱[開發指南](docs/development.md)。
+簽署、測試和發行設定請參閱[開發指南](docs/development.md)。
 
 ## 文件與貢獻
 

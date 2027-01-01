@@ -84,7 +84,6 @@ import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.settings.TagDisplayMode;
 import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
-import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.Utility;
 
 import org.xmlpull.v1.XmlPullParser;
@@ -400,21 +399,6 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             act.manageNotifications();
             return true;
         });
-
-        if (BuildConfig.DEBUG) {
-            SwitchPreferenceCompat mask = new SwitchPreferenceCompat(requireContext());
-            mask.setTitle(R.string.debug_mask_images);
-            mask.setSummary(R.string.debug_mask_images_summary);
-            mask.setIconSpaceReserved(false);
-            mask.setPersistent(false);
-            mask.setChecked(DebugImageMask.isEnabled(requireContext()));
-            mask.setOnPreferenceChangeListener((preference, value) -> {
-                DebugImageMask.setEnabled(requireContext(), (Boolean) value);
-                return true;
-            });
-            PreferenceScreen maintenance = Objects.requireNonNull(findPreference("settings_screen_data"));
-            maintenance.addPreference(mask);
-        }
 
         Preference updateSettings = Objects.requireNonNull(findPreference(getString(R.string.preference_key_update_settings)));
         updateSettings.setVisible(!BuildConfig.UPDATE_REPOSITORY.isEmpty() || !BuildConfig.UPDATE_ENDPOINT.isEmpty());

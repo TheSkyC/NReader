@@ -24,7 +24,6 @@ import com.bumptech.glide.load.model.MultiModelLoaderFactory;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -75,8 +74,6 @@ public class ContinuousTilePipelineTest {
         }
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Global.initFromShared(activity);
-        boolean originalMask = DebugImageMask.isEnabled(activity);
-        DebugImageMask.setEnabled(activity, false);
         ContinuousZoomViewport recycler = new ContinuousZoomViewport(activity, null);
         recycler.setLayoutManager(new LinearLayoutManager(activity));
         LocalGallery gallery = new LocalGallery(sourceDirectory, true);
@@ -151,12 +148,6 @@ public class ContinuousTilePipelineTest {
             adapter.setTilesActive(false);
             adapter.setAutoCrop(false);
             await(recycler, () -> holder(recycler).status.getVisibility() == View.GONE && image(recycler).getDrawable() != null);
-            DebugImageMask.setEnabled(activity, true);
-            adapter.setTilesActive(true);
-            assertNull(holder(recycler).tileRequest);
-            assertFalse(image(recycler).getDrawable() instanceof ContinuousTileDrawable);
-            adapter.setTilesActive(false);
-            DebugImageMask.setEnabled(activity, false);
             adapter.setTilesActive(true);
             await(recycler, () -> image(recycler).getDrawable() instanceof ContinuousTileDrawable);
             assertTrue(adapter.rotate(holder(recycler)));
@@ -166,7 +157,6 @@ public class ContinuousTilePipelineTest {
         } finally {
             adapter.setTilesActive(false);
             recycler.setAdapter(null);
-            DebugImageMask.setEnabled(activity, originalMask);
             activity.finish();
         }
     }

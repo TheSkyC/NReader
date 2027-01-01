@@ -102,7 +102,7 @@ public class ImageDownloadUtilityTest {
             int height = width * 3 / 2;
             image.layout(0, 0, width, height);
             Drawable placeholder = ImageDownloadUtility.placeholder(image);
-            DrawableImageViewTarget target = DebugImageMask.target(image);
+            DrawableImageViewTarget target = new DrawableImageViewTarget(image);
             target.onLoadStarted(placeholder);
             assertCenteredPlaceholder(image, width, height, density);
             target.onLoadFailed(placeholder);
@@ -177,25 +177,25 @@ public class ImageDownloadUtilityTest {
     }
 
     @Test
-    public void loadedCoverStillFillsItsViewAfterPlaceholder() {
-        Application application = RuntimeEnvironment.getApplication();
-        DebugImageMask.setEnabled(application, false);
-        try {
-            ImageView image = new ImageView(application);
+    public void loadedCoverStillFillsItsViewAfterPlaceholder() throws Exception {
+        try (ActivityController<AppCompatActivity> controller = imageActivity()) {
+            AppCompatActivity activity = controller.get();
+            ImageView image = new ImageView(activity);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.layout(0, 0, 120, 180);
-            DrawableImageViewTarget target = DebugImageMask.target(image);
-            target.onLoadStarted(ImageDownloadUtility.placeholder(image));
             Bitmap cover = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888);
             cover.eraseColor(Color.RED);
-            target.onResourceReady(new BitmapDrawable(application.getResources(), cover), null);
+            File file = File.createTempFile("cover", ".png", activity.getCacheDir());
+            try (FileOutputStream output = new FileOutputStream(file)) {
+                assertTrue(cover.compress(Bitmap.CompressFormat.PNG, 100, output));
+            }
+            ImageDownloadUtility.loadImageOp(activity, image, file, 0);
+            awaitTerminal(image);
             Bitmap rendered = Bitmap.createBitmap(120, 180, Bitmap.Config.ARGB_8888);
             image.draw(new Canvas(rendered));
             assertEquals(Color.RED, rendered.getPixel(0, 0));
             assertEquals(Color.RED, rendered.getPixel(119, 179));
             assertEquals(ImageView.ScaleType.CENTER_CROP, image.getScaleType());
-        } finally {
-            DebugImageMask.setEnabled(application, true);
         }
     }
 
@@ -233,11 +233,11 @@ public class ImageDownloadUtilityTest {
             ImageView first = imageView(activity);
             ImageDownloadUtility.loadImageOp(activity, first, gallery, 0, 0, true);
             awaitTerminal(first);
-            assertFalse(DebugImageMask.target(first).getRequest().isComplete());
+            assertFalse(new DrawableImageViewTarget(first).getRequest().isComplete());
             ImageView second = imageView(activity);
             ImageDownloadUtility.loadImageOp(activity, second, gallery, 1, 0, true);
             awaitTerminal(second);
-            assertTrue(DebugImageMask.target(second).getRequest().isComplete());
+            assertTrue(new DrawableImageViewTarget(second).getRequest().isComplete());
             assertTrue(gallery.getGalleryData().getCheckedExt());
         }
     }
@@ -250,16 +250,16 @@ public class ImageDownloadUtilityTest {
         ImageView image = new ImageView(activity);
         // No measured size: the first request waits for layout until it is replaced.
         ImageDownloadUtility.loadImageOp(activity, image, gallery, 0, 0, true);
-        Request previous = DebugImageMask.target(image).getRequest();
+        Request previous = new DrawableImageViewTarget(image).getRequest();
         image.layout(0, 0, 100, 100);
         ImageDownloadUtility.loadImageOp(activity, image, gallery, 1, 0, true);
         assertTrue(previous.isCleared());
         awaitTerminal(image);
-        Request current = DebugImageMask.target(image).getRequest();
+        Request current = new DrawableImageViewTarget(image).getRequest();
         assertTrue(current.isComplete());
         controller.pause().stop().destroy();
         assertTrue(current.isCleared());
-        assertNull(DebugImageMask.target(image).getRequest());
+        assertNull(new DrawableImageViewTarget(image).getRequest());
     }
 
     private ActivityController<AppCompatActivity> imageActivity() {
@@ -278,14 +278,14 @@ public class ImageDownloadUtilityTest {
             Gallery gallery = imageGallery(activity);
             ImageDownloadUtility.loadImageOp(activity, image, gallery, 1, 0, true);
             awaitTerminal(image);
-            Request previous = DebugImageMask.target(image).getRequest();
+            Request previous = new DrawableImageViewTarget(image).getRequest();
             ReflectionHelpers.setStaticField(Global.class, "usageMobile", Global.DataUsageType.NONE);
             ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.NONE);
             try {
                 ImageDownloadUtility.loadImageOp(activity, image, gallery, 1, 0, true);
                 assertTrue(previous.isCleared());
                 awaitTerminal(image);
-                assertTrue(DebugImageMask.target(image).getRequest().isComplete());
+                assertTrue(new DrawableImageViewTarget(image).getRequest().isComplete());
             } finally {
                 Global.initFromShared(activity);
             }
@@ -302,7 +302,7 @@ public class ImageDownloadUtilityTest {
             try {
                 Uri url = Uri.parse("http://127.0.0.1:" + server.getLocalPort() + "/uncached.png");
                 ImageDownloadUtility.loadImage(activity, url, image);
-                Request request = DebugImageMask.target(image).getRequest();
+                Request request = new DrawableImageViewTarget(image).getRequest();
                 BaseRequestOptions<?> options = ReflectionHelpers.getField(request, "requestOptions");
                 assertTrue((boolean) ReflectionHelpers.getField(options, "onlyRetrieveFromCache"));
                 awaitTerminal(image);
@@ -356,7 +356,7 @@ public class ImageDownloadUtilityTest {
                 ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
                 ImageDownloadUtility.loadImage(activity, uri, first);
                 awaitTerminal(first);
-                assertTrue(DebugImageMask.target(first).getRequest().isComplete());
+                assertTrue(new DrawableImageViewTarget(first).getRequest().isComplete());
                 assertEquals(1, fetches.get());
 
                 Glide.with(activity).clear(first);
@@ -365,7 +365,7 @@ public class ImageDownloadUtilityTest {
                 ImageView second = imageView(activity);
                 ImageDownloadUtility.loadImage(activity, uri, second);
                 awaitTerminal(second);
-                assertTrue(DebugImageMask.target(second).getRequest().isComplete());
+                assertTrue(new DrawableImageViewTarget(second).getRequest().isComplete());
                 assertEquals("Cache-only load must not fetch the remote image again", 1, fetches.get());
 
                 Glide.with(activity).clear(second);
@@ -420,7 +420,7 @@ public class ImageDownloadUtilityTest {
                 ImageView missed = imageView(activity);
                 ImageDownloadUtility.loadImage(activity, missing, missed);
                 awaitTerminal(missed);
-                Request stalePolicyRequest = DebugImageMask.target(missed).getRequest();
+                Request stalePolicyRequest = new DrawableImageViewTarget(missed).getRequest();
                 assertFalse(stalePolicyRequest.isComplete());
                 ReflectionHelpers.setStaticField(Global.class, "usageWifi", Global.DataUsageType.FULL);
                 stalePolicyRequest.begin();
@@ -429,7 +429,7 @@ public class ImageDownloadUtilityTest {
                 assertEquals(1, fetches.get());
                 ImageDownloadUtility.loadImage(activity, missing, missed);
                 awaitTerminal(missed);
-                assertTrue(DebugImageMask.target(missed).getRequest().isComplete());
+                assertTrue(new DrawableImageViewTarget(missed).getRequest().isComplete());
                 assertEquals(2, fetches.get());
             } finally {
                 Global.initFromShared(activity);
@@ -448,7 +448,7 @@ public class ImageDownloadUtilityTest {
             }
             ImageDownloadUtility.loadImageOp(activity, image, local, 0);
             awaitTerminal(image);
-            Request ordinary = DebugImageMask.target(image).getRequest();
+            Request ordinary = new DrawableImageViewTarget(image).getRequest();
             assertTrue(ordinary.isComplete());
             Drawable released = image.getDrawable();
 
@@ -491,7 +491,7 @@ public class ImageDownloadUtilityTest {
             assertNull("An older remote cover must no longer own the view", image.getTag());
             assertTrue("The pending remote request must be cleared", previous.isCleared());
             awaitTerminal(image);
-            assertTrue(DebugImageMask.target(image).getRequest().isComplete());
+            assertTrue(new DrawableImageViewTarget(image).getRequest().isComplete());
         }
     }
 
@@ -506,7 +506,7 @@ public class ImageDownloadUtilityTest {
             assertNull("An older remote cover must no longer own the view", image.getTag());
 
             ImageDownloadUtility.loadImage(activity, Uri.parse("https://cache-test.invalid/other.png"), image);
-            Request previous = DebugImageMask.target(image).getRequest();
+            Request previous = new DrawableImageViewTarget(image).getRequest();
             assertNotNull(previous);
             ImageDownloadUtility.loadImage(R.drawable.ic_image_placeholder, image);
             assertTrue("A previous Glide request must not replace the resource", previous.isCleared());
@@ -532,7 +532,7 @@ public class ImageDownloadUtilityTest {
 
     private void awaitTerminal(ImageView image) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        Request request = DebugImageMask.target(image).getRequest();
+        Request request = new DrawableImageViewTarget(image).getRequest();
         assertNotNull(request);
         while (request.isRunning() && System.nanoTime() < deadline) {
             Shadows.shadowOf(Looper.getMainLooper()).idle();

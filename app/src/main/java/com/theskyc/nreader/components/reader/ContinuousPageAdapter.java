@@ -36,6 +36,7 @@ import com.bumptech.glide.load.resource.bitmap.Rotate;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.Gallery;
@@ -45,7 +46,6 @@ import com.theskyc.nreader.components.cache.CacheDirectories;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
@@ -467,7 +467,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             || holder.getBindingAdapter() != this || page == RecyclerView.NO_POSITION
             || holder.status.getVisibility() != View.GONE || holder.tileRequest != null
             || holder.tileDrawable != null || holder.tileSession != null || !(holder.source instanceof PageFile) || fallback == null
-            || autoCrop || rotations.angle(page) != 0 || DebugImageMask.isEnabled(holder.image.getContext())) return;
+            || autoCrop || rotations.angle(page) != 0) return;
         File file = (File) holder.source;
         int generation = ++holder.tileGeneration;
         File cacheDirectory = holder.image.getContext().getApplicationContext().getCacheDir();
@@ -478,8 +478,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             if (session == null) return;
             if (generation != holder.tileGeneration || !tilesActive || holder.getBindingAdapter() != this
                 || holder.getBindingAdapterPosition() != page || !holder.itemView.isAttachedToWindow()
-                || holder.image.getDrawable() != fallback || autoCrop || rotations.angle(page) != 0
-                || DebugImageMask.isEnabled(holder.image.getContext())) {
+                || holder.image.getDrawable() != fallback || autoCrop || rotations.angle(page) != 0) {
                 releaseSession(session);
                 return;
             }
@@ -672,7 +671,7 @@ public final class ContinuousPageAdapter extends RecyclerView.Adapter<Continuous
             && ReaderImageRequestPolicy.onlyUseCache((android.net.Uri) source, Global.getDownloadPolicy());
         if (holder.cacheOnlyRequest)
             request = request.onlyRetrieveFromCache(true);
-        request.into(DebugImageMask.target(holder.image));
+        request.into(new DrawableImageViewTarget(holder.image));
     }
 
     public void retryAttachedCacheOnlyRequests() {

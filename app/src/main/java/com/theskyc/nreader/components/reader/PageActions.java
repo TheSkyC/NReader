@@ -24,7 +24,6 @@ import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.components.classes.ReaderBookmark;
 import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.io.File;
@@ -299,7 +298,7 @@ public final class PageActions {
         void export(boolean sharing, boolean withText) {
             if (closed || exporting) return;
             initialDetail = false;
-            if (!target.isCurrent() || DebugImageMask.isEnabled(activity)) {
+            if (!target.isCurrent()) {
                 sheet.detail(R.string.reader_page_unavailable);
                 return;
             }
@@ -325,14 +324,14 @@ public final class PageActions {
                     if (!target.sourceAvailable()) throw new IOException("Captured page is unavailable");
                     ReaderPageExport.Result result = ReaderPageExport.prepare(app, target.source, destination,
                         target.galleryId + "-" + target.page, true);
-                    if (!target.sourceAvailable() || Thread.currentThread().isInterrupted() || DebugImageMask.isEnabled(app)) {
+                    if (!target.sourceAvailable() || Thread.currentThread().isInterrupted()) {
                         result.file.delete();
                         throw new IOException("Captured page changed during export");
                     }
                     main.post(() -> {
                         if (closed || session != this || !sheet.isShowing() || !activity.getLifecycle().getCurrentState()
                             .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-                            || !target.isCurrent() || DebugImageMask.isEnabled(app)) {
+                            || !target.isCurrent()) {
                             result.file.delete();
                             exporting = false;
                             save.setEnabled(target.isCurrent());

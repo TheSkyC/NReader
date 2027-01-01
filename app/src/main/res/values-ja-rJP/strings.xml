@@ -522,8 +522,6 @@
     <string name="state_download_partial">ページ不足</string>
     <string name="state_download_damaged">画像が破損</string>
     <string name="state_download_unverified">完全性不明</string>
-    <string name="debug_mask_images">デバッグ用画像マスク</string>
-    <string name="debug_mask_images_summary">表紙と閲覧ページを不透明な格子で覆います。画面を開き直すと反映されます。ダウンロードしたファイルは変更しません。</string>
     <string name="list_columns_action">列数を%1$d列から%2$d列に変更</string>
     <string name="list_language_filter">言語：%1$s</string>
     <string name="list_compact_columns">幅の狭いウィンドウの列数</string>

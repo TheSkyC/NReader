@@ -274,7 +274,6 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
         File folder = galleryFolder();
         application.getSharedPreferences("Settings", 0).edit().clear()
             .putBoolean("reader_continuous_vertical", true).commit();
-        application.getSharedPreferences("DebugDisplay", 0).edit().putBoolean("mask_images", false).commit();
         Global.initFromShared(application);
         try (DatabaseHelper database = new DatabaseHelper(application)) {
             database.getWritableDatabase();
@@ -319,8 +318,6 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 assertNull(ReflectionHelpers.getField(activity, "pageExportTask"));
             }
-        } finally {
-            application.getSharedPreferences("DebugDisplay", 0).edit().clear().commit();
         }
     }
 
@@ -337,7 +334,7 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
         }
         application.getSharedPreferences("Settings", 0).edit().clear()
             .putBoolean("reader_continuous_vertical", true).commit();
-        application.getSharedPreferences("DebugDisplay", 0).edit().putBoolean("mask_images", false).commit();
+        application.getSharedPreferences("DebugDisplay", 0).edit().putBoolean("mask_images", true).commit();
         Shadows.shadowOf(application).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE,
             Manifest.permission.READ_EXTERNAL_STORAGE);
         Global.initFromShared(application);
@@ -360,10 +357,6 @@ public class ReaderReliabilityPart6Test extends ReaderReliabilitySupport {
                 android.widget.ImageView image = holder.itemView.findViewById(R.id.continuous_page_image);
                 image.setImageDrawable(new BitmapDrawable(activity.getResources(),
                     Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)));
-                application.getSharedPreferences("DebugDisplay", 0).edit().putBoolean("mask_images", true).commit();
-                assertNull(ReflectionHelpers.callInstanceMethod(activity, "continuousPageSource",
-                    ReflectionHelpers.ClassParameter.from(int.class, 1)));
-                application.getSharedPreferences("DebugDisplay", 0).edit().putBoolean("mask_images", false).commit();
                 Menu menu = new MenuBuilder(activity);
                 activity.getMenuInflater().inflate(R.menu.menu_zoom, menu);
                 activity.onOptionsItemSelected(menu.findItem(R.id.save_page));

@@ -4,6 +4,8 @@ import android.app.Application;
 import android.os.Looper;
 import android.view.MenuItem;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import com.bumptech.glide.request.Request;
+import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
@@ -206,7 +208,7 @@ public class MainActivityRequestTest {
                 androidx.recyclerview.widget.RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(0);
                 assertNotNull(holder);
                 android.widget.ImageView cover = holder.itemView.findViewById(R.id.image);
-                com.bumptech.glide.request.Request offline = com.theskyc.nreader.utility.DebugImageMask.target(cover).getRequest();
+                Request offline = new DrawableImageViewTarget(cover).getRequest();
                 assertNotNull(offline);
                 com.bumptech.glide.request.BaseRequestOptions<?> offlineOptions =
                     org.robolectric.util.ReflectionHelpers.getField(offline, "requestOptions");
@@ -214,15 +216,14 @@ public class MainActivityRequestTest {
 
                 com.theskyc.nreader.utility.network.NetworkUtil.setType(com.theskyc.nreader.utility.network.NetworkUtil.ConnectionType.WIFI);
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                com.bumptech.glide.request.Request online = com.theskyc.nreader.utility.DebugImageMask.target(cover).getRequest();
+                Request online = new DrawableImageViewTarget(cover).getRequest();
                 assertNotSame(offline, online);
                 assertTrue(offline.isCleared());
                 com.bumptech.glide.request.BaseRequestOptions<?> onlineOptions =
                     org.robolectric.util.ReflectionHelpers.getField(online, "requestOptions");
                 assertFalse((boolean) org.robolectric.util.ReflectionHelpers.getField(onlineOptions, "onlyRetrieveFromCache"));
 
-                com.bumptech.glide.request.target.DrawableImageViewTarget target =
-                    com.theskyc.nreader.utility.DebugImageMask.target(cover);
+                DrawableImageViewTarget target = new DrawableImageViewTarget(cover);
                 com.bumptech.glide.Glide.with(activity).clear(target);
                 AtomicInteger clears = new AtomicInteger();
                 com.bumptech.glide.request.Request completed = (com.bumptech.glide.request.Request)

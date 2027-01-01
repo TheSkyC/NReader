@@ -116,7 +116,6 @@ import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
-import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.Utility;
 import com.theskyc.nreader.utility.network.NetworkUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -2993,14 +2992,13 @@ public class ZoomActivity extends GeneralActivity {
     private Object continuousPageSource(int page) {
         ContinuousPageAdapter adapter = continuousReader.getPageAdapter();
         RecyclerView.ViewHolder holder = adapter == null ? null : adapter.findPageHolder(page);
-        if (holder == null || DebugImageMask.isEnabled(this)) return null;
+        if (holder == null) return null;
         return adapter.loadedSource(holder);
     }
 
     private void exportContinuousPage(int page, @NonNull Object source, boolean share, boolean withText) {
         boolean local = source instanceof File || (source instanceof Uri && "file".equals(((Uri) source).getScheme()));
-        if (DebugImageMask.isEnabled(this) || (!local
-            && !source.equals(ContinuousPageAdapter.pageSource(gallery, directory, page)))) {
+        if (!local && !source.equals(ContinuousPageAdapter.pageSource(gallery, directory, page))) {
             showPageUnavailable();
             return;
         }

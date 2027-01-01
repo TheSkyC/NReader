@@ -655,8 +655,6 @@
     <string name="state_download_partial">缺页</string>
     <string name="state_download_damaged">图片损坏</string>
     <string name="state_download_unverified">完整性未知</string>
-    <string name="debug_mask_images">调试时遮盖图片</string>
-    <string name="debug_mask_images_summary">使用不透明棋盘格遮盖封面和阅读页面，重新打开界面后生效。已下载的文件不受影响。</string>
     <string name="list_columns_action">将列数从 %1$d 列切换为 %2$d 列</string>
     <string name="list_language_filter">语言：%1$s</string>
     <string name="list_compact_columns">窄窗口列数</string>

@@ -522,8 +522,6 @@
     <string name="state_download_partial">Eksik sayfalar</string>
     <string name="state_download_damaged">Hasarlı görseller</string>
     <string name="state_download_unverified">Tamlık bilinmiyor</string>
-    <string name="debug_mask_images">Hata ayıklama için görselleri maskele</string>
-    <string name="debug_mask_images_summary">Kapakları ve okuma sayfalarını opak bir dama deseniyle örter. Ekran yeniden açıldığında uygulanır; indirilen dosyalar değişmez.</string>
     <string name="list_columns_action">Sütun sayısını %1$d yerine %2$d yap</string>
     <string name="list_language_filter">Dil: %1$s</string>
     <string name="list_compact_columns">Dar pencerelerde sütunlar</string>

@@ -522,8 +522,6 @@
     <string name="state_download_partial">Fehlende Seiten</string>
     <string name="state_download_damaged">Beschädigte Bilder</string>
     <string name="state_download_unverified">Vollständigkeit unbekannt</string>
-    <string name="debug_mask_images">Bilder zum Debuggen verdecken</string>
-    <string name="debug_mask_images_summary">Verdeckt Titelbilder und Leseseiten mit einem undurchsichtigen Schachbrett. Wirkt nach erneutem Öffnen; heruntergeladene Dateien bleiben unverändert.</string>
     <string name="list_columns_action">Spaltenzahl von %1$d auf %2$d ändern</string>
     <string name="list_language_filter">Sprache: %1$s</string>
     <string name="list_compact_columns">Spalten in schmalen Fenstern</string>

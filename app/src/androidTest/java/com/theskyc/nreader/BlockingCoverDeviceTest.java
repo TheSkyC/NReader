@@ -25,7 +25,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 
 import org.junit.Test;
@@ -42,7 +41,6 @@ public class BlockingCoverDeviceTest {
     @Test public void coverBlursAndClearsOnTheSameImageView() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
-        boolean previousDebugMask = DebugImageMask.isEnabled(context);
         File file = File.createTempFile("blocking-cover", ".png", context.getCacheDir());
         Bitmap stripes = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
         for (int x = 0; x < stripes.getWidth(); x++) {
@@ -54,7 +52,6 @@ public class BlockingCoverDeviceTest {
         } finally {
             stripes.recycle();
         }
-        DebugImageMask.setEnabled(context, false);
         Global.initFromShared(context);
         SettingsActivity activity = (SettingsActivity) instrumentation.startActivitySync(
             new Intent(context, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -79,7 +76,6 @@ public class BlockingCoverDeviceTest {
             assertMaskFollowsCardOutline(instrumentation, activity);
         } finally {
             instrumentation.runOnMainSync(activity::finish);
-            DebugImageMask.setEnabled(context, previousDebugMask);
             file.delete();
         }
     }

@@ -59,13 +59,6 @@ the Android 8 / API 26 compatibility configuration. Debug builds use the standar
 debug signing key, the `com.theskyc.nreader.debug` application ID, and the label
 `NReader Debug`. Release APKs are named `NReader-<version>-minApiXX-release.apk`.
 
-Debug builds mask gallery covers and reader images by default. **Mask images for
-debugging** in Settings takes effect when a screen is reopened. The mask preserves
-dimensions, does not change downloaded files, and is excluded from exported ZIP
-backups. Sharing or saving the displayed reader image is unavailable while it is
-masked; use synthetic fixtures with masking disabled to test those actions.
-Release builds display images normally and omit the switch.
-
 ## Tests and checks
 
 **Windows (PowerShell)**

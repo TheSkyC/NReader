@@ -49,7 +49,6 @@ import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.github.chrisbanes.photoview.PhotoView;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
-import com.theskyc.nreader.utility.DebugImageMask;
 
 import java.io.File;
 import java.lang.ref.WeakReference;
@@ -227,7 +226,7 @@ public class ZoomFragment extends Fragment {
 
             @Override
             protected void setResource(@Nullable Drawable resource) {
-                photoView.setImageDrawable(DebugImageMask.wrap(photoView.getContext(), resource));
+                photoView.setImageDrawable(resource);
             }
 
             @Override

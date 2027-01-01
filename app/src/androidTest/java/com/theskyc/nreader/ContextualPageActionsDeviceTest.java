@@ -15,7 +15,6 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -23,11 +22,11 @@ import com.bumptech.glide.Priority;
 import com.theskyc.nreader.api.local.LocalGallery;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
+import com.theskyc.nreader.components.reader.ContinuousReaderView;
 import com.theskyc.nreader.components.reader.ReaderPageLoadState;
 import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.components.views.ZoomFragment;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 
 import org.junit.After;
 import org.junit.Before;
@@ -54,7 +53,6 @@ public class ContextualPageActionsDeviceTest {
     private File folder;
     private File exports;
     private File previousExportFolder;
-    private boolean previousMask;
     private Boolean previousTapZonePreviewSeen;
 
     @Before public void setUp() throws Exception {
@@ -68,8 +66,6 @@ public class ContextualPageActionsDeviceTest {
         }
         preferences.edit().putBoolean(ZoomActivity.TAP_ZONE_PREVIEW_SEEN_KEY, true).commit();
         Global.initFromShared(context);
-        previousMask = DebugImageMask.isEnabled(context);
-        DebugImageMask.setEnabled(context, false);
         previousExportFolder = Global.SCREENFOLDER;
         folder = Files.createTempDirectory(context.getCacheDir().toPath(), "contextual-pages-").toFile();
         exports = Files.createTempDirectory(context.getCacheDir().toPath(), "contextual-exports-").toFile();
@@ -89,7 +85,6 @@ public class ContextualPageActionsDeviceTest {
     @After public void tearDown() {
         if (activity != null) instrumentation.runOnMainSync(activity::finish);
         instrumentation.waitForIdleSync();
-        DebugImageMask.setEnabled(context, previousMask);
         Global.SCREENFOLDER = previousExportFolder;
         Queries.ReaderBookmarkTable.deleteForGallery(GALLERY_ID);
         SharedPreferences.Editor editor = context.getSharedPreferences("Settings", 0).edit()
@@ -143,11 +138,12 @@ public class ContextualPageActionsDeviceTest {
     }
 
     @Test public void continuousDragCancelsLongPressAndAStationaryPressTargetsItsRow() throws Exception {
-        launch(true, false, 1);
-        RecyclerView recycler = field(activity, "continuousReader");
-        await(() -> onMain(() -> recycler.findViewHolderForAdapterPosition(1) != null));
+        int page = 2;
+        launch(true, false, page);
+        ContinuousReaderView recycler = field(activity, "continuousReader");
+        await(() -> onMain(() -> recycler.getPageAdapter().findPageHolder(page - 1) != null));
         AtomicReference<View> row = new AtomicReference<>();
-        instrumentation.runOnMainSync(() -> row.set(recycler.findViewHolderForAdapterPosition(1).itemView));
+        instrumentation.runOnMainSync(() -> row.set(recycler.getPageAdapter().findPageHolder(page - 1).itemView));
         Rect bounds = bounds(row.get());
         long down = SystemClock.uptimeMillis();
         pointer(down, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY());
@@ -157,7 +153,7 @@ public class ContextualPageActionsDeviceTest {
         instrumentation.waitForIdleSync();
         assertNull(field(field(activity, "pageActions"), "session"));
         longPress(row.get());
-        awaitSession(1);
+        awaitSession(page);
     }
 
     @Test public void pageActionsOpenByAccessibilityAndAnchorStaysReachable() throws Exception {

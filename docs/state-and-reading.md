@@ -91,7 +91,7 @@ marker and automatic progress remain independent. A submitted bookmark write
 finishes after dismissal, without dismissing a newer editor.
 
 Save and Share copy the encoded original, retain the gallery/page in unique
-filenames, and honor debug image masking and cache-only network policy. Remote
+filenames, and honor the cache-only network policy. Remote
 originals use the full-size URL even when previews use thumbnails. An explicit
 local source is never silently replaced with an online image. File attributes
 are captured off the main thread and checked before and after export; reopening

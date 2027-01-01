@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.RequestManager;
+import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.R;
@@ -21,7 +22,6 @@ import com.theskyc.nreader.components.GlideX;
 import com.theskyc.nreader.files.GalleryFolder;
 import com.theskyc.nreader.files.PageFile;
 import com.theskyc.nreader.settings.Global;
-import com.theskyc.nreader.utility.DebugImageMask;
 
 import java.util.function.IntConsumer;
 
@@ -76,7 +76,7 @@ public class ReaderPagePreviewAdapter extends RecyclerView.Adapter<ReaderPagePre
         int maxHeight = Math.round(144 * holder.image.getResources().getDisplayMetrics().density);
         glide.load(source).override(maxWidth, maxHeight).fitCenter()
             .placeholder(R.drawable.ic_image_placeholder).error(R.drawable.ic_image_placeholder)
-            .into(DebugImageMask.target(holder.image));
+            .into(new DrawableImageViewTarget(holder.image));
     }
 
     @Override
