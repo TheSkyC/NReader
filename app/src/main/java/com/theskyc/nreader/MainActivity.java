@@ -438,7 +438,7 @@ public class MainActivity extends BaseActivity
         favoriteMutationRetry = null;
         boolean normal = modeType == ModeType.NORMAL;
         boolean defaultBrowseFilters = usesDefaultBrowseFilters();
-        if (!defaultBrowseFilters && !inspector.isAccountTagScopeCurrent()) {
+        if (!normal && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -722,7 +722,7 @@ public class MainActivity extends BaseActivity
             refreshFavoriteRules();
             return;
         }
-        if (!usesDefaultBrowseFilters() && !inspector.isAccountTagScopeCurrent()) {
+        if (modeType != ModeType.NORMAL && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -2102,6 +2102,7 @@ public class MainActivity extends BaseActivity
             return;
         }
         if (!usesDefaultBrowseFilters() || readingTagRules || inspector == null || blacklistLoadingInspector != null
+            || (modeType == ModeType.TAG && !inspector.isAccountTagScopeCurrent())
             || isFinishing() || isDestroyed()
             || Login.isRestoringTagData()
             || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
