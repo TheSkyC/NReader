@@ -56,10 +56,6 @@ public final class SettingsSearchHistory {
         }
     }
 
-    public void record(String id) {
-        recordSearch(null, id);
-    }
-
     public void recordSearch(@Nullable String query, @Nullable String id) {
         synchronized (LOCK) {
             SharedPreferences.Editor editor = preferences.edit();
@@ -97,12 +93,6 @@ public final class SettingsSearchHistory {
 
     public void removeQuery(String query) {
         remove(QUERIES, query);
-    }
-
-    public void clearRecent() {
-        synchronized (LOCK) {
-            preferences.edit().remove(RECENT).apply();
-        }
     }
 
     public ClearedHistory clearHistory() {

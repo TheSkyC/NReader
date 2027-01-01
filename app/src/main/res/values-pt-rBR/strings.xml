@@ -993,7 +993,12 @@
     <string name="settings_search_related">Outras configurações relacionadas</string>
     <string name="settings_search_unavailable">Esta configuração está indisponível no momento</string>
     <string name="settings_search_recent">Abertas recentemente</string>
-    <string name="settings_search_clear_recent">Limpar o histórico de configurações abertas</string>
+    <string name="settings_search_history">Histórico de pesquisa</string>
+    <string name="settings_search_manage_history">Gerenciar histórico de pesquisa</string>
+    <string name="settings_search_delete_all">Excluir tudo</string>
+    <string name="settings_search_delete_all_description">Excluir todos os termos de pesquisa e as configurações abertas recentemente</string>
+    <string name="settings_search_remove_query">Remover este termo de pesquisa</string>
+    <string name="settings_search_history_cleared">Histórico de pesquisa limpo</string>
     <string name="settings_search_remove_recent">Remover do histórico de configurações abertas</string>
     <string name="settings_search_pinned">Configurações fixadas</string>
     <string name="settings_search_pin">Fixar na pesquisa</string>

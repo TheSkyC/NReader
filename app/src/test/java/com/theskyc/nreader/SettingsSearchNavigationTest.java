@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Looper;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
@@ -19,6 +20,7 @@ import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
+import com.theskyc.nreader.settings.search.SettingsSearchHistory;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -72,6 +74,9 @@ public class SettingsSearchNavigationTest {
             assertEquals("settings_screen_image_cache", destination.getStringExtra("settings_screen"));
             assertEquals(application.getString(R.string.preference_key_image_cache_quota),
                 destination.getStringExtra("settings_target"));
+            SettingsSearchHistory history = new SettingsSearchHistory(application);
+            assertEquals(List.of(search.getQuery().toString()), history.queries());
+            assertEquals(1, history.recent().size());
 
             controller.recreate();
             InlineSearchBar recreatedSearch = controller.get().findViewById(R.id.settings_search_bar);
@@ -79,6 +84,86 @@ public class SettingsSearchNavigationTest {
             controller.get().getOnBackPressedDispatcher().onBackPressed();
             assertEquals(View.VISIBLE, controller.get().findViewById(R.id.toolbar).getVisibility());
             assertEquals("settings_screen_reader", controller.get().fragment.getPreferenceScreen().getKey());
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    public void committedQueriesReplayAndClearRequiresTwoTaps() throws InterruptedException {
+        Application application = RuntimeEnvironment.getApplication();
+        Global.initFromShared(application);
+        SettingsSearchHistory history = new SettingsSearchHistory(application);
+        history.clearHistory();
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            drainUi();
+            Toolbar toolbar = activity.findViewById(R.id.toolbar);
+            assertTrue(toolbar.getMenu().performIdentifierAction(R.id.open_settings_search, 0));
+            InlineSearchBar search = activity.findViewById(R.id.settings_search_bar);
+            RecyclerView results = activity.findViewById(R.id.settings_search_results);
+            View examples = activity.findViewById(R.id.settings_search_examples);
+            await(() -> examples.getVisibility() == View.VISIBLE);
+
+            search.setQuery("zxqvv");
+            search.getEditText().onEditorAction(EditorInfo.IME_ACTION_SEARCH);
+            assertTrue(history.queries().isEmpty());
+            search.setQuery("proxy");
+            await(() -> results.getAdapter().getItemCount() > 0);
+            assertTrue(history.queries().isEmpty());
+            search.getEditText().onEditorAction(EditorInfo.IME_ACTION_SEARCH);
+            assertEquals(List.of("proxy"), history.queries());
+            assertTrue(history.recent().isEmpty());
+
+            String proxyId = SettingsSearchCatalog.load(activity.getResources()).stream()
+                .filter(entry -> entry.titleResource == R.string.proxy_title).findFirst().orElseThrow().id();
+            history.recordSearch(null, proxyId);
+            assertTrue(history.pin(proxyId));
+            search.setQuery("");
+            await(() -> results.getAdapter().getItemCount() == 3);
+            layoutPreferences(results);
+            ChipGroup chips = results.findViewById(R.id.settings_history_chips);
+            assertNotNull(chips);
+            Chip saved = (Chip) chips.getChildAt(0);
+            assertEquals("proxy", saved.getText().toString());
+            assertTrue(saved.performClick());
+            assertEquals("proxy", search.getQuery().toString());
+            assertFalse(search.isEditing());
+
+            search.setQuery("");
+            await(() -> results.getAdapter().getItemCount() == 3);
+            layoutPreferences(results);
+            TextView clear = results.findViewById(R.id.settings_history_clear);
+            assertNotNull(clear);
+            assertEquals("", clear.getText().toString());
+            assertTrue(clear.performClick());
+            assertEquals(List.of("proxy"), history.queries());
+            assertEquals(List.of(proxyId), history.recent());
+            await(() -> {
+                layoutPreferences(results);
+                return activity.getString(R.string.settings_search_delete_all).equals(clear.getText().toString());
+            });
+            activity.getOnBackPressedDispatcher().onBackPressed();
+            await(() -> {
+                layoutPreferences(results);
+                return clear.getText().length() == 0;
+            });
+            assertTrue(clear.performClick());
+            await(() -> {
+                layoutPreferences(results);
+                return clear.getText().length() > 0;
+            });
+            assertTrue(clear.performClick());
+            assertTrue(history.queries().isEmpty());
+            assertTrue(history.recent().isEmpty());
+            assertEquals(List.of(proxyId), history.pinned());
+            await(() -> results.getAdapter().getItemCount() == 2);
+            await(() -> activity.findViewById(com.google.android.material.R.id.snackbar_action) != null);
+            View undo = activity.findViewById(com.google.android.material.R.id.snackbar_action);
+            assertTrue(undo.performClick());
+            assertEquals(List.of("proxy"), history.queries());
+            assertEquals(List.of(proxyId), history.recent());
+            await(() -> results.getAdapter().getItemCount() == 3);
         }
     }
 

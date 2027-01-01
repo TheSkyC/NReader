@@ -993,7 +993,12 @@
     <string name="settings_search_related">Verwandte Einstellungen</string>
     <string name="settings_search_unavailable">Diese Einstellung ist derzeit nicht verfügbar</string>
     <string name="settings_search_recent">Kürzlich geöffnet</string>
-    <string name="settings_search_clear_recent">Verlauf geöffneter Einstellungen leeren</string>
+    <string name="settings_search_history">Suchverlauf</string>
+    <string name="settings_search_manage_history">Suchverlauf verwalten</string>
+    <string name="settings_search_delete_all">Alle löschen</string>
+    <string name="settings_search_delete_all_description">Alle Suchbegriffe und zuletzt geöffneten Einstellungen löschen</string>
+    <string name="settings_search_remove_query">Diesen Suchbegriff entfernen</string>
+    <string name="settings_search_history_cleared">Suchverlauf gelöscht</string>
     <string name="settings_search_remove_recent">Aus dem Verlauf geöffneter Einstellungen entfernen</string>
     <string name="settings_search_pinned">Angeheftete Einstellungen</string>
     <string name="settings_search_pin">In der Suche anheften</string>

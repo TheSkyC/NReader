@@ -107,6 +107,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
     @Nullable private SettingsSearchView settingsSearch;
     private final OnBackPressedCallback searchBack = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() {
+            if (settingsSearch != null && settingsSearch.dismissClearHistory()) return;
             closeSettingsSearch();
         }
     };

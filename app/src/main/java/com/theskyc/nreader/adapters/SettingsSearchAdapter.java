@@ -3,6 +3,7 @@ package com.theskyc.nreader.adapters;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
+import android.text.BidiFormatter;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -16,6 +17,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -23,31 +25,58 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.components.widgets.SettingsSearchQueryChips;
 import com.theskyc.nreader.settings.search.SettingsSearchCatalog;
 import com.theskyc.nreader.settings.search.SettingsSearchIndex;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapter.Row, RecyclerView.ViewHolder> {
     private static final int HEADING = 0;
     private static final int RESULT = 1;
+    private static final int HISTORY = 2;
     private static final List<Row> EMPTY_ROWS = List.of();
-    private final Consumer<SettingsSearchCatalog.Entry> openResult;
-    private final Consumer<SettingsSearchCatalog.Entry> toggle;
+    private final BiConsumer<SettingsSearchCatalog.Entry, String> openResult;
+    private final BiConsumer<SettingsSearchCatalog.Entry, String> toggle;
     private final BiPredicate<View, SettingsSearchCatalog.Entry> showActions;
     private final Function<SettingsSearchCatalog.Entry, Boolean> checked;
     private final Function<SettingsSearchCatalog.Entry, CharSequence> value;
-    private final Runnable clearRecent;
+    private final HistoryActions historyActions;
+
+    public interface HistoryActions {
+        void clear(boolean confirm);
+        void toggleQueryList();
+        void replay(String query);
+        boolean showQueryActions(View anchor, String query);
+    }
+
+    private static final class HistorySection {
+        private final List<String> queries;
+        private final boolean expanded;
+        private final boolean clearExpanded;
+
+        private HistorySection(List<String> queries, boolean expanded, boolean clearExpanded) {
+            this.queries = List.copyOf(queries);
+            this.expanded = expanded;
+            this.clearExpanded = clearExpanded;
+        }
+
+        private boolean sameContent(HistorySection other) {
+            return queries.equals(other.queries) && expanded == other.expanded && clearExpanded == other.clearExpanded;
+        }
+    }
 
     static final class Row {
         @Nullable final SettingsSearchIndex.Match match;
@@ -56,15 +85,20 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
         final boolean last;
         @Nullable final Boolean checked;
         @Nullable final CharSequence value;
+        @Nullable final String query;
+        @Nullable final HistorySection history;
 
         Row(@Nullable SettingsSearchIndex.Match match, int heading, boolean first, boolean last,
-            @Nullable Boolean checked, @Nullable CharSequence value) {
+            @Nullable Boolean checked, @Nullable CharSequence value, @Nullable String query,
+            @Nullable HistorySection history) {
             this.match = match;
             this.heading = heading;
             this.first = first;
             this.last = last;
             this.checked = checked;
             this.value = value;
+            this.query = query;
+            this.history = history;
         }
 
         String id() {
@@ -82,64 +116,73 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
                 || !Objects.equals(oldRow.checked, newRow.checked) || !TextUtils.equals(oldRow.value, newRow.value)) {
                 return false;
             }
+            if (oldRow.history != null) {
+                return newRow.history != null && oldRow.history.sameContent(newRow.history);
+            }
             return oldRow.match == null || (newRow.match != null
+                && Objects.equals(oldRow.query, newRow.query)
                 && oldRow.match.titleRanges.equals(newRow.match.titleRanges)
                 && oldRow.match.pathRanges.equals(newRow.match.pathRanges));
         }
     };
 
-    public SettingsSearchAdapter(Consumer<SettingsSearchCatalog.Entry> openResult,
-                                 Consumer<SettingsSearchCatalog.Entry> toggle,
+    public SettingsSearchAdapter(BiConsumer<SettingsSearchCatalog.Entry, String> openResult,
+                                 BiConsumer<SettingsSearchCatalog.Entry, String> toggle,
                                  BiPredicate<View, SettingsSearchCatalog.Entry> showActions,
                                  Function<SettingsSearchCatalog.Entry, Boolean> checked,
                                  Function<SettingsSearchCatalog.Entry, CharSequence> value,
-                                 Runnable clearRecent) {
+                                 HistoryActions historyActions) {
         super(DIFF);
         this.openResult = openResult;
         this.toggle = toggle;
         this.showActions = showActions;
         this.checked = checked;
         this.value = value;
-        this.clearRecent = clearRecent;
+        this.historyActions = historyActions;
     }
 
-    public void show(List<SettingsSearchIndex.Match> matches, Runnable shown) {
+    public void show(List<SettingsSearchIndex.Match> matches, String query, Runnable shown) {
         if (matches.isEmpty()) {
             submitList(EMPTY_ROWS, shown);
             return;
         }
         List<Row> rows = new ArrayList<>();
-        append(rows, matches, true);
+        append(rows, matches, query);
         submitList(rows, shown);
     }
 
-    public void showHistory(List<SettingsSearchIndex.Match> pinned, List<SettingsSearchIndex.Match> recent,
-                            boolean hasRecent, Runnable shown) {
+    public void showHistory(List<String> queries, List<SettingsSearchIndex.Match> pinned,
+                            List<SettingsSearchIndex.Match> recent, boolean hasRecent,
+                            boolean expanded, boolean clearExpanded, Runnable shown) {
         List<Row> rows = new ArrayList<>();
+        if (!queries.isEmpty() || hasRecent) {
+            rows.add(new Row(null, R.string.settings_search_history, true, true, null, null, null,
+                new HistorySection(queries, expanded, clearExpanded)));
+        }
         if (!pinned.isEmpty()) {
             rows.add(heading(R.string.settings_search_pinned));
-            append(rows, pinned, false);
+            append(rows, pinned, null);
         }
-        if (hasRecent) {
+        if (!recent.isEmpty()) {
             rows.add(heading(R.string.settings_search_recent));
-            append(rows, recent, false);
+            append(rows, recent, null);
         }
         submitList(rows.isEmpty() ? EMPTY_ROWS : rows, shown);
     }
 
-    private void append(List<Row> rows, List<SettingsSearchIndex.Match> matches, boolean actions) {
+    private void append(List<Row> rows, List<SettingsSearchIndex.Match> matches, @Nullable String query) {
         for (int index = 0; index < matches.size(); index++) {
             SettingsSearchIndex.Match match = matches.get(index);
             SettingsSearchIndex.Match previous = index > 0 ? matches.get(index - 1) : null;
             SettingsSearchIndex.Match next = index + 1 < matches.size() ? matches.get(index + 1) : null;
             if (previous != null && !previous.related && match.related) rows.add(heading(R.string.settings_search_related));
             rows.add(new Row(match, 0, !samePage(previous, match), !samePage(match, next),
-                actions ? checked.apply(match.entry) : null, actions ? value.apply(match.entry) : null));
+                query == null ? null : checked.apply(match.entry), query == null ? null : value.apply(match.entry), query, null));
         }
     }
 
     private static Row heading(int title) {
-        return new Row(null, title, true, true, null, null);
+        return new Row(null, title, true, true, null, null, null, null);
     }
 
     private static boolean samePage(@Nullable SettingsSearchIndex.Match first, @Nullable SettingsSearchIndex.Match next) {
@@ -160,12 +203,17 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     }
 
     @Override public int getItemViewType(int position) {
-        return getItem(position).match == null ? HEADING : RESULT;
+        Row row = getItem(position);
+        if (row.history != null) return HISTORY;
+        return row.match == null ? HEADING : RESULT;
     }
 
     @NonNull @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == HISTORY) {
+            return new HistoryHolder(inflater.inflate(R.layout.item_settings_search_history, parent, false));
+        }
         if (viewType == HEADING) {
             return new HeadingHolder(inflater.inflate(R.layout.item_settings_search_heading, parent, false));
         }
@@ -175,24 +223,70 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     @Override public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Row row = getItem(position);
         if (holder instanceof ResultHolder && row.match != null) ((ResultHolder) holder).bind(row, row.match);
+        else if (holder instanceof HistoryHolder && row.history != null) ((HistoryHolder) holder).bind(row.history);
         else if (holder instanceof HeadingHolder) ((HeadingHolder) holder).bind(row.heading);
     }
 
-    private final class HeadingHolder extends RecyclerView.ViewHolder {
+    private static final class HeadingHolder extends RecyclerView.ViewHolder {
         private final TextView title;
-        private final View action;
 
         HeadingHolder(View view) {
             super(view);
             title = view.findViewById(R.id.settings_results_heading);
-            action = view.findViewById(R.id.settings_results_heading_action);
             ViewCompat.setAccessibilityHeading(title, true);
-            action.setOnClickListener(ignored -> clearRecent.run());
         }
 
         void bind(int heading) {
             title.setText(heading);
-            action.setVisibility(heading == R.string.settings_search_recent ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private final class HistoryHolder extends RecyclerView.ViewHolder {
+        private final MaterialButton clear;
+        private final SettingsSearchQueryChips chips;
+        private final LayoutInflater inflater;
+        private final Chip overflow;
+        private List<String> queries = List.of();
+
+        HistoryHolder(View view) {
+            super(view);
+            clear = view.findViewById(R.id.settings_history_clear);
+            chips = view.findViewById(R.id.settings_history_chips);
+            inflater = LayoutInflater.from(view.getContext());
+            overflow = (Chip) inflater.inflate(R.layout.item_settings_search_query, chips, false);
+            overflow.setId(R.id.settings_history_overflow);
+            overflow.setOnClickListener(ignored -> historyActions.toggleQueryList());
+            chips.addView(overflow);
+            ViewCompat.setAccessibilityHeading(view.findViewById(R.id.settings_history_title), true);
+        }
+
+        void bind(HistorySection section) {
+            clear.setOnClickListener(ignored -> historyActions.clear(section.clearExpanded));
+            clear.setText(section.clearExpanded ? itemView.getResources().getText(R.string.settings_search_delete_all) : "");
+            clear.setIconPadding(section.clearExpanded ? Math.round(8 * itemView.getResources().getDisplayMetrics().density) : 0);
+            CharSequence clearLabel = itemView.getResources().getText(section.clearExpanded
+                ? R.string.settings_search_delete_all_description : R.string.settings_search_manage_history);
+            clear.setContentDescription(clearLabel);
+            TooltipCompat.setTooltipText(clear, section.clearExpanded ? null : clearLabel);
+            chips.setVisibility(section.queries.isEmpty() ? View.GONE : View.VISIBLE);
+            chips.setExpanded(section.expanded);
+            overflow.setText(section.expanded ? R.string.comment_show_less : R.string.comment_show_more);
+            if (queries.equals(section.queries)) return;
+            queries = section.queries;
+            chips.removeAllViews();
+            BidiFormatter bidi = BidiFormatter.getInstance(itemView.getResources().getConfiguration().getLocales().get(0));
+            for (String query : queries) {
+                Chip chip = (Chip) inflater.inflate(R.layout.item_settings_search_query, chips, false);
+                chip.setText(bidi.unicodeWrap(query));
+                chip.setContentDescription(query);
+                chip.setOnClickListener(ignored -> historyActions.replay(query));
+                chip.setOnLongClickListener(anchor -> historyActions.showQueryActions(anchor, query));
+                ViewCompat.replaceAccessibilityAction(chip, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    itemView.getResources().getText(R.string.settings_search_remove_query),
+                    (anchor, args) -> historyActions.showQueryActions(anchor, query));
+                chips.addView(chip);
+            }
+            chips.addView(overflow);
         }
     }
 
@@ -231,7 +325,7 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
             String subtitle = entry.path.isEmpty() ? entry.summary : entry.path;
             path.setVisibility(subtitle.isEmpty() ? View.GONE : View.VISIBLE);
             path.setText(highlight(subtitle, match.pathRanges));
-            action.setOnClickListener(view -> openResult.accept(entry));
+            action.setOnClickListener(view -> openResult.accept(entry, row.query));
             action.setOnLongClickListener(view -> showActions.test(view, entry));
             ViewCompat.replaceAccessibilityAction(action, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
                 action.getResources().getText(R.string.settings_search_actions), (view, args) -> showActions.test(view, entry));
@@ -243,7 +337,7 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
                 quickSwitch.setChecked(row.checked);
                 quickSwitch.setContentDescription(entry.title);
                 quickSwitch.setOnClickListener(view -> {
-                    toggle.accept(entry);
+                    toggle.accept(entry, row.query);
                     Boolean current = checked.apply(entry);
                     quickSwitch.setChecked(current == null ? row.checked : current);
                 });

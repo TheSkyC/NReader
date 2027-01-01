@@ -1005,7 +1005,12 @@
     <string name="settings_search_related">إعدادات أخرى ذات صلة</string>
     <string name="settings_search_unavailable">هذا الإعداد غير متاح حاليًا</string>
     <string name="settings_search_recent">فُتحت مؤخرًا</string>
-    <string name="settings_search_clear_recent">مسح سجل الإعدادات المفتوحة مؤخرًا</string>
+    <string name="settings_search_history">سجل البحث</string>
+    <string name="settings_search_manage_history">إدارة سجل البحث</string>
+    <string name="settings_search_delete_all">حذف الكل</string>
+    <string name="settings_search_delete_all_description">حذف جميع عبارات البحث والإعدادات المفتوحة مؤخرًا</string>
+    <string name="settings_search_remove_query">إزالة عبارة البحث هذه</string>
+    <string name="settings_search_history_cleared">تم مسح سجل البحث</string>
     <string name="settings_search_remove_recent">إزالة من سجل الإعدادات المفتوحة مؤخرًا</string>
     <string name="settings_search_pinned">الإعدادات المثبّتة</string>
     <string name="settings_search_pin">تثبيت في البحث</string>

@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.snackbar.Snackbar;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
@@ -41,6 +42,8 @@ public final class SettingsSearchView {
     private static final String ANCHOR = "anchor";
     private static final String POSITION = "position";
     private static final String OFFSET = "offset";
+    private static final String QUERIES_EXPANDED = "queries_expanded";
+    private static final int HISTORY_UNDO_DURATION_MS = 6000;
     private static final int PIN = 1;
     private static final int REMOVE_RECENT = 2;
     private static final int[] EXAMPLE_TITLES = {
@@ -68,9 +71,13 @@ public final class SettingsSearchView {
     @Nullable private Future<?> loadTask;
     @Nullable private Bundle pendingAnchor;
     @Nullable private String suggestedQuery;
+    @Nullable private String successfulQuery;
+    @Nullable private Snackbar historyUndo;
     private int shownMessage = -1;
     private boolean open;
     private boolean loadFailed;
+    private boolean clearExpanded;
+    private boolean queriesExpanded;
 
     public SettingsSearchView(View root, Runnable close, Host host) {
         this.root = root;
@@ -97,18 +104,38 @@ public final class SettingsSearchView {
         RecyclerView results = root.findViewById(R.id.settings_search_results);
         layout = new LinearLayoutManager(root.getContext());
         adapter = new SettingsSearchAdapter(this::openResult, this::toggle, this::showActions,
-            host::searchSwitchChecked, host::searchResultValue, this::clearRecent);
+            host::searchSwitchChecked, host::searchResultValue, new SettingsSearchAdapter.HistoryActions() {
+                @Override public void clear(boolean confirm) {
+                    handleClearHistory(confirm);
+                }
+
+                @Override public void toggleQueryList() {
+                    queriesExpanded = !queriesExpanded;
+                    refresh();
+                }
+
+                @Override public void replay(String query) {
+                    searchBar.setQuery(query);
+                    submitQuery();
+                }
+
+                @Override public boolean showQueryActions(View anchor, String query) {
+                    return showQueryMenu(anchor, query);
+                }
+            });
         results.setLayoutManager(layout);
         results.setAdapter(adapter);
         results.setItemAnimator(null);
         searchBar.setBackAction(close);
+        searchBar.setOnClickListener(view -> focusSearch());
+        searchBar.getEditText().setOnClickListener(view -> focusSearch());
         searchBar.inflateMenu(R.menu.menu_settings_search_clear);
         MenuItem clear = searchBar.getMenu().findItem(R.id.clear_settings_search);
         clear.setVisible(false);
         searchBar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() != R.id.clear_settings_search) return false;
             searchBar.setQuery("");
-            searchBar.show();
+            focusSearch();
             return true;
         });
         searchBar.getEditText().setInputType(InputType.TYPE_CLASS_TEXT);
@@ -120,7 +147,7 @@ public final class SettingsSearchView {
                 && (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ENTER || event.getAction() != KeyEvent.ACTION_DOWN)) {
                 return false;
             }
-            hideKeyboard();
+            submitQuery();
             return true;
         });
         searchBar.getEditText().addTextChangedListener(new TextWatcher() {
@@ -139,6 +166,8 @@ public final class SettingsSearchView {
 
     public void show(@Nullable Bundle savedState, boolean focus) {
         searchBar.setQuery(savedState == null ? "" : savedState.getString(QUERY, ""));
+        queriesExpanded = savedState != null && savedState.getBoolean(QUERIES_EXPANDED);
+        clearExpanded = false;
         pendingAnchor = savedState;
         open = true;
         root.setVisibility(View.VISIBLE);
@@ -157,6 +186,7 @@ public final class SettingsSearchView {
     public Bundle saveState() {
         Bundle state = pendingAnchor == null ? new Bundle() : new Bundle(pendingAnchor);
         state.putString(QUERY, searchBar.getQuery().toString());
+        state.putBoolean(QUERIES_EXPANDED, queriesExpanded);
         if (pendingAnchor == null) {
             int position = layout.findFirstVisibleItemPosition();
             View first = layout.findViewByPosition(position);
@@ -175,6 +205,8 @@ public final class SettingsSearchView {
 
     public void hide() {
         open = false;
+        clearExpanded = false;
+        dismissHistoryUndo();
         pendingAnchor = null;
         hideKeyboard();
         searchBar.setQuery("");
@@ -183,6 +215,7 @@ public final class SettingsSearchView {
 
     public void destroy() {
         open = false;
+        dismissHistoryUndo();
         if (loadTask != null) loadTask.cancel(false);
     }
 
@@ -218,26 +251,33 @@ public final class SettingsSearchView {
         };
         String correction = null;
         boolean showExamples = false;
+        successfulQuery = null;
         if (SettingsSearchIndex.isBlankQuery(query) && index != null && history != null) {
             history.prune(id -> index.lookup(id, host::isSearchResultVisible) != null);
+            List<String> queries = history.queries();
             List<String> pinnedIds = history.pinned();
             List<String> recentIds = history.recent();
             boolean hasRecent = !recentIds.isEmpty();
             recentIds.removeAll(pinnedIds);
             List<SettingsSearchIndex.Match> pinned = historyResults(pinnedIds);
             List<SettingsSearchIndex.Match> recent = historyResults(recentIds);
-            showExamples = pinned.isEmpty() && recent.isEmpty();
+            boolean hasHistory = !queries.isEmpty() || hasRecent;
+            if (!hasHistory) clearExpanded = false;
+            if (queries.isEmpty()) queriesExpanded = false;
+            showExamples = !hasHistory && pinned.isEmpty();
             showMessage(0);
-            adapter.showHistory(pinned, recent, hasRecent, shown);
+            adapter.showHistory(queries, pinned, recent, hasRecent, queriesExpanded, clearExpanded, shown);
         } else {
+            clearExpanded = false;
             List<SettingsSearchIndex.Match> matches =
                 index == null ? List.of() : index.search(query, host::isSearchResultVisible);
+            if (!matches.isEmpty()) successfulQuery = query;
             showMessage(loadFailed ? R.string.settings_search_unavailable
                 : index != null && matches.isEmpty() ? R.string.settings_search_empty : 0);
             if (index != null && matches.isEmpty()) {
                 correction = index.suggest(query, host::isSearchResultVisible);
             }
-            adapter.show(matches, shown);
+            adapter.show(matches, query, shown);
         }
         examples.setVisibility(showExamples ? View.VISIBLE : View.GONE);
         showSuggestion(correction);
@@ -270,13 +310,33 @@ public final class SettingsSearchView {
         suggestion.setVisibility(query == null ? View.GONE : View.VISIBLE);
     }
 
-    private void openResult(SettingsSearchCatalog.Entry entry) {
-        if (host.openSearchResult(entry) && history != null) history.record(entry.id());
+    private void focusSearch() {
+        dismissClearHistory();
+        searchBar.show();
     }
 
-    private void toggle(SettingsSearchCatalog.Entry entry) {
+    public boolean dismissClearHistory() {
+        if (!clearExpanded) return false;
+        clearExpanded = false;
+        refresh();
+        return true;
+    }
+
+    private void submitQuery() {
+        if (history != null && successfulQuery != null) {
+            history.recordSearch(successfulQuery, null);
+        }
+        hideKeyboard();
+    }
+
+    private void openResult(SettingsSearchCatalog.Entry entry, @Nullable String query) {
+        dismissClearHistory();
+        if (host.openSearchResult(entry) && history != null) history.recordSearch(query, entry.id());
+    }
+
+    private void toggle(SettingsSearchCatalog.Entry entry, @Nullable String query) {
         if (host.toggleSearchSwitch(entry)) {
-            if (history != null) history.record(entry.id());
+            if (history != null) history.recordSearch(query, entry.id());
         } else {
             Toast.makeText(root.getContext(), R.string.settings_search_change_failed, Toast.LENGTH_SHORT).show();
         }
@@ -293,6 +353,7 @@ public final class SettingsSearchView {
         popup.setOnMenuItemClickListener(item -> {
             if (history == null) return false;
             if (item.getItemId() == REMOVE_RECENT) {
+                dismissHistoryUndo();
                 history.removeRecent(id);
             } else if (pinned) {
                 history.unpin(id);
@@ -307,10 +368,52 @@ public final class SettingsSearchView {
         return true;
     }
 
-    private void clearRecent() {
-        if (history != null) {
-            history.clearRecent();
+    private boolean showQueryMenu(View anchor, String query) {
+        if (history == null || !history.queries().contains(query)) return false;
+        PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
+        popup.getMenu().add(R.string.settings_search_remove_query);
+        popup.setOnMenuItemClickListener(item -> {
+            if (history == null) return false;
+            dismissHistoryUndo();
+            history.removeQuery(query);
             refresh();
+            return true;
+        });
+        popup.show();
+        return true;
+    }
+
+    private void handleClearHistory(boolean confirm) {
+        if (!open || history == null || !SettingsSearchIndex.isBlankQuery(searchBar.getQuery().toString())) return;
+        if (confirm != clearExpanded) return;
+        if (!confirm) {
+            clearExpanded = true;
+            refresh();
+            return;
         }
+        clearExpanded = false;
+        dismissHistoryUndo();
+        hideKeyboard();
+        SettingsSearchHistory.ClearedHistory cleared = history.clearHistory();
+        refresh();
+        Snackbar snackbar = Snackbar.make(root, R.string.settings_search_history_cleared, HISTORY_UNDO_DURATION_MS);
+        snackbar.setAction(R.string.search_editor_undo, view -> {
+            if (!open || history == null || historyUndo != snackbar) return;
+            history.restoreHistory(cleared);
+            refresh();
+        });
+        snackbar.addCallback(new Snackbar.Callback() {
+            @Override public void onDismissed(Snackbar dismissed, int event) {
+                if (historyUndo == dismissed) historyUndo = null;
+            }
+        });
+        historyUndo = snackbar;
+        snackbar.show();
+    }
+
+    private void dismissHistoryUndo() {
+        Snackbar pending = historyUndo;
+        historyUndo = null;
+        if (pending != null) pending.dismiss();
     }
 }

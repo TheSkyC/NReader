@@ -993,7 +993,12 @@
     <string name="settings_search_related">İlgili diğer ayarlar</string>
     <string name="settings_search_unavailable">Bu ayar şu anda kullanılamıyor</string>
     <string name="settings_search_recent">Son açılanlar</string>
-    <string name="settings_search_clear_recent">Son açılan ayarların geçmişini temizle</string>
+    <string name="settings_search_history">Arama geçmişi</string>
+    <string name="settings_search_manage_history">Arama geçmişini yönet</string>
+    <string name="settings_search_delete_all">Tümünü sil</string>
+    <string name="settings_search_delete_all_description">Tüm arama terimlerini ve son açılan ayarların geçmişini sil</string>
+    <string name="settings_search_remove_query">Bu arama terimini kaldır</string>
+    <string name="settings_search_history_cleared">Arama geçmişi temizlendi</string>
     <string name="settings_search_remove_recent">Son açılan ayarların geçmişinden kaldır</string>
     <string name="settings_search_pinned">Sabitlenen ayarlar</string>
     <string name="settings_search_pin">Aramaya sabitle</string>

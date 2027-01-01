@@ -999,7 +999,12 @@
     <string name="settings_search_related">Пов’язані налаштування</string>
     <string name="settings_search_unavailable">Це налаштування зараз недоступне</string>
     <string name="settings_search_recent">Нещодавно відкриті налаштування</string>
-    <string name="settings_search_clear_recent">Очистити історію відкритих налаштувань</string>
+    <string name="settings_search_history">Історія пошуку</string>
+    <string name="settings_search_manage_history">Керувати історією пошуку</string>
+    <string name="settings_search_delete_all">Видалити все</string>
+    <string name="settings_search_delete_all_description">Видалити всі пошукові запити й нещодавно відкриті налаштування</string>
+    <string name="settings_search_remove_query">Видалити цей пошуковий запит</string>
+    <string name="settings_search_history_cleared">Історію пошуку очищено</string>
     <string name="settings_search_remove_recent">Вилучити з історії відкритих налаштувань</string>
     <string name="settings_search_pinned">Закріплені налаштування</string>
     <string name="settings_search_pin">Закріпити в пошуку</string>

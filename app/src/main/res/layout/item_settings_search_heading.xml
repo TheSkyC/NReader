@@ -16,13 +16,4 @@
         android:paddingBottom="8dp"
         android:textAppearance="?attr/textAppearanceTitleSmall"
         android:textColor="?attr/colorPrimary" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/settings_results_heading_action"
-        style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/settings_search_clear_recent"
-        android:visibility="gone" />
 </LinearLayout>

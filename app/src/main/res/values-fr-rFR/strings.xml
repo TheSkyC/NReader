@@ -993,7 +993,12 @@
     <string name="settings_search_related">Paramètres associés</string>
     <string name="settings_search_unavailable">Ce paramètre est actuellement indisponible</string>
     <string name="settings_search_recent">Ouverts récemment</string>
-    <string name="settings_search_clear_recent">Effacer l’historique des paramètres ouverts</string>
+    <string name="settings_search_history">Historique de recherche</string>
+    <string name="settings_search_manage_history">Gérer l’historique de recherche</string>
+    <string name="settings_search_delete_all">Tout supprimer</string>
+    <string name="settings_search_delete_all_description">Supprimer tous les termes de recherche et les paramètres ouverts récemment</string>
+    <string name="settings_search_remove_query">Retirer ce terme de recherche</string>
+    <string name="settings_search_history_cleared">Historique de recherche effacé</string>
     <string name="settings_search_remove_recent">Retirer de l’historique des paramètres ouverts</string>
     <string name="settings_search_pinned">Paramètres épinglés</string>
     <string name="settings_search_pin">Épingler à la recherche</string>

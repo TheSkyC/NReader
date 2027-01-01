@@ -21,8 +21,8 @@ public class SettingsSearchHistoryTest {
     public void keepsFiveDistinctIdsAndPrunesUnavailableEntries() {
         Application application = RuntimeEnvironment.getApplication();
         SettingsSearchHistory history = new SettingsSearchHistory(application);
-        for (int index = 0; index < 6; index++) history.record("MAIN/" + index);
-        history.record("MAIN/3");
+        for (int index = 0; index < 6; index++) history.recordSearch(null, "MAIN/" + index);
+        history.recordSearch(null, "MAIN/3");
         assertEquals(List.of("MAIN/3", "MAIN/5", "MAIN/4", "MAIN/2", "MAIN/1"), history.recent());
 
         for (int index = 1; index <= 5; index++) assertTrue(history.pin("MAIN/" + index));
@@ -32,7 +32,7 @@ public class SettingsSearchHistoryTest {
         assertEquals(List.of("MAIN/3", "MAIN/5", "MAIN/1"), history.recent());
         history.unpin("MAIN/1");
         assertTrue(history.pin("MAIN/6"));
-        history.clearRecent();
+        history.clearHistory();
         SettingsSearchHistory reopened = new SettingsSearchHistory(application);
         assertTrue(reopened.recent().isEmpty());
         assertEquals(List.of("MAIN/3", "MAIN/4", "MAIN/5", "MAIN/6"), reopened.pinned());

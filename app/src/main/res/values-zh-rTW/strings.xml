@@ -990,7 +990,12 @@
     <string name="settings_search_related">其他相關設定</string>
     <string name="settings_search_unavailable">此設定目前無法使用</string>
     <string name="settings_search_recent">最近開啟</string>
-    <string name="settings_search_clear_recent">清除最近開啟紀錄</string>
+    <string name="settings_search_history">搜尋記錄</string>
+    <string name="settings_search_manage_history">管理搜尋記錄</string>
+    <string name="settings_search_delete_all">全部刪除</string>
+    <string name="settings_search_delete_all_description">刪除所有搜尋詞和最近開啟記錄</string>
+    <string name="settings_search_remove_query">移除此搜尋詞</string>
+    <string name="settings_search_history_cleared">已清除搜尋記錄</string>
     <string name="settings_search_remove_recent">從最近開啟紀錄移除</string>
     <string name="settings_search_pinned">已釘選的設定</string>
     <string name="settings_search_pin">釘選到搜尋畫面</string>
