@@ -76,6 +76,7 @@ public class BlockingCoverDeviceTest {
             assertTrue("Original contrast: " + original, original > 160);
             assertTrue("Covered contrast: " + covered, covered < 40);
             assertTrue("Revealed contrast: " + revealed, revealed > 160);
+            assertMaskFollowsCardOutline(instrumentation, activity);
         } finally {
             instrumentation.runOnMainSync(activity::finish);
             DebugImageMask.setEnabled(context, previousDebugMask);
@@ -90,6 +91,46 @@ public class BlockingCoverDeviceTest {
         assertEquals(activity.getText(R.string.blocking_reveal_cover), overlay.getContentDescription());
     }
 
+    private static void assertMaskFollowsCardOutline(Instrumentation instrumentation, SettingsActivity activity)
+        throws Exception {
+        View[] views = new View[2];
+        instrumentation.runOnMainSync(() -> {
+            FrameLayout frame = new FrameLayout(activity);
+            frame.setBackgroundColor(Color.MAGENTA);
+            View card = activity.getLayoutInflater().inflate(R.layout.entry_layout, frame, false);
+            card.findViewById(R.id.image).setBackgroundColor(Color.WHITE);
+            views[0] = card.findViewById(R.id.gallery_cover);
+            views[1] = card.findViewById(R.id.overlay);
+            frame.addView(card, new FrameLayout.LayoutParams(192, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
+            activity.setContentView(frame);
+        });
+        View cover = views[0];
+        View mask = views[1];
+        assertEquals(cover, mask.getParent());
+        assertTrue(cover.getClipToOutline());
+        Bitmap uncovered = copyView(instrumentation, activity, cover);
+        try {
+            instrumentation.runOnMainSync(() -> mask.setVisibility(View.VISIBLE));
+            Bitmap covered = copyView(instrumentation, activity, cover);
+            try {
+                int right = covered.getWidth() - 1;
+                int bottom = covered.getHeight() - 1;
+                assertEquals(uncovered.getPixel(0, 0), covered.getPixel(0, 0));
+                assertEquals(uncovered.getPixel(right, 0), covered.getPixel(right, 0));
+                assertEquals(uncovered.getPixel(0, bottom), covered.getPixel(0, bottom));
+                assertEquals(uncovered.getPixel(right, bottom), covered.getPixel(right, bottom));
+                int center = right / 2;
+                assertTrue(Color.green(covered.getPixel(center, 16))
+                    < Color.green(uncovered.getPixel(center, 16)));
+            } finally {
+                covered.recycle();
+            }
+        } finally {
+            uncovered.recycle();
+        }
+    }
+
     private static int coverContrast(Instrumentation instrumentation, SettingsActivity activity,
                                      ImageView image, Uri uri, boolean blurred) throws Exception {
         instrumentation.runOnMainSync(() -> ImageDownloadUtility.loadGalleryCover(activity, uri, image, blurred));
@@ -101,23 +142,8 @@ public class BlockingCoverDeviceTest {
             if (ready[0] == 0) SystemClock.sleep(40);
         } while (ready[0] == 0 && SystemClock.uptimeMillis() < deadline);
         assertEquals(1, ready[0]);
-        SystemClock.sleep(100);
-
-        Bitmap rendered = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
+        Bitmap rendered = copyView(instrumentation, activity, image);
         try {
-            CountDownLatch copied = new CountDownLatch(1);
-            AtomicInteger status = new AtomicInteger();
-            instrumentation.runOnMainSync(() -> {
-                int[] location = new int[2];
-                image.getLocationInWindow(location);
-                Rect area = new Rect(location[0], location[1], location[0] + 192, location[1] + 192);
-                PixelCopy.request(activity.getWindow(), area, rendered, result -> {
-                    status.set(result);
-                    copied.countDown();
-                }, new Handler(Looper.getMainLooper()));
-            });
-            assertTrue(copied.await(5, TimeUnit.SECONDS));
-            assertEquals(PixelCopy.SUCCESS, status.get());
             int darkest = 255;
             int brightest = 0;
             for (int x = 64; x < 128; x++) {
@@ -129,5 +155,28 @@ public class BlockingCoverDeviceTest {
         } finally {
             rendered.recycle();
         }
+    }
+
+    private static Bitmap copyView(Instrumentation instrumentation, SettingsActivity activity, View view)
+        throws Exception {
+        SystemClock.sleep(100);
+        CountDownLatch copied = new CountDownLatch(1);
+        AtomicInteger status = new AtomicInteger();
+        Bitmap[] result = new Bitmap[1];
+        instrumentation.runOnMainSync(() -> {
+            int width = view.getWidth();
+            int height = view.getHeight();
+            int[] location = new int[2];
+            view.getLocationInWindow(location);
+            Rect area = new Rect(location[0], location[1], location[0] + width, location[1] + height);
+            result[0] = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(activity.getWindow(), area, result[0], outcome -> {
+                status.set(outcome);
+                copied.countDown();
+            }, new Handler(Looper.getMainLooper()));
+        });
+        assertTrue(copied.await(5, TimeUnit.SECONDS));
+        assertEquals(PixelCopy.SUCCESS, status.get());
+        return result[0];
     }
 }

@@ -41,6 +41,15 @@
             android:background="@drawable/gallery_cover_gradient"
             android:importantForAccessibility="no" />
 
+        <View
+            android:id="@+id/overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#33000000"
+            android:contentDescription="@string/blocking_reveal_cover"
+            android:focusable="true"
+            android:visibility="gone" />
+
         <include layout="@layout/gallery_state_strip" />
 
     </com.google.android.material.card.MaterialCardView>
@@ -93,17 +102,4 @@
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
-
-    <View
-        android:id="@+id/overlay"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="#33000000"
-        android:contentDescription="@string/blocking_reveal_cover"
-        android:focusable="true"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/gallery_cover"
-        app:layout_constraintEnd_toEndOf="@id/gallery_cover"
-        app:layout_constraintStart_toStartOf="@id/gallery_cover"
-        app:layout_constraintTop_toTopOf="@id/gallery_cover" />
 </com.theskyc.nreader.components.views.SelectionCardLayout>

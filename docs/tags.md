@@ -40,6 +40,10 @@ Reading history applies display rules to available metadata without changing
 the stored entries. A rule can take effect as the existing history metadata
 loader resolves additional tags or an original title.
 
+On gallery cards, the cover and its mask share the same clipping. Tapping the
+mask reveals the cover temporarily. Holding it opens the gallery actions
+without revealing the cover.
+
 The account blacklist sync reads from the site and applies the response to the
 current account. Device display overrides take effect while their account
 entry exists. A standalone device rule takes precedence and can be created
