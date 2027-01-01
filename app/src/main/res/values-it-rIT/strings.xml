@@ -449,7 +449,6 @@
     <string name="default_status_3">In pausa</string>
     <string name="default_status_4">Abbandonato</string>
     <string name="default_status_5">Da leggere</string>
-    <string name="title_site_mirror">Cambia mirror sito</string>
     <string name="disguise_app_in_drawer">Travestimento da calcolatrice</string>
     <string name="summary_disguise_app">Mostra NReader come calcolatrice nell’elenco delle app (sperimentale).</string>
     <string name="app_name_fake_calculator">Calcolatrice</string>

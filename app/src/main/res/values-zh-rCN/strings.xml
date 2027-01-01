@@ -575,7 +575,6 @@
     <string name="default_status_3">已搁置</string>
     <string name="default_status_4">已放弃</string>
     <string name="default_status_5">计划阅读</string>
-    <string name="title_site_mirror">更改站点镜像</string>
     <string name="disguise_app_in_drawer">伪装成计算器</string>
     <string name="summary_disguise_app">在启动器中将 NReader 显示为计算器（实验性）。</string>
     <string name="app_name_fake_calculator">计算器</string>

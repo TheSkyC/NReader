@@ -449,7 +449,6 @@
     <string name="default_status_3">En pausa</string>
     <string name="default_status_4">Abandonado</string>
     <string name="default_status_5">Pendiente de lectura</string>
-    <string name="title_site_mirror">Cambiar el sitio espejo</string>
     <string name="disguise_app_in_drawer">Disfraz de calculadora</string>
     <string name="summary_disguise_app">Muestra NReader como calculadora en el lanzador (experimental).</string>
     <string name="app_name_fake_calculator">Calculadora</string>

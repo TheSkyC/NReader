@@ -230,7 +230,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         pageCount = in.readInt();
         id = in.readInt();
         query = in.readString();
-        url = in.readString();
+        in.readString(); // Retain the parcel slot for URLs written by older versions.
         requestType = ApiRequestType.values[in.readByte()];
         List<? extends GenericGallery> tmpList = null;
         switch (GenericGallery.Type.values()[in.readByte()]) {
@@ -263,6 +263,7 @@ public class InspectorV3 extends Thread implements Parcelable {
         if ((searchFlags & PARCEL_MANUAL_TAGS) != 0) {
             manualSearchTagIds = Objects.requireNonNull(in.createIntArray());
         }
+        createUrl();
     }
 
     private InspectorV3(Context context, InspectorResponse response) {

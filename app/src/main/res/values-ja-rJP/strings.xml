@@ -449,7 +449,6 @@
     <string name="default_status_3">一時中断</string>
     <string name="default_status_4">読むのをやめた</string>
     <string name="default_status_5">読む予定</string>
-    <string name="title_site_mirror">サイトミラーを変更</string>
     <string name="disguise_app_in_drawer">電卓に偽装</string>
     <string name="summary_disguise_app">ランチャーで NReader を電卓として表示します（試験機能）。</string>
     <string name="app_name_fake_calculator">電卓</string>

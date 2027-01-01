@@ -449,7 +449,6 @@
     <string name="default_status_3">Призупинено</string>
     <string name="default_status_4">Покинуто</string>
     <string name="default_status_5">Планую прочитати</string>
-    <string name="title_site_mirror">Змінити дзеркало сайту</string>
     <string name="disguise_app_in_drawer">Маскування під калькулятор</string>
     <string name="summary_disguise_app">Показувати NReader у списку застосунків як калькулятор (експериментально).</string>
     <string name="app_name_fake_calculator">Калькулятор</string>

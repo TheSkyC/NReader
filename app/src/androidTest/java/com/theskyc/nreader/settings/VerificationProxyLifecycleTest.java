@@ -12,7 +12,6 @@ import android.app.Dialog;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -34,6 +33,7 @@ import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -134,8 +134,7 @@ public class VerificationProxyLifecycleTest {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final Context context = instrumentation.getTargetContext();
         final ProxyConfiguration previous;
-        final SharedPreferences preferences;
-        final String mirrorKey;
+        final Method setMirror;
         final String previousMirror;
         final AccountLoginActivity activity;
         final AtomicReference<CFTokenView> cookieView = new AtomicReference<>();
@@ -155,14 +154,13 @@ public class VerificationProxyLifecycleTest {
         Fixture() throws Exception {
             assertTrue(context.getPackageName().endsWith(".tagbenchmark"));
             previous = Global.getProxyConfiguration(context);
-            preferences = context.getSharedPreferences("Settings", 0);
-            mirrorKey = context.getString(R.string.preference_key_site_mirror);
-            previousMirror = preferences.getString(mirrorKey, null);
+            setMirror = Global.class.getDeclaredMethod("setMirror", String.class);
+            setMirror.setAccessible(true);
+            previousMirror = Global.getMirror();
             proxy = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
             origin = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
             proxy.setSoTimeout(250);
-            assertTrue(preferences.edit().putString(mirrorKey, "127.0.0.1:" + origin.getLocalPort()).commit());
-            Global.initFromShared(context);
+            setMirror.invoke(null, "127.0.0.1:" + origin.getLocalPort());
             Global.saveProxyConfiguration(context, ProxyConfiguration.http("127.0.0.1", proxy.getLocalPort(), null, null, 0));
             activity = (AccountLoginActivity) instrumentation.startActivitySync(new Intent(context, AccountLoginActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -255,8 +253,7 @@ public class VerificationProxyLifecycleTest {
                 proxy.close();
                 origin.close();
                 workers.shutdownNow();
-                assertTrue(preferences.edit().putString(mirrorKey, previousMirror).commit());
-                Global.initFromShared(context);
+                setMirror.invoke(null, previousMirror);
                 Global.saveProxyConfiguration(context, previous);
                 drain();
             }

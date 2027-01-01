@@ -449,7 +449,6 @@
     <string name="default_status_3">Отложено</string>
     <string name="default_status_4">Брошено</string>
     <string name="default_status_5">В планах</string>
-    <string name="title_site_mirror">Изменить зеркало сайта</string>
     <string name="disguise_app_in_drawer">Маскировка под калькулятор</string>
     <string name="summary_disguise_app">Показывать NReader в списке приложений как калькулятор (экспериментально).</string>
     <string name="app_name_fake_calculator">Калькулятор</string>

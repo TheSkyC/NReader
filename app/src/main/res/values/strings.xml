@@ -181,7 +181,6 @@
     <string name="preference_key_use_rtl" translatable="false">use_rtl</string>
     <string name="preference_key_show_titles" translatable="false">show_titles</string>
     <string name="preference_key_exact_title_match" translatable="false">precise_tag</string>
-    <string name="preference_key_site_mirror" translatable="false">site_mirror</string>
     <string name="preference_key_api_key" translatable="false">api_key</string>
     <string name="preference_key_language" translatable="false">key_language</string>
     <string name="preference_key_disable_lock" translatable="false">disable_lock</string>
@@ -742,7 +741,6 @@
     <string name="default_status_3">On hold</string>
     <string name="default_status_4">Dropped</string>
     <string name="default_status_5">Plan to read</string>
-    <string name="title_site_mirror">Change site mirror</string>
     <string name="disguise_app_in_drawer">Calculator disguise</string>
     <string name="summary_disguise_app">Show NReader as a calculator in the launcher (experimental).</string>
     <string name="app_name_fake_calculator">Calculator</string>
@@ -795,10 +793,6 @@
         <item>light</item>
         <item>dark</item>
         <item>black</item>
-    </string-array>
-
-    <string-array name="site_mirrors" translatable="false">
-        <item>nhentai.net</item>
     </string-array>
 
     <string-array name="favorite_action_modes" translatable="false">

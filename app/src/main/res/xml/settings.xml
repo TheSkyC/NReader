@@ -310,14 +310,6 @@
                 android:title="@string/proxy_title"
                 android:summary="@string/proxy_summary_follow_system"
                 app:iconSpaceReserved="false" />
-            <ListPreference
-                android:defaultValue="nhentai.net"
-                android:entries="@array/site_mirrors"
-                android:entryValues="@array/site_mirrors"
-                android:key="@string/preference_key_site_mirror"
-                android:title="@string/title_site_mirror"
-                app:iconSpaceReserved="false"
-                app:isPreferenceVisible="false" />
         </PreferenceCategory>
         <PreferenceCategory
             android:key="category_settings_notifications"

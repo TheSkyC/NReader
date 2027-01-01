@@ -449,7 +449,6 @@
     <string name="default_status_3">Beklemede</string>
     <string name="default_status_4">Bırakıldı</string>
     <string name="default_status_5">Okunacak</string>
-    <string name="title_site_mirror">Yedek site seçici</string>
     <string name="disguise_app_in_drawer">Hesap makinesi görünümü</string>
     <string name="summary_disguise_app">NReader’ı uygulama listesinde hesap makinesi olarak gösterir (deneysel).</string>
     <string name="app_name_fake_calculator">Hesap Makinesi</string>

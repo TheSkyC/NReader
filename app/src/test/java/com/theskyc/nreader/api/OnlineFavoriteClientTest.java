@@ -217,14 +217,18 @@ public class OnlineFavoriteClientTest {
         assertNull(OnlineFavoriteClient.cachedState(context, 510008));
     }
 
-    @Test public void sessionFavoritesUseOfficialHostWhenMirrorIsConfigured() throws Exception {
-        context.getSharedPreferences("Settings", 0).edit()
-            .putString(context.getString(R.string.preference_key_site_mirror), "mirror.example").commit();
-        Global.initFromShared(context);
-        assertTrue(AuthSessionStore.replace(context,
-            AuthSessionStore.tokenCookies("fixture-access", "fixture-refresh"), null));
+    @Test public void restoredMirrorPreferenceCannotRouteFavoritesOrGalleryRequests() throws Exception {
         OkHttpClient previous = Global.client;
         try {
+            assertTrue(context.getSharedPreferences("Settings", 0).edit()
+                .putString("site_mirror", "mirror.example").commit());
+            Global.initFromShared(context);
+            InspectorV3 browse = InspectorV3.savedHomeInspector(context, 1, null);
+            InspectorV3 detail = InspectorV3.galleryInspector(context, 512, null);
+            assertEquals("https://nhentai.net/api/v2/galleries?page=1", browse.getUrl());
+            assertEquals("https://nhentai.net/api/v2/galleries/512?include=related,favorite", detail.getUrl());
+            assertTrue(AuthSessionStore.replace(context,
+                AuthSessionStore.tokenCookies("fixture-access", "fixture-refresh"), null));
             OkHttpClient fake = client(chain -> {
                 assertEquals("nhentai.net", chain.request().url().host());
                 assertEquals("User fixture-access", chain.request().header("Authorization"));
@@ -245,7 +249,7 @@ public class OnlineFavoriteClientTest {
             Global.client = previous;
             AuthSessionStore.clear(context);
             context.getSharedPreferences("Settings", 0).edit()
-                .remove(context.getString(R.string.preference_key_site_mirror)).commit();
+                .remove("site_mirror").commit();
             Global.initFromShared(context);
         }
     }

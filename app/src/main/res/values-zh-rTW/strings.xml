@@ -575,7 +575,6 @@
     <string name="default_status_3">暫停閱讀</string>
     <string name="default_status_4">已放棄</string>
     <string name="default_status_5">計畫閱讀</string>
-    <string name="title_site_mirror">切換網站鏡像</string>
     <string name="disguise_app_in_drawer">偽裝成計算機</string>
     <string name="summary_disguise_app">在應用程式列表中將 NReader 顯示為計算機（實驗性）。</string>
     <string name="app_name_fake_calculator">計算機</string>

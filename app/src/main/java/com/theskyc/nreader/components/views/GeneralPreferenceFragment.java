@@ -85,7 +85,6 @@ import com.theskyc.nreader.settings.TagDisplayMode;
 import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
-import com.theskyc.nreader.utility.Utility;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -906,18 +905,6 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
                 return true;
             });
             updateSnapshotAvailability(restore);
-        }
-
-        {
-            ListPreference mirror = Objects.requireNonNull(findPreference(getString(R.string.preference_key_site_mirror)));
-            mirror.setSummary(
-                act.getSharedPreferences("Settings", Context.MODE_PRIVATE)
-                    .getString(getString(R.string.preference_key_site_mirror), Utility.ORIGINAL_URL)
-            );
-            mirror.setOnPreferenceChangeListener((preference, newValue) -> {
-                preference.setSummary(newValue.toString());
-                return true;
-            });
         }
     }
 

@@ -10,6 +10,11 @@ requests, and the informational API specification check. It does not control
 external applications or guarantee a common route for every Android networking
 component.
 
+Gallery browsing, reading, and account requests use the official
+`nhentai.net` source. Upgrades and restored settings ignore the former
+`site_mirror` value. The API settings still show the official source, and
+proxy settings control the route to it.
+
 Each new OkHttp client captures the current proxy configuration. New requests
 use the selected route; requests already in progress may finish using the route
 they started with. Switching the setting is not an immediate cancellation or a

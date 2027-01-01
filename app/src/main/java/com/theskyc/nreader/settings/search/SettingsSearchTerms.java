@@ -202,8 +202,6 @@ final class SettingsSearchTerms {
         // Network and API
         Map.entry(R.string.proxy_title, List.of(
             "proxy", "http proxy", "代理", "プロキシ", "代理服务器", "代理伺服器", "プロキシサーバー")),
-        Map.entry(R.string.title_site_mirror, List.of(
-            "alternate domain", "site domain", "域名", "網域", "备用站点", "備用網站", "ミラーサイト")),
         Map.entry(R.string.api_management_title, List.of("api settings", "API 接口", "API 介面")),
         Map.entry(R.string.api_baseline_title, List.of("api spec")),
         Map.entry(R.string.api_policy_title, List.of("api policy", "API 规则", "API 規則", "API ポリシー")),

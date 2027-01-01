@@ -449,7 +449,6 @@
     <string name="default_status_3">Pausiert</string>
     <string name="default_status_4">Aufgegeben</string>
     <string name="default_status_5">Zum Lesen vorgemerkt</string>
-    <string name="title_site_mirror">Mirrorseite ändern</string>
     <string name="disguise_app_in_drawer">Tarnung als Taschenrechner</string>
     <string name="summary_disguise_app">NReader im App-Menü als Taschenrechner anzeigen (experimentell).</string>
     <string name="app_name_fake_calculator">Rechner</string>

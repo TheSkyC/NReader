@@ -1,6 +1,7 @@
 package com.theskyc.nreader.api;
 
 import android.app.Application;
+import android.os.Parcel;
 
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.components.GenericGallery;
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -54,6 +56,20 @@ public class InspectorResultTest {
         assertFalse(InspectorV3.isCacheableListRequest(ApiRequestType.RANDOM));
         assertFalse(InspectorV3.isCacheableListRequest(ApiRequestType.RANDOM_FAVORITE));
         assertFalse(InspectorV3.isCacheableListRequest(null));
+    }
+
+    @Test public void restoredInspectorBuildsItsUrlFromCurrentSourceAndParameters() {
+        InspectorV3 original = InspectorV3.savedHomeInspector(RuntimeEnvironment.getApplication(), 2, null);
+        ReflectionHelpers.setField(original, "url", "https://mirror.example/api/v2/galleries?page=4");
+        Parcel parcel = Parcel.obtain();
+        try {
+            original.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            InspectorV3 restored = InspectorV3.CREATOR.createFromParcel(parcel);
+            assertEquals("https://nhentai.net/api/v2/galleries?page=2", restored.getUrl());
+        } finally {
+            parcel.recycle();
+        }
     }
 
     @Test public void emptySubmittedSearchUsesBrowseAndPreservesItsSearchIdentity() {

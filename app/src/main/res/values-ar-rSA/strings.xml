@@ -449,7 +449,6 @@
     <string name="default_status_3">توقّف مؤقتًا</string>
     <string name="default_status_4">مُتروك</string>
     <string name="default_status_5">مُخطَّط لقراءته</string>
-    <string name="title_site_mirror">غيِّر مرآة الموقع</string>
     <string name="disguise_app_in_drawer">التمويه كآلة حاسبة</string>
     <string name="summary_disguise_app">إظهار NReader كتطبيق آلة حاسبة في مشغّل التطبيقات (تجريبي).</string>
     <string name="app_name_fake_calculator">آلة حاسبة</string>
