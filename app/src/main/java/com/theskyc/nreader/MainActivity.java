@@ -50,7 +50,9 @@ import androidx.core.os.BundleCompat;
 import androidx.core.os.LocaleListCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -307,6 +309,12 @@ public class MainActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            @Override
+            public void onResume(@NonNull LifecycleOwner owner) {
+                accountRecoveryObserver.run();
+            }
+        });
         lastImagePolicy = Global.getDownloadPolicy();
         TagRuleEdits.changes().observe(this, ignored -> refreshTagRules());
         setContentView(R.layout.activity_main);
@@ -1698,12 +1706,14 @@ public class MainActivity extends BaseActivity
     }
 
     private void showExpiredAccountNoticeIfNeeded() {
-        boolean expired = modeType == ModeType.NORMAL && Login.isAccountTagEnabled()
-            && !Login.wantsAccountTag() && AuthSessionStore.hasStoredSession(this)
-            && AuthSessionStore.identity(this) == null;
-        if (expired) {
-            showAccountNotice("expired-account-session", R.string.online_blacklist_session_expired,
-                R.string.account_sign_in, view -> openAccountSignIn());
+        boolean expired = AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null;
+        if (expired && (modeType == ModeType.NORMAL || modeType == ModeType.FAVORITE)) {
+            boolean blacklistUnavailable = modeType == ModeType.NORMAL && Login.isAccountTagEnabled()
+                && !Login.wantsAccountTag();
+            showAccountNotice("expired-account-session", blacklistUnavailable
+                    ? R.string.online_blacklist_session_expired : R.string.account_session_expired,
+                blacklistUnavailable ? R.string.account_sign_in : R.string.accounts_reauthenticate,
+                view -> openAccountSignIn());
         } else {
             hideAccountNotice("expired-account-session");
         }
@@ -1790,13 +1800,6 @@ public class MainActivity extends BaseActivity
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
-
-    @Override
-    protected void onPostResume() {
-        super.onPostResume();
-        AccountReauthCoordinator.maybeLaunch(this);
-    }
-
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {

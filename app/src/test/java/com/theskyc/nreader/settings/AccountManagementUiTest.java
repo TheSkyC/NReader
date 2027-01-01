@@ -164,6 +164,42 @@ public class AccountManagementUiTest {
         }
     }
 
+    @Test
+    @Config(sdk = {28, 33}, application = Application.class)
+    public void homeResumesWithAnExpiredAccountWithoutAnIdentityChange() throws Exception {
+        repository.putAndSelect(passwordAccount("home-recovery", true), repository.identityGeneration());
+        okhttp3.OkHttpClient previous = Global.client;
+        Global.client = new okhttp3.OkHttpClient.Builder().addInterceptor(chain ->
+            new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(503).message("fixture").body(okhttp3.ResponseBody.create("{}", null)).build()).build();
+        Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean originalFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        okhttp3.OkHttpClient fixture = Global.client;
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity activity = controller.get();
+                View notice = activity.findViewById(R.id.account_notice_slot);
+                assertEquals(View.VISIBLE, notice.getVisibility());
+                assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+                application.getSharedPreferences("Settings", 0).edit()
+                    .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), true).commit();
+                controller.pause().resume();
+                Intent recovery = Shadows.shadowOf(activity).getNextStartedActivity();
+                assertNotNull(recovery);
+                assertEquals("home-recovery", recovery.getStringExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID));
+                assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+            }
+        } finally {
+            firstTime.setBoolean(null, originalFirstTime);
+            fixture.dispatcher().cancelAll();
+            Global.client = previous;
+            Login.updateUser(null);
+        }
+    }
+
     @Test public void commentDraftsFollowAccountAndRemovalDoesNotSelectAnotherAccount() throws Exception {
         repository.putAndSelect(passwordAccount("first", false), repository.identityGeneration());
         repository.putAccount(passwordAccount("second", false), repository.identityGeneration(), false);
