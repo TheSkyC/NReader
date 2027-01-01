@@ -222,8 +222,9 @@ final class BlockingRuleDialogs {
                     } catch (RuntimeException exception) {
                         LogUtility.w("Unable to find tags for a blocking rule", exception);
                         activity.runOnUiThread(() -> {
-                            if (picker.isShowing() && token == generation)
-                            status.setText(R.string.blocking_rules_tag_search_failed);
+                            if (picker.isShowing() && token == generation) {
+                                status.setText(R.string.blocking_rules_tag_search_failed);
+                            }
                         });
                     }
                 });
