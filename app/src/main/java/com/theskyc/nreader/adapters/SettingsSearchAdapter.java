@@ -64,13 +64,15 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
     }
 
     private static final class HistorySection {
-        private final Section section;
+        private static final HistorySection PINNED = new HistorySection(null, List.of(), false, false, false);
+
+        @Nullable private final Section section;
         private final List<String> queries;
         private final boolean expanded;
         private final boolean clearExpanded;
         private final boolean allRecentPinned;
 
-        private HistorySection(Section section, List<String> queries, boolean expanded, boolean clearExpanded,
+        private HistorySection(@Nullable Section section, List<String> queries, boolean expanded, boolean clearExpanded,
                                boolean allRecentPinned) {
             this.section = section;
             this.queries = List.copyOf(queries);
@@ -167,7 +169,7 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
                 new HistorySection(Section.QUERIES, queries, expanded, clearSection == Section.QUERIES, false)));
         }
         if (!pinned.isEmpty()) {
-            rows.add(heading(R.string.settings_search_pinned));
+            rows.add(new Row(null, R.string.settings_search_pinned, true, true, null, null, null, HistorySection.PINNED));
             append(rows, pinned, null);
         }
         if (hasRecent) {
@@ -273,16 +275,8 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
         }
 
         void bind(int heading, HistorySection section) {
-            boolean recent = section.section == Section.RECENT;
             title.setText(heading);
-            clear.setOnClickListener(button -> historyActions.clear(button, section.section, section.clearExpanded));
-            clear.setText(section.clearExpanded ? itemView.getResources().getText(R.string.settings_search_delete_all) : "");
-            clear.setIconPadding(section.clearExpanded ? Math.round(8 * itemView.getResources().getDisplayMetrics().density) : 0);
-            int manageLabel = recent ? R.string.settings_search_manage_recent : R.string.settings_search_manage_history;
-            int deleteLabel = recent ? R.string.settings_search_delete_all_recent : R.string.settings_search_delete_all_description;
-            CharSequence clearLabel = itemView.getResources().getText(section.clearExpanded ? deleteLabel : manageLabel);
-            clear.setContentDescription(clearLabel);
-            TooltipCompat.setTooltipText(clear, section.clearExpanded ? null : clearLabel);
+            bindClear(section.section, section.clearExpanded);
             allRecentPinned.setVisibility(section.allRecentPinned ? View.VISIBLE : View.GONE);
             chips.setVisibility(section.queries.isEmpty() ? View.GONE : View.VISIBLE);
             chips.setExpanded(section.expanded);
@@ -303,6 +297,24 @@ public final class SettingsSearchAdapter extends ListAdapter<SettingsSearchAdapt
                 chips.addView(chip);
             }
             chips.addView(overflow);
+        }
+
+        private void bindClear(@Nullable Section section, boolean expanded) {
+            clear.setVisibility(section == null ? View.GONE : View.VISIBLE);
+            if (section == null) {
+                clear.setOnClickListener(null);
+                TooltipCompat.setTooltipText(clear, null);
+                return;
+            }
+            boolean recent = section == Section.RECENT;
+            clear.setOnClickListener(button -> historyActions.clear(button, section, expanded));
+            clear.setText(expanded ? itemView.getResources().getText(R.string.settings_search_delete_all) : "");
+            clear.setIconPadding(expanded ? Math.round(8 * itemView.getResources().getDisplayMetrics().density) : 0);
+            int manageLabel = recent ? R.string.settings_search_manage_recent : R.string.settings_search_manage_history;
+            int deleteLabel = recent ? R.string.settings_search_delete_all_recent : R.string.settings_search_delete_all_description;
+            CharSequence clearLabel = itemView.getResources().getText(expanded ? deleteLabel : manageLabel);
+            clear.setContentDescription(clearLabel);
+            TooltipCompat.setTooltipText(clear, expanded ? null : clearLabel);
         }
     }
 

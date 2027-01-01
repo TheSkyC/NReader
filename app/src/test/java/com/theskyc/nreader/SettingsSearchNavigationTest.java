@@ -135,7 +135,15 @@ public class SettingsSearchNavigationTest {
             layoutPreferences(results);
             TextView clear = historyClearButton(results, 0);
             TextView clearRecent = historyClearButton(results, 3);
+            View pinnedHeading = results.findViewHolderForAdapterPosition(1).itemView;
+            TextView pinnedTitle = pinnedHeading.findViewById(R.id.settings_history_title);
+            assertEquals(activity.getString(R.string.settings_search_pinned), pinnedTitle.getText().toString());
+            assertEquals(View.GONE, historyClearButton(results, 1).getVisibility());
             View recentHeading = results.findViewHolderForAdapterPosition(3).itemView;
+            TextView recentTitle = recentHeading.findViewById(R.id.settings_history_title);
+            assertEquals(recentTitle.getTextSize(), pinnedTitle.getTextSize(), 0f);
+            assertEquals(recentTitle.getCurrentTextColor(), pinnedTitle.getCurrentTextColor());
+            assertEquals(recentTitle.getPaddingStart(), pinnedTitle.getPaddingStart());
             assertEquals(View.VISIBLE, recentHeading.findViewById(R.id.settings_history_all_recent_pinned).getVisibility());
             assertEquals("", clear.getText().toString());
             assertTrue(clear.performClick());
