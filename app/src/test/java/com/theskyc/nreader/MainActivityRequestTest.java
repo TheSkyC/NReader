@@ -1672,8 +1672,14 @@ public class MainActivityRequestTest {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.yield();
                 }
-                android.view.View content = activity.findViewById(R.id.account_notice_slot);
+                assertEquals(android.view.View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
+                android.view.View content = activity.findViewById(R.id.account_recovery_indicator);
                 assertEquals(android.view.View.VISIBLE, content.getVisibility());
+                android.view.View panel = content.findViewById(R.id.account_recovery_panel);
+                assertEquals(android.view.View.GONE, panel.getVisibility());
+                assertTrue(content.findViewById(R.id.account_recovery_pill).performClick());
+                assertEquals(android.view.View.VISIBLE, panel.getVisibility());
+                assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
                 android.widget.TextView message = FeedbackTestSupport.findText(content,
                     activity.getString(R.string.online_blacklist_session_expired));
                 android.widget.Button action = FeedbackTestSupport.findButton(content,

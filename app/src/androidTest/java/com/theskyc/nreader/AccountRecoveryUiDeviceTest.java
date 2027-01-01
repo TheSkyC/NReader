@@ -13,6 +13,7 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -84,16 +85,39 @@ public class AccountRecoveryUiDeviceTest {
             activity = (MainActivity) instrumentation.startActivitySync(new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             MainActivity currentActivity = activity;
-            View notice = activity.findViewById(R.id.account_notice_slot);
+            View indicator = activity.findViewById(R.id.account_recovery_indicator);
+            View pill = indicator.findViewById(R.id.account_recovery_pill);
+            View panel = indicator.findViewById(R.id.account_recovery_panel);
+            View list = activity.findViewById(R.id.refresher);
             await(instrumentation, () -> AccountReauthCoordinator.isRunning(accountId));
             Object initialAttempt = prepareOfflineWidget(instrumentation);
             instrumentation.runOnMainSync(() -> {
                 assertFalse(AccountReauthCoordinator.isVerificationShowing());
-                if (!AccountReauthCoordinator.showEntry(accountId)) assertEquals(View.GONE, notice.getVisibility());
+                if (!AccountReauthCoordinator.showEntry(accountId)) assertEquals(View.GONE, indicator.getVisibility());
             });
-            await(instrumentation, () -> notice.getVisibility() == View.VISIBLE);
-            instrumentation.runOnMainSync(() -> click(notice, R.string.account_verify_title));
+            await(instrumentation, () -> indicator.isShown() && pill.getWidth() > 0);
+            int listTop = list.getTop();
+            int listHeight = list.getHeight();
+            assertEquals(View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
+            dragAcrossList(instrumentation, indicator, pill);
+            instrumentation.runOnMainSync(() -> {
+                assertTrue(pill.getX() < indicator.getWidth() / 2f);
+                assertEquals(View.GONE, panel.getVisibility());
+                assertFalse(AccountReauthCoordinator.isVerificationShowing());
+                assertEquals(listTop, list.getTop());
+                assertEquals(listHeight, list.getHeight());
+                assertTrue(pill.performClick());
+                assertEquals(View.VISIBLE, panel.getVisibility());
+                assertFalse(AccountReauthCoordinator.isVerificationShowing());
+            });
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            await(instrumentation, () -> panel.getVisibility() == View.GONE);
+            instrumentation.runOnMainSync(() -> {
+                assertTrue(pill.performClick());
+                click(panel, R.string.account_verify_title);
+            });
             await(instrumentation, AccountReauthCoordinator::isVerificationShowing);
+            assertEquals(initialAttempt, field(AccountReauthCoordinator.class, "active").get(null));
 
             int orientation = activity.getResources().getConfiguration().orientation;
             int rotated = orientation == Configuration.ORIENTATION_PORTRAIT
@@ -105,8 +129,12 @@ public class AccountRecoveryUiDeviceTest {
 
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             await(instrumentation, () -> !AccountReauthCoordinator.isRunning(accountId)
-                && notice.getVisibility() == View.VISIBLE);
-            instrumentation.runOnMainSync(() -> click(notice, R.string.accounts_reauthenticate));
+                && indicator.isShown());
+            instrumentation.runOnMainSync(() -> {
+                assertTrue(pill.getX() < indicator.getWidth() / 2f);
+                assertTrue(pill.performClick());
+                click(panel, R.string.accounts_reauthenticate);
+            });
             await(instrumentation, () -> AccountReauthCoordinator.isRunning(accountId));
             Object retry = prepareOfflineWidget(instrumentation);
             assertNotSame(initialAttempt, retry);
@@ -127,7 +155,7 @@ public class AccountRecoveryUiDeviceTest {
                     currentActivity.runOnUiThread(() -> invoke(finish, retry, generation, host))));
             View content = activity.findViewById(android.R.id.content);
             await(instrumentation, () -> countVisibleText(content, context.getText(R.string.account_auto_signed_in)) == 1
-                && !AccountReauthCoordinator.isVerificationShowing() && notice.getVisibility() == View.GONE);
+                && !AccountReauthCoordinator.isVerificationShowing() && indicator.getVisibility() == View.GONE);
             await(instrumentation, () -> countVisibleText(content, context.getText(R.string.account_auto_signed_in)) == 0);
             assertEquals(accountId, AuthSessionStore.identity(context));
         } finally {
@@ -137,6 +165,28 @@ public class AccountRecoveryUiDeviceTest {
             firstTime.setBoolean(null, previousFirstTime);
             Global.client = previous;
             repository.remove(accountId);
+        }
+    }
+
+    private static void dragAcrossList(Instrumentation instrumentation, View indicator, View pill) {
+        int[] position = new int[2];
+        instrumentation.runOnMainSync(() -> pill.getLocationOnScreen(position));
+        float startX = position[0] + pill.getWidth() / 2f;
+        float startY = position[1] + pill.getHeight() / 2f;
+        float endX = startX - indicator.getWidth() * 0.8f;
+        float endY = startY - indicator.getHeight() * 0.2f;
+        long down = SystemClock.uptimeMillis();
+        sendPointer(instrumentation, down, MotionEvent.ACTION_DOWN, startX, startY);
+        sendPointer(instrumentation, down, MotionEvent.ACTION_MOVE, endX, endY);
+        sendPointer(instrumentation, down, MotionEvent.ACTION_UP, endX, endY);
+    }
+
+    private static void sendPointer(Instrumentation instrumentation, long down, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        try {
+            instrumentation.sendPointerSync(event);
+        } finally {
+            event.recycle();
         }
     }
 

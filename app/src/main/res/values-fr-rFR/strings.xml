@@ -72,6 +72,8 @@
     <string name="auto_reauthenticate_title">Rétablir automatiquement la connexion</string>
     <string name="auto_reauthenticate_summary">Rétablit les sessions expirées avec votre mot de passe enregistré. Une vérification peut être nécessaire.</string>
     <string name="account_restoring_sign_in">Rétablissement de la connexion…</string>
+    <string name="account_recovery_status">Rétablissement de la connexion</string>
+    <string name="account_recovery_verification_required">La vérification Cloudflare est requise.</string>
     <string name="account_auto_signed_in">Reconnexion automatique réussie</string>
     <string name="gallery_loading_details">Chargement des détails de la galerie</string>
     <string name="setting_on_ignore_tags">Le filtre de langue et les filtres de compte activés restent en vigueur.</string>

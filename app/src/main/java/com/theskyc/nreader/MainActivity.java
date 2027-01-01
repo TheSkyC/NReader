@@ -96,6 +96,7 @@ import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.GlideX;
+import com.theskyc.nreader.components.views.AccountRecoveryIndicator;
 import com.theskyc.nreader.components.views.CacheStatusIndicator;
 import com.theskyc.nreader.components.views.DrawerSwipeListener;
 import com.theskyc.nreader.components.views.DrawerVersionFooter;
@@ -212,6 +213,7 @@ public class MainActivity extends BaseActivity
     //views
     public MenuItem onlineFavoriteManager;
     private CacheStatusIndicator cachedContentIndicator;
+    private AccountRecoveryIndicator accountRecoveryIndicator;
     @Nullable private CachedContentStatus cachedContentStatus;
     private InspectorV3 inspector = null;
     private NavigationView navigationView;
@@ -303,6 +305,9 @@ public class MainActivity extends BaseActivity
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN && accountRecoveryIndicator != null) {
+            accountRecoveryIndicator.dismissOnOutsideTouch(event.getRawX(), event.getRawY());
+        }
         if (cachedContentIndicator != null) {
             if (action == MotionEvent.ACTION_DOWN) cachedContentIndicator.setMultiTouchSequence(false);
             else if (action == MotionEvent.ACTION_POINTER_DOWN) cachedContentIndicator.setMultiTouchSequence(true);
@@ -379,6 +384,7 @@ public class MainActivity extends BaseActivity
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (accountRecoveryIndicator.collapse()) return;
                 if (modeType == ModeType.FAVORITE && favoriteSearchBar.isEditing())
                     hideFavoriteSearch();
                 else if (drawerLayout.isDrawerOpen(GravityCompat.START))
@@ -448,7 +454,7 @@ public class MainActivity extends BaseActivity
         if (recoveringAccountSearch != null && recoveringAccountSearch != inspector) {
             recoveringAccountSearch = null;
             waitingForAccountTagSync = false;
-            showExpiredAccountNoticeIfNeeded();
+            renderAccountRecovery();
         }
         if (recoveryLayoutRequest != inspector) {
             recoveryLayout = null;
@@ -497,7 +503,7 @@ public class MainActivity extends BaseActivity
                     refresher.setRefreshing(false);
                     pageSwitcher.setVisibility(View.GONE);
                     hideContentState();
-                    showExpiredAccountNoticeIfNeeded();
+                    renderAccountRecovery();
                     return;
                 }
             }
@@ -791,7 +797,7 @@ public class MainActivity extends BaseActivity
         hideError();
         if (expired) {
             recoveringAccountSearch = request;
-            showExpiredAccountNoticeIfNeeded();
+            renderAccountRecovery();
             return;
         }
         recoveringAccountSearch = null;
@@ -815,7 +821,7 @@ public class MainActivity extends BaseActivity
             waitingForAccountTagSync = false;
             recoveryLayoutRequest = null;
             recoveryLayout = null;
-            hideAccountNotice("expired-account-session");
+            renderAccountRecovery();
             return false;
         }
         if (account == null || !account.equals(AuthSessionStore.identity(this))) return true;
@@ -849,7 +855,7 @@ public class MainActivity extends BaseActivity
                 } else {
                     recoveringAccountSearch = null;
                     staleAccountSearch = null;
-                    hideAccountNotice("expired-account-session");
+                    renderAccountRecovery();
                     hideContentState();
                     recoveryLayoutRequest = resumed;
                     inspector = resumed;
@@ -956,7 +962,7 @@ public class MainActivity extends BaseActivity
                 startInspector();
             } else if (AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null) {
                 hideAccountNotice("stale-account-search");
-                showExpiredAccountNoticeIfNeeded();
+                renderAccountRecovery();
             } else {
                 showContentState(rateLimitMessage(rateLimit), R.drawable.ic_refresh, view -> {
                     if (inspector == pendingInspector && usesDefaultBrowseFilters()) startInspector();
@@ -1239,6 +1245,7 @@ public class MainActivity extends BaseActivity
         contentStateMessage = findViewById(R.id.content_state_message);
         contentStateAction = findViewById(R.id.content_state_action);
         accountNoticeSlot = findViewById(R.id.account_notice_slot);
+        accountRecoveryIndicator = findViewById(R.id.account_recovery_indicator);
         cachedContentIndicator = findViewById(R.id.cached_content_indicator);
         cachedContentIndicator.setOnStatusClickListener(view -> showCachedContentStatus());
         drawerLayout = findViewById(R.id.drawer_layout);
@@ -1791,7 +1798,7 @@ public class MainActivity extends BaseActivity
         startupUpdateHandler.post(refreshStartupUpdate);
         Login.initLogin(this);
         refreshAccountHeader();
-        showExpiredAccountNoticeIfNeeded();
+        renderAccountRecovery();
         if (idOpenedGallery != -1) {
             adapter.updateColor(idOpenedGallery);
             idOpenedGallery = -1;
@@ -1821,35 +1828,43 @@ public class MainActivity extends BaseActivity
     }
 
     @Override protected void onAccountRecoveryChanged() {
-        showExpiredAccountNoticeIfNeeded();
+        renderAccountRecovery();
     }
 
-    private void showExpiredAccountNoticeIfNeeded() {
+    private void renderAccountRecovery() {
+        if (accountRecoveryIndicator == null) return;
         boolean expired = AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null;
-        if (expired && (usesDefaultBrowseFilters() || modeType == ModeType.FAVORITE
+        if (!expired || !(usesDefaultBrowseFilters() || modeType == ModeType.FAVORITE
             || (inspector != null && recoveringAccountSearch == inspector))) {
-            AccountVault.Account account = AccountRuntime.activeAccount();
-            String accountId = account == null ? null : account.id;
-            boolean running = AccountReauthCoordinator.isRunning(accountId);
-            if (running && (!AccountReauthCoordinator.showEntry(accountId)
-                || AccountReauthCoordinator.isVerificationShowing())) {
-                hideAccountNotice("expired-account-session");
-                return;
-            }
-            boolean blacklistUnavailable = modeType == ModeType.NORMAL && Login.isAccountTagEnabled()
-                && !Login.wantsAccountTag()
-                && AccountReauthCoordinator.status(accountId) == R.string.account_session_expired;
-            showAccountNotice("expired-account-session", blacklistUnavailable
-                    ? getString(R.string.online_blacklist_session_expired)
-                    : AccountReauthCoordinator.statusText(this, accountId),
-                running ? R.string.account_verify_title
-                    : blacklistUnavailable ? R.string.account_sign_in : R.string.accounts_reauthenticate,
-                view -> {
-                    if (!AccountReauthCoordinator.open(this)) openAccountSignIn();
-                });
-        } else {
-            hideAccountNotice("expired-account-session");
+            accountRecoveryIndicator.hide();
+            return;
         }
+        AccountVault.Account account = AccountRuntime.activeAccount();
+        String accountId = account == null ? null : account.id;
+        boolean running = AccountReauthCoordinator.isRunning(accountId);
+        if (running && (!AccountReauthCoordinator.showEntry(accountId)
+            || AccountReauthCoordinator.isVerificationShowing())) {
+            accountRecoveryIndicator.hide();
+            return;
+        }
+        int status = AccountReauthCoordinator.status(accountId);
+        if (running) {
+            boolean canVerify = AccountReauthCoordinator.canOpenVerification(accountId);
+            boolean verifying = status == R.string.account_verify_title;
+            accountRecoveryIndicator.show(
+                getString(verifying ? R.string.account_recovery_verification_required : status),
+                !verifying && !canVerify, canVerify ? R.string.account_verify_title : 0,
+                () -> AccountReauthCoordinator.open(this));
+            return;
+        }
+        boolean blacklistUnavailable = status == R.string.account_session_expired && modeType == ModeType.NORMAL
+            && Login.isAccountTagEnabled() && !Login.wantsAccountTag();
+        int action = AccountReauthCoordinator.isRetryDelayed(accountId) ? 0
+            : blacklistUnavailable ? R.string.account_sign_in : R.string.accounts_reauthenticate;
+        accountRecoveryIndicator.show(blacklistUnavailable ? getString(R.string.online_blacklist_session_expired)
+                : AccountReauthCoordinator.statusText(this, accountId), false, action, () -> {
+            if (!AccountReauthCoordinator.open(this)) openAccountSignIn();
+        });
     }
 
     private void openAccountSignIn() {
@@ -2459,7 +2474,7 @@ public class MainActivity extends BaseActivity
         public void onEnd() {
             runOnUiThread(() -> {
                 refresher.setRefreshing(false);
-                showExpiredAccountNoticeIfNeeded();
+                renderAccountRecovery();
             });
             inspecting = false;
         }

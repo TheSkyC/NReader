@@ -112,6 +112,8 @@
             app:tint="@android:color/white" />
     </com.theskyc.nreader.components.views.CacheStatusIndicator>
 
+    <include layout="@layout/account_recovery_indicator" />
+
     <FrameLayout
         android:id="@+id/feedback_host_slot"
         android:layout_width="0dp"

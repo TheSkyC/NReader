@@ -72,6 +72,8 @@
     <string name="auto_reauthenticate_title">Автоматично відновлювати вхід</string>
     <string name="auto_reauthenticate_summary">Відновлює прострочені сеанси за збереженим паролем. Може знадобитися перевірка.</string>
     <string name="account_restoring_sign_in">Відновлення входу…</string>
+    <string name="account_recovery_status">Відновлення входу</string>
+    <string name="account_recovery_verification_required">Потрібна перевірка Cloudflare.</string>
     <string name="account_auto_signed_in">Повторний вхід виконано автоматично</string>
     <string name="gallery_loading_details">Завантаження відомостей про галерею</string>
     <string name="setting_on_ignore_tags">Фільтр мови й увімкнені фільтри облікового запису діють далі.</string>

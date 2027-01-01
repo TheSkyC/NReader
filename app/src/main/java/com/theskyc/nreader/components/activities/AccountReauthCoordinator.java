@@ -297,7 +297,15 @@ public final class AccountReauthCoordinator {
         if (active != attempt) return;
         long now = SystemClock.elapsedRealtime();
         long retryAt = now + Math.min(delay, Long.MAX_VALUE - now);
-        if (attempt.target.matches()) retryGate = new RetryGate(attempt.target, message, retryAt, rateLimited);
+        if (attempt.target.matches()) {
+            RetryGate gate = new RetryGate(attempt.target, message, retryAt, rateLimited);
+            retryGate = gate;
+            if (rateLimited) {
+                main.postDelayed(() -> {
+                    if (retryGate == gate) notifyHost();
+                }, retryAt - now);
+            }
+        }
         end(attempt);
         notifyHost();
     }
@@ -376,6 +384,15 @@ public final class AccountReauthCoordinator {
 
     public static boolean isVerificationShowing() {
         return verification != null && verification.isShowing();
+    }
+
+    public static boolean canOpenVerification(@Nullable String accountId) {
+        return verification != null && isRunning(accountId) && !active.signingIn;
+    }
+
+    public static boolean isRetryDelayed(@Nullable String accountId) {
+        return status(accountId) == R.string.api_rate_limited && retryGate.rateLimited
+            && SystemClock.elapsedRealtime() < retryGate.retryAt;
     }
 
     public static int status(@Nullable String accountId) {

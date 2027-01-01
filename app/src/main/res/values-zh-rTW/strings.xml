@@ -73,6 +73,8 @@
     <string name="auto_reauthenticate_title">自動恢復登入</string>
     <string name="auto_reauthenticate_summary">登入逾期後，使用已儲存的密碼恢復登入。可能需要驗證。</string>
     <string name="account_restoring_sign_in">正在恢復登入…</string>
+    <string name="account_recovery_status">登入復原</string>
+    <string name="account_recovery_verification_required">需要完成 Cloudflare 驗證。</string>
     <string name="account_auto_signed_in">已自動重新登入</string>
     <string name="comment_choose_account">登入後發表留言</string>
     <string name="comment_as">留言帳號：%1$s</string>

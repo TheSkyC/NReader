@@ -195,8 +195,9 @@ public class AccountManagementUiTest {
             database.getWritableDatabase();
             try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
                 MainActivity activity = controller.get();
-                View notice = activity.findViewById(R.id.account_notice_slot);
-                assertEquals(View.VISIBLE, notice.getVisibility());
+                View indicator = activity.findViewById(R.id.account_recovery_indicator);
+                assertEquals(View.VISIBLE, indicator.getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
                 assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
                 controller.pause();
                 application.getSharedPreferences("Settings", 0).edit().remove(recoveryKey).commit();
@@ -204,11 +205,11 @@ public class AccountManagementUiTest {
                 controller.resume();
                 assertTrue(AccountReauthCoordinator.isRunning("home-recovery"));
                 assertTrue(preparing.await(5, TimeUnit.SECONDS));
-                assertEquals(View.GONE, notice.getVisibility());
+                assertEquals(View.GONE, indicator.getVisibility());
                 assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
                 application.getSharedPreferences("Settings", 0).edit().putBoolean(recoveryKey, false).commit();
                 assertFalse(AccountReauthCoordinator.isRunning("home-recovery"));
-                assertEquals(View.VISIBLE, notice.getVisibility());
+                assertEquals(View.VISIBLE, indicator.getVisibility());
             }
         } finally {
             firstTime.setBoolean(null, originalFirstTime);
@@ -291,7 +292,7 @@ public class AccountManagementUiTest {
 
                 assertTrue(repository.reject(accountId, repository.identityGeneration()));
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
-                assertEquals(View.VISIBLE, activity.findViewById(R.id.account_notice_slot).getVisibility());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.account_recovery_indicator).getVisibility());
                 assertEquals(2, ((InspectorV3) currentInspector.get(activity)).getPage());
                 assertEquals(1, pageRequests.size());
 
@@ -308,7 +309,7 @@ public class AccountManagementUiTest {
                 String resumedQuery = scopedSearch ? "2:fixture -tag:\"recovery tag\"" : "2:fixture";
                 assertEquals(java.util.Arrays.asList("2:fixture", resumedQuery), pageRequests);
                 if (scopedSearch) assertEquals(1, blacklistRequests.get());
-                assertEquals(View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
+                assertEquals(View.GONE, activity.findViewById(R.id.account_recovery_indicator).getVisibility());
             }
         } finally {
             firstTime.setBoolean(null, originalFirstTime);

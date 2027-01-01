@@ -72,6 +72,8 @@
     <string name="auto_reauthenticate_title">Restaurar login automaticamente</string>
     <string name="auto_reauthenticate_summary">Restaura sessões expiradas com a senha salva. Pode ser necessário concluir uma verificação.</string>
     <string name="account_restoring_sign_in">Restaurando a sessão…</string>
+    <string name="account_recovery_status">Recuperação da sessão</string>
+    <string name="account_recovery_verification_required">É necessário concluir a verificação do Cloudflare.</string>
     <string name="account_auto_signed_in">Login efetuado novamente de forma automática</string>
     <string name="gallery_loading_details">Carregando detalhes da galeria</string>
     <string name="setting_on_ignore_tags">O filtro de idioma e os filtros ativos da conta continuam valendo.</string>

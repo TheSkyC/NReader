@@ -72,6 +72,8 @@
     <string name="auto_reauthenticate_title">Ripristina automaticamente l’accesso</string>
     <string name="auto_reauthenticate_summary">Ripristina le sessioni scadute con la password salvata. Potrebbe essere necessaria una verifica.</string>
     <string name="account_restoring_sign_in">Ripristino dell’accesso…</string>
+    <string name="account_recovery_status">Ripristino dell’accesso</string>
+    <string name="account_recovery_verification_required">È necessaria la verifica di Cloudflare.</string>
     <string name="account_auto_signed_in">Accesso eseguito di nuovo automaticamente</string>
     <string name="gallery_loading_details">Caricamento dei dettagli della galleria</string>
     <string name="setting_on_ignore_tags">Il filtro della lingua e i filtri dell’account attivi continuano ad applicarsi.</string>

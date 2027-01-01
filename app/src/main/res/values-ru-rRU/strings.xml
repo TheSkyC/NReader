@@ -72,6 +72,8 @@
     <string name="auto_reauthenticate_title">Автоматически восстанавливать вход</string>
     <string name="auto_reauthenticate_summary">Восстанавливает истёкшие сеансы с помощью сохранённого пароля. Может потребоваться проверка.</string>
     <string name="account_restoring_sign_in">Восстановление входа…</string>
+    <string name="account_recovery_status">Восстановление входа</string>
+    <string name="account_recovery_verification_required">Требуется проверка Cloudflare.</string>
     <string name="account_auto_signed_in">Повторный вход выполнен автоматически</string>
     <string name="gallery_loading_details">Загрузка сведений о галерее</string>
     <string name="setting_on_ignore_tags">Фильтр языка и включённые фильтры аккаунта продолжают действовать.</string>
