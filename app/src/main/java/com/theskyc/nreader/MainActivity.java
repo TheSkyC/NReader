@@ -236,7 +236,7 @@ public class MainActivity extends BaseActivity
     @Nullable private TextView accountNoticeMessage;
     @Nullable private MaterialButton accountNoticeAction;
     @Nullable private String accountNoticeKey;
-    private long normalInspectorRuleRevision = -1;
+    private long browseRuleRevision = -1;
     private boolean readingTagRules;
     private Tag browsedTag;
     private InspectorV3 blacklistLoadingInspector;
@@ -259,6 +259,8 @@ public class MainActivity extends BaseActivity
     private String headerProfileIdentity;
     private long headerProfileGeneration = -1;
     private long favoriteInspectorGeneration = -1;
+    private long favoriteRuleRevision = -1;
+    private long favoriteAccountRuleRevision = -1;
     private boolean showingCachedFavoritePage;
     private boolean showingCachedBrowsePage;
     private int cachedAppendPage = -1;
@@ -436,7 +438,7 @@ public class MainActivity extends BaseActivity
         favoriteMutationRetry = null;
         boolean normal = modeType == ModeType.NORMAL;
         boolean defaultBrowseFilters = usesDefaultBrowseFilters();
-        if (!normal && !inspector.isAccountTagScopeCurrent()) {
+        if (!defaultBrowseFilters && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -447,7 +449,7 @@ public class MainActivity extends BaseActivity
             else loadInitialOnlineTags(inspector);
         } else {
             accountTagsPendingInspector = null;
-            if (normal && normalInspectorRuleRevision != TagRuleEdits.revision()) {
+            if (defaultBrowseFilters && browseRuleRevision != TagRuleEdits.revision()) {
                 refreshTagRules();
                 return;
             }
@@ -462,9 +464,15 @@ public class MainActivity extends BaseActivity
                 if (browsedTag != previousTag) setActivityTitle();
             }
             InspectorV3 request = inspector;
-            pendingFavoriteUiRequest = modeType == ModeType.FAVORITE ? request : null;
-            long ruleRevision = normalInspectorRuleRevision;
-            if (modeType == ModeType.FAVORITE) favoriteInspectorGeneration = AuthStore.identityGeneration();
+            boolean favorite = modeType == ModeType.FAVORITE;
+            pendingFavoriteUiRequest = favorite ? request : null;
+            long ruleRevision = favorite ? TagRuleEdits.revision() : browseRuleRevision;
+            long accountRuleRevision = enabledAccountRulesRevision();
+            if (favorite) {
+                favoriteInspectorGeneration = AuthStore.identityGeneration();
+                favoriteRuleRevision = ruleRevision;
+                favoriteAccountRuleRevision = accountRuleRevision;
+            }
             if (!request.isAccountTagScopeCurrent()) {
                 if (!normal) stopStaleAccountSearch(request);
                 return;
@@ -486,8 +494,10 @@ public class MainActivity extends BaseActivity
             hideAccountNotice("tag-search-conflict");
             java.util.function.BooleanSupplier current = () -> !isFinishing() && !isDestroyed() && inspector == request
                 && request.isFavoriteIdentityCurrent() && request.isAccountTagScopeCurrent()
-                && (!defaultBrowseFilters || (!needsInitialOnlineTags() && request.usesCurrentDefaultAccountTags()))
-                && (!normal || ruleRevision == TagRuleEdits.revision());
+                && (!defaultBrowseFilters || (!needsInitialOnlineTags() && request.usesCurrentDefaultAccountTags()
+                    && ruleRevision == TagRuleEdits.revision()))
+                && (!favorite || (ruleRevision == TagRuleEdits.revision()
+                    && accountRuleRevision == enabledAccountRulesRevision()));
             request.setResultCurrent(current);
             InspectorV3.InspectorResponse delegate = request.getResponse();
             request.setDeliveryResponse(new InspectorV3.InspectorResponse() {
@@ -690,9 +700,29 @@ public class MainActivity extends BaseActivity
         return Login.wantsAccountTag() && !Login.hasCurrentOnlineTags();
     }
 
+    private static long enabledAccountRulesRevision() {
+        return Login.isAccountTagEnabled() ? Login.currentOnlineTagsRevision() : -1;
+    }
+
+    private void refreshFavoriteRules() {
+        if (inspector == null || isFinishing() || isDestroyed()
+            || favoriteInspectorGeneration != AuthStore.identityGeneration()
+            || (favoriteRuleRevision == TagRuleEdits.revision()
+                && favoriteAccountRuleRevision == enabledAccountRulesRevision())) return;
+        inspector.cancelRequest();
+        inspector = inspector.cloneInspector(this, resetDataset);
+        displayedFavoritePages.clear();
+        adapter.restartDataset(java.util.Collections.emptyList());
+        startInspector();
+    }
+
     private void refreshAccountFilter() {
         if (isFinishing() || isDestroyed() || inspector == null) return;
-        if (modeType != ModeType.NORMAL && !inspector.isAccountTagScopeCurrent()) {
+        if (modeType == ModeType.FAVORITE) {
+            refreshFavoriteRules();
+            return;
+        }
+        if (!usesDefaultBrowseFilters() && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -1361,7 +1391,7 @@ public class MainActivity extends BaseActivity
 
     private void useNormalMode() {
         acceptedAccountTagFallback = false;
-        normalInspectorRuleRevision = TagRuleEdits.revision();
+        browseRuleRevision = TagRuleEdits.revision();
         inspector = InspectorV3.basicInspector(this, 1, resetDataset);
         modeType = ModeType.NORMAL;
     }
@@ -1415,7 +1445,7 @@ public class MainActivity extends BaseActivity
             browsedTag = inspector.getTag();
             modeType = ModeType.TAG;
         } else if (type == ApiRequestType.BYALL) {
-            normalInspectorRuleRevision = TagRuleEdits.revision();
+            browseRuleRevision = TagRuleEdits.revision();
             inspector = InspectorV3.searchInspector(this, null, null, inspector.getPage(),
                 inspector.getSortType(), null, resetDataset);
             modeType = ModeType.NORMAL;
@@ -1609,16 +1639,20 @@ public class MainActivity extends BaseActivity
     private void useLiveTagMode(Tag tag, SortType sort, int page) {
         liveTagBrowse = true;
         browsedTag = tag;
+        browseRuleRevision = TagRuleEdits.revision();
         inspector = liveTagInspector(page, sort, resetDataset);
         modeType = ModeType.TAG;
     }
 
     private InspectorV3 liveTagInspector(int page, SortType sort, InspectorV3.InspectorResponse response) {
-        if (browsedTag.getId() <= 0) {
-            Tag resolved = Queries.TagTable.getTagByNameAndType(browsedTag.getName(), browsedTag.getType());
-            if (resolved != null) browsedTag = resolved;
-        }
+        browsedTag = resolveBrowseTag(browsedTag);
         return InspectorV3.tagInspector(this, browsedTag, page, sort, response);
+    }
+
+    private static Tag resolveBrowseTag(Tag tag) {
+        if (tag.getId() > 0) return tag;
+        Tag resolved = Queries.TagTable.getTagByNameAndType(tag.getName(), tag.getType());
+        return resolved == null ? tag : resolved;
     }
 
     private void updatePageSwitcher(boolean emptyPage) {
@@ -2063,24 +2097,36 @@ public class MainActivity extends BaseActivity
     }
 
     private void refreshTagRules() {
-        if (modeType != ModeType.NORMAL || readingTagRules || inspector == null || blacklistLoadingInspector != null
+        if (modeType == ModeType.FAVORITE) {
+            refreshFavoriteRules();
+            return;
+        }
+        if (!usesDefaultBrowseFilters() || readingTagRules || inspector == null || blacklistLoadingInspector != null
             || isFinishing() || isDestroyed()
             || Login.isRestoringTagData()
             || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
         long revision = TagRuleEdits.revision();
-        if (normalInspectorRuleRevision == revision) return;
+        if (browseRuleRevision == revision) return;
         readingTagRules = true;
         InspectorV3 previous = inspector;
         SortType sort = previous.getSortType();
+        Tag originalTag = modeType == ModeType.TAG ? browsedTag : null;
         long restore = Login.onlineTagsRestoreGeneration();
         TAG_RULE_READER.execute(() -> {
             InspectorV3 updated = null;
+            Tag resolvedTag = originalTag;
             try {
-                updated = InspectorV3.searchInspector(this, null, null, 1, sort, null, resetDataset);
+                if (originalTag == null) {
+                    updated = InspectorV3.searchInspector(this, null, null, 1, sort, null, resetDataset);
+                } else {
+                    resolvedTag = resolveBrowseTag(originalTag);
+                    updated = InspectorV3.tagInspector(this, resolvedTag, 1, sort, resetDataset);
+                }
             } catch (RuntimeException error) {
                 LogUtility.w("Could not refresh local tag rules", error);
             }
             InspectorV3 result = updated;
+            Tag resultTag = resolvedTag;
             runOnUiThread(() -> {
                 readingTagRules = false;
                 if (isFinishing() || isDestroyed()
@@ -2091,8 +2137,13 @@ public class MainActivity extends BaseActivity
                     return;
                 }
                 if (result != null) {
+                    previous.cancelRequest();
                     inspector = result;
-                    normalInspectorRuleRevision = revision;
+                    browseRuleRevision = revision;
+                    if (resultTag != originalTag) {
+                        browsedTag = resultTag;
+                        setActivityTitle();
+                    }
                     adapter.restartDataset(java.util.Collections.emptyList());
                     startInspector();
                 }

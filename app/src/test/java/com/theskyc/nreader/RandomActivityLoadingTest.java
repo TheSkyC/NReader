@@ -176,8 +176,9 @@ public class RandomActivityLoadingTest {
             database.getWritableDatabase();
             try (ActivityController<RandomActivity> controller = Robolectric.buildActivity(RandomActivity.class).setup()) {
                 RandomActivity activity = controller.get();
+                View shuffle = activity.findViewById(R.id.shuffle);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (RandomActivity.loadedGallery == null && System.nanoTime() < deadline) {
+                while ((!shuffle.isEnabled() || RandomActivity.loadedGallery == null) && System.nanoTime() < deadline) {
                     Shadows.shadowOf(Looper.getMainLooper()).idle();
                     Thread.sleep(10);
                 }
@@ -185,7 +186,6 @@ public class RandomActivityLoadingTest {
                 assertEquals(View.GONE, activity.findViewById(R.id.random_state).getVisibility());
                 assertTrue(activity.findViewById(R.id.favorite).isEnabled());
                 assertEquals("Test gallery", ((TextView) activity.findViewById(R.id.title)).getText().toString());
-                View shuffle = activity.findViewById(R.id.shuffle);
                 shuffle.performClick();
                 deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!shuffle.isEnabled() && System.nanoTime() < deadline) {

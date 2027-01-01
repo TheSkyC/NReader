@@ -14,19 +14,22 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.widget.Toolbar;
 
-import com.theskyc.nreader.api.RandomLoader;
 import com.theskyc.nreader.api.BlockingPolicy;
+import com.theskyc.nreader.api.RandomLoader;
 import com.theskyc.nreader.api.components.Gallery;
 import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.TagRuleEdits;
 import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Favorites;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.utility.ImageDownloadUtility;
 import com.theskyc.nreader.utility.LanguageFlag;
 import com.theskyc.nreader.utility.LocalizedDateTime;
+import com.theskyc.nreader.utility.LogUtility;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import java.util.Collections;
@@ -160,6 +163,10 @@ public class RandomActivity extends GeneralActivity {
         FeedbackCenter.cancel(this, RANDOM_LOAD_ERROR_KEY);
         loadedGallery = gallery;
         long version = ++blockingVersion;
+        long deviceRevision = TagRuleEdits.revision();
+        long accountRevision = Login.currentOnlineTagsRevision();
+        long accountGeneration = AuthStore.identityGeneration();
+        boolean accountRulesEnabled = Login.isAccountTagEnabled();
         galleryVisible = false;
         setGalleryActionsEnabled(false);
         shuffle.setEnabled(false);
@@ -172,9 +179,24 @@ public class RandomActivity extends GeneralActivity {
         randomState.setVisibility(View.VISIBLE);
         invalidateOptionsMenu();
         blockingReader.execute(() -> {
-            BlockingRules.Action action = BlockingPolicy.read(true, Collections.emptySet()).actionFor(gallery);
+            BlockingRules.Action action;
+            try {
+                action = BlockingPolicy.read(true, Collections.emptySet()).actionFor(gallery);
+            } catch (RuntimeException error) {
+                LogUtility.w("Unable to apply blocking rules to the random gallery", error);
+                runOnUiThread(() -> {
+                    if (version != blockingVersion || loadedGallery != gallery || Global.isDestroyed(this)) return;
+                    loadedGallery = null;
+                    showRandomLoadFailure();
+                });
+                return;
+            }
             runOnUiThread(() -> {
-                if (version == blockingVersion && loadedGallery == gallery && !Global.isDestroyed(this)) {
+                if (version != blockingVersion || loadedGallery != gallery || Global.isDestroyed(this)) return;
+                if (deviceRevision != TagRuleEdits.revision() || accountRevision != Login.currentOnlineTagsRevision()
+                    || accountGeneration != AuthStore.identityGeneration() || accountRulesEnabled != Login.isAccountTagEnabled()) {
+                    loadGallery(gallery);
+                } else {
                     showGallery(gallery, action);
                 }
             });

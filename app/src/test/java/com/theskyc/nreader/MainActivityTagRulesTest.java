@@ -25,6 +25,7 @@ import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.SortType;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagRuleEdits;
@@ -188,6 +189,31 @@ public class MainActivityTagRulesTest {
                 assertEquals(artist.getType(), tags.get(0).getType());
                 assertEquals(TagStatus.ACCEPTED, tags.get(0).getStatus());
             }
+        }
+    }
+
+    @Test public void liveTagBrowseRefreshesWhenAnInheritedExclusionBecomesABlur() throws Exception {
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(application.getString(R.string.key_ignore_tags), false).commit();
+        Global.initFromShared(application);
+        Tag excluded = new Tag("other-rule", 50, 500_002, TagType.TAG, TagStatus.AVOIDED);
+        assertTrue(Queries.TagTable.storeRule(excluded, TagStatus.AVOIDED));
+        Intent launch = new Intent(application, MainActivity.class)
+            .setData(Uri.parse("https://nhentai.net/tag/rule-fixture/"));
+        Field request = MainActivity.class.getDeclaredField("inspector");
+        request.setAccessible(true);
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, launch).setup()) {
+            MainActivity activity = controller.get();
+            InspectorV3 initial = (InspectorV3) request.get(activity);
+            assertTrue(initial.excludesTag(excluded));
+            AtomicReference<TagRuleEdits.Result> edit = new AtomicReference<>();
+            TagRuleEdits.setBlockingTag(excluded, BlockingRules.Action.BLUR, edit::set);
+            await(() -> edit.get() != null);
+            assertEquals(TagRuleEdits.Outcome.SAVED, edit.get().outcome);
+            await(() -> requests.size() >= 2);
+            InspectorV3 refreshed = (InspectorV3) request.get(activity);
+            assertFalse(refreshed.excludesTag(excluded));
+            assertEquals(Integer.toString(tag.getId()), HttpUrl.get(refreshed.getUrl()).queryParameter("tag_id"));
         }
     }
 
