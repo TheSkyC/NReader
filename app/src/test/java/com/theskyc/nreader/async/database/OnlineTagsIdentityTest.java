@@ -82,17 +82,25 @@ public class OnlineTagsIdentityTest {
         Login.updateUser(null);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         java.util.concurrent.atomic.AtomicInteger notifications = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger syncNotifications = new java.util.concurrent.atomic.AtomicInteger();
         Runnable observer = notifications::incrementAndGet;
+        Runnable syncObserver = syncNotifications::incrementAndGet;
         try (SQLiteDatabase database = SQLiteDatabase.create(null)) {
             Queries.setDb(database);
             Queries.TagTable.createTables(database);
             Login.observeOnlineTags(observer);
+            Login.observeBlacklistSync(syncObserver);
             String identity = AuthStore.activeIdentity(context);
             Tag tag = new Tag("example", 1, 42, TagType.TAG, TagStatus.DEFAULT);
-            assertTrue(Login.replaceOnlineTags(context, identity, Login.beginOnlineTagsLoad(context, identity),
-                Collections.singletonList(tag)));
+            long load = Login.beginOnlineTagsLoad(context, identity);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(0, notifications.get());
+            assertEquals(1, syncNotifications.get());
+            assertTrue(Login.replaceOnlineTags(context, identity, load, Collections.singletonList(tag)));
+            Login.finishOnlineTagsLoad(load, true);
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertEquals(1, notifications.get());
+            assertEquals(2, syncNotifications.get());
             long operation = Login.beginOnlineTagMutation(context, identity);
             assertFalse(Login.hasCurrentOnlineTags());
             assertTrue(Queries.TagTable.getAllOnlineBlacklisted().isEmpty());
@@ -112,6 +120,7 @@ public class OnlineTagsIdentityTest {
             assertEquals(5, notifications.get());
         } finally {
             Login.removeOnlineTagsObserver(observer);
+            Login.removeBlacklistSyncObserver(syncObserver);
             Queries.setDb(null);
             AuthStore.clear(context);
             Login.updateUser(null);

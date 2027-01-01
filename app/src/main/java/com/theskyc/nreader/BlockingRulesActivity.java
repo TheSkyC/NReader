@@ -131,6 +131,7 @@ public final class BlockingRulesActivity extends GeneralActivity {
         started = true;
         AuthStore.observeIdentityChanges(accountObserver);
         Login.observeOnlineTags(accountObserver);
+        Login.observeBlacklistSync(accountObserver);
         refresh();
     }
 
@@ -138,6 +139,7 @@ public final class BlockingRulesActivity extends GeneralActivity {
         started = false;
         AuthStore.removeIdentityObserver(accountObserver);
         Login.removeOnlineTagsObserver(accountObserver);
+        Login.removeBlacklistSyncObserver(accountObserver);
         if (read != null) read.cancel(true);
         dialogs.dismiss();
         if (syncDialog != null) syncDialog.dismiss();

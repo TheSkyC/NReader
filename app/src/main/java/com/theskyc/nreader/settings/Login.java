@@ -49,6 +49,8 @@ public class Login {
     private static volatile long onlineTagsRestoreGeneration;
     private static final java.util.concurrent.CopyOnWriteArrayList<Runnable> onlineTagsObservers =
         new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final java.util.concurrent.CopyOnWriteArrayList<Runnable> blacklistSyncObservers =
+        new java.util.concurrent.CopyOnWriteArrayList<>();
     private static final Handler main = new Handler(Looper.getMainLooper());
 
     public static final class BlacklistSyncStatus {
@@ -93,6 +95,20 @@ public class Login {
 
     public static void removeOnlineTagsObserver(@NonNull Runnable observer) {
         onlineTagsObservers.remove(observer);
+    }
+
+    public static void observeBlacklistSync(@NonNull Runnable observer) {
+        blacklistSyncObservers.addIfAbsent(observer);
+    }
+
+    public static void removeBlacklistSyncObserver(@NonNull Runnable observer) {
+        blacklistSyncObservers.remove(observer);
+    }
+
+    private static void notifyBlacklistSyncChanged() {
+        main.post(() -> {
+            for (Runnable observer : blacklistSyncObservers) observer.run();
+        });
     }
 
     private static void notifyOnlineTagsChanged() {
@@ -199,7 +215,7 @@ public class Login {
         if (onlineTagsAuthGeneration < 0 || onlineTagsRestores != 0 || pendingOnlineTagOperations.containsKey(identity) || !identity.equals(AuthStore.activeIdentity(context))) return -1;
         onlineTagsRefreshInFlight = ++onlineTagsLoadSequence;
         onlineTagsRefreshFailed = false;
-        notifyOnlineTagsChanged();
+        notifyBlacklistSyncChanged();
         return onlineTagsRefreshInFlight;
     }
 
@@ -208,7 +224,7 @@ public class Login {
         if (sequence < onlineTagsMinimumSequence || sequence != onlineTagsRefreshInFlight) return;
         onlineTagsRefreshInFlight = 0;
         onlineTagsRefreshFailed = !successful && onlineTagsInstalledSequence < sequence;
-        notifyOnlineTagsChanged();
+        notifyBlacklistSyncChanged();
     }
 
     public static synchronized long currentOnlineTagsRevision() {
