@@ -5,6 +5,8 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceError;
@@ -31,6 +33,41 @@ public final class TurnstileDialog {
         void onToken(@NonNull String token, @NonNull String userAgent, @NonNull String protectionCookies);
         void onCancelled();
         void onFailure();
+        default void onInteractionRequired() { }
+    }
+
+    public static final class Verification {
+        private final AlertDialog dialog;
+        private final WebView view;
+        private final Runnable cleanup;
+        private final AtomicBoolean presented;
+        private final AtomicBoolean finished;
+
+        private Verification(AlertDialog dialog, WebView view, Runnable cleanup,
+                             AtomicBoolean presented, AtomicBoolean finished) {
+            this.dialog = dialog;
+            this.view = view;
+            this.cleanup = cleanup;
+            this.presented = presented;
+            this.finished = finished;
+        }
+
+        public boolean isShowing() {
+            return dialog.isShowing();
+        }
+
+        public void show() {
+            if (finished.get() || !presented.compareAndSet(false, true)) return;
+            detach(view);
+            view.setVisibility(View.VISIBLE);
+            dialog.show();
+        }
+
+        /** Releases the Activity's widget when the host pauses or the attempt ends. */
+        public void close() {
+            cleanup.run();
+            if (dialog.isShowing()) dialog.dismiss();
+        }
     }
 
     private TurnstileDialog() {
@@ -43,6 +80,16 @@ public final class TurnstileDialog {
 
     @NonNull
     public static Dialog show(@NonNull Context context, @NonNull String siteKey, int title, @NonNull Callback callback) {
+        return start(context, siteKey, title, null, callback).dialog;
+    }
+
+    @NonNull
+    public static Verification prepare(@NonNull Context context, @NonNull String siteKey,
+                                        @NonNull ViewGroup host, @NonNull Callback callback) {
+        return start(context, siteKey, R.string.account_verify_title, host, callback);
+    }
+
+    private static Verification start(Context context, String siteKey, int title, ViewGroup host, Callback callback) {
         WebView view = new WebView(context);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -64,17 +111,20 @@ public final class TurnstileDialog {
             }
         });
         AtomicBoolean finished = new AtomicBoolean();
+        AtomicBoolean cleaned = new AtomicBoolean();
+        AtomicBoolean presented = new AtomicBoolean();
         AtomicBoolean proxyBlocked = new AtomicBoolean();
         AtomicBoolean scriptReady = new AtomicBoolean();
+        AtomicBoolean interactionReported = new AtomicBoolean();
         Handler main = new Handler(Looper.getMainLooper());
         AlertDialog dialog = new MaterialAlertDialogBuilder(context).setTitle(title)
             .setMessage(R.string.account_verify_message).setView(view)
             .setNegativeButton(R.string.cancel, (ignored, which) -> { }).create();
         Runnable[] poll = new Runnable[1];
         poll[0] = () -> {
-            if (finished.get() || !dialog.isShowing()) return;
+            if (finished.get() || (presented.get() && !dialog.isShowing())) return;
             view.evaluateJavascript("JSON.stringify(window.__nreaderVerification || {state:'pending'})", result -> {
-                if (finished.get() || !dialog.isShowing()) return;
+                if (finished.get() || (presented.get() && !dialog.isShowing())) return;
                 JSONObject state = parseResult(result);
                 if (state != null) {
                     if (state.optBoolean("ready", false)) scriptReady.set(true);
@@ -94,7 +144,7 @@ public final class TurnstileDialog {
                             }
                         }
                         callback.onToken(value, userAgent, protection.toString());
-                        dialog.dismiss();
+                        if (dialog.isShowing()) dialog.dismiss();
                         return;
                     }
                     if ("error".equals(status)) {
@@ -103,49 +153,74 @@ public final class TurnstileDialog {
                             LogUtility.w("Account verification failed with code " + value);
                         else LogUtility.w("Account verification failed");
                         callback.onFailure();
-                        dialog.dismiss();
+                        if (dialog.isShowing()) dialog.dismiss();
                         return;
+                    }
+                    if (state.optBoolean("interactive", false) && interactionReported.compareAndSet(false, true)) {
+                        callback.onInteractionRequired();
+                        if (finished.get()) return;
                     }
                 }
                 main.postDelayed(poll[0], 500);
             });
         };
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-            + "</head><body><div id='challenge'></div><script>window.__nreaderVerification={state:'pending'};"
+            + "</head><body style='margin:0'><div id='challenge'></div>"
+            + "<script>window.__nreaderVerification={state:'pending'};"
             + "function ready(){window.__nreaderVerification.ready=true;turnstile.render('#challenge',"
-            + "{sitekey:" + JSONObject.quote(siteKey) + ",theme:'auto',callback:function(t){window.__nreaderVerification={state:'token',value:t}},"
+            + "{sitekey:" + JSONObject.quote(siteKey) + ",theme:'auto',"
+            + (host == null ? "" : "size:'compact',appearance:'interaction-only',")
+            + "'before-interactive-callback':function(){window.__nreaderVerification.interactive=true},"
+            + "callback:function(t){window.__nreaderVerification={state:'token',value:t}},"
             + "'error-callback':function(code){window.__nreaderVerification={state:'error',value:String(code)}},"
             + "'expired-callback':function(){window.__nreaderVerification={state:'error'}}})}</script>"
             + "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js?onload=ready&render=explicit' async defer></script>"
             + "</body></html>";
         Runnable failTimeout = () -> {
-            if (!dialog.isShowing()) return;
+            if (presented.get() && !dialog.isShowing()) return;
             if (!finished.compareAndSet(false, true)) return;
             LogUtility.w(scriptReady.get() ? "Account verification timed out after script initialization"
                 : "Account verification timed out before script initialization");
             callback.onFailure();
-            dialog.dismiss();
+            if (dialog.isShowing()) dialog.dismiss();
         };
         Runnable timeout = () -> {
-            if (finished.get() || !dialog.isShowing()) return;
+            if (finished.get()) return;
             poll[0].run();
             main.postDelayed(failTimeout, 1000);
         };
-        dialog.setOnDismissListener(ignored -> {
+        Runnable cleanup = () -> {
+            finished.set(true);
+            if (!cleaned.compareAndSet(false, true)) return;
             main.removeCallbacks(timeout);
             main.removeCallbacks(failTimeout);
             main.removeCallbacks(poll[0]);
+            detach(view);
             view.stopLoading();
             view.destroy();
-            if (finished.compareAndSet(false, true)) {
+        };
+        dialog.setOnDismissListener(ignored -> {
+            boolean cancelled = finished.compareAndSet(false, true);
+            cleanup.run();
+            if (cancelled) {
                 if (proxyBlocked.get()) callback.onFailure();
                 else callback.onCancelled();
             }
         });
-        dialog.show();
+        Verification verification = new Verification(dialog, view, cleanup, presented, finished);
+        if (host == null) verification.show();
+        else {
+            int size = Math.round(160 * context.getResources().getDisplayMetrics().density);
+            view.setVisibility(View.INVISIBLE);
+            host.addView(view, new ViewGroup.LayoutParams(size, size));
+        }
         WebViewProxyCoordinator.apply(context, applied -> {
-            if (!dialog.isShowing() || finished.get()) return;
+            if (finished.get()) return;
             if (!applied) {
+                if (host != null) {
+                    if (finished.compareAndSet(false, true)) callback.onFailure();
+                    return;
+                }
                 proxyBlocked.set(true);
                 dialog.setMessage(context.getString(R.string.proxy_webview_blocked));
                 return;
@@ -154,7 +229,11 @@ public final class TurnstileDialog {
             main.post(poll[0]);
             main.postDelayed(timeout, 60000);
         });
-        return dialog;
+        return verification;
+    }
+
+    private static void detach(View view) {
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
     }
 
     static JSONObject parseResult(String result) {
