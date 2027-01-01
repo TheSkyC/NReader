@@ -94,7 +94,7 @@ public class Global {
     private static volatile ProxyStore proxyStore;
     private static volatile boolean proxyInitialized;
     private static final ExecutorService PROXY_WORKER = Executors.newSingleThreadExecutor();
-    private static boolean buttonChangePage, hideMultitask, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
+    private static boolean buttonChangePage, enableBeta, volumeOverride, zoomOneColumn, keepHistory, lockScreen, onlyTag, showTitles, removeAvoidedGalleries, useRtl;
     private static DataUsageType usageMobile, usageWifi;
     private static String lastVersion;
     private static volatile String mirror;
@@ -317,7 +317,6 @@ public class Global {
         exactTagMatch = getBooleanPreference(shared, context.getString(R.string.preference_key_exact_title_match), false);
         buttonChangePage = getBooleanPreference(shared, context.getString(R.string.preference_key_change_page_buttons), true);
         lockScreen = getBooleanPreference(shared, context.getString(R.string.preference_key_disable_lock), false);
-        hideMultitask = getBooleanPreference(shared, context.getString(R.string.preference_key_hide_multitasking), true);
         infiniteScrollFavorite = getBooleanPreference(shared, context.getString(R.string.key_infinite_scroll_favo), false);
         infiniteScrollMain = getBooleanPreference(shared, context.getString(R.string.key_infinite_scroll_main), false);
         maxId = getIntPreference(shared, context.getString(R.string.key_max_id), 300000);
@@ -400,10 +399,6 @@ public class Global {
         context.getSharedPreferences("Settings", 0).edit()
             .putBoolean(context.getString(R.string.preference_key_disable_lock), enabled).apply();
         lockScreen = enabled;
-    }
-
-    public static boolean hideMultitask() {
-        return hideMultitask;
     }
 
     public static LocalSortType getLocalSortType() {

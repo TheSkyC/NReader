@@ -437,7 +437,6 @@
     <string name="view_statuses">Посмотреть статусы</string>
     <string name="status_column_count">Выберите количество столбцов в статусах</string>
     <string name="status_viewer">Просмотр статусов</string>
-    <string name="title_hide_multitasking">Скрыть контент приложения в режиме многозадачности</string>
     <string name="title">Заголовок</string>
     <string name="download_date">Дата загрузки</string>
     <string name="page_count">Количество страниц</string>

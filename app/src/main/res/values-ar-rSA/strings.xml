@@ -437,7 +437,6 @@
     <string name="view_statuses">حالات القراءة</string>
     <string name="status_column_count">اختر عدد أعمدة حالات القراءة</string>
     <string name="status_viewer">المعارض حسب حالة القراءة</string>
-    <string name="title_hide_multitasking">أَخف محتوى التطبيق عند تعدد المهام</string>
     <string name="title">العنوان</string>
     <string name="download_date">تاريخ التنزيل</string>
     <string name="page_count">عدد الصفحات</string>

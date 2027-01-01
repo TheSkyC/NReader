@@ -182,7 +182,6 @@
     <string name="preference_key_use_rtl" translatable="false">use_rtl</string>
     <string name="preference_key_show_titles" translatable="false">show_titles</string>
     <string name="preference_key_exact_title_match" translatable="false">precise_tag</string>
-    <string name="preference_key_hide_multitasking" translatable="false">hide_multitasking</string>
     <string name="preference_key_site_mirror" translatable="false">site_mirror</string>
     <string name="preference_key_api_key" translatable="false">api_key</string>
     <string name="preference_key_language" translatable="false">key_language</string>
@@ -731,7 +730,6 @@
     <string name="status_viewer_no_statuses">No statuses yet. Add one in Settings.</string>
     <string name="status_viewer_empty">No galleries in this status.</string>
     <string name="status_viewer_no_matches">No galleries match your search.</string>
-    <string name="title_hide_multitasking">Hide app content in multitasking</string>
     <string name="title">Title</string>
     <string name="download_date">Download date</string>
     <string name="page_count">Page count</string>
