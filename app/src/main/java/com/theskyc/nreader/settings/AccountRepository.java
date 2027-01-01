@@ -194,6 +194,17 @@ public final class AccountRepository {
     }
 
     @WorkerThread
+    public synchronized boolean recordRecovery(@NonNull String accountId, long revision,
+                                               @NonNull AccountVault.Recovery recovery) throws IOException {
+        AccountVault.Account account = account(accountId);
+        if (account == null || accountRevision(accountId) != revision || account.type != AccountVault.Type.PASSWORD
+            || (!account.rejected && account.refreshToken != null && account.refreshExpiry > System.currentTimeMillis()))
+            return false;
+        state = vault.update(value -> replace(value, account.withRecovery(recovery)));
+        return true;
+    }
+
+    @WorkerThread
     public synchronized boolean updateAccountSession(@NonNull String accountId, long revision,
             @NonNull String expectedRefresh, @NonNull String access, @NonNull String refresh,
             long accessExpiry, long refreshExpiry) throws IOException {
@@ -215,7 +226,7 @@ public final class AccountRepository {
             || account.type != AccountVault.Type.PASSWORD || !expectedAccess.equals(account.accessToken)) return false;
         AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, account.username,
             account.password, null, null, account.refreshToken, 0, account.refreshExpiry, false, account.userId,
-            account.loginName, account.avatarUrl);
+            account.loginName, account.avatarUrl).withRecovery(account.recovery);
         state = vault.update(value -> replace(value, replacement));
         return true;
     }
@@ -228,7 +239,8 @@ public final class AccountRepository {
             || account.type != AccountVault.Type.PASSWORD || !expectedRefresh.equals(account.refreshToken)) return false;
         AccountVault.Account rejected = new AccountVault.Account(account.id, account.type, account.username,
             account.password, null, account.accessToken, account.refreshToken, account.accessExpiry,
-            account.refreshExpiry, true, account.userId, account.loginName, account.avatarUrl);
+            account.refreshExpiry, true, account.userId, account.loginName, account.avatarUrl)
+            .withRecovery(account.recovery);
         transition(value -> replace(value, rejected));
         bumpAccountRevision(accountId);
         return true;
@@ -261,7 +273,7 @@ public final class AccountRepository {
             || !expectedToken.equals(account.accessToken)) return false;
         AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, account.username,
             account.password, null, null, account.refreshToken, 0, account.refreshExpiry, account.rejected, account.userId,
-            account.loginName, account.avatarUrl);
+            account.loginName, account.avatarUrl).withRecovery(account.recovery);
         state = vault.update(value -> replace(value, replacement));
         return true;
     }
@@ -275,7 +287,8 @@ public final class AccountRepository {
         if (account.rejected) return true;
         AccountVault.Account rejected = new AccountVault.Account(account.id, account.type, account.username,
             account.password, account.apiKey, account.accessToken, account.refreshToken,
-            account.accessExpiry, account.refreshExpiry, true, account.userId, account.loginName, account.avatarUrl);
+            account.accessExpiry, account.refreshExpiry, true, account.userId, account.loginName, account.avatarUrl)
+            .withRecovery(account.recovery);
         transition(value -> replace(value, rejected));
         bumpAccountRevision(accountId);
         return true;
@@ -294,7 +307,8 @@ public final class AccountRepository {
         }
         AccountVault.Account replacement = new AccountVault.Account(account.id, account.type, username,
             account.password, account.apiKey, account.accessToken, account.refreshToken,
-            account.accessExpiry, account.refreshExpiry, account.rejected, userId, account.loginName, avatarUrl);
+            account.accessExpiry, account.refreshExpiry, account.rejected, userId, account.loginName, avatarUrl)
+            .withRecovery(account.recovery);
         state = vault.update(value -> replace(value, replacement));
         return true;
     }

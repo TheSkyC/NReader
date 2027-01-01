@@ -349,6 +349,8 @@ public class MainActivity extends BaseActivity
         initializeRecyclerView();
         initializePageSwitcherActions();
         refresher.setOnRefreshListener(() -> {
+            if (modeType == ModeType.FAVORITE || recoveringAccountSearch == inspector)
+                AccountReauthCoordinator.onAccountNeeded(this);
             inspector = inspector.cloneInspector(MainActivity.this, resetDataset);
             if (Global.isInfiniteScrollMain()) inspector.setPage(1);
             startInspector();
@@ -2329,6 +2331,7 @@ public class MainActivity extends BaseActivity
             intent = new Intent(this, SettingsActivity.class);
             startActivity(intent);
         } else if (item.getItemId() == R.id.online_favorite_manager) {
+            AccountReauthCoordinator.onAccountNeeded(this);
             intent = new Intent(this, MainActivity.class);
             intent.putExtra(getPackageName() + ".FAVORITE", true);
             startActivity(intent);

@@ -14,6 +14,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.net.SocketException;
+import java.net.UnknownHostException;
 import java.util.List;
 
 import okhttp3.Cookie;
@@ -40,6 +43,17 @@ public final class NhentaiLoginApi {
         ProtectionException() {
             super("The login request was blocked by site protection");
         }
+    }
+
+    public static final class TemporaryFailureException extends IOException {
+        TemporaryFailureException(int status) {
+            super("Authentication service returned HTTP " + status);
+        }
+    }
+
+    public static boolean isTemporaryFailure(@NonNull Exception error) {
+        return error instanceof TemporaryFailureException || error instanceof InterruptedIOException
+            || error instanceof UnknownHostException || error instanceof SocketException;
     }
 
     private static OkHttpClient client(Context context) {
@@ -101,6 +115,8 @@ public final class NhentaiLoginApi {
         try (Response response = call.execute()) {
             if (!response.isSuccessful() || response.body() == null) {
                 LogUtility.w("Authentication configuration request failed: HTTP " + response.code());
+                if (response.code() >= 500 && response.code() < 600)
+                    throw new TemporaryFailureException(response.code());
                 throw new IOException("Authentication service rejected request");
             }
             BufferedSource source = response.body().source();
@@ -225,6 +241,8 @@ public final class NhentaiLoginApi {
                 String type = response.header("Content-Type", "");
                 LogUtility.w("Account sign-in request failed: HTTP " + response.code()
                     + (type.startsWith("application/json") ? " (JSON)" : " (non-JSON)"));
+                if (response.code() >= 500 && response.code() < 600)
+                    throw new TemporaryFailureException(response.code());
                 if (type.startsWith("application/json")) {
                     try {
                         String error = new JSONObject(response.peekBody(8192).string()).optString("error", "");
@@ -232,7 +250,7 @@ public final class NhentaiLoginApi {
                             LogUtility.w("Account sign-in CAPTCHA was rejected");
                         else if ("Invalid proof of work".equalsIgnoreCase(error))
                             LogUtility.w("Account sign-in proof of work was rejected");
-                    } catch (JSONException ignored) {
+                    } catch (IOException | JSONException ignored) {
                         // Preserve the HTTP failure without logging the response body.
                     }
                 }

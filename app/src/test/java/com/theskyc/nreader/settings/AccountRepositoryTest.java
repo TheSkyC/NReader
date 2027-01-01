@@ -41,6 +41,57 @@ public class AccountRepositoryTest {
             "access-" + id, "refresh-" + id, 100, 200, false, 0);
     }
 
+    @Test public void onlyCompletedTemporaryFailuresConsumeAutomaticRetries() throws Exception {
+        assertTrue(repository.putAndSelect(account("first"), repository.identityGeneration()));
+        long generation = repository.identityGeneration();
+        long revision = repository.accountRevision("first");
+        assertNull(vault.load().activeAccount().recovery);
+
+        long now = System.currentTimeMillis();
+        AccountVault.Recovery failure = AccountVault.Recovery.temporaryFailure(null, true, now);
+        assertTrue(repository.recordRecovery("first", revision, failure));
+        assertEquals(generation, repository.identityGeneration());
+        assertEquals(revision, repository.accountRevision("first"));
+
+        AccountRepository reopened = new AccountRepository(vault);
+        reopened.open();
+        AccountVault.Recovery previous = reopened.account("first").recovery;
+        long deadline = now + 300_000;
+        assertEquals(deadline, previous.retryAt);
+        assertFalse(previous.allowsAutomaticRetry(deadline - 1, true));
+        assertFalse(previous.allowsAutomaticRetry(deadline, false));
+        assertTrue(previous.allowsAutomaticRetry(deadline, true));
+
+        // Starting the retry leaves the previous outcome intact until another outcome is saved.
+        AccountRepository afterInterruption = new AccountRepository(vault);
+        afterInterruption.open();
+        assertTrue(afterInterruption.account("first").recovery.allowsAutomaticRetry(deadline, true));
+        AccountVault.Recovery exhausted = AccountVault.Recovery.temporaryFailure(previous, true, deadline);
+        assertTrue(afterInterruption.recordRecovery("first", afterInterruption.accountRevision("first"), exhausted));
+        assertFalse(vault.load().activeAccount().recovery.allowsAutomaticRetry(deadline + 300_000, true));
+    }
+
+    @Test public void cancellationSurvivesAccountSwitchAndReopenUntilSessionReplacement() throws Exception {
+        assertTrue(repository.putAndSelect(account("first"), repository.identityGeneration()));
+        long revision = repository.accountRevision("first");
+        AccountVault.Recovery paused = new AccountVault.Recovery(AccountVault.Recovery.Result.PAUSED, 0);
+        assertTrue(repository.recordRecovery("first", revision, paused));
+        assertTrue(repository.putAndSelect(account("second"), repository.identityGeneration()));
+        assertNull(repository.account("second").recovery);
+        repository.select("first");
+        assertTrue(repository.updateProfile("first", repository.identityGeneration(), 7, "first", null));
+
+        AccountRepository reopened = new AccountRepository(vault);
+        reopened.open();
+        AccountVault.Recovery recovery = reopened.account("first").recovery;
+        assertEquals(AccountVault.Recovery.Result.PAUSED, recovery.result);
+        assertFalse(recovery.allowsAutomaticRetry(Long.MAX_VALUE, true));
+        long oldRevision = reopened.accountRevision("first");
+        assertTrue(reopened.putAndSelect(account("first"), reopened.identityGeneration()));
+        assertFalse(reopened.recordRecovery("first", oldRevision, paused));
+        assertNull(vault.load().activeAccount().recovery);
+    }
+
     @Test public void archiveBindingSurvivesReopenAndPasswordRefreshButNotRemoval() throws Exception {
         AccountVault.Account verified = new AccountVault.Account("verified", AccountVault.Type.PASSWORD,
             "fixture", null, null, "access", "refresh", 100, 200, false, 42);

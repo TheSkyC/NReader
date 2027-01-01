@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
@@ -90,6 +91,7 @@ public class AccountRecoveryUiDeviceTest {
             View panel = indicator.findViewById(R.id.account_recovery_panel);
             View list = activity.findViewById(R.id.refresher);
             await(instrumentation, () -> AccountReauthCoordinator.isRunning(accountId));
+            assertNull(repository.account(accountId).recovery);
             Object initialAttempt = prepareOfflineWidget(instrumentation);
             instrumentation.runOnMainSync(() -> {
                 assertFalse(AccountReauthCoordinator.isVerificationShowing());
@@ -130,12 +132,14 @@ public class AccountRecoveryUiDeviceTest {
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             await(instrumentation, () -> !AccountReauthCoordinator.isRunning(accountId)
                 && indicator.isShown());
+            assertEquals(AccountVault.Recovery.Result.PAUSED, repository.account(accountId).recovery.result);
             instrumentation.runOnMainSync(() -> {
                 assertTrue(pill.getX() < indicator.getWidth() / 2f);
                 assertTrue(pill.performClick());
                 click(panel, R.string.accounts_reauthenticate);
             });
             await(instrumentation, () -> AccountReauthCoordinator.isRunning(accountId));
+            assertEquals(AccountVault.Recovery.Result.PAUSED, repository.account(accountId).recovery.result);
             Object retry = prepareOfflineWidget(instrumentation);
             assertNotSame(initialAttempt, retry);
             await(instrumentation, AccountReauthCoordinator::isVerificationShowing);
@@ -158,6 +162,7 @@ public class AccountRecoveryUiDeviceTest {
                 && !AccountReauthCoordinator.isVerificationShowing() && indicator.getVisibility() == View.GONE);
             await(instrumentation, () -> countVisibleText(content, context.getText(R.string.account_auto_signed_in)) == 0);
             assertEquals(accountId, AuthSessionStore.identity(context));
+            assertNull(repository.account(accountId).recovery);
         } finally {
             instrumentation.runOnMainSync(AccountReauthCoordinator::cancelForManualSignIn);
             release.countDown();

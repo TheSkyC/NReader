@@ -54,6 +54,45 @@ public final class AccountVault {
 
     public enum Type { PASSWORD, API_KEY }
 
+    public static final class Recovery {
+        public enum Result {
+            PAUSED, TEMPORARY, VERIFICATION, SIGN_IN_FAILED, RATE_LIMITED, PROTECTION, IDENTITY
+        }
+
+        private static final long TEMPORARY_FAILURE_DELAY = 5 * 60 * 1000;
+
+        @NonNull public final Result result;
+        public final long retryAt;
+
+        public Recovery(@NonNull Result result, long retryAt) {
+            if (retryAt < 0 || (retryAt != 0 && result != Result.TEMPORARY && result != Result.RATE_LIMITED))
+                throw new IllegalArgumentException("Invalid recovery deadline");
+            this.result = result;
+            this.retryAt = retryAt;
+        }
+
+        @NonNull
+        public static Recovery temporaryFailure(@Nullable Recovery previous, boolean automatic, long now) {
+            return new Recovery(Result.TEMPORARY, previous == null && automatic ? now + TEMPORARY_FAILURE_DELAY : 0);
+        }
+
+        public boolean allowsAutomaticRetry(long now, boolean accountNeeded) {
+            return result == Result.TEMPORARY && retryAt > 0 && now >= retryAt && accountNeeded;
+        }
+
+        public boolean isRateLimited(long now) {
+            return result == Result.RATE_LIMITED && now < retryAt;
+        }
+
+        JSONObject toJson() throws JSONException {
+            return new JSONObject().put("result", result.name()).put("retryAt", retryAt);
+        }
+
+        static Recovery fromJson(JSONObject object) throws JSONException {
+            return new Recovery(Result.valueOf(object.getString("result")), object.getLong("retryAt"));
+        }
+    }
+
     public static final class Account {
         @NonNull public final String id;
         @NonNull public final Type type;
@@ -70,6 +109,7 @@ public final class AccountVault {
         public final long userId;
         @NonNull public final List<String> retiredCacheIdentities;
         @Nullable public final String archiveBinding;
+        @Nullable public final Recovery recovery;
 
         public Account(@NonNull String id, @NonNull Type type, @NonNull String username,
                        @Nullable String password, @Nullable String apiKey,
@@ -85,7 +125,7 @@ public final class AccountVault {
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl) {
             this(id, type, username, password, apiKey, accessToken, refreshToken, accessExpiry,
-                refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList(), null);
+                refreshExpiry, rejected, userId, loginName, avatarUrl, Collections.emptyList(), null, null);
         }
 
         private Account(@NonNull String id, @NonNull Type type, @NonNull String username,
@@ -93,7 +133,8 @@ public final class AccountVault {
                        @Nullable String accessToken, @Nullable String refreshToken,
                        long accessExpiry, long refreshExpiry, boolean rejected, long userId,
                        @Nullable String loginName, @Nullable String avatarUrl,
-                       @NonNull List<String> retiredCacheIdentities, @Nullable String archiveBinding) {
+                       @NonNull List<String> retiredCacheIdentities, @Nullable String archiveBinding,
+                       @Nullable Recovery recovery) {
             if (id == null || id.isEmpty() || id.length() > 128 || type == null
                 || username == null || username.length() > 256
                 || (loginName != null && (loginName.isEmpty() || loginName.length() > 256))
@@ -103,6 +144,7 @@ public final class AccountVault {
                 || (type == Type.API_KEY && (apiKey == null || apiKey.trim().isEmpty()))
                 || (type == Type.API_KEY && (password != null || accessToken != null || refreshToken != null))
                 || (type == Type.PASSWORD && apiKey != null)
+                || (type != Type.PASSWORD && recovery != null)
                 || (archiveBinding != null && !archiveBinding.matches("[0-9a-f]{32}"))
                 || retiredCacheIdentities == null || retiredCacheIdentities.size() > MAX_RETIRED_CACHE_IDENTITIES
                 || (type != Type.API_KEY && !retiredCacheIdentities.isEmpty())) {
@@ -130,16 +172,26 @@ public final class AccountVault {
             this.userId = userId;
             this.retiredCacheIdentities = Collections.unmodifiableList(new ArrayList<>(retiredCacheIdentities));
             this.archiveBinding = archiveBinding;
+            this.recovery = recovery;
         }
 
         Account withRetiredCacheIdentities(@NonNull List<String> identities) {
             return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
-                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, identities, archiveBinding);
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, identities, archiveBinding,
+                recovery);
         }
 
         Account withArchiveBinding(@Nullable String binding) {
             return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
-                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, retiredCacheIdentities, binding);
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, retiredCacheIdentities, binding,
+                recovery);
+        }
+
+        Account withRecovery(@Nullable Recovery recovery) {
+            if (this.recovery == recovery) return this;
+            return new Account(id, type, username, password, apiKey, accessToken, refreshToken,
+                accessExpiry, refreshExpiry, rejected, userId, loginName, avatarUrl, retiredCacheIdentities,
+                archiveBinding, recovery);
         }
 
         private static boolean validField(@Nullable String value) {
@@ -162,6 +214,7 @@ public final class AccountVault {
             object.put("rejected", rejected);
             object.put("userId", userId);
             if (archiveBinding != null) object.put("archiveBinding", archiveBinding);
+            if (recovery != null) object.put("recovery", recovery.toJson());
             if (!retiredCacheIdentities.isEmpty()) object.put("retiredCacheIdentities", new JSONArray(retiredCacheIdentities));
             return object;
         }
@@ -179,7 +232,8 @@ public final class AccountVault {
                 optionalString(object, "refreshToken"), object.getLong("accessExpiry"),
                 object.getLong("refreshExpiry"), object.getBoolean("rejected"), object.getLong("userId"),
                 optionalString(object, "loginName"), optionalString(object, "avatarUrl"), identities,
-                optionalString(object, "archiveBinding"));
+                optionalString(object, "archiveBinding"),
+                object.has("recovery") ? Recovery.fromJson(object.getJSONObject("recovery")) : null);
         }
 
         @Nullable
