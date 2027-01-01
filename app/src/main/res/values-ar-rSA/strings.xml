@@ -263,8 +263,6 @@
     <string name="search_tag_resolve_failed">تعذر التحقق من هذا الوسم. تحقق من الاسم وحاول مرة أخرى.</string>
     <string name="favorite_count">عدد الإضافات إلى المفضلة</string>
     <string name="comments">تعليقات</string>
-    <string name="send">أَرسل</string>
-    <string name="send_comment">أَرسل التعليق…</string>
     <string name="profile_picture">صورة الملف الشخصي</string>
     <string name="send_bug_on_github">أَبلغ عن عيب في GitHub</string>
     <string name="github">GitHub</string>
@@ -874,7 +872,6 @@
     <string name="proxy_privacy_summary">قد تكشف حركة مرور وكيل HTTP اسم المضيف المستهدف وبيانات الاتصال الوصفية. تُخزّن كلمات مرور الوكيل بشكل منفصل ولا تُضمّن في النسخ الاحتياطية.</string>
     <string name="proxy_effective_summary">تستخدم الطلبات الجديدة هذا الإعداد. قد تكتمل الطلبات الجارية بالإعداد السابق.</string>
     <string name="proxy_save_failed">تعذر حفظ إعدادات الوكيل. لا يزال الإعداد السابق قيد الاستخدام.</string>
-    <string name="comment_feature_unavailable">التعليق غير متاح</string>
     <string name="save_search_plan">حفظ البحث</string>
     <string name="search_plan_name">اسم البحث</string>
     <string name="search_plan_invalid">أدخل اسماً لا يزيد عن 200 حرف وبحثاً صالحاً.</string>

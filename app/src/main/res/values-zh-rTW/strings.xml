@@ -366,8 +366,6 @@
     <string name="search_tag_resolve_failed">無法查詢此標籤，請檢查名稱後再試一次。</string>
     <string name="favorite_count">收藏數</string>
     <string name="comments">留言</string>
-    <string name="send">發送</string>
-    <string name="send_comment">發表留言…</string>
     <string name="profile_picture">頭像</string>
     <string name="send_bug_on_github">在 GitHub 上回報問題</string>
     <string name="github">GitHub</string>
@@ -890,7 +888,6 @@
     <string name="proxy_privacy_summary">HTTP 代理可能看到目標主機和連線中繼資料。代理密碼會單獨儲存，不會寫入備份。</string>
     <string name="proxy_effective_summary">新請求使用此設定；已開始的請求可能繼續使用之前的路徑。</string>
     <string name="proxy_save_failed">無法儲存代理設定，之前的設定仍在使用。</string>
-    <string name="comment_feature_unavailable">留言功能無法使用</string>
     <string name="instant_page_turn">立即翻頁</string>
     <string name="instant_page_turn_summary">按鈕翻頁和跳轉時略過動畫，滑動翻頁不受影響。</string>
     <string name="filter_download_state">篩選下載狀態</string>

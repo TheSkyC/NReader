@@ -23,10 +23,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.OkHttpClient;
+import okhttp3.MediaType;
 import okhttp3.Protocol;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.Buffer;
+import okio.BufferedSource;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -89,6 +91,27 @@ public class CommentMutationClientTest {
         CommentMutationClient.Result result = client.delete(4);
         assertEquals(120000, result.retryAfterMillis);
         assertEquals(1, calls.get());
+    }
+
+    @Test public void rejectsOversizedPublishResponsesWithOrWithoutContentLength() {
+        String oversized = "{\"id\":7,\"gallery_id\":42,\"body\":\""
+            + "x".repeat(65_537) + "\"}";
+        for (boolean knownLength : new boolean[]{true, false}) {
+            ResponseBody body = new ResponseBody() {
+                private final BufferedSource source = new Buffer().writeUtf8(oversized);
+
+                @Override public MediaType contentType() { return null; }
+                @Override public long contentLength() { return knownLength ? oversized.length() : -1; }
+                @Override public BufferedSource source() { return source; }
+            };
+            Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
+                .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body).build()).build();
+            CommentMutationClient client =
+                new CommentMutationClient(RuntimeEnvironment.getApplication(), "account", 1, () -> true);
+            assertThrows(IOException.class,
+                () -> client.publish(42, "Hello there", "captcha", "challenge", "nonce", "agent", ""));
+        }
     }
 
     @Test public void deleteRequiresStructuredSuccess() throws Exception {

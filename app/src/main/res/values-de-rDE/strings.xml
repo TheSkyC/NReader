@@ -263,8 +263,6 @@
     <string name="search_tag_resolve_failed">Dieser Tag konnte nicht geprüft werden. Prüfe den Namen und versuche es erneut.</string>
     <string name="favorite_count">Anzahl der Favoriten</string>
     <string name="comments">Kommentare</string>
-    <string name="send">Senden</string>
-    <string name="send_comment">Kommentar senden…</string>
     <string name="profile_picture">Profilbild</string>
     <string name="send_bug_on_github">Einen Fehler auf GitHub melden</string>
     <string name="github">GitHub</string>
@@ -862,7 +860,6 @@
     <string name="proxy_privacy_summary">HTTP-Proxyverkehr kann den Zielhost und Verbindungsmetadaten offenlegen. Proxypasswörter werden separat gespeichert und nicht in Sicherungen aufgenommen.</string>
     <string name="proxy_effective_summary">Neue Anfragen verwenden diese Einstellung. Bereits laufende Anfragen können noch die vorherige Route verwenden.</string>
     <string name="proxy_save_failed">Proxyeinstellungen konnten nicht gespeichert werden. Die vorherige Konfiguration bleibt aktiv.</string>
-    <string name="comment_feature_unavailable">Kommentieren ist nicht verfügbar</string>
     <string name="save_search_plan">Suche speichern</string>
     <string name="search_plan_name">Name der Suche</string>
     <string name="search_plan_invalid">Gib einen Namen mit höchstens 200 Zeichen und eine gültige Suche ein.</string>

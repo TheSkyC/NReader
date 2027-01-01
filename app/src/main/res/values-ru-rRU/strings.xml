@@ -263,8 +263,6 @@
     <string name="search_tag_resolve_failed">Не удалось проверить этот тег. Проверьте название и повторите попытку.</string>
     <string name="favorite_count">Число добавлений в избранное</string>
     <string name="comments">Комментарии</string>
-    <string name="send">Отправить</string>
-    <string name="send_comment">Отправить комментарий…</string>
     <string name="profile_picture">Картинка профиля</string>
     <string name="send_bug_on_github">Отправить баг на GitHub</string>
     <string name="github">GitHub</string>
@@ -868,7 +866,6 @@
     <string name="proxy_privacy_summary">Трафик HTTP-прокси может раскрыть целевой узел и метаданные подключения. Пароли прокси хранятся отдельно и не включаются в резервные копии.</string>
     <string name="proxy_effective_summary">Новые запросы используют эту настройку. Уже выполняющиеся запросы могут завершиться через прежний маршрут.</string>
     <string name="proxy_save_failed">Не удалось сохранить настройки прокси. Предыдущая конфигурация продолжает действовать.</string>
-    <string name="comment_feature_unavailable">Комментарии недоступны</string>
     <string name="save_search_plan">Сохранить запрос</string>
     <string name="search_plan_name">Название запроса</string>
     <string name="search_plan_invalid">Введите название не длиннее 200 символов и корректный поисковый запрос.</string>

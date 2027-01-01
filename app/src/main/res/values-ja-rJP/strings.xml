@@ -263,8 +263,6 @@
     <string name="search_tag_resolve_failed">このタグを確認できませんでした。名前を確認して、もう一度お試しください。</string>
     <string name="favorite_count">お気に入り数</string>
     <string name="comments">コメント</string>
-    <string name="send">送信</string>
-    <string name="send_comment">コメントを送信</string>
     <string name="profile_picture">プロフィール画像</string>
     <string name="send_bug_on_github">GitHub で問題を報告</string>
     <string name="github">GitHub</string>
@@ -859,7 +857,6 @@
     <string name="proxy_privacy_summary">HTTP プロキシの通信では接続先ホストや接続メタデータが見える場合があります。プロキシのパスワードは別に保存され、バックアップには含まれません。</string>
     <string name="proxy_effective_summary">新しいリクエストにこの設定が適用されます。処理中のリクエストは以前の経路で完了する場合があります。</string>
     <string name="proxy_save_failed">プロキシ設定を保存できませんでした。以前の設定を引き続き使用します。</string>
-    <string name="comment_feature_unavailable">コメントは利用できません</string>
     <string name="save_search_plan">検索を保存</string>
     <string name="search_plan_name">検索名</string>
     <string name="search_plan_invalid">200文字以内の名前と有効な検索条件を入力してください。</string>

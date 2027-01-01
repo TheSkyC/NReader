@@ -366,8 +366,6 @@
     <string name="search_tag_resolve_failed">无法查询此标签，请检查名称后重试。</string>
     <string name="favorite_count">收藏数</string>
     <string name="comments">评论</string>
-    <string name="send">发送</string>
-    <string name="send_comment">发表评论…</string>
     <string name="profile_picture">头像</string>
     <string name="send_bug_on_github">在 GitHub 上反馈问题</string>
     <string name="github">GitHub</string>
@@ -890,7 +888,6 @@
     <string name="proxy_privacy_summary">HTTP 代理可能看到目标主机和连接元数据。代理密码单独保存，不会写入备份。</string>
     <string name="proxy_effective_summary">新请求使用此设置；已经开始的请求可能继续使用之前的路径。</string>
     <string name="proxy_save_failed">无法保存代理设置，之前的配置仍在生效。</string>
-    <string name="comment_feature_unavailable">评论功能不可用</string>
     <string name="instant_page_turn">关闭翻页动画</string>
     <string name="instant_page_turn_summary">按钮翻页和跳转时跳过动画，滑动翻页不受影响。</string>
     <string name="filter_download_state">筛选下载状态</string>

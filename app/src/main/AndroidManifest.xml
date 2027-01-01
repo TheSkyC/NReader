@@ -120,7 +120,6 @@
         <activity android:name=".StatusViewerActivity" android:theme="@style/AppTheme.Material3" />
         <activity android:name=".HistoryActivity" android:theme="@style/AppTheme.Material3" />
         <activity android:name=".BookmarkActivity" android:theme="@style/AppTheme.Material3" />
-        <activity android:name=".CommentActivity" android:theme="@style/AppTheme.Material3" />
         <activity
             android:name=".SearchActivity"
             android:windowSoftInputMode="adjustResize"

@@ -263,8 +263,6 @@
     <string name="search_tag_resolve_failed">Não foi possível verificar esta tag. Confira o nome e tente novamente.</string>
     <string name="favorite_count">Número de favoritos</string>
     <string name="comments">Comentários</string>
-    <string name="send">Enviar</string>
-    <string name="send_comment">Enviar comentário…</string>
     <string name="profile_picture">Foto de perfil</string>
     <string name="send_bug_on_github">Enviar bug no GitHub</string>
     <string name="github">GitHub</string>
@@ -862,7 +860,6 @@
     <string name="proxy_privacy_summary">O tráfego do proxy HTTP pode revelar o host de destino e metadados da conexão. As senhas do proxy são armazenadas separadamente e não são incluídas nos backups.</string>
     <string name="proxy_effective_summary">Novas solicitações usam esta configuração. Solicitações em andamento podem terminar pela rota anterior.</string>
     <string name="proxy_save_failed">Não foi possível salvar as configurações do proxy. A configuração anterior continua ativa.</string>
-    <string name="comment_feature_unavailable">Não é possível publicar comentários</string>
     <string name="save_search_plan">Salvar pesquisa</string>
     <string name="search_plan_name">Nome da pesquisa</string>
     <string name="search_plan_invalid">Digite um nome de até 200 caracteres e uma pesquisa válida.</string>

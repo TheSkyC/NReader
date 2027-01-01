@@ -12,7 +12,6 @@ import android.widget.CheckedTextView;
 import androidx.appcompat.widget.AppCompatEditText;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -29,7 +28,7 @@ import static org.junit.Assert.assertTrue;
 public class CommentComposerLayoutTest {
     @Test
     public void galleryComposerCentersSingleLineAndExpandsForMultipleLines() {
-        CommentActivity activity = Robolectric.buildActivity(CommentActivity.class).get();
+        GalleryActivity activity = Robolectric.buildActivity(GalleryActivity.class).get();
         activity.setTheme(R.style.AppTheme_Material3);
         float density = activity.getResources().getDisplayMetrics().density;
         for (int direction : new int[]{View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
@@ -68,7 +67,7 @@ public class CommentComposerLayoutTest {
 
     @Test
     public void accountChevronOverlapsTheLowerTrailingEdgeWithoutTakingEditorWidth() {
-        CommentActivity activity = Robolectric.buildActivity(CommentActivity.class).get();
+        GalleryActivity activity = Robolectric.buildActivity(GalleryActivity.class).get();
         activity.setTheme(R.style.AppTheme_Material3);
         float density = activity.getResources().getDisplayMetrics().density;
         int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.round(296 * density), View.MeasureSpec.EXACTLY);
@@ -101,7 +100,7 @@ public class CommentComposerLayoutTest {
 
     @Test
     public void accountPickerCentersTheNameAndChoiceIndicatorAlongsideTheAvatar() {
-        CommentActivity activity = Robolectric.buildActivity(CommentActivity.class).get();
+        GalleryActivity activity = Robolectric.buildActivity(GalleryActivity.class).get();
         activity.setTheme(R.style.AppTheme_Material3);
         float density = activity.getResources().getDisplayMetrics().density;
         int widthSpec = View.MeasureSpec.makeMeasureSpec(Math.round(272 * density), View.MeasureSpec.EXACTLY);
@@ -124,8 +123,8 @@ public class CommentComposerLayoutTest {
     }
 
     @Test
-    public void standaloneComposerKeepsInputAndSendActionUsableAtLargeTextSizes() {
-        CommentActivity activity = Robolectric.buildActivity(CommentActivity.class).get();
+    public void galleryComposerKeepsInputAndSendActionUsableAtLargeTextSizes() {
+        GalleryActivity activity = Robolectric.buildActivity(GalleryActivity.class).get();
         activity.setTheme(R.style.AppTheme_Material3);
         Configuration configuration = new Configuration(activity.getResources().getConfiguration());
         configuration.fontScale = 1.5f;
@@ -134,23 +133,24 @@ public class CommentComposerLayoutTest {
         activity.getResources().updateConfiguration(configuration, metrics);
 
         for (int direction : new int[]{View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
-            View root = LayoutInflater.from(activity).inflate(R.layout.activity_comment, null, false);
+            View root = LayoutInflater.from(activity).inflate(R.layout.app_bar_gallery, null, false);
             root.setLayoutDirection(direction);
-            TextInputLayout input = root.findViewById(R.id.comment_input);
-            input.setHelperText(activity.getString(R.string.comment_feature_unavailable));
-            MaterialButton send = root.findViewById(R.id.sendButton);
-            for (int[] size : new int[][]{{320, 640}, {640, 320}}) {
-                int width = Math.round(size[0] * metrics.density);
-                int height = Math.round(size[1] * metrics.density);
-                root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-                root.layout(0, 0, width, height);
+            View card = root.findViewById(R.id.comment_input_card);
+            AppCompatEditText input = root.findViewById(R.id.comment_input);
+            View field = (View) input.getParent();
+            MaterialButton send = root.findViewById(R.id.comment_send);
+            input.setText("First line\nSecond line");
+            for (int widthDp : new int[]{296, 616}) {
+                int width = Math.round(widthDp * metrics.density);
+                card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                card.layout(0, 0, width, card.getMeasuredHeight());
                 assertNotNull(send.getIcon());
                 assertTrue(send.getWidth() >= Math.round(48 * metrics.density));
                 assertTrue(send.getHeight() >= Math.round(48 * metrics.density));
                 assertTrue(input.getWidth() > send.getWidth());
                 assertTrue(direction == View.LAYOUT_DIRECTION_LTR
-                    ? input.getRight() <= send.getLeft() : input.getLeft() >= send.getRight());
+                    ? field.getRight() <= send.getLeft() : field.getLeft() >= send.getRight());
                 assertTrue(send.getBottom() <= ((View) send.getParent()).getHeight());
             }
         }

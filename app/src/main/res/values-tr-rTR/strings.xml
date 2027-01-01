@@ -263,8 +263,6 @@
     <string name="search_tag_resolve_failed">Bu etiket doğrulanamadı. Adı kontrol edip tekrar deneyin.</string>
     <string name="favorite_count">Favorilere eklenme sayısı</string>
     <string name="comments">Yorumlar</string>
-    <string name="send">Gönder</string>
-    <string name="send_comment">Yorumu gönder…</string>
     <string name="profile_picture">Profil fotoğrafı</string>
     <string name="send_bug_on_github">GitHub üzerinden hata gönder</string>
     <string name="github">GitHub</string>
@@ -862,7 +860,6 @@
     <string name="proxy_privacy_summary">HTTP proxy trafiği hedef ana makineyi ve bağlantı meta verilerini açığa çıkarabilir. Proxy parolaları ayrı saklanır ve yedeklere eklenmez.</string>
     <string name="proxy_effective_summary">Yeni istekler bu ayarı kullanır. Devam eden istekler önceki yoldan tamamlanabilir.</string>
     <string name="proxy_save_failed">Proxy ayarları kaydedilemedi. Önceki yapılandırma kullanılmaya devam ediyor.</string>
-    <string name="comment_feature_unavailable">Yorum yapılamıyor</string>
     <string name="save_search_plan">Aramayı kaydet</string>
     <string name="search_plan_name">Arama adı</string>
     <string name="search_plan_invalid">En fazla 200 karakterlik bir ad ve geçerli bir arama girin.</string>
