@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import com.theskyc.nreader.async.database.OnlineFavoritePageStore;
 import com.theskyc.nreader.components.cache.OnlineFavoriteStateQuota;
 import com.theskyc.nreader.settings.ApiAuthInterceptor;
+import com.theskyc.nreader.settings.AccountSessionException;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
@@ -73,6 +74,7 @@ public final class OnlineFavoriteClient {
         void onSuccess(boolean favorited);
         void onFailure();
         default void onUncertain() { onFailure(); }
+        default void onSessionExpired() { onFailure(); }
         default void onRateLimited(long retryAfterMillis) { onFailure(); }
     }
 
@@ -265,6 +267,14 @@ public final class OnlineFavoriteClient {
                 release();
                 result.onFailure();
             }
+            @Override public void onUncertain() {
+                release();
+                result.onUncertain();
+            }
+            @Override public void onSessionExpired() {
+                release();
+                result.onSessionExpired();
+            }
             @Override public void onRateLimited(long retryAfterMillis) {
                 release();
                 result.onRateLimited(retryAfterMillis);
@@ -286,6 +296,7 @@ public final class OnlineFavoriteClient {
                 applyAction(context, galleryId, favorited, identity, operationIdentityVersion, action, client, finished);
             }
             @Override public void onFailure() { finished.onFailure(); }
+            @Override public void onSessionExpired() { finished.onSessionExpired(); }
             @Override public void onRateLimited(long retryAfterMillis) {
                 finished.onRateLimited(retryAfterMillis);
             }
@@ -600,6 +611,10 @@ public final class OnlineFavoriteClient {
                 finishPageMutation(context, activeMutation, false);
                 result.onFailure();
             }
+            @Override public void onSessionExpired() {
+                finishPageMutation(context, activeMutation, false);
+                result.onSessionExpired();
+            }
             @Override public void onUncertain() {
                 finishPageMutation(context, activeMutation, true);
                 boolean removed;
@@ -613,7 +628,7 @@ public final class OnlineFavoriteClient {
                 }
                 if (removed) persist(context);
                 if (removed) notifyStateChanged(galleryId);
-                result.onFailure();
+                result.onUncertain();
             }
             @Override public void onRateLimited(long retryAfterMillis) {
                 finishPageMutation(context, activeMutation, false);
@@ -659,8 +674,10 @@ public final class OnlineFavoriteClient {
                     public void onFailure(@NonNull Call call, @NonNull IOException exception) {
                         if (exception instanceof ApiRateLimitException) {
                             result.onRateLimited(((ApiRateLimitException) exception).getRetryAfterMillis());
-                        }
-                        else result.onUncertain();
+                        } else if (exception instanceof AccountSessionException
+                            && ((AccountSessionException) exception).getReason() == AccountSessionException.Reason.EXPIRED) {
+                            result.onSessionExpired();
+                        } else result.onUncertain();
                     }
 
                     @Override

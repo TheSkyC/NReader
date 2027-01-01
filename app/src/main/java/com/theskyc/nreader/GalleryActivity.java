@@ -69,6 +69,7 @@ import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.activities.BaseActivity;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
+import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.reader.PageActions;
 import com.theskyc.nreader.components.status.Status;
@@ -81,6 +82,7 @@ import com.theskyc.nreader.components.views.RangeSelector;
 import com.theskyc.nreader.components.widgets.CustomGridLayoutManager;
 import com.theskyc.nreader.components.widgets.GalleryTabSwipeLayout;
 import com.theskyc.nreader.settings.AuthStore;
+import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.DefaultDialogs;
 import com.theskyc.nreader.settings.DownloadPreferences;
 import com.theskyc.nreader.settings.Favorites;
@@ -156,6 +158,8 @@ public class GalleryActivity extends BaseActivity {
     @Nullable private CommentComposer commentComposer;
     private MenuItem onlineFavoriteItem;
     private boolean onlineFavoritePending;
+    @Nullable private Boolean onlineFavoriteIntent;
+    @Nullable private String onlineFavoriteAccount;
     private String statusString;
     @Nullable private GalleryDetailRequests.Subscription detailRequest;
     @Nullable private Thread localFallback;
@@ -214,6 +218,10 @@ public class GalleryActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null && savedInstanceState.containsKey("onlineFavoriteIntent")) {
+            onlineFavoriteIntent = savedInstanceState.getBoolean("onlineFavoriteIntent");
+            onlineFavoriteAccount = savedInstanceState.getString("onlineFavoriteAccount");
+        }
         pageActions = new PageActions(this);
         lastImagePolicy = Global.getDownloadPolicy();
         //Global.initActivity(this);
@@ -903,6 +911,10 @@ public class GalleryActivity extends BaseActivity {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
         state.putBoolean("initialReaderLaunched", initialReaderLaunched);
+        if (onlineFavoriteIntent != null) {
+            state.putBoolean("onlineFavoriteIntent", onlineFavoriteIntent);
+            state.putString("onlineFavoriteAccount", onlineFavoriteAccount);
+        }
         if (commentComposer != null) commentComposer.save(state);
         saveScrollPosition();
         ReadingPosition currentPosition = pendingPosition != null ? pendingPosition : displayedTab == 1
@@ -1312,8 +1324,13 @@ public class GalleryActivity extends BaseActivity {
         MenuItem item = menu.findItem(R.id.add_online_gallery);
 
         item.setIcon(onlineFavorite ? R.drawable.ic_toolbar_star_fill : R.drawable.ic_nav_star);
-
-        if (onlineFavoriteState == null) item.setTitle(R.string.toggle_online_favorite);
+        item.setEnabled(!onlineFavoritePending);
+        String expired = expiredFavoriteAccount();
+        if (expired != null) item.setTitle(AccountReauthCoordinator.isRunning(expired)
+            ? R.string.account_verify_title : R.string.accounts_reauthenticate);
+        else if (onlineFavoriteIntent != null && Objects.equals(onlineFavoriteAccount, AuthStore.activeIdentity(this)))
+            item.setTitle(onlineFavoriteIntent ? R.string.add_to_online_favorite : R.string.remove_from_online_favorites);
+        else if (onlineFavoriteState == null) item.setTitle(R.string.context_online_favorites);
         else if (onlineFavorite) item.setTitle(R.string.remove_from_online_favorites);
         else item.setTitle(R.string.add_to_online_favorite);
     }
@@ -1337,7 +1354,7 @@ public class GalleryActivity extends BaseActivity {
         boolean hasValidApiKey = AuthStore.hasOnlineIdentity(this);
         boolean isValidOnline = detailReady && gallery.isValid() && !isLocal;
         onlineFavoriteItem = menu.findItem(R.id.add_online_gallery);
-        onlineFavoriteItem.setVisible(isValidOnline && hasValidApiKey);
+        onlineFavoriteItem.setVisible(isValidOnline && (hasValidApiKey || expiredFavoriteAccount() != null));
         menu.findItem(R.id.favorite_manager).setVisible(isValidOnline);
         menu.findItem(R.id.download_gallery).setVisible(isValidOnline);
         menu.findItem(R.id.download_options).setVisible(isValidOnline && !DownloadPreferences.showOptions(this));
@@ -1371,6 +1388,29 @@ public class GalleryActivity extends BaseActivity {
                 supportInvalidateOptionsMenu();
             }));
         }
+    }
+
+    @Override protected boolean supportsAccountRecovery() {
+        return true;
+    }
+
+    @Override protected void onAccountRecoveryChanged() {
+        if (AuthStore.identityGeneration() < 0) return;
+        String account = favoriteAccount();
+        if (onlineFavoriteIntent != null && !Objects.equals(onlineFavoriteAccount, account)) {
+            onlineFavoriteIntent = null;
+            onlineFavoriteAccount = null;
+        }
+        supportInvalidateOptionsMenu();
+    }
+
+    @Nullable private String expiredFavoriteAccount() {
+        return AuthSessionStore.identity(this) == null ? AuthSessionStore.storedIdentity(this) : null;
+    }
+
+    @Nullable private String favoriteAccount() {
+        String expired = expiredFavoriteAccount();
+        return expired != null ? expired : AuthStore.activeIdentity(this);
     }
 
     @Override
@@ -1516,6 +1556,10 @@ public class GalleryActivity extends BaseActivity {
     }
 
     private void finishOnlineFavoriteRequest(int messageId, String argument) {
+        finishOnlineFavoriteRequest(messageId, argument, null);
+    }
+
+    private void finishOnlineFavoriteRequest(int messageId, String argument, @Nullable String recoveryAccount) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             onlineFavoritePending = false;
@@ -1524,19 +1568,40 @@ public class GalleryActivity extends BaseActivity {
             String message = argument == null ? getString(messageId) : getString(messageId, argument);
             FeedbackCenter.show(this, new FeedbackMessage(message,
                 FeedbackMessage.Category.ERROR, FeedbackMessage.Priority.NORMAL,
-                "online-favorite-failure", 5000, false, null, null));
+                "online-favorite-failure", 5000, false,
+                recoveryAccount == null ? null : getString(R.string.accounts_reauthenticate),
+                recoveryAccount == null ? null : activity ->
+                    AccountReauthCoordinator.openOrSignIn((GalleryActivity) activity, recoveryAccount)));
         });
     }
 
     private void addToFavorite() {
         if (onlineFavoritePending || onlineFavoriteItem == null || !(gallery instanceof Gallery)) return;
+        String expired = expiredFavoriteAccount();
+        if (expired != null) {
+            AccountReauthCoordinator.openOrSignIn(this, expired);
+            return;
+        }
+        String identity = OnlineFavoriteClient.sessionIdentity(this);
+        long generation = AuthStore.identityGeneration();
+        if (identity == null || generation < 0) return;
         onlineFavoritePending = true;
         onlineFavoriteItem.setEnabled(false);
         onlineFavoriteState = OnlineFavoriteClient.cachedState(this, gallery.getId());
-        OnlineFavoriteClient.toggle(this, gallery.getId(), new OnlineFavoriteClient.Result() {
+        if (!identity.equals(onlineFavoriteAccount)) onlineFavoriteIntent = null;
+        if (onlineFavoriteIntent == null && onlineFavoriteState != null) onlineFavoriteIntent = !onlineFavoriteState;
+        onlineFavoriteAccount = identity;
+        Boolean intent = onlineFavoriteIntent;
+        OnlineFavoriteClient.Result callback = new OnlineFavoriteClient.Result() {
             @Override
             public void onSuccess(boolean favorited) {
-                updateIcon();
+                runOnUiThread(() -> {
+                    if (identity.equals(onlineFavoriteAccount) && generation == AuthStore.identityGeneration()) {
+                        onlineFavoriteIntent = null;
+                        onlineFavoriteAccount = null;
+                    }
+                    updateIcon();
+                });
             }
 
             @Override
@@ -1545,10 +1610,17 @@ public class GalleryActivity extends BaseActivity {
             }
 
             @Override
+            public void onSessionExpired() {
+                finishOnlineFavoriteRequest(R.string.account_session_expired, null, identity);
+            }
+
+            @Override
             public void onRateLimited(long retryAfterMillis) {
                 finishOnlineFavoriteRateLimit(retryAfterMillis);
             }
-        });
+        };
+        if (intent == null) OnlineFavoriteClient.resolve(this, gallery.getId(), identity, generation, callback);
+        else OnlineFavoriteClient.setFavorite(this, gallery.getId(), intent, identity, generation, callback);
     }
 
     private void updateColumnCount(boolean increase) {

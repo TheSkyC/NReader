@@ -25,9 +25,12 @@ import com.theskyc.nreader.async.downloader.DownloadQueue;
 import com.theskyc.nreader.async.downloader.GalleryDownloaderV2;
 import com.theskyc.nreader.components.GalleryOpenGate;
 import com.theskyc.nreader.components.GalleryReaderPreparation;
+import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
+import com.theskyc.nreader.components.activities.GeneralActivity;
 import com.theskyc.nreader.components.classes.ReadingPosition;
 import com.theskyc.nreader.components.views.ContextActionSheet;
 import com.theskyc.nreader.files.GalleryFolder;
+import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.utility.LogUtility;
@@ -43,11 +46,13 @@ final class GalleryActionSheet {
     private final ContextActionSheet sheet;
     private final MaterialButton read, beginning, favorite, workflow, online;
     private final String identity;
-    private final long identityGeneration;
+    private long identityGeneration;
     private final Runnable changed = this::refresh;
-    private final Runnable accountChanged = () -> main.post(this::renderOnline);
+    private final Runnable accountChanged = () -> main.post(this::refreshOnlineAccount);
     private GalleryState state;
     private Boolean onlineState;
+    private Boolean onlineIntent;
+    private boolean sessionExpired, onlineAccountChanged;
     private boolean favoritePending, onlinePending, reading;
     private boolean onlineRecovery, recoveryFromBeginning;
     private int stateRequest;
@@ -86,13 +91,16 @@ final class GalleryActionSheet {
         anchor.setTag(R.id.contextual_action_owner, menu);
         menu.sheet.show();
         menu.refresh();
-        if (menu.online != null && menu.onlineState == null) menu.onlineFavorite();
+        if (menu.online != null && !menu.sessionExpired && menu.onlineState == null) menu.onlineFavorite();
     }
 
     private GalleryActionSheet(View anchor, GenericGallery gallery, CharSequence title, Supplier<Uri> cover) {
         this.anchor = anchor;
         this.gallery = gallery;
-        identity = OnlineFavoriteClient.sessionIdentity(anchor.getContext());
+        String current = OnlineFavoriteClient.sessionIdentity(anchor.getContext());
+        String stored = AuthSessionStore.storedIdentity(anchor.getContext());
+        sessionExpired = current == null && stored != null;
+        identity = sessionExpired ? stored : current;
         identityGeneration = AuthStore.identityGeneration();
         sheet = new ContextActionSheet(anchor, title, 1);
         if (cover.get() != null) sheet.action(R.string.viewer_view_cover, () -> {
@@ -226,16 +234,45 @@ final class GalleryActionSheet {
     }
 
     private boolean sameAccount() {
-        return identityGeneration == AuthStore.identityGeneration()
+        return !onlineAccountChanged && identityGeneration == AuthStore.identityGeneration()
             && Objects.equals(identity, OnlineFavoriteClient.sessionIdentity(anchor.getContext()));
+    }
+
+    private void refreshOnlineAccount() {
+        if (online == null || onlineAccountChanged || !sheet.isShowing()) return;
+        long generation = AuthStore.identityGeneration();
+        if (generation < 0 || generation == identityGeneration) return;
+        String current = OnlineFavoriteClient.sessionIdentity(anchor.getContext());
+        String stored = AuthSessionStore.storedIdentity(anchor.getContext());
+        if (identity.equals(stored) && current == null) {
+            sessionExpired = true;
+            identityGeneration = generation;
+        } else if (sessionExpired && identity.equals(current) && identity.equals(stored)) {
+            sessionExpired = false;
+            identityGeneration = generation;
+            onlineState = OnlineFavoriteClient.cachedState(anchor.getContext(), gallery.getId());
+            showSummary();
+        } else {
+            onlineAccountChanged = true;
+            onlineIntent = null;
+        }
+        renderOnline();
     }
 
     private void renderOnline() {
         if (online == null) return;
+        if (sessionExpired && !onlineAccountChanged) {
+            online.setEnabled(!onlinePending);
+            online.setText(AccountReauthCoordinator.isRunning(identity)
+                ? R.string.account_verify_title : R.string.accounts_reauthenticate);
+            return;
+        }
         boolean accountMatches = sameAccount();
         online.setEnabled(accountMatches && !onlinePending);
         if (!accountMatches) {
             online.setText(R.string.context_account_changed);
+        } else if (onlineIntent != null) {
+            online.setText(onlineIntent ? R.string.cover_online_favorite_add : R.string.cover_online_favorite_remove);
         } else if (onlineState == null) {
             online.setText(onlinePending ? R.string.context_online_favorites_checking : R.string.context_online_favorites);
         } else {
@@ -244,8 +281,17 @@ final class GalleryActionSheet {
     }
 
     private void onlineFavorite() {
+        if (sheet.isShowing() && !onlinePending && sessionExpired && !onlineAccountChanged) {
+            Activity activity = ContextActionSheet.activity(anchor.getContext());
+            if (activity instanceof GeneralActivity)
+                AccountReauthCoordinator.openOrSignIn((GeneralActivity) activity, identity);
+            return;
+        }
         if (!sheet.isShowing() || onlinePending || !sameAccount()) { renderOnline(); return; }
-        boolean checking = onlineState == null;
+        if (onlineIntent == null && onlineState != null) onlineIntent = !onlineState;
+        Boolean intent = onlineIntent;
+        boolean checking = intent == null;
+        long generation = identityGeneration;
         onlinePending = true;
         renderOnline();
         OnlineFavoriteClient.Result callback = new OnlineFavoriteClient.Result() {
@@ -254,6 +300,10 @@ final class GalleryActionSheet {
                     if (!sheet.isShowing()) return;
                     membershipRead = null;
                     onlinePending = false;
+                    if (onlineAccountChanged || generation != identityGeneration) {
+                        renderOnline();
+                        return;
+                    }
                     if (!checking && sameAccount()) {
                         sheet.dismiss();
                         return;
@@ -276,10 +326,20 @@ final class GalleryActionSheet {
                 onFailure();
                 main.post(() -> { if (sheet.isShowing()) sheet.detail(R.string.api_rate_limited); });
             }
+            @Override public void onSessionExpired() {
+                main.post(() -> {
+                    if (!sheet.isShowing() || onlineAccountChanged) return;
+                    membershipRead = null;
+                    onlinePending = false;
+                    refreshOnlineAccount();
+                    renderOnline();
+                    if (sessionExpired) sheet.detail(R.string.account_session_expired);
+                });
+            }
         };
         if (checking)
             membershipRead = OnlineFavoriteClient.resolve(anchor.getContext(), gallery.getId(), identity, identityGeneration, callback);
-        else OnlineFavoriteClient.setFavorite(anchor.getContext(), gallery.getId(), !onlineState,
+        else OnlineFavoriteClient.setFavorite(anchor.getContext(), gallery.getId(), intent,
             identity, identityGeneration, callback);
     }
 

@@ -1,6 +1,7 @@
 package com.theskyc.nreader.components.activities;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.Lifecycle;
 
+import com.theskyc.nreader.AccountLoginActivity;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
@@ -335,6 +337,16 @@ public final class AccountReauthCoordinator {
         }
         notifyHost();
         return true;
+    }
+
+    public static void openOrSignIn(@NonNull GeneralActivity activity, @NonNull String accountId) {
+        if (activity.isFinishing() || activity.isDestroyed()
+            || !accountId.equals(AuthSessionStore.storedIdentity(activity))
+            || AuthSessionStore.identity(activity) != null) return;
+        if (!open(activity)) {
+            activity.startActivity(new Intent(activity, AccountLoginActivity.class)
+                .putExtra(AccountLoginActivity.EXTRA_ACCOUNT_ID, accountId));
+        }
     }
 
     public static boolean isRunning(@Nullable String accountId) {
