@@ -172,6 +172,10 @@ public final class AccountReauthCoordinator {
                 String key = NhentaiLoginApi.captchaSiteKey(attempt.context, attempt.request);
                 main.post(() -> {
                     if (active != attempt) return;
+                    if (!attempt.target.matches() || !isEnabled(attempt.context)) {
+                        evaluate();
+                        return;
+                    }
                     attempt.siteKey = key;
                     ensureVerification();
                     notifyHost();
@@ -195,11 +199,12 @@ public final class AccountReauthCoordinator {
             verification = TurnstileDialog.prepare(activity, attempt.siteKey, content, new TurnstileDialog.Callback() {
                 @Override public void onToken(@NonNull String token, @NonNull String userAgent,
                                               @NonNull String protectionCookies) {
-                    submit(attempt, token, userAgent, protectionCookies);
+                    if (presentation == verificationGeneration) submit(attempt, token, userAgent, protectionCookies);
                 }
 
                 @Override public void onCancelled() {
-                    finishFailed(attempt, R.string.account_session_expired, Long.MAX_VALUE, false);
+                    if (presentation == verificationGeneration)
+                        finishFailed(attempt, R.string.account_session_expired, Long.MAX_VALUE, false);
                 }
 
                 @Override public void onFailure() {
@@ -210,7 +215,7 @@ public final class AccountReauthCoordinator {
                 }
 
                 @Override public void onInteractionRequired() {
-                    if (active != attempt) return;
+                    if (active != attempt || presentation != verificationGeneration) return;
                     attempt.interactionRequired = true;
                     if (attempt.showWhenReady && verification != null) verification.show();
                     notifyHost();
@@ -235,7 +240,12 @@ public final class AccountReauthCoordinator {
                 String nonce = PowSolver.solve(challenge.value, challenge.difficulty, 60000, () -> attempt.cancelled);
                 NhentaiLoginApi.LoginResult result = NhentaiLoginApi.authenticate(attempt.context, login, password,
                     token, challenge, nonce, attempt.request, userAgent, cookies);
-                if (attempt.cancelled || !isEnabled(attempt.context) || !attempt.target.matches()) return;
+                if (attempt.cancelled || !isEnabled(attempt.context) || !attempt.target.matches()) {
+                    main.post(() -> {
+                        if (active == attempt) evaluate();
+                    });
+                    return;
+                }
                 attempt.committing = true;
                 String saved = AuthSessionStore.completeAccountRecovery(result.cookies, attempt.authAttempt,
                     attempt.target.generation, login, result.username == null ? login : result.username,
