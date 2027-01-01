@@ -33,6 +33,7 @@ import com.google.android.material.color.MaterialColors;
 import com.theskyc.nreader.api.ApiRateLimitException;
 import com.theskyc.nreader.api.comments.CommentMutationClient;
 import com.theskyc.nreader.api.comments.Comment;
+import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 import com.theskyc.nreader.components.feedback.FeedbackCenter;
 import com.theskyc.nreader.components.feedback.FeedbackMessage;
 import com.theskyc.nreader.components.views.TurnstileDialog;
@@ -41,7 +42,9 @@ import com.theskyc.nreader.loginapi.NhentaiLoginApi;
 import com.theskyc.nreader.loginapi.PowSolver;
 import com.theskyc.nreader.settings.AccountRepository;
 import com.theskyc.nreader.settings.AccountRuntime;
+import com.theskyc.nreader.settings.AccountSessionException;
 import com.theskyc.nreader.settings.AccountVault;
+import com.theskyc.nreader.settings.AuthSessionStore;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.utility.LocalizedDateTime;
 
@@ -81,6 +84,7 @@ final class CommentComposer {
     private final Runnable observer;
     @Nullable private volatile String selected;
     @Nullable private String reauthenticate;
+    private long reauthenticateRevision = -1;
     private boolean forceSelection;
     private boolean focusAfterLogin;
     @Nullable private Dialog verification;
@@ -117,6 +121,7 @@ final class CommentComposer {
         browsingAccount = preferences.getString(BROWSING_ACCOUNT, null);
         selected = state == null ? preferences.getString(ACCOUNT, null) : state.getString("commentAccount");
         reauthenticate = state == null ? null : state.getString("commentReauthenticate");
+        reauthenticateRevision = state == null ? -1 : state.getLong("commentReauthenticateRevision", -1);
         forceSelection = state != null && state.getBoolean("commentForceSelection");
         focusAfterLogin = state != null && state.getBoolean("commentFocusAfterLogin");
         Bundle savedDrafts = state == null ? null : state.getBundle("commentDrafts");
@@ -145,6 +150,7 @@ final class CommentComposer {
     void save(Bundle out) {
         out.putString("commentAccount", selected);
         out.putString("commentReauthenticate", reauthenticate);
+        out.putLong("commentReauthenticateRevision", reauthenticateRevision);
         out.putBoolean("commentForceSelection", forceSelection);
         out.putBoolean("commentFocusAfterLogin", focusAfterLogin);
         out.putBundle("commentDrafts", new Bundle(drafts));
@@ -225,6 +231,11 @@ final class CommentComposer {
             preferences.edit().putBoolean(BROWSING_KNOWN, true).putString(BROWSING_ACCOUNT, active).apply();
             if (busy && operationAccount != null
                 && repository.accountRevision(operationAccount) != operationRevision) cancelForIdentityChange();
+            if (usable(account) && account.id.equals(reauthenticate) && reauthenticateRevision >= 0
+                && repository.accountRevision(account.id) != reauthenticateRevision) {
+                reauthenticate = null;
+                FeedbackCenter.cancel(activity, FEEDBACK_KEY);
+            }
         }
         if (selected != null && account == null && repository != null && repository.isOpen()) {
             selected = null;
@@ -267,7 +278,7 @@ final class CommentComposer {
         entryAction.setVisibility(available ? View.GONE : View.VISIBLE);
         String currentAccount = account == null ? null : account.id;
         View.OnClickListener open = view -> {
-            if (currentAccount != null) login(currentAccount, true);
+            if (currentAccount != null) reauthenticate(currentAccount);
             else chooseAccount(true);
         };
         boolean wholeRow = ready && !canChoose && !busy;
@@ -327,7 +338,9 @@ final class CommentComposer {
         if (mutation != null) mutation.cancel();
         if (verification != null) verification.dismiss();
         if (dispatched && !deleting && operationAccount != null) uncertain.putBoolean(operationAccount, true);
-        showStatus(dispatched ? unknownStatus() : R.string.comment_session_expired);
+        AccountVault.Account account = selectedAccount();
+        boolean expired = account != null && account.id.equals(operationAccount) && !usable(account);
+        showStatus(expired || !dispatched ? R.string.comment_session_expired : unknownStatus());
         busy = false;
         dispatched = false;
     }
@@ -387,7 +400,7 @@ final class CommentComposer {
                     try {
                         CommentMutationClient.Result result = client.delete(comment.getId());
                         post(currentAttempt, () -> {
-                            if (result.status == 401) reauthenticate = accountId;
+                            if (result.status == 401) requireSignIn(accountId);
                             if (!result.confirmed && result.status == 429)
                                 finishRateLimitedAttempt(currentAttempt, result.retryAfterMillis);
                             else finishAttempt(currentAttempt, result.confirmed ? R.string.comment_deleted
@@ -395,12 +408,7 @@ final class CommentComposer {
                             if (result.confirmed) deleted.accept(comment);
                         });
                     } catch (IOException | RuntimeException exception) {
-                        post(currentAttempt, () -> {
-                            if (exception instanceof ApiRateLimitException)
-                                finishRateLimitedAttempt(currentAttempt,
-                                    ((ApiRateLimitException) exception).getRetryAfterMillis());
-                            else finishAttempt(currentAttempt, unknownStatus());
-                        });
+                        post(currentAttempt, () -> finishMutationFailure(currentAttempt, accountId, exception));
                     }
                 });
             }).show();
@@ -456,7 +464,10 @@ final class CommentComposer {
     }
 
     void reauthenticate(@Nullable String id) {
-        if (id != null && id.equals(selected)) login(id, true);
+        if (id == null || !id.equals(selected)) return;
+        if (id.equals(AuthSessionStore.storedIdentity(activity)) && AuthSessionStore.identity(activity) == null
+            && AccountReauthCoordinator.open(activity)) return;
+        login(id, true);
     }
 
     private void login(@Nullable String id, boolean focus) {
@@ -552,19 +563,14 @@ final class CommentComposer {
                         finishAttempt(currentAttempt, R.string.comment_posted);
                         published.accept(result.comment);
                     } else {
-                        if (result.status == 401) reauthenticate = accountId;
+                        if (result.status == 401) requireSignIn(accountId);
                         if (result.status == 429) finishRateLimitedAttempt(currentAttempt, result.retryAfterMillis);
                         else finishAttempt(currentAttempt, result.accountTooNew
                             ? R.string.comment_account_too_new : errorForStatus(result.status));
                     }
                 });
             } catch (IOException | RuntimeException exception) {
-                post(currentAttempt, () -> {
-                    if (exception instanceof ApiRateLimitException)
-                        finishRateLimitedAttempt(currentAttempt,
-                            ((ApiRateLimitException) exception).getRetryAfterMillis());
-                    else finishAttempt(currentAttempt, R.string.comment_unknown);
-                });
+                post(currentAttempt, () -> finishMutationFailure(currentAttempt, accountId, exception));
             }
         });
     }
@@ -587,6 +593,29 @@ final class CommentComposer {
 
     private int unknownStatus() {
         return deleting ? R.string.comment_delete_unknown : R.string.comment_unknown;
+    }
+
+    private void requireSignIn(String accountId) {
+        reauthenticate = accountId;
+        reauthenticateRevision = operationRevision;
+    }
+
+    private void finishMutationFailure(long currentAttempt, String accountId, Exception exception) {
+        if (exception instanceof ApiRateLimitException) {
+            finishRateLimitedAttempt(currentAttempt, ((ApiRateLimitException) exception).getRetryAfterMillis());
+            return;
+        }
+        int message = unknownStatus();
+        if (exception instanceof AccountSessionException) {
+            AccountSessionException.Reason reason = ((AccountSessionException) exception).getReason();
+            if (reason == AccountSessionException.Reason.EXPIRED) {
+                requireSignIn(accountId);
+                message = R.string.comment_session_expired;
+            } else if (reason == AccountSessionException.Reason.TEMPORARY) {
+                message = R.string.unable_to_connect_to_the_site;
+            }
+        }
+        finishAttempt(currentAttempt, message);
     }
 
     private void post(long currentAttempt, Runnable task) {
