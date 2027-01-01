@@ -41,15 +41,22 @@ public final class AuthSessionStore {
     }
 
     static boolean isStoredIdentity(@NonNull Context context, @NonNull String expectedIdentity) {
+        return expectedIdentity.equals(storedIdentity(context));
+    }
+
+    @Nullable
+    public static String storedIdentity(@NonNull Context context) {
         long generation = AuthStore.identityGeneration();
-        if (generation < 0) return false;
+        if (generation < 0) return null;
+        String identity;
         if (AccountRuntime.repository() != null) {
             AccountVault.Account account = AccountRuntime.activeAccount();
-            return account != null && account.type == AccountVault.Type.PASSWORD
-                && expectedIdentity.equals(account.id) && generation == AuthStore.identityGeneration();
+            identity = account != null && account.type == AccountVault.Type.PASSWORD ? account.id : null;
+        } else {
+            Object stored = AuthStore.getPreferences(context).getAll().get(ID);
+            identity = stored instanceof String ? (String) stored : null;
         }
-        Object storedIdentity = AuthStore.getPreferences(context).getAll().get(ID);
-        return expectedIdentity.equals(storedIdentity) && generation == AuthStore.identityGeneration();
+        return generation == AuthStore.identityGeneration() ? identity : null;
     }
 
     public static synchronized long beginAttempt() {

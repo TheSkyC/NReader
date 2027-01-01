@@ -23,6 +23,7 @@ import com.theskyc.nreader.ApiKeyActivity;
 import com.theskyc.nreader.FeedbackTestSupport;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
+import com.theskyc.nreader.api.InspectorV3;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.components.activities.AccountReauthCoordinator;
 
@@ -220,6 +221,62 @@ public class AccountManagementUiTest {
             preparing.countDown();
             throw new java.net.UnknownHostException("Offline recovery fixture");
         });
+    }
+
+    @Test public void favoritesReloadTheSameQueryAndPageOnceAfterRecovery() throws Exception {
+        String accountId = "favorites-recovery";
+        assertTrue(repository.putAndSelect(passwordAccount(accountId, false), repository.identityGeneration()));
+        application.getSharedPreferences("Settings", 0).edit()
+            .putBoolean(application.getString(R.string.preference_key_auto_reauthenticate), false).commit();
+        okhttp3.OkHttpClient previous = Global.client;
+        java.util.List<String> favoriteRequests = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Global.client = new okhttp3.OkHttpClient.Builder().addInterceptor(chain -> {
+            okhttp3.HttpUrl url = chain.request().url();
+            if (url.encodedPath().endsWith("/favorites"))
+                favoriteRequests.add(url.queryParameter("page") + ":" + url.queryParameter("q"));
+            return new okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200).message("fixture").body(okhttp3.ResponseBody.create(
+                    "{\"num_pages\":3,\"result\":[]}", null)).build();
+        }).build();
+        Field firstTime = MainActivity.class.getDeclaredField("firstTime");
+        firstTime.setAccessible(true);
+        boolean originalFirstTime = firstTime.getBoolean(null);
+        firstTime.setBoolean(null, false);
+        Field currentInspector = MainActivity.class.getDeclaredField("inspector");
+        currentInspector.setAccessible(true);
+        String packageName = application.getPackageName();
+        Intent intent = new Intent(application, MainActivity.class)
+            .putExtra(packageName + ".BYBOOKMARK", true)
+            .putExtra(packageName + ".INSPECTOR",
+                InspectorV3.favoriteInspector(application, "fixture", 2, new InspectorV3.DefaultInspectorResponse() {}));
+        try (DatabaseHelper database = new DatabaseHelper(application)) {
+            database.getWritableDatabase();
+            try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class, intent).setup()) {
+                MainActivity activity = controller.get();
+                ((InspectorV3) currentInspector.get(activity)).join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(java.util.Collections.singletonList("2:fixture"), favoriteRequests);
+
+                assertTrue(repository.reject(accountId, repository.identityGeneration()));
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.account_notice_slot).getVisibility());
+                assertEquals(2, ((InspectorV3) currentInspector.get(activity)).getPage());
+                assertEquals(1, favoriteRequests.size());
+
+                assertTrue(AuthSessionStore.completeAccountAttemptForRole(
+                    AuthSessionStore.tokenCookies("new-access-fixture", "new-refresh-fixture"), AuthSessionStore.beginAttempt(),
+                    repository.identityGeneration(), "login-name", "Display name", null, "fixture-password",
+                    7, accountId, false) != null);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                ((InspectorV3) currentInspector.get(activity)).join(5000);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(java.util.Arrays.asList("2:fixture", "2:fixture"), favoriteRequests);
+                assertEquals(View.GONE, activity.findViewById(R.id.account_notice_slot).getVisibility());
+            }
+        } finally {
+            firstTime.setBoolean(null, originalFirstTime);
+            Global.client = previous;
+        }
     }
 
     @Test public void commentDraftsFollowAccountAndRemovalDoesNotSelectAnotherAccount() throws Exception {

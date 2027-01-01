@@ -255,6 +255,9 @@ public class MainActivity extends BaseActivity
     private String headerProfileIdentity;
     private long headerProfileGeneration = -1;
     private long favoriteInspectorGeneration = -1;
+    @Nullable private String favoritePasswordAccount;
+    @Nullable private android.os.Parcelable favoriteRecoveryLayout;
+    @Nullable private InspectorV3 favoriteRecoveryRequest;
     private long favoriteRuleRevision = -1;
     private long favoriteAccountRuleRevision = -1;
     private boolean showingCachedFavoritePage;
@@ -268,6 +271,12 @@ public class MainActivity extends BaseActivity
         public void onSuccess(List<GenericGallery> galleries) {
             super.onSuccess(galleries);
             adapter.restartDataset(galleries);
+            if (favoriteRecoveryRequest == inspector) {
+                if (!galleries.isEmpty() && favoriteRecoveryLayout != null && recycler.getLayoutManager() != null)
+                    recycler.getLayoutManager().onRestoreInstanceState(favoriteRecoveryLayout);
+                favoriteRecoveryLayout = null;
+                favoriteRecoveryRequest = null;
+            }
             updatePageSwitcher(galleries.isEmpty());
             if (galleries.isEmpty())
                 showContentState(R.string.no_entry_found, R.drawable.ic_search, null);
@@ -432,9 +441,13 @@ public class MainActivity extends BaseActivity
     private void startInspector() {
         cancelRequestError();
         favoriteMutationRetry = null;
+        if (favoriteRecoveryRequest != inspector) {
+            favoriteRecoveryLayout = null;
+            favoriteRecoveryRequest = null;
+        }
         boolean normal = modeType == ModeType.NORMAL;
         boolean defaultBrowseFilters = usesDefaultBrowseFilters();
-        if (!normal && !inspector.isAccountTagScopeCurrent()) {
+        if (!normal && !defaultBrowseFilters && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -466,8 +479,18 @@ public class MainActivity extends BaseActivity
             long accountRuleRevision = enabledAccountRulesRevision();
             if (favorite) {
                 favoriteInspectorGeneration = AuthStore.identityGeneration();
+                favoritePasswordAccount = AuthSessionStore.storedIdentity(this);
                 favoriteRuleRevision = ruleRevision;
                 favoriteAccountRuleRevision = accountRuleRevision;
+                if (favoritePasswordAccount != null && AuthSessionStore.identity(this) == null) {
+                    pendingFavoriteUiRequest = null;
+                    inspecting = false;
+                    refresher.setRefreshing(false);
+                    pageSwitcher.setVisibility(View.GONE);
+                    hideContentState();
+                    showExpiredAccountNoticeIfNeeded();
+                    return;
+                }
             }
             if (!request.isAccountTagScopeCurrent()) {
                 if (!normal) stopStaleAccountSearch(request);
@@ -579,6 +602,7 @@ public class MainActivity extends BaseActivity
     private void removeInvalidFavoritePages() {
         if (isFinishing() || isDestroyed() || modeType != ModeType.FAVORITE || inspector == null || adapter == null)
             return;
+        if (favoriteInspectorGeneration != AuthStore.identityGeneration()) return;
         boolean invalid = false;
         for (DisplayedFavoritePage page : displayedFavoritePages.values()) {
             if (!(page.cached
@@ -677,14 +701,22 @@ public class MainActivity extends BaseActivity
         long generation = AuthStore.identityGeneration();
         if (generation < 0 || generation == favoriteInspectorGeneration) return;
         favoriteMutationRetry = null;
-        if (inspector.getRequestType() == ApiRequestType.FAVORITE) {
+        String passwordAccount = AuthSessionStore.storedIdentity(this);
+        boolean sameAccount = passwordAccount != null && passwordAccount.equals(favoritePasswordAccount);
+        InspectorV3 previous = inspector;
+        if (sameAccount && favoriteRecoveryRequest != previous && previous.getResponse() == resetDataset
+            && adapter.getItemCount() > 0 && recycler.getLayoutManager() != null) {
+            favoriteRecoveryLayout = recycler.getLayoutManager().onSaveInstanceState();
+        }
+        previous.cancelRequest();
+        if (previous.getRequestType() == ApiRequestType.FAVORITE) {
             inspector = inspector.cloneInspector(this, resetDataset);
-            inspector.setPage(1);
+            if (!sameAccount) inspector.setPage(1);
         } else {
             inspector = InspectorV3.favoriteInspector(this, null, 1, resetDataset);
         }
-        displayedFavoritePages.clear();
-        adapter.restartDataset(java.util.Collections.emptyList());
+        favoriteRecoveryRequest = sameAccount ? inspector : null;
+        clearDisplayedFavoritePages();
         startInspector();
     }
 
@@ -703,6 +735,7 @@ public class MainActivity extends BaseActivity
     private void refreshFavoriteRules() {
         if (inspector == null || isFinishing() || isDestroyed()
             || favoriteInspectorGeneration != AuthStore.identityGeneration()
+            || (favoritePasswordAccount != null && AuthSessionStore.identity(this) == null)
             || (favoriteRuleRevision == TagRuleEdits.revision()
                 && favoriteAccountRuleRevision == enabledAccountRulesRevision())) return;
         inspector.cancelRequest();
@@ -718,7 +751,7 @@ public class MainActivity extends BaseActivity
             refreshFavoriteRules();
             return;
         }
-        if (modeType != ModeType.NORMAL && !inspector.isAccountTagScopeCurrent()) {
+        if (!usesDefaultBrowseFilters() && !inspector.isAccountTagScopeCurrent()) {
             stopStaleAccountSearch(inspector);
             return;
         }
@@ -1700,7 +1733,7 @@ public class MainActivity extends BaseActivity
 
     private void showExpiredAccountNoticeIfNeeded() {
         boolean expired = AuthSessionStore.hasStoredSession(this) && AuthSessionStore.identity(this) == null;
-        if (expired && (modeType == ModeType.NORMAL || modeType == ModeType.FAVORITE)) {
+        if (expired && (usesDefaultBrowseFilters() || modeType == ModeType.FAVORITE)) {
             AccountVault.Account account = AccountRuntime.activeAccount();
             String accountId = account == null ? null : account.id;
             boolean running = AccountReauthCoordinator.isRunning(accountId);
