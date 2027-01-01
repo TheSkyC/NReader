@@ -394,10 +394,11 @@ public class Queries {
         private static final String METADATA_SELECT =
             "SELECT t.idTag, t.name, t.type, t.count, COALESCE(r.status, 0) AS status FROM Tags t"
                 + " LEFT JOIN TagRules r ON t.idTag = r.idTag AND t.type = r.type";
-        private static final String RULE_SELECT =
-            "SELECT r.idTag, CASE WHEN t.type = r.type THEN t.name ELSE r.name END AS name, r.type,"
-                + " CASE WHEN t.type = r.type THEN t.count ELSE 0 END AS count, r.status FROM TagRules r"
-                + " LEFT JOIN Tags t ON t.idTag = r.idTag";
+        private static final String RULE_FIELDS =
+            "r.idTag, CASE WHEN t.type = r.type THEN t.name ELSE r.name END AS name, r.type,"
+                + " CASE WHEN t.type = r.type THEN t.count ELSE 0 END AS count, r.status";
+        private static final String RULE_TABLES = " FROM TagRules r LEFT JOIN Tags t ON t.idTag = r.idTag";
+        private static final String RULE_SELECT = "SELECT " + RULE_FIELDS + RULE_TABLES;
         private static final String COMPATIBLE_RULE = " (t.idTag IS NULL OR t.type = 0 OR t.type = r.type)";
         private static final String ONLINE_SELECT =
             "SELECT t.*, 1 AS status FROM AccountTagBlacklist b JOIN Tags t ON t.idTag = b.idTag";
@@ -664,6 +665,11 @@ public class Queries {
             }
             return getEffectiveRules(db.rawQuery(RULE_SELECT + " WHERE r.status = ? AND" + COMPATIBLE_RULE,
                 new String[]{Integer.toString(status.ordinal())}));
+        }
+
+        static Cursor openEffectiveBlockingTagCursor(SQLiteDatabase database) {
+            return database.rawQuery("SELECT " + RULE_FIELDS + ", r.blockingAction" + RULE_TABLES
+                + " WHERE r.status = ? AND" + COMPATIBLE_RULE, new String[]{Integer.toString(TagStatus.AVOIDED.ordinal())});
         }
 
         /**

@@ -81,14 +81,8 @@ public final class BlockingRules {
     @WorkerThread
     public static List<Rule> read(@Nullable String accountIdentity) {
         SQLiteDatabase database = Queries.db;
-        if (database == null) return Collections.emptyList();
-        List<Tag> ignored = Queries.TagTable.getAllStatus(TagStatus.AVOIDED);
-        Map<Integer, Action> deviceActions = readTagActions(database, null);
-        Map<Integer, Rule> tags = new LinkedHashMap<>();
-        for (Tag tag : ignored) {
-            tags.put(tag.getId(), new Rule(tag, null,
-                deviceActions.getOrDefault(tag.getId(), Action.QUERY), null));
-        }
+        if (database == null || !database.isOpen()) return Collections.emptyList();
+        Map<Integer, Rule> tags = readDeviceTags(database);
         long revision = Login.currentOnlineTagsRevision();
         if (accountIdentity != null && accountIdentity.equals(Login.currentOnlineTagsIdentity())) {
             List<Tag> accountTags = Queries.TagTable.getAllOnlineBlacklisted();
@@ -97,7 +91,9 @@ public final class BlockingRules {
                 && accountIdentity.equals(Login.currentOnlineTagsIdentity())) {
                 for (Tag tag : accountTags) {
                     Rule existing = tags.get(tag.getId());
-                    tags.put(tag.getId(), new Rule(tag, null, existing == null ? null : existing.deviceAction,
+                    Action device = existing != null && existing.tag.getType().equals(tag.getType())
+                        ? existing.deviceAction : null;
+                    tags.put(tag.getId(), new Rule(tag, null, device,
                         overrides.getOrDefault(tag.getId(), Action.QUERY)));
                 }
             }
@@ -111,35 +107,49 @@ public final class BlockingRules {
         return Collections.unmodifiableList(result);
     }
 
-    @WorkerThread
     public static List<Tag> localQueryRules(List<Tag> rules) {
         if (rules.isEmpty()) return rules;
-        Map<Integer, Action> actions = readTagActions(Queries.db, null);
+        Map<Integer, Rule> deviceTags = readDeviceTags(Queries.db);
         rules.removeIf(tag -> tag.getStatus() == TagStatus.AVOIDED
-            && actions.getOrDefault(tag.getId(), Action.QUERY) != Action.QUERY);
+            && deviceAction(deviceTags, tag, Action.QUERY) != Action.QUERY);
         return rules;
     }
 
-    @WorkerThread
     public static List<Tag> accountQueryRules(List<Tag> rules) {
         if (rules.isEmpty()) return rules;
         String identity = Login.currentOnlineTagsIdentity();
         if (identity == null) return Collections.emptyList();
-        Map<Integer, Action> local = readTagActions(Queries.db, null);
+        Map<Integer, Rule> local = readDeviceTags(Queries.db);
         Map<Integer, Action> overrides = readTagActions(Queries.db, identity);
         List<Tag> filtered = new ArrayList<>(rules);
-        filtered.removeIf(tag -> local.getOrDefault(tag.getId(), overrides.getOrDefault(tag.getId(), Action.QUERY))
+        filtered.removeIf(tag -> deviceAction(local, tag, overrides.getOrDefault(tag.getId(), Action.QUERY))
             != Action.QUERY);
         return filtered;
     }
 
-    static Map<Integer, Action> readTagActions(SQLiteDatabase database, @Nullable String identity) {
-        String query = identity == null
-            ? "SELECT idTag, blockingAction FROM TagRules WHERE status = 1"
-            : "SELECT o.idTag, o.action FROM " + OVERRIDES
-                + " o JOIN Tags t ON t.idTag = o.idTag AND t.type = o.type WHERE o.identity = ?";
+    private static Map<Integer, Rule> readDeviceTags(SQLiteDatabase database) {
+        Map<Integer, Rule> rules = new LinkedHashMap<>();
+        try (Cursor rows = Queries.TagTable.openEffectiveBlockingTagCursor(database)) {
+            int actionColumn = rows.getColumnIndexOrThrow("blockingAction");
+            while (rows.moveToNext()) {
+                Tag tag = Queries.TagTable.cursorToTag(rows);
+                if (!TagCatalog.isCanonicalName(tag.getName())) continue;
+                rules.put(tag.getId(), new Rule(tag, null, Action.fromCode(rows.getInt(actionColumn)), null));
+            }
+        }
+        return rules;
+    }
+
+    private static Action deviceAction(Map<Integer, Rule> rules, Tag tag, Action fallback) {
+        Rule rule = rules.get(tag.getId());
+        return rule != null && rule.tag.getType().equals(tag.getType()) ? rule.deviceAction : fallback;
+    }
+
+    static Map<Integer, Action> readTagActions(SQLiteDatabase database, String identity) {
+        String query = "SELECT o.idTag, o.action FROM " + OVERRIDES
+            + " o JOIN Tags t ON t.idTag = o.idTag AND t.type = o.type WHERE o.identity = ?";
         Map<Integer, Action> result = new HashMap<>();
-        try (Cursor rows = database.rawQuery(query, identity == null ? null : new String[]{identity})) {
+        try (Cursor rows = database.rawQuery(query, new String[]{identity})) {
             while (rows.moveToNext()) result.put(rows.getInt(0), Action.fromCode(rows.getInt(1)));
         }
         return result;

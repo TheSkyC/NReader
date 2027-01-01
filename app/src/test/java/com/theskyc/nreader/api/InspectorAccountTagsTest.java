@@ -102,6 +102,18 @@ public class InspectorAccountTagsTest {
         assertFalse(portable.contains("account choice"));
     }
 
+    @Test public void conflictingDeviceRuleDoesNotSuppressAnAccountExclusion() {
+        helper.getWritableDatabase().execSQL(
+            "INSERT INTO TagRules (idTag, name, type, status, blockingAction) VALUES (?, ?, ?, ?, ?)",
+            new Object[]{51002, "unrelated artist", TagType.ARTIST.getId(), TagStatus.AVOIDED.ordinal(), 2});
+
+        assertTrue(query(search().getUrl()).contains("-tag:\"account choice\""));
+
+        helper.getWritableDatabase().execSQL("UPDATE TagRules SET type = ? WHERE idTag = 51002",
+            new Object[]{TagType.TAG.getId()});
+        assertFalse(query(search().getUrl()).contains("-tag:\"account choice\""));
+    }
+
     @Test public void browsingExcludedTagRetainsConflictAndPortableProvenance() {
         preferences.edit().putBoolean(app.getString(R.string.key_ignore_tags), false).commit();
         Global.initFromShared(app);
