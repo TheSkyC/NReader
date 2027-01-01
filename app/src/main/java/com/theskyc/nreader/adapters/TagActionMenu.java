@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
+import com.theskyc.nreader.BlockingRulesActivity;
 import com.theskyc.nreader.CopyToClipboardActivity;
 import com.theskyc.nreader.MainActivity;
 import com.theskyc.nreader.R;
@@ -87,6 +88,8 @@ public final class TagActionMenu {
             });
         if (managed) menu.action(R.string.context_view_results, () -> viewResults(anchor, owner.tag));
         if (!onlineOnly) menu.action(R.string.context_local_rule, owner::showRule);
+        if (tag.getId() > 0) menu.action(R.string.blocking_rules_title,
+            () -> anchor.getContext().startActivity(BlockingRulesActivity.intent(anchor.getContext(), owner.tag)));
         if (owner.identity != null && tag.getId() > 0)
             menu.action(onlineOnly ? R.string.context_unblock_tag : R.string.context_online_blocklist,
                 () -> owner.showOnline(onlineOnly));

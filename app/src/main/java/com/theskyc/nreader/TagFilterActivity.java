@@ -303,6 +303,10 @@ public class TagFilterActivity extends GeneralActivity {
         // automatically handle clicks on the Home/Up button, so long
         // as you specify a parent activity in AndroidManifest.xml.
         int id = item.getItemId();
+        if (id == R.id.open_blocking_rules) {
+            startActivity(BlockingRulesActivity.intent(this, null));
+            return true;
+        }
         TagTypePage page = getActualFragment();
         if (id == R.id.reset_tags) createDialog();
         else if (id == R.id.recent_tags) showRecentTags();

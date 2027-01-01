@@ -142,6 +142,7 @@ public class LoadTags extends Thread {
         } catch (IOException | RuntimeException exception) {
             LogUtility.w("Unable to load online blacklist", exception);
         } finally {
+            Login.finishOnlineTagsLoad(revision, successful);
             if (completion != null) completion.onComplete(successful, rateLimit);
         }
     }

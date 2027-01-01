@@ -8,6 +8,10 @@
         android:title="@string/sort_by_popular"
         app:showAsAction="ifRoom|collapseActionView" />
     <item
+        android:id="@+id/open_blocking_rules"
+        android:title="@string/blocking_rules_title"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/reset_tags"
         android:title="@string/clear_tag_preferences"
         app:showAsAction="never" />

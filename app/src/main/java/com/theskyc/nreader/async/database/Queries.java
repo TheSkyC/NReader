@@ -42,6 +42,7 @@ import org.json.JSONException;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
@@ -549,6 +550,11 @@ public class Queries {
         }
 
         public static List<TagSuggestion> getTagSuggestions(TagType type, String prefix, @Nullable String locale) {
+            return getTagSuggestions(type, prefix, locale, TagV2.getMinCount());
+        }
+
+        private static List<TagSuggestion> getTagSuggestions(TagType type, String prefix,
+                                                             @Nullable String locale, int minCount) {
             if (locale != null && TagTranslationCatalog.isKeyRebuildPending(db)) locale = null;
             String canonicalPattern = escapeLikePrefix(prefix) + "%";
             String normalizedPrefix = TagTranslationCatalog.searchKey(prefix);
@@ -557,7 +563,7 @@ public class Queries {
             List<String> args = new ArrayList<>();
             args.add(prefix);
             args.add(Integer.toString(type.getId()));
-            args.add(Integer.toString(TagV2.getMinCount()));
+            args.add(Integer.toString(minCount));
             args.add(canonicalPattern);
             if (locale != null) {
                 String translationPrefix = useTranslationRange ? normalizedPrefix : escapeLikePrefix(normalizedPrefix) + "%";
@@ -572,7 +578,7 @@ public class Queries {
             }
             args.add(locale == null ? "" : locale);
             args.add(Integer.toString(type.getId()));
-            args.add(Integer.toString(TagV2.getMinCount()));
+            args.add(Integer.toString(minCount));
             try (Cursor cursor = db.rawQuery(
                 buildTagSuggestionQuery(locale, useTranslationRange), args.toArray(new String[0]))) {
                 List<TagSuggestion> suggestions = new ArrayList<>(cursor.getCount());
@@ -614,6 +620,19 @@ public class Queries {
 
         public static List<TagSuggestion> getTagSuggestions(TagType type, String prefix, @Nullable Locale appLocale) {
             return getTagSuggestions(type, prefix, TagTranslationCatalog.resolveInstalledLocale(db, appLocale));
+        }
+
+        public static List<TagSuggestion> getBlockingTagSuggestions(String prefix, Locale appLocale) {
+            String locale = TagTranslationCatalog.resolveInstalledLocale(db, appLocale);
+            List<TagSuggestion> suggestions = new ArrayList<>();
+            for (TagType type : TagType.values) {
+                if (Thread.currentThread().isInterrupted()) return Collections.emptyList();
+                if (type != TagType.UNKNOWN) suggestions.addAll(getTagSuggestions(type, prefix, locale, 0));
+            }
+            suggestions.sort(Comparator.comparing(suggestion ->
+                !prefix.equalsIgnoreCase(suggestion.getTag().getName())
+                    && !prefix.equalsIgnoreCase(suggestion.getDisplayName())));
+            return suggestions;
         }
 
         public static Map<Integer, String> getDisplayNames(List<Integer> siteIds, Locale appLocale) {
@@ -792,10 +811,17 @@ public class Queries {
         }
 
         public static void updateBlacklistedTag(Tag tag, boolean online) {
+            updateBlacklistedTag(tag, online, Login.currentOnlineTagsIdentity());
+        }
+
+        public static void updateBlacklistedTag(Tag tag, boolean online, @Nullable String identity) {
             db.beginTransactionNonExclusive();
             try {
                 if (online) insertBlacklistedTag(tag);
-                else db.delete("AccountTagBlacklist", "idTag = ?", new String[]{Integer.toString(tag.getId())});
+                else {
+                    db.delete("AccountTagBlacklist", "idTag = ?", new String[]{Integer.toString(tag.getId())});
+                    if (identity != null) BlockingRules.pruneAccountOverrides(db, identity);
+                }
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();

@@ -35,6 +35,7 @@ import com.theskyc.nreader.async.UpdateStateRecovery;
 import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.settings.AccountRuntime;
 import com.theskyc.nreader.settings.Global;
+import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagV2;
 import com.theskyc.nreader.settings.ThemeSettings;
 import com.theskyc.nreader.utility.network.NetworkUtil;
@@ -69,6 +70,7 @@ public class CrashApplication extends Application implements Configuration.Provi
             afterUpdateChecks(preferences, version);
 
         Global.initFromShared(this);
+        Login.startBlacklistSync();
         UpdateStateRecovery.reconcileStored(this);
         NetworkUtil.initConnectivity(this);
         TagV2.initMinCount(this);
