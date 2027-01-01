@@ -13,6 +13,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Global;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagV2;
@@ -26,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -67,11 +69,15 @@ public final class TagRuleEdits {
         private final Tag tag;
         private final TagStatus before;
         private final TagStatus after;
+        private final BlockingRules.Action beforeAction;
+        private final BlockingRules.Action afterAction;
 
-        private UndoEntry(Tag tag, TagStatus before, TagStatus after) {
+        private UndoEntry(Tag tag, TagStatus before, TagStatus after, BlockingRules.Action beforeAction) {
             this.tag = tag;
             this.before = before;
             this.after = after;
+            this.beforeAction = beforeAction;
+            this.afterAction = BlockingRules.Action.QUERY;
         }
     }
 
@@ -131,6 +137,63 @@ public final class TagRuleEdits {
 
     public static void clear(Consumer<Result> callback) {
         INSTANCE.enqueueClear(callback);
+    }
+
+    public static void setBlockingTag(Tag tag, @Nullable BlockingRules.Action action, Consumer<Result> callback) {
+        Tag request = snapshot(tag);
+        INSTANCE.submitBlocking(() -> setBlockingTagStored(request, action), callback);
+    }
+
+    public static void setAccountBlockingTag(Tag tag, String identity, BlockingRules.Action action,
+                                              boolean copyToDevice, Consumer<Result> callback) {
+        Tag request = snapshot(tag);
+        long generation = Login.onlineTagsRestoreGeneration();
+        long authentication = AuthStore.identityGeneration();
+        INSTANCE.submit(generation, () -> {
+            synchronized (Login.class) {
+                if (!Objects.equals(identity, Login.currentOnlineTagsIdentity())
+                    || authentication != AuthStore.identityGeneration()) {
+                    return new Result(Outcome.SUPERSEDED, null, 0);
+                }
+                return write(generation, () -> {
+                    if (!Queries.TagTable.isBlackListed(request)) return new Result(Outcome.SUPERSEDED, null, 0);
+                    if (copyToDevice) {
+                        if (Queries.TagTable.storedRuleStatus(request) == TagStatus.AVOIDED) {
+                            return new Result(Outcome.SAVED, TagStatus.AVOIDED, 0, false);
+                        }
+                        return setBlockingTagStored(request, action);
+                    }
+                    return blockingResult(BlockingRules.storeAccountOverride(Queries.db, identity, request, action));
+                });
+            }
+        }, callback);
+    }
+
+    public static void setBlockingKeyword(@Nullable String previous, String keyword,
+                                          BlockingRules.Action action, Consumer<Result> callback) {
+        INSTANCE.submitBlocking(() -> blockingResult(BlockingRules.storeKeyword(Queries.db, previous, keyword, action)),
+            callback);
+    }
+
+    public static void removeBlockingKeyword(String keyword, Consumer<Result> callback) {
+        INSTANCE.submitBlocking(() -> blockingResult(BlockingRules.removeKeyword(Queries.db, keyword) > 0), callback);
+    }
+
+    private void submitBlocking(Supplier<Result> operation, Consumer<Result> callback) {
+        long generation = Login.onlineTagsRestoreGeneration();
+        submit(generation, () -> write(generation, operation), callback);
+    }
+
+    private static Result setBlockingTagStored(Tag tag, @Nullable BlockingRules.Action action) {
+        if (tag.getId() <= 0 || tag.getType() == null || tag.getType().getId() <= 0) return blockingResult(false);
+        TagStatus current = Queries.TagTable.storedRuleStatus(tag);
+        if (action == null && current != TagStatus.AVOIDED) return new Result(Outcome.SUPERSEDED, current, 0);
+        return blockingResult(Queries.TagTable.storeRule(tag, action == null ? TagStatus.DEFAULT : TagStatus.AVOIDED,
+            action == null ? BlockingRules.Action.QUERY : action));
+    }
+
+    private static Result blockingResult(boolean saved) {
+        return new Result(saved ? Outcome.SAVED : Outcome.FAILED, null, saved ? 1 : 0);
     }
 
     public static void bulkSetMatching(@NonNull String query, @NonNull TagType type,
@@ -319,8 +382,9 @@ public final class TagRuleEdits {
             for (Tag tag : tags) {
                 TagStatus current = Queries.TagTable.storedRuleStatus(tag);
                 if (current == status) continue;
+                BlockingRules.Action beforeAction = BlockingRules.deviceTagAction(Queries.db, tag);
                 if (!Queries.TagTable.storeRule(tag, status)) return new Result(Outcome.FAILED, null, 0);
-                applied.add(new UndoEntry(snapshot(tag), current, status));
+                applied.add(new UndoEntry(snapshot(tag), current, status, beforeAction));
                 affected++;
             }
             return new Result(Outcome.SAVED, status, affected);
@@ -345,13 +409,14 @@ public final class TagRuleEdits {
         if (undo == null) return new Result(Outcome.UNDO_UNAVAILABLE, null, 0);
         Result result = write(generation, () -> {
             for (UndoEntry entry : undo.entries) {
-                if (Queries.TagTable.storedRuleStatus(entry.tag) != entry.after) {
+                if (Queries.TagTable.storedRuleStatus(entry.tag) != entry.after
+                    || BlockingRules.deviceTagAction(Queries.db, entry.tag) != entry.afterAction) {
                     return new Result(Outcome.UNDO_STALE, null, 0);
                 }
             }
             int affected = 0;
             for (UndoEntry entry : undo.entries) {
-                if (!Queries.TagTable.storeRule(entry.tag, entry.before)) {
+                if (!Queries.TagTable.storeRule(entry.tag, entry.before, entry.beforeAction)) {
                     return new Result(Outcome.FAILED, null, 0);
                 }
                 affected++;

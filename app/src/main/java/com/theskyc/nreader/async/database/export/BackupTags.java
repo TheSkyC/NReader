@@ -62,7 +62,8 @@ final class BackupTags {
         if (rules) db.delete(RULES, null, null);
         if (references) db.execSQL("CREATE TEMP TABLE RestoreTagReferences ("
             + "idTag INTEGER PRIMARY KEY, name TEXT NOT NULL, type INTEGER NOT NULL, count INTEGER NOT NULL)");
-        try (SQLiteStatement rule = db.compileStatement("INSERT INTO TagRules VALUES (?, ?, ?, ?)");
+        try (SQLiteStatement rule = db.compileStatement(
+                 "INSERT INTO TagRules (idTag, name, type, status) VALUES (?, ?, ?, ?)");
              SQLiteStatement reference = references
                  ? db.compileStatement("INSERT INTO " + STAGE + " VALUES (?, ?, ?, ?)") : null) {
             reader.beginArray();

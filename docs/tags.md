@@ -28,6 +28,20 @@ does not hide saved rules. Legacy names that cannot be quoted safely are
 preserved for display and editing but are excluded from automatic queries
 until matching canonical metadata resolves them.
 
+## Blocking rules
+
+The rules screen combines device rules with the current account's blacklist.
+Existing Ignore entries default to search exclusion. A device tag rule can
+instead hide a result or blur its cover. Title keywords match original title
+fields on the device and support hiding or blurring. Local filtering preserves
+the site's page boundaries and respects explicit tag choices for a search.
+
+The account blacklist sync reads from the site and applies the response to the
+current account. Device display overrides take effect while their account
+entry exists. A standalone device rule takes precedence and can be created
+with Copy to device. It stays active across account changes and removals from
+the website blacklist.
+
 ## Translation packs
 
 The separate [tag format versioning contract](tag-format-versioning.md)

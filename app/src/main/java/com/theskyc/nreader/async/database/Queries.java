@@ -381,7 +381,7 @@ public class Queries {
         static final String CREATE_RULES = "CREATE TABLE IF NOT EXISTS TagRules ("
             + "idTag INTEGER PRIMARY KEY CHECK (idTag > 0), name TEXT NOT NULL,"
             + " type INTEGER NOT NULL CHECK (type BETWEEN 1 AND 7),"
-            + " status INTEGER NOT NULL CHECK (status IN (1, 2)))";
+            + " status INTEGER NOT NULL CHECK (status IN (1, 2)), " + BlockingRules.ACTION_COLUMN + ")";
         static final String CREATE_ACCOUNT_BLACKLIST = "CREATE TABLE IF NOT EXISTS AccountTagBlacklist ("
             + "idTag INTEGER PRIMARY KEY CHECK (idTag > 0))";
 
@@ -406,6 +406,7 @@ public class Queries {
             database.execSQL(CREATE_SUGGESTION_INDEX);
             database.execSQL(CREATE_RULES);
             database.execSQL(CREATE_ACCOUNT_BLACKLIST);
+            BlockingRules.createTables(database);
         }
 
         /**
@@ -739,6 +740,11 @@ public class Queries {
         }
 
         static boolean storeRule(Tag tag, TagStatus status) {
+            return storeRule(tag, status, status == TagStatus.AVOIDED
+                ? BlockingRules.deviceTagAction(db, tag) : BlockingRules.Action.QUERY);
+        }
+
+        static boolean storeRule(Tag tag, TagStatus status, BlockingRules.Action action) {
             String[] key = ruleKey(tag);
             if (status == TagStatus.DEFAULT) {
                 db.delete(RULES_TABLE, "idTag = ? AND type = ?", key);
@@ -755,11 +761,12 @@ public class Queries {
                 }
                 else return false;
             }
-            ContentValues rule = new ContentValues(4);
+            ContentValues rule = new ContentValues(5);
             rule.put(IDTAG, tag.getId());
             rule.put(NAME, name);
             rule.put(TYPE, tag.getType().getId());
             rule.put(STATUS, status.ordinal());
+            rule.put("blockingAction", action.code);
             return db.insertWithOnConflict(RULES_TABLE, null, rule, SQLiteDatabase.CONFLICT_REPLACE) != -1;
         }
 
@@ -803,11 +810,12 @@ public class Queries {
                 new Object[]{tag.getId(), tag.getType().getId()});
         }
 
-        public static void replaceOnlineTags(@NonNull List<Tag> tags) {
+        public static void replaceOnlineTags(@NonNull List<Tag> tags, @NonNull String identity) {
             db.beginTransaction();
             try {
                 db.delete("AccountTagBlacklist", null, null);
                 for (Tag tag : tags) insertBlacklistedTag(tag);
+                BlockingRules.pruneAccountOverrides(db, identity);
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();

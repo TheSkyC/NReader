@@ -203,7 +203,7 @@ public class Login {
             || pendingOnlineTagOperations.containsKey(identity)
             || !identity.equals(AuthStore.activeIdentity(context))) return false;
         onlineTagsIdentity = null;
-        Queries.TagTable.replaceOnlineTags(tags);
+        Queries.TagTable.replaceOnlineTags(tags, identity);
         if (onlineTagsAuthGeneration != AuthStore.identityGeneration()
             || !identity.equals(AuthStore.activeIdentity(context))) {
             synchronizeOnlineTagsGeneration();
