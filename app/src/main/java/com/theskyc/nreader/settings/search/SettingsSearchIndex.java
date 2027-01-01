@@ -464,13 +464,17 @@ public final class SettingsSearchIndex {
     }
 
     static String normalize(String text) {
-        String normalized = UCharacter.foldCase(Normalizer.normalize(text, Normalizer.Form.NFKC), true);
+        String normalized = foldWidthAndCase(text);
         StringBuilder kana = new StringBuilder(normalized.length());
         for (int offset = 0; offset < normalized.length(); offset++) {
             char value = normalized.charAt(offset);
             kana.append(value >= 'ァ' && value <= 'ヶ' ? (char) (value - 0x60) : value);
         }
         return kana.toString();
+    }
+
+    static String foldWidthAndCase(String text) {
+        return UCharacter.foldCase(Normalizer.normalize(text, Normalizer.Form.NFKC), true);
     }
 
     private static String romanize(String query) {
