@@ -1020,11 +1020,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Modifica il modo in cui NReader applica questa regola dell’account sul dispositivo.</string>
     <string name="blocking_rules_account_shadowed">La regola locale ha la precedenza. Se la rimuovi, verrà applicata l’azione dell’account.</string>
-    <string name="blocking_rules_account_disabled">Disattivate nelle impostazioni</string>
     <string name="blocking_rules_tag">Etichetta</string>
     <string name="blocking_rules_tag_language">Lingua</string>
     <string name="blocking_rules_tag_category">Categoria</string>
     <string name="blocking_rules_keyword">Parola chiave del titolo</string>
+    <string name="blocking_rules_keyword_input">Parola o frase</string>
     <string name="blocking_rules_keyword_origin">Dispositivo · Parola chiave del titolo</string>
     <string name="blocking_rules_summary_blur">Sfoca</string>
     <string name="blocking_rules_summary_hide">Nascondi</string>
@@ -1041,11 +1041,8 @@
     <string name="blocking_rules_remove">Rimuovi regola locale</string>
     <string name="blocking_rules_sign_in">Accedi per sincronizzare la lista di blocco dell’account.</string>
     <string name="blocking_rules_sync_account">Sincronizza account</string>
-    <string name="blocking_rules_sync_tap_account">Tocca l’account per sincronizzarlo.</string>
-    <string name="blocking_rules_sync_identity">Sincronizza la lista di blocco di %1$s</string>
+    <string name="blocking_rules_sync_done">Regole dell’account sincronizzate</string>
     <string name="blocking_rules_syncing">Sincronizzazione delle regole dell’account…</string>
-    <string name="blocking_rules_never_synced">In attesa della prima sincronizzazione</string>
-    <string name="blocking_rules_synced">Ultima sincronizzazione: %1$s</string>
     <string name="blocking_rules_sync_failed">Impossibile sincronizzare le regole dell’account.</string>
     <string name="blocking_rules_loading">Caricamento delle regole…</string>
     <string name="blocking_rules_no_matches">Nessuna corrispondenza.</string>

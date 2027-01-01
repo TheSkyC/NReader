@@ -1020,11 +1020,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">NReader’ın bu hesap kuralını cihazda nasıl uyguladığını değiştirir.</string>
     <string name="blocking_rules_account_shadowed">Cihaz kuralı önceliklidir. Kaldırılırsa hesaptaki işlem uygulanır.</string>
-    <string name="blocking_rules_account_disabled">Ayarlarda kapalı</string>
     <string name="blocking_rules_tag">Etiket</string>
     <string name="blocking_rules_tag_language">Dil</string>
     <string name="blocking_rules_tag_category">Kategori</string>
     <string name="blocking_rules_keyword">Başlık anahtar kelimesi</string>
+    <string name="blocking_rules_keyword_input">Kelime veya ifade</string>
     <string name="blocking_rules_keyword_origin">Cihaz · Başlık anahtar kelimesi</string>
     <string name="blocking_rules_summary_blur">Bulanıklaştır</string>
     <string name="blocking_rules_summary_hide">Gizle</string>
@@ -1041,11 +1041,8 @@
     <string name="blocking_rules_remove">Cihaz kuralını kaldır</string>
     <string name="blocking_rules_sign_in">Hesabın engelleme listesini eşitlemek için oturum açın.</string>
     <string name="blocking_rules_sync_account">Hesabı eşitle</string>
-    <string name="blocking_rules_sync_tap_account">Eşitlemek için hesaba dokunun.</string>
-    <string name="blocking_rules_sync_identity">%1$s hesabının engelleme listesini eşitle</string>
+    <string name="blocking_rules_sync_done">Hesap kuralları eşitlendi</string>
     <string name="blocking_rules_syncing">Hesap kuralları eşitleniyor…</string>
-    <string name="blocking_rules_never_synced">İlk eşitleme bekleniyor</string>
-    <string name="blocking_rules_synced">Son eşitleme: %1$s</string>
     <string name="blocking_rules_sync_failed">Hesap kuralları eşitlenemedi.</string>
     <string name="blocking_rules_loading">Kurallar yükleniyor…</string>
     <string name="blocking_rules_no_matches">Eşleşme bulunamadı.</string>

@@ -1020,11 +1020,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Cambia cómo aplica NReader esta regla de la cuenta en este dispositivo.</string>
     <string name="blocking_rules_account_shadowed">Se aplica la regla local. Si la quitas, se aplicará la acción de la cuenta.</string>
-    <string name="blocking_rules_account_disabled">Desactivadas en Ajustes</string>
     <string name="blocking_rules_tag">Etiqueta</string>
     <string name="blocking_rules_tag_language">Idioma</string>
     <string name="blocking_rules_tag_category">Categoría</string>
     <string name="blocking_rules_keyword">Palabra clave del título</string>
+    <string name="blocking_rules_keyword_input">Palabra o frase</string>
     <string name="blocking_rules_keyword_origin">Dispositivo · Palabra clave del título</string>
     <string name="blocking_rules_summary_blur">Difuminar</string>
     <string name="blocking_rules_summary_hide">Ocultar</string>
@@ -1041,11 +1041,8 @@
     <string name="blocking_rules_remove">Quitar regla local</string>
     <string name="blocking_rules_sign_in">Inicia sesión para sincronizar la lista de bloqueo de la cuenta.</string>
     <string name="blocking_rules_sync_account">Sincronizar cuenta</string>
-    <string name="blocking_rules_sync_tap_account">Toca la cuenta para sincronizar.</string>
-    <string name="blocking_rules_sync_identity">Sincronizar la lista de bloqueo de %1$s</string>
+    <string name="blocking_rules_sync_done">Reglas de la cuenta sincronizadas</string>
     <string name="blocking_rules_syncing">Sincronizando reglas de la cuenta…</string>
-    <string name="blocking_rules_never_synced">Pendiente de la primera sincronización</string>
-    <string name="blocking_rules_synced">Última sincronización: %1$s</string>
     <string name="blocking_rules_sync_failed">No se pudieron sincronizar las reglas de la cuenta.</string>
     <string name="blocking_rules_loading">Cargando reglas…</string>
     <string name="blocking_rules_no_matches">Sin coincidencias.</string>

@@ -1017,11 +1017,11 @@
     <string name="blocking_rules_source_action">%1$s・%2$s</string>
     <string name="blocking_rules_account_hint">この端末でのアカウントルールの適用方法を変更します。</string>
     <string name="blocking_rules_account_shadowed">端末のルールが優先されます。削除するとアカウント側の設定が適用されます。</string>
-    <string name="blocking_rules_account_disabled">設定で無効</string>
     <string name="blocking_rules_tag">タグ</string>
     <string name="blocking_rules_tag_language">言語</string>
     <string name="blocking_rules_tag_category">カテゴリ</string>
     <string name="blocking_rules_keyword">タイトルキーワード</string>
+    <string name="blocking_rules_keyword_input">単語またはフレーズ</string>
     <string name="blocking_rules_keyword_origin">端末・タイトルキーワード</string>
     <string name="blocking_rules_summary_blur">ぼかし</string>
     <string name="blocking_rules_summary_hide">非表示</string>
@@ -1038,11 +1038,8 @@
     <string name="blocking_rules_remove">端末のルールを削除</string>
     <string name="blocking_rules_sign_in">ログインしてアカウントのブロックリストを同期します。</string>
     <string name="blocking_rules_sync_account">アカウントを同期</string>
-    <string name="blocking_rules_sync_tap_account">アカウントをタップして同期します。</string>
-    <string name="blocking_rules_sync_identity">%1$s のブロックリストを同期</string>
+    <string name="blocking_rules_sync_done">アカウントのルールを同期しました</string>
     <string name="blocking_rules_syncing">アカウントのルールを同期中…</string>
-    <string name="blocking_rules_never_synced">初回の同期を待っています</string>
-    <string name="blocking_rules_synced">最終同期：%1$s</string>
     <string name="blocking_rules_sync_failed">アカウントのルールを同期できませんでした。</string>
     <string name="blocking_rules_loading">ルールを読み込み中…</string>
     <string name="blocking_rules_no_matches">一致する項目がありません。</string>

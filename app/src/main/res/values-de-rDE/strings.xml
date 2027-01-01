@@ -1020,11 +1020,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Ändert, wie NReader diese Kontoregel auf diesem Gerät anwendet.</string>
     <string name="blocking_rules_account_shadowed">Die lokale Regel hat Vorrang. Nach dem Entfernen gilt die Aktion der Kontoregel.</string>
-    <string name="blocking_rules_account_disabled">In den Einstellungen deaktiviert</string>
     <string name="blocking_rules_tag">Schlagwort</string>
     <string name="blocking_rules_tag_language">Sprache</string>
     <string name="blocking_rules_tag_category">Kategorie</string>
     <string name="blocking_rules_keyword">Titelstichwort</string>
+    <string name="blocking_rules_keyword_input">Wort oder Wortgruppe</string>
     <string name="blocking_rules_keyword_origin">Lokal · Titelstichwort</string>
     <string name="blocking_rules_summary_blur">Weichzeichnen</string>
     <string name="blocking_rules_summary_hide">Ausblenden</string>
@@ -1041,11 +1041,8 @@
     <string name="blocking_rules_remove">Lokale Regel entfernen</string>
     <string name="blocking_rules_sign_in">Melde dich an, um die Sperrliste des Kontos zu synchronisieren.</string>
     <string name="blocking_rules_sync_account">Konto synchronisieren</string>
-    <string name="blocking_rules_sync_tap_account">Tippe zum Synchronisieren auf das Konto.</string>
-    <string name="blocking_rules_sync_identity">Sperrliste von %1$s synchronisieren</string>
+    <string name="blocking_rules_sync_done">Kontoregeln synchronisiert</string>
     <string name="blocking_rules_syncing">Kontoregeln werden synchronisiert…</string>
-    <string name="blocking_rules_never_synced">Erste Synchronisierung ausstehend</string>
-    <string name="blocking_rules_synced">Zuletzt synchronisiert: %1$s</string>
     <string name="blocking_rules_sync_failed">Kontoregeln konnten nicht synchronisiert werden.</string>
     <string name="blocking_rules_loading">Regeln werden geladen…</string>
     <string name="blocking_rules_no_matches">Keine Treffer.</string>

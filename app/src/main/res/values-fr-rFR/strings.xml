@@ -1020,11 +1020,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Modifie la façon dont NReader applique cette règle du compte sur cet appareil.</string>
     <string name="blocking_rules_account_shadowed">La règle locale est prioritaire. Si vous la supprimez, l’action du compte s’appliquera.</string>
-    <string name="blocking_rules_account_disabled">Désactivées dans les paramètres</string>
     <string name="blocking_rules_tag">Étiquette</string>
     <string name="blocking_rules_tag_language">Langue</string>
     <string name="blocking_rules_tag_category">Catégorie</string>
     <string name="blocking_rules_keyword">Mot-clé du titre</string>
+    <string name="blocking_rules_keyword_input">Mot ou expression</string>
     <string name="blocking_rules_keyword_origin">Appareil · Mot-clé du titre</string>
     <string name="blocking_rules_summary_blur">Flouter</string>
     <string name="blocking_rules_summary_hide">Masquer</string>
@@ -1041,11 +1041,8 @@
     <string name="blocking_rules_remove">Supprimer la règle locale</string>
     <string name="blocking_rules_sign_in">Connectez-vous pour synchroniser la liste de blocage du compte.</string>
     <string name="blocking_rules_sync_account">Synchroniser le compte</string>
-    <string name="blocking_rules_sync_tap_account">Touchez le compte pour le synchroniser.</string>
-    <string name="blocking_rules_sync_identity">Synchroniser la liste de blocage de %1$s</string>
+    <string name="blocking_rules_sync_done">Règles du compte synchronisées</string>
     <string name="blocking_rules_syncing">Synchronisation des règles du compte…</string>
-    <string name="blocking_rules_never_synced">En attente de la première synchronisation</string>
-    <string name="blocking_rules_synced">Dernière synchronisation : %1$s</string>
     <string name="blocking_rules_sync_failed">Impossible de synchroniser les règles du compte.</string>
     <string name="blocking_rules_loading">Chargement des règles…</string>
     <string name="blocking_rules_no_matches">Aucun résultat.</string>

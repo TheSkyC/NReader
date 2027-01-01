@@ -1020,11 +1020,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Altera como o NReader aplica esta regra da conta neste dispositivo.</string>
     <string name="blocking_rules_account_shadowed">A regra local tem prioridade. Se você removê-la, a ação da conta será aplicada.</string>
-    <string name="blocking_rules_account_disabled">Desativadas nas configurações</string>
     <string name="blocking_rules_tag">Marcador</string>
     <string name="blocking_rules_tag_language">Idioma</string>
     <string name="blocking_rules_tag_category">Categoria</string>
     <string name="blocking_rules_keyword">Palavra-chave do título</string>
+    <string name="blocking_rules_keyword_input">Palavra ou expressão</string>
     <string name="blocking_rules_keyword_origin">Dispositivo · Palavra-chave do título</string>
     <string name="blocking_rules_summary_blur">Desfocar</string>
     <string name="blocking_rules_summary_hide">Ocultar</string>
@@ -1041,11 +1041,8 @@
     <string name="blocking_rules_remove">Remover regra local</string>
     <string name="blocking_rules_sign_in">Entre na conta para sincronizar a lista de bloqueio.</string>
     <string name="blocking_rules_sync_account">Sincronizar conta</string>
-    <string name="blocking_rules_sync_tap_account">Toque na conta para sincronizar.</string>
-    <string name="blocking_rules_sync_identity">Sincronizar a lista de bloqueio de %1$s</string>
+    <string name="blocking_rules_sync_done">Regras da conta sincronizadas</string>
     <string name="blocking_rules_syncing">Sincronizando regras da conta…</string>
-    <string name="blocking_rules_never_synced">Aguardando a primeira sincronização</string>
-    <string name="blocking_rules_synced">Última sincronização: %1$s</string>
     <string name="blocking_rules_sync_failed">Não foi possível sincronizar as regras da conta.</string>
     <string name="blocking_rules_loading">Carregando regras…</string>
     <string name="blocking_rules_no_matches">Nenhuma correspondência.</string>

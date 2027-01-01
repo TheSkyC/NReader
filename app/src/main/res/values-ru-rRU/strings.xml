@@ -1026,11 +1026,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Меняет способ применения этого правила аккаунта в NReader на данном устройстве.</string>
     <string name="blocking_rules_account_shadowed">Действует локальное правило. Если его удалить, будет применяться действие из аккаунта.</string>
-    <string name="blocking_rules_account_disabled">Отключены в настройках</string>
     <string name="blocking_rules_tag">Тег</string>
     <string name="blocking_rules_tag_language">Язык</string>
     <string name="blocking_rules_tag_category">Категория</string>
     <string name="blocking_rules_keyword">Ключевое слово заголовка</string>
+    <string name="blocking_rules_keyword_input">Слово или фраза</string>
     <string name="blocking_rules_keyword_origin">Устройство · Слово заголовка</string>
     <string name="blocking_rules_summary_blur">Размытие</string>
     <string name="blocking_rules_summary_hide">Скрытие</string>
@@ -1047,11 +1047,8 @@
     <string name="blocking_rules_remove">Удалить локальное правило</string>
     <string name="blocking_rules_sign_in">Войдите, чтобы синхронизировать список блокировки аккаунта.</string>
     <string name="blocking_rules_sync_account">Синхронизация аккаунта</string>
-    <string name="blocking_rules_sync_tap_account">Нажмите на аккаунт для синхронизации.</string>
-    <string name="blocking_rules_sync_identity">Синхронизировать список блокировки %1$s</string>
+    <string name="blocking_rules_sync_done">Правила аккаунта синхронизированы</string>
     <string name="blocking_rules_syncing">Синхронизация правил аккаунта…</string>
-    <string name="blocking_rules_never_synced">Ожидание первой синхронизации</string>
-    <string name="blocking_rules_synced">Последняя синхронизация: %1$s</string>
     <string name="blocking_rules_sync_failed">Не удалось синхронизировать правила аккаунта.</string>
     <string name="blocking_rules_loading">Загрузка правил…</string>
     <string name="blocking_rules_no_matches">Совпадений нет.</string>

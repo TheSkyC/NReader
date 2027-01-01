@@ -2,24 +2,39 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="24dp"
-    android:paddingTop="12dp">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.theskyc.nreader.components.widgets.MultilineMaterialToolbar
+        android:id="@+id/blocking_rule_input_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="?attr/actionBarSize"
+        app:navigationContentDescription="@string/cancel"
+        app:navigationIcon="@drawable/ic_toolbar_close"
+        app:title="@string/blocking_rules_find_tag" />
 
     <com.google.android.material.textfield.TextInputLayout
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
         android:hint="@string/blocking_rules_find_tag_hint"
-        app:endIconMode="clear_text">
+        app:endIconMode="clear_text"
+        app:hintAnimationEnabled="false"
+        app:startIconDrawable="@drawable/ic_toolbar_search"
+        app:startIconTint="?attr/colorOnSurfaceVariant">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/blocking_rule_tag_query"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="text"
+            android:imeOptions="actionDone|flagNoPersonalizedLearning"
+            android:inputType="text|textNoSuggestions"
             android:maxLength="128"
+            android:minHeight="56dp"
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
 
@@ -28,6 +43,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="16dp"
         android:paddingVertical="8dp"
         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
@@ -36,7 +52,10 @@
     <ListView
         android:id="@+id/blocking_rule_tag_results"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="8dp"
         android:visibility="gone" />
 </LinearLayout>

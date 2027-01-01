@@ -1017,11 +1017,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">仅调整 NReader 在本机处理这条账号规则的方式。</string>
     <string name="blocking_rules_account_shadowed">当前以本机规则为准。移除本机规则后将使用账号规则的动作。</string>
-    <string name="blocking_rules_account_disabled">设置中已停用</string>
     <string name="blocking_rules_tag">标签</string>
     <string name="blocking_rules_tag_language">语言</string>
     <string name="blocking_rules_tag_category">分类</string>
     <string name="blocking_rules_keyword">标题关键词</string>
+    <string name="blocking_rules_keyword_input">输入词语或短语</string>
     <string name="blocking_rules_keyword_origin">本机 · 标题关键词</string>
     <string name="blocking_rules_summary_blur">模糊遮罩</string>
     <string name="blocking_rules_summary_hide">隐藏</string>
@@ -1038,11 +1038,8 @@
     <string name="blocking_rules_remove">移除本机规则</string>
     <string name="blocking_rules_sign_in">登录后可同步账号黑名单。</string>
     <string name="blocking_rules_sync_account">同步账号</string>
-    <string name="blocking_rules_sync_tap_account">点击账号即可同步。</string>
-    <string name="blocking_rules_sync_identity">同步 %1$s 的黑名单</string>
+    <string name="blocking_rules_sync_done">账号规则已同步</string>
     <string name="blocking_rules_syncing">正在同步账号规则…</string>
-    <string name="blocking_rules_never_synced">等待首次同步</string>
-    <string name="blocking_rules_synced">上次同步 %1$s</string>
     <string name="blocking_rules_sync_failed">账号规则同步失败。</string>
     <string name="blocking_rules_loading">正在加载规则…</string>
     <string name="blocking_rules_no_matches">未找到匹配项。</string>

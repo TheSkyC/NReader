@@ -1026,11 +1026,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Змінює спосіб застосування правила облікового запису в NReader на цьому пристрої.</string>
     <string name="blocking_rules_account_shadowed">Локальне правило має пріоритет. Якщо його видалити, застосовуватиметься дія з облікового запису.</string>
-    <string name="blocking_rules_account_disabled">Вимкнено в налаштуваннях</string>
     <string name="blocking_rules_tag">Тег</string>
     <string name="blocking_rules_tag_language">Мова</string>
     <string name="blocking_rules_tag_category">Категорія</string>
     <string name="blocking_rules_keyword">Ключове слово заголовка</string>
+    <string name="blocking_rules_keyword_input">Слово або фраза</string>
     <string name="blocking_rules_keyword_origin">Пристрій · Слово заголовка</string>
     <string name="blocking_rules_summary_blur">Розмиття</string>
     <string name="blocking_rules_summary_hide">Приховування</string>
@@ -1047,11 +1047,8 @@
     <string name="blocking_rules_remove">Видалити локальне правило</string>
     <string name="blocking_rules_sign_in">Увійдіть, щоб синхронізувати список блокування облікового запису.</string>
     <string name="blocking_rules_sync_account">Синхронізувати обліковий запис</string>
-    <string name="blocking_rules_sync_tap_account">Торкніться облікового запису для синхронізації.</string>
-    <string name="blocking_rules_sync_identity">Синхронізувати список блокування %1$s</string>
+    <string name="blocking_rules_sync_done">Правила облікового запису синхронізовано</string>
     <string name="blocking_rules_syncing">Синхронізація правил облікового запису…</string>
-    <string name="blocking_rules_never_synced">Очікування першої синхронізації</string>
-    <string name="blocking_rules_synced">Остання синхронізація: %1$s</string>
     <string name="blocking_rules_sync_failed">Не вдалося синхронізувати правила облікового запису.</string>
     <string name="blocking_rules_loading">Завантаження правил…</string>
     <string name="blocking_rules_no_matches">Збігів немає.</string>

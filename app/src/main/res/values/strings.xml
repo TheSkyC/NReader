@@ -1166,11 +1166,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">Changes only how NReader handles this account rule on this device.</string>
     <string name="blocking_rules_account_shadowed">The device rule currently applies. The account action applies if you remove that device rule.</string>
-    <string name="blocking_rules_account_disabled">Rules off in Settings</string>
     <string name="blocking_rules_tag">Tag</string>
     <string name="blocking_rules_tag_language">Language</string>
     <string name="blocking_rules_tag_category">Category</string>
     <string name="blocking_rules_keyword">Title keyword</string>
+    <string name="blocking_rules_keyword_input">Word or phrase</string>
     <string name="blocking_rules_keyword_origin">Local · Title keyword</string>
     <string name="blocking_rules_summary_blur">Blur</string>
     <string name="blocking_rules_summary_hide">Hide</string>
@@ -1187,11 +1187,8 @@
     <string name="blocking_rules_remove">Remove from device</string>
     <string name="blocking_rules_sign_in">Sign in to sync your account blacklist.</string>
     <string name="blocking_rules_sync_account">Sync account</string>
-    <string name="blocking_rules_sync_tap_account">Tap the account to sync.</string>
-    <string name="blocking_rules_sync_identity">Sync blacklist for %1$s</string>
+    <string name="blocking_rules_sync_done">Account rules synced</string>
     <string name="blocking_rules_syncing">Syncing account rules…</string>
-    <string name="blocking_rules_never_synced">Waiting for first sync</string>
-    <string name="blocking_rules_synced">Last synced %1$s</string>
     <string name="blocking_rules_sync_failed">Couldn’t sync account rules.</string>
     <string name="blocking_rules_loading">Loading rules…</string>
     <string name="blocking_rules_no_matches">No matches.</string>

@@ -1017,11 +1017,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">只調整 NReader 在本機處理這條帳號規則的方式。</string>
     <string name="blocking_rules_account_shadowed">目前以本機規則為準。移除本機規則後將套用帳號規則的動作。</string>
-    <string name="blocking_rules_account_disabled">設定中已停用</string>
     <string name="blocking_rules_tag">標籤</string>
     <string name="blocking_rules_tag_language">語言</string>
     <string name="blocking_rules_tag_category">分類</string>
     <string name="blocking_rules_keyword">標題關鍵字</string>
+    <string name="blocking_rules_keyword_input">輸入詞語或短語</string>
     <string name="blocking_rules_keyword_origin">本機 · 標題關鍵字</string>
     <string name="blocking_rules_summary_blur">模糊遮罩</string>
     <string name="blocking_rules_summary_hide">隱藏</string>
@@ -1038,11 +1038,8 @@
     <string name="blocking_rules_remove">移除本機規則</string>
     <string name="blocking_rules_sign_in">登入後可同步帳號黑名單。</string>
     <string name="blocking_rules_sync_account">同步帳號</string>
-    <string name="blocking_rules_sync_tap_account">點選帳號即可同步。</string>
-    <string name="blocking_rules_sync_identity">同步 %1$s 的黑名單</string>
+    <string name="blocking_rules_sync_done">帳號規則已同步</string>
     <string name="blocking_rules_syncing">正在同步帳號規則…</string>
-    <string name="blocking_rules_never_synced">等待首次同步</string>
-    <string name="blocking_rules_synced">上次同步 %1$s</string>
     <string name="blocking_rules_sync_failed">無法同步帳號規則。</string>
     <string name="blocking_rules_loading">正在載入規則…</string>
     <string name="blocking_rules_no_matches">找不到相符項目。</string>

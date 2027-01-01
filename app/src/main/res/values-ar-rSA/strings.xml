@@ -1032,11 +1032,11 @@
     <string name="blocking_rules_source_action">%1$s · %2$s</string>
     <string name="blocking_rules_account_hint">يغيّر طريقة تطبيق NReader لقاعدة الحساب على هذا الجهاز.</string>
     <string name="blocking_rules_account_shadowed">للقاعدة المحلية الأولوية. عند إزالتها، يُطبّق إجراء الحساب.</string>
-    <string name="blocking_rules_account_disabled">معطّلة في الإعدادات</string>
     <string name="blocking_rules_tag">وسم</string>
     <string name="blocking_rules_tag_language">اللغة</string>
     <string name="blocking_rules_tag_category">الفئة</string>
     <string name="blocking_rules_keyword">كلمة مفتاحية في العنوان</string>
+    <string name="blocking_rules_keyword_input">كلمة أو عبارة</string>
     <string name="blocking_rules_keyword_origin">محلي · كلمة مفتاحية في العنوان</string>
     <string name="blocking_rules_summary_blur">تمويه</string>
     <string name="blocking_rules_summary_hide">إخفاء</string>
@@ -1053,11 +1053,8 @@
     <string name="blocking_rules_remove">إزالة القاعدة المحلية</string>
     <string name="blocking_rules_sign_in">سجّل الدخول لمزامنة قائمة الحظر في الحساب.</string>
     <string name="blocking_rules_sync_account">مزامنة الحساب</string>
-    <string name="blocking_rules_sync_tap_account">اضغط على الحساب للمزامنة.</string>
-    <string name="blocking_rules_sync_identity">مزامنة قائمة الحظر الخاصة بـ %1$s</string>
+    <string name="blocking_rules_sync_done">تمت مزامنة قواعد الحساب</string>
     <string name="blocking_rules_syncing">جارٍ مزامنة قواعد الحساب…</string>
-    <string name="blocking_rules_never_synced">بانتظار المزامنة الأولى</string>
-    <string name="blocking_rules_synced">آخر مزامنة: %1$s</string>
     <string name="blocking_rules_sync_failed">تعذّرت مزامنة قواعد الحساب.</string>
     <string name="blocking_rules_loading">جارٍ تحميل القواعد…</string>
     <string name="blocking_rules_no_matches">لا توجد نتائج مطابقة.</string>

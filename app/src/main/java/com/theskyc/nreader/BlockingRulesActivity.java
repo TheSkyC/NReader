@@ -4,13 +4,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.text.format.DateFormat;
-import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -21,12 +20,13 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.IntentCompat;
 import androidx.core.text.BidiFormatter;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.divider.MaterialDividerItemDecoration;
@@ -43,13 +43,11 @@ import com.theskyc.nreader.settings.AccountVault;
 import com.theskyc.nreader.settings.AuthStore;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.TagLanguage;
-import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -114,8 +112,16 @@ public final class BlockingRulesActivity extends GeneralActivity {
         pendingTag = state == null ? IntentCompat.getParcelableExtra(getIntent(), EXTRA_TAG, Tag.class)
             : androidx.core.os.BundleCompat.getParcelable(state, STATE_PENDING_TAG, Tag.class);
         BlockingRuleDialogs.onTextChanged(search, this::renderRows);
+        search.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_DONE) return false;
+            endSearchInput();
+            return true;
+        });
         sources.setOnCheckedStateChangeListener((group, checkedIds) -> renderRows());
-        findViewById(R.id.blocking_rules_add).setOnClickListener(view -> dialogs.add());
+        findViewById(R.id.blocking_rules_add).setOnClickListener(view -> {
+            endSearchInput();
+            dialogs.add();
+        });
         TagRuleEdits.changes().observe(this, ignored -> refresh());
         TagTranslationCatalog.changes().observe(this, ignored -> reload());
     }
@@ -162,18 +168,36 @@ public final class BlockingRulesActivity extends GeneralActivity {
     }
 
     private void showSyncDialog() {
-        View content = getLayoutInflater().inflate(R.layout.dialog_blocking_rules_sync, null);
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+        endSearchInput();
+        String identity = AuthStore.activeIdentity(this);
+        long generation = AuthStore.identityGeneration();
+        if (generation < 0) return;
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
             .setTitle(R.string.blocking_rules_sync_account)
-            .setView(content)
-            .setNegativeButton(android.R.string.cancel, null)
-            .show();
+            .setNegativeButton(android.R.string.cancel, null);
+        if (identity == null) {
+            builder.setItems(new CharSequence[]{getText(R.string.account_sign_in)},
+                (dialog, position) -> startActivity(new Intent(this, AccountsActivity.class)));
+        } else {
+            AccountVault.Account account = AccountRuntime.activeAccount();
+            String name = account == null ? null : account.username;
+            if (TextUtils.isEmpty(name) && Login.getUser() != null) name = Login.getUser().getUsername();
+            CharSequence label = TextUtils.isEmpty(name) ? getText(R.string.blocking_rules_account_filter)
+                : BidiFormatter.getInstance().unicodeWrap(name);
+            builder.setItems(new CharSequence[]{label}, (dialog, position) -> syncAccount(identity, generation));
+        }
+        AlertDialog dialog = builder.show();
         syncDialog = dialog;
         dialog.setOnDismissListener(ignored -> {
             if (syncDialog == dialog) syncDialog = null;
         });
-        content.findViewById(R.id.blocking_rules_sync_identity).setOnClickListener(view -> syncAccount());
-        renderSync();
+    }
+
+    private void endSearchInput() {
+        if (!search.hasFocus()) return;
+        WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(search);
+        if (controller != null) controller.hide(WindowInsetsCompat.Type.ime());
+        findViewById(R.id.blocking_rules_content).requestFocus();
     }
 
     private void refresh() {
@@ -182,7 +206,10 @@ public final class BlockingRulesActivity extends GeneralActivity {
         long revision = Login.currentOnlineTagsRevision();
         long rulesRevision = TagRuleEdits.revision();
         if (generation != accountGeneration || revision != accountRevision) {
-            if (generation != accountGeneration) dialogs.dismiss();
+            if (generation != accountGeneration) {
+                dialogs.dismiss();
+                if (syncDialog != null) syncDialog.dismiss();
+            }
             rows = Collections.emptyList();
             adapter.submitList(null);
         }
@@ -193,7 +220,6 @@ public final class BlockingRulesActivity extends GeneralActivity {
             deviceRevision = rulesRevision;
             reload();
         }
-        renderSync();
         renderRows();
     }
 
@@ -298,62 +324,27 @@ public final class BlockingRulesActivity extends GeneralActivity {
         empty.setText(message);
     }
 
-    private void renderSync() {
-        AlertDialog dialog = syncDialog;
-        if (dialog == null) return;
-        TextView message = dialog.findViewById(R.id.blocking_rules_sync_message);
-        TextView syncStatus = dialog.findViewById(R.id.blocking_rules_sync_status);
-        MaterialButton sync = dialog.findViewById(R.id.blocking_rules_sync_identity);
-        String identity = AuthStore.activeIdentity(this);
-        if (identity == null) {
-            message.setText(R.string.blocking_rules_sign_in);
-            syncStatus.setVisibility(View.GONE);
-            sync.setText(R.string.account_sign_in);
-            sync.setContentDescription(null);
-            sync.setEnabled(AuthStore.identityGeneration() >= 0);
+    private void syncAccount(String identity, long generation) {
+        if (generation != AuthStore.identityGeneration() || !identity.equals(AuthStore.activeIdentity(this))) return;
+        if (manualSyncGeneration == generation || Login.blacklistSyncStatus().refreshing) {
+            showSyncFeedback(R.string.blocking_rules_syncing);
             return;
         }
-        message.setText(R.string.blocking_rules_sync_tap_account);
-        syncStatus.setVisibility(View.VISIBLE);
-        Login.BlacklistSyncStatus state = Login.blacklistSyncStatus();
-        AccountVault.Account account = AccountRuntime.activeAccount();
-        String name = account == null ? null : account.username;
-        if (TextUtils.isEmpty(name) && Login.getUser() != null) name = Login.getUser().getUsername();
-        String label = TextUtils.isEmpty(name) ? getString(R.string.blocking_rules_account_filter)
-            : BidiFormatter.getInstance().unicodeWrap(name);
-        sync.setText(label);
-        sync.setContentDescription(getString(R.string.blocking_rules_sync_identity, label));
-        boolean syncStarting = manualSyncGeneration >= 0 && manualSyncGeneration == AuthStore.identityGeneration();
-        CharSequence detail;
-        if (syncStarting || state.refreshing) detail = getText(R.string.blocking_rules_syncing);
-        else if (state.failed) detail = getText(R.string.blocking_rules_sync_failed);
-        else if (state.lastSync == 0) detail = getText(R.string.blocking_rules_never_synced);
-        else detail = getString(R.string.blocking_rules_synced, DateUtils.isToday(state.lastSync)
-            ? DateFormat.getTimeFormat(this).format(new Date(state.lastSync))
-            : LocalizedDateTime.formatDeadline(this, state.lastSync));
-        if (!Login.isAccountTagEnabled()) {
-            detail = getString(R.string.blocking_rules_source_action, detail,
-                getText(R.string.blocking_rules_account_disabled));
-        }
-        syncStatus.setText(detail);
-        sync.setEnabled(!syncStarting && !state.refreshing && !Login.isOnlineTagMutationPending());
-    }
-
-    private void syncAccount() {
-        String identity = AuthStore.activeIdentity(this);
-        if (identity == null) {
-            if (syncDialog != null) syncDialog.dismiss();
-            startActivity(new Intent(this, AccountsActivity.class));
-            return;
-        }
-        long generation = AuthStore.identityGeneration();
         manualSyncGeneration = generation;
-        renderSync();
+        showSyncFeedback(R.string.blocking_rules_syncing);
         new LoadTags(this, identity, generation, Login.onlineTagsRestoreGeneration(),
             (successful, rateLimit) -> runOnUiThread(() -> {
                 if (manualSyncGeneration == generation) manualSyncGeneration = -1;
                 refresh();
+                if (generation == AuthStore.identityGeneration() && identity.equals(AuthStore.activeIdentity(this))) {
+                    showSyncFeedback(successful ? R.string.blocking_rules_sync_done : R.string.blocking_rules_sync_failed);
+                }
             })).start();
+    }
+
+    private void showSyncFeedback(int message) {
+        if (started && !isDestroyed() && !isFinishing()) Snackbar.make(findViewById(R.id.blocking_rules_content),
+            message, Snackbar.LENGTH_SHORT).setAnchorView(R.id.blocking_rules_add).show();
     }
 
     void showWriteFailure() {
@@ -427,6 +418,7 @@ public final class BlockingRulesActivity extends GeneralActivity {
                 getText(origin), getText(summaryActionLabel(row.rule.action()))));
             holder.accountIcon.setVisibility(account ? View.VISIBLE : View.GONE);
             holder.itemView.setOnClickListener(view -> {
+                endSearchInput();
                 if (row.rule.tag == null) dialogs.edit(row, null);
                 else editTag(row.rule.tag, row.label);
             });

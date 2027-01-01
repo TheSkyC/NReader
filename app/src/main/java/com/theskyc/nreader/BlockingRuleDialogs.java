@@ -1,9 +1,10 @@
 package com.theskyc.nreader;
 
+import android.app.Dialog;
 import android.text.Editable;
 import android.text.InputFilter;
-import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -17,9 +18,13 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.Toolbar;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
+import com.google.android.material.textfield.TextInputLayout;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.components.TagSuggestion;
 import com.theskyc.nreader.async.database.BlockingRules;
@@ -49,7 +54,7 @@ final class BlockingRuleDialogs {
 
     private final BlockingRulesActivity activity;
     private final ExecutorService reads;
-    private AlertDialog dialog;
+    private Dialog dialog;
 
     BlockingRuleDialogs(BlockingRulesActivity activity, ExecutorService reads) {
         this.activity = activity;
@@ -142,26 +147,34 @@ final class BlockingRuleDialogs {
     }
 
     private void editKeyword(@Nullable String current, BlockingRules.Action action) {
-        LinearLayout content = column();
-        EditText keyword = field(R.string.blocking_rules_keyword, BlockingRules.MAX_KEYWORD_LENGTH);
+        View content = activity.getLayoutInflater().inflate(R.layout.dialog_blocking_rule_keyword, null);
+        Toolbar toolbar = content.findViewById(R.id.blocking_rule_input_toolbar);
+        TextInputLayout field = content.findViewById(R.id.blocking_rule_keyword_field);
+        EditText keyword = content.findViewById(R.id.blocking_rule_keyword_input);
+        keyword.setFilters(new InputFilter[]{new InputFilter.LengthFilter(BlockingRules.MAX_KEYWORD_LENGTH)});
         if (current != null) keyword.setText(current);
-        content.addView(keyword);
-        addDescription(content, R.string.blocking_rules_keyword_hint);
-        RadioGroup choices = addActions(content, KEYWORD_ACTIONS, action);
-        MaterialAlertDialogBuilder builder = builder().setTitle(R.string.blocking_rules_keyword)
-            .setView(scroll(content)).setPositiveButton(R.string.blocking_rules_save, null)
-            .setNegativeButton(R.string.cancel, null);
-        if (current != null) builder.setNeutralButton(R.string.blocking_rules_remove, null);
-        AlertDialog editor = show(builder);
-        editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+        RadioGroup choices = content.findViewById(R.id.blocking_rule_keyword_actions);
+        bindActions(choices, KEYWORD_ACTIONS, action);
+        BottomSheetDialog editor = showInputSheet(content, null);
+        MenuItem save = toolbar.getMenu().add(R.string.blocking_rules_save);
+        save.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT);
+        View remove = content.findViewById(R.id.blocking_rule_keyword_remove);
+        Consumer<Boolean> enable = enabled -> {
+            save.setEnabled(enabled);
+            remove.setEnabled(enabled);
+        };
+        save.setOnMenuItemClickListener(item -> {
             String value = BlockingRules.normalizeKeyword(keyword.getText().toString());
-            if (value == null) keyword.setError(activity.getString(R.string.blocking_rules_keyword_invalid));
-            else write(editor, callback -> TagRuleEdits.setBlockingKeyword(current, value, selected(choices), callback));
+            if (value == null) field.setError(activity.getText(R.string.blocking_rules_keyword_invalid));
+            else write(editor, enable, callback -> TagRuleEdits.setBlockingKeyword(current, value, selected(choices), callback));
+            return true;
         });
-        if (current != null) editor.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view ->
-            write(editor, callback -> TagRuleEdits.removeBlockingKeyword(current, callback)));
-        if (editor.getWindow() != null) editor.getWindow().setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        onTextChanged(keyword, () -> field.setError(null));
+        if (current != null) {
+            remove.setVisibility(View.VISIBLE);
+            remove.setOnClickListener(view ->
+                write(editor, enable, callback -> TagRuleEdits.removeBlockingKeyword(current, callback)));
+        }
     }
 
     private void pickTag() {
@@ -172,8 +185,7 @@ final class BlockingRuleDialogs {
         List<TagSuggestion> results = new ArrayList<>();
         ArrayAdapter<String> listAdapter = new ArrayAdapter<>(activity, android.R.layout.simple_list_item_1);
         list.setAdapter(listAdapter);
-        AlertDialog picker = show(builder().setTitle(R.string.blocking_rules_find_tag)
-            .setView(content).setNegativeButton(R.string.cancel, null));
+        BottomSheetDialog picker = showInputSheet(content, query);
         Locale locale = TagLanguage.current(activity);
         list.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= results.size()) return;
@@ -231,7 +243,6 @@ final class BlockingRuleDialogs {
             search.clear();
             if (dialog == picker) dialog = null;
         });
-        focusInput(picker, query);
     }
 
     private String suggestionLabel(TagSuggestion suggestion) {
@@ -256,21 +267,31 @@ final class BlockingRuleDialogs {
         });
     }
 
-    private static void focusInput(AlertDialog editor, EditText input) {
-        input.requestFocus();
-        if (editor.getWindow() != null) {
-            editor.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    private BottomSheetDialog showInputSheet(View content, @Nullable EditText initialFocus) {
+        dismiss();
+        BottomSheetDialog sheet = new BottomSheetDialog(activity);
+        sheet.setContentView(content);
+        Toolbar toolbar = content.findViewById(R.id.blocking_rule_input_toolbar);
+        toolbar.setNavigationOnClickListener(view -> sheet.dismiss());
+        sheet.setTitle(toolbar.getTitle());
+        sheet.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        sheet.getBehavior().setSkipCollapsed(true);
+        int keyboardState = initialFocus == null ? WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            : WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE;
+        sheet.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | keyboardState);
+        if (initialFocus == null) content.requestFocus();
+        else {
+            View container = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (container != null) {
+                ViewGroup.LayoutParams layout = container.getLayoutParams();
+                layout.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                container.setLayoutParams(layout);
+            }
+            initialFocus.requestFocus();
         }
-    }
-
-    private EditText field(int hint, int maxLength) {
-        EditText input = new EditText(activity);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT);
-        input.setHint(hint);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLength)});
-        return input;
+        sheet.show();
+        track(sheet);
+        return sheet;
     }
 
     private LinearLayout column() {
@@ -297,6 +318,12 @@ final class BlockingRuleDialogs {
 
     private RadioGroup addActions(LinearLayout content, BlockingRules.Action[] actions, BlockingRules.Action selected) {
         RadioGroup group = new RadioGroup(activity);
+        bindActions(group, actions, selected);
+        content.addView(group);
+        return group;
+    }
+
+    private void bindActions(RadioGroup group, BlockingRules.Action[] actions, BlockingRules.Action selected) {
         for (BlockingRules.Action action : actions) {
             MaterialRadioButton option = new MaterialRadioButton(activity);
             option.setId(View.generateViewId());
@@ -306,8 +333,6 @@ final class BlockingRuleDialogs {
             group.addView(option);
             if (action == selected) group.check(option.getId());
         }
-        content.addView(group);
-        return group;
     }
 
     private static BlockingRules.Action selected(RadioGroup group) {
@@ -315,11 +340,15 @@ final class BlockingRuleDialogs {
     }
 
     private void write(AlertDialog editor, Consumer<Consumer<TagRuleEdits.Result>> edit) {
-        enableWrites(editor, false);
+        write(editor, enabled -> enableWrites(editor, enabled), edit);
+    }
+
+    private void write(Dialog editor, Consumer<Boolean> enable, Consumer<Consumer<TagRuleEdits.Result>> edit) {
+        enable.accept(false);
         edit.accept(result -> {
             if (result.outcome == TagRuleEdits.Outcome.SAVED) editor.dismiss();
             else {
-                if (editor.isShowing()) enableWrites(editor, true);
+                if (editor.isShowing()) enable.accept(true);
                 activity.showWriteFailure();
             }
         });
@@ -342,11 +371,15 @@ final class BlockingRuleDialogs {
     private AlertDialog show(MaterialAlertDialogBuilder builder) {
         dismiss();
         AlertDialog shown = builder.show();
+        track(shown);
+        return shown;
+    }
+
+    private void track(Dialog shown) {
         dialog = shown;
         shown.setOnDismissListener(ignored -> {
             if (dialog == shown) dialog = null;
         });
-        return shown;
     }
 
     private int dp(int value) {
