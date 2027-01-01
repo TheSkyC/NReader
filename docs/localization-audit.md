@@ -1,5 +1,22 @@
 # Localization audit
 
+## January 1, 2027
+
+The audit compared the working tree with the `1.0.0-beta.12` release tag.
+It reviewed 69 added or revised interface strings in English and the twelve
+translations. The catalogs now have 1,432 translatable resources per locale.
+
+- Settings search identifies the search-term and recently opened histories in
+  their respective accessibility labels, menus, and clear feedback.
+- Account recovery describes a new sign-in attempt and indicates that
+  verification may still be required. Gallery detail actions identify what
+  they reload or describe a menu that can also open a local copy.
+- The blocking rules screen identifies the account blocklist as the data being
+  synced. Rule details explain local precedence, and tag lookup has its own
+  progress and error messages. Existing tag and gallery terms carry over into
+  the new screens.
+- Pack confirmation uses the interface locale when wrapping names in the
+  attribution text. The source and license names keep their linked targets.
 ## December 31, 2026
 
 The catalog check covered English and the twelve existing translations. Each

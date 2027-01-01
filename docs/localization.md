@@ -43,6 +43,9 @@ Only use aliases for capabilities the setting actually controls.
 Use indexed setting titles as the labels and queries for the search examples
 shown when the search box and history are empty. Use the actual pin limit in
 the feedback message and format it with the interface locale.
+Describe clearing search terms and clearing the history of opened settings as
+separate actions. Use the same history names in accessibility labels and
+confirmation feedback.
 
 ## Meaning and tone
 
@@ -73,6 +76,9 @@ the feedback message and format it with the interface locale.
   線上收藏, 封鎖清單, 繪師, 社團, 圖片 and 剪貼簿 consistently.
 - Keep API, PIN, PDF, ZIP, GitHub and NReader casing. Translate surrounding prose,
   including accessibility descriptions, errors and permission explanations.
+- Name the account blocklist when synchronizing it. In the rule editor,
+  distinguish a device rule from a rule imported from the account. Explain
+  local precedence and keep tag lookup feedback separate from rule loading.
 - Display language names in the current interface language, including when the
   interface follows the system setting. The first-run language chooser uses
   autonyms so users can find their language before selecting an interface locale.
@@ -130,6 +136,8 @@ the feedback message and format it with the interface locale.
   online-pack browsing display language names in the interface locale, including
   script distinctions. Keep the canonical language code visible and isolate its
   direction in RTL text; continue using the unchanged code for storage and exports.
+  Apply the interface locale's text direction when inserting pack titles,
+  credits, source names and license names into localized attribution.
 - Reader overlay inactivity means no interaction with the screen, not that the
   user stopped reading. Proxy controls clear saved credentials, and a successful
   connection test confirms access to the test server only.

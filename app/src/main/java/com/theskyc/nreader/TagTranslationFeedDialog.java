@@ -3,6 +3,7 @@ package com.theskyc.nreader;
 
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.text.BidiFormatter;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.format.Formatter;
@@ -86,12 +87,15 @@ final class TagTranslationFeedDialog {
         String label = packLabel(pack);
         String size = Formatter.formatShortFileSize(activity, pack.sizeBytes);
         TagTranslationManifest.Attribution attribution = pack.attribution;
+        BidiFormatter bidi = BidiFormatter.getInstance(activity.getResources().getConfiguration().getLocales().get(0));
         SpannableStringBuilder message = new SpannableStringBuilder(
             activity.getString(R.string.tag_translation_online_confirm, size));
         message.append("\n\n").append(activity.getString(R.string.tag_translation_attribution_credit,
-            attribution.workTitle, attribution.copyrightHolder));
-        appendLink(message, R.string.tag_translation_attribution_source, attribution.sourceName, attribution.sourceUrl);
-        appendLink(message, R.string.tag_translation_attribution_license, attribution.licenseName, attribution.licenseUrl);
+            bidi.unicodeWrap(attribution.workTitle), bidi.unicodeWrap(attribution.copyrightHolder)));
+        appendLink(message, R.string.tag_translation_attribution_source,
+            bidi.unicodeWrap(attribution.sourceName), attribution.sourceUrl);
+        appendLink(message, R.string.tag_translation_attribution_license,
+            bidi.unicodeWrap(attribution.licenseName), attribution.licenseUrl);
         AlertDialog confirmation = show(new MaterialAlertDialogBuilder(activity)
             .setTitle(label)
             .setMessage(message)

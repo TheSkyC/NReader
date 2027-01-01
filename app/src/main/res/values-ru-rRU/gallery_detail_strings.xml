@@ -16,8 +16,8 @@
     <string name="gallery_comments_failed">Не удалось загрузить комментарии. Попробуйте ещё раз.</string>
     <string name="gallery_comments_more">Загрузить ещё комментарии</string>
     <string name="gallery_browser_unavailable">Нет доступного браузера.</string>
-    <string name="gallery_retry_refresh">Повторить обновление</string>
+    <string name="gallery_retry_refresh">Загрузить сведения заново</string>
     <string name="gallery_refreshing_details">Обновление сведений о галерее</string>
-    <string name="gallery_more_reading_actions">Другие действия для чтения</string>
-    <string name="gallery_detail_load_issue">Проблема с загрузкой галереи</string>
+    <string name="gallery_more_reading_actions">Другие действия с галереей</string>
+    <string name="gallery_detail_load_issue">Не удалось загрузить сведения о галерее</string>
 </resources>

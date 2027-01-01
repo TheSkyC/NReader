@@ -16,8 +16,8 @@
     <string name="gallery_comments_failed">Não foi possível carregar os comentários. Tente novamente.</string>
     <string name="gallery_comments_more">Carregar mais comentários</string>
     <string name="gallery_browser_unavailable">Nenhum navegador disponível.</string>
-    <string name="gallery_retry_refresh">Tentar atualizar novamente</string>
+    <string name="gallery_retry_refresh">Recarregar detalhes</string>
     <string name="gallery_refreshing_details">Atualizando os detalhes da galeria</string>
-    <string name="gallery_more_reading_actions">Mais opções de leitura</string>
-    <string name="gallery_detail_load_issue">Problema ao carregar a galeria</string>
+    <string name="gallery_more_reading_actions">Mais ações da galeria</string>
+    <string name="gallery_detail_load_issue">Não foi possível carregar os detalhes da galeria</string>
 </resources>

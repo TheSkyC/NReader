@@ -184,8 +184,9 @@ public final class BlockingRulesActivity extends GeneralActivity {
             AccountVault.Account account = AccountRuntime.activeAccount();
             String name = account == null ? null : account.username;
             if (TextUtils.isEmpty(name) && Login.getUser() != null) name = Login.getUser().getUsername();
+            BidiFormatter bidi = BidiFormatter.getInstance(getResources().getConfiguration().getLocales().get(0));
             CharSequence label = TextUtils.isEmpty(name) ? getText(R.string.blocking_rules_account_filter)
-                : BidiFormatter.getInstance().unicodeWrap(name);
+                : bidi.unicodeWrap(name);
             builder.setItems(new CharSequence[]{label}, (dialog, position) -> syncAccount(identity, generation));
         }
         AlertDialog dialog = builder.show();

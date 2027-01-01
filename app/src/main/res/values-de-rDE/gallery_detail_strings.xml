@@ -16,8 +16,8 @@
     <string name="gallery_comments_failed">Kommentare konnten nicht geladen werden. Bitte erneut versuchen.</string>
     <string name="gallery_comments_more">Weitere Kommentare laden</string>
     <string name="gallery_browser_unavailable">Kein Browser verfügbar.</string>
-    <string name="gallery_retry_refresh">Aktualisierung wiederholen</string>
+    <string name="gallery_retry_refresh">Details neu laden</string>
     <string name="gallery_refreshing_details">Galeriedetails werden aktualisiert</string>
-    <string name="gallery_more_reading_actions">Weitere Leseaktionen</string>
-    <string name="gallery_detail_load_issue">Problem beim Laden der Galerie</string>
+    <string name="gallery_more_reading_actions">Weitere Galerieaktionen</string>
+    <string name="gallery_detail_load_issue">Galeriedetails konnten nicht geladen werden</string>
 </resources>

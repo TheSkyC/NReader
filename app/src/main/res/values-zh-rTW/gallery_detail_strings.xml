@@ -16,8 +16,8 @@
     <string name="gallery_comments_failed">留言載入失敗，請重試。</string>
     <string name="gallery_comments_more">載入更多留言</string>
     <string name="gallery_browser_unavailable">沒有可用的瀏覽器。</string>
-    <string name="gallery_retry_refresh">重試重新整理</string>
+    <string name="gallery_retry_refresh">重新載入詳細資料</string>
     <string name="gallery_refreshing_details">正在重新整理作品詳細資料</string>
-    <string name="gallery_more_reading_actions">更多閱讀操作</string>
-    <string name="gallery_detail_load_issue">作品載入問題</string>
+    <string name="gallery_more_reading_actions">更多作品操作</string>
+    <string name="gallery_detail_load_issue">無法載入作品詳細資料</string>
 </resources>

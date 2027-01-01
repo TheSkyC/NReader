@@ -15,8 +15,8 @@
     <string name="gallery_comments_failed">Could not load comments. Try again.</string>
     <string name="gallery_comments_more">Load more comments</string>
     <string name="gallery_browser_unavailable">No browser is available.</string>
-    <string name="gallery_retry_refresh">Retry refresh</string>
+    <string name="gallery_retry_refresh">Reload details</string>
     <string name="gallery_refreshing_details">Refreshing gallery details</string>
-    <string name="gallery_more_reading_actions">More reading actions</string>
-    <string name="gallery_detail_load_issue">Gallery loading issue</string>
+    <string name="gallery_more_reading_actions">More gallery actions</string>
+    <string name="gallery_detail_load_issue">Couldn’t load gallery details</string>
 </resources>

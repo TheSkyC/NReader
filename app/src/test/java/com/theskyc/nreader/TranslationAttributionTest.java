@@ -59,6 +59,30 @@ public class TranslationAttributionTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "ar-rSA")
+    public void arabicConfirmationKeepsAttributionNamesInTheirOwnDirection() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Global.initFromShared(app);
+        try (ActivityController<SettingsActivity> controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            TagTranslationFeed feed = new TagTranslationFeed(app, "https://example.org/manifest.json");
+            TagTranslationManifest.Pack pack = descriptor("ja", 1, "1".repeat(64), "Japanese source",
+                "CC BY-NC-SA 4.0 International", "https://example.org/ja-license");
+            AlertDialog dialog = showConfirmation(activity, feed, pack);
+            Spanned message = (Spanned) ((TextView) dialog.findViewById(android.R.id.message)).getText();
+            for (String name : new String[]{pack.attribution.workTitle, pack.attribution.copyrightHolder,
+                pack.attribution.sourceName, pack.attribution.licenseName}) {
+                assertTrue(message.toString().contains("\u202a" + name + "\u202c"));
+            }
+            URLSpan[] links = message.getSpans(0, message.length(), URLSpan.class);
+            assertEquals(2, links.length);
+            assertTrue(containsUrl(links, pack.attribution.sourceUrl));
+            assertTrue(containsUrl(links, pack.attribution.licenseUrl));
+            dialog.dismiss();
+        }
+    }
+
     private static boolean containsUrl(URLSpan[] links, String url) {
         for (URLSpan link : links) {
             if (url.equals(link.getURL())) return true;

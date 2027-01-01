@@ -1,6 +1,7 @@
 package com.theskyc.nreader;
 
 import android.app.Dialog;
+import android.text.BidiFormatter;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextWatcher;
@@ -222,7 +223,7 @@ final class BlockingRuleDialogs {
                         LogUtility.w("Unable to find tags for a blocking rule", exception);
                         activity.runOnUiThread(() -> {
                             if (picker.isShowing() && token == generation)
-                                status.setText(R.string.blocking_rules_read_failed);
+                            status.setText(R.string.blocking_rules_tag_search_failed);
                         });
                     }
                 });
@@ -236,7 +237,7 @@ final class BlockingRuleDialogs {
             list.setVisibility(View.GONE);
             boolean blank = query.getText().toString().trim().isEmpty();
             status.setVisibility(blank ? View.GONE : View.VISIBLE);
-            status.setText(R.string.blocking_rules_loading);
+            status.setText(R.string.blocking_rules_searching_tags);
             if (!blank) query.postDelayed(search, SEARCH_DELAY_MS);
         });
         picker.setOnDismissListener(ignored -> {
@@ -256,7 +257,9 @@ final class BlockingRuleDialogs {
             case 7: type = R.string.blocking_rules_tag_category; break;
             default: type = R.string.tags;
         }
-        return activity.getString(R.string.blocking_rules_source_action, suggestion.toString(), activity.getText(type));
+        BidiFormatter bidi = BidiFormatter.getInstance(activity.getResources().getConfiguration().getLocales().get(0));
+        return activity.getString(R.string.blocking_rules_source_action,
+            bidi.unicodeWrap(suggestion.toString()), activity.getText(type));
     }
 
     static void onTextChanged(EditText input, Runnable action) {

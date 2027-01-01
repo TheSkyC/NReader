@@ -43,15 +43,15 @@ EXPECTED_LOCALE_FOLDERS = {
 SHARED_TEXT = {"API", "GitHub", "NReader", "ID %1$s", "OK"}
 IDENTICAL_TEXT = {
     "de": {"Version %1$s · %2$s %3$s", "Details", "Original", "Sepia", "Information",
-           "Tags", "Downloads", "Version %s", "Tag:", "OK", "Status: %1$s", "Host", "Port", "Horizontal", "Reader"},
+           "Tag", "Tags", "Downloads", "Version %s", "Tag:", "OK", "Status: %1$s", "Host", "Port", "Horizontal", "Reader"},
     "es": {"Original", "Sepia", "Error", "OK", "No", "Horizontal", "Vertical", "Host"},
     "fr": {"Source", "Version %1$s · %2$s %3$s", "50 pages", "%1$d page", "%1$d pages",
            "20 pages", "35 pages", "100 pages", "2 pages", "4 pages", "8 pages", "Image",
            "Original", "Saturation", "Page %1$d", "Notifications", "Information", "Parodies",
-           "Tags", "Options", "Version %s", "Stable", "Actions", "Page %d", "OK",
+           "Tag", "Tags", "Options", "Version %s", "Stable", "Actions", "Page %d", "OK",
            "Horizontal", "Vertical", "Mode", "Port", "Pages"},
-    "it": {"Password", "Tag:", "OK", "No", "Host"},
-    "pt": {"Original", "Tags", "Downloads", "Tag:", "OK", "Horizontal", "Vertical",
+    "it": {"Account", "Password", "Tag", "Tag:", "OK", "No", "Host"},
+    "pt": {"Original", "Tag", "Tags", "Downloads", "Tag:", "OK", "Horizontal", "Vertical",
            "Status: %1$s", "Host"},
 }
 VALID_QUANTITIES = {"zero", "one", "two", "few", "many", "other"}
