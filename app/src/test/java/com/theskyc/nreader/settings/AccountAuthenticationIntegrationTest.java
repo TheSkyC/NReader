@@ -257,7 +257,7 @@ public class AccountAuthenticationIntegrationTest {
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
             .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
             .body(ResponseBody.create("{\"access_token\":\"new-access\",\"refresh_token\":\"new-refresh\"}", null)).build()).build();
-        assertEquals("new-access", SessionRefresh.access(application, "refresh-first", "old-access"));
+        assertEquals("new-access", SessionRefresh.access(application, "refresh-first", "old-access").token);
         assertEquals("new-refresh", repository.snapshot().activeAccount().refreshToken);
         assertEquals("password-fixture", repository.snapshot().activeAccount().password);
         assertEquals("login-fixture", repository.snapshot().activeAccount().loginName);
@@ -299,7 +299,7 @@ public class AccountAuthenticationIntegrationTest {
         Global.client = new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
             .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
             .body(ResponseBody.create("{\"access_token\":\"new-access\",\"refresh_token\":\"new-refresh\"}", null)).build()).build();
-        assertEquals("new-access", SessionRefresh.accessAccount(application, "inactive", revision));
+        assertEquals("new-access", SessionRefresh.accessAccount(application, "inactive", revision).token);
         assertEquals("new-refresh", repository.account("inactive").refreshToken);
         assertEquals("browser", repository.snapshot().activeId);
     }
@@ -397,7 +397,8 @@ public class AccountAuthenticationIntegrationTest {
                 .code(200).message("OK")
                 .body(ResponseBody.create("{\"access_token\":\"late-access\",\"refresh_token\":\"late-refresh\"}", null)).build();
         }).build();
-        assertNull(SessionRefresh.access(application, "first", "old-access"));
+        assertEquals(AccountSessionException.Reason.STALE,
+            SessionRefresh.access(application, "first", "old-access").reason);
         assertEquals("old-refresh", repository.snapshot().activeAccount().refreshToken);
         repository.select("second");
         assertEquals("other-refresh", repository.snapshot().activeAccount().refreshToken);

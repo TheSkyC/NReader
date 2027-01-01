@@ -87,10 +87,12 @@ public class ApiAuthInterceptor implements Interceptor {
             AccountRepository repository = AccountRuntime.repository();
             if (repository == null || repository.accountRevision(account.accountId) != account.revision)
                 throw new IOException("Account changed");
-            String token = SessionRefresh.accessAccount(context, account.accountId, account.revision);
-            if (token == null || !account.current.getAsBoolean()
+            SessionRefresh.Result session = SessionRefresh.accessAccount(context, account.accountId, account.revision);
+            if (session.token == null) throw session.failure();
+            if (!account.current.getAsBoolean()
                 || repository.accountRevision(account.accountId) != account.revision)
                 throw new IOException("Account session unavailable");
+            String token = session.token;
             Request authenticated = request.newBuilder().header("Authorization", "User " + token).build();
             Response response = chain.proceed(authenticated);
             if (!account.current.getAsBoolean() || repository.accountRevision(account.accountId) != account.revision) {
@@ -119,11 +121,14 @@ public class ApiAuthInterceptor implements Interceptor {
         if (session != null && request.header("Authorization") == null
             && isTrustedApiRequest(request.url(), Utility.ORIGINAL_URL)) {
             if (expected != null && !expected.fingerprint.equals(session)) throw new IOException("API identity changed");
-            String token = SessionRefresh.access(context, session, null);
-            if (token == null && expected == null && isPublicGet(request)
-                && AuthSessionStore.isStoredIdentity(context, session))
-                return proceedPublicForSession(chain, request, session);
-            if (token == null || credentialGeneration != AuthStore.identityGeneration()
+            SessionRefresh.Result access = SessionRefresh.access(context, session, null, credentialGeneration);
+            String token = access.token;
+            if (token == null) {
+                if (expected == null && canFallBack(request, session, credentialGeneration, access))
+                    return proceedPublicForSession(chain, request, credentialGeneration, access);
+                throw access.failure();
+            }
+            if (credentialGeneration != AuthStore.identityGeneration()
                 || !session.equals(AuthSessionStore.identity(context)))
                 throw new IOException("Account session is unavailable");
             Request authenticated = request.newBuilder()
@@ -143,16 +148,18 @@ public class ApiAuthInterceptor implements Interceptor {
             if (response.code() == 401 && "GET".equals(request.method())
                 && session.equals(AuthSessionStore.identity(context))) {
                 response.close();
-                String refreshed = SessionRefresh.access(context, session, token);
-                if (refreshed == null && expected == null && isPublicGet(request)
-                    && AuthSessionStore.isStoredIdentity(context, session))
-                    return proceedPublicForSession(chain, request, session);
-                if (refreshed == null || credentialGeneration != AuthStore.identityGeneration()
+                SessionRefresh.Result refreshed = SessionRefresh.access(context, session, token, credentialGeneration);
+                if (refreshed.token == null) {
+                    if (expected == null && canFallBack(request, session, credentialGeneration, refreshed))
+                        return proceedPublicForSession(chain, request, credentialGeneration, refreshed);
+                    throw refreshed.failure();
+                }
+                if (credentialGeneration != AuthStore.identityGeneration()
                     || !session.equals(AuthSessionStore.identity(context)))
                     throw new IOException("Account session refresh failed");
                 if (expected != null) expected.checkCurrent();
                 Response retried = chain.proceed(authenticated.newBuilder()
-                    .header("Authorization", "User " + refreshed).build());
+                    .header("Authorization", "User " + refreshed.token).build());
                 if (credentialGeneration < 0 || credentialGeneration != AuthStore.identityGeneration()
                     || !session.equals(AuthSessionStore.identity(context))
                     || (expected != null && !expected.current.getAsBoolean())) {
@@ -178,8 +185,11 @@ public class ApiAuthInterceptor implements Interceptor {
         if (session == null && AuthSessionStore.hasStoredSession(context)
             && (isTrustedApiRequest(request.url(), Utility.ORIGINAL_URL)
                 || isTrustedApiRequest(request.url(), Utility.getHost()))) {
-            if (expected != null) throw new IOException("Account session expired");
-            return chain.proceed(request);
+            if (request.header("Authorization") == null) {
+                if (expected != null || !isPublicGet(request))
+                    throw new AccountSessionException(AccountSessionException.Reason.EXPIRED);
+                return proceedPublic(chain, request, credentialGeneration);
+            }
         }
         if (expected != null) {
             if (request.header("Authorization") != null || !isTrustedApiRequest(request.url(), Utility.getHost())
@@ -238,12 +248,26 @@ public class ApiAuthInterceptor implements Interceptor {
         return response;
     }
 
+    private boolean canFallBack(Request request, String session, long generation, SessionRefresh.Result access) {
+        return !access.isStale() && !access.rateLimited && isPublicGet(request)
+            && AuthSessionStore.isStoredIdentity(context, session)
+            && (generation == AuthStore.identityGeneration() || access.isExpired());
+    }
+
     private Response proceedPublicForSession(@NonNull Chain chain, @NonNull Request request,
-                                             @NonNull String session) throws IOException {
+                                             long generation, SessionRefresh.Result access) throws IOException {
+        // Recording a rejection advances the identity generation once at each end of the write.
+        if (access.rejectedDuringRefresh()) generation += 2;
+        return proceedPublic(chain, request, generation);
+    }
+
+    private Response proceedPublic(@NonNull Chain chain, @NonNull Request request, long generation) throws IOException {
+        if (generation < 0 || generation != AuthStore.identityGeneration())
+            throw new AccountSessionException(AccountSessionException.Reason.STALE);
         Response response = chain.proceed(request);
-        if (!AuthSessionStore.isStoredIdentity(context, session)) {
+        if (generation != AuthStore.identityGeneration()) {
             response.close();
-            throw new IOException("API identity changed");
+            throw new AccountSessionException(AccountSessionException.Reason.STALE);
         }
         return response;
     }

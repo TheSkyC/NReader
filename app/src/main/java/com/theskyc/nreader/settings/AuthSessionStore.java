@@ -238,23 +238,23 @@ public final class AuthSessionStore {
         rejectIfCurrent(context, expectedIdentity, AuthStore.identityGeneration());
     }
 
-    static synchronized void rejectIfCurrent(@NonNull Context context, @NonNull String expectedIdentity,
-                                             long expectedGeneration) {
+    static synchronized boolean rejectIfCurrent(@NonNull Context context, @NonNull String expectedIdentity,
+                                                long expectedGeneration) {
         AccountRepository repository = AccountRuntime.repository();
         if (repository != null) {
             synchronized (repository) {
                 if (expectedGeneration < 0 || expectedGeneration != AuthStore.identityGeneration()
-                    || !expectedIdentity.equals(identity(context))) return;
+                    || !expectedIdentity.equals(identity(context))) return false;
                 try {
-                    repository.reject(expectedIdentity, repository.identityGeneration());
+                    return repository.reject(expectedIdentity, repository.identityGeneration());
                 } catch (java.io.IOException exception) {
                     com.theskyc.nreader.utility.LogUtility.w("Unable to update account status: "
                         + exception.getClass().getSimpleName());
                 }
             }
-            return;
+            return false;
         }
-        if (expectedGeneration < 0 || expectedGeneration != AuthStore.identityGeneration()) return;
+        if (expectedGeneration < 0 || expectedGeneration != AuthStore.identityGeneration()) return false;
         if (expectedIdentity.equals(identity(context))) {
             AuthStore.beginIdentityChange();
             try {
@@ -262,7 +262,9 @@ public final class AuthSessionStore {
             } finally {
                 AuthStore.endIdentityChange();
             }
+            return true;
         }
+        return false;
     }
 
     static synchronized boolean replaceIfCurrent(@NonNull Context context, @NonNull List<Cookie> cookies,

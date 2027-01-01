@@ -68,8 +68,8 @@ public class SessionRefreshTest {
             assertEquals("/api/v2/auth/refresh", chain.request().url().encodedPath());
             return response(chain.request());
         }).build();
-        assertEquals("new", SessionRefresh.access(context, identity, "old"));
-        assertEquals("new", SessionRefresh.access(context, identity, "old"));
+        assertEquals("new", SessionRefresh.access(context, identity, "old").token);
+        assertEquals("new", SessionRefresh.access(context, identity, "old").token);
         assertEquals(1, calls[0]);
     }
 
@@ -92,12 +92,12 @@ public class SessionRefreshTest {
         }).build();
         java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(2);
         try {
-            java.util.concurrent.Future<String> first = executor.submit(() -> SessionRefresh.access(context, identity, "old"));
+            java.util.concurrent.Future<String> first = executor.submit(() -> SessionRefresh.access(context, identity, "old").token);
             assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS));
             java.util.concurrent.CountDownLatch secondStarted = new java.util.concurrent.CountDownLatch(1);
             java.util.concurrent.Future<String> second = executor.submit(() -> {
                 secondStarted.countDown();
-                return SessionRefresh.access(context, identity, "old");
+                return SessionRefresh.access(context, identity, "old").token;
             });
             assertTrue(secondStarted.await(5, java.util.concurrent.TimeUnit.SECONDS));
             release.countDown();
@@ -117,13 +117,13 @@ public class SessionRefreshTest {
             if (++calls[0] == 1) throw new java.io.IOException("Temporary network failure");
             return response(chain.request());
         }).build();
-        assertNull(SessionRefresh.access(context, identity, "old"));
+        assertEquals(AccountSessionException.Reason.TEMPORARY, SessionRefresh.access(context, identity, "old").reason);
         assertEquals(identity, AuthSessionStore.identity(context));
         assertNull(AuthSessionStore.accessToken(context));
-        assertNull(SessionRefresh.access(context, identity, null));
+        assertNull(SessionRefresh.access(context, identity, null).token);
         assertEquals(1, calls[0]);
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(31));
-        assertEquals("new", SessionRefresh.access(context, identity, null));
+        assertEquals("new", SessionRefresh.access(context, identity, null).token);
         assertEquals(identity, AuthSessionStore.identity(context));
         assertEquals(2, calls[0]);
     }
@@ -136,14 +136,16 @@ public class SessionRefreshTest {
             if (calls[0] == 1) throw new ApiRateLimitException(120000);
             return response(chain.request());
         }).build();
-        assertNull(SessionRefresh.access(context, identity, "old"));
-        assertNull(SessionRefresh.access(context, identity, null));
+        assertEquals(120000, ((ApiRateLimitException) SessionRefresh.access(context, identity, "old")
+            .failure()).getRetryAfterMillis());
+        assertTrue(SessionRefresh.access(context, identity, null).failure() instanceof ApiRateLimitException);
         assertEquals(1, calls[0]);
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(119));
-        assertNull(SessionRefresh.access(context, identity, null));
+        assertEquals(1000, ((ApiRateLimitException) SessionRefresh.access(context, identity, null)
+            .failure()).getRetryAfterMillis());
         assertEquals(1, calls[0]);
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1));
-        assertEquals("new", SessionRefresh.access(context, identity, null));
+        assertEquals("new", SessionRefresh.access(context, identity, null).token);
         assertEquals(2, calls[0]);
     }
 
@@ -153,9 +155,18 @@ public class SessionRefreshTest {
             new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("OK")
                 .body(ResponseBody.create("{\"access_token\":123,\"refresh_token\":\"fixture\"}", null)).build()).build();
-        assertNull(SessionRefresh.access(context, identity, "old"));
+        assertEquals(AccountSessionException.Reason.TEMPORARY, SessionRefresh.access(context, identity, "old").reason);
         assertEquals(identity, AuthSessionStore.identity(context));
         assertNull(AuthSessionStore.accessToken(context));
+    }
+
+    @Test public void forbiddenRefreshPreservesTheStoredSession() {
+        String identity = AuthSessionStore.identity(context);
+        Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
+            new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(403).message("Forbidden").body(ResponseBody.create("", null)).build()).build();
+        assertEquals(AccountSessionException.Reason.TEMPORARY, SessionRefresh.access(context, identity, "old").reason);
+        assertEquals(identity, AuthSessionStore.identity(context));
     }
 
     @Test public void refreshCannotOverwriteReplacementAccount() {
@@ -164,7 +175,7 @@ public class SessionRefreshTest {
             assertTrue(AuthSessionStore.replace(context, cookies("replacement"), null));
             return response(chain.request());
         }).build();
-        assertNull(SessionRefresh.access(context, identity, "old"));
+        assertEquals(AccountSessionException.Reason.STALE, SessionRefresh.access(context, identity, "old").reason);
         assertNotEquals(identity, AuthSessionStore.identity(context));
         assertEquals("replacement", AuthSessionStore.accessToken(context));
     }
@@ -229,7 +240,8 @@ public class SessionRefreshTest {
         try {
             client.newCall(new Request.Builder().url("https://nhentai.net/api/v2/galleries").build()).execute();
             org.junit.Assert.fail("A request from the previous session must not be retried");
-        } catch (java.io.IOException expected) {
+        } catch (AccountSessionException expected) {
+            assertEquals(AccountSessionException.Reason.STALE, expected.getReason());
             assertEquals(1, requests[0]);
             assertNull(AuthSessionStore.identity(context));
             assertTrue(AuthSessionStore.hasStoredSession(context));
@@ -295,9 +307,9 @@ public class SessionRefreshTest {
         Global.client = new OkHttpClient.Builder().addInterceptor(chain ->
             new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(401).message("Unauthorized").body(ResponseBody.create("", null)).build()).build();
-        assertNull(SessionRefresh.access(context, identity, "old"));
+        assertNull(SessionRefresh.access(context, identity, "old").token);
         assertNull(AuthSessionStore.accessToken(context));
-        assertNull(SessionRefresh.access(context, identity, null));
+        assertNull(SessionRefresh.access(context, identity, null).token);
     }
 
     @Test public void rejectedRefreshStillAllowsPublicReadWithoutCredentials() throws Exception {
@@ -350,6 +362,6 @@ public class SessionRefreshTest {
     @Test public void accessTokenIsNotUrlDecoded() {
         assertTrue(AuthSessionStore.replace(context, AuthSessionStore.tokenCookies("a%2Fb+c", "refresh"), null));
         String identity = AuthSessionStore.identity(context);
-        assertEquals("a%2Fb+c", SessionRefresh.access(context, identity, null));
+        assertEquals("a%2Fb+c", SessionRefresh.access(context, identity, null).token);
     }
 }
