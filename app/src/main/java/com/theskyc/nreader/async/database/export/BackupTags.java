@@ -7,6 +7,8 @@ import android.util.JsonReader;
 import android.util.JsonToken;
 
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.async.database.BlockingKeywordTransfer;
+import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.database.TagCatalog;
@@ -36,9 +38,11 @@ final class BackupTags {
                 return db.rawQuery("SELECT idTag, name, type, MAX(count, 0) AS count FROM Tags WHERE idTag > 0 AND idTag IN ("
                     + REFERENCED_IDS + ") ORDER BY idTag", null);
             case RULES:
-                return db.rawQuery("SELECT r.idTag, COALESCE(t.name, r.name) AS name, r.type, r.status"
+                return db.rawQuery("SELECT r.idTag, COALESCE(t.name, r.name) AS name, r.type, r.status, r.blockingAction"
                     + " FROM TagRules r LEFT JOIN Tags t ON t.idTag = r.idTag AND t.type = r.type"
                     + " ORDER BY r.idTag", null);
+            case BlockingKeywordTransfer.BACKUP_SECTION:
+                return BlockingKeywordTransfer.exportRows(db);
             case DownloadTaskStore.TABLE_NAME:
                 try (Cursor pending = db.rawQuery("SELECT 1 FROM DownloadTasks WHERE download_mode='ARCHIVE_ZIP'"
                     + " OR archive_state!='NONE' OR archive_attempt_id IS NOT NULL OR archive_binding IS NOT NULL LIMIT 1", null)) {
@@ -55,7 +59,7 @@ final class BackupTags {
         }
     }
 
-    static void readRows(SQLiteDatabase db, String section, JsonReader reader) throws IOException {
+    static void readRows(SQLiteDatabase db, String section, JsonReader reader, int version) throws IOException {
         boolean legacy = LEGACY.equals(section);
         boolean rules = !REFERENCES.equals(section);
         boolean references = !RULES.equals(section);
@@ -63,7 +67,7 @@ final class BackupTags {
         if (references) db.execSQL("CREATE TEMP TABLE RestoreTagReferences ("
             + "idTag INTEGER PRIMARY KEY, name TEXT NOT NULL, type INTEGER NOT NULL, count INTEGER NOT NULL)");
         try (SQLiteStatement rule = db.compileStatement(
-                 "INSERT INTO TagRules (idTag, name, type, status) VALUES (?, ?, ?, ?)");
+                 "INSERT INTO TagRules (idTag, name, type, status, blockingAction) VALUES (?, ?, ?, ?, ?)");
              SQLiteStatement reference = references
                  ? db.compileStatement("INSERT INTO " + STAGE + " VALUES (?, ?, ?, ?)") : null) {
             reader.beginArray();
@@ -72,6 +76,7 @@ final class BackupTags {
                 int type = -1;
                 int count = -1;
                 int status = -1;
+                int action = BlockingRules.Action.QUERY.code;
                 String name = null;
                 Set<String> fields = new HashSet<>();
                 reader.beginObject();
@@ -89,6 +94,11 @@ final class BackupTags {
                             if (!rules) throw new IOException("Unexpected tag reference status");
                             status = readInt(reader);
                             break;
+                        case "blockingAction":
+                            if (!RULES.equals(section) || (version != 0 && version < 6))
+                                throw new IOException("Unexpected backup blocking action");
+                            action = readInt(reader);
+                            break;
                         case "online":
                             if (!legacy) throw new IOException("Account state is not portable");
                             BackupJson.skipValue(reader);
@@ -105,7 +115,10 @@ final class BackupTags {
                 if (id <= 0 || type < 0 || type >= TagType.values.length || name == null
                     || (references && (!fields.contains("count") || (!legacy && count < 0)))
                     || (rules && (status < 0 || status > 2))
-                    || (status > 0 && type == 0) || (!legacy && rules && status == 0)) {
+                    || (status > 0 && type == 0) || (!legacy && rules && status == 0)
+                    || (status != 1 && action != BlockingRules.Action.QUERY.code)
+                    || BlockingRules.Action.fromCode(action) == null
+                    || (RULES.equals(section) && version >= 6 && !fields.contains("blockingAction"))) {
                     throw new IOException("Invalid backup tag row");
                 }
                 if (!TagCatalog.isPortableLabel(name)) {
@@ -113,7 +126,10 @@ final class BackupTags {
                     name = "";
                 }
                 if (reference != null) insert(reference, id, name, type, Math.max(0, count));
-                if (rules && status > 0) insert(rule, id, name, type, status);
+                if (rules && status > 0) {
+                    rule.bindLong(5, action);
+                    insert(rule, id, name, type, status);
+                }
             }
             reader.endArray();
         }

@@ -178,25 +178,35 @@ public final class BlockingRules {
         if (value == null) return null;
         String keyword = value.trim();
         if (keyword.isEmpty() || keyword.length() > MAX_KEYWORD_LENGTH
-            || keyword.codePoints().anyMatch(Character::isISOControl)) return null;
+            || keyword.codePoints().anyMatch(codePoint -> Character.isISOControl(codePoint)
+                || (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE))) return null;
         return keyword;
     }
 
     static boolean storeKeyword(SQLiteDatabase database, @Nullable String previous, String value, Action action) {
         String keyword = normalizeKeyword(value);
         if (keyword == null || action == Action.QUERY) return false;
-        String key = keyword.toLowerCase(Locale.ROOT);
+        String key = keywordKey(keyword);
         if (previous != null) removeKeyword(database, previous);
         if (DatabaseUtils.queryNumEntries(database, KEYWORDS) >= MAX_KEYWORDS) return false;
         if (DatabaseUtils.queryNumEntries(database, KEYWORDS, "keywordKey = ?", new String[]{key}) != 0) return false;
+        putKeyword(database, keyword, action);
+        return true;
+    }
+
+    static void putKeyword(SQLiteDatabase database, String keyword, Action action) {
         ContentValues values = new ContentValues(3);
-        values.put("keywordKey", key);
+        values.put("keywordKey", keywordKey(keyword));
         values.put("keyword", keyword);
         values.put("action", action.code);
-        return database.insertOrThrow(KEYWORDS, null, values) != -1;
+        database.replaceOrThrow(KEYWORDS, null, values);
+    }
+
+    static String keywordKey(String keyword) {
+        return keyword.toLowerCase(Locale.ROOT);
     }
 
     static int removeKeyword(SQLiteDatabase database, String value) {
-        return database.delete(KEYWORDS, "keywordKey = ?", new String[]{value.toLowerCase(Locale.ROOT)});
+        return database.delete(KEYWORDS, "keywordKey = ?", new String[]{keywordKey(value)});
     }
 }

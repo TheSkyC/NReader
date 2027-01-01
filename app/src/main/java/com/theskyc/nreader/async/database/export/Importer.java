@@ -16,6 +16,7 @@ import com.theskyc.nreader.settings.Database;
 import com.theskyc.nreader.utility.JsonStringGuard;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.ReadingProgress;
+import com.theskyc.nreader.async.database.BlockingKeywordTransfer;
 import com.theskyc.nreader.async.database.DownloadTaskStore;
 import com.theskyc.nreader.async.database.SearchPlanStore;
 import com.theskyc.nreader.async.database.SearchHistoryStore;
@@ -149,7 +150,13 @@ public class Importer {
                     continue;
                 }
                 if (tagSection) {
-                    BackupTags.readRows(db, tableName, reader);
+                    BackupTags.readRows(db, tableName, reader, formatVersion);
+                    continue;
+                }
+                if (BlockingKeywordTransfer.BACKUP_SECTION.equals(tableName)) {
+                    if (formatVersion != 0 && formatVersion < 6)
+                        throw new IOException("Unexpected title keyword backup section");
+                    BlockingKeywordTransfer.restore(db, reader);
                     continue;
                 }
                 db.delete(tableName, null, null);
@@ -221,13 +228,17 @@ public class Importer {
             boolean legacyTags = seenTables.contains(BackupTags.LEGACY);
             boolean tagRules = seenTables.contains(BackupTags.RULES);
             boolean tagReferences = seenTables.contains(BackupTags.REFERENCES);
+            boolean keywords = seenTables.contains(BlockingKeywordTransfer.BACKUP_SECTION);
             if ((legacyTags && (tagRules || tagReferences || formatVersion >= 4))
                 || (formatVersion == 3 && (tagRules || tagReferences))
                 || tagRules != tagReferences
-                || (formatVersion >= 4 && !tagRules)) {
+                || (formatVersion >= 4 && !tagRules)
+                || (formatVersion >= 6 && !keywords)
+                || (keywords && !tagRules)) {
                 throw new IOException("Incompatible tag backup sections");
             }
             if (legacyTags || tagReferences) BackupTags.mergeReferences(db);
+            if (!keywords && (formatVersion > 0 || legacyTags || tagRules)) BlockingKeywordTransfer.clear(db);
             if (!seenTables.contains(DownloadTaskStore.TABLE_NAME)) DownloadTaskStore.migrateLegacy(db);
             db.setTransactionSuccessful();
         } catch (RuntimeException exception) {

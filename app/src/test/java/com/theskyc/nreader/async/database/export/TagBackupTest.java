@@ -8,6 +8,7 @@ import android.net.Uri;
 import com.theskyc.nreader.api.components.Tag;
 import com.theskyc.nreader.api.enums.TagStatus;
 import com.theskyc.nreader.api.enums.TagType;
+import com.theskyc.nreader.async.database.BlockingRules;
 import com.theskyc.nreader.async.database.DatabaseHelper;
 import com.theskyc.nreader.async.database.Queries;
 import com.theskyc.nreader.async.database.TagCatalog;
@@ -53,7 +54,11 @@ public class TagBackupTest {
                     + "{\"id\":301,\"name\":\"translated source\",\"aliases\":[\"source alias\"]}]}"
             ).getBytes(StandardCharsets.UTF_8)), app.getCacheDir(), () -> false));
             Queries.TagTable.updateTag(gallery);
+            db.execSQL("UPDATE TagRules SET blockingAction=2 WHERE idTag=301");
+            db.execSQL("INSERT INTO BlockingKeywords (keywordKey, keyword, action) VALUES ('night', 'Night', 1)");
             Queries.TagTable.updateBlacklistedTag(accountOnly, true);
+            db.execSQL("INSERT INTO AccountBlockingOverrides (identity, idTag, type, action)"
+                + " VALUES ('source-account', 303, 3, 2)");
             db.execSQL("INSERT INTO Gallery (idGallery,title_eng,title_jp,title_pretty,favorite_count,"
                 + "mediaId,pages,upload,maxW,maxH,minW,minH,detail_tag_ids)"
                 + " VALUES (500, 'fixture', '', '', 0, 1, '', 0, 0, 0, 0, 0, '[301]')");
@@ -69,6 +74,7 @@ public class TagBackupTest {
         assertEquals(Exporter.BACKUP_FORMAT_VERSION, archive.formatVersion);
         assertFalse(contents.has("Tags"));
         assertFalse(contents.has("AccountTagBlacklist"));
+        assertFalse(contents.has("AccountBlockingOverrides"));
         assertFalse(contents.has("TagCatalogState"));
         assertFalse(contents.has("TagTranslations"));
         assertFalse(contents.has("TagTranslationAliases"));
@@ -76,12 +82,15 @@ public class TagBackupTest {
         assertFalse(contents.getJSONArray("Gallery").getJSONObject(0).has("detail_tag_ids"));
         assertEquals(2, contents.getJSONArray("TagReferences").length());
         assertEquals("renamed reference", contents.getJSONArray("TagRules").getJSONObject(0).getString("name"));
+        assertEquals(2, contents.getJSONArray("TagRules").getJSONObject(0).getInt("blockingAction"));
+        assertEquals("Night", contents.getJSONArray("BlockingKeywords").getJSONObject(0).getString("keyword"));
 
         app.deleteDatabase("Entries.db");
         try (DatabaseHelper target = new DatabaseHelper(app)) {
             SQLiteDatabase db = target.getWritableDatabase();
             Tag previous = new Tag("prior", 2, 304, TagType.TAG, TagStatus.ACCEPTED);
             Queries.TagTable.updateTag(previous);
+            db.execSQL("INSERT INTO BlockingKeywords (keywordKey, keyword, action) VALUES ('previous', 'Previous', 2)");
             Queries.TagTable.insert(catalogOnly);
             db.execSQL("INSERT INTO TagCatalogState (source, revision) VALUES ('legacy-upstream', 44)");
             assertTrue(TagTranslationCatalog.apply(db, new ByteArrayInputStream((
@@ -107,6 +116,9 @@ public class TagBackupTest {
             assertEquals("bookmark", Queries.TagTable.getTagById(bookmark.getId()).getName());
             assertEquals(1, Queries.GalleryBridgeTable.getTagsForGallery(500).getCount(TagType.TAG));
             assertEquals(TagStatus.AVOIDED, Queries.TagTable.getStatus(gallery));
+            assertEquals(BlockingRules.Action.BLUR, BlockingRules.read(null).get(0).action());
+            assertEquals("Night", BlockingRules.read(null).get(1).keyword);
+            assertEquals(BlockingRules.Action.HIDE, BlockingRules.read(null).get(1).action());
             assertNull(Queries.TagTable.getStatus(previous));
 
             Importer.restoreLastSnapshot(app);
@@ -118,6 +130,7 @@ public class TagBackupTest {
                 assertEquals("target translation", translation.getString(0));
             }
             assertEquals(TagStatus.ACCEPTED, Queries.TagTable.getStatus(previous));
+            assertEquals("Previous", BlockingRules.read(null).get(0).keyword);
             assertEquals(TagStatus.DEFAULT, Queries.TagTable.getStatus(gallery));
             assertEquals(0, Queries.GalleryBridgeTable.getTagsForGallery(500).getCount(TagType.TAG));
         }

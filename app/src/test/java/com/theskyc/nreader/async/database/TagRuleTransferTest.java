@@ -51,7 +51,8 @@ public class TagRuleTransferTest {
         Queries.TagTable.insert(new Tag("fixture", 60, 9001, TagType.TAG, TagStatus.DEFAULT));
         database.execSQL("INSERT INTO TagRules (idTag, name, type, status) VALUES (9001, 'fixture', 3, 2)");
         String exported = TagRuleTransfer.exportJson(database);
-        assertEquals("{\"schemaVersion\":1,\"rules\":[{\"idTag\":9001,\"type\":3,\"status\":2,\"name\":\"fixture\"}]}", exported);
+        assertEquals("{\"schemaVersion\":2,\"rules\":[{\"idTag\":9001,\"type\":3,\"status\":2,"
+            + "\"name\":\"fixture\",\"blockingAction\":0}],\"keywords\":[]}", exported);
 
         database.delete(Queries.TagTable.RULES_TABLE, null, null);
         TagRuleTransfer.Result result = TagRuleTransfer.apply(database,
@@ -91,6 +92,35 @@ public class TagRuleTransferTest {
         assertThrows(java.io.IOException.class, () -> TagRuleTransfer.preview(database, bytes(duplicate)));
         String unknown = "{\"schemaVersion\":1,\"rules\":[],\"extra\":true}";
         assertThrows(java.io.IOException.class, () -> TagRuleTransfer.preview(database, bytes(unknown)));
+    }
+
+    @Test
+    public void previewsActionUpdatesAndRoundTripsTagActionsAndKeywords() throws Exception {
+        Tag tag = new Tag("fixture", 60, 9001, TagType.TAG, TagStatus.AVOIDED);
+        assertTrue(Queries.TagTable.storeRule(tag, TagStatus.AVOIDED, BlockingRules.Action.HIDE));
+        assertTrue(BlockingRules.storeKeyword(database, null, "Rain at Night", BlockingRules.Action.BLUR));
+        String exported = TagRuleTransfer.exportJson(database);
+        assertEquals(2, TagRuleTransfer.preview(database, bytes(exported)).unchanged);
+
+        assertTrue(Queries.TagTable.storeRule(tag, TagStatus.AVOIDED, BlockingRules.Action.BLUR));
+        assertTrue(BlockingRules.storeKeyword(database, "Rain at Night", "rain at night", BlockingRules.Action.HIDE));
+        assertTrue(BlockingRules.storeKeyword(database, null, "Unrelated", BlockingRules.Action.HIDE));
+        assertEquals(2, TagRuleTransfer.preview(database, bytes(exported)).updates);
+        assertEquals(2, TagRuleTransfer.apply(database, bytes(exported), TagRuleTransfer.Mode.MERGE).updates);
+        assertEquals(3, BlockingRules.read(null).size());
+
+        TagRuleTransfer.apply(database, bytes(exported), TagRuleTransfer.Mode.REPLACE);
+        assertEquals(exported, TagRuleTransfer.exportJson(database));
+    }
+
+    @Test
+    public void rejectsDuplicateKeywordsAndActionsOnLegacyRows() {
+        String duplicates = "{\"schemaVersion\":2,\"rules\":[],\"keywords\":["
+            + "{\"keyword\":\"Example\",\"action\":1},{\"keyword\":\" example \",\"action\":2}]}";
+        assertThrows(java.io.IOException.class, () -> TagRuleTransfer.preview(database, bytes(duplicates)));
+        String legacy = "{\"schemaVersion\":1,\"rules\":["
+            + "{\"idTag\":9001,\"type\":3,\"status\":1,\"name\":\"name\",\"blockingAction\":0}]}";
+        assertThrows(java.io.IOException.class, () -> TagRuleTransfer.preview(database, bytes(legacy)));
     }
 
     private static ByteArrayInputStream bytes(String value) {

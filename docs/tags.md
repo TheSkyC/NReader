@@ -430,8 +430,12 @@ Database version 42 adds an optional structured search to search plans. Backup
 version 5 carries it and accepts older backups. Search snapshots with an explicit
 matching mode use version 2. Existing version 1 snapshots remain readable.
 
-Versions 4 and 5 export `TagRules` rows with `idTag`, `name`, `type`, and
-`status` (1 for Avoided, 2 for Accepted). `TagReferences` contains
+Versions 4 and 5 carry tag rules with site ID, name, type, and status
+(1 for Avoided, 2 for Accepted). Version 6 adds `blockingAction`
+(0 for query exclusion, 1 for hiding, 2 for blur) to each `TagRules` row and
+a `BlockingKeywords` section with `keyword` and `action` fields. Title
+keywords support actions 1 and 2. Earlier backups restore Ignore as query
+exclusion and have an empty title keyword set. `TagReferences` contains
 `idTag`, `name`, `type`, and `count` only for tags referenced by saved
 galleries and bookmarks. `TagViews` contains the local tag-manager view name,
 type, query, and filter values. The backup excludes the full directory, its applied
@@ -440,8 +444,9 @@ merges missing reference metadata, and keeps the installed directory and its
 revisions. An authoritative catalog can subsequently correct a provisional
 reference. Undo restores the previous rules and library references; any
 additional public metadata acquired during restore stays cached. The account
-cache must be revalidated after a restore operation. Neither restore nor undo
-imports account state.
+cache must be revalidated after a restore operation. Attached account
+overrides stay on the device and are reconciled on the next successful
+account refresh.
 
 Version 3 and manifestless legacy backups use the old combined `Tags` rows.
 Restore reads their valid local rules and needed reference metadata, ignoring
@@ -452,14 +457,15 @@ local rules, and library references, and discards legacy account flags.
 
 ## Independent rule transfer
 
-The standalone rule document uses `schemaVersion: 1` and a `rules` array. Each
-row contains only `idTag`, `type`, `status`, and the last known canonical name;
-the site ID and type remain the identity. Status values are `1` for Avoided and
-`2` for Accepted. Catalog rows, translations, gallery references, account
-blacklist entries, and tag-manager views are not part of this document.
+The standalone rule document uses `schemaVersion: 2` and has `rules` and `keywords`
+arrays. Each tag row carries `idTag`, `type`, `status`, `name`, and `blockingAction`.
+Each keyword row has `keyword` and `action`, with the same action codes as full
+backups. The app still accepts schema 1 with tag rows only and defaults their
+Ignore rules to query exclusion. The transfer contains standalone device rules.
 
-The importer bounds the document at 2 MiB and 10,000 rows, rejects unknown
-fields, duplicate identities, invalid labels, unsupported types, and type
+The importer bounds the UTF-8 document at 2 MiB, 10,000 tag rows, and 1,000
+title keyword rows. It rejects unknown fields, duplicate tag IDs or keyword keys,
+invalid labels, unsupported types or actions, and type
 conflicts. It previews additions, updates, unchanged rows, and conflicts before
 writing. Merge keeps unrelated rules; Replace clears all local rules first.
 Either mode commits in one SQLite transaction, enforces the existing rule
