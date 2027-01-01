@@ -322,27 +322,20 @@ public final class AccountReauthCoordinator {
         attempt.request.cancel();
         detachVerification();
         Target target = attempt.target;
-        worker.execute(() -> {
-            boolean writeFailed = false;
-            try {
-                target.repository.recordRecovery(target.accountId, target.revision, outcome);
-            } catch (IOException error) {
+        AccountRuntime.execute(repository -> {
+            if (repository == target.repository) repository.recordRecovery(target.accountId, target.revision, outcome);
+        }, error -> {
+            if (error != null) {
                 LogUtility.w("Unable to save the account recovery outcome", error);
-                writeFailed = true;
+                unsavedTarget = target;
+                unsavedOutcome = outcome;
+            } else if (unsavedTarget != null && unsavedTarget.matchesAccount(target.accountId)) {
+                unsavedTarget = null;
+                unsavedOutcome = null;
             }
-            boolean keepInMemory = writeFailed;
-            main.post(() -> {
-                if (keepInMemory) {
-                    unsavedTarget = target;
-                    unsavedOutcome = outcome;
-                } else if (unsavedTarget != null && unsavedTarget.matchesAccount(target.accountId)) {
-                    unsavedTarget = null;
-                    unsavedOutcome = null;
-                }
-                if (active != attempt) return;
-                end(attempt);
-                evaluate();
-            });
+            if (active != attempt) return;
+            end(attempt);
+            evaluate();
         });
     }
 
