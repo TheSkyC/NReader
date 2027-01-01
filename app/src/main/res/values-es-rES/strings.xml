@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">Paquetes de idioma de etiquetas</string>
     <string name="tag_display_language_title">Idioma de las etiquetas</string>
-    <string name="tag_display_language_summary">Permite elegir un idioma para las etiquetas distinto del de la aplicación.</string>
     <string name="tag_display_language_follow_app">Usar el idioma de la aplicación</string>
     <string name="tag_display_language_uninstalled">%1$s (sin instalar)</string>
     <string name="tag_translation_rebuild_title">Actualizando las traducciones de las etiquetas</string>

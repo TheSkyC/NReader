@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">Pacotes de idioma das tags</string>
     <string name="tag_display_language_title">Idioma de exibição das tags</string>
-    <string name="tag_display_language_summary">Escolha o idioma das tags independentemente do idioma do aplicativo.</string>
     <string name="tag_display_language_follow_app">Usar o idioma do aplicativo</string>
     <string name="tag_display_language_uninstalled">%1$s (não instalado)</string>
     <string name="tag_translation_rebuild_title">Atualizando as traduções das tags</string>

@@ -386,7 +386,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
         });
     }
 
-    public void chooseTagLanguage() {
+    public void chooseTagLanguage(Runnable onSelected) {
         new Thread(() -> {
             try {
                 List<String> locales = new ArrayList<>(TagTranslationCatalog.installedPacks(Database.getDatabase()).keySet());
@@ -407,6 +407,7 @@ public class SettingsActivity extends GeneralActivity implements PreferenceFragm
                         .setTitle(R.string.tag_display_language_title)
                         .setSingleChoiceItems(labels, locales.indexOf(selected), (dialog, which) -> {
                             TagLanguage.select(this, locales.get(which));
+                            onSelected.run();
                             dialog.dismiss();
                         })
                         .setNegativeButton(R.string.cancel, null)

@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">Мовні пакети для тегів</string>
     <string name="tag_display_language_title">Мова відображення тегів</string>
-    <string name="tag_display_language_summary">Виберіть мову тегів незалежно від мови інтерфейсу.</string>
     <string name="tag_display_language_follow_app">Використовувати мову застосунку</string>
     <string name="tag_display_language_uninstalled">%1$s (не встановлено)</string>
     <string name="tag_translation_rebuild_title">Оновлення перекладів тегів</string>

@@ -688,7 +688,6 @@
     </string-array>
     <string name="tag_translation_packs_title">標籤語言包</string>
     <string name="tag_display_language_title">標籤顯示語言</string>
-    <string name="tag_display_language_summary">單獨選擇標籤語言，不受應用程式語言影響。</string>
     <string name="tag_display_language_follow_app">跟隨應用程式語言</string>
     <string name="tag_display_language_uninstalled">%1$s（未安裝）</string>
     <string name="tag_translation_rebuild_title">正在更新標籤語言</string>

@@ -41,6 +41,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.android.controller.ActivityController;
 
 import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -437,6 +438,58 @@ public class SettingsNavigationTest {
             }
             assertFalse(application.getSharedPreferences("Settings", 0).getBoolean("change_page_buttons", true));
         }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN")
+    public void tagDisplayLanguageShowsCurrentChoiceImmediatelyAndAfterRecreation() throws Exception {
+        Application application = RuntimeEnvironment.getApplication();
+        String key = application.getString(R.string.preference_key_tag_display_language);
+        application.getSharedPreferences("Settings", 0).edit().remove(key).commit();
+        Global.initFromShared(application);
+        Intent intent = new Intent(application, SettingsActivity.class)
+            .putExtra("settings_screen", "settings_screen_search");
+        try (DatabaseHelper helper = new DatabaseHelper(application)) {
+            helper.getWritableDatabase().execSQL(
+                "INSERT INTO TagTranslationState (locale, revision) VALUES ('ja', 1)");
+            try (ActivityController<SettingsActivity> controller =
+                     Robolectric.buildActivity(SettingsActivity.class, intent).setup()) {
+                Locale appLocale = controller.get().getResources().getConfiguration().getLocales().get(0);
+                String appLanguage = appLocale.getDisplayName(appLocale);
+                String japanese = Locale.JAPANESE.getDisplayName(appLocale);
+                Preference language = controller.get().fragment.findPreference(key);
+                assertEquals(appLanguage, language.getSummary());
+
+                selectTagDisplayLanguage(language, 1);
+                assertEquals(japanese, language.getSummary());
+                controller.recreate();
+                language = controller.get().fragment.findPreference(key);
+                assertEquals(japanese, language.getSummary());
+
+                selectTagDisplayLanguage(language, 0);
+                assertEquals(appLanguage, language.getSummary());
+            }
+        } finally {
+            application.getSharedPreferences("Settings", 0).edit().remove(key).commit();
+        }
+    }
+
+    private void selectTagDisplayLanguage(Preference preference, int position) throws InterruptedException {
+        preference.performClick();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            if (ShadowDialog.getLatestDialog() instanceof AlertDialog) {
+                AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+                if (dialog.isShowing()) {
+                    ListView choices = dialog.getListView();
+                    choices.performItemClick(choices.getChildAt(position), position, choices.getItemIdAtPosition(position));
+                    return;
+                }
+            }
+            Thread.sleep(10);
+        }
+        fail("Tag display language picker did not open");
     }
 
     @Test

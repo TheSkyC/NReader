@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">Языковые пакеты для тегов</string>
     <string name="tag_display_language_title">Язык отображения тегов</string>
-    <string name="tag_display_language_summary">Выберите язык тегов независимо от языка интерфейса.</string>
     <string name="tag_display_language_follow_app">Использовать язык приложения</string>
     <string name="tag_display_language_uninstalled">%1$s (не установлено)</string>
     <string name="tag_translation_rebuild_title">Обновление переводов тегов</string>

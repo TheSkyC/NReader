@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">タグ言語パック</string>
     <string name="tag_display_language_title">タグの表示言語</string>
-    <string name="tag_display_language_summary">アプリの表示言語とは別に、タグの表示言語を設定できます。</string>
     <string name="tag_display_language_follow_app">アプリと同じ言語</string>
     <string name="tag_display_language_uninstalled">%1$s（未インストール）</string>
     <string name="tag_translation_rebuild_title">タグの翻訳を更新中</string>

@@ -233,7 +233,6 @@
             <Preference
                 android:key="@string/preference_key_tag_display_language"
                 android:title="@string/tag_display_language_title"
-                android:summary="@string/tag_display_language_summary"
                 app:iconSpaceReserved="false" />
             <ListPreference
                 android:defaultValue="translated_only"

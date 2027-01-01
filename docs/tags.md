@@ -52,6 +52,9 @@ the website blacklist.
 
 ## Translation packs
 
+The Tag display language setting shows the selected language. When it follows
+the app language, the setting shows the current app language.
+
 The separate [tag format versioning contract](tag-format-versioning.md)
 defines how database versions, wire schemas, and snapshot revisions evolve.
 

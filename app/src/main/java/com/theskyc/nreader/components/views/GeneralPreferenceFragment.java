@@ -82,6 +82,7 @@ import com.theskyc.nreader.settings.ApiVersionViewModel;
 import com.theskyc.nreader.settings.Login;
 import com.theskyc.nreader.settings.MainGridSettings;
 import com.theskyc.nreader.settings.TagDisplayMode;
+import com.theskyc.nreader.settings.TagLanguage;
 import com.theskyc.nreader.utility.LocalizedDateTime;
 import com.theskyc.nreader.utility.LogUtility;
 import com.theskyc.nreader.utility.Utility;
@@ -427,8 +428,9 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
             return true;
         });
         Preference tagLanguage = Objects.requireNonNull(findPreference(getString(R.string.preference_key_tag_display_language)));
+        updateTagLanguageSummary(tagLanguage);
         tagLanguage.setOnPreferenceClickListener(preference -> {
-            act.chooseTagLanguage();
+            act.chooseTagLanguage(() -> updateTagLanguageSummary(preference));
             return true;
         });
 
@@ -1316,10 +1318,18 @@ public class GeneralPreferenceFragment extends PreferenceFragmentCompat {
         return text.toString();
     }
 
+    private void updateTagLanguageSummary(Preference preference) {
+        Context context = preference.getContext();
+        Locale appLocale = context.getResources().getConfiguration().getLocales().get(0);
+        preference.setSummary(TagLanguage.current(context).getDisplayName(appLocale));
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         if (act == null) return;
+        Preference tagLanguage = findPreference(getString(R.string.preference_key_tag_display_language));
+        if (tagLanguage != null) updateTagLanguageSummary(tagLanguage);
         ProxyDraftModel proxyDraft = new ViewModelProvider(requireActivity()).get(ProxyDraftModel.class);
         Preference proxyPreference = findPreference(getString(R.string.preference_key_proxy));
         if (proxyPreference != null && proxyDialog == null) {

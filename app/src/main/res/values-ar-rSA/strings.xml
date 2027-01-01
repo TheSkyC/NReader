@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">حزم لغات الوسوم</string>
     <string name="tag_display_language_title">لغة عرض الوسوم</string>
-    <string name="tag_display_language_summary">اختر لغة الوسوم بشكل مستقل عن لغة التطبيق.</string>
     <string name="tag_display_language_follow_app">استخدام لغة التطبيق</string>
     <string name="tag_display_language_uninstalled">%1$s (غير مثبّتة)</string>
     <string name="tag_translation_rebuild_title">جارٍ تحديث ترجمات الوسوم</string>

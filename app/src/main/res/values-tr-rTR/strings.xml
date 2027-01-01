@@ -629,7 +629,6 @@
     </string-array>
     <string name="tag_translation_packs_title">Etiket dil paketleri</string>
     <string name="tag_display_language_title">Etiket görüntüleme dili</string>
-    <string name="tag_display_language_summary">Etiket dilini uygulama dilinden bağımsız olarak seçin.</string>
     <string name="tag_display_language_follow_app">Uygulamanın dilini kullan</string>
     <string name="tag_display_language_uninstalled">%1$s (yüklü değil)</string>
     <string name="tag_translation_rebuild_title">Etiket çevirileri güncelleniyor</string>

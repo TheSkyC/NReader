@@ -906,7 +906,6 @@
     </string-array>
     <string name="tag_translation_packs_title">Tag language packs</string>
     <string name="tag_display_language_title">Tag display language</string>
-    <string name="tag_display_language_summary">Choose a tag language independently of the app language.</string>
     <string name="tag_display_language_follow_app">Follow app language</string>
     <string name="tag_display_language_uninstalled">%1$s (not installed)</string>
     <string name="tag_translation_rebuild_title">Updating tag languages</string>
