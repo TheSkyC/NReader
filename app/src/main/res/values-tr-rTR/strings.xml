@@ -993,7 +993,7 @@
     <string name="reader_boundary_end">Galeri sonu</string>
     <string name="settings_search_hint">Ayarlarda ara</string>
     <string name="settings_search_clear">Aramayı temizle</string>
-    <string name="settings_search_examples">“%1$s”, “%2$s” veya “%3$s” diye aramayı deneyin</string>
+    <string name="settings_search_examples">Arama önerileri</string>
     <string name="settings_search_empty">Eşleşen ayar bulunamadı</string>
     <string name="settings_search_related">İlgili diğer ayarlar</string>
     <string name="settings_search_unavailable">Bu ayar şu anda kullanılamıyor</string>

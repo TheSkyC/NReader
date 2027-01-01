@@ -993,7 +993,7 @@
     <string name="reader_boundary_end">Fine della galleria</string>
     <string name="settings_search_hint">Cerca nelle impostazioni</string>
     <string name="settings_search_clear">Cancella la ricerca</string>
-    <string name="settings_search_examples">Prova a cercare «%1$s», «%2$s» o «%3$s»</string>
+    <string name="settings_search_examples">Ricerche suggerite</string>
     <string name="settings_search_empty">Nessuna impostazione corrispondente</string>
     <string name="settings_search_related">Altre impostazioni correlate</string>
     <string name="settings_search_unavailable">Questa impostazione non è al momento disponibile</string>

@@ -13,6 +13,8 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
 import com.theskyc.nreader.settings.Global;
@@ -53,11 +55,8 @@ public class SettingsSearchNavigationTest {
             Toolbar toolbar = activity.findViewById(R.id.toolbar);
             drainUi();
             assertTrue(toolbar.getMenu().performIdentifierAction(R.id.open_settings_search, 0));
-            TextView prompt = activity.findViewById(R.id.settings_search_message);
-            await(() -> prompt.getVisibility() == View.VISIBLE);
-            assertEquals(activity.getString(R.string.settings_search_examples,
-                activity.getString(R.string.settings_turning), activity.getString(R.string.change_theme),
-                activity.getString(R.string.settings_cache_management)), prompt.getText().toString());
+            View examples = activity.findViewById(R.id.settings_search_examples);
+            await(() -> examples.getVisibility() == View.VISIBLE);
             InlineSearchBar search = activity.findViewById(R.id.settings_search_bar);
             search.setQuery(application.getString(R.string.title_image_cache_quota));
             RecyclerView results = activity.findViewById(R.id.settings_search_results);
@@ -80,6 +79,42 @@ public class SettingsSearchNavigationTest {
             controller.get().getOnBackPressedDispatcher().onBackPressed();
             assertEquals(View.VISIBLE, controller.get().findViewById(R.id.toolbar).getVisibility());
             assertEquals("settings_screen_reader", controller.get().fragment.getPreferenceScreen().getKey());
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN")
+    public void emptyHistoryExamplesSearchForTheirLocalizedLabels() throws InterruptedException {
+        Global.initFromShared(RuntimeEnvironment.getApplication());
+        try (ActivityController<SettingsActivity> controller =
+                 Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            Toolbar toolbar = activity.findViewById(R.id.toolbar);
+            drainUi();
+            assertTrue(toolbar.getMenu().performIdentifierAction(R.id.open_settings_search, 0));
+            View examples = activity.findViewById(R.id.settings_search_examples);
+            ChipGroup chips = activity.findViewById(R.id.settings_search_example_chips);
+            InlineSearchBar search = activity.findViewById(R.id.settings_search_bar);
+            RecyclerView results = activity.findViewById(R.id.settings_search_results);
+            await(() -> examples.getVisibility() == View.VISIBLE);
+
+            List<Integer> titles = List.of(R.string.settings_turning, R.string.change_theme,
+                R.string.settings_cache_management);
+            assertEquals(titles.size(), chips.getChildCount());
+            for (int index = 0; index < titles.size(); index++) {
+                Chip chip = (Chip) chips.getChildAt(index);
+                String title = activity.getString(titles.get(index));
+                assertEquals(title, chip.getText().toString());
+                assertTrue(chip.performClick());
+                assertEquals(title, search.getQuery().toString());
+                assertEquals(View.GONE, examples.getVisibility());
+                assertFalse(search.isEditing());
+                await(() -> results.getAdapter().getItemCount() > 0);
+
+                search.setQuery("");
+                assertEquals(View.VISIBLE, examples.getVisibility());
+                await(() -> results.getAdapter().getItemCount() == 0);
+            }
         }
     }
 

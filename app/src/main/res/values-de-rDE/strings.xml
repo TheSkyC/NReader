@@ -993,7 +993,7 @@
     <string name="reader_boundary_end">Ende der Galerie</string>
     <string name="settings_search_hint">Einstellungen suchen</string>
     <string name="settings_search_clear">Suchanfrage löschen</string>
-    <string name="settings_search_examples">Suche nach „%1$s“, „%2$s“ oder „%3$s“</string>
+    <string name="settings_search_examples">Suchvorschläge</string>
     <string name="settings_search_empty">Keine passenden Einstellungen</string>
     <string name="settings_search_related">Verwandte Einstellungen</string>
     <string name="settings_search_unavailable">Diese Einstellung ist derzeit nicht verfügbar</string>

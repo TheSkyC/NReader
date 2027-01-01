@@ -1005,7 +1005,7 @@
     <string name="reader_boundary_end">نهاية المعرض</string>
     <string name="settings_search_hint">البحث في الإعدادات</string>
     <string name="settings_search_clear">مسح البحث</string>
-    <string name="settings_search_examples">جرّب البحث عن «%1$s» أو «%2$s» أو «%3$s»</string>
+    <string name="settings_search_examples">اقتراحات البحث</string>
     <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>
     <string name="settings_search_related">إعدادات أخرى ذات صلة</string>
     <string name="settings_search_unavailable">هذا الإعداد غير متاح حاليًا</string>

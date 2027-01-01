@@ -40,9 +40,9 @@ variants. Keep settings search aliases in `SettingsSearchTerms.java`. Use
 common queries that fill gaps in those titles, and include enough context to
 distinguish similar entries, such as clearing a cache and changing its limit.
 Only use aliases for capabilities the setting actually controls.
-Build the empty search prompt from indexed setting titles so that the examples
-work in every interface language. Use the actual pin limit in the feedback
-message and format it with the interface locale.
+Use indexed setting titles as the labels and queries for the search examples
+shown when the search box and history are empty. Use the actual pin limit in
+the feedback message and format it with the interface locale.
 
 ## Meaning and tone
 

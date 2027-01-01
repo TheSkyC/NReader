@@ -990,7 +990,7 @@
     <string name="reader_boundary_end">已到結尾</string>
     <string name="settings_search_hint">搜尋設定</string>
     <string name="settings_search_clear">清除查詢</string>
-    <string name="settings_search_examples">試試搜尋「%1$s」、「%2$s」或「%3$s」</string>
+    <string name="settings_search_examples">試試搜尋</string>
     <string name="settings_search_empty">找不到相關設定</string>
     <string name="settings_search_related">其他相關設定</string>
     <string name="settings_search_unavailable">此設定目前無法使用</string>

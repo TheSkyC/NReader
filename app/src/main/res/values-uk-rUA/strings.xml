@@ -999,7 +999,7 @@
     <string name="reader_boundary_end">Кінець галереї</string>
     <string name="settings_search_hint">Пошук у налаштуваннях</string>
     <string name="settings_search_clear">Очистити запит</string>
-    <string name="settings_search_examples">Спробуйте пошукати «%1$s», «%2$s» або «%3$s»</string>
+    <string name="settings_search_examples">Приклади пошуку</string>
     <string name="settings_search_empty">Відповідних налаштувань не знайдено</string>
     <string name="settings_search_related">Пов’язані налаштування</string>
     <string name="settings_search_unavailable">Це налаштування зараз недоступне</string>

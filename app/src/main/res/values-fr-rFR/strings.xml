@@ -993,7 +993,7 @@
     <string name="reader_boundary_end">Fin de la galerie</string>
     <string name="settings_search_hint">Rechercher dans les paramètres</string>
     <string name="settings_search_clear">Effacer la requête</string>
-    <string name="settings_search_examples">Essayez « %1$s », « %2$s » ou « %3$s »</string>
+    <string name="settings_search_examples">Suggestions de recherche</string>
     <string name="settings_search_empty">Aucun paramètre correspondant</string>
     <string name="settings_search_related">Paramètres associés</string>
     <string name="settings_search_unavailable">Ce paramètre est actuellement indisponible</string>

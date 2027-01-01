@@ -999,7 +999,7 @@
     <string name="reader_boundary_end">Конец галереи</string>
     <string name="settings_search_hint">Поиск по настройкам</string>
     <string name="settings_search_clear">Очистить запрос</string>
-    <string name="settings_search_examples">Попробуйте поискать «%1$s», «%2$s» или «%3$s»</string>
+    <string name="settings_search_examples">Примеры поиска</string>
     <string name="settings_search_empty">Подходящие настройки не найдены</string>
     <string name="settings_search_related">Похожие настройки</string>
     <string name="settings_search_unavailable">Эта настройка сейчас недоступна</string>

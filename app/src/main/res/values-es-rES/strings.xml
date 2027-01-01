@@ -993,7 +993,7 @@
     <string name="reader_boundary_end">Fin de la galería</string>
     <string name="settings_search_hint">Buscar ajustes</string>
     <string name="settings_search_clear">Borrar consulta</string>
-    <string name="settings_search_examples">Prueba a buscar «%1$s», «%2$s» o «%3$s»</string>
+    <string name="settings_search_examples">Búsquedas sugeridas</string>
     <string name="settings_search_empty">No hay ajustes que coincidan</string>
     <string name="settings_search_related">Otros ajustes relacionados</string>
     <string name="settings_search_unavailable">Este ajuste no está disponible en este momento</string>

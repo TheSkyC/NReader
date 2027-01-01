@@ -1139,7 +1139,7 @@
     <string name="reader_boundary_end">End of gallery</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_clear">Clear query</string>
-    <string name="settings_search_examples">Try searching for “%1$s”, “%2$s”, or “%3$s”</string>
+    <string name="settings_search_examples">Suggested searches</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_search_related">Other related settings</string>
     <string name="settings_search_unavailable">This setting is currently unavailable</string>

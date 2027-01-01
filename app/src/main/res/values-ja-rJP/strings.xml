@@ -990,7 +990,7 @@
     <string name="reader_boundary_end">ギャラリーの末尾</string>
     <string name="settings_search_hint">設定を検索</string>
     <string name="settings_search_clear">検索語句を消去</string>
-    <string name="settings_search_examples">「%1$s」「%2$s」「%3$s」などで検索</string>
+    <string name="settings_search_examples">検索候補</string>
     <string name="settings_search_empty">該当する設定がありません</string>
     <string name="settings_search_related">その他の関連設定</string>
     <string name="settings_search_unavailable">この設定は現在利用できません</string>

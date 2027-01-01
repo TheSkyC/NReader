@@ -7,6 +7,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -19,6 +20,8 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.adapters.SettingsSearchAdapter;
 import com.theskyc.nreader.components.widgets.InlineSearchBar;
@@ -40,6 +43,9 @@ public final class SettingsSearchView {
     private static final String OFFSET = "offset";
     private static final int PIN = 1;
     private static final int REMOVE_RECENT = 2;
+    private static final int[] EXAMPLE_TITLES = {
+        R.string.settings_turning, R.string.change_theme, R.string.settings_cache_management
+    };
 
     public interface Host {
         boolean isSearchResultVisible(SettingsSearchCatalog.Entry entry);
@@ -53,6 +59,7 @@ public final class SettingsSearchView {
     private final InlineSearchBar searchBar;
     private final TextView message;
     private final TextView suggestion;
+    private final View examples;
     private final LinearLayoutManager layout;
     private final SettingsSearchAdapter adapter;
     private final Host host;
@@ -74,6 +81,19 @@ public final class SettingsSearchView {
         suggestion.setOnClickListener(view -> {
             if (suggestedQuery != null) searchBar.setQuery(suggestedQuery);
         });
+        examples = root.findViewById(R.id.settings_search_examples);
+        ChipGroup exampleChips = root.findViewById(R.id.settings_search_example_chips);
+        LayoutInflater inflater = LayoutInflater.from(root.getContext());
+        for (int title : EXAMPLE_TITLES) {
+            Chip chip = (Chip) inflater.inflate(R.layout.chip_layout, exampleChips, false);
+            chip.setText(title);
+            chip.setEnsureMinTouchTargetSize(true);
+            chip.setOnClickListener(view -> {
+                searchBar.setQuery(chip.getText());
+                hideKeyboard();
+            });
+            exampleChips.addView(chip);
+        }
         RecyclerView results = root.findViewById(R.id.settings_search_results);
         layout = new LinearLayoutManager(root.getContext());
         adapter = new SettingsSearchAdapter(this::openResult, this::toggle, this::showActions,
@@ -197,6 +217,7 @@ public final class SettingsSearchView {
             pendingAnchor = null;
         };
         String correction = null;
+        boolean showExamples = false;
         if (SettingsSearchIndex.isBlankQuery(query) && index != null && history != null) {
             history.prune(id -> index.lookup(id, host::isSearchResultVisible) != null);
             List<String> pinnedIds = history.pinned();
@@ -205,7 +226,8 @@ public final class SettingsSearchView {
             recentIds.removeAll(pinnedIds);
             List<SettingsSearchIndex.Match> pinned = historyResults(pinnedIds);
             List<SettingsSearchIndex.Match> recent = historyResults(recentIds);
-            showMessage(pinned.isEmpty() && recent.isEmpty() ? R.string.settings_search_examples : 0);
+            showExamples = pinned.isEmpty() && recent.isEmpty();
+            showMessage(0);
             adapter.showHistory(pinned, recent, hasRecent, shown);
         } else {
             List<SettingsSearchIndex.Match> matches =
@@ -217,6 +239,7 @@ public final class SettingsSearchView {
             }
             adapter.show(matches, shown);
         }
+        examples.setVisibility(showExamples ? View.VISIBLE : View.GONE);
         showSuggestion(correction);
     }
 
@@ -234,14 +257,7 @@ public final class SettingsSearchView {
         if (shownMessage == text) return;
         shownMessage = text;
         message.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
-        if (text == R.string.settings_search_examples) {
-            message.setText(root.getResources().getString(text,
-                root.getResources().getString(R.string.settings_turning),
-                root.getResources().getString(R.string.change_theme),
-                root.getResources().getString(R.string.settings_cache_management)));
-        } else if (text != 0) {
-            message.setText(text);
-        }
+        if (text != 0) message.setText(text);
     }
 
     private void showSuggestion(@Nullable String query) {
