@@ -3,29 +3,29 @@
   "stable": null,
   "beta": {
     "schemaVersion": 1,
-    "versionName": "1.0.0-beta.12",
-    "versionCode": 1000212,
+    "versionName": "1.0.0-beta.13",
+    "versionCode": 1000213,
     "channel": "beta",
-    "notes": "\n- Show the installed version and update status in the navigation drawer, with\n  a shortcut to check for updates.\n- Add search to settings, with recent and pinned entries and support for\n  Chinese, Japanese, and accent-free Latin queries.\n- Refresh settings and navigation with clearer labels and icons.\n- Add gallery start and end screens, smoother continuous page turns, and a\n  preview of the reader's tap zones.\n- Let zoomed single pages pan before turning, add a volume-button direction\n  option, center page progress by default, and remove the image-cache\n  indicator from the reader toolbar.\n- Apply account tag exclusions while browsing tags, and move tag preferences\n  into the menu.\n- Browse the exact tag from cover credits, gallery details, and the tag\n  directory. Keep the selection when editing a search or reopening a bookmark.\n- Match multiple selected tags by ID in advanced search and keep the matching\n  mode in search history, bookmarks, and saved searches.\n- Use 作品 consistently for galleries in Simplified and Traditional Chinese.",
-    "publishedAt": "2026-12-31T11:14:16.321038Z",
+    "notes": "\n- Manage device rules and sync the account blocklist in one screen. Exclude\n  tags from searches, or use tags and title keywords to hide results or blur\n  covers. Device rules are included in backups and rule exports.\n- Recover expired sessions automatically by default when a saved password is\n  available. Verify in place, resume account pages, and keep pending favorite\n  actions and comment drafts for retry.\n- Resume or restart reading, retry loading, or open a download from a single\n  row of controls on the gallery details page.\n- Reuse recent queries and reopen recently visited settings. Clear each\n  settings history separately with undo, or tap a search example to run it.\n- Keep single exact-tag searches on the tag listing with local exclusions.\n  Reapply current exclusions from search history, keep empty Popular queries\n  blank, and restore the sort from Home bookmarks.\n- Add Japanese and Traditional Chinese tag translation packs and update the\n  Simplified Chinese pack. Show pack attribution and the selected language.\n- Refine interface translations for sign-in recovery, blocking rules, reading\n  controls, and settings search.\n- Remove the legacy site mirror setting and use the official site for browsing\n  and sign-in.\n- Update the bundled nhentai API baseline to `2.0.0+b185538` and raise the\n  favorites list limit to 25 requests per minute.",
+    "publishedAt": "2027-01-01T15:51:22.151675Z",
     "assets": [
       {
         "id": "minApi26",
         "flavor": "minApi26",
         "packageName": "com.theskyc.nreader",
         "minSdk": 26,
-        "sizeBytes": 5481187,
-        "sha256": "11ca26c4d6146e2095c3f1d5ac99cc2daf0fd584d57732925b5246ff51ad021e",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.12/NReader-1.0.0-beta.12-minApi26-release.apk"
+        "sizeBytes": 5596830,
+        "sha256": "40fd2404eb50c4b33b8bda8b41464fab191298d7838811e5d834d9b949ccc593",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.13/NReader-1.0.0-beta.13-minApi26.apk"
       },
       {
         "id": "minApi28",
         "flavor": "minApi28",
         "packageName": "com.theskyc.nreader",
         "minSdk": 28,
-        "sizeBytes": 5452515,
-        "sha256": "56d49d5cc49e13a07a4a516a841532e6079b73b1e73c2fa8fd5a8b067fbc3568",
-        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.12/NReader-1.0.0-beta.12-minApi28-release.apk"
+        "sizeBytes": 5568158,
+        "sha256": "5aecacaec8ab7c82e3567468cd4c69dcb404557543b84b2ce92fccd7d4d2bb9e",
+        "url": "https://github.com/TheSkyC/NReader/releases/download/1.0.0-beta.13/NReader-1.0.0-beta.13.apk"
       }
     ]
   }
