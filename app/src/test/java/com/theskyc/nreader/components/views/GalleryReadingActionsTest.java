@@ -11,9 +11,9 @@ import android.widget.LinearLayout;
 import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.appcompat.widget.PopupMenu;
-import androidx.swiperefreshlayout.widget.CircularProgressDrawable;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.progressindicator.IndeterminateDrawable;
 import com.theskyc.nreader.R;
 import com.theskyc.nreader.components.views.GalleryDetailHeadingTest.Host;
 import com.theskyc.nreader.components.views.GalleryReadingActions.Action;
@@ -101,7 +101,7 @@ public class GalleryReadingActionsTest {
             int statsTop = fixture.statistics.getTop();
             assertTrue(height >= 48);
             assertFalse(fixture.primary.isEnabled());
-            assertTrue(fixture.primary.getIcon() instanceof CircularProgressDrawable);
+            assertTrue(fixture.primary.getIcon() instanceof IndeterminateDrawable);
 
             String label = fixture.context.getString(R.string.gallery_continue_page, 4);
             String compact = fixture.context.getString(R.string.continue_reading);
@@ -128,7 +128,7 @@ public class GalleryReadingActionsTest {
                 selected::add);
             fixture.layout(320);
             assertTrue(fixture.primary.isEnabled());
-            assertTrue(fixture.primary.getIcon() instanceof CircularProgressDrawable);
+            assertTrue(fixture.primary.getIcon() instanceof IndeterminateDrawable);
             fixture.assertPosition(height, rowTop, statsTop);
 
             CharSequence retry = fixture.context.getText(R.string.retry);
