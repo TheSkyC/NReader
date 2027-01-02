@@ -15,9 +15,11 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
-import androidx.swiperefreshlayout.widget.CircularProgressDrawable;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.progressindicator.CircularProgressIndicatorSpec;
+import com.google.android.material.progressindicator.IndeterminateDrawable;
 import com.google.android.material.shape.RelativeCornerSize;
 import com.google.android.material.shape.ShapeAppearanceModel;
 import com.theskyc.nreader.R;
@@ -45,7 +47,8 @@ public final class GalleryReadingActions extends LinearLayout {
     private MaterialButton primary;
     private MaterialButton secondary;
     private View divider;
-    private CircularProgressDrawable spinner;
+    private CircularProgressIndicatorSpec spinnerSpec;
+    private IndeterminateDrawable<CircularProgressIndicatorSpec> spinner;
     private CharSequence primaryLabel = "";
     @Nullable private CharSequence shortLabel;
     private List<Action> actions = Collections.emptyList();
@@ -63,9 +66,12 @@ public final class GalleryReadingActions extends LinearLayout {
         primary = findViewById(R.id.gallery_read);
         secondary = findViewById(R.id.gallery_read_secondary);
         divider = findViewById(R.id.gallery_read_divider);
-        spinner = new CircularProgressDrawable(getContext());
-        spinner.setColorSchemeColors(primary.getCurrentTextColor());
-        primary.setIconTint(primary.getTextColors());
+        spinnerSpec = new CircularProgressIndicatorSpec(getContext(), null, 0,
+            com.google.android.material.R.style.Widget_Material3_CircularProgressIndicator_Small);
+        spinnerSpec.indicatorSize = primary.getIconSize();
+        spinnerSpec.indicatorInset = 0;
+        spinner = IndeterminateDrawable.createCircularDrawable(getContext(), spinnerSpec);
+        primary.setIconTint(null);
         secondary.setIconTint(secondary.getTextColors());
         secondary.setOnClickListener(view -> openSecondaryAction());
         updateCorners();
@@ -84,10 +90,13 @@ public final class GalleryReadingActions extends LinearLayout {
         primary.setContentDescription(label);
         ViewCompat.setStateDescription(primary, showProgress && onPrimaryAction != null
             ? getContext().getText(R.string.gallery_refreshing_details) : null);
-        if (spinning != showProgress) {
+        int spinnerColor = primary.isEnabled() ? primary.getCurrentTextColor()
+            : MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary);
+        if (spinning != showProgress || (showProgress && spinnerSpec.indicatorColors[0] != spinnerColor)) {
             spinning = showProgress;
+            spinnerSpec.indicatorColors[0] = spinnerColor;
             primary.setIcon(spinning ? spinner : null);
-            updateProgressAnimation();
+            updateProgressAnimation(isShown() && getWindowVisibility() == VISIBLE);
         }
         requestLayout();
     }
@@ -187,21 +196,21 @@ public final class GalleryReadingActions extends LinearLayout {
     }
 
     @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        updateProgressAnimation();
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (spinning) updateProgressAnimation(isVisible);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         dismissMenu();
-        spinner.stop();
+        spinner.hideNow();
         super.onDetachedFromWindow();
     }
 
-    private void updateProgressAnimation() {
-        if (spinning && isAttachedToWindow()) spinner.start();
-        else spinner.stop();
+    private void updateProgressAnimation(boolean visible) {
+        if (spinning && visible && isAttachedToWindow()) spinner.setVisible(true, true);
+        else spinner.hideNow();
     }
 
     private int dp(int value) {

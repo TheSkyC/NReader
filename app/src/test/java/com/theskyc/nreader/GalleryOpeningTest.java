@@ -18,10 +18,10 @@ import android.widget.TextView;
 
 import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.appcompat.widget.Toolbar;
-import androidx.swiperefreshlayout.widget.CircularProgressDrawable;
 import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
+import com.google.android.material.progressindicator.IndeterminateDrawable;
 import com.google.android.material.tabs.TabLayout;
 
 import com.theskyc.nreader.api.SimpleGallery;
@@ -514,7 +514,9 @@ public class GalleryOpeningTest {
                 int loadingButtonTop = loadingActions.getTop();
                 int loadingButtonHeight = loadingActions.getHeight();
                 MaterialButton loadingButton = activity.findViewById(R.id.gallery_read);
-                assertTrue(loadingButton.getIcon() instanceof CircularProgressDrawable);
+                assertTrue(loadingButton.getIcon() instanceof IndeterminateDrawable);
+                assertEquals(loadingButton.getIconSize(), loadingButton.getIcon().getIntrinsicWidth());
+                assertEquals(null, loadingButton.getIconTint());
                 assertEquals(activity.getString(R.string.gallery_loading_details),
                     activity.findViewById(R.id.gallery_read).getContentDescription());
                 assertEquals(View.VISIBLE, activity.findViewById(R.id.gallery_shell_language).getVisibility());

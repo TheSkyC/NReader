@@ -281,10 +281,12 @@ the attempt budget as if an unfinished reservation had been returned.
 - The Details tab keeps reading and recovery actions in one row. With a saved
   position, Continue reading opens the saved page and offset, and Start from
   the beginning opens page 1. The row shortens the resume label before moving
-  secondary actions into a menu on narrow layouts. When a refresh fails,
-  readable cached pages remain available. When details cannot load, Retry
-  becomes the primary action and a discovered download can be opened from the
-  same row. The toolbar overflow keeps the failure reason available.
+  secondary actions into a menu on narrow layouts. The inline Material 3
+  loading indicator uses the theme primary color during initial loading and
+  the button foreground color when cached pages can still be opened. When a
+  refresh fails, readable cached pages remain available. When details cannot
+  load, Retry becomes the primary action and a discovered download can be
+  opened from the same row. The toolbar overflow keeps the failure reason available.
 - Cached gallery details display the tags in the order saved by the last
   successful detail refresh. Older cached details use the local tag counts,
   highest first, with tag ID breaking ties until an online refresh saves the

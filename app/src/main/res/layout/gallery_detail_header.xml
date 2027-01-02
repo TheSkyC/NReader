@@ -81,7 +81,7 @@
             android:textAllCaps="false"
             app:iconGravity="textStart"
             app:iconPadding="8dp"
-            app:iconSize="18dp" />
+            app:iconSize="20dp" />
 
         <View
             android:id="@+id/gallery_read_divider"
